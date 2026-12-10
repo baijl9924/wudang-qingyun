@@ -1,0 +1,1418 @@
+{
+  "version": "7.0",
+  "title": "青云问道 · 武当",
+  "tagline": "一轴青云道，步步见武当",
+  "palette": {
+    "ink": "#141920",
+    "paper": "#F6F1E7",
+    "redWall": "#8C2D23",
+    "gold": "#D4AF6A"
+  },
+  "landmarks": {
+    "santianmenProgress": 0.745,
+    "santianmenZ": -124,
+    "santianmenY": 29,
+    "summitStartProgress": 0.78,
+    "summitCenterZ": -146,
+    "summitY": 34,
+    "guideStartProgress": 0.92
+  },
+  "acts": [
+    {
+      "id": "act0",
+      "index": 0,
+      "label": "序 · 启门",
+      "shortLabel": "启门",
+      "place": "玄岳门",
+      "altitudeM": 240,
+      "shichen": "寅时",
+      "pStart": 0,
+      "pEnd": 0.06,
+      "kicker": "ALT 240M · 治世玄岳 · 寅时",
+      "title": "踏云入山 · 启玄岳门",
+      "desc": "明嘉靖石坊高峙山麓，寅时晨岚初开，一条青石云道自此缓缓登高。",
+      "motifId": "taizipo_redwall"
+    },
+    {
+      "id": "act1",
+      "index": 1,
+      "label": "第一境 · 红墙",
+      "shortLabel": "红墙",
+      "place": "太子坡 · 复真观",
+      "altitudeM": 720,
+      "shichen": "卯时",
+      "pStart": 0.06,
+      "pEnd": 0.28,
+      "kicker": "ALT 720M · 太子坡 · 卯时",
+      "title": "九曲红墙 · 一柱十二梁",
+      "desc": "依山就势的九曲黄河墙蜿蜒如龙，五云楼内更有「一柱十二梁」绝世榫卯与红墙暖阳。",
+      "motifId": "taizipo_redwall"
+    },
+    {
+      "id": "act2",
+      "index": 2,
+      "label": "第二境 · 道乐",
+      "shortLabel": "道乐",
+      "place": "紫霄宫",
+      "altitudeM": 800,
+      "shichen": "辰时",
+      "pStart": 0.28,
+      "pEnd": 0.5,
+      "kicker": "ALT 800M · 紫霄宫 · 辰时",
+      "title": "丹墙古柏 · 紫霄听琴",
+      "desc": "展旗峰下重檐庑殿立于三层崇台，孔雀蓝琉璃承接辰时天光，古琴道乐入松林。",
+      "motifId": "zixiao_music"
+    },
+    {
+      "id": "act3",
+      "index": 3,
+      "label": "第三境 · 绝壁",
+      "shortLabel": "绝壁",
+      "place": "南岩宫",
+      "altitudeM": 1050,
+      "shichen": "巳时",
+      "pStart": 0.5,
+      "pEnd": 0.73,
+      "kicker": "ALT 1050M · 南岩宫 · 巳时",
+      "title": "悬崖石殿 · 穿云见暖",
+      "desc": "绝壁雕龙伸出万仞深壑，云涛拂过青石古阶，山风松涛与一盏崖间热茶静候来人。",
+      "motifId": "nanyan_cliff"
+    },
+    {
+      "id": "act4",
+      "index": 4,
+      "label": "第四境 · 问鼎",
+      "shortLabel": "问鼎",
+      "place": "天柱峰 · 金顶",
+      "altitudeM": 1612,
+      "shichen": "破晓",
+      "pStart": 0.73,
+      "pEnd": 0.92,
+      "kicker": "ALT 1612M · 天柱峰金顶 · 破晓",
+      "title": "越三天门 · 金顶破晓云海",
+      "desc": "破雾出三天门，立于海拔 1612 米天柱极顶。鎏金太和殿沐浴破晓金辉，360° 云海滚滚无垠。",
+      "motifId": "jinding_dawn"
+    },
+    {
+      "id": "act5",
+      "index": 5,
+      "label": "终 · 落地",
+      "shortLabel": "导览",
+      "place": "实用导览 & 图鉴",
+      "altitudeM": 1612,
+      "shichen": "晴昼",
+      "pStart": 0.92,
+      "pEnd": 1,
+      "kicker": "武当行旅志 · 实拍图鉴与实用导览",
+      "title": "步步见武当 · 行旅实用志",
+      "desc": "云海渐开，回归人间行旅。收好两条经典登高路线、四季贴士与百景实拍图鉴，亲赴真山真水。",
+      "motifId": "jinding_dawn"
+    }
+  ],
+  "altitudeMarkers": [
+    {
+      "id": "m_xuanyue",
+      "actId": "act0",
+      "altitudeM": 240,
+      "label": "240m 玄岳门",
+      "shortName": "玄岳门",
+      "shichen": "寅时",
+      "progress": 0.01
+    },
+    {
+      "id": "m_taizipo",
+      "actId": "act1",
+      "altitudeM": 720,
+      "label": "720m 太子坡",
+      "shortName": "太子坡",
+      "shichen": "卯时",
+      "progress": 0.165
+    },
+    {
+      "id": "m_zixiao",
+      "actId": "act2",
+      "altitudeM": 800,
+      "label": "800m 紫霄宫",
+      "shortName": "紫霄宫",
+      "shichen": "辰时",
+      "progress": 0.39
+    },
+    {
+      "id": "m_nanyan",
+      "actId": "act3",
+      "altitudeM": 1050,
+      "label": "1050m 南岩宫",
+      "shortName": "南岩宫",
+      "shichen": "巳时",
+      "progress": 0.615
+    },
+    {
+      "id": "m_jinding",
+      "actId": "act4",
+      "altitudeM": 1612,
+      "label": "1612m 金顶",
+      "shortName": "金顶",
+      "shichen": "破晓",
+      "progress": 0.835
+    },
+    {
+      "id": "m_guide",
+      "actId": "act5",
+      "altitudeM": 1612,
+      "label": "导览图鉴",
+      "shortName": "导览图鉴",
+      "shichen": "晴昼",
+      "progress": 0.97,
+      "isGuide": true
+    }
+  ],
+  "ascentWaypoints": [
+    [
+      0,
+      0,
+      0,
+      240,
+      0
+    ],
+    [
+      0,
+      1.3,
+      -11,
+      420,
+      0.06
+    ],
+    [
+      -1.4,
+      3.2,
+      -22.5,
+      620,
+      0.12
+    ],
+    [
+      1.3,
+      5.5,
+      -34,
+      720,
+      0.185
+    ],
+    [
+      -1,
+      7.3,
+      -45.5,
+      748,
+      0.26
+    ],
+    [
+      0,
+      9.1,
+      -56.5,
+      778,
+      0.33
+    ],
+    [
+      0.3,
+      11,
+      -68,
+      800,
+      0.41
+    ],
+    [
+      -0.3,
+      13.5,
+      -79.5,
+      848,
+      0.49
+    ],
+    [
+      -1.5,
+      17.3,
+      -92.5,
+      945,
+      0.565
+    ],
+    [
+      -0.7,
+      21.5,
+      -106,
+      1050,
+      0.645
+    ],
+    [
+      0.2,
+      25.6,
+      -115.5,
+      1290,
+      0.7
+    ],
+    [
+      0,
+      29,
+      -124,
+      1480,
+      0.745
+    ],
+    [
+      0,
+      32,
+      -134,
+      1580,
+      0.785
+    ],
+    [
+      0,
+      34,
+      -144,
+      1612,
+      0.835
+    ],
+    [
+      0,
+      34,
+      -149.5,
+      1612,
+      0.915
+    ],
+    [
+      0,
+      34.2,
+      -151,
+      1612,
+      1
+    ]
+  ],
+  "cameraRoute": [
+    {
+      "progress": 0,
+      "position": [
+        0,
+        1.55,
+        0
+      ],
+      "target": [
+        0.086,
+        2.957,
+        -8.8
+      ],
+      "altitudeM": 240,
+      "pitchHint": "xuanyue-opening"
+    },
+    {
+      "progress": 0.0169,
+      "position": [
+        0.038,
+        1.902,
+        -3.107
+      ],
+      "target": [
+        -0.079,
+        3.387,
+        -11.949
+      ],
+      "altitudeM": 291,
+      "pitchHint": "xuanyue-opening"
+    },
+    {
+      "progress": 0.0339,
+      "position": [
+        0.093,
+        2.248,
+        -6.215
+      ],
+      "target": [
+        -0.579,
+        3.887,
+        -15.197
+      ],
+      "altitudeM": 342,
+      "pitchHint": "xuanyue-opening"
+    },
+    {
+      "progress": 0.0508,
+      "position": [
+        0.073,
+        2.623,
+        -9.322
+      ],
+      "target": [
+        -1.147,
+        4.429,
+        -18.446
+      ],
+      "altitudeM": 393,
+      "pitchHint": "xuanyue-opening"
+    },
+    {
+      "progress": 0.0678,
+      "position": [
+        -0.194,
+        3.067,
+        -12.494
+      ],
+      "target": [
+        -1.224,
+        5.05,
+        -21.694
+      ],
+      "altitudeM": 446,
+      "pitchHint": "taizipo-ascent"
+    },
+    {
+      "progress": 0.0847,
+      "position": [
+        -0.897,
+        3.576,
+        -15.743
+      ],
+      "target": [
+        -0.218,
+        5.781,
+        -24.755
+      ],
+      "altitudeM": 502,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.1017,
+      "position": [
+        -1.606,
+        4.124,
+        -18.992
+      ],
+      "target": [
+        1.313,
+        6.549,
+        -27.754
+      ],
+      "altitudeM": 559,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.1186,
+      "position": [
+        -1.633,
+        4.703,
+        -22.24
+      ],
+      "target": [
+        1.641,
+        7.095,
+        -30.752
+      ],
+      "altitudeM": 615,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.1356,
+      "position": [
+        -0.813,
+        5.285,
+        -25.259
+      ],
+      "target": [
+        0.836,
+        7.546,
+        -33.751
+      ],
+      "altitudeM": 644,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.1525,
+      "position": [
+        0.4,
+        5.908,
+        -28.257
+      ],
+      "target": [
+        -0.431,
+        7.994,
+        -36.383
+      ],
+      "altitudeM": 670,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.1695,
+      "position": [
+        1.363,
+        6.527,
+        -31.256
+      ],
+      "target": [
+        -1.26,
+        8.405,
+        -38.982
+      ],
+      "altitudeM": 696,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.1864,
+      "position": [
+        1.541,
+        7.089,
+        -34.221
+      ],
+      "target": [
+        -1.202,
+        8.77,
+        -41.581
+      ],
+      "altitudeM": 721,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.2034,
+      "position": [
+        0.924,
+        7.524,
+        -36.82
+      ],
+      "target": [
+        -0.541,
+        9.232,
+        -44.18
+      ],
+      "altitudeM": 727,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.2203,
+      "position": [
+        -0.003,
+        7.926,
+        -39.419
+      ],
+      "target": [
+        0.325,
+        9.799,
+        -46.81
+      ],
+      "altitudeM": 733,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.2373,
+      "position": [
+        -0.707,
+        8.315,
+        -42.018
+      ],
+      "target": [
+        0.377,
+        10.181,
+        -49.474
+      ],
+      "altitudeM": 740,
+      "pitchHint": "redwall-glance"
+    },
+    {
+      "progress": 0.2542,
+      "position": [
+        -1.032,
+        8.71,
+        -44.616
+      ],
+      "target": [
+        -0.061,
+        10.433,
+        -52.137
+      ],
+      "altitudeM": 746,
+      "pitchHint": "taizipo-ascent"
+    },
+    {
+      "progress": 0.2712,
+      "position": [
+        -0.991,
+        9.133,
+        -47.258
+      ],
+      "target": [
+        -0.228,
+        10.843,
+        -54.801
+      ],
+      "altitudeM": 753,
+      "pitchHint": "taizipo-ascent"
+    },
+    {
+      "progress": 0.2881,
+      "position": [
+        -0.609,
+        9.567,
+        -49.921
+      ],
+      "target": [
+        -0.662,
+        11.485,
+        -57.382
+      ],
+      "altitudeM": 760,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.3051,
+      "position": [
+        -0.062,
+        10.005,
+        -52.585
+      ],
+      "target": [
+        -1.266,
+        12.165,
+        -59.818
+      ],
+      "altitudeM": 767,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.322,
+      "position": [
+        0.208,
+        10.444,
+        -55.248
+      ],
+      "target": [
+        -0.938,
+        12.58,
+        -62.255
+      ],
+      "altitudeM": 775,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.339,
+      "position": [
+        0.164,
+        10.859,
+        -57.791
+      ],
+      "target": [
+        -0.057,
+        12.817,
+        -64.691
+      ],
+      "altitudeM": 780,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.3559,
+      "position": [
+        0.103,
+        11.243,
+        -60.228
+      ],
+      "target": [
+        0.619,
+        13.237,
+        -67.128
+      ],
+      "altitudeM": 785,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.3729,
+      "position": [
+        -0.032,
+        11.628,
+        -62.664
+      ],
+      "target": [
+        1.409,
+        13.871,
+        -69.564
+      ],
+      "altitudeM": 790,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.3898,
+      "position": [
+        -0.072,
+        12.029,
+        -65.101
+      ],
+      "target": [
+        1.631,
+        14.432,
+        -72.001
+      ],
+      "altitudeM": 794,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.4068,
+      "position": [
+        0.107,
+        12.462,
+        -67.537
+      ],
+      "target": [
+        0.809,
+        14.786,
+        -74.437
+      ],
+      "altitudeM": 799,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.4237,
+      "position": [
+        0.276,
+        12.933,
+        -69.974
+      ],
+      "target": [
+        -0.191,
+        15.254,
+        -76.874
+      ],
+      "altitudeM": 808,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.4407,
+      "position": [
+        0.4,
+        13.425,
+        -72.41
+      ],
+      "target": [
+        -1.222,
+        15.972,
+        -79.31
+      ],
+      "altitudeM": 818,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.4576,
+      "position": [
+        0.405,
+        13.946,
+        -74.846
+      ],
+      "target": [
+        -2.039,
+        16.874,
+        -82.209
+      ],
+      "altitudeM": 829,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.4746,
+      "position": [
+        0.11,
+        14.505,
+        -77.283
+      ],
+      "target": [
+        -1.866,
+        17.594,
+        -85.147
+      ],
+      "altitudeM": 839,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.4915,
+      "position": [
+        -0.252,
+        15.128,
+        -79.764
+      ],
+      "target": [
+        -1.483,
+        18.214,
+        -88.084
+      ],
+      "altitudeM": 850,
+      "pitchHint": "zixiao-grandeur"
+    },
+    {
+      "progress": 0.5085,
+      "position": [
+        -0.661,
+        15.963,
+        -82.702
+      ],
+      "target": [
+        -1.237,
+        18.945,
+        -91.022
+      ],
+      "altitudeM": 872,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.5254,
+      "position": [
+        -1.177,
+        16.868,
+        -85.64
+      ],
+      "target": [
+        -0.63,
+        19.83,
+        -93.922
+      ],
+      "altitudeM": 894,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.5424,
+      "position": [
+        -1.651,
+        17.791,
+        -88.578
+      ],
+      "target": [
+        0.071,
+        20.743,
+        -96.782
+      ],
+      "altitudeM": 916,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.5593,
+      "position": [
+        -1.739,
+        18.692,
+        -91.516
+      ],
+      "target": [
+        -0.191,
+        21.442,
+        -99.642
+      ],
+      "altitudeM": 938,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.5763,
+      "position": [
+        -1.54,
+        19.557,
+        -94.402
+      ],
+      "target": [
+        -0.825,
+        22.157,
+        -102.502
+      ],
+      "altitudeM": 960,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.5932,
+      "position": [
+        -1.221,
+        20.396,
+        -97.262
+      ],
+      "target": [
+        -1.383,
+        23.17,
+        -105.362
+      ],
+      "altitudeM": 982,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.6102,
+      "position": [
+        -0.824,
+        21.249,
+        -100.122
+      ],
+      "target": [
+        -1.9,
+        24.463,
+        -108.275
+      ],
+      "altitudeM": 1004,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.6271,
+      "position": [
+        -0.633,
+        22.147,
+        -102.983
+      ],
+      "target": [
+        -1.385,
+        25.716,
+        -111.202
+      ],
+      "altitudeM": 1027,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.6441,
+      "position": [
+        -0.64,
+        23.132,
+        -105.843
+      ],
+      "target": [
+        -0.153,
+        26.91,
+        -114.13
+      ],
+      "altitudeM": 1049,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.661,
+      "position": [
+        -0.613,
+        24.299,
+        -108.767
+      ],
+      "target": [
+        0.911,
+        28.292,
+        -117.203
+      ],
+      "altitudeM": 1120,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.678,
+      "position": [
+        -0.477,
+        25.604,
+        -111.694
+      ],
+      "target": [
+        1.572,
+        29.807,
+        -120.405
+      ],
+      "altitudeM": 1194,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.6949,
+      "position": [
+        -0.139,
+        26.917,
+        -114.622
+      ],
+      "target": [
+        1.156,
+        31.005,
+        -123.606
+      ],
+      "altitudeM": 1268,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.7119,
+      "position": [
+        0.1,
+        28.216,
+        -117.741
+      ],
+      "target": [
+        0.283,
+        32.342,
+        -127.716
+      ],
+      "altitudeM": 1340,
+      "pitchHint": "cliff-overview"
+    },
+    {
+      "progress": 0.7288,
+      "position": [
+        0.028,
+        29.496,
+        -120.943
+      ],
+      "target": [
+        0.009,
+        33.793,
+        -131.953
+      ],
+      "altitudeM": 1412,
+      "pitchHint": "santianmen-fog-gate"
+    },
+    {
+      "progress": 0.7458,
+      "position": [
+        0,
+        30.696,
+        -124.191
+      ],
+      "target": [
+        0,
+        34.83,
+        -135.753
+      ],
+      "altitudeM": 1482,
+      "pitchHint": "santianmen-fog-gate"
+    },
+    {
+      "progress": 0.7627,
+      "position": [
+        -0.002,
+        32.079,
+        -128.428
+      ],
+      "target": [
+        0,
+        35.598,
+        -139.142
+      ],
+      "altitudeM": 1524,
+      "pitchHint": "santianmen-fog-gate"
+    },
+    {
+      "progress": 0.7797,
+      "position": [
+        0,
+        33.304,
+        -132.665
+      ],
+      "target": [
+        0,
+        36.17,
+        -143.429
+      ],
+      "altitudeM": 1567,
+      "pitchHint": "santianmen-fog-gate"
+    },
+    {
+      "progress": 0.7966,
+      "position": [
+        -0.178,
+        34.303,
+        -136.322
+      ],
+      "target": [
+        -0.218,
+        36.278,
+        -148.866
+      ],
+      "altitudeM": 1587,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.8136,
+      "position": [
+        -0.957,
+        35.176,
+        -139.712
+      ],
+      "target": [
+        -1.314,
+        36.526,
+        -152.642
+      ],
+      "altitudeM": 1598,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.8305,
+      "position": [
+        -0.406,
+        35.796,
+        -143.102
+      ],
+      "target": [
+        -0.579,
+        36.69,
+        -153.5
+      ],
+      "altitudeM": 1609,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.8475,
+      "position": [
+        1.279,
+        35.959,
+        -144.82
+      ],
+      "target": [
+        1.804,
+        36.744,
+        -153.5
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.8644,
+      "position": [
+        2.282,
+        35.974,
+        -145.5
+      ],
+      "target": [
+        3.011,
+        36.741,
+        -153.5
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.8814,
+      "position": [
+        1.636,
+        35.942,
+        -145.69
+      ],
+      "target": [
+        1.767,
+        36.681,
+        -153.5
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.8983,
+      "position": [
+        0.279,
+        35.896,
+        -145.945
+      ],
+      "target": [
+        -0.112,
+        36.575,
+        -153.5
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.9153,
+      "position": [
+        -0.142,
+        35.9,
+        -146.604
+      ],
+      "target": [
+        -0.285,
+        36.44,
+        -153.5
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "jinding-360-dawn"
+    },
+    {
+      "progress": 0.9322,
+      "position": [
+        0,
+        36.312,
+        -147.234
+      ],
+      "target": [
+        0,
+        36.718,
+        -154.485
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "cloud-parting-guide"
+    },
+    {
+      "progress": 0.9492,
+      "position": [
+        0,
+        37.19,
+        -147.757
+      ],
+      "target": [
+        0,
+        37.412,
+        -156.632
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "cloud-parting-guide"
+    },
+    {
+      "progress": 0.9661,
+      "position": [
+        0,
+        38.099,
+        -148.102
+      ],
+      "target": [
+        0,
+        38.123,
+        -158.835
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "cloud-parting-guide"
+    },
+    {
+      "progress": 0.9831,
+      "position": [
+        0,
+        38.6,
+        -148.2
+      ],
+      "target": [
+        0,
+        38.495,
+        -159.985
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "cloud-parting-guide"
+    },
+    {
+      "progress": 1,
+      "position": [
+        0,
+        38.65,
+        -148.2
+      ],
+      "target": [
+        0,
+        38.5,
+        -160
+      ],
+      "altitudeM": 1612,
+      "pitchHint": "cloud-parting-guide"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "taizipo_lattice",
+      "actId": "act1",
+      "title": "九曲红墙 · 雕花窗景",
+      "subtitle": "明代复真观木构格子门与朱墙光影",
+      "altitudeM": 593,
+      "place": "太子坡 · 复真观 · 720m",
+      "img": "/gallery_real/sanqing_lattice.jpg",
+      "credit": "Gisling · CC BY-SA 3.0",
+      "story": "沿着狮子峰地势起伏蜿蜒的九曲黄河墙，借山势收束游人视线。朱红墙垣之内，明代雕花格子门承接卯时斜阳，将群山晨雾剪裁成一幅流动的东方窗景。",
+      "photoSpot": "九曲红墙第一折弯处低机位仰拍，可收朱墙曲线、暗金瓦檐与雕花木窗三重纵深。",
+      "motifId": "taizipo_redwall",
+      "position": [
+        2.344,
+        4.979,
+        -21
+      ],
+      "rotY": -1.35,
+      "side": 1,
+      "stopProgress": 0.112,
+      "isArtifact": false
+    },
+    {
+      "id": "twelve_beams",
+      "actId": "act1",
+      "title": "一柱十二梁 · 明代榫卯奇迹",
+      "subtitle": "太子坡五云楼交互三维木构构件",
+      "altitudeM": 700,
+      "place": "太子坡 · 五云楼 · 720m",
+      "img": "/gallery_real/sanqing_hall.jpg",
+      "credit": "程序化三维木构 · 实拍参考 Gisling · CC BY 3.0",
+      "story": "武当山太子坡五云楼最负盛名的古代建筑力学杰作：一根主体大柱之上，以十二根梁枋交叉穿榫、层层相托，不施一钉一铆，借对称悬挑平衡六百年山风地震。点击可 360° 旋转并展开榫卯结构。",
+      "photoSpot": "细赏五云楼顶层中柱与十二道穿斗梁枋交会处，留意柱身卯眼与梁端斗拱的错层受力关系。",
+      "motifId": "taizipo_redwall",
+      "position": [
+        -2.078,
+        6.576,
+        -31.5
+      ],
+      "rotY": 1.15,
+      "side": -1,
+      "stopProgress": 0.172,
+      "isArtifact": true,
+      "artifactId": "twelve_beams"
+    },
+    {
+      "id": "taizipo_cat",
+      "actId": "act1",
+      "title": "墙暖猫眠 · 红墙拾暖",
+      "subtitle": "六百年丹墙下的午后晴阳彩蛋",
+      "altitudeM": 738,
+      "place": "太子坡 · 红墙石栏 · 720m",
+      "img": "/real_v3/warm_cat_real.jpg",
+      "credit": "Dyroc · CC BY 2.0",
+      "story": "世人因巍峨奔赴武当，却常因转角处的一缕人间温柔念念不忘。红墙石栏晒暖的午后，宫猫蜷身假寐，松影微晃，让庄严道山多了一分触手可及的松弛清欢。",
+      "photoSpot": "太子坡后院与紫霄宫廊角石阶，午后顺光轻声静候，用中焦段定格朱墙暖影。",
+      "motifId": "taizipo_redwall",
+      "position": [
+        3.499,
+        8.637,
+        -41.5
+      ],
+      "rotY": -1.35,
+      "side": 1,
+      "stopProgress": 0.234,
+      "isArtifact": false
+    },
+    {
+      "id": "zixiao_hall",
+      "actId": "act2",
+      "title": "紫霄大殿 · 丹墙崇台",
+      "subtitle": "展旗峰下明代官式重檐庑殿",
+      "altitudeM": 773,
+      "place": "紫霄宫 · 展旗峰下 · 800m",
+      "img": "/gallery_real/zixiao_2025_a.jpg",
+      "credit": "Yumeto · CC BY-SA 4.0",
+      "story": "明永乐十一年敕建，背倚展旗峰，面朝照壁山。大殿巍然立于三层青石须弥座崇台之上，四周古柏苍翠如盖，每逢辰时日照山谷，殿前钟磬与古琴道乐随风回荡。",
+      "photoSpot": "大殿前第二层崇台玉阶中央对称构图，古柏枝干做前景框景，最显皇家道场气度。",
+      "motifId": "zixiao_music",
+      "position": [
+        -4.331,
+        10.971,
+        -54.5
+      ],
+      "rotY": 1.35,
+      "side": -1,
+      "stopProgress": 0.318,
+      "isArtifact": false
+    },
+    {
+      "id": "zixiao_tiles",
+      "actId": "act2",
+      "title": "紫霄青瓦 · 孔雀蓝釉",
+      "subtitle": "高岭翠釉琉璃与明代脊饰工艺",
+      "altitudeM": 796,
+      "place": "紫霄宫大殿 · 800m",
+      "img": "/gallery_real/zixiao_tiles.jpg",
+      "credit": "Gisling · CC BY-SA 3.0",
+      "story": "武当古建筑群独具特色的孔雀蓝与翠绿琉璃瓦，取“天青配朱墙”的东方色彩气象。辰时天光洒落瓦垄，蓝釉冷润与朱柱温厚冷暖呼应，六百年风霜犹见流光。",
+      "photoSpot": "紫霄宫侧厢回廊仰望大殿重檐翘角，长焦压缩瓦当纹样与远山松影。",
+      "motifId": "zixiao_music",
+      "position": [
+        4.458,
+        12.747,
+        -65.5
+      ],
+      "rotY": -1.35,
+      "side": 1,
+      "stopProgress": 0.394,
+      "isArtifact": false
+    },
+    {
+      "id": "zixiao_gate",
+      "actId": "act2",
+      "title": "紫霄仪门 · 青石御道",
+      "subtitle": "十方道众拾级而上的礼仪中轴",
+      "altitudeM": 834,
+      "place": "紫霄宫中轴 · 800m",
+      "img": "/gallery_real/zixiao_2025_b.jpg",
+      "credit": "Yumeto · CC BY-SA 4.0",
+      "story": "沿青石御道穿过碑亭与龙虎殿，层层石阶步步抬升。明代工匠以轴线礼序借山势造景，行至此处脚步自然放缓，古琴声与山风交织，渐入问道静境。",
+      "photoSpot": "自龙虎殿石阶回望仪门与十方堂中轴线，清晨斜射光影可在青石阶面拉出长条节奏。",
+      "motifId": "zixiao_music",
+      "position": [
+        -4.104,
+        14.806,
+        -76
+      ],
+      "rotY": 1.35,
+      "side": -1,
+      "stopProgress": 0.466,
+      "isArtifact": false
+    },
+    {
+      "id": "nanyan_dragon",
+      "actId": "act3",
+      "title": "南岩绝壁 · 龙头香",
+      "subtitle": "悬空三米雕龙石梁与万仞云壑",
+      "altitudeM": 928,
+      "place": "南岩宫悬崖 · 1050m",
+      "img": "/gallery_real/nanyan_dragon.jpg",
+      "credit": "Gisling · CC BY-SA 3.0",
+      "story": "南岩为武当三十六岩中最胜处。两仪殿外绝壁之上，圆雕青石龙梁凌空伸出悬崖近三米，龙头正朝天柱峰金顶，下临万丈松壑云涛，堪称明代悬崖石刻奇观。",
+      "photoSpot": "两仪殿侧石栏斜侧俯拍，同时交代雕龙石梁、绝壁苍松与远方天柱峰剪影。",
+      "motifId": "nanyan_cliff",
+      "position": [
+        2.514,
+        18.64,
+        -90
+      ],
+      "rotY": -1.32,
+      "side": 1,
+      "stopProgress": 0.552,
+      "isArtifact": false
+    },
+    {
+      "id": "nanyan_warmth",
+      "actId": "act3",
+      "title": "青阶同行 · 崖间热茶",
+      "subtitle": "松风古道与山雾一盏人文双帧",
+      "altitudeM": 1022,
+      "place": "南岩古道 · 1050m",
+      "img": "/real_v3/warm_steps_real.jpg",
+      "credit": "goosmurf · CC BY 2.0",
+      "story": "海拔过千米，石阶渐陡、松涛愈响。古道上互道一声“前面就到”的同行旅人，与南岩道院石桌上冒着白气的一盏武当道茶，让险峻绝壁生出最动人的山间暖意。",
+      "photoSpot": "南岩至朝天宫松林青石道与乌鸦岭茶亭，雨后山雾轻漫时最易拍出光柱与茶烟层次。",
+      "motifId": "nanyan_tea",
+      "position": [
+        -4.886,
+        22.191,
+        -102
+      ],
+      "rotY": 1.32,
+      "side": -1,
+      "stopProgress": 0.624,
+      "isArtifact": false,
+      "secondaryImg": "/real_v3/warm_tea_real.jpg",
+      "secondaryTitle": "暗金热茶 · 晨雾盏香",
+      "secondaryCredit": "Michael.Camilleri · CC BY 2.0"
+    },
+    {
+      "id": "taihe_cliff",
+      "actId": "act3",
+      "title": "太和云宫 · 峭壁殿宇",
+      "subtitle": "绝顶南麓依崖叠筑的云端紫霄",
+      "altitudeM": 1246,
+      "place": "天柱峰南麓 · 1480m",
+      "img": "/gallery_real/taihe_palace.jpg",
+      "credit": "Gisling · CC BY-SA 3.0",
+      "story": "登临朝天宫之上，殿宇如生于峭壁岩隙之间，仰望即见一、二、三天门高悬云雾。再向前一步穿过三天门云幕，便是海拔 1612 米的武当极顶破晓云海。",
+      "photoSpot": "南岩古神道抬头仰望峭壁叠檐与云海翻涌，巳时流云穿殿时最具仙山纵深。",
+      "motifId": "nanyan_cliff",
+      "position": [
+        3.927,
+        26.883,
+        -113.5
+      ],
+      "rotY": -1.3,
+      "side": 1,
+      "stopProgress": 0.69,
+      "isArtifact": false
+    }
+  ],
+  "summitAltar": {
+    "id": "jinding_altar",
+    "actId": "act4",
+    "title": "天柱金顶 · 铜铸鎏金太和殿",
+    "subtitle": "海拔 1612 米 · 360° 破晓云海圣境",
+    "altitudeM": 1612,
+    "place": "天柱峰绝顶 · 明永乐十四年敕建",
+    "img": "/gallery_real/jindian_2025_a.jpg",
+    "credit": "Yumeto · CC BY-SA 4.0",
+    "secondaryImg": "/gallery_real/jinding_classic.jpg",
+    "secondaryTitle": "金顶铜殿 · 苍穹龙脊",
+    "secondaryCredit": "liuzr99 · CC BY-SA 2.0",
+    "panoramaImg": "/real_v3/rotunda_ancient_scroll_360.jpg",
+    "panoramaCredit": "北宋王希孟《千里江山图》公有领域 · CC0",
+    "story": "立于武当七十二峰主峰天柱峰极顶。明永乐年间以精铜铸造、通体鎏金，重檐庑殿历经六百年雷火风雪而不损。破晓云海在脚下翻涌如涛，此时可凝印一枚专属《武当云海时辰帖》珍藏。",
+    "photoSpot": "紫禁城东侧城垣迎晨曦逆光剪影，或西南观景台环拍金殿重檐与滚滚云海。",
+    "motifId": "jinding_dawn",
+    "position": [
+      0,
+      36.4,
+      -153.5
+    ],
+    "rotY": 0,
+    "side": 0,
+    "stopProgress": 0.84,
+    "isArtifact": false,
+    "isSummitAltar": true,
+    "shichenTrigger": true
+  }
+}

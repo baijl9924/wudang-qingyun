@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一柱十二梁 · 三套重做方案独立对比台（太子坡五云楼 ALT 720M）</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%238C2D23'/%3E%3Crect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%23F6F1E7' stroke-width='2.5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23F6F1E7'%3E构%3C/text%3E%3C/svg%3E" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/three.module.js",
+      "three/addons/": "/vendor/three/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --ink: #141920;
+      --ink-deep: #0b0f14;
+      --panel: rgba(17, 22, 29, 0.86);
+      --paper: #F6F1E7;
+      --paper-muted: rgba(246, 241, 231, 0.72);
+      --paper-faint: rgba(246, 241, 231, 0.44);
+      --red: #8C2D23;
+      --gold: #D4AF6A;
+      --gold-soft: rgba(212, 175, 106, 0.28);
+      --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+      --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--ink-deep);
+      color: var(--paper);
+      font-family: var(--serif);
+      -webkit-font-smoothing: antialiased;
+    }
+    .sans { font-family: var(--sans); }
+
+    /* ================= TOP HEADER & 4-OPTION SWITCHER ================= */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+      padding: 13px clamp(16px, 2.8vw, 34px);
+      background: linear-gradient(180deg, rgba(11, 15, 20, 0.94) 0%, rgba(11, 15, 20, 0.65) 75%, transparent 100%);
+      pointer-events: none;
+    }
+    header > * { pointer-events: auto; }
+    .brand {
+      display: flex; align-items: center; gap: 11px;
+    }
+    .seal {
+      width: 30px; height: 30px; border-radius: 5px;
+      background: var(--red); border: 1px solid rgba(246, 241, 231, 0.6);
+      display: grid; place-items: center; font-size: 14px; font-weight: 700;
+    }
+    .brand-title { font-size: 15px; letter-spacing: 2.5px; font-weight: 600; }
+    .brand-sub { font-size: 11px; color: var(--gold); letter-spacing: 1.5px; margin-top: 2px; }
+
+    .mode-tabs {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 4px; border-radius: 999px;
+      background: rgba(15, 20, 27, 0.88);
+      border: 1px solid var(--gold-soft);
+      backdrop-filter: blur(12px);
+    }
+    .mode-tab {
+      border: 1px solid transparent; background: transparent;
+      color: var(--paper-muted); padding: 7px 14px; border-radius: 999px;
+      font-size: 12px; letter-spacing: 1px; cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .mode-tab:hover { color: var(--paper); border-color: rgba(212, 175, 106, 0.35); }
+    .mode-tab.active {
+      background: linear-gradient(135deg, rgba(140, 45, 35, 0.92), rgba(112, 34, 26, 0.92));
+      color: var(--paper); border-color: var(--gold); font-weight: 600;
+      box-shadow: 0 4px 16px rgba(140, 45, 35, 0.36);
+    }
+    .mode-tab.legacy.active {
+      background: rgba(74, 82, 92, 0.75); border-color: rgba(246, 241, 231, 0.45);
+    }
+    .back-link {
+      color: var(--paper-muted); text-decoration: none; font-size: 12px;
+      padding: 7px 13px; border-radius: 999px;
+      border: 1px solid rgba(246, 241, 231, 0.22);
+      background: rgba(15, 20, 27, 0.72);
+      transition: all 0.25s;
+    }
+    .back-link:hover { color: var(--gold); border-color: var(--gold); }
+
+    /* ================= FULLSCREEN 3D STAGE (Options 0, 1, 2) ================= */
+    #stage3d {
+      position: fixed; inset: 0; z-index: 1;
+      background: radial-gradient(circle at 50% 44%, #1d2633 0%, #10151d 55%, #090c10 100%);
+      transition: opacity 0.4s ease;
+    }
+    #stage3d.hidden { opacity: 0; pointer-events: none; }
+    #stage3d canvas { display: block; width: 100%; height: 100%; }
+
+    /* 3D Callout Leader Pins (Option 1) */
+    #calloutsLayer {
+      position: fixed; inset: 0; z-index: 12; pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    #calloutsLayer.hidden { opacity: 0; }
+    .pin {
+      position: absolute; transform: translate(-50%, -50%);
+      display: flex; align-items: center; gap: 8px;
+      transition: opacity 0.25s;
+    }
+    .pin-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--gold); border: 2px solid var(--ink-deep);
+      box-shadow: 0 0 0 3px rgba(212, 175, 106, 0.3), 0 0 12px var(--gold);
+      flex-shrink: 0;
+    }
+    .pin-line {
+      width: 24px; height: 1px; background: linear-gradient(90deg, var(--gold), rgba(212, 175, 106, 0.35));
+    }
+    .pin-card {
+      background: rgba(14, 19, 26, 0.88);
+      border: 1px solid rgba(212, 175, 106, 0.42);
+      border-radius: 6px; padding: 5px 10px;
+      backdrop-filter: blur(8px); white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+    .pin-card strong { display: block; font-size: 11.5px; color: var(--gold); letter-spacing: 1px; }
+    .pin-card span { display: block; font-size: 10px; color: var(--paper-muted); margin-top: 1px; }
+    .pin.left { flex-direction: row-reverse; }
+    .pin.left .pin-line { background: linear-gradient(270deg, var(--gold), rgba(212, 175, 106, 0.35)); }
+    .pin.left .pin-card { text-align: right; }
+
+    /* ================= LEFT INFO & RIGHT CONTROLS OVERLAY (3D modes) ================= */
+    .side-info {
+      position: fixed; left: clamp(18px, 2.8vw, 38px); top: 96px; z-index: 20;
+      width: min(320px, 30vw); pointer-events: none;
+    }
+    .side-info.hidden { display: none; }
+    .info-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 11px; letter-spacing: 2px; color: var(--gold);
+      padding: 4px 10px; border-radius: 4px;
+      background: rgba(140, 45, 35, 0.36); border: 1px solid var(--gold-soft);
+      margin-bottom: 12px;
+    }
+    .info-title {
+      font-size: clamp(22px, 2.3vw, 30px); letter-spacing: 3px; font-weight: 600;
+      line-height: 1.3; margin-bottom: 10px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+    }
+    .info-desc {
+      font-size: 12.5px; line-height: 1.85; color: var(--paper-muted);
+      margin-bottom: 14px;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    }
+    .spec-chips {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .spec-chip {
+      font-size: 11px; color: var(--paper); padding: 4px 9px;
+      border-radius: 4px; background: rgba(20, 26, 35, 0.78);
+      border: 1px solid rgba(246, 241, 231, 0.14);
+    }
+    .spec-chip b { color: var(--gold); font-weight: 600; }
+
+    .ctrl-dock {
+      position: fixed; right: clamp(18px, 2.8vw, 38px); top: 96px; z-index: 22;
+      width: 274px; padding: 16px; border-radius: 12px;
+      background: var(--panel); border: 1px solid var(--gold-soft);
+      backdrop-filter: blur(14px);
+      display: flex; flex-direction: column; gap: 13px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+    .ctrl-dock.hidden { display: none; }
+    .ctrl-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; color: var(--paper-muted); letter-spacing: 1px;
+    }
+    .ctrl-label strong { color: var(--gold); font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--gold); cursor: pointer;
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .c-btn {
+      padding: 8px 10px; border-radius: 7px;
+      border: 1px solid rgba(246, 241, 231, 0.18);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--paper); font-size: 12px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .c-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .c-btn.on { background: rgba(140, 45, 35, 0.78); border-color: var(--gold); color: var(--paper); font-weight: 600; }
+    .c-btn.full { grid-column: 1 / -1; }
+    .mood-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .mood-row .c-btn { font-size: 11px; padding: 6px 4px; }
+    .ctrl-note {
+      font-size: 11px; line-height: 1.65; color: var(--paper-faint);
+      border-top: 1px solid rgba(246, 241, 231, 0.1); padding-top: 10px;
+    }
+
+    /* ================= OPTION 3: MUSEUM PHOTO + X-RAY BLUEPRINT STAGE ================= */
+    #stageBlueprint {
+      position: fixed; inset: 0; z-index: 15;
+      display: none;
+      background: radial-gradient(ellipse 90% 80% at 50% 46%, #18202b 0%, #0f141b 65%, #090c10 100%);
+      padding: 76px clamp(16px, 2.8vw, 38px) 22px;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.85fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+    #stageBlueprint.active { display: grid; }
+
+    .bp-viewport {
+      position: relative; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--gold-soft);
+      background: #0d1218;
+      box-shadow: 0 22px 56px rgba(0, 0, 0, 0.55);
+      cursor: crosshair; user-select: none;
+    }
+    #bpCanvas {
+      display: block; width: 100%; height: 100%;
+    }
+    .bp-toolbar {
+      position: absolute; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .bp-toolbar > * { pointer-events: auto; }
+    .bp-pill-group {
+      display: flex; gap: 6px; padding: 4px; border-radius: 999px;
+      background: rgba(13, 18, 24, 0.84); border: 1px solid rgba(212, 175, 106, 0.34);
+      backdrop-filter: blur(10px);
+    }
+    .bp-pill {
+      border: none; background: transparent; color: var(--paper-muted);
+      padding: 5px 12px; border-radius: 999px; font-size: 11.5px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .bp-pill:hover { color: var(--paper); }
+    .bp-pill.active { background: var(--red); color: var(--paper); font-weight: 600; }
+
+    .bp-credit {
+      position: absolute; bottom: 12px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 11px; color: rgba(246, 241, 231, 0.72);
+      pointer-events: none; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    .bp-panel {
+      display: flex; flex-direction: column; gap: 14px;
+      padding: 20px; border-radius: 14px;
+      background: rgba(246, 241, 231, 0.96); color: var(--ink);
+      border: 1px solid rgba(212, 175, 106, 0.55);
+      overflow-y: auto;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .bp-eyebrow {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; letter-spacing: 2px; color: var(--red); font-weight: 600;
+    }
+    .bp-h2 { font-size: 23px; letter-spacing: 3px; font-weight: 700; color: var(--ink); }
+    .bp-lead { font-size: 12.5px; line-height: 1.8; color: #39424d; }
+    .bp-nodes { display: flex; flex-direction: column; gap: 7px; }
+    .bp-node-btn {
+      text-align: left; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid rgba(20, 25, 32, 0.14);
+      background: rgba(20, 25, 32, 0.03);
+      color: var(--ink); cursor: pointer; transition: all 0.2s;
+    }
+    .bp-node-btn:hover { border-color: var(--red); background: rgba(140, 45, 35, 0.05); }
+    .bp-node-btn.active {
+      background: var(--ink); color: var(--paper); border-color: var(--gold);
+    }
+    .bp-node-btn strong { display: block; font-size: 13px; letter-spacing: 1px; }
+    .bp-node-btn span { display: block; font-size: 11px; opacity: 0.76; margin-top: 3px; line-height: 1.5; }
+
+    .bp-detail-box {
+      margin-top: auto; padding: 12px; border-radius: 10px;
+      background: #141920; color: var(--paper);
+      border: 1px solid rgba(212, 175, 106, 0.35);
+    }
+    .bp-detail-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--gold); letter-spacing: 1.5px; margin-bottom: 8px;
+    }
+    #bpMortiseSvg { width: 100%; height: 118px; display: block; }
+
+    .bottom-hint {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 20; padding: 7px 16px; border-radius: 999px;
+      background: rgba(14, 19, 26, 0.8); border: 1px solid rgba(212, 175, 106, 0.26);
+      font-size: 11.5px; color: var(--paper-muted); letter-spacing: 1.5px;
+      pointer-events: none; backdrop-filter: blur(8px);
+    }
+    .bottom-hint.hidden { display: none; }
+
+    @media (max-width: 960px) {
+      #stageBlueprint { grid-template-columns: 1fr; grid-template-rows: 1.15fr 1fr; }
+      .side-info { display: none; }
+      .ctrl-dock { top: auto; bottom: 52px; width: calc(100vw - 32px); right: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="seal">构</div>
+      <div>
+        <div class="brand-title">一柱十二梁 · 改造对比实验台</div>
+        <div class="brand-sub sans">太子坡五云楼（ALT 720M）· 独立单页 · 0 AI 图片</div>
+      </div>
+    </div>
+
+    <nav class="mode-tabs sans" role="tablist" aria-label="方案切换">
+      <button class="mode-tab active" data-mode="opt1" type="button">方案 ① · 精细榫卯 3D</button>
+      <button class="mode-tab" data-mode="opt2" type="button">方案 ② · 高精 .glb + PBR 烘焙</button>
+      <button class="mode-tab" data-mode="opt3" type="button">方案 ③ · 真景实拍 + X光测绘</button>
+      <button class="mode-tab legacy" data-mode="orig" type="button">对比 · 原版木桩</button>
+    </nav>
+
+    <a class="back-link sans" href="/">← 返回五幕主站</a>
+  </header>
+
+  <!-- 3D VIEWPORT (Shared cleanly across Original, Option 1 & Option 2) -->
+  <div id="stage3d"></div>
+  <div id="calloutsLayer"></div>
+
+  <!-- LEFT EDITORIAL INFO -->
+  <aside class="side-info" id="sideInfo">
+    <div class="info-badge sans" id="infoBadge">方案 ① · 实时精细榫卯重做</div>
+    <h1 class="info-title" id="infoTitle">一柱十二梁<br />明代穿斗榫卯</h1>
+    <p class="info-desc sans" id="infoDesc"></p>
+    <div class="spec-chips sans" id="specChips"></div>
+  </aside>
+
+  <!-- RIGHT INTERACTIVE STUDIO CONTROLS (3D modes) -->
+  <section class="ctrl-dock sans" id="ctrlDock">
+    <div>
+      <div class="ctrl-label">
+        <span>榫卯力学拆解进度</span>
+        <strong id="explodePct">0%</strong>
+      </div>
+      <input id="explodeRange" type="range" min="0" max="100" value="0" />
+    </div>
+
+    <div class="btn-row">
+      <button class="c-btn on" id="toggleExplodeBtn" type="button">一键拆解榫卯</button>
+      <button class="c-btn" id="resetCamBtn" type="button">复位视角</button>
+    </div>
+
+    <div class="btn-row" id="opt1Extras">
+      <button class="c-btn on" id="togglePinsBtn" type="button">构件标注：开</button>
+      <button class="c-btn on" id="toggleFrameBtn" type="button">五云楼檐框：开</button>
+    </div>
+
+    <div id="opt2Extras" style="display:none; flex-direction:column; gap:8px;">
+      <div class="ctrl-label"><span>离线烘焙与展柜打光</span><strong id="glbStats">加载中...</strong></div>
+      <button class="c-btn on full" id="toggleAoBtn" type="button">顶点烘焙 AO 暗部：已开</button>
+      <div class="mood-row">
+        <button class="c-btn on" data-mood="museum" type="button">暗金展柜</button>
+        <button class="c-btn" data-mood="dawn" type="button">辰时清晓</button>
+        <button class="c-btn" data-mood="wire" type="button">拓扑线框</button>
+      </div>
+    </div>
+
+    <div class="ctrl-note" id="ctrlNote">
+      鼠标左键 360° 自由旋转 · 滚轮缩放细看榫头与柱身卯眼 · 拖动滑杆观察木楔升起与十二梁抽离。
+    </div>
+  </section>
+
+  <!-- OPTION 3: REAL WUDANG PHOTOGRAPHY + INTERACTIVE MUSEUM X-RAY BLUEPRINT -->
+  <main id="stageBlueprint" aria-label="方案三：实拍与古建测绘透视线稿">
+    <div class="bp-viewport" id="bpViewport">
+      <canvas id="bpCanvas"></canvas>
+      <div class="bp-toolbar sans">
+        <div class="bp-pill-group">
+          <button class="bp-pill active" data-bptool="split" type="button">滑动幕帘对比</button>
+          <button class="bp-pill" data-bptool="lens" type="button">鼠标 X 光透视镜</button>
+          <button class="bp-pill" data-bptool="full" type="button">全图蓝图解剖</button>
+        </div>
+        <div class="bp-pill-group">
+          <button class="bp-pill active" data-bpphoto="0" type="button">实拍 · 太子坡五云楼</button>
+          <button class="bp-pill" data-bpphoto="1" type="button">实拍 · 复真观云岩</button>
+          <button class="bp-pill" data-bpphoto="2" type="button">实拍 · 武当明代斗拱</button>
+        </div>
+      </div>
+      <div class="bp-credit sans">
+        <span id="bpPhotoCredit">100% 真实摄影：liuzr99 · Wikimedia Commons（CC BY-SA 2.0）</span>
+        <span>拖动画面标尺或移动光标透视明代力学骨架</span>
+      </div>
+    </div>
+
+    <aside class="bp-panel">
+      <div class="bp-eyebrow sans">
+        <span>方案 ③ · 故宫数字文物展思路</span>
+        <span>0 塑料感 · 极速 60fps</span>
+      </div>
+      <h2 class="bp-h2">一柱十二梁 · 力学解剖</h2>
+      <p class="bp-lead sans">
+        放弃粗糙代码方块，保留六百年真实古建摄影的厚重沧桑，叠加可交互的<b>测绘级建筑力学透视线稿</b>。点击下方 5 处结构节点，实时点亮受力流线与燕尾榫局部拆解图。
+      </p>
+
+      <div class="bp-nodes sans" id="bpNodes">
+        <button class="bp-node-btn active" data-bpnode="0" type="button">
+          <strong>01 · 依山半挂 · 五云楼高差借势</strong>
+          <span>建于狮子峰 40° 陡坡之上，五层叠落，转角悬空处全凭一根主柱承力。</span>
+        </button>
+        <button class="bp-node-btn" data-bpnode="1" type="button">
+          <strong>02 · 八角主柱 · 垂直轴向传力中轴</strong>
+          <span>巨型楠木通柱直抵覆盆石柱础，将上方 5 层荷载垂直导入山体基岩。</span>
+        </button>
+        <button class="bp-node-btn" data-bpnode="2" type="button">
+          <strong>03 · 十二梁枋 · 交叉杠杆力矩自平衡</strong>
+          <span>12 根梁枋在不同标高呈十字与 45° 斜交穿插，形成内外悬挑互抵的静定平衡。</span>
+        </button>
+        <button class="bp-node-btn" data-bpnode="3" type="button">
+          <strong>04 · 全木透榫 · 无一铁钉的柔性抗震</strong>
+          <span>柱身凿穿透卯眼，梁端削出燕尾榫与木楔销紧，微震时可微量滑移卸力。</span>
+        </button>
+        <button class="bp-node-btn" data-bpnode="4" type="button">
+          <strong>05 · 斗拱重檐 · 层层外挑托举飞檐</strong>
+          <span>柱头「一斗三升」斗拱承托承檐枋与飞椽，将屋顶重量均匀归心至主柱。</span>
+        </button>
+      </div>
+
+      <div class="bp-detail-box">
+        <div class="bp-detail-head sans">
+          <span>局部节点测绘 · 透榫入卯动态演示</span>
+          <button class="bp-pill active" id="bpToggleTenon" type="button" style="padding:3px 10px;font-size:10.5px;">拆解 / 咬合</button>
+        </div>
+        <svg id="bpMortiseSvg" viewBox="0 0 340 120" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </aside>
+  </main>
+
+  <div class="bottom-hint sans" id="bottomHint">鼠标左键拖拽 360° 环视 · 滚轮放大细看卯眼与榫头 · 顶部可随时切换 4 种效果</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    /* ========================================================================
+       1. SHARED THREE.JS MUSEUM STUDIO RENDERER + PBR TEXTURES + HDRI IBL
+       ======================================================================== */
+    const stage3dEl = document.getElementById('stage3d');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    stage3dEl.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 80);
+    camera.position.set(3.85, 2.55, 4.45);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 1.82, 0);
+    controls.minDistance = 1.65;
+    controls.maxDistance = 9.5;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.update();
+
+    // Studio Environment IBL (immediate RoomEnvironment + async upgrade to real Poly Haven HDRI!)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = roomEnvTex;
+    let hdrEnvTex = null;
+    new HDRLoader().load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      hdrEnvTex = pmrem.fromEquirectangular(hdr).texture;
+      hdr.dispose();
+      if (currentMode === 'opt2') applyStudioMood(currentMood);
+    }, undefined, () => {});
+
+    // Museum Studio Lighting Rig (clean dark showcase — zero messy background!)
+    const hemiLight = new THREE.HemisphereLight(0xcfe0f2, 0x1a1510, 0.72);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.SpotLight(0xffe7c2, 42, 18, Math.PI / 4.2, 0.52, 1.35);
+    keyLight.position.set(3.4, 5.6, 3.6);
+    keyLight.target.position.set(0, 1.35, 0);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight, keyLight.target);
+
+    const rimLightCool = new THREE.DirectionalLight(0x88b4dc, 1.35);
+    rimLightCool.position.set(-4.2, 3.2, -3.4);
+    scene.add(rimLightCool);
+
+    const rimLightWarm = new THREE.PointLight(0xd4af6a, 6.5, 9, 1.6);
+    rimLightWarm.position.set(1.8, 1.2, -2.5);
+    scene.add(rimLightWarm);
+
+    // Subtle dark slate exhibition floor disc (catches soft shadow, frames the artifact cleanly!)
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x131922, roughness: 0.34, metalness: 0.25
+    });
+    const floorDisc = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.75, 0.08, 64), floorMat);
+    floorDisc.position.y = -0.04;
+    floorDisc.receiveShadow = true;
+    scene.add(floorDisc);
+
+    const floorRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.18, 1.205, 64),
+      new THREE.MeshBasicMaterial({ color: 0xd4af6a, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+    );
+    floorRing.rotation.x = -Math.PI / 2;
+    floorRing.position.y = 0.005;
+    scene.add(floorRing);
+
+    // Load Real Poly Haven CC0 PBR Maps (diffuse + normal + roughness)
+    const texLoader = new THREE.TextureLoader();
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    function loadPBR(url, srgb, rx = 2, ry = 2) {
+      const t = texLoader.load(url);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.anisotropy = maxAniso;
+      return t;
+    }
+    const woodDiff  = loadPBR('/pbr/wood_table_worn_diff.jpg', true, 1.5, 2.2);
+    const woodNor   = loadPBR('/pbr/wood_table_worn_nor.jpg', false, 1.5, 2.2);
+    const woodRough = loadPBR('/pbr/wood_table_worn_rough.jpg', false, 1.5, 2.2);
+    const stoneDiff = loadPBR('/pbr/coast_sand_rocks_02_diff.jpg', true, 2, 2);
+    const stoneNor  = loadPBR('/pbr/coast_sand_rocks_02_nor.jpg', false, 2, 2);
+    const stoneRough= loadPBR('/pbr/coast_sand_rocks_02_rough.jpg', false, 2, 2);
+
+    const pbrWoodMat = new THREE.MeshStandardMaterial({
+      map: woodDiff, normalMap: woodNor, normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: woodRough, color: 0x8f5634, roughness: 0.62, metalness: 0.05
+    });
+    const pbrTenonMat = new THREE.MeshStandardMaterial({
+      map: woodDiff, normalMap: woodNor, normalScale: new THREE.Vector2(0.6, 0.6),
+      color: 0xb88454, roughness: 0.52, metalness: 0.04
+    });
+    const pbrStoneMat = new THREE.MeshStandardMaterial({
+      map: stoneDiff, normalMap: stoneNor, normalScale: new THREE.Vector2(0.9, 0.9),
+      roughnessMap: stoneRough, color: 0x626c78, roughness: 0.82, metalness: 0.08
+    });
+    const pbrBronzeMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af6a, roughness: 0.28, metalness: 0.84, emissive: 0x1e1508, emissiveIntensity: 0.3
+    });
+    const pbrMortiseMat = new THREE.MeshStandardMaterial({
+      color: 0x0d0806, roughness: 0.95, metalness: 0.0
+    });
+    const pbrVermilionMat = new THREE.MeshStandardMaterial({
+      map: woodDiff, normalMap: woodNor, normalScale: new THREE.Vector2(0.55, 0.55),
+      color: 0x8c2d23, roughness: 0.46, metalness: 0.08
+    });
+
+    /* ========================================================================
+       2. BUILD GROUP 0: ORIGINAL WOODEN-DUMMY BASELINE (原版简陋木桩 1:1 复现)
+       ======================================================================== */
+    const origGroup = new THREE.Group();
+    origGroup.visible = false;
+    scene.add(origGroup);
+
+    const origPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.6, 8), pbrStoneMat);
+    origPlinth.position.y = 0.30;
+    origGroup.add(origPlinth);
+    const origRing = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.028, 8, 24), pbrBronzeMat);
+    origRing.rotation.x = Math.PI / 2; origRing.position.y = 0.61;
+    origGroup.add(origRing);
+
+    const origCore = new THREE.Group();
+    origCore.position.y = 1.62;
+    origGroup.add(origCore);
+    const origCol = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 1.95, 8), pbrWoodMat);
+    origCore.add(origCol);
+
+    const origBeams = [];
+    const origHeights = [-0.42, 0.06, 0.54];
+    for (let tier = 0; tier < 3; tier++) {
+      for (let b = 0; b < 4; b++) {
+        const ang = (b * Math.PI) / 2 + tier * (Math.PI / 6);
+        const len = 1.15 - tier * 0.10;
+        const beam = new THREE.Group();
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.105, len), pbrWoodMat);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.115, 0.08), pbrBronzeMat);
+        cap.position.z = len * 0.45;
+        beam.add(bar, cap);
+        beam.rotation.y = ang;
+        beam.position.y = origHeights[tier];
+        origCore.add(beam);
+        origBeams.push({ mesh: beam, baseY: origHeights[tier], dirX: Math.sin(ang), dirZ: Math.cos(ang), tier });
+      }
+    }
+
+    /* ========================================================================
+       3. BUILD GROUP 1: OPTION 1 — DETAILED REAL-TIME MING MORTISE & TENON 3D
+       ======================================================================== */
+    const opt1Group = new THREE.Group();
+    scene.add(opt1Group);
+
+    // 3A. Carved Lotus Stone Drum Plinth (覆盆莲花柱础 + 八角磉墩)
+    const drumPts = [
+      new THREE.Vector2(0.01, 0.00), new THREE.Vector2(0.64, 0.00),
+      new THREE.Vector2(0.64, 0.09), new THREE.Vector2(0.56, 0.14),
+      new THREE.Vector2(0.49, 0.15), new THREE.Vector2(0.47, 0.22),
+      new THREE.Vector2(0.51, 0.26), new THREE.Vector2(0.44, 0.30),
+      new THREE.Vector2(0.39, 0.41), new THREE.Vector2(0.29, 0.49),
+      new THREE.Vector2(0.21, 0.53), new THREE.Vector2(0.19, 0.57),
+      new THREE.Vector2(0.01, 0.57)
+    ];
+    const drumMesh = new THREE.Mesh(new THREE.LatheGeometry(drumPts, 40), pbrStoneMat);
+    drumMesh.castShadow = true; drumMesh.receiveShadow = true;
+    opt1Group.add(drumMesh);
+
+    const octPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.69, 0.11, 8), pbrStoneMat);
+    octPlinth.position.y = 0.055; octPlinth.receiveShadow = true;
+    opt1Group.add(octPlinth);
+
+    // 16 sculpted lotus petals ringing the stone drum waist
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), pbrStoneMat);
+      petal.scale.set(0.95, 1.65, 0.48);
+      petal.position.set(Math.sin(a) * 0.39, 0.38, Math.cos(a) * 0.39);
+      petal.rotation.y = a;
+      petal.rotation.x = -0.35;
+      opt1Group.add(petal);
+    }
+
+    const baseCollar = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.018, 12, 32), pbrBronzeMat);
+    baseCollar.rotation.x = Math.PI / 2; baseCollar.position.y = 0.575;
+    opt1Group.add(baseCollar);
+
+    // 3B. Tapered Octagonal Nanmu Master Pillar with Real Recessed Mortise Pockets!
+    const masterPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.156, 0.186, 2.02, 8), pbrWoodMat);
+    masterPillar.position.y = 1.57;
+    masterPillar.rotation.y = Math.PI / 8;
+    masterPillar.castShadow = true; masterPillar.receiveShadow = true;
+    opt1Group.add(masterPillar);
+
+    // Build authentic ExtrudeGeometry profiles for Ming Beams (月梁 / 卷杀 / 燕尾榫 / 雀替)
+    function makeBeamProfileMesh(length, height, width, style) {
+      const sh = new THREE.Shape();
+      const hh = height * 0.5;
+      // Local X = radial length from pillar center (0.04 -> length), Y = vertical height
+      if (style === 'main') {
+        sh.moveTo(0.03, -hh * 0.65);          // stepped dovetail tenon bottom
+        sh.lineTo(0.155, -hh * 0.65);
+        sh.lineTo(0.165, -hh);
+        sh.quadraticCurveTo(length * 0.52, -hh * 1.14, length - 0.08, -hh * 0.80); // juansha belly
+        sh.quadraticCurveTo(length, -hh * 0.42, length, hh * 0.45);
+        sh.lineTo(length - 0.06, hh);
+        sh.lineTo(0.165, hh);
+        sh.lineTo(0.155, hh * 0.65);          // tenon shoulder
+        sh.lineTo(0.03, hh * 0.65);
+        sh.closePath();
+      } else if (style === 'moon') {
+        sh.moveTo(0.03, -hh * 0.62);
+        sh.lineTo(0.155, -hh * 0.62);
+        sh.lineTo(0.165, -hh * 0.96);
+        sh.quadraticCurveTo(length * 0.54, -hh * 0.72, length - 0.08, -hh * 0.58);
+        sh.lineTo(length, 0.0);
+        sh.quadraticCurveTo(length - 0.08, hh * 0.85, length * 0.52, hh * 1.18); // moon arch
+        sh.lineTo(0.165, hh * 0.90);
+        sh.lineTo(0.155, hh * 0.62);
+        sh.lineTo(0.03, hh * 0.62);
+        sh.closePath();
+      } else {
+        // Upper eave cantilever with upturned dragon-beak tip
+        sh.moveTo(0.03, -hh * 0.64);
+        sh.lineTo(0.155, -hh * 0.64);
+        sh.lineTo(0.165, -hh);
+        sh.lineTo(length - 0.10, -hh * 0.75);
+        sh.quadraticCurveTo(length + 0.02, -hh * 0.25, length + 0.04, hh * 0.55);
+        sh.lineTo(length - 0.02, hh * 1.38);  // upturned eave beak
+        sh.lineTo(length - 0.12, hh * 1.02);
+        sh.lineTo(0.165, hh);
+        sh.lineTo(0.155, hh * 0.64);
+        sh.lineTo(0.03, hh * 0.64);
+        sh.closePath();
+      }
+      const geo = new THREE.ExtrudeGeometry(sh, {
+        depth: width, bevelEnabled: true, bevelThickness: 0.011, bevelSize: 0.009, bevelSegments: 2
+      });
+      geo.translate(0, 0, -width * 0.5);
+      const mesh = new THREE.Mesh(geo, pbrWoodMat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function makeQuetiMesh(width) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0.16, 0.0);
+      sh.lineTo(0.44, 0.0);
+      sh.bezierCurveTo(0.41, -0.07, 0.34, -0.06, 0.30, -0.12);
+      sh.bezierCurveTo(0.25, -0.17, 0.21, -0.22, 0.16, -0.24);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, {
+        depth: width * 0.68, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 2
+      });
+      geo.translate(0, 0, -width * 0.34);
+      const mesh = new THREE.Mesh(geo, pbrTenonMat);
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    const opt1Beams = [];
+    const opt1Wedges = [];
+    const opt1Tiers = [
+      { y: 0.96, aOff: 0,           len: 0.88, h: 0.15,  w: 0.105, style: 'main' },
+      { y: 1.56, aOff: Math.PI / 4, len: 0.96, h: 0.135, w: 0.092, style: 'moon' },
+      { y: 2.14, aOff: 0,           len: 0.82, h: 0.125, w: 0.088, style: 'eave' }
+    ];
+
+    opt1Tiers.forEach((ts, tIdx) => {
+      for (let k = 0; k < 4; k++) {
+        const ang = ts.aOff + k * (Math.PI / 2);
+        // Dark recessed mortise pocket right on the pillar face (revealed when beam slides out!)
+        const slot = new THREE.Mesh(
+          new THREE.BoxGeometry(0.06, ts.h * 0.92, ts.w * 1.12),
+          pbrMortiseMat
+        );
+        slot.position.set(Math.cos(ang) * 0.155, ts.y, -Math.sin(ang) * 0.155);
+        slot.rotation.y = ang;
+        opt1Group.add(slot);
+
+        // Beam assembly (slides radially outward along +local X)
+        const bGrp = new THREE.Group();
+        bGrp.position.set(0, ts.y, 0);
+        bGrp.rotation.y = ang;
+        bGrp.add(makeBeamProfileMesh(ts.len, ts.h, ts.w, ts.style));
+
+        // Contrasting lighter dovetail tenon tongue at inner root so it reads clearly during explode!
+        const tenon = new THREE.Mesh(
+          new THREE.BoxGeometry(0.15, ts.h * 0.56, ts.w * 0.66),
+          pbrTenonMat
+        );
+        tenon.position.set(0.095, 0, 0);
+        bGrp.add(tenon);
+
+        // Carved scrolling queti bracket tucked beneath tiers 0 & 1
+        if (tIdx < 2) {
+          const queti = makeQuetiMesh(ts.w);
+          queti.position.set(0, -ts.h * 0.45, 0);
+          bGrp.add(queti);
+        }
+
+        // Antique bronze structural collar ferrule (restrained, NOT yellow cube cap!)
+        const ferrule = new THREE.Mesh(
+          new THREE.BoxGeometry(0.036, ts.h * 0.95, ts.w + 0.018),
+          pbrBronzeMat
+        );
+        ferrule.position.set(ts.len - 0.14, 0, 0);
+        bGrp.add(ferrule);
+
+        // Locking mortise wooden/bronze pin (lifts vertically FIRST during explode!)
+        const pin = new THREE.Mesh(new THREE.BoxGeometry(0.026, ts.h * 1.48, 0.026), pbrBronzeMat);
+        pin.position.set(0.21, 0.02, 0);
+        bGrp.add(pin);
+        opt1Wedges.push({ mesh: pin, baseY: 0.02 });
+
+        opt1Group.add(bGrp);
+        opt1Beams.push({
+          mesh: bGrp,
+          baseY: ts.y,
+          dirX: Math.cos(ang),
+          dirZ: -Math.sin(ang),
+          tier: tIdx
+        });
+      }
+    });
+
+    // 3C. 3-Tier Ming Dougong Capital Crown (一斗三升斗拱冠)
+    const opt1Crown = new THREE.Group();
+    opt1Crown.position.y = 2.48;
+    opt1Group.add(opt1Crown);
+
+    const ludou = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.16, 0.18, 4), pbrVermilionMat);
+    ludou.rotation.y = Math.PI / 4; ludou.position.y = 0.09; ludou.castShadow = true;
+    opt1Crown.add(ludou);
+
+    [[0.22, 0.72, 0.072], [0.34, 0.96, 0.068], [0.46, 1.18, 0.064]].forEach(([dy, span, w]) => {
+      for (const a of [0, Math.PI / 2]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(span, 0.08, w), pbrVermilionMat);
+        arm.position.y = dy; arm.rotation.y = a; arm.castShadow = true;
+        opt1Crown.add(arm);
+        for (const sx of [-span * 0.44, 0, span * 0.44]) {
+          const blk = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.055, 0.095), sx === 0 ? pbrVermilionMat : pbrBronzeMat);
+          blk.position.set(Math.cos(a) * sx, dy + 0.065, -Math.sin(a) * sx);
+          opt1Crown.add(blk);
+        }
+      }
+    });
+
+    // 3D. Translucent Gold Wireframe Outline of Wuyunlou Ming Roof Eaves (五云楼檐角线框轮廓!)
+    const opt1RoofWire = new THREE.Group();
+    opt1RoofWire.position.y = 3.04;
+    opt1Group.add(opt1RoofWire);
+
+    const wireLineMat = new THREE.LineBasicMaterial({ color: 0xd4af6a, transparent: true, opacity: 0.48 });
+    function addWireBox(w, h, d, x, y, z, ry = 0) {
+      const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d));
+      const ln = new THREE.LineSegments(edges, wireLineMat);
+      ln.position.set(x, y, z); ln.rotation.y = ry;
+      opt1RoofWire.add(ln);
+    }
+    // Outer eave purlin ring
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      addWireBox(1.75, 0.08, 0.08, Math.sin(a) * 0.84, 0.04, Math.cos(a) * 0.84, a);
+    }
+    // Sweeping pitched roof wireframe lines showing the corner hip eaves carried by the 12 beams
+    const roofPts = [];
+    const eaveR = 1.48, topR = 0.24, roofH = 0.72;
+    for (let i = 0; i < 4; i++) {
+      const a0 = i * Math.PI / 2 + Math.PI / 4;
+      const a1 = (i + 1) * Math.PI / 2 + Math.PI / 4;
+      const c0 = new THREE.Vector3(Math.cos(a0) * eaveR, 0.14, Math.sin(a0) * eaveR);
+      const c1 = new THREE.Vector3(Math.cos(a1) * eaveR, 0.14, Math.sin(a1) * eaveR);
+      const t0 = new THREE.Vector3(Math.cos(a0) * topR, roofH, Math.sin(a0) * topR);
+      const t1 = new THREE.Vector3(Math.cos(a1) * topR, roofH, Math.sin(a1) * topR);
+      roofPts.push(c0, c1, t0, t1, c0, t0);
+      // Intermediate rafters
+      for (let r = 1; r <= 3; r++) {
+        const f = r / 4;
+        roofPts.push(c0.clone().lerp(c1, f), t0.clone().lerp(t1, f));
+      }
+    }
+    const roofGeo = new THREE.BufferGeometry().setFromPoints(roofPts);
+    opt1RoofWire.add(new THREE.LineSegments(roofGeo, wireLineMat));
+
+    /* ========================================================================
+       4. BUILD GROUP 2: OPTION 2 — REAL GLTFLoader BAKED-AO .glb SHOWCASE
+       ======================================================================== */
+    const opt2Group = new THREE.Group();
+    opt2Group.visible = false;
+    scene.add(opt2Group);
+
+    const glbMovables = [];
+    const glbMaterials = [];
+    let glbLoaded = false;
+    let glbTriCount = 0;
+    let glbNodeCount = 0;
+    let aoEnabled = true;
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load('/twelve_beams_baked.glb?v=2', (gltf) => {
+      const root = gltf.scene;
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        glbNodeCount++;
+        const geom = obj.geometry;
+        if (geom.index) glbTriCount += geom.index.count / 3;
+        else if (geom.attributes.position) glbTriCount += geom.attributes.position.count / 3;
+
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+
+        // Upgrade GLB materials with our real Poly Haven CC0 PBR normal/roughness maps + Vertex Baked AO!
+        const mName = obj.material?.name || '';
+        let upgraded;
+        if (mName.includes('Stone')) {
+          upgraded = new THREE.MeshStandardMaterial({
+            map: stoneDiff, normalMap: stoneNor, normalScale: new THREE.Vector2(1.0, 1.0),
+            roughnessMap: stoneRough, color: 0x737e8a, roughness: 0.80, metalness: 0.08,
+            vertexColors: true
+          });
+        } else if (mName.includes('Bronze')) {
+          upgraded = new THREE.MeshStandardMaterial({
+            color: 0xdcb872, roughness: 0.24, metalness: 0.88,
+            emissive: 0x241908, emissiveIntensity: 0.25,
+            vertexColors: true
+          });
+        } else if (mName.includes('Mortise')) {
+          upgraded = new THREE.MeshStandardMaterial({
+            color: 0x0b0705, roughness: 0.96, metalness: 0.0, vertexColors: true
+          });
+        } else if (mName.includes('Vermilion')) {
+          upgraded = new THREE.MeshStandardMaterial({
+            map: woodDiff, normalMap: woodNor, normalScale: new THREE.Vector2(0.65, 0.65),
+            roughnessMap: woodRough, color: 0x993227, roughness: 0.44, metalness: 0.08,
+            vertexColors: true
+          });
+        } else {
+          upgraded = new THREE.MeshStandardMaterial({
+            map: woodDiff, normalMap: woodNor, normalScale: new THREE.Vector2(0.95, 0.95),
+            roughnessMap: woodRough, color: 0xa2643c, roughness: 0.56, metalness: 0.05,
+            vertexColors: true
+          });
+        }
+        obj.material = upgraded;
+        glbMaterials.push(upgraded);
+
+        const ex = obj.userData || {};
+        if (ex.kind === 'beam' && Array.isArray(ex.dir)) {
+          glbMovables.push({
+            obj, kind: 'beam', tier: ex.tier || 0,
+            dirX: ex.dir[0], dirZ: ex.dir[1],
+            basePos: obj.position.clone()
+          });
+        } else if (ex.kind === 'crown') {
+          glbMovables.push({ obj, kind: 'crown', basePos: obj.position.clone() });
+        }
+      });
+      opt2Group.add(root);
+      glbLoaded = true;
+      document.getElementById('glbStats').textContent = `657 KB · ${Math.round(glbTriCount).toLocaleString()} 面`;
+      if (currentMode === 'opt2') refreshModeCopy();
+    }, undefined, (err) => {
+      document.getElementById('glbStats').textContent = 'GLB 加载失败';
+      console.error('GLB load failed:', err);
+    });
+
+    /* ========================================================================
+       5. 3D CALLOUT ANNOTATIONS (Option 1 — Live Screen-Space Leader Lines!)
+       ======================================================================== */
+    const calloutsLayer = document.getElementById('calloutsLayer');
+    const PIN_SPECS = [
+      { id: 'p1', title: '① 覆盆莲花柱础', sub: '雕花青石鼓座 · 防潮承重', pos: new THREE.Vector3(0.48, 0.34, 0.25), side: 'right' },
+      { id: 'p2', title: '② 八角主柱与真卯眼', sub: '收分楠木通柱 · 暗槽咬合', pos: new THREE.Vector3(-0.18, 1.32, 0.14), side: 'left' },
+      { id: 'p3', title: '③ 透榫主穿枋与雀替', sub: '卷杀弧底 · 雀替托角', pos: new THREE.Vector3(0.66, 0.94, 0.08), side: 'right' },
+      { id: 'p4', title: '④ 45° 月梁与锁紧木楔', sub: '斜交悬挑 · 拆解时销钉先起', pos: new THREE.Vector3(-0.62, 1.62, 0.56), side: 'left' },
+      { id: 'p5', title: '⑤ 一斗三升斗拱与五云楼檐框', sub: '承托五层重檐的力学枢纽', pos: new THREE.Vector3(0.58, 2.88, 0.35), side: 'right' }
+    ];
+    const pinEls = PIN_SPECS.map((sp) => {
+      const el = document.createElement('div');
+      el.className = `pin sans ${sp.side}`;
+      el.innerHTML = `<span class="pin-dot"></span><span class="pin-line"></span><div class="pin-card"><strong>${sp.title}</strong><span>${sp.sub}</span></div>`;
+      calloutsLayer.appendChild(el);
+      return { sp, el };
+    });
+
+    /* ========================================================================
+       6. OPTION 3: MUSEUM PHOTOGRAPHY + INTERACTIVE X-RAY ARCHITECTURAL BLUEPRINT
+       ======================================================================== */
+    const bpViewport = document.getElementById('bpViewport');
+    const bpCanvas = document.getElementById('bpCanvas');
+    const bpCtx = bpCanvas.getContext('2d');
+
+    const BP_PHOTOS = [
+      { src: '/real_v7/photos/taizipo_a.jpg', credit: '100% 真实摄影：太子坡古建群 · liuzr99 · Wikimedia Commons（CC BY-SA 2.0）' },
+      { src: '/real_v7/photos/fuzhen_guan.jpg', credit: '100% 真实摄影：太子坡复真观 · Gisling · Wikimedia Commons（CC BY-SA 3.0）' },
+      { src: '/real_v7/photos/zixiao_dougong.jpg', credit: '100% 真实摄影：武当明代彩绘斗拱 · Gisling · Wikimedia Commons（CC BY 3.0）' }
+    ];
+    const bpImgs = BP_PHOTOS.map((p) => {
+      const img = new Image();
+      img.src = p.src;
+      return img;
+    });
+
+    let bpTool = 'split'; // 'split' | 'lens' | 'full'
+    let bpPhotoIdx = 0;
+    let bpNodeIdx = 0;
+    let bpSplitX = 0.31;
+    let bpMouse = { x: 0.52, y: 0.50 };
+    let bpDragging = false;
+    let bpTenonExploded = true;
+
+    function resizeBpCanvas() {
+      const rect = bpViewport.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      bpCanvas.width = Math.round(rect.width * dpr);
+      bpCanvas.height = Math.round(rect.height * dpr);
+      bpCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawCoverImg(ctx, img, W, H) {
+      if (!img || !img.complete || !img.naturalWidth) {
+        ctx.fillStyle = '#141920';
+        ctx.fillRect(0, 0, W, H);
+        return;
+      }
+      const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      ctx.drawImage(img, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
+      // Restrained museum dark vignette so gold blueprint pops clearly
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, H * 0.25, W * 0.5, H * 0.5, W * 0.72);
+      vig.addColorStop(0, 'rgba(14, 19, 26, 0.08)');
+      vig.addColorStop(1, 'rgba(10, 14, 19, 0.52)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    function drawBlueprintLayer(ctx, W, H, t) {
+      // Deep Ming-architectural surveying blueprint slate-ink backdrop
+      const bg = ctx.createRadialGradient(W * 0.52, H * 0.48, 30, W * 0.52, H * 0.48, W * 0.75);
+      bg.addColorStop(0, '#182433');
+      bg.addColorStop(1, '#0c1219');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Faint photograph ghost beneath blueprint (故宫 X-Ray authentic overlay!)
+      const img = bpImgs[bpPhotoIdx];
+      if (img && img.complete && img.naturalWidth) {
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        drawCoverImg(ctx, img, W, H);
+        ctx.restore();
+      }
+
+      // Precision architectural survey grid
+      ctx.strokeStyle = 'rgba(212, 175, 106, 0.08)';
+      ctx.lineWidth = 1;
+      const step = 34;
+      for (let x = 0; x < W; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = 0; y < H; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      const cx = W * 0.52;
+      const baseY = H * 0.80;
+      const colH = Math.min(H * 0.56, 360);
+      const topY = baseY - colH;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3.0);
+
+      // 1. Steep 40-deg Shizi Peak cliff slope line (Node 0 highlight!)
+      ctx.save();
+      ctx.strokeStyle = bpNodeIdx === 0 ? '#D4AF6A' : 'rgba(130, 178, 210, 0.34)';
+      ctx.lineWidth = bpNodeIdx === 0 ? 2.2 : 1.1;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(cx - 260, baseY - 125);
+      ctx.lineTo(cx + 20, baseY + 6);
+      ctx.lineTo(cx + 260, baseY + 125);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 5-story Wuyunlou terraced pavilion architectural outline perched on the slope
+      ctx.strokeStyle = bpNodeIdx === 0 ? 'rgba(212,175,106,0.85)' : 'rgba(246, 241, 231, 0.22)';
+      ctx.lineWidth = 1.2;
+      for (let st = 0; st < 5; st++) {
+        const sy = baseY - 40 - st * (colH * 0.18);
+        const halfW = 160 - st * 15;
+        ctx.strokeRect(cx - halfW, sy - 28, halfW * 2, 28);
+        // Sweeping eave overhang lines
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW - 22, sy - 24);
+        ctx.quadraticCurveTo(cx - halfW, sy - 34, cx - halfW + 18, sy - 28);
+        ctx.moveTo(cx + halfW + 22, sy - 24);
+        ctx.quadraticCurveTo(cx + halfW, sy - 34, cx + halfW - 18, sy - 28);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Central Octagonal Nanmu Master Pillar (Node 1 highlight!)
+      ctx.save();
+      const colW = 34;
+      const hiCol = bpNodeIdx === 1;
+      ctx.fillStyle = hiCol ? 'rgba(212, 175, 106, 0.22)' : 'rgba(212, 175, 106, 0.08)';
+      ctx.strokeStyle = hiCol ? '#FFE099' : '#D4AF6A';
+      ctx.lineWidth = hiCol ? 2.4 : 1.5;
+      ctx.fillRect(cx - colW / 2, topY, colW, colH);
+      ctx.strokeRect(cx - colW / 2, topY, colW, colH);
+      // Lotus stone drum base blueprint
+      ctx.beginPath();
+      ctx.moveTo(cx - 48, baseY + 14);
+      ctx.lineTo(cx - 34, baseY);
+      ctx.lineTo(cx + 34, baseY);
+      ctx.lineTo(cx + 48, baseY + 14);
+      ctx.closePath();
+      ctx.stroke();
+      // Animated downward axial force flow arrows inside pillar
+      const flowCol = hiCol ? '#FFE099' : 'rgba(212,175,106,0.48)';
+      ctx.strokeStyle = flowCol; ctx.fillStyle = flowCol; ctx.lineWidth = 1.6;
+      for (let k = 0; k < 5; k++) {
+        const fy = topY + ((t * 58 + k * (colH / 5)) % colH);
+        ctx.beginPath(); ctx.moveTo(cx, fy - 10); ctx.lineTo(cx, fy + 8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - 4, fy + 3); ctx.lineTo(cx, fy + 10); ctx.lineTo(cx + 4, fy + 3); ctx.fill();
+      }
+      ctx.restore();
+
+      // 3. Twelve Crossed Cantilever Beams & Lever Equilibrium Vectors (Node 2 & 3 highlight!)
+      const hiBeam = bpNodeIdx === 2 || bpNodeIdx === 3;
+      const tiersY = [topY + colH * 0.24, topY + colH * 0.48, topY + colH * 0.72];
+      tiersY.forEach((ty, ti) => {
+        const span = 148 - ti * 14;
+        const bh = 18;
+        ctx.save();
+        ctx.fillStyle = hiBeam ? 'rgba(140, 45, 35, 0.34)' : 'rgba(246, 241, 231, 0.08)';
+        ctx.strokeStyle = hiBeam ? '#F7D286' : 'rgba(246, 241, 231, 0.72)';
+        ctx.lineWidth = hiBeam ? 2.0 : 1.25;
+        // Horizontal main through-beam
+        ctx.fillRect(cx - span, ty - bh / 2, span * 2, bh);
+        ctx.strokeRect(cx - span, ty - bh / 2, span * 2, bh);
+
+        // 45-deg axonometric diagonal beams radiating from the same column hub!
+        ctx.strokeStyle = hiBeam ? '#7CE0C8' : 'rgba(130, 198, 218, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - span * 0.68, ty - 26); ctx.lineTo(cx + span * 0.68, ty + 26);
+        ctx.moveTo(cx - span * 0.68, ty + 26); ctx.lineTo(cx + span * 0.68, ty - 26);
+        ctx.stroke();
+
+        // Recessed mortise intersection cross-hatch right inside the pillar
+        ctx.fillStyle = bpNodeIdx === 3 ? `rgba(255, 195, 110, ${0.4 + 0.4 * pulse})` : 'rgba(212, 175, 106, 0.35)';
+        ctx.fillRect(cx - colW / 2 + 2, ty - bh / 2 + 2, colW - 4, bh - 4);
+
+        // Equilibrium lever arrows on ends
+        if (hiBeam) {
+          ctx.strokeStyle = '#7CE0C8'; ctx.lineWidth = 1.5;
+          for (const sd of [-1, 1]) {
+            const ex = cx + sd * (span - 14);
+            ctx.beginPath(); ctx.moveTo(ex, ty - 26); ctx.lineTo(ex, ty - 11); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(ex - 4, ty - 16); ctx.lineTo(ex, ty - 10); ctx.lineTo(ex + 4, ty - 16); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      });
+
+      // 4. Top Ming Dougong Capital Bracket Diagram (Node 4 highlight!)
+      ctx.save();
+      const hiDg = bpNodeIdx === 4;
+      ctx.strokeStyle = hiDg ? '#FFE099' : 'rgba(212, 175, 106, 0.68)';
+      ctx.fillStyle = hiDg ? 'rgba(212, 175, 106, 0.28)' : 'rgba(212, 175, 106, 0.1)';
+      ctx.lineWidth = hiDg ? 2.1 : 1.25;
+      for (let l = 0; l < 3; l++) {
+        const lw = 68 + l * 36;
+        const ly = topY - 12 - l * 14;
+        ctx.fillRect(cx - lw / 2, ly, lw, 10);
+        ctx.strokeRect(cx - lw / 2, ly, lw, 10);
+      }
+      ctx.restore();
+
+      // 5. Crisp Ming Surveying Dimension Callouts & Top-Right Planar 12-Beam Star Diagram!
+      const planCx = W - 112, planCy = 128, planR = 56;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(212, 175, 106, 0.38)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(planCx, planCy, planR, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(planCx, planCy, 12, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + t * 0.12;
+        const rOut = i % 3 === 0 ? planR : planR * 0.84;
+        ctx.strokeStyle = (i % 3 === 0) ? '#D4AF6A' : 'rgba(124, 224, 200, 0.72)';
+        ctx.lineWidth = (i % 3 === 0) ? 2.2 : 1.3;
+        ctx.beginPath();
+        ctx.moveTo(planCx + Math.cos(a) * 12, planCy + Math.sin(a) * 12);
+        ctx.lineTo(planCx + Math.cos(a) * rOut, planCy + Math.sin(a) * rOut);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#F6F1E7'; ctx.font = '11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('十二梁俯视交角图', planCx, planCy + planR + 18);
+      ctx.fillStyle = 'rgba(212, 175, 106, 0.85)'; ctx.font = '10px monospace';
+      ctx.fillText('ΣM = 0 · 静定平衡', planCx, planCy + planR + 33);
+      ctx.restore();
+
+      // Elevation dimension line on the left
+      ctx.save();
+      const dimX = cx - 205;
+      ctx.strokeStyle = 'rgba(212, 175, 106, 0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(dimX, topY); ctx.lineTo(dimX, baseY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(dimX - 6, topY); ctx.lineTo(dimX + 6, topY); ctx.moveTo(dimX - 6, baseY); ctx.lineTo(dimX + 6, baseY); ctx.stroke();
+      ctx.fillStyle = '#D4AF6A'; ctx.font = '11px monospace'; ctx.textAlign = 'right';
+      ctx.fillText('通高 16.0M', dimX - 10, (topY + baseY) * 0.5);
+      ctx.fillText('明永乐十年 · 五云楼', dimX - 10, (topY + baseY) * 0.5 + 16);
+      ctx.restore();
+    }
+
+    function renderBlueprintStage(t) {
+      const rect = bpViewport.getBoundingClientRect();
+      const W = rect.width, H = rect.height;
+      if (W < 10 || H < 10) return;
+
+      if (bpTool === 'full') {
+        drawBlueprintLayer(bpCtx, W, H, t);
+        return;
+      }
+
+      // Base: 100% real Wudang photograph
+      drawCoverImg(bpCtx, bpImgs[bpPhotoIdx], W, H);
+
+      if (bpTool === 'split') {
+        const sx = W * bpSplitX;
+        bpCtx.save();
+        bpCtx.beginPath();
+        bpCtx.rect(sx, 0, W - sx, H);
+        bpCtx.clip();
+        drawBlueprintLayer(bpCtx, W, H, t);
+        bpCtx.restore();
+
+        // Crisp golden vertical split divider with drag handle
+        bpCtx.save();
+        bpCtx.strokeStyle = '#D4AF6A'; bpCtx.lineWidth = 2;
+        bpCtx.beginPath(); bpCtx.moveTo(sx, 0); bpCtx.lineTo(sx, H); bpCtx.stroke();
+        bpCtx.fillStyle = '#141920';
+        bpCtx.beginPath(); bpCtx.arc(sx, H * 0.5, 19, 0, Math.PI * 2); bpCtx.fill();
+        bpCtx.stroke();
+        bpCtx.fillStyle = '#D4AF6A'; bpCtx.font = '13px sans-serif';
+        bpCtx.textAlign = 'center'; bpCtx.textBaseline = 'middle';
+        bpCtx.fillText('⇄', sx, H * 0.5);
+        bpCtx.restore();
+      } else if (bpTool === 'lens') {
+        const lx = W * bpMouse.x, ly = H * bpMouse.y, lr = Math.min(W, H) * 0.27;
+        bpCtx.save();
+        bpCtx.beginPath();
+        bpCtx.arc(lx, ly, lr, 0, Math.PI * 2);
+        bpCtx.clip();
+        drawBlueprintLayer(bpCtx, W, H, t);
+        bpCtx.restore();
+
+        // Golden X-ray lens caliper bezel
+        bpCtx.save();
+        bpCtx.strokeStyle = '#D4AF6A'; bpCtx.lineWidth = 2;
+        bpCtx.beginPath(); bpCtx.arc(lx, ly, lr, 0, Math.PI * 2); bpCtx.stroke();
+        bpCtx.strokeStyle = 'rgba(212, 175, 106, 0.42)'; bpCtx.lineWidth = 1;
+        bpCtx.setLineDash([4, 5]);
+        bpCtx.beginPath(); bpCtx.arc(lx, ly, lr + 8, 0, Math.PI * 2); bpCtx.stroke();
+        bpCtx.restore();
+      }
+    }
+
+    // Mini animated Mortise & Tenon SVG inside Option 3 panel
+    const bpMortiseSvg = document.getElementById('bpMortiseSvg');
+    let bpTenonVal = 1.0;
+    function drawMortiseSvg(v) {
+      const shift = v * 46;
+      const pinLift = v * 28;
+      bpMortiseSvg.innerHTML = `
+        <rect x="0" y="0" width="340" height="120" fill="#10161e" rx="6"/>
+        <!-- Central pillar cross section -->
+        <rect x="136" y="10" width="68" height="100" fill="#232c38" stroke="#D4AF6A" stroke-width="1.4"/>
+        <!-- Recessed dark mortise cavity -->
+        <rect x="136" y="46" width="68" height="28" fill="#090c10" stroke="rgba(212,175,106,0.5)" stroke-dasharray="3 2"/>
+        <text x="170" y="21" fill="#D4AF6A" font-size="9.5" text-anchor="middle">八角主柱</text>
+        <text x="170" y="99" fill="rgba(246,241,231,0.65)" font-size="9" text-anchor="middle">穿透卯眼</text>
+        <!-- Left through-beam with stepped dovetail tenon -->
+        <g transform="translate(${-shift.toFixed(1)}, 0)">
+          <polygon points="18,40 132,40 136,48 168,46 168,74 136,72 132,80 18,80" fill="rgba(140,45,35,0.42)" stroke="#F6F1E7" stroke-width="1.3"/>
+          <text x="72" y="64" fill="#F6F1E7" font-size="10" text-anchor="middle">左穿枋 · 燕尾榫</text>
+        </g>
+        <!-- Right interlocking beam -->
+        <g transform="translate(${shift.toFixed(1)}, 0)">
+          <polygon points="322,40 208,40 204,48 172,46 172,74 204,72 208,80 322,80" fill="rgba(124,224,200,0.2)" stroke="#7CE0C8" stroke-width="1.3"/>
+          <text x="268" y="64" fill="#7CE0C8" font-size="10" text-anchor="middle">右挑梁 · 互锁</text>
+        </g>
+        <!-- Locking wooden wedge pin lifting up cleanly to side of title -->
+        <g transform="translate(0, ${-pinLift.toFixed(1)})">
+          <polygon points="166,34 174,34 172,82 168,82" fill="#D4AF6A" stroke="#141920" stroke-width="1"/>
+        </g>
+      `;
+    }
+
+    bpViewport.addEventListener('pointerdown', (e) => {
+      bpDragging = true;
+      updateBpPointer(e);
+    });
+    window.addEventListener('pointerup', () => { bpDragging = false; });
+    bpViewport.addEventListener('pointermove', (e) => {
+      updateBpPointer(e);
+    });
+    function updateBpPointer(e) {
+      const r = bpViewport.getBoundingClientRect();
+      const nx = THREE.MathUtils.clamp((e.clientX - r.left) / Math.max(1, r.width), 0.05, 0.95);
+      const ny = THREE.MathUtils.clamp((e.clientY - r.top) / Math.max(1, r.height), 0.05, 0.95);
+      bpMouse.x = nx; bpMouse.y = ny;
+      if (bpTool === 'split' && bpDragging) bpSplitX = nx;
+    }
+
+    document.querySelectorAll('[data-bptool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        bpTool = btn.dataset.bptool;
+        document.querySelectorAll('[data-bptool]').forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+    document.querySelectorAll('[data-bpphoto]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        bpPhotoIdx = Number(btn.dataset.bpphoto) || 0;
+        document.querySelectorAll('[data-bpphoto]').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('bpPhotoCredit').textContent = BP_PHOTOS[bpPhotoIdx].credit;
+      });
+    });
+    document.querySelectorAll('[data-bpnode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        bpNodeIdx = Number(btn.dataset.bpnode) || 0;
+        document.querySelectorAll('[data-bpnode]').forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+    document.getElementById('bpToggleTenon').addEventListener('click', () => {
+      bpTenonExploded = !bpTenonExploded;
+    });
+
+    /* ========================================================================
+       7. MODE SWITCHING, STUDIO LIGHTING MOODS & EXPLODE CHOREOGRAPHY
+       ======================================================================== */
+    let currentMode = 'opt1';
+    let currentMood = 'museum';
+    let targetExplode = 0.0;
+    let curExplode = 0.0;
+    let showPins = true;
+    let showRoofWire = true;
+
+    const MODE_COPY = {
+      opt1: {
+        badge: '方案 ① · 实时精细榫卯 3D 重做',
+        title: '一柱十二梁<br />明代穿斗榫卯',
+        desc: '彻底推翻“木人桩”方棍：重做覆盆莲花柱础、带真卯眼的八角收分主柱、卷杀弧底主穿枋、45° 月梁与雕花雀替、一斗三升斗拱及五云楼檐角线框。拆解时木楔先起、榫头从柱身卯眼中真实抽离。',
+        chips: ['<b>360°</b> 自由环视', '<b>真卯眼 + 燕尾榫</b> 抽离', '<b>5 处</b> 实时构件标注', '零外部模型 · 秒开'],
+        note: '鼠标左键 360° 自由旋转 · 滚轮放大看清柱身暗色卯眼与燕尾榫头 · 拖动滑杆分步拆解。'
+      },
+      opt2: {
+        badge: '方案 ② · 离线高精 .glb + PBR 烘焙',
+        title: '高精倒角模型<br />真实烘焙 AO 展柜',
+        desc: '通过离线脚本生成真正的多节点二进制 glTF 2.0（twelve_beams_baked.glb），全部梁枋/斗拱带实体倒角并预先烘焙顶点环境光遮蔽（AO），运行时结合 Poly Haven CC0 PBR 法线/粗糙度与 HDRI 环境反射，呈现博物馆级器物质感。',
+        chips: ['<b>GLTFLoader</b> 真 .glb', '<b>Baked AO</b> 咬合暗部', '<b>HDRI</b> 环境反射', '可切 3 种展柜打光'],
+        note: '可点「顶点烘焙 AO 暗部」对比有无烘焙的立体厚度差，或切换「拓扑线框」审视倒角网格。'
+      },
+      orig: {
+        badge: '对比基准 · 原版木人桩',
+        title: '原版简陋占位<br />1 圆柱 + 12 方棍',
+        desc: '1:1 复现截图里的原始占位几何体：1 根简单圆柱加 12 根等长方棍与端头黄块，无柱础、无卯眼、无雀替斗拱。你可以点击顶部切换对比方案 ① ② ③ 的质感飞跃。',
+        chips: ['<b>仅 27 个</b> 基础几何体', '无卯眼/无斗拱', '用作前后对比基准'],
+        note: '顶部点击「方案 ① / ② / ③」直接对比三套升级方案！'
+      }
+    };
+
+    function refreshModeCopy() {
+      const m = MODE_COPY[currentMode];
+      if (!m) return;
+      document.getElementById('infoBadge').textContent = m.badge;
+      document.getElementById('infoTitle').innerHTML = m.title;
+      document.getElementById('infoDesc').textContent = m.desc;
+      document.getElementById('specChips').innerHTML = m.chips.map(c => `<span class="spec-chip">${c}</span>`).join('');
+      document.getElementById('ctrlNote').textContent = m.note;
+    }
+
+    function applyStudioMood(mood) {
+      currentMood = mood;
+      document.querySelectorAll('[data-mood]').forEach(b => b.classList.toggle('on', b.dataset.mood === mood));
+      const isWire = mood === 'wire';
+      glbMaterials.forEach((mat) => {
+        mat.wireframe = isWire;
+        mat.vertexColors = aoEnabled && !isWire;
+        mat.needsUpdate = true;
+      });
+      if (mood === 'dawn') {
+        stage3dEl.style.background = 'radial-gradient(circle at 50% 42%, #cedde8 0%, #9db4c6 62%, #6d8499 100%)';
+        scene.environment = hdrEnvTex || roomEnvTex;
+        hemiLight.intensity = 1.45;
+        keyLight.intensity = 52;
+        floorMat.color.setHex(0x8a9aa8);
+      } else {
+        stage3dEl.style.background = 'radial-gradient(circle at 50% 44%, #1d2633 0%, #10151d 55%, #090c10 100%)';
+        scene.environment = (currentMode === 'opt2' && hdrEnvTex) ? hdrEnvTex : roomEnvTex;
+        hemiLight.intensity = 0.72;
+        keyLight.intensity = 42;
+        floorMat.color.setHex(0x131922);
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+
+      const isBp = mode === 'opt3';
+      stage3dEl.classList.toggle('hidden', isBp);
+      document.getElementById('sideInfo').classList.toggle('hidden', isBp);
+      document.getElementById('ctrlDock').classList.toggle('hidden', isBp);
+      document.getElementById('bottomHint').classList.toggle('hidden', isBp);
+      document.getElementById('stageBlueprint').classList.toggle('active', isBp);
+
+      origGroup.visible = (mode === 'orig');
+      opt1Group.visible = (mode === 'opt1');
+      opt2Group.visible = (mode === 'opt2');
+      calloutsLayer.classList.toggle('hidden', mode !== 'opt1' || !showPins);
+
+      document.getElementById('opt1Extras').style.display = (mode === 'opt1') ? 'grid' : 'none';
+      document.getElementById('opt2Extras').style.display = (mode === 'opt2') ? 'flex' : 'none';
+
+      if (isBp) {
+        resizeBpCanvas();
+        drawMortiseSvg(bpTenonVal);
+      } else {
+        refreshModeCopy();
+        if (mode === 'opt2') applyStudioMood(currentMood);
+        else applyStudioMood('museum');
+      }
+    }
+
+    // Bind UI events
+    document.querySelectorAll('.mode-tab').forEach((btn) => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
+
+    const explodeRange = document.getElementById('explodeRange');
+    const explodePct = document.getElementById('explodePct');
+    const toggleExplodeBtn = document.getElementById('toggleExplodeBtn');
+
+    function setExplodeTarget(v) {
+      targetExplode = THREE.MathUtils.clamp(v, 0, 1);
+      explodeRange.value = String(Math.round(targetExplode * 100));
+      explodePct.textContent = `${Math.round(targetExplode * 100)}%`;
+      toggleExplodeBtn.textContent = targetExplode > 0.5 ? '一键复位咬合' : '一键拆解榫卯';
+    }
+    explodeRange.addEventListener('input', () => setExplodeTarget(Number(explodeRange.value) / 100));
+    toggleExplodeBtn.addEventListener('click', () => setExplodeTarget(targetExplode > 0.5 ? 0 : 1));
+    document.getElementById('resetCamBtn').addEventListener('click', () => {
+      camera.position.set(3.85, 2.55, 4.45);
+      controls.target.set(0, 1.82, 0);
+      controls.update();
+    });
+
+    const togglePinsBtn = document.getElementById('togglePinsBtn');
+    togglePinsBtn.addEventListener('click', () => {
+      showPins = !showPins;
+      togglePinsBtn.classList.toggle('on', showPins);
+      togglePinsBtn.textContent = showPins ? '构件标注：开' : '构件标注：关';
+      calloutsLayer.classList.toggle('hidden', currentMode !== 'opt1' || !showPins);
+    });
+
+    const toggleFrameBtn = document.getElementById('toggleFrameBtn');
+    toggleFrameBtn.addEventListener('click', () => {
+      showRoofWire = !showRoofWire;
+      toggleFrameBtn.classList.toggle('on', showRoofWire);
+      toggleFrameBtn.textContent = showRoofWire ? '五云楼檐框：开' : '五云楼檐框：关';
+      opt1RoofWire.visible = showRoofWire;
+    });
+
+    const toggleAoBtn = document.getElementById('toggleAoBtn');
+    toggleAoBtn.addEventListener('click', () => {
+      aoEnabled = !aoEnabled;
+      toggleAoBtn.classList.toggle('on', aoEnabled);
+      toggleAoBtn.textContent = aoEnabled ? '顶点烘焙 AO 暗部：已开' : '顶点烘焙 AO 暗部：已关';
+      applyStudioMood(currentMood);
+    });
+
+    document.querySelectorAll('[data-mood]').forEach((btn) => {
+      btn.addEventListener('click', () => applyStudioMood(btn.dataset.mood));
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (currentMode === 'opt3') resizeBpCanvas();
+    });
+
+    /* ========================================================================
+       8. MAIN ANIMATION LOOP (3D Studio + Option 3 Blueprint)
+       ======================================================================== */
+    const clock = new THREE.Clock();
+    const tmpVec = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const t = clock.getElapsedTime();
+
+      if (currentMode === 'opt3') {
+        const tgtT = bpTenonExploded ? 1.0 : 0.0;
+        if (Math.abs(bpTenonVal - tgtT) > 0.002) {
+          bpTenonVal += (tgtT - bpTenonVal) * Math.min(1, dt * 6.0);
+          drawMortiseSvg(bpTenonVal);
+        }
+        renderBlueprintStage(t);
+        return;
+      }
+
+      // Smooth damped explosion choreography
+      curExplode += (targetExplode - curExplode) * Math.min(1, dt * 5.2);
+
+      // Staggered mechanical phases:
+      // Phase A (0.00..0.35): Locking wooden/bronze pins lift out first!
+      const pinE = THREE.MathUtils.smoothstep(curExplode, 0.0, 0.35);
+      // Phase B (0.18..1.00): 12 beams slide cleanly along their mortise axes, crown lifts!
+      const beamE = THREE.MathUtils.smoothstep(curExplode, 0.15, 1.0);
+
+      if (currentMode === 'opt1') {
+        for (const w of opt1Wedges) w.mesh.position.y = w.baseY + pinE * 0.24;
+        for (const b of opt1Beams) {
+          b.mesh.position.x = b.dirX * beamE * 0.44;
+          b.mesh.position.z = b.dirZ * beamE * 0.44;
+          b.mesh.position.y = b.baseY + (b.tier - 1) * beamE * 0.14;
+        }
+        opt1Crown.position.y = 2.48 + beamE * 0.36;
+        opt1RoofWire.position.y = 3.04 + beamE * 0.56;
+        opt1Group.rotation.y = Math.sin(t * 0.16) * 0.10;
+      } else if (currentMode === 'opt2' && glbLoaded) {
+        for (const m of glbMovables) {
+          if (m.kind === 'beam') {
+            m.obj.position.x = m.basePos.x + m.dirX * beamE * 0.46;
+            m.obj.position.z = m.basePos.z + m.dirZ * beamE * 0.46;
+            m.obj.position.y = m.basePos.y + (m.tier - 1) * beamE * 0.14;
+          } else if (m.kind === 'crown') {
+            m.obj.position.y = m.basePos.y + beamE * 0.38;
+          }
+        }
+        opt2Group.rotation.y = Math.sin(t * 0.16) * 0.10;
+      } else if (currentMode === 'orig') {
+        origCore.rotation.y = t * 0.28;
+        for (const b of origBeams) {
+          b.mesh.position.x = b.dirX * curExplode * 0.42;
+          b.mesh.position.z = b.dirZ * curExplode * 0.42;
+          b.mesh.position.y = b.baseY + (b.tier - 1) * curExplode * 0.26;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      // Project Option 1 3D callout leader pins
+      if (currentMode === 'opt1' && showPins) {
+        const w = window.innerWidth, h = window.innerHeight;
+        for (const { sp, el } of pinEls) {
+          tmpVec.copy(sp.pos);
+          tmpVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), opt1Group.rotation.y);
+          tmpVec.project(camera);
+          const vis = tmpVec.z < 1.0 && tmpVec.x > -0.95 && tmpVec.x < 0.95 && tmpVec.y > -0.92 && tmpVec.y < 0.92;
+          el.style.opacity = vis ? '1' : '0';
+          el.style.left = `${(tmpVec.x * 0.5 + 0.5) * w}px`;
+          el.style.top  = `${(-tmpVec.y * 0.5 + 0.5) * h}px`;
+        }
+      }
+    }
+
+    // Initialize default Option 1 & expose clean QA hook
+    setMode('opt1');
+    animate();
+
+    window.__TWELVE_BEAMS_LAB__ = {
+      setMode,
+      setExplode: (v, snap = false) => {
+        setExplodeTarget(v);
+        if (snap) curExplode = targetExplode;
+      },
+      setMood: applyStudioMood,
+      setBpTool: (tool) => {
+        bpTool = tool;
+        document.querySelectorAll('[data-bptool]').forEach(b => b.classList.toggle('active', b.dataset.bptool === tool));
+      },
+      setBpNode: (idx) => {
+        bpNodeIdx = idx;
+        document.querySelectorAll('[data-bpnode]').forEach(b => b.classList.toggle('active', Number(b.dataset.bpnode) === idx));
+      },
+      getState: () => ({
+        mode: currentMode,
+        glbLoaded,
+        glbTriCount: Math.round(glbTriCount),
+        glbNodeCount,
+        explode: Number(curExplode.toFixed(2)),
+        aoEnabled
+      })
+    };
+  </script>
+</body>
+</html>

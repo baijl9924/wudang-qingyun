@@ -1,0 +1,134 @@
+{
+  "title": "青云问道 · 武当 — 开篇三幕实拍混剪序列帧 V2（零 AI · 360 帧精剪）",
+  "frameCount": 360,
+  "width": 1280,
+  "height": 720,
+  "format": "webp",
+  "quality": "adaptive(42-75)",
+  "pattern": "/real_v7/prologue_mix/f{index:03d}.webp",
+  "totalBytes": 8799632,
+  "totalMB": 8.39,
+  "avgKB": 23.9,
+  "minKB": 5.2,
+  "maxKB": 56.0,
+  "bakedEffects": [
+    "peripheral_optical_softness",
+    "deterministic_micro_grain",
+    "asymmetric_vignette"
+  ],
+  "palette": {
+    "ink": "#141920",
+    "xuan": "#F6F1E7",
+    "redwall": "#8C2D23",
+    "gold": "#D4AF6A"
+  },
+  "chapters": [
+    {
+      "id": "ch1",
+      "num": "壹",
+      "title": "壹 · 敕建",
+      "era": "1412 → 1424 年",
+      "startFrame": 0,
+      "endFrame": 119
+    },
+    {
+      "id": "ch2",
+      "num": "贰",
+      "title": "贰 · 入山",
+      "era": "720M → 1050M",
+      "startFrame": 120,
+      "endFrame": 239
+    },
+    {
+      "id": "ch3",
+      "num": "叁",
+      "title": "叁 · 问道",
+      "era": "1412 → 2026 年",
+      "startFrame": 240,
+      "endFrame": 359
+    }
+  ],
+  "shots": [
+    {
+      "id": "ch1_01_songxu_map",
+      "chapter": "ch1",
+      "kind": "img",
+      "src": "/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.jpg",
+      "startFrame": 0,
+      "endFrame": 62,
+      "grade": "map"
+    },
+    {
+      "id": "ch1_02_cloud_sea",
+      "chapter": "ch1",
+      "kind": "vid",
+      "src": "/opening_candidates/videos_nature/nat_cloud_sea.mp4",
+      "startFrame": 55,
+      "endFrame": 122,
+      "grade": "cool_ink"
+    },
+    {
+      "id": "ch2_01_valley_clouds",
+      "chapter": "ch2",
+      "kind": "vid",
+      "src": "/opening_candidates/videos_nature/nat_valley_clouds.mp4",
+      "startFrame": 115,
+      "endFrame": 164,
+      "grade": "cool_ink"
+    },
+    {
+      "id": "ch2_02_redwall_cauldron",
+      "chapter": "ch2",
+      "kind": "vid",
+      "src": "/opening_candidates/videos_culture/culture_redwall_cauldron.mp4",
+      "startFrame": 157,
+      "endFrame": 202,
+      "grade": "redwall"
+    },
+    {
+      "id": "ch2_03_taizipo_wall",
+      "chapter": "ch2",
+      "kind": "img",
+      "src": "/real_v7/photos/taizipo_a.jpg",
+      "startFrame": 195,
+      "endFrame": 242,
+      "grade": "redwall"
+    },
+    {
+      "id": "ch3_01_jinding_map",
+      "chapter": "ch3",
+      "kind": "img",
+      "src": "/opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.jpg",
+      "startFrame": 235,
+      "endFrame": 278,
+      "grade": "map_gold"
+    },
+    {
+      "id": "ch3_02_summit_sunrise",
+      "chapter": "ch3",
+      "kind": "vid",
+      "src": "/opening_candidates/videos_nature/nat_summit_sunrise.mp4",
+      "startFrame": 271,
+      "endFrame": 316,
+      "grade": "dawn_gold"
+    },
+    {
+      "id": "ch3_03_jindian_real",
+      "chapter": "ch3",
+      "kind": "img",
+      "src": "/gallery_real/jindian_2025_a.jpg",
+      "startFrame": 308,
+      "endFrame": 334,
+      "grade": "summit_gold"
+    },
+    {
+      "id": "ch3_04_celadon_mirror_handoff",
+      "chapter": "ch3",
+      "kind": "vid",
+      "src": "/opening_candidates/videos_nature/nat_ink_mist_water.mp4",
+      "startFrame": 325,
+      "endFrame": 359,
+      "grade": "mirror_handoff"
+    }
+  ]
+}

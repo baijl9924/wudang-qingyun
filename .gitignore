@@ -1,0 +1,64 @@
+# ==============================================================================
+# 《青云问道 · 武当》（V7 终版五幕典藏工程）— .gitignore
+# 仅纳入纯净 V7 终版源码、零 AI 实拍/公版/CC0 资产、烘焙 GLB、实验台、选片台与构建脚本
+# 排除旧版 AI 生图资产、超限大视频/压缩包、npm 缓存及历史草稿页
+# ==============================================================================
+
+# OS / Editor / Runtime scratch
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+*.log
+/tmp/
+
+# Excluded heavy / legacy V1-V4 / AI-generated directories
+/assets/
+/assets_real/
+/audio/
+/output/
+/vendor_pkg/
+
+# Excluded legacy symlinks & V1-V4 archive pages inside public/
+/public/assets
+/public/assets_real/
+/public/v1.mp4
+/public/v2.mp4
+/public/v2-lite.mp4
+/public/project.zip
+/public/handbook.pdf
+/public/classic.html
+/public/v4.html
+/public/v7-draft.html
+
+# Excluded legacy V1-V4 pages & modules inside web/
+/web/index.html
+/web/gallery3d.html
+/web/js/exhibition-data.js
+/web/js/gallery3d.js
+/web/js/motion-engine.js
+/web/js/spatial-audio.js
+/web/js/talisman-forge.js
+/web/js/wudang-shaders.js
+/web/js/v7-app.js
+/web/js/v7-audio.js
+/web/js/v7-motion.js
+/web/js/v7-prologue.js
+/web/js/v7-world.js
+
+# Excluded legacy V1-V4 render & QA scripts
+/scripts/build_pdf_doc.py
+/scripts/generate_audio.py
+/scripts/generate_audio_v2.py
+/scripts/render_video.py
+/scripts/render_video_v2.py
+/scripts/verify_gallery3d.mjs
+
+# Excluded legacy V1-V2 PDF & old brief
+/docs/武当拾暖志_数字文创落地说明与AI溯源手册.pdf
+/docs/武当拾暖志_落地说明文档.md

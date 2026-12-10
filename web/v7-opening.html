@@ -1,0 +1,3090 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>青云问道 · 武当 — 五幕完整典藏版</title>
+  <meta name="description" content="一轴青云道，步步见武当：玄岳启门、太子坡九曲红墙、紫霄崇台道乐、南岩绝壁龙头香、天柱金顶破晓云海，落印求取武当云海时辰帖并展开行旅实用志。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%238C2D23'/%3E%3Crect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%23F6F1E7' stroke-width='2.5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23F6F1E7'%3E道%3C/text%3E%3C/svg%3E" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/three.module.js",
+      "three/addons/": "/vendor/three/jsm/",
+      "gsap": "/vendor/gsap/index.js",
+      "gsap/ScrollTrigger": "/vendor/gsap/ScrollTrigger.js"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --ink: #141920;
+      --ink-deep: #0e1218;
+      --paper: #F6F1E7;
+      --paper-muted: rgba(246, 241, 231, 0.72);
+      --paper-faint: rgba(246, 241, 231, 0.42);
+      --cinnabar: #8C2D23;
+      --gold: #D4AF6A;
+      --gold-line: rgba(212, 175, 106, 0.34);
+      --serif: "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+      --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html {
+      background: #b4c6d4;
+      color: var(--ink);
+      font-family: var(--serif);
+      -webkit-font-smoothing: antialiased;
+      scrollbar-width: none;
+    }
+    html::-webkit-scrollbar { display: none; }
+    body {
+      background: #b4c6d4;
+      color: var(--ink);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    body.locked {
+      overflow: hidden;
+      height: 100vh;
+    }
+    .sans { font-family: var(--sans); }
+
+    /* =====================================================================
+       FIXED 3D WEBGL STAGE & REAL ~460VH SCROLL TRACK (GSAP ScrollTrigger)
+       ===================================================================== */
+    #gl-stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    #gl-stage canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #openingTrack {
+      position: relative;
+      width: 100%;
+      height: 1120vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* =====================================================================
+       PROLOGUE: 4-LAYER REAL XUAN-YUE-MEN DEPTH PARALLAX GATE (0% -> 22%)
+       Look right THROUGH the 1552 AD Ming 「治世玄岳」 archway into live 3D!
+       ===================================================================== */
+    .gate-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 14;
+      pointer-events: none;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+    .gate-far-mist {
+      position: absolute;
+      inset: -4%;
+      background:
+        radial-gradient(ellipse 38% 44% at 50% 62%, rgba(212, 224, 232, 0.0) 0%, rgba(180, 198, 212, 0.22) 56%, rgba(126, 152, 174, 0.56) 100%),
+        linear-gradient(180deg, rgba(118, 145, 168, 0.42) 0%, rgba(196, 212, 223, 0.08) 44%, rgba(24, 34, 46, 0.24) 76%, rgba(18, 26, 36, 0.72) 100%);
+      transition: opacity 0.9s ease;
+    }
+    .gate-peaks {
+      position: absolute;
+      inset: -5%;
+      background: url('/real_v3/wudang_mists_real.jpg') center 38% / cover no-repeat;
+      opacity: 0.34;
+      mix-blend-mode: screen;
+      filter: saturate(0.35) contrast(1.06) brightness(0.76);
+      -webkit-mask-image: radial-gradient(ellipse 22% 32% at 50% 68%, transparent 0%, rgba(0,0,0,0.45) 55%, #000 95%);
+      mask-image: radial-gradient(ellipse 22% 32% at 50% 68%, transparent 0%, rgba(0,0,0,0.45) 55%, #000 95%);
+      will-change: transform, opacity;
+    }
+    .gate-arch-wrap {
+      position: absolute;
+      inset: -3%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform, opacity;
+      transform-origin: 50% 66%;
+    }
+    .gate-arch-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 46%;
+      filter: drop-shadow(0 18px 46px rgba(8, 11, 15, 0.85));
+      user-select: none;
+    }
+    .gate-cloud-band {
+      position: absolute;
+      left: -10%;
+      right: -10%;
+      bottom: -8%;
+      height: 34vh;
+      background:
+        radial-gradient(ellipse 52% 65% at 24% 85%, rgba(246, 241, 231, 0.34) 0%, transparent 72%),
+        radial-gradient(ellipse 56% 72% at 78% 82%, rgba(226, 235, 242, 0.26) 0%, transparent 74%),
+        linear-gradient(180deg, transparent 0%, rgba(24, 34, 46, 0.42) 68%, rgba(20, 28, 38, 0.72) 100%);
+      filter: blur(10px);
+      will-change: transform, opacity;
+    }
+
+    /* =====================================================================
+       HERO TYPOGRAPHY & CIRCULAR 「踏云入山」 ENTRY BUTTON
+       ===================================================================== */
+    .hero-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      text-align: center;
+      padding: 24px 24px clamp(26px, 5.2vh, 56px);
+      pointer-events: auto;
+      transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.95s;
+    }
+    .hero-veil.entered {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    /* Misty entry veil that parts cleanly as odometer reaches 100 */
+    .entry-mist-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 24;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 64% 58% at 50% 48%, rgba(20, 25, 32, 0.56) 0%, rgba(14, 18, 24, 0.90) 82%),
+        linear-gradient(180deg, rgba(14, 18, 24, 0.82) 0%, rgba(20, 25, 32, 0.40) 52%, rgba(14, 18, 24, 0.90) 100%);
+      backdrop-filter: blur(7px);
+      opacity: 0.92;
+      transition: opacity 1.15s cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 1.15s ease, visibility 1.15s;
+    }
+    .entry-mist-veil.cleared {
+      opacity: 0;
+      backdrop-filter: blur(0px);
+      visibility: hidden;
+    }
+    /* Soft luminous mist bridge during 1.7s Xuan-Yue-Men Portal Zoom */
+    .portal-flash-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 26;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        radial-gradient(ellipse 56% 58% at 50% 56%, rgba(246, 241, 231, 0.30) 0%, rgba(212, 175, 106, 0.14) 36%, rgba(20, 25, 32, 0.96) 100%);
+      will-change: opacity;
+    }
+    .hero-top-kicker {
+      font-size: 12px;
+      letter-spacing: 5px;
+      color: var(--gold);
+      margin-bottom: 10px;
+      text-shadow: 0 2px 16px rgba(10, 14, 19, 0.92);
+      opacity: 0.94;
+    }
+    .hero-title-svg {
+      width: min(460px, 76vw);
+      height: auto;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 8px 34px rgba(8, 11, 15, 0.96));
+    }
+    .hero-sub {
+      font-size: 13px;
+      letter-spacing: 2.8px;
+      color: var(--paper-muted);
+      margin-bottom: 20px;
+      text-shadow: 0 2px 16px rgba(8, 11, 15, 0.96);
+    }
+
+    /* Fixed-height action slot below the archway plaque: zero vertical layout shift! */
+    .hero-action-slot {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 152px;
+      width: min(340px, 84vw);
+    }
+    .hero-cta-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+    }
+    .hero-veil.ready .hero-cta-cluster {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    /* Monet-100-inspired circular hairline entry button floating right inside the stone portal */
+    .enter-orb {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 1px solid rgba(246, 241, 231, 0.45);
+      background: radial-gradient(circle, rgba(20, 25, 32, 0.56) 0%, rgba(20, 25, 32, 0.28) 72%, rgba(212, 175, 106, 0.09) 100%);
+      backdrop-filter: blur(6px);
+      color: var(--paper);
+      font-family: var(--serif);
+      font-size: 16px;
+      letter-spacing: 4px;
+      padding-left: 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.45s, background 0.45s, box-shadow 0.45s;
+    }
+    .enter-orb::before {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 1px solid rgba(212, 175, 106, 0.28);
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s;
+    }
+    .enter-orb:hover:not(:disabled) {
+      transform: scale(1.06);
+      border-color: var(--gold);
+      background: radial-gradient(circle, rgba(140, 45, 35, 0.36) 0%, rgba(20, 25, 32, 0.58) 80%);
+      box-shadow: 0 0 36px rgba(212, 175, 106, 0.26);
+    }
+    .enter-orb:hover:not(:disabled)::before {
+      transform: scale(1.09);
+      opacity: 0.78;
+    }
+    .enter-orb:disabled {
+      opacity: 0.45;
+      cursor: wait;
+    }
+    .enter-orb-sound {
+      font-size: 10.5px;
+      letter-spacing: 2px;
+      color: var(--gold);
+      font-family: var(--sans);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .enter-muted-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(246, 241, 231, 0.26);
+      color: rgba(246, 241, 231, 0.72);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      letter-spacing: 3px;
+      padding: 4px 4px 3px 7px;
+      cursor: pointer;
+      transition: color 0.3s, border-color 0.3s;
+      text-shadow: 0 2px 10px rgba(8, 11, 15, 0.92);
+    }
+    .enter-muted-btn:hover:not(:disabled) {
+      color: var(--gold);
+      border-bottom-color: var(--gold);
+    }
+    .enter-muted-btn:disabled {
+      opacity: 0.35;
+      cursor: wait;
+    }
+    .sound-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 10px;
+    }
+    .sound-bars i {
+      display: block;
+      width: 1.5px;
+      background: var(--gold);
+      border-radius: 1px;
+      animation: barPulse 1.5s ease-in-out infinite;
+    }
+    .sound-bars i:nth-child(1) { height: 4px; animation-delay: 0s; }
+    .sound-bars i:nth-child(2) { height: 9px; animation-delay: 0.25s; }
+    .sound-bars i:nth-child(3) { height: 6px; animation-delay: 0.5s; }
+    @keyframes barPulse {
+      0%, 100% { transform: scaleY(0.55); opacity: 0.65; }
+      50% { transform: scaleY(1.0); opacity: 1; }
+    }
+
+    /* Restrained Odometer Preloader (00 -> 100) with gold hairline track */
+    .hero-preloader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: opacity 0.65s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hero-veil.ready .hero-preloader {
+      position: relative;
+      inset: auto;
+      margin-top: 14px;
+      gap: 6px;
+      opacity: 0.88;
+    }
+    .odo-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      text-shadow: 0 2px 14px rgba(8, 11, 15, 0.95);
+    }
+    .odo-tag {
+      font-size: 10.5px;
+      letter-spacing: 3px;
+      color: var(--paper-muted);
+    }
+    .odo-num {
+      font-family: var(--serif);
+      font-style: italic;
+      font-variant-numeric: tabular-nums;
+      font-size: 30px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: 2px;
+      color: var(--gold);
+      min-width: 2.2em;
+      text-align: right;
+      transition: font-size 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hero-veil.ready .odo-num {
+      font-size: 14px;
+      min-width: auto;
+    }
+    .odo-unit {
+      font-size: 10.5px;
+      letter-spacing: 1px;
+      color: rgba(212, 175, 106, 0.78);
+    }
+    .odo-track {
+      position: relative;
+      width: min(230px, 60vw);
+      height: 1px;
+      background: rgba(246, 241, 231, 0.20);
+      overflow: visible;
+    }
+    .odo-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(212, 175, 106, 0.35), var(--gold));
+      box-shadow: 0 0 10px rgba(212, 175, 106, 0.65);
+    }
+    .hero-load-note {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: var(--paper-faint);
+      text-shadow: 0 2px 12px rgba(8, 11, 15, 0.92);
+    }
+
+    /* Hide 3D HUD & top bar cleanly while WudangInterlude / Inspect / Shichen Modal owns the viewport */
+    body.interlude-active .top-bar,
+    body.interlude-active .alt-ruler,
+    body.interlude-active .stage-caption,
+    body.interlude-active .scroll-cue,
+    body.interlude-active .float-labels,
+    body.interlude-active .shichen-trigger,
+    body.interlude-active .hover-pill,
+    body.inspecting .alt-ruler,
+    body.inspecting .stage-caption,
+    body.inspecting .scroll-cue,
+    body.inspecting .float-labels,
+    body.inspecting .shichen-trigger,
+    body.inspecting .hover-pill,
+    body.shichen-open .alt-ruler,
+    body.shichen-open .stage-caption,
+    body.shichen-open .scroll-cue,
+    body.shichen-open .float-labels,
+    body.shichen-open .shichen-trigger,
+    body.in-epilogue .top-bar,
+    body.in-epilogue .alt-ruler,
+    body.in-epilogue .stage-caption,
+    body.in-epilogue .scroll-cue,
+    body.in-epilogue .float-labels,
+    body.in-epilogue .shichen-trigger,
+    body.in-epilogue .hover-pill {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+    body.in-epilogue {
+      background: #090c10;
+    }
+
+    /* =====================================================================
+       MINIMAL TOP BAR (ONLY Brand + Sound + Permanent 「路线与预约」)
+       ===================================================================== */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px clamp(20px, 3.2vw, 44px);
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+      text-decoration: none;
+      color: var(--ink);
+      padding: 2px 0;
+    }
+    .seal-sq {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--cinnabar);
+      color: var(--paper);
+      border: 1px solid rgba(246, 241, 231, 0.78);
+      display: grid;
+      place-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 2px 10px rgba(140, 45, 35, 0.25);
+    }
+    .brand-name {
+      font-size: 14.5px;
+      letter-spacing: 3.5px;
+      font-weight: 600;
+      text-shadow: 0 1px 10px rgba(235, 242, 248, 0.92), 0 0 20px rgba(226, 235, 243, 0.75);
+    }
+    .brand-tag {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      color: rgba(24, 34, 46, 0.62);
+      border-left: 1px solid rgba(24, 34, 46, 0.22);
+      padding-left: 10px;
+      text-shadow: 0 1px 8px rgba(235, 242, 248, 0.9);
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      pointer-events: auto;
+    }
+    .hair-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(24, 34, 46, 0.24);
+      color: var(--ink);
+      padding: 4px 2px;
+      border-radius: 0;
+      font-size: 12px;
+      letter-spacing: 1.8px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      text-shadow: 0 1px 10px rgba(235, 242, 248, 0.95), 0 0 18px rgba(225, 235, 243, 0.8);
+      transition: border-color 0.3s, color 0.3s, opacity 0.3s;
+    }
+    .hair-btn:hover {
+      border-color: var(--cinnabar);
+      color: var(--cinnabar);
+    }
+    .hair-btn.gold-outline {
+      border-color: rgba(140, 45, 35, 0.55);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .audio-led {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(24, 34, 46, 0.32);
+    }
+    .hair-btn.on .audio-led {
+      background: var(--cinnabar);
+      box-shadow: 0 0 8px rgba(140, 45, 35, 0.55);
+    }
+
+    /* =====================================================================
+       RIGHT-SIDE AUTO-FADE ALTITUDE RULER (ZERO white block! Pure floating hairline!)
+       ===================================================================== */
+    .alt-ruler {
+      position: fixed;
+      right: clamp(16px, 2.2vw, 30px);
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 14px;
+      padding: 16px 4px 16px 42px;
+      background: none;
+      border: none;
+      box-shadow: none;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .alt-ruler.visible {
+      opacity: 0.44;
+      pointer-events: auto;
+    }
+    .alt-ruler.visible.awake,
+    .alt-ruler.visible:hover {
+      opacity: 1;
+    }
+    .alt-readout {
+      text-align: right;
+      margin-bottom: 2px;
+    }
+    .alt-num {
+      font-size: 12px;
+      letter-spacing: 2.2px;
+      color: #F6F1E7;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 10px rgba(20, 28, 38, 0.72), 0 0 22px rgba(20, 28, 38, 0.48);
+    }
+    .alt-place {
+      font-size: 10.5px;
+      letter-spacing: 2px;
+      color: rgba(246, 241, 231, 0.88);
+      margin-top: 2px;
+      text-shadow: 0 1px 8px rgba(20, 28, 38, 0.75);
+      opacity: 0;
+      transform: translateX(6px);
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .alt-ruler.awake .alt-place,
+    .alt-ruler:hover .alt-place {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    .alt-track {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 20px;
+      padding-right: 14px;
+    }
+    .alt-track::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      right: 3px;
+      width: 1px;
+      background: rgba(246, 241, 231, 0.42);
+      box-shadow: 0 0 6px rgba(20, 28, 38, 0.35);
+    }
+    .alt-fill {
+      position: absolute;
+      top: 4px;
+      right: 3px;
+      width: 1.5px;
+      height: 0%;
+      background: var(--cinnabar);
+      box-shadow: 0 0 8px rgba(140, 45, 35, 0.65);
+    }
+    .alt-stop {
+      position: relative;
+      background: none;
+      border: none;
+      color: rgba(246, 241, 231, 0.78);
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      padding: 2px 6px 2px 0;
+      text-align: right;
+      text-shadow: 0 1px 10px rgba(16, 24, 34, 0.82), 0 0 20px rgba(16, 24, 34, 0.46);
+      opacity: 0;
+      transform: translateX(10px);
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s;
+    }
+    .alt-ruler.awake .alt-stop,
+    .alt-ruler:hover .alt-stop {
+      opacity: 0.76;
+      transform: translateX(0);
+    }
+    .alt-ruler.awake .alt-stop.active,
+    .alt-ruler:hover .alt-stop.active,
+    .alt-ruler:hover .alt-stop:hover {
+      opacity: 1;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .alt-ruler.awake .alt-stop.upcoming,
+    .alt-ruler:hover .alt-stop.upcoming {
+      opacity: 0.44;
+    }
+    /* Keep the tiny milestone dots always faintly visible along the right edge hairline even when labels auto-fade! */
+    .alt-stop::after {
+      content: "";
+      position: absolute;
+      right: -13px;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      transform: translateY(-50%);
+      background: rgba(246, 241, 231, 0.55);
+      box-shadow: 0 0 6px rgba(16, 24, 34, 0.45);
+      transition: background 0.3s, transform 0.3s, box-shadow 0.3s;
+    }
+    .alt-stop.active::after {
+      background: var(--cinnabar);
+      transform: translateY(-50%) scale(1.55);
+      box-shadow: 0 0 10px rgba(140, 45, 35, 0.85), 0 0 0 3px rgba(246, 241, 231, 0.35);
+    }
+    .alt-stop.upcoming {
+      cursor: default;
+    }
+
+    /* =====================================================================
+       BOTTOM-LEFT FLOATING CALLIGRAPHY CAPTION (ZERO white card block!)
+       ===================================================================== */
+    .stage-caption {
+      position: fixed;
+      left: clamp(22px, 3vw, 44px);
+      bottom: clamp(22px, 3.6vh, 38px);
+      z-index: 32;
+      max-width: 400px;
+      padding: 0;
+      background: none;
+      border: none;
+      box-shadow: none;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.8s ease, transform 0.8s ease, filter 0.6s ease;
+    }
+    .stage-caption.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .stage-caption.visible.resting {
+      opacity: 0.55;
+    }
+    .stage-caption.morphing {
+      opacity: 0;
+      filter: blur(5px);
+      transform: translateY(8px);
+    }
+    .cap-kicker {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--cinnabar);
+      font-weight: 600;
+      margin-bottom: 5px;
+      text-shadow: 0 1px 12px rgba(235, 243, 248, 0.96), 0 0 24px rgba(226, 236, 244, 0.9);
+    }
+    .cap-title {
+      font-size: clamp(21px, 2.3vw, 28px);
+      letter-spacing: 4px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 6px;
+      text-shadow: 0 1px 14px rgba(238, 244, 249, 0.96), 0 0 28px rgba(224, 235, 244, 0.88);
+    }
+    .cap-desc {
+      font-size: 12.5px;
+      line-height: 1.75;
+      color: rgba(20, 30, 42, 0.86);
+      text-shadow: 0 1px 12px rgba(238, 244, 249, 0.98), 0 0 24px rgba(224, 235, 244, 0.92);
+      transition: opacity 0.9s ease, max-height 0.9s ease;
+      max-height: 90px;
+      overflow: hidden;
+    }
+    .stage-caption.resting .cap-desc {
+      opacity: 0;
+      max-height: 0;
+    }
+
+    .scroll-cue {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 33;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 0;
+      background: none;
+      border: none;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.75s ease;
+    }
+    .scroll-cue.show { opacity: 0.88; }
+    .scroll-cue-text {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--ink);
+      text-shadow: 0 1px 12px rgba(238, 244, 249, 0.96), 0 0 20px rgba(224, 235, 244, 0.88);
+    }
+    .scroll-cue-line {
+      width: 1px;
+      height: 24px;
+      background: linear-gradient(180deg, var(--cinnabar) 0%, transparent 100%);
+      animation: cueDrop 2.2s ease-in-out infinite;
+      transform-origin: top;
+    }
+    @keyframes cueDrop {
+      0% { transform: scaleY(0.15); opacity: 0; }
+      45% { transform: scaleY(1); opacity: 1; }
+      100% { transform: scaleY(0.15) translateY(10px); opacity: 0; }
+    }
+
+    /* Slice-end preview completion whisper (ZERO white block!) */
+    .slice-end-note {
+      position: fixed;
+      right: clamp(20px, 3vw, 44px);
+      bottom: clamp(22px, 3.6vh, 38px);
+      transform: translateY(12px);
+      z-index: 36;
+      max-width: min(440px, 44vw);
+      padding: 0;
+      background: none;
+      border: none;
+      box-shadow: none;
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.7;
+      letter-spacing: 1px;
+      text-align: right;
+      text-shadow: 0 1px 12px rgba(238, 244, 249, 0.98), 0 0 24px rgba(224, 235, 244, 0.92);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    .slice-end-note.show {
+      opacity: 0.92;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .slice-end-note span { color: var(--cinnabar); font-weight: 600; }
+
+    /* =====================================================================
+       MUSEUM-CINEMA PAINTING INSPECTION STAGE (Monet-100 Editorial Mode · ZERO White Box!)
+       Left monumental Song title | Center floating 3D artwork | Right 01/02 curatorial notes
+       ===================================================================== */
+    .inspect-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 48;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .inspect-stage.open {
+      opacity: 1;
+    }
+    /* Silky dark-ink flanking scrim leaving the center 3D artwork 100% luminous & unobstructed! */
+    .inspect-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg,
+          rgba(14, 20, 28, 0.78) 0%,
+          rgba(14, 20, 28, 0.42) 22%,
+          rgba(14, 20, 28, 0.0) 35%,
+          rgba(14, 20, 28, 0.0) 65%,
+          rgba(14, 20, 28, 0.42) 78%,
+          rgba(14, 20, 28, 0.78) 100%),
+        linear-gradient(180deg,
+          rgba(14, 20, 28, 0.34) 0%,
+          transparent 16%,
+          transparent 82%,
+          rgba(14, 20, 28, 0.56) 100%);
+    }
+    .inspect-left {
+      position: absolute;
+      left: clamp(20px, 2.8vw, 48px);
+      top: 22vh;
+      width: min(20.5vw, 285px);
+      color: var(--paper);
+      transform: translate3d(-18px, 0, 0);
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .inspect-stage.open .inspect-left { transform: translate3d(0, 0, 0); }
+    .ins-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--gold);
+      margin-bottom: 16px;
+    }
+    .ins-seal {
+      display: inline-grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border: 1px solid rgba(186, 62, 48, 0.9);
+      background: rgba(140, 45, 35, 0.86);
+      color: var(--paper);
+      font-family: var(--serif);
+      font-size: 11px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .ins-title {
+      font-family: var(--serif);
+      font-size: clamp(28px, 3.1vw, 48px);
+      font-weight: 500;
+      line-height: 1.24;
+      letter-spacing: 0.12em;
+      color: var(--paper);
+      text-shadow: 0 2px 24px rgba(8, 12, 18, 0.65);
+      margin-bottom: 18px;
+      white-space: pre-line;
+    }
+    .ins-rule {
+      width: 46px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--gold), transparent);
+      margin-bottom: 14px;
+    }
+    .ins-sub {
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: rgba(246, 241, 231, 0.72);
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+    .ins-hint-micro {
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      color: rgba(212, 175, 106, 0.78);
+      line-height: 1.7;
+    }
+
+    .inspect-right {
+      position: absolute;
+      right: clamp(20px, 2.8vw, 48px);
+      top: 22vh;
+      width: min(21vw, 295px);
+      color: var(--paper);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      transform: translate3d(18px, 0, 0);
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .inspect-stage.open .inspect-right { transform: translate3d(0, 0, 0); }
+    .ins-index-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      letter-spacing: 2.6px;
+      color: rgba(246, 241, 231, 0.62);
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(246, 241, 231, 0.20);
+    }
+    .ins-index-head strong {
+      color: var(--gold);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .ins-note-row {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 8px;
+      text-shadow: 0 1px 16px rgba(8, 12, 18, 0.78);
+    }
+    .ins-note-row b {
+      font-size: 10.5px;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      opacity: 0.85;
+      padding-top: 4px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .ins-note-row p {
+      font-family: var(--serif);
+      font-size: 14.5px;
+      line-height: 1.85;
+      color: rgba(246, 241, 231, 0.92);
+      letter-spacing: 0.6px;
+    }
+    .ins-note-row.meta p {
+      font-family: var(--sans);
+      font-size: 12.2px;
+      line-height: 1.75;
+      color: rgba(246, 241, 231, 0.72);
+    }
+
+    /* Bottom-center floating hairline control bar (Previous | Replay Ink-Wash / Explode | Next | Return) */
+    .inspect-bar {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translate3d(-50%, 14px, 0);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .inspect-stage.open .inspect-bar {
+      transform: translate3d(-50%, 0, 0);
+      pointer-events: auto;
+    }
+    .ins-btn {
+      background: rgba(16, 23, 32, 0.38);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(246, 241, 231, 0.24);
+      color: var(--paper);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: border-color 0.25s, color 0.25s, background 0.25s;
+      white-space: nowrap;
+    }
+    .ins-btn:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(16, 23, 32, 0.64);
+    }
+    .ins-btn.accent {
+      border-color: rgba(212, 175, 106, 0.56);
+      color: var(--gold);
+    }
+    .ins-btn.accent:hover {
+      background: rgba(140, 45, 35, 0.78);
+      border-color: rgba(186, 62, 48, 0.9);
+      color: var(--paper);
+    }
+    /* Keep top-bar brand & actions luminous when dark scrim is active */
+    body.inspecting .brand-mark,
+    body.inspecting .hair-btn {
+      color: rgba(246, 241, 231, 0.94);
+      text-shadow: 0 1px 16px rgba(6, 10, 16, 0.85);
+    }
+    body.inspecting .brand-tag { color: rgba(246, 241, 231, 0.72); }
+    body.inspecting .hair-btn.gold-outline { color: var(--gold); border-bottom-color: rgba(212, 175, 106, 0.72); }
+
+    /* Sleek translucent dark-ink Route Sheet (for top-right 路线与预约 only — ZERO harsh white block!) */
+    .paper-drawer {
+      position: fixed;
+      top: 76px;
+      right: clamp(16px, 3vw, 40px);
+      bottom: 28px;
+      width: min(370px, calc(100vw - 32px));
+      z-index: 52;
+      background: rgba(18, 25, 34, 0.84);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      color: var(--paper);
+      border-radius: 6px;
+      border: 1px solid rgba(212, 175, 106, 0.28);
+      box-shadow: 0 24px 64px rgba(8, 11, 15, 0.56);
+      padding: 26px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform: translateX(120%);
+      opacity: 0;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s;
+      overflow-y: auto;
+    }
+    .paper-drawer.open {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    .dr-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .dr-tag {
+      background: rgba(140, 45, 35, 0.88);
+      color: var(--paper);
+      font-size: 11px;
+      letter-spacing: 2px;
+      padding: 3px 10px;
+      border-radius: 2px;
+    }
+    .dr-close {
+      background: transparent;
+      border: 1px solid rgba(246, 241, 231, 0.26);
+      color: var(--paper);
+      padding: 4px 11px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .dr-close:hover { border-color: var(--gold); color: var(--gold); }
+    .dr-title {
+      font-size: 23px;
+      letter-spacing: 3px;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: var(--paper);
+    }
+    .dr-sub {
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      margin-bottom: 16px;
+    }
+    .dr-quote {
+      font-size: 14.5px;
+      line-height: 1.85;
+      color: rgba(246, 241, 231, 0.88);
+      border-left: 2px solid var(--gold);
+      padding-left: 13px;
+      margin-bottom: 16px;
+    }
+    .dr-meta {
+      font-size: 12.5px;
+      line-height: 1.85;
+      color: rgba(246, 241, 231, 0.76);
+      background: rgba(246, 241, 231, 0.06);
+      padding: 12px 14px;
+      border-radius: 4px;
+      margin-bottom: 14px;
+      white-space: pre-line;
+    }
+    .dr-meta strong { display: block; color: var(--gold); margin-bottom: 4px; font-weight: 500; }
+    .dr-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(212, 175, 106, 0.42);
+      background: rgba(212, 175, 106, 0.12);
+      color: var(--paper);
+      font-size: 12.5px;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: background 0.25s, border-color 0.25s;
+    }
+    .dr-btn:hover { background: rgba(140, 45, 35, 0.82); border-color: rgba(186, 62, 48, 0.9); }
+
+    @media (max-width: 820px) {
+      .inspect-left { left: 18px; right: 18px; width: auto; top: 74px; }
+      .ins-title { font-size: 28px; margin-bottom: 8px; }
+      .ins-hint-micro { display: none; }
+      .inspect-right { left: 18px; right: 18px; width: auto; top: auto; bottom: 82px; gap: 10px; }
+      .ins-note-row p { font-size: 13px; }
+      .inspect-bar { bottom: 18px; gap: 4px; }
+      .ins-btn { padding: 7px 11px; font-size: 11px; letter-spacing: 1px; }
+    }
+
+    /* Hover whisper label (minimal ink-mist text, no heavy box!) */
+    .hover-pill {
+      position: fixed;
+      z-index: 45;
+      pointer-events: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      background: rgba(20, 28, 38, 0.68);
+      backdrop-filter: blur(8px);
+      color: var(--paper);
+      font-size: 11.5px;
+      letter-spacing: 1.6px;
+      transform: translate(26px, -50%);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      white-space: nowrap;
+    }
+    .hover-pill.show { opacity: 1; }
+    .hover-pill small { display: block; color: var(--gold); font-size: 10px; margin-top: 2px; }
+
+    /* =====================================================================
+       CUSTOM DAOIST TAIJI-BAGUA SVG CURSOR (太极八卦悬墨光标, Desktop Fine Pointer!)
+       ===================================================================== */
+    @media (hover: hover) and (pointer: fine) {
+      body.bagua-on, body.bagua-on * { cursor: none !important; }
+      body.in-epilogue, body.in-epilogue *,
+      body.shichen-open, body.shichen-open *,
+      body.lightbox-open, body.lightbox-open * { cursor: auto !important; }
+      body.in-epilogue button, body.in-epilogue a, body.in-epilogue summary, body.in-epilogue [role="button"],
+      body.shichen-open button, body.shichen-open a, body.shichen-open canvas,
+      body.lightbox-open button { cursor: pointer !important; }
+      body.in-epilogue .wcat-card.is-center { cursor: zoom-in !important; }
+      body.in-epilogue .wcat-stage.is-drag, body.in-epilogue .wcat-stage.is-drag *,
+      body.in-epilogue .wcat-ruler.is-drag, body.in-epilogue .wcat-ruler.is-drag * { cursor: grabbing !important; }
+    }
+    body.in-epilogue .bagua-cursor,
+    body.shichen-open .bagua-cursor,
+    body.lightbox-open .bagua-cursor {
+      opacity: 0 !important;
+      visibility: hidden !important;
+    }
+    .bagua-cursor {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .bagua-cursor.visible { opacity: 1; }
+    @media (hover: none), (pointer: coarse) {
+      .bagua-cursor { display: none !important; }
+    }
+    .bg-core {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 18px;
+      height: 18px;
+      margin: -9px 0 0 -9px;
+      will-change: transform;
+      filter: drop-shadow(0 1px 4px rgba(20, 28, 38, 0.35));
+    }
+    .bg-ring {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 52px;
+      height: 52px;
+      margin: -26px 0 0 -26px;
+      will-change: transform;
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bg-ring svg {
+      width: 100%;
+      height: 100%;
+      animation: baguaSpin 26s linear infinite;
+      color: rgba(24, 34, 46, 0.78);
+      filter: drop-shadow(0 0 6px rgba(235, 243, 248, 0.75));
+      transition: color 0.28s ease;
+    }
+    .bagua-cursor.is-hot .bg-ring {
+      width: 68px;
+      height: 68px;
+      margin: -34px 0 0 -34px;
+    }
+    .bagua-cursor.is-hot .bg-ring svg {
+      animation-duration: 9s;
+      color: var(--cinnabar);
+    }
+    .bagua-cursor.is-dark-bg .bg-ring svg {
+      color: rgba(246, 241, 231, 0.82);
+      filter: drop-shadow(0 0 8px rgba(10, 14, 19, 0.75));
+    }
+    .bg-pulse {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 24px;
+      height: 24px;
+      margin: -12px 0 0 -12px;
+      border-radius: 50%;
+      border: 1px solid var(--cinnabar);
+      opacity: 0;
+      transform: translate3d(-100px, -100px, 0) scale(0.6);
+      will-change: transform, opacity;
+    }
+    .bg-pulse.fire {
+      animation: baguaPulse 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes baguaSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes baguaPulse {
+      0%   { opacity: 0.78; transform: translate3d(var(--px), var(--py), 0) scale(0.75); }
+      100% { opacity: 0;    transform: translate3d(var(--px), var(--py), 0) scale(2.85); }
+    }
+
+    /* 3D-Projected Clickable Floating Artwork Cues (Monet-100 style · ZERO boxes · pulsing beacon!) */
+    .float-labels {
+      position: fixed;
+      inset: 0;
+      z-index: 26;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .fl-tag {
+      position: fixed;
+      left: 0;
+      top: 0;
+      opacity: 0;
+      will-change: transform, opacity;
+      white-space: nowrap;
+      pointer-events: none;
+      background: none;
+      border: none;
+      padding: 4px 6px;
+      text-align: center;
+      cursor: pointer;
+      text-shadow: 0 1px 12px rgba(10, 16, 24, 0.86), 0 0 22px rgba(10, 16, 24, 0.58);
+      transition: filter 0.25s ease;
+    }
+    .fl-tag.is-live { pointer-events: auto; }
+    .fl-tag:hover { filter: brightness(1.18); }
+    .fl-tag em {
+      display: block;
+      font-style: normal;
+      font-family: var(--serif);
+      font-size: 14.5px;
+      letter-spacing: 3px;
+      color: var(--paper);
+      font-weight: 500;
+    }
+    .fl-tag small {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--sans);
+      font-size: 10.5px;
+      letter-spacing: 2px;
+      color: #f3d799;
+      margin-top: 4px;
+    }
+    .fl-dot {
+      position: relative;
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f0c978;
+      box-shadow: 0 0 8px rgba(240, 201, 120, 0.9);
+      flex-shrink: 0;
+    }
+    .fl-dot::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1px solid rgba(240, 201, 120, 0.85);
+      animation: flDotPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes flDotPulse {
+      0%   { transform: scale(0.75); opacity: 0.9; }
+      75%  { transform: scale(2.35); opacity: 0; }
+      100% { transform: scale(2.35); opacity: 0; }
+    }
+
+    /* =====================================================================
+       ACT 4 FLOATING 1-SECOND PRESS-AND-HOLD TAIJI SEAL TRIGGER
+       ===================================================================== */
+    .shichen-trigger {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(28px, 5.2vh, 56px);
+      transform: translate(-50%, 18px);
+      z-index: 38;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.75s;
+    }
+    .shichen-trigger.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+      pointer-events: auto;
+    }
+    .sh-hold-btn {
+      position: relative;
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      border: 1px solid rgba(212, 175, 106, 0.56);
+      background: radial-gradient(circle, rgba(20, 25, 32, 0.78) 0%, rgba(20, 25, 32, 0.56) 72%, rgba(140, 45, 35, 0.24) 100%);
+      backdrop-filter: blur(8px);
+      color: var(--paper);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      box-shadow: 0 12px 42px rgba(10, 14, 20, 0.42), 0 0 28px rgba(212, 175, 106, 0.18);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s, box-shadow 0.35s;
+    }
+    .sh-hold-btn:hover {
+      transform: scale(1.05);
+      border-color: var(--gold);
+      box-shadow: 0 14px 48px rgba(10, 14, 20, 0.52), 0 0 36px rgba(212, 175, 106, 0.32);
+    }
+    .sh-hold-btn.is-holding {
+      transform: scale(0.95);
+      border-color: var(--cinnabar);
+      box-shadow: 0 0 42px rgba(140, 45, 35, 0.58);
+    }
+    .sh-hold-btn.is-sealed {
+      transform: scale(1.12);
+      border-color: var(--gold);
+      box-shadow: 0 0 56px rgba(212, 175, 106, 0.72);
+    }
+    .sh-hold-ring {
+      position: absolute;
+      inset: -7px;
+      width: calc(100% + 14px);
+      height: calc(100% + 14px);
+      transform: rotate(-90deg);
+      pointer-events: none;
+    }
+    .sh-hold-track {
+      fill: none;
+      stroke: rgba(246, 241, 231, 0.22);
+      stroke-width: 1.6;
+    }
+    .sh-hold-arc {
+      fill: none;
+      stroke: var(--gold);
+      stroke-width: 2.6;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 6px rgba(212, 175, 106, 0.85));
+    }
+    .sh-hold-btn.is-holding .sh-hold-arc {
+      stroke: #e25849;
+    }
+    .sh-taiji-core {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      transition: transform 0.6s ease;
+    }
+    .sh-hold-btn.is-holding .sh-taiji-core {
+      transform: rotate(180deg) scale(1.08);
+    }
+    .sh-hold-status {
+      font-size: 12px;
+      letter-spacing: 2.5px;
+      color: var(--paper);
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(20, 25, 32, 0.66);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(212, 175, 106, 0.28);
+      text-shadow: 0 1px 10px rgba(10, 14, 20, 0.9);
+      white-space: nowrap;
+    }
+    .sh-quick-btn {
+      background: none;
+      border: none;
+      border-bottom: 1px solid rgba(246, 241, 231, 0.34);
+      color: rgba(246, 241, 231, 0.84);
+      font-size: 11px;
+      letter-spacing: 2.5px;
+      padding: 2px 4px;
+      cursor: pointer;
+      text-shadow: 0 1px 10px rgba(10, 14, 20, 0.92);
+      transition: color 0.25s, border-color 0.25s;
+    }
+    .sh-quick-btn:hover {
+      color: var(--gold);
+      border-bottom-color: var(--gold);
+    }
+
+    /* =====================================================================
+       INTERACTIVE 「武当云海时辰帖」 MODAL (100% Pure Algorithmic Art)
+       ===================================================================== */
+    .shichen-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 75;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(14px, 2.4vw, 32px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s;
+    }
+    .shichen-modal.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .sh-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 16, 22, 0.86);
+      backdrop-filter: blur(12px);
+    }
+    .sh-dialog {
+      position: relative;
+      z-index: 2;
+      width: min(1040px, 100%);
+      max-height: min(92vh, 840px);
+      background: linear-gradient(160deg, #161c24 0%, #11161d 100%);
+      border: 1px solid rgba(212, 175, 106, 0.32);
+      border-radius: 10px;
+      box-shadow: 0 32px 96px rgba(4, 7, 11, 0.78);
+      color: var(--paper);
+      display: grid;
+      grid-template-columns: minmax(280px, 430px) minmax(0, 1fr);
+      overflow: hidden;
+      transform: translateY(16px) scale(0.98);
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .shichen-modal.open .sh-dialog {
+      transform: translateY(0) scale(1);
+    }
+    .sh-preview-pane {
+      background: radial-gradient(circle at 50% 35%, rgba(212, 175, 106, 0.08) 0%, rgba(12, 16, 22, 0.92) 78%);
+      border-right: 1px solid rgba(212, 175, 106, 0.16);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .sh-canvas {
+      width: 100%;
+      max-width: 376px;
+      max-height: 76vh;
+      aspect-ratio: 760 / 1060;
+      height: auto;
+      border-radius: 6px;
+      box-shadow: 0 18px 54px rgba(0, 0, 0, 0.62);
+      cursor: pointer;
+      display: block;
+    }
+    .sh-canvas-tip {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: rgba(246, 241, 231, 0.56);
+    }
+    .sh-controls-pane {
+      padding: 26px 28px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .sh-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid rgba(212, 175, 106, 0.2);
+      padding-bottom: 14px;
+    }
+    .sh-eyebrow {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--gold);
+      margin-bottom: 5px;
+    }
+    .sh-title {
+      font-size: 24px;
+      letter-spacing: 4px;
+      font-weight: 600;
+      color: var(--paper);
+    }
+    .sh-close-btn {
+      background: transparent;
+      border: 1px solid rgba(246, 241, 231, 0.28);
+      color: var(--paper);
+      padding: 6px 13px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.25s, color 0.25s;
+    }
+    .sh-close-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .sh-daoist-box {
+      background: rgba(246, 241, 231, 0.04);
+      border: 1px solid rgba(212, 175, 106, 0.22);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .sh-daoist-code {
+      font-size: 17px;
+      letter-spacing: 2.5px;
+      color: var(--gold);
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .sh-daoist-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .sh-pill {
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--paper-muted);
+      background: rgba(20, 25, 32, 0.65);
+      border: 1px solid rgba(246, 241, 231, 0.14);
+      border-radius: 3px;
+      padding: 3px 8px;
+    }
+    .sh-pill b {
+      color: var(--gold);
+      font-weight: 500;
+      margin-right: 5px;
+    }
+    .sh-memory {
+      font-size: 13px;
+      line-height: 1.7;
+      color: rgba(246, 241, 231, 0.86);
+      border-left: 2px solid var(--cinnabar);
+      padding-left: 10px;
+    }
+    .sh-sec-label {
+      font-size: 11.5px;
+      letter-spacing: 2.5px;
+      color: var(--paper-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sh-sec-label small { color: var(--gold); font-size: 10.5px; }
+    .sh-motif-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+    .sh-motif-btn {
+      background: rgba(246, 241, 231, 0.04);
+      border: 1px solid rgba(246, 241, 231, 0.16);
+      color: var(--paper);
+      border-radius: 5px;
+      padding: 9px 11px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.25s, background 0.25s;
+    }
+    .sh-motif-btn:hover { border-color: rgba(212, 175, 106, 0.65); }
+    .sh-motif-btn.active {
+      border-color: var(--gold);
+      background: rgba(212, 175, 106, 0.14);
+    }
+    .sh-motif-name { font-size: 13px; letter-spacing: 1px; }
+    .sh-motif-btn small { font-size: 10px; letter-spacing: 1.5px; color: var(--gold); }
+    .sh-seal-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 6px;
+    }
+    .sh-seal-btn {
+      aspect-ratio: 1;
+      border-radius: 4px;
+      border: 1px solid rgba(140, 45, 35, 0.55);
+      background: rgba(140, 45, 35, 0.22);
+      color: var(--paper);
+      font-family: var(--serif);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s, border-color 0.2s;
+    }
+    .sh-seal-btn:hover {
+      background: rgba(140, 45, 35, 0.62);
+      transform: translateY(-1px);
+    }
+    .sh-seal-btn.active {
+      background: var(--cinnabar);
+      border-color: var(--paper);
+      box-shadow: 0 0 14px rgba(140, 45, 35, 0.65);
+    }
+    .sh-export-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: auto;
+    }
+    .sh-export-btn {
+      padding: 12px 14px;
+      border-radius: 5px;
+      border: 1px solid rgba(212, 175, 106, 0.45);
+      background: rgba(212, 175, 106, 0.12);
+      color: var(--paper);
+      font-size: 12.5px;
+      letter-spacing: 1.4px;
+      cursor: pointer;
+      transition: background 0.25s, border-color 0.25s, transform 0.2s;
+    }
+    .sh-export-btn.primary {
+      background: var(--cinnabar);
+      border-color: rgba(246, 241, 231, 0.32);
+    }
+    .sh-export-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--gold);
+      background: rgba(212, 175, 106, 0.24);
+    }
+    .sh-export-btn.primary:hover {
+      background: #a0362b;
+      border-color: var(--gold);
+    }
+    .sh-export-hint {
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      color: rgba(246, 241, 231, 0.6);
+      text-align: center;
+    }
+
+    /* =====================================================================
+       ACT 5 · 终 · 墨黛暗幕极简画册 × 1px 细线行旅志 (#epilogueSection)
+       Monet-100 Frameless Perspective Gallery + Architectural Hairline Index
+       ===================================================================== */
+    .epilogue-section {
+      --epi-bg: #090c10;
+      --epi-ink: #F6F1E7;
+      --epi-ink-70: rgba(246, 241, 231, 0.72);
+      --epi-ink-48: rgba(246, 241, 231, 0.48);
+      --epi-ink-24: rgba(246, 241, 231, 0.24);
+      --epi-line: rgba(246, 241, 231, 0.13);
+      --epi-gutter: clamp(22px, 4.4vw, 68px);
+      position: relative;
+      z-index: 25;
+      background: var(--epi-bg);
+      color: var(--epi-ink);
+      min-height: 100vh;
+    }
+    /* Feathered ink-mist curtain above epilogue so 3D Golden Summit dissolves seamlessly */
+    .epilogue-section::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -24vh;
+      height: 24vh;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(9, 12, 16, 0) 0%, rgba(9, 12, 16, 0.78) 62%, #090c10 100%);
+    }
+
+    /* Whisper-light in-flow top utility strip (NEVER fixed, ZERO overlap with anything!) */
+    .epi-topstrip {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: clamp(22px, 3vh, 34px) var(--epi-gutter) 0;
+      font-size: 11px;
+      letter-spacing: 2.6px;
+      color: var(--epi-ink-48);
+    }
+    .epi-topstrip-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--epi-ink-70);
+    }
+    .epi-topstrip-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cinnabar);
+      box-shadow: 0 0 10px rgba(140, 45, 35, 0.75);
+    }
+    .epi-topstrip-nav {
+      display: flex;
+      align-items: center;
+      gap: clamp(16px, 2.4vw, 28px);
+    }
+    .epi-link-btn {
+      background: none;
+      border: none;
+      border-bottom: 1px solid transparent;
+      color: var(--epi-ink-70);
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 2.2px;
+      padding: 4px 0;
+      cursor: pointer;
+      transition: color 0.3s ease, border-color 0.3s ease;
+    }
+    .epi-link-btn:hover {
+      color: var(--epi-ink);
+      border-bottom-color: var(--gold);
+    }
+    .epi-link-btn.is-on {
+      color: var(--gold);
+    }
+
+    /* ----- STAGE 1: MONET-100-STYLE SERENE POETIC OPENING SCREEN ----- */
+    .epi-poem {
+      position: relative;
+      min-height: clamp(460px, 76vh, 760px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: clamp(56px, 9vh, 110px) var(--epi-gutter) clamp(44px, 7vh, 80px);
+      background: radial-gradient(56% 52% at 50% 100%, rgba(212, 175, 106, 0.065) 0%, transparent 72%);
+    }
+    .epi-poem-kicker {
+      font-size: 10.5px;
+      letter-spacing: 4.5px;
+      color: var(--gold);
+      opacity: 0.85;
+      margin-bottom: clamp(20px, 3vh, 30px);
+    }
+    .epi-poem-quote {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(28px, 4.3vw, 56px);
+      line-height: 1.28;
+      letter-spacing: 0.14em;
+      color: var(--epi-ink);
+      max-width: 24ch;
+      text-wrap: balance;
+      margin-bottom: clamp(16px, 2.4vh, 24px);
+    }
+    .epi-poem-sub {
+      font-family: var(--serif);
+      font-size: clamp(13px, 1.2vw, 15px);
+      letter-spacing: 3px;
+      color: var(--epi-ink-48);
+      margin-bottom: clamp(32px, 5vh, 52px);
+    }
+    .epi-poem-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(24px, 4vw, 48px);
+    }
+    .epi-hair-action {
+      position: relative;
+      background: none;
+      border: none;
+      border-bottom: 1px solid rgba(246, 241, 231, 0.28);
+      color: var(--epi-ink);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      letter-spacing: 3px;
+      padding: 8px 2px 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: color 0.35s ease, border-color 0.35s ease;
+    }
+    .epi-hair-action::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cinnabar);
+      transition: transform 0.35s ease, background 0.35s ease;
+    }
+    .epi-hair-action.subtle::before {
+      display: none;
+    }
+    .epi-hair-action.subtle {
+      color: var(--epi-ink-70);
+      border-bottom-color: rgba(246, 241, 231, 0.16);
+    }
+    .epi-hair-action:hover {
+      color: var(--gold);
+      border-bottom-color: var(--gold);
+    }
+    .epi-hair-action:hover::before {
+      transform: scale(1.35);
+      background: var(--gold);
+    }
+    .epi-poem-nudge {
+      position: absolute;
+      bottom: clamp(18px, 3vh, 30px);
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10.5px;
+      letter-spacing: 3.2px;
+      color: rgba(246, 241, 231, 0.38);
+      white-space: nowrap;
+      pointer-events: none;
+      animation: epiNudge 2.8s ease-in-out infinite;
+    }
+    @keyframes epiNudge {
+      0%, 100% { transform: translate(-50%, 0); opacity: 0.38; }
+      50% { transform: translate(-50%, 5px); opacity: 0.72; }
+    }
+
+    /* ----- STAGE 2: MONET-100 FRAMELESS 3D PERSPECTIVE PHOTOGRAPHY GALLERY ----- */
+    .wcat-section {
+      position: relative;
+      border-top: 1px solid var(--epi-line);
+      padding: clamp(32px, 5vh, 56px) 0 clamp(34px, 5vh, 52px);
+      background:
+        radial-gradient(65% 42% at 50% 88%, rgba(212, 175, 106, 0.055) 0%, transparent 72%),
+        var(--epi-bg);
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .wcat-hud {
+      position: relative;
+      z-index: 4;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: clamp(16px, 3.2vw, 52px);
+      align-items: start;
+      padding: 0 var(--epi-gutter);
+      margin-bottom: clamp(14px, 2vh, 22px);
+    }
+    .wcat-alt-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      line-height: 0.86;
+    }
+    .wcat-alt-num {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(54px, 7.6vw, 122px);
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--epi-ink);
+      min-width: 3.1ch;
+    }
+    .wcat-alt-unit {
+      font-family: var(--sans);
+      font-size: clamp(11px, 1vw, 14px);
+      letter-spacing: 2px;
+      color: var(--gold);
+      opacity: 0.85;
+    }
+    .wcat-info {
+      display: grid;
+      gap: 10px;
+      padding-top: clamp(4px, 0.9vw, 12px);
+      min-width: 0;
+    }
+    .wcat-title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(20px, 2.3vw, 34px);
+      line-height: 1.15;
+      letter-spacing: 2.5px;
+      color: var(--epi-ink);
+      text-wrap: balance;
+    }
+    .wcat-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 0;
+      font-family: var(--sans);
+      font-size: 12px;
+      line-height: 1.5;
+      letter-spacing: 1px;
+      color: var(--epi-ink-48);
+    }
+    .wcat-meta span + span::before {
+      content: "·";
+      margin: 0 10px;
+      opacity: 0.45;
+    }
+    .wcat-meta b {
+      font-weight: 500;
+      color: var(--epi-ink-70);
+    }
+    .wcat-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 14px;
+      padding-top: clamp(4px, 0.9vw, 12px);
+    }
+    .wcat-count {
+      font-family: var(--sans);
+      font-size: 10.5px;
+      letter-spacing: 2.6px;
+      color: var(--epi-ink-48);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .wcat-chapters {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px 16px;
+    }
+    .wcat-ch-btn {
+      background: none;
+      border: none;
+      border-bottom: 1px solid transparent;
+      color: var(--epi-ink-48);
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 1.8px;
+      padding: 3px 0 4px;
+      cursor: pointer;
+      transition: color 0.25s ease, border-color 0.25s ease;
+    }
+    .wcat-ch-btn:hover {
+      color: var(--epi-ink);
+    }
+    .wcat-ch-btn.active {
+      color: var(--gold);
+      border-bottom-color: var(--gold);
+    }
+
+    /* 3D Perspective Carousel Viewport */
+    .wcat-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(340px, 50vh, 520px);
+      perspective: 1200px;
+      perspective-origin: 50% 48%;
+      overflow: hidden;
+      touch-action: pan-y;
+      cursor: grab;
+    }
+    .wcat-row {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      pointer-events: none;
+    }
+    .wcat-card {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-style: preserve-3d;
+      transform-origin: 50% 50%;
+      will-change: transform, opacity;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .wcat-plate {
+      position: relative;
+      overflow: hidden;
+      background: #12171e;
+      box-shadow:
+        0 34px 70px -22px rgba(0, 0, 0, 0.88),
+        0 0 0 1px rgba(246, 241, 231, 0.13);
+      transition: box-shadow 0.4s ease;
+    }
+    .wcat-card.is-center .wcat-plate {
+      box-shadow:
+        0 40px 88px -20px rgba(0, 0, 0, 0.94),
+        0 0 0 1px rgba(212, 175, 106, 0.36);
+    }
+    .wcat-plate img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.55s ease;
+    }
+    .wcat-plate img.loaded {
+      opacity: 1;
+    }
+    /* Subtle distance dimming scrim just like Monet 100 works-cat.js */
+    .wcat-plate::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: #070a0e;
+      opacity: var(--dim, 0);
+      pointer-events: none;
+    }
+    .wcat-card-cap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 12px);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 1.8px;
+      color: var(--epi-ink-48);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .wcat-card.is-center .wcat-card-cap {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .wcat-card-cap strong {
+      color: var(--gold);
+      font-weight: 400;
+    }
+    /* Discreet side arrows for effortless desktop stepping */
+    .wcat-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 12;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(246, 241, 231, 0.16);
+      background: rgba(9, 12, 16, 0.48);
+      backdrop-filter: blur(8px);
+      color: var(--epi-ink-70);
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: border-color 0.3s ease, color 0.3s ease, background 0.3s ease;
+    }
+    .wcat-arrow:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(9, 12, 16, 0.82);
+    }
+    .wcat-arrow.prev { left: clamp(12px, 2.4vw, 34px); }
+    .wcat-arrow.next { right: clamp(12px, 2.4vw, 34px); }
+
+    /* Bottom Monet-100-Style Altitude Comb Ruler */
+    .wcat-ruler-wrap {
+      position: relative;
+      z-index: 5;
+      padding: 6px calc(var(--epi-gutter) + 12px) 0;
+    }
+    .wcat-ruler {
+      --ch: 58px;
+      position: relative;
+      height: calc(var(--ch) + 34px);
+      cursor: pointer;
+      touch-action: none;
+    }
+    .wcat-comb {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: var(--ch);
+      pointer-events: none;
+    }
+    .wcat-comb i {
+      position: absolute;
+      bottom: 0;
+      width: 1px;
+      height: 24px;
+      background: linear-gradient(to top, rgba(246, 241, 231, 0.28), rgba(246, 241, 231, 0));
+    }
+    .wcat-comb i.major {
+      height: 46px;
+      background: linear-gradient(to top, rgba(212, 175, 106, 0.62), rgba(212, 175, 106, 0));
+    }
+    .wcat-ruler-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: var(--ch);
+      height: 1px;
+      background: rgba(246, 241, 231, 0.20);
+    }
+    .wcat-ruler-pos {
+      position: absolute;
+      top: -5px;
+      left: 0%;
+      width: 10px;
+      height: 10px;
+      margin-left: -5px;
+      border-radius: 50%;
+      background: var(--epi-ink);
+      box-shadow: 0 0 14px rgba(212, 175, 106, 0.72);
+      transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .wcat-ruler.is-drag .wcat-ruler-pos {
+      transition: none;
+    }
+    .wcat-ruler-guide {
+      position: absolute;
+      top: 0;
+      height: var(--ch);
+      width: 1px;
+      margin-left: -0.5px;
+      background: linear-gradient(to top, var(--gold), rgba(212, 175, 106, 0));
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+    .wcat-ruler-guide b {
+      position: absolute;
+      left: 8px;
+      top: 2px;
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: 13px;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+    @media (hover: hover) {
+      .wcat-ruler:hover .wcat-ruler-guide { opacity: 1; }
+    }
+    .wcat-ruler.is-drag .wcat-ruler-guide { opacity: 1; }
+    .wcat-ruler-labels {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(var(--ch) + 12px);
+      height: 20px;
+      pointer-events: none;
+    }
+    .wcat-ruler-lbl {
+      position: absolute;
+      transform: translateX(-50%);
+      font-family: var(--sans);
+      font-size: 10.5px;
+      letter-spacing: 1.5px;
+      color: var(--epi-ink-48);
+      white-space: nowrap;
+    }
+    .wcat-ruler-lbl.is-edge-left { transform: translateX(0); }
+    .wcat-ruler-lbl.is-edge-right { transform: translateX(-100%); }
+    .wcat-foot-hint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px var(--epi-gutter) 0;
+      font-size: 10.5px;
+      letter-spacing: 2.2px;
+      color: rgba(246, 241, 231, 0.36);
+    }
+
+    /* ----- STAGE 3: 1PX ARCHITECTURAL HAIRLINE TRAVEL INDEX (OH ARCHITECTURE / CASA TORI) ----- */
+    .epi-index-section {
+      padding: clamp(68px, 10vh, 118px) var(--epi-gutter) clamp(56px, 8vh, 92px);
+      border-top: 1px solid var(--epi-line);
+    }
+    .epi-index-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px 36px;
+      margin-bottom: clamp(30px, 4.4vh, 48px);
+    }
+    .epi-index-kicker {
+      font-size: 10.5px;
+      letter-spacing: 3.5px;
+      color: var(--gold);
+      opacity: 0.85;
+      margin-bottom: 10px;
+    }
+    .epi-index-head h3 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(24px, 2.7vw, 38px);
+      letter-spacing: 4px;
+      color: var(--epi-ink);
+    }
+    .epi-index-note {
+      font-size: 12.5px;
+      line-height: 1.8;
+      letter-spacing: 1px;
+      color: var(--epi-ink-48);
+      max-width: 44ch;
+    }
+
+    /* Hairline Accordion List (ZERO boxes, ZERO pill tags, pure typography & 1px lines) */
+    .epi-acc-list {
+      border-top: 1px solid var(--epi-line);
+    }
+    .epi-acc-item {
+      border-bottom: 1px solid var(--epi-line);
+    }
+    .epi-acc-item summary {
+      list-style: none;
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1.1fr) minmax(0, 1fr) 28px;
+      gap: 16px 24px;
+      align-items: baseline;
+      padding: clamp(20px, 2.8vh, 28px) 4px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    .epi-acc-item summary::-webkit-details-marker { display: none; }
+    .epi-acc-item summary:hover {
+      background: rgba(246, 241, 231, 0.025);
+    }
+    .epi-acc-num {
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: var(--gold);
+      opacity: 0.85;
+    }
+    .epi-acc-title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(18px, 1.8vw, 24px);
+      letter-spacing: 3px;
+      color: var(--epi-ink);
+    }
+    .epi-acc-summary {
+      font-family: var(--sans);
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      color: var(--epi-ink-48);
+    }
+    .epi-acc-plus {
+      position: relative;
+      width: 16px;
+      height: 16px;
+      justify-self: end;
+      align-self: center;
+    }
+    .epi-acc-plus::before,
+    .epi-acc-plus::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 100%;
+      height: 1px;
+      background: var(--epi-ink-48);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+    }
+    .epi-acc-plus::after {
+      transform: rotate(90deg);
+    }
+    .epi-acc-item[open] .epi-acc-plus::after {
+      transform: rotate(0deg);
+      opacity: 0;
+    }
+    .epi-acc-item[open] .epi-acc-plus::before,
+    .epi-acc-item summary:hover .epi-acc-plus::before,
+    .epi-acc-item summary:hover .epi-acc-plus::after {
+      background: var(--gold);
+    }
+    .epi-acc-body {
+      padding: 4px 4px clamp(26px, 3.6vh, 38px) 76px;
+    }
+    .epi-acc-lead {
+      font-size: 13.5px;
+      line-height: 1.85;
+      color: var(--epi-ink-70);
+      max-width: 66ch;
+      margin-bottom: 22px;
+    }
+    .epi-acc-facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 32px;
+      padding: 12px 0;
+      border-top: 1px solid rgba(246, 241, 231, 0.08);
+      border-bottom: 1px solid rgba(246, 241, 231, 0.08);
+      margin-bottom: 22px;
+      font-size: 11.5px;
+      color: var(--epi-ink-70);
+    }
+    .epi-acc-facts b {
+      color: var(--epi-ink-48);
+      font-weight: 400;
+      margin-right: 8px;
+      letter-spacing: 1.5px;
+    }
+    .epi-stops-grid {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 36px;
+    }
+    .epi-stop-row {
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+      padding-top: 12px;
+      border-top: 1px solid rgba(246, 241, 231, 0.07);
+    }
+    .epi-stop-m {
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 12.5px;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .epi-stop-row strong {
+      display: block;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: 15px;
+      letter-spacing: 1.5px;
+      color: var(--epi-ink);
+      margin-bottom: 4px;
+    }
+    .epi-stop-row small {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--epi-ink-48);
+      margin-bottom: 5px;
+    }
+    .epi-stop-row p {
+      font-size: 12.5px;
+      line-height: 1.75;
+      color: var(--epi-ink-70);
+    }
+    .epi-cols-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 44px;
+    }
+    .epi-col-block {
+      padding-top: 14px;
+      border-top: 1px solid rgba(246, 241, 231, 0.09);
+    }
+    .epi-col-kicker {
+      font-size: 10.5px;
+      letter-spacing: 2.5px;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    .epi-col-block h4 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: 17px;
+      letter-spacing: 2px;
+      color: var(--epi-ink);
+      margin-bottom: 8px;
+    }
+    .epi-col-block p {
+      font-size: 12.5px;
+      line-height: 1.8;
+      color: var(--epi-ink-70);
+      margin-bottom: 10px;
+    }
+    .epi-col-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+    .epi-col-list li {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr);
+      gap: 10px;
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--epi-ink-70);
+      padding-top: 7px;
+      border-top: 1px solid rgba(246, 241, 231, 0.06);
+    }
+    .epi-col-list strong {
+      color: var(--epi-ink);
+      font-weight: 500;
+    }
+    .epi-col-tags {
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      color: var(--epi-ink-48);
+    }
+
+    /* ----- MONET-100-STYLE 3-COLUMN MINIMALIST FOOTER (.epi-fin) ----- */
+    .epi-fin {
+      padding: clamp(40px, 6vh, 64px) var(--epi-gutter) calc(34px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--epi-line);
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 28px 44px;
+      align-items: start;
+      font-family: var(--sans);
+      font-size: 11.5px;
+      line-height: 1.7;
+      color: var(--epi-ink-48);
+    }
+    .epi-fin-col {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+    }
+    .epi-fin-col > b {
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 2.8px;
+      color: var(--epi-ink);
+      opacity: 0.88;
+    }
+    .epi-fin-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+    }
+    .epi-fin a,
+    .epi-fin-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      color: var(--epi-ink-70);
+      text-decoration: none;
+      cursor: pointer;
+      transition: color 0.25s ease;
+    }
+    .epi-fin a:hover,
+    .epi-fin-btn:hover {
+      color: var(--gold);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .epi-prov-details summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--gold);
+      cursor: pointer;
+      font-size: 11px;
+      letter-spacing: 1.8px;
+      border-bottom: 1px solid rgba(212, 175, 106, 0.35);
+      padding-bottom: 2px;
+      margin-top: 4px;
+    }
+    .epi-prov-details summary::-webkit-details-marker { display: none; }
+    .epi-prov-drawer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--epi-line);
+      display: grid;
+      gap: 10px;
+    }
+    .epi-prov-line {
+      display: grid;
+      gap: 2px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid rgba(246, 241, 231, 0.06);
+    }
+    .epi-prov-line strong {
+      color: var(--epi-ink);
+      font-weight: 500;
+      font-size: 11.5px;
+    }
+    .epi-prov-line em {
+      font-style: normal;
+      color: var(--gold);
+      font-size: 10.5px;
+      margin-left: 8px;
+    }
+    .epi-fin-col--end {
+      justify-items: end;
+      text-align: right;
+    }
+    .epi-fin-col--end .epi-fin-links {
+      justify-content: flex-end;
+    }
+
+    /* Fullscreen Atlas Lightbox */
+    .epi-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 85;
+      background: rgba(6, 9, 13, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.35s ease, visibility 0.35s;
+    }
+    .epi-lightbox.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .epi-lb-inner {
+      max-width: min(1060px, 92vw);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      color: var(--paper);
+    }
+    .epi-lb-inner img {
+      max-width: 100%;
+      max-height: 72vh;
+      object-fit: contain;
+      border: 1px solid rgba(246, 241, 231, 0.16);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+    }
+    .epi-lb-caption {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .epi-lb-caption h4 { font-weight: 400; font-size: 20px; letter-spacing: 3px; margin-bottom: 4px; }
+    .epi-lb-caption p { font-size: 12px; color: var(--gold); letter-spacing: 1.5px; }
+    .epi-lb-caption small { display: block; font-size: 11px; color: rgba(246, 241, 231, 0.56); margin-top: 3px; }
+    .epi-lb-nav {
+      display: flex;
+      gap: 14px;
+    }
+    .epi-lb-nav button {
+      background: none;
+      border: none;
+      border-bottom: 1px solid rgba(246, 241, 231, 0.24);
+      color: var(--paper);
+      padding: 5px 2px;
+      font-size: 11.5px;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: color 0.25s ease, border-color 0.25s ease;
+    }
+    .epi-lb-nav button:hover { border-color: var(--gold); color: var(--gold); }
+
+    .sh-paper-row {
+      display: inline-flex;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 175, 106, 0.28);
+    }
+    .sh-paper-btn {
+      border: none;
+      background: transparent;
+      color: rgba(246, 241, 231, 0.72);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .sh-paper-btn.active {
+      background: #F6F1E7;
+      color: #141920;
+      font-weight: 600;
+    }
+
+    @media (max-width: 960px) {
+      .sh-dialog { grid-template-columns: 1fr; max-height: 94vh; overflow-y: auto; }
+      .sh-preview-pane { border-right: none; border-bottom: 1px solid rgba(212, 175, 106, 0.16); }
+      .sh-canvas { max-width: 260px; }
+      .wcat-hud { grid-template-columns: auto minmax(0, 1fr); }
+      .wcat-right { grid-column: 1 / -1; align-items: flex-start; padding-top: 0; }
+      .wcat-chapters { justify-content: flex-start; }
+      .epi-acc-item summary { grid-template-columns: 40px minmax(0, 1fr) 24px; }
+      .epi-acc-summary { grid-column: 2; }
+      .epi-acc-body { padding-left: 4px; }
+      .epi-stops-grid, .epi-cols-grid { grid-template-columns: 1fr; }
+      .epi-fin { grid-template-columns: 1fr; gap: 28px; }
+      .epi-fin-col--end { justify-items: start; text-align: left; }
+      .epi-fin-col--end .epi-fin-links { justify-content: flex-start; }
+    }
+    @media (max-width: 640px) {
+      .sh-seal-grid { grid-template-columns: repeat(8, 1fr); }
+      .sh-export-row { grid-template-columns: 1fr; }
+      .wcat-stage { height: 320px; }
+      .wcat-arrow { width: 34px; height: 34px; font-size: 13px; }
+      .epi-topstrip { flex-direction: column; align-items: flex-start; gap: 10px; }
+    }
+
+    @media (max-width: 820px) {
+      .brand-tag { display: none; }
+      .alt-ruler { right: 10px; }
+    }
+  </style>
+</head>
+<body class="locked">
+  <div id="gl-stage"></div>
+  <div id="openingTrack" aria-hidden="true"></div>
+
+  <!-- ACT 5 · 终 · 墨黛暗幕极简画册 × 1px 细线行旅志（单层无缝接管 3D 舞台） -->
+  <section class="epilogue-section" id="epilogueSection" aria-label="终章：武当实拍画册与极简行旅索引">
+    <!-- In-flow discreet utility strip (zero fixed overlap!) -->
+    <div class="epi-topstrip sans">
+      <div class="epi-topstrip-brand">
+        <span class="epi-topstrip-dot" aria-hidden="true"></span>
+        <span>青云问道 · 武当</span>
+      </div>
+      <div class="epi-topstrip-nav">
+        <button class="epi-link-btn" id="epiAudioBtn" type="button">声景 · 静</button>
+        <button class="epi-link-btn" id="epiTopShichenBtn" type="button">云海时辰帖</button>
+        <button class="epi-link-btn" id="epiTopReturnBtn" type="button">重返云端 ↑</button>
+      </div>
+    </div>
+
+    <!-- 01. Serene Poetic Closing Screen (Monet 100 .mui-end__first spirit) -->
+    <header class="epi-poem">
+      <p class="epi-poem-kicker sans">终章 · 大岳太和 · ALT 240M — 1612M</p>
+      <h2 class="epi-poem-quote">「云开见太和，步步皆武当。」</h2>
+      <p class="epi-poem-sub">六百年明代仙山古建实拍典藏 · 零 AI 图片 · 一轴青云道</p>
+      <div class="epi-poem-actions">
+        <button class="epi-hair-action" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰帖</button>
+        <button class="epi-hair-action subtle" id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
+      </div>
+      <div class="epi-poem-nudge sans" aria-hidden="true">向下阅览三十六幅实拍长卷 ↓</div>
+    </header>
+
+    <!-- 02. Frameless 3D Perspective Photography Gallery + Altitude Comb Ruler (Monet 100 works-cat spirit) -->
+    <section class="wcat-section" id="epiAtlasSection" aria-label="武当三十六景实拍透视长卷">
+      <div class="wcat-hud">
+        <div class="wcat-alt-wrap" aria-live="polite">
+          <span class="wcat-alt-num" id="wcatAltNum">240</span>
+          <span class="wcat-alt-unit" id="wcatAltUnit">M</span>
+        </div>
+        <div class="wcat-info">
+          <h3 class="wcat-title" id="wcatTitle">玄岳门 · 治世玄岳石坊</h3>
+          <div class="wcat-meta" id="wcatMeta"></div>
+        </div>
+        <div class="wcat-right">
+          <div class="wcat-count" id="wcatCount">NO. 01 / 36</div>
+          <nav class="wcat-chapters" id="wcatChapters" aria-label="按五境海拔跳转"></nav>
+        </div>
+      </div>
+
+      <div class="wcat-stage" id="wcatStage">
+        <div class="wcat-row" id="wcatRow"></div>
+        <button class="wcat-arrow prev" id="wcatPrevBtn" type="button" aria-label="上一幅">←</button>
+        <button class="wcat-arrow next" id="wcatNextBtn" type="button" aria-label="下一幅">→</button>
+      </div>
+
+      <div class="wcat-ruler-wrap">
+        <div class="wcat-ruler" id="wcatRuler" role="slider" aria-label="武当实拍海拔刻度轴" aria-valuemin="1" aria-valuemax="36" aria-valuenow="1" tabindex="0">
+          <div class="wcat-comb" id="wcatComb" aria-hidden="true"></div>
+          <div class="wcat-ruler-line"><i class="wcat-ruler-pos" id="wcatRulerPos"></i></div>
+          <div class="wcat-ruler-guide" id="wcatRulerGuide"><b>240M</b></div>
+          <div class="wcat-ruler-labels" id="wcatRulerLabels" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="wcat-foot-hint sans">
+        <span>拖拽画幅或底部海拔刻度尺浏览 · 轻点中央画幅全屏细赏</span>
+        <span>全数源自 Wikimedia Commons 合规实拍 · 逐幅保留 CC 署名</span>
+      </div>
+    </section>
+
+    <!-- 03. 1px Architectural Hairline Travel Index (OH Architecture / Casa Tori spirit) -->
+    <section class="epi-index-section" id="epiRoutesSection" aria-label="武当山行旅索引与实用指南">
+      <div class="epi-index-head">
+        <div>
+          <p class="epi-index-kicker sans">行旅索引 · 亲赴大岳太和</p>
+          <h3>山上朝山 · 山下沉浸 · 行前细目</h3>
+        </div>
+        <p class="epi-index-note sans">
+          线上「叠水天镜」与线下真山游线一一对应；以下四卷以细线目录收敛，轻点任意条目即可展开完整行程与贴士。
+        </p>
+      </div>
+      <div class="epi-acc-list" id="epiAccordionList"></div>
+    </section>
+
+    <!-- 04. Minimalist 3-Column Footer (Monet 100 .mui-fin spirit) -->
+    <footer class="epi-fin">
+      <div class="epi-fin-col">
+        <b>官方入口与延伸</b>
+        <nav class="epi-fin-links" id="epiFinOfficial" aria-label="官方预约与延伸下载">
+          <a href="https://www.wdszwd.com/" target="_blank" rel="noopener noreferrer">武当山官方文旅 ↗</a>
+          <a href="https://www.wudangwenlv.com" target="_blank" rel="noopener noreferrer">武当文旅平台 ↗</a>
+          <a href="https://www.wudangshan.gov.cn/" target="_blank" rel="noopener noreferrer">武当山旅游官网 ↗</a>
+          <a href="/handbook.pdf">《武当拾暖志》PDF</a>
+          <a href="/project.zip">完整工程包 ZIP</a>
+        </nav>
+      </div>
+
+      <div class="epi-fin-col">
+        <b>零 AI 全实拍与版权分层</b>
+        <p id="epiProvBrief">全站实景影像 100% 源自 Wikimedia Commons CC 实拍与公有领域明清古画，材质采自 Poly Haven CC0，零 AI 生成图片。</p>
+        <details class="epi-prov-details">
+          <summary>查看五层版权透明披露明细 ↓</summary>
+          <div class="epi-prov-drawer" id="epiProvDrawer"></div>
+        </details>
+      </div>
+
+      <div class="epi-fin-col epi-fin-col--end">
+        <b>青云问道 · 武当 V7</b>
+        <span>© 2026 “数字武当杯”赛道四（数字文创）参赛作品</span>
+        <div class="epi-fin-links">
+          <button class="epi-fin-btn" id="epiFinShichenBtn" type="button">落印取时辰帖</button>
+          <button class="epi-fin-btn" id="epiFinGateBtn" type="button">重返玄岳山门 ↑</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- 4-LAYER REAL XUAN-YUE-MEN DEPTH PARALLAX GATE (Zero AI Images!) -->
+  <div class="gate-layer" id="gateLayer">
+    <div class="gate-far-mist" id="gateFarMist"></div>
+    <div class="gate-peaks" id="gatePeaks"></div>
+    <div class="gate-arch-wrap" id="gateArchWrap">
+      <img class="gate-arch-img" src="/real_v7/xuanyue_arch_cutout.webp" alt="武当山明代治世玄岳石牌坊" />
+    </div>
+    <div class="gate-cloud-band" id="gateCloudBand"></div>
+  </div>
+
+  <!-- MISTY ENTRY VEIL (clears smoothly as odometer hits 100) + PORTAL ZOOM FLASH BRIDGE -->
+  <div class="entry-mist-veil" id="entryMistVeil" aria-hidden="true"></div>
+  <div class="portal-flash-veil" id="portalFlashVeil" aria-hidden="true"></div>
+
+  <!-- HERO ENTRY VEIL (Unobstructed Ming 「治世玄岳」 Plaque + Odometer 00->100 + Orb) -->
+  <section class="hero-veil" id="heroVeil">
+    <div class="hero-top-kicker sans">一轴青云道 · 叠水天镜 · 步步登高</div>
+    <svg class="hero-title-svg" viewBox="0 0 640 96" aria-label="青云问道 · 武当">
+      <text x="320" y="68" text-anchor="middle" fill="#F6F1E7"
+        font-family="'Noto Serif SC','Source Han Serif SC','Songti SC',serif"
+        font-size="56" font-weight="600" letter-spacing="14">青云问道 · 武当</text>
+    </svg>
+    <p class="hero-sub">穿过明代「治世玄岳」石牌坊，经三章古图实拍序幕步入叠水天镜</p>
+
+    <div class="hero-action-slot">
+      <div class="hero-cta-cluster" id="heroCtaCluster">
+        <button class="enter-orb" id="enterBtn" type="button" disabled>
+          <span>踏云入山</span>
+          <span class="enter-orb-sound">
+            <span class="sound-bars"><i></i><i></i><i></i></span>
+            <span>有声</span>
+          </span>
+        </button>
+        <button class="enter-muted-btn" id="enterMutedBtn" type="button" disabled>静音入山</button>
+      </div>
+
+      <div class="hero-preloader" id="heroPreloader" aria-live="polite">
+        <div class="odo-row">
+          <span class="odo-tag sans" id="odoTag">云台载入</span>
+          <span class="odo-num" id="odoNum">00</span>
+          <span class="odo-unit sans">%</span>
+        </div>
+        <div class="odo-track">
+          <div class="odo-fill" id="odoFill"></div>
+        </div>
+        <div class="hero-load-note sans" id="loadNote">正在铺展玄岳云雾与两重水镜云台...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MINIMAL TOP BAR -->
+  <header class="top-bar">
+    <a class="brand-mark" href="#openingTrack">
+      <span class="seal-sq">道</span>
+      <span class="brand-name">青云问道 · 武当</span>
+      <span class="brand-tag sans">五幕完整典藏版</span>
+    </a>
+    <div class="top-actions sans">
+      <button class="hair-btn" id="replayIntroBtn" type="button" style="display:none;">重温序幕</button>
+      <button class="hair-btn" id="audioBtn" type="button">
+        <span class="audio-led"></span>
+        <span id="audioTxt">山涧声景</span>
+      </button>
+      <button class="hair-btn gold-outline" id="routeBtn" type="button">路线与预约</button>
+    </div>
+  </header>
+
+  <!-- RIGHT-SIDE ULTRA-THIN ALTITUDE RULER HUD -->
+  <nav class="alt-ruler" id="altRuler" aria-label="海拔标尺导览">
+    <div class="alt-readout sans">
+      <div class="alt-num" id="altReadoutNum">ALT 240M</div>
+      <div class="alt-place" id="altReadoutPlace">玄岳门 · 卯时</div>
+    </div>
+    <div class="alt-track">
+      <div class="alt-fill" id="altFill"></div>
+      <button class="alt-stop active" data-p="0.00" type="button">240M · 玄岳启门</button>
+      <button class="alt-stop" data-p="0.16" type="button">720M · 太子坡红墙</button>
+      <button class="alt-stop" data-p="0.33" type="button">太极云桥 · 踏云登高</button>
+      <button class="alt-stop" data-p="0.44" type="button">800M · 紫霄崇台</button>
+      <button class="alt-stop" data-p="0.66" type="button">1050M · 南岩绝壁</button>
+      <button class="alt-stop" data-p="0.88" type="button">1612M · 天柱金顶</button>
+      <button class="alt-stop" data-p="1.00" type="button">终章 · 图鉴与路线</button>
+    </div>
+  </nav>
+
+  <!-- BOTTOM-LEFT POETIC STAGE CAPTION -->
+  <div class="stage-caption" id="stageCaption">
+    <div class="cap-kicker sans" id="capKicker">序 · 启门｜玄岳门 · 240M</div>
+    <h2 class="cap-title" id="capTitle">治世玄岳 · 穿云入镜</h2>
+    <p class="cap-desc sans" id="capDesc">向下轻滚滚轮，穿过明代石牌坊与山间晨雾，踏入第一重太子坡九曲红墙叠水天镜。</p>
+  </div>
+
+  <!-- FIRST-10S SCROLL CUE -->
+  <div class="scroll-cue sans" id="scrollCue">
+    <span class="scroll-cue-text">向下滚动 · 穿云踏阶登高</span>
+    <span class="scroll-cue-line"></span>
+  </div>
+
+  <!-- ACT 4 FLOATING 1-SECOND PRESS-AND-HOLD TAIJI TRIGGER -->
+  <div class="shichen-trigger" id="shichenTrigger" aria-hidden="true">
+    <button class="sh-hold-btn" id="shichenHoldBtn" type="button" aria-label="长按太极1秒，落印求取武当云海时辰帖">
+      <svg class="sh-hold-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="sh-hold-track" cx="50" cy="50" r="44" />
+        <circle class="sh-hold-arc" id="shichenHoldArc" cx="50" cy="50" r="44" />
+      </svg>
+      <span class="sh-taiji-core" aria-hidden="true">
+        <svg viewBox="0 0 44 44" width="44" height="44">
+          <circle cx="22" cy="22" r="20" fill="#F6F1E7" stroke="#D4AF6A" stroke-width="1.4" />
+          <path d="M22 2 A20 20 0 0 1 22 42 A10 10 0 0 1 22 22 A10 10 0 0 0 22 2 Z" fill="#141920" />
+          <circle cx="22" cy="12" r="3" fill="#141920" />
+          <circle cx="22" cy="32" r="3" fill="#F6F1E7" />
+        </svg>
+      </span>
+    </button>
+    <div class="sh-hold-status sans" id="shichenHoldStatus">长按太极 1 秒 · 落印求取云海时辰帖</div>
+    <button class="sh-quick-btn sans" id="shichenQuickBtn" type="button">轻点直览时辰帖</button>
+  </div>
+
+  <!-- INTERACTIVE 「武当云海时辰帖」 MODAL (100% Pure Algorithmic Oriental Art) -->
+  <section class="shichen-modal" id="shichenModal" role="dialog" aria-modal="true" aria-labelledby="shichenModalTitle" aria-hidden="true">
+    <div class="sh-backdrop" id="shichenBackdrop"></div>
+    <div class="sh-dialog">
+      <div class="sh-preview-pane">
+        <canvas class="sh-canvas" id="shichenCanvas" width="760" height="1060"></canvas>
+        <div class="sh-canvas-tip sans">轻点帖中朱红方印或右侧字格，即时换字重印</div>
+      </div>
+
+      <div class="sh-controls-pane">
+        <div class="sh-head">
+          <div>
+            <div class="sh-eyebrow sans">公版明清真迹 · 实时 3D 天镜 · 零 AI 典藏</div>
+            <h3 class="sh-title" id="shichenModalTitle">武当云海时辰帖</h3>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+            <div class="sh-paper-row sans" id="shichenPaperTheme" role="group" aria-label="纸笺色调切换">
+              <button type="button" class="sh-paper-btn active" data-paper="xuan">云宣素笺</button>
+              <button type="button" class="sh-paper-btn" data-paper="ink">墨黛夜笺</button>
+            </div>
+            <button class="sh-close-btn sans" id="shichenCloseBtn" type="button">ESC · 关闭</button>
+          </div>
+        </div>
+
+        <div class="sh-daoist-box">
+          <div class="sh-daoist-code" id="shichenDaoistCode">丙午 · 大雪 · 酉初二刻 · 零壹息 · 观</div>
+          <div class="sh-daoist-pills sans" id="shichenDaoistPills"></div>
+          <p class="sh-memory sans" id="shichenMemoryLine">沿一轴青云道登临天柱金顶，此刻武当山色已为你留印。</p>
+        </div>
+
+        <div>
+          <div class="sh-sec-label sans">
+            <span>五境馆藏画幅切换</span>
+            <small>1744 明清真迹版画 + 实时 3D 天镜</small>
+          </div>
+          <div class="sh-motif-list" id="shichenMotifList"></div>
+        </div>
+
+        <div>
+          <div class="sh-sec-label sans">
+            <span>轻点红印可换一字</span>
+            <small>精选 24 枚篆韵雅字</small>
+          </div>
+          <div class="sh-seal-grid" id="shichenSealGrid"></div>
+        </div>
+
+        <div class="sh-export-row sans">
+          <button class="sh-export-btn primary" id="shichenExportWallBtn" type="button">存为 9:16 手机锁屏壁纸 (1080×1920)</button>
+          <button class="sh-export-btn" id="shichenExportCardBtn" type="button">存为 3:4 典藏明信片 (1200×1600)</button>
+        </div>
+        <div class="sh-export-hint sans" id="shichenExportHint">公版明清武当真迹装裱 · 无水印高清 PNG 免费保存</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FULLSCREEN ATLAS LIGHTBOX -->
+  <div class="epi-lightbox" id="epiLightbox" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="epi-lb-inner">
+      <img id="epiLbImg" src="" alt="" />
+      <div class="epi-lb-caption">
+        <div>
+          <h4 id="epiLbTitle"></h4>
+          <p class="sans" id="epiLbMeta"></p>
+          <small class="sans" id="epiLbCredit"></small>
+        </div>
+        <div class="epi-lb-nav sans">
+          <button id="epiLbPrev" type="button">← 上一幅</button>
+          <button id="epiLbNext" type="button">下一幅 →</button>
+          <button id="epiLbClose" type="button">ESC · 关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOVER PILL -->
+  <div class="hover-pill sans" id="hoverPill">
+    <span id="hoverTitle"></span>
+    <small id="hoverSub">点击细赏实景与建筑解读</small>
+  </div>
+
+  <!-- MUSEUM-CINEMA PAINTING & ARTIFACT INSPECTION STAGE (ZERO White Box!) -->
+  <section class="inspect-stage" id="inspectStage" aria-hidden="true">
+    <div class="inspect-scrim"></div>
+    <div class="inspect-left">
+      <div class="ins-eyebrow sans">
+        <span class="ins-seal" id="insSeal">赏</span>
+        <span id="insTag">第一境 · 红墙｜720M</span>
+      </div>
+      <h2 class="ins-title" id="insTitle">九曲黄河墙</h2>
+      <div class="ins-rule"></div>
+      <div class="ins-sub sans" id="insSub">太子坡 · 复真观夹道（ALT 720M）</div>
+      <div class="ins-hint-micro sans" id="insHint">移动八卦光标可微倾画框并流光细察<br />向下轻滚或按 ESC 返回云道</div>
+    </div>
+
+    <div class="inspect-right">
+      <div class="ins-index-head sans">
+        <span id="insIndexLabel">武当实景鉴赏</span>
+        <strong id="insIndexNum">01 / 06</strong>
+      </div>
+      <div class="ins-note-row">
+        <b class="sans">01</b>
+        <p id="insQuote"></p>
+      </div>
+      <div class="ins-note-row meta">
+        <b class="sans">02</b>
+        <p id="insMeta"></p>
+      </div>
+    </div>
+
+    <div class="inspect-bar sans">
+      <button class="ins-btn" id="insPrevBtn" type="button">← 上一景</button>
+      <button class="ins-btn accent" id="insRepaintBtn" type="button">重绘丹青</button>
+      <button class="ins-btn accent" id="insExplodeBtn" type="button" style="display:none;">拆解 / 复位榫卯</button>
+      <a class="ins-btn" id="insLabLink" href="/twelve-beams-lab.html" target="_blank" rel="noopener" style="display:none;text-decoration:none;">X光力学实验台 ↗</a>
+      <button class="ins-btn" id="insNextBtn" type="button">下一景 →</button>
+      <button class="ins-btn" id="insCloseBtn" type="button">ESC · 返回云道</button>
+    </div>
+  </section>
+
+  <!-- SLEEK DARK-INK ROUTE & RESERVATION SHEET (Top-right 路线与预约 only) -->
+  <aside class="paper-drawer" id="paperDrawer">
+    <div>
+      <div class="dr-head sans">
+        <span class="dr-tag" id="drTag">实用导览</span>
+        <button class="dr-close" id="drCloseBtn" type="button">ESC · 关闭</button>
+      </div>
+      <h3 class="dr-title" id="drTitle">武当山经典登山路线</h3>
+      <div class="dr-sub sans" id="drSub">玄岳门 → 太子坡 → 紫霄宫 → 南岩 → 天柱峰金顶</div>
+      <p class="dr-quote" id="drQuote"></p>
+      <div class="dr-meta sans">
+        <strong id="drMetaLabel">官方预约与路线速览</strong>
+        <span id="drMetaText"></span>
+      </div>
+    </div>
+    <div class="sans" style="display:flex;flex-direction:column;gap:8px;">
+      <button class="dr-btn" id="drReturnBtn" type="button">返回云道继续登高</button>
+    </div>
+  </aside>
+
+  <!-- 3D-PROJECTED FLOATING ARTWORK LABELS -->
+  <div class="float-labels" id="floatLabels" aria-hidden="true"></div>
+
+  <!-- CUSTOM DAOIST TAIJI-BAGUA SVG CURSOR (太极八卦悬墨光标) -->
+  <div class="bagua-cursor" id="baguaCursor" aria-hidden="true">
+    <div class="bg-pulse" id="bgPulse"></div>
+    <div class="bg-ring" id="bgRing">
+      <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round">
+        <!-- Fine circular Daoist compass hairline -->
+        <circle cx="50" cy="50" r="34" stroke-width="1.05" stroke-opacity="0.45" />
+        <circle cx="50" cy="50" r="46" stroke-width="0.7" stroke-opacity="0.24" stroke-dasharray="2.5 4.5" />
+        <!-- 8 authentic Xian-Tian Bagua Trigrams arranged radially around the ring -->
+        <!-- 乾 ☰ (0 deg - Top) -->
+        <g transform="rotate(0 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+        <!-- 巽 ☴ (45 deg) -->
+        <g transform="rotate(45 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+        <!-- 坎 ☵ (90 deg) -->
+        <g transform="rotate(90 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+        <!-- 艮 ☶ (135 deg) -->
+        <g transform="rotate(135 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+        <!-- 坤 ☷ (180 deg - Bottom) -->
+        <g transform="rotate(180 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+        <!-- 震 ☳ (225 deg) -->
+        <g transform="rotate(225 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+        <!-- 离 ☲ (270 deg) -->
+        <g transform="rotate(270 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+        <!-- 兑 ☱ (315 deg) -->
+        <g transform="rotate(315 50 50)" stroke-width="1.8">
+          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
+          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
+          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        </g>
+      </svg>
+    </div>
+    <div class="bg-core" id="bgCore">
+      <svg viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="14" fill="#F6F1E7" stroke="#18222c" stroke-width="1.6" />
+        <path d="M16 2 A14 14 0 0 1 16 30 A7 7 0 0 1 16 16 A7 7 0 0 0 16 2 Z" fill="#18222c" />
+        <circle cx="16" cy="9" r="2.2" fill="#18222c" />
+        <circle cx="16" cy="23" r="2.2" fill="#F6F1E7" />
+      </svg>
+    </div>
+  </div>
+
+  <script type="module" src="/js/v7-opening.js?v=40"></script>
+</body>
+</html>
