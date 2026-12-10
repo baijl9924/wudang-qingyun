@@ -9,12 +9,13 @@
 
 import {
   CURATED_SEAL_CHARS,
-  V7_MOTIFS,
   preloadShichenArtworks,
+  computeDaoistTimestamp,
   resolveShichenDestiny,
-  renderShichenCanvas,
+  renderPostcardFront,
+  renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=3';
+} from './v7-shichen-card.js?v=9';
 
 // Built-in stop catalog mirroring all 13 non-AI 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
@@ -97,13 +98,15 @@ export function initV7Epilogue({
   const modalEl = document.getElementById('shichenModal');
   const modalBackdrop = document.getElementById('shichenBackdrop');
   const closeBtn = document.getElementById('shichenCloseBtn');
-  const canvasEl = document.getElementById('shichenCanvas');
   const daoistCodeEl = document.getElementById('shichenDaoistCode');
-  const daoistPillsEl = document.getElementById('shichenDaoistPills');
   const memoryLineEl = document.getElementById('shichenMemoryLine');
-  const motifListEl = document.getElementById('shichenMotifList');
-  const paperThemeEl = document.getElementById('shichenPaperTheme');
-  const sealGridEl = document.getElementById('shichenSealGrid');
+  const cardStageEl = document.getElementById('shichenCardStage');
+  const cardTiltEl = document.getElementById('shichenCardTilt');
+  const cardFlipperEl = document.getElementById('shichenCardFlipper');
+  const frontCanvasEl = document.getElementById('shichenFrontCanvas');
+  const backCanvasEl = document.getElementById('shichenBackCanvas');
+  const flipBtn = document.getElementById('shichenFlipBtn');
+  const flipLabelEl = document.getElementById('shichenFlipLabel');
   const exportWallBtn = document.getElementById('shichenExportWallBtn');
   const exportCardBtn = document.getElementById('shichenExportCardBtn');
   const exportHintEl = document.getElementById('shichenExportHint');
@@ -291,19 +294,86 @@ export function initV7Epilogue({
   }
 
   /* ==========================================================================
-     2. INTERACTIVE 「武当云海时辰帖」 MODAL (100% Pure Algorithmic Art, 0 Inputs!)
+     2. V9 ZERO-CONFIG CENTERED 3D DUAL-SIDED 「武当云海时辰笺」 MODAL
      ========================================================================== */
+  let isCardBack = false;
+  let frontMeta = null;
+  let backMeta = null;
+  let modalClockTimer = 0;
+  let foleyCtx = null;
+
+  function ensureFoleyAudio() {
+    if (!foleyCtx && typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) {
+      try { foleyCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+    }
+    if (foleyCtx && foleyCtx.state === 'suspended') {
+      foleyCtx.resume().catch(() => {});
+    }
+    return foleyCtx;
+  }
+
+  function playCardFlipFoley() {
+    const ctx = ensureFoleyAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const len = Math.floor(ctx.sampleRate * 0.14);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI) * 0.16;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(950, now);
+      bp.frequency.exponentialRampToValueAtTime(2100, now + 0.12);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      src.connect(bp).connect(g).connect(ctx.destination);
+      src.start(now);
+    } catch (_) {}
+  }
+
+  function playSealStampFoley() {
+    const ctx = ensureFoleyAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.08);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.11);
+
+      const chime = ctx.createOscillator();
+      const cg = ctx.createGain();
+      chime.type = 'sine';
+      chime.frequency.setValueAtTime(528, now + 0.02);
+      cg.gain.setValueAtTime(0.001, now + 0.02);
+      cg.gain.linearRampToValueAtTime(0.045, now + 0.05);
+      cg.gain.exponentialRampToValueAtTime(0.0008, now + 0.85);
+      chime.connect(cg).connect(ctx.destination);
+      chime.start(now + 0.02);
+      chime.stop(now + 0.88);
+    } catch (_) {}
+  }
+
   function buildResolvedConfig(opts = {}) {
     let rawBehavior = {};
     try { rawBehavior = getBehaviorStats() || {}; } catch (_) {}
     const mergedBehavior = { ...rawBehavior, ...(opts.behavior || {}) };
 
-    // Resolve top stop cleanly from either provided stops list or built-in 13-window catalog
     const catalog = Array.isArray(mergedBehavior.stops) && mergedBehavior.stops.length
       ? mergedBehavior.stops
       : DEFAULT_STOP_CATALOG;
 
-    // Also inspect dwellByWindow map if topArtworkId wasn't pre-computed
     if (!mergedBehavior.topArtworkId && !mergedBehavior.topStopId && mergedBehavior.dwellByWindow) {
       let bestId = null;
       let bestSec = 0;
@@ -327,7 +397,6 @@ export function initV7Epilogue({
 
     return {
       ...destiny,
-      paperTheme: opts.paperTheme || 'xuan',
       liveSnapshot,
       pressX: opts.pressX ?? 0.5,
       pressY: opts.pressY ?? 0.48,
@@ -335,97 +404,37 @@ export function initV7Epilogue({
     };
   }
 
-  function renderShichenControls() {
+  function syncShichenHeader() {
     if (!activeConfig) return;
-
-    // 4-Layer Daoist timestamp readout
-    const d = activeConfig.daoist;
-    if (daoistCodeEl) daoistCodeEl.textContent = d.code;
-    if (daoistPillsEl) {
-      daoistPillsEl.innerHTML = [
-        `<span class="sh-pill"><b>干支</b>${escapeHtml(d.ganzhiYear)}年</span>`,
-        `<span class="sh-pill"><b>节气</b>${escapeHtml(d.solarTerm)}</span>`,
-        `<span class="sh-pill"><b>时辰</b>${escapeHtml(d.shichenKe)}</span>`,
-        `<span class="sh-pill"><b>息数</b>${escapeHtml(d.breathText)}</span>`,
-        `<span class="sh-pill"><b>卦象</b>${escapeHtml(activeConfig.hexName)}</span>`
-      ].join('');
-    }
-    if (memoryLineEl) {
-      memoryLineEl.textContent = activeConfig.memoryLine;
-    }
-
-    // 5 Switchable Museum Artwork Plates (Public Domain Ming/Qing Wudang Plates + Live 3D Mirror)
-    if (motifListEl) {
-      motifListEl.innerHTML = V7_MOTIFS.map((m) => {
-        const isActive = activeConfig.motif && activeConfig.motif.id === m.id;
-        const subTag = m.isLive3D
-          ? `实时截帧 · ALT ${Math.round(activeConfig.altitude || 1612)}M`
-          : `ALT ${m.alt}M · 公版真迹`;
-        return `<button type="button" class="sh-motif-btn${isActive ? ' active' : ''}" data-motif="${escapeHtml(m.id)}">
-          <span class="sh-motif-name">${escapeHtml(m.title)}</span>
-          <small class="sans">${escapeHtml(subTag)}</small>
-        </button>`;
-      }).join('');
-      motifListEl.querySelectorAll('.sh-motif-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const mid = btn.dataset.motif;
-          const found = V7_MOTIFS.find((m) => m.id === mid);
-          if (!found || !activeConfig) return;
-          activeConfig.motif = found;
-          if (!found.isLive3D) activeConfig.altitude = found.alt;
-          redrawShichenPreview();
-          renderShichenControls();
-        });
-      });
-    }
-
-    // Archival Paper Theme Switcher (云宣素笺 vs 墨黛夜笺)
-    if (paperThemeEl) {
-      paperThemeEl.querySelectorAll('.sh-paper-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.paper === (activeConfig.paperTheme || 'xuan'));
-        btn.onclick = () => {
-          if (!activeConfig) return;
-          activeConfig.paperTheme = btn.dataset.paper === 'ink' ? 'ink' : 'xuan';
-          redrawShichenPreview();
-          renderShichenControls();
-        };
-      });
-    }
-
-    // One-tap cinnabar seal character grid (zero text fields!)
-    if (sealGridEl) {
-      sealGridEl.innerHTML = CURATED_SEAL_CHARS.map((ch) => {
-        const isActive = activeConfig.sealChar === ch;
-        return `<button type="button" class="sh-seal-btn${isActive ? ' active' : ''}" data-seal="${escapeHtml(ch)}" aria-label="红印换字：${escapeHtml(ch)}">${escapeHtml(ch)}</button>`;
-      }).join('');
-      sealGridEl.querySelectorAll('.sh-seal-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (!activeConfig) return;
-          activeConfig.sealChar = btn.dataset.seal || '道';
-          redrawShichenPreview();
-          sealGridEl.querySelectorAll('.sh-seal-btn').forEach((b) => {
-            b.classList.toggle('active', b.dataset.seal === activeConfig.sealChar);
-          });
-        });
-      });
-    }
+    const altVal = activeConfig.altitude || activeConfig.motif?.alt || 1612;
+    if (daoistCodeEl) daoistCodeEl.textContent = `${activeConfig.daoist.code}  ·  ALT ${altVal}M`;
+    if (memoryLineEl) memoryLineEl.textContent = activeConfig.memoryLine;
   }
 
   function redrawShichenPreview() {
-    if (!canvasEl || !activeConfig) return null;
-    lastRenderMeta = renderShichenCanvas(canvasEl, activeConfig, 'preview', () => {
-      if (modalOpen && activeConfig) {
-        lastRenderMeta = renderShichenCanvas(canvasEl, activeConfig, 'preview');
-      }
-    });
+    if (!activeConfig) return null;
+    const onReady = () => { if (modalOpen && activeConfig) redrawShichenPreview(); };
+    if (frontCanvasEl) frontMeta = renderPostcardFront(frontCanvasEl, activeConfig, onReady);
+    if (backCanvasEl) backMeta = renderPostcardBack(backCanvasEl, activeConfig, onReady);
+    lastRenderMeta = isCardBack ? backMeta : frontMeta;
+    syncShichenHeader();
     return lastRenderMeta;
+  }
+
+  function setCardSide(nextBack, withSound = true) {
+    isCardBack = !!nextBack;
+    if (cardFlipperEl) cardFlipperEl.classList.toggle('is-back', isCardBack);
+    if (flipBtn) flipBtn.classList.toggle('on-back', isCardBack);
+    if (flipLabelEl) flipLabelEl.textContent = isCardBack ? '翻回正面 · 细赏馆藏画境' : '翻面细赏花笺背面';
+    if (withSound) playCardFlipFoley();
   }
 
   function openShichenModal(opts = {}) {
     activeConfig = buildResolvedConfig(opts);
     modalOpen = true;
     setSummitTriggerVisible(false);
-    if (exportHintEl) exportHintEl.textContent = '公版明清武当真迹装裱 · 无水印高清 PNG 免费保存';
+    setCardSide(false, false);
+    if (exportHintEl) exportHintEl.textContent = '轻点卡片翻看正反双面 · 轻点朱印可换一字 · 零 AI 武当实景鎏金典藏';
 
     if (modalEl) {
       modalEl.classList.add('open');
@@ -434,13 +443,22 @@ export function initV7Epilogue({
     document.body.classList.add('shichen-open');
 
     redrawShichenPreview();
-    renderShichenControls();
+    if (modalClockTimer) clearInterval(modalClockTimer);
+    modalClockTimer = setInterval(() => {
+      if (!modalOpen || !activeConfig) return;
+      activeConfig.daoist = computeDaoistTimestamp(new Date(), activeConfig.hexChar || activeConfig.motif?.hexChar || '丰');
+      redrawShichenPreview();
+    }, 6400);
     return getState();
   }
 
   function closeShichenModal() {
     if (!modalOpen) return;
     modalOpen = false;
+    if (modalClockTimer) {
+      clearInterval(modalClockTimer);
+      modalClockTimer = 0;
+    }
     if (modalEl) {
       modalEl.classList.remove('open');
       modalEl.setAttribute('aria-hidden', 'true');
@@ -448,7 +466,7 @@ export function initV7Epilogue({
     document.body.classList.remove('shichen-open');
   }
 
-  function exportShichen(format = 'wallpaper') {
+  function exportShichen(format = 'postcard') {
     if (!activeConfig) activeConfig = buildResolvedConfig();
     const res = renderShichenExport(activeConfig, format);
     lastExportMeta = {
@@ -468,29 +486,60 @@ export function initV7Epilogue({
       document.body.removeChild(a);
     } catch (_) {}
     if (exportHintEl) {
-      const label = format === 'postcard' ? '3:4 典藏明信片（1200×1600）' : '9:16 手机锁屏壁纸（1080×1920）';
-      exportHintEl.textContent = `已生成 ${label} · 唯一云纹 #${res.fingerprintHex}`;
+      const label = format === 'wallpaper'
+        ? '9:16 鎏金锁屏壁纸（1080×1920）'
+        : '双面典藏明信片（1200×1600）';
+      exportHintEl.textContent = `已保存 ${label} · 唯一时辰印记 #${res.fingerprintHex}`;
     }
     return lastExportMeta;
   }
 
-  // Clicking directly on the red seal inside the live canvas cycles the seal character!
-  if (canvasEl) {
-    canvasEl.addEventListener('click', (e) => {
-      if (!activeConfig || !lastRenderMeta?.sealBox) return;
-      const rect = canvasEl.getBoundingClientRect();
-      const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvasEl.width;
-      const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvasEl.height;
-      const sb = lastRenderMeta.sealBox;
-      if (cx >= sb.x - 16 && cx <= sb.x + sb.size + 16 && cy >= sb.y - 16 && cy <= sb.y + sb.size + 16) {
-        const curIdx = CURATED_SEAL_CHARS.indexOf(activeConfig.sealChar);
-        activeConfig.sealChar = CURATED_SEAL_CHARS[(curIdx + 1) % CURATED_SEAL_CHARS.length];
-        redrawShichenPreview();
-        renderShichenControls();
-      }
+  // Smooth mouse-tracked 3D tilt + metallic gold-foil shimmer
+  if (cardStageEl && cardTiltEl) {
+    cardStageEl.addEventListener('pointermove', (e) => {
+      const rect = cardStageEl.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+      const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+      cardTiltEl.style.transform = `rotateX(${(-ny * 6.5).toFixed(2)}deg) rotateY(${(nx * 8.5).toFixed(2)}deg)`;
+      const mx = `${((nx + 0.5) * 100).toFixed(1)}%`;
+      const my = `${((ny + 0.5) * 100).toFixed(1)}%`;
+      cardStageEl.querySelectorAll('.sh-card-sheen').forEach((s) => {
+        s.style.setProperty('--mx', mx);
+        s.style.setProperty('--my', my);
+      });
+    });
+    cardStageEl.addEventListener('pointerleave', () => {
+      cardTiltEl.style.transform = 'rotateX(0deg) rotateY(0deg)';
     });
   }
 
+  // Click carved red seal -> cycle seal char; click anywhere else on card -> flip 3D!
+  function bindCardFaceInteraction(canvasNode, getMeta) {
+    if (!canvasNode) return;
+    canvasNode.addEventListener('click', (e) => {
+      if (!activeConfig) return;
+      const meta = getMeta();
+      if (meta?.sealBox) {
+        const rect = canvasNode.getBoundingClientRect();
+        const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvasNode.width;
+        const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvasNode.height;
+        const sb = meta.sealBox;
+        if (cx >= sb.x - 24 && cx <= sb.x + sb.size + 24 && cy >= sb.y - 24 && cy <= sb.y + sb.size + 24) {
+          const curIdx = CURATED_SEAL_CHARS.indexOf(activeConfig.sealChar);
+          activeConfig.sealChar = CURATED_SEAL_CHARS[(curIdx + 1) % CURATED_SEAL_CHARS.length];
+          playSealStampFoley();
+          redrawShichenPreview();
+          if (exportHintEl) exportHintEl.textContent = `已重落朱砂篆印「${activeConfig.sealChar}」`;
+          return;
+        }
+      }
+      setCardSide(!isCardBack, true);
+    });
+  }
+  bindCardFaceInteraction(frontCanvasEl, () => frontMeta);
+  bindCardFaceInteraction(backCanvasEl, () => backMeta);
+
+  if (flipBtn) flipBtn.addEventListener('click', () => setCardSide(!isCardBack, true));
   if (closeBtn) closeBtn.addEventListener('click', closeShichenModal);
   if (modalBackdrop) modalBackdrop.addEventListener('click', closeShichenModal);
   if (exportWallBtn) exportWallBtn.addEventListener('click', () => exportShichen('wallpaper'));
@@ -539,6 +588,9 @@ export function initV7Epilogue({
       } else if (modalOpen) {
         closeShichenModal();
       }
+    } else if (modalOpen && e.code === 'Space') {
+      e.preventDefault();
+      setCardSide(!isCardBack, true);
     } else if (lightboxEl && lightboxEl.classList.contains('open')) {
       if (e.key === 'ArrowLeft') openLightbox(lightboxIdx - 1);
       else if (e.key === 'ArrowRight') openLightbox(lightboxIdx + 1);
@@ -1096,16 +1148,6 @@ export function initV7Epilogue({
       if (atlasRes.ok) {
         const atlasJson = await atlasRes.json();
         rawItems = Array.isArray(atlasJson.items) ? atlasJson.items : [];
-      } else {
-        const pickRes = await fetch('/real_v7/picker_catalog.json');
-        if (pickRes.ok) {
-          const pickJson = await pickRes.json();
-          rawItems = (pickJson.items || []).slice(0, 36).map((it) => ({
-            ...it,
-            act: it.badgeText || '武当实拍',
-            place: it.note || '武当山'
-          }));
-        }
       }
 
       atlasItems = rawItems

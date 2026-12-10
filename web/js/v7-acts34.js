@@ -600,7 +600,7 @@ export function buildActs3And4({
     return t;
   })();
 
-  function makeRealCloudPuffMat(tex, { baseOpacity = 0.54, warmDawn = 0.0 } = {}) {
+  function makeRealCloudPuffMat(tex, { baseOpacity = 0.54, warmDawn = 0.0, floorY = -999.0 } = {}) {
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -610,7 +610,8 @@ export function buildActs3And4({
         uTime: { value: 0 },
         uFogColor: { value: baseFogColor.clone() },
         uStrength: { value: baseOpacity },
-        uWarm: { value: warmDawn }
+        uWarm: { value: warmDawn },
+        uFloorY: { value: floorY }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -628,6 +629,7 @@ export function buildActs3And4({
         uniform vec3 uFogColor;
         uniform float uStrength;
         uniform float uWarm;
+        uniform float uFloorY;
         varying vec2 vUv;
         varying vec3 vW;
         void main() {
@@ -635,12 +637,17 @@ export function buildActs3And4({
           if (s.a < 0.015) discard;
           float camDist = length(cameraPosition - vW);
           float nearFade = smoothstep(4.5, 13.5, camDist);
+          float uvEdge = smoothstep(0.0, 0.14, vUv.x) * smoothstep(0.0, 0.14, 1.0 - vUv.x)
+                       * smoothstep(0.0, 0.18, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
+          float floorFade = smoothstep(uFloorY - 0.15, uFloorY + 1.45, vW.y);
           float crown = smoothstep(0.14, 0.88, vUv.y);
           // Linear-calibrated sculptural sunlit cloud contrast (cool azure-slate base -> luminous sunlit rim!)
           vec3 belly = mix(vec3(0.42, 0.54, 0.66), vec3(0.64, 0.50, 0.44), uWarm);
           vec3 litTop = mix(vec3(1.04, 1.02, 0.98), vec3(1.10, 0.92, 0.66), uWarm);
           vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, litTop, crown);
-          gl_FragColor = vec4(col, clamp(s.a * uStrength * nearFade, 0.0, 0.84));
+          float alpha = clamp(s.a * uStrength * nearFade * uvEdge * floorFade, 0.0, 0.84);
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -649,16 +656,22 @@ export function buildActs3And4({
   }
 
   const cliffMistRibbons = [];
-  for (const [mx, my, mz, mw, mh, rotY, texIdx, op] of [
-    [-12.5, TERRACE3_Y - 0.6, -122.0, 24.0, 9.2, 0.14, 0, 0.66],
-    [-15.5, TERRACE3_Y + 1.4, -138.0, 28.0, 10.6, 0.08, 2, 0.64],
-    [-13.0, TERRACE3_Y + 0.6, -154.0, 25.0, 9.6, -0.10, 1, 0.66],
-    [-8.5,  TERRACE3_Y - 1.0, -112.0, 18.0, 6.8, 0.06, 3, 0.52],
-    [ 11.0, TERRACE3_Y + 4.8, -148.0, 22.0, 8.0, -0.12, 0, 0.48],
-    [-9.2,  TERRACE3_Y + 2.8, -166.0, 20.0, 7.6, 0.16, 2, 0.58],
-    [ 9.8,  TERRACE3_Y + 3.2, -166.0, 20.0, 7.6, -0.16, 3, 0.56]
+  for (const [mx, my, mz, mw, mh, rotY, texIdx, op, floorY] of [
+    [-12.5, TERRACE3_Y - 0.6, -122.0, 24.0, 9.2, 0.14, 0, 0.66, -999.0],
+    [-15.5, TERRACE3_Y + 1.4, -138.0, 28.0, 10.6, 0.08, 2, 0.64, -999.0],
+    [-13.0, TERRACE3_Y + 0.6, -154.0, 25.0, 9.6, -0.10, 1, 0.66, -999.0],
+    [-8.5,  TERRACE3_Y - 1.0, -112.0, 18.0, 6.8, 0.06, 3, 0.52, -999.0],
+    [ 11.0, TERRACE3_Y + 4.8, -148.0, 22.0, 8.0, -0.12, 0, 0.48, -999.0],
+    // Soft mountain mist framing the outer flanks of 一天门 (kept cleanly clear of the stone stairs!)
+    [-12.2, TERRACE3_Y + 2.4, -165.8, 17.0, 6.8, 0.22, 2, 0.52, TERRACE3_Y + 0.05],
+    [ 12.6, TERRACE3_Y + 2.8, -166.2, 17.0, 6.8, -0.22, 3, 0.50, TERRACE3_Y + 0.05],
+    // Delicate low cloud-veil wisps embracing the outer wing-wall shoulders of 一天门 -> 二天门
+    [-7.4,  TERRACE3_Y + 2.05, -165.2, 11.0, 4.8, 0.18, 0, 0.46, TERRACE3_Y + 0.15],
+    [ 7.6,  TERRACE3_Y + 2.20, -165.4, 11.0, 4.8, -0.18, 1, 0.44, TERRACE3_Y + 0.15],
+    [-9.8,  TERRACE3_Y + 3.6,  -170.4, 13.5, 5.6, 0.14, 1, 0.48, TERRACE3_Y + 2.0],
+    [ 10.2, TERRACE3_Y + 3.8,  -170.8, 13.5, 5.6, -0.14, 2, 0.46, TERRACE3_Y + 2.0]
   ]) {
-    const mat = makeRealCloudPuffMat(puffTexs[texIdx % puffTexs.length], { baseOpacity: op, warmDawn: 0.12 });
+    const mat = makeRealCloudPuffMat(puffTexs[texIdx % puffTexs.length], { baseOpacity: op, warmDawn: 0.14, floorY });
     fogAwareMats.push(mat);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), mat);
     m.position.set(mx, my, mz);
@@ -718,7 +731,9 @@ export function buildActs3And4({
 
   /* ==========================================================================
      3. THREE-HEAVEN-GATES MINIMALIST MONOLITHIC PORTALS (一二三天门)
-        + 24-STEP CLOUD ASCENSION + PARTING DAWN MIST (y = +9.2m -> +16.0m)
+        + GROUNDED WATERFRONT THRESHOLD & WING-WALLS
+        + 24-STEP CLOUD ASCENSION + FLOOR-DISSOLVED PARTING DAWN MIST
+        (y = +9.2m -> +16.0m)
      ========================================================================== */
   const STAIR3_Z0 = -162.0;
   const STAIR3_Z1 = -184.0;
@@ -726,37 +741,153 @@ export function buildActs3And4({
   const step3Run = (STAIR3_Z0 - STAIR3_Z1) / STEP3_COUNT;
   const step3Rise = (TERRACE4_Y - TERRACE3_Y) / STEP3_COUNT;
 
+  /* --------------------------------------------------------------------------
+     3A. GROUNDED WATERFRONT QUAY THRESHOLD + SYMMETRIC MING WING-WALLS (z = -162)
+         Seamlessly bridges Terrace 3 left cliff parapet, mirror pool & right
+         cinnabar gallery wall directly into 一天门 with ZERO floating voids!
+     -------------------------------------------------------------------------- */
+  // Continuous waterfront granite quay apron closing the gap across x = [-5.64 .. +6.44]
+  const gateQuayDeck = new THREE.Mesh(new THREE.BoxGeometry(12.12, 0.30, 3.20), stoneMat);
+  gateQuayDeck.position.set(0.40, TERRACE3_Y + 0.01, STAIR3_Z0 - 1.55);
+  // Deep basalt cliff retaining wall beneath the threshold quay (anchors water reflection & cliff edge!)
+  const gateQuayRetain = new THREE.Mesh(new THREE.BoxGeometry(12.24, 5.4, 3.30), nanyanBasaltMat);
+  gateQuayRetain.position.set(0.40, TERRACE3_Y - 2.84, STAIR3_Z0 - 1.55);
+  // Welcoming stone entry sill kissing the mirror pool cleanly right in front of Step 1
+  const entryWaterSill = new THREE.Mesh(new THREE.BoxGeometry(6.32, 0.24, 0.62), stoneMat);
+  entryWaterSill.position.set(0.0, TERRACE3_Y + 0.02, STAIR3_Z0 + 0.16);
+  const entrySillGold = new THREE.Mesh(new THREE.BoxGeometry(5.68, 0.028, 0.04), gildedHairlineMat);
+  entrySillGold.position.set(0.0, TERRACE3_Y + 0.145, STAIR3_Z0 + 0.45);
+  root.add(gateQuayDeck, gateQuayRetain, entryWaterSill, entrySillGold);
+
+  // Clean architectural end-piers terminating left parapet & right cinnabar wall at z = -162.0
+  const leftCornerPost = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.04, 0.38), slateWallMat);
+  leftCornerPost.position.set(-5.50, TERRACE3_Y + 0.54, STAIR3_Z0 - 0.06);
+  const leftCornerCap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.44), gildedHairlineMat);
+  leftCornerCap.position.set(-5.50, TERRACE3_Y + 1.08, STAIR3_Z0 - 0.06);
+  const rightWallStopPier = new THREE.Mesh(new THREE.BoxGeometry(0.84, 5.36, 0.34), slateWallMat);
+  rightWallStopPier.position.set(6.08, TERRACE3_Y + 2.68, STAIR3_Z0 - 0.06);
+  const rightWallStopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.045, 0.38), gildedHairlineMat);
+  rightWallStopTrim.position.set(6.08, TERRACE3_Y + 4.96, STAIR3_Z0 - 0.06);
+  root.add(leftCornerPost, leftCornerCap, rightWallStopPier, rightWallStopTrim);
+
+  // Symmetric two-tier stepped bluestone wing-walls (八字垂带翼墙) locking both flanks into 一天门 piers
+  for (const sd of [-1, 1]) {
+    const outerSpanW = sd < 0 ? 1.18 : 1.46;
+    const outerMidX = sd < 0 ? -5.06 : 5.20;
+    // Crisp waterfront gilded hairline edge along left/right flanking stone terrace edges
+    const quayEdgeW = sd < 0 ? 1.56 : 1.72;
+    const quayEdgeX = sd < 0 ? -3.96 : 4.04;
+    const quayEdgeGold = new THREE.Mesh(new THREE.BoxGeometry(quayEdgeW, 0.028, 0.04), gildedHairlineMat);
+    quayEdgeGold.position.set(quayEdgeX, TERRACE3_Y + 0.168, STAIR3_Z0 + 0.03);
+    root.add(quayEdgeGold);
+
+    // Outer low slate wing-wall continuing the calm rhythm of the left cliff parapet
+    const wingOuter = new THREE.Mesh(new THREE.BoxGeometry(outerSpanW, 0.92, 0.42), slateWallMat);
+    wingOuter.position.set(outerMidX, TERRACE3_Y + 0.56, -163.96);
+    const wingOuterCap = new THREE.Mesh(new THREE.BoxGeometry(outerSpanW + 0.08, 0.08, 0.50), nanyanBasaltMat);
+    wingOuterCap.position.set(outerMidX, TERRACE3_Y + 1.05, -163.96);
+    const wingOuterGold = new THREE.Mesh(new THREE.BoxGeometry(outerSpanW + 0.06, 0.032, 0.12), gildedHairlineMat);
+    wingOuterGold.position.set(outerMidX, TERRACE3_Y + 1.105, -163.96);
+
+    // Inner stepped stone shoulder pier rising cleanly to hug 一天门 basalt monolith (x = ±3.22)
+    const wingInner = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.66, 0.54), slateWallMat);
+    wingInner.position.set(sd * 4.04, TERRACE3_Y + 0.92, -163.98);
+    const wingInnerCinnabar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.10, 0.06), redWallMat);
+    wingInnerCinnabar.position.set(sd * 4.04, TERRACE3_Y + 0.96, -163.69);
+    const wingInnerEave = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.12, 0.68), glazedTileMat);
+    wingInnerEave.position.set(sd * 4.04, TERRACE3_Y + 1.80, -163.98);
+    const wingInnerGold = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.035, 0.62), gildedHairlineMat);
+    wingInnerGold.position.set(sd * 4.04, TERRACE3_Y + 1.72, -163.98);
+
+    // Low side-return curb linking the front edge (z = -162) neatly back into the wing-wall plane (z = -164)
+    const sideReturnCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 1.98), slateWallMat);
+    sideReturnCurb.position.set(sd < 0 ? -5.50 : 5.76, TERRACE3_Y + 0.42, -162.98);
+    const sideReturnGold = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.032, 1.98), gildedHairlineMat);
+    sideReturnGold.position.set(sd < 0 ? -5.50 : 5.76, TERRACE3_Y + 0.72, -162.98);
+
+    root.add(
+      wingOuter, wingOuterCap, wingOuterGold,
+      wingInner, wingInnerCinnabar, wingInnerEave, wingInnerGold,
+      sideReturnCurb, sideReturnGold
+    );
+
+    // Quiet warm architectural bollard lantern framing the mirror reflection at 一天门 threshold
+    buildMinimalLantern(sd * 4.38, TERRACE3_Y + 0.16, -162.65, 0.76, true);
+  }
+
+  /* --------------------------------------------------------------------------
+     3B. 24-STEP CLOUD ASCENSION + SOLID SCULPTED STONE CHEEK-WALLS (御道石垂带)
+     -------------------------------------------------------------------------- */
   for (let i = 0; i < STEP3_COUNT; i++) {
     const yTop = TERRACE3_Y + (i + 1) * step3Rise;
     const zMid = STAIR3_Z0 - (i + 0.5) * step3Run;
-    const stepH = step3Rise + 0.46;
-    const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(5.5, stepH, step3Run + 0.06), stoneMat);
+    const stepH = step3Rise + 0.50;
+    const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(5.52, stepH, step3Run + 0.07), stoneMat);
     stepMesh.position.set(0, yTop - stepH * 0.5, zMid);
     root.add(stepMesh);
 
     if (i % 4 === 0 || i === STEP3_COUNT - 1) {
-      const riser = new THREE.Mesh(new THREE.BoxGeometry(5.42, 0.025, 0.035), gildedHairlineMat);
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(5.44, 0.025, 0.035), gildedHairlineMat);
       riser.position.set(0, yTop + 0.008, zMid + step3Run * 0.48);
       root.add(riser);
     }
   }
 
-  // Sleek inclined stone curbs + bronze handrails flanking Three-Heaven-Gates steps (zero heavy trenches!)
+  // Solid sculpted stone cheek-walls (垂带石栏) with inlaid bronze cap hairline — ZERO floating wires or protruding ends!
   const s3Len = Math.hypot(STAIR3_Z0 - STAIR3_Z1, TERRACE4_Y - TERRACE3_Y);
   const s3Ang = Math.atan2(TERRACE4_Y - TERRACE3_Y, STAIR3_Z0 - STAIR3_Z1);
   const s3YMid = (TERRACE3_Y + TERRACE4_Y) * 0.5;
   const s3ZMid = (STAIR3_Z0 + STAIR3_Z1) * 0.5;
+
+  // Sloped basalt masonry spine tucked cleanly beneath the staircase so zero daylight leaks under steps
+  const stairSpineGroup = new THREE.Group();
+  stairSpineGroup.position.set(0, s3YMid - 0.88, s3ZMid);
+  stairSpineGroup.rotation.x = s3Ang;
+  const stairSpine = new THREE.Mesh(new THREE.BoxGeometry(5.86, 1.55, s3Len - 0.10), nanyanBasaltMat);
+  stairSpineGroup.add(stairSpine);
+  root.add(stairSpineGroup);
+
   for (const sd of [-1, 1]) {
-    const s3Curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.38, s3Len + 0.6), slateWallMat);
-    s3Curb.position.set(sd * 2.88, s3YMid + 0.08, s3ZMid);
-    s3Curb.rotation.x = s3Ang;
-    const s3Rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, s3Len + 0.6), gildedHairlineMat);
-    s3Rail.position.set(sd * 2.88, s3YMid + 0.84, s3ZMid);
-    s3Rail.rotation.x = s3Ang;
-    root.add(s3Curb, s3Rail);
+    const cheekGrp = new THREE.Group();
+    cheekGrp.position.set(sd * 2.92, s3YMid + 0.06, s3ZMid);
+    cheekGrp.rotation.x = s3Ang;
+
+    const cheekBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.18, s3Len - 0.08), slateWallMat);
+    const cheekCap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, s3Len - 0.04), nanyanBasaltMat);
+    cheekCap.position.set(0, 0.62, 0);
+    const cheekGold = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.034, s3Len - 0.14), gildedHairlineMat);
+    cheekGold.position.set(0, 0.672, 0);
+    cheekGrp.add(cheekBody, cheekCap, cheekGold);
+    root.add(cheekGrp);
+
+    // Grounded start newel pier at mirror water threshold (z = -161.96)
+    const startNewel = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.96, 0.48), slateWallMat);
+    startNewel.position.set(sd * 2.92, TERRACE3_Y + 0.50, STAIR3_Z0 + 0.04);
+    const startNewelBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.58), nanyanBasaltMat);
+    startNewelBase.position.set(sd * 2.92, TERRACE3_Y + 0.12, STAIR3_Z0 + 0.04);
+    const startNewelCap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.07, 0.54), nanyanBasaltMat);
+    startNewelCap.position.set(sd * 2.92, TERRACE3_Y + 1.00, STAIR3_Z0 + 0.04);
+    const startNewelGold = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.032, 0.56), gildedHairlineMat);
+    startNewelGold.position.set(sd * 2.92, TERRACE3_Y + 0.94, STAIR3_Z0 + 0.04);
+
+    // Matching terminal newel pier cleanly docking the stairs into the 1612M summit entry (z = -183.96)
+    const endNewel = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.88, 0.48), slateWallMat);
+    endNewel.position.set(sd * 2.92, TERRACE4_Y + 0.44, STAIR3_Z1 - 0.04);
+    const endNewelCap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.07, 0.54), nanyanBasaltMat);
+    endNewelCap.position.set(sd * 2.92, TERRACE4_Y + 0.90, STAIR3_Z1 - 0.04);
+    const endNewelGold = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.032, 0.56), gildedHairlineMat);
+    endNewelGold.position.set(sd * 2.92, TERRACE4_Y + 0.84, STAIR3_Z1 - 0.04);
+
+    root.add(
+      startNewel, startNewelBase, startNewelCap, startNewelGold,
+      endNewel, endNewelCap, endNewelGold
+    );
   }
 
-  // Ultra-clean Tadao-Ando-meets-Ming Monolithic Ink-Basalt Portal Frames (crisp silhouette against dawn mist!)
+  /* --------------------------------------------------------------------------
+     3C. ULTRA-CLEAN MONOLITHIC HEAVEN GATES WITH GROUNDED STONE PEDESTALS
+         (一二三天门 — every pier anchors into solid bluestone bases below!)
+     -------------------------------------------------------------------------- */
   const heavenGateStoneMat = new THREE.MeshStandardMaterial({
     color: 0x2c3744,
     roughness: 0.72,
@@ -766,14 +897,28 @@ export function buildActs3And4({
     const g = new THREE.Group();
     g.position.set(0, yBase, zPos);
 
-    const span = 3.15;
+    const span = 3.24;
     const pierH = 4.85;
+    const deepFloorY = TERRACE3_Y - 3.6;
+    const subPierH = Math.max(1.2, (yBase - 0.42) - deepFloorY);
+
     for (const sd of [-1, 1]) {
       const pier = new THREE.Mesh(new THREE.BoxGeometry(0.68, pierH, 0.78), heavenGateStoneMat);
       pier.position.set(sd * span, pierH * 0.5, 0);
       const cinnabarStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, pierH - 0.45, 0.24), redWallMat);
       cinnabarStrip.position.set(sd * (span - 0.34), pierH * 0.5, 0);
-      g.add(pier, cinnabarStrip);
+
+      // Sculpted Ming stone plinth collar + gilded necking band + deep grounded masonry pier foundation!
+      const plinthCollar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, 0.92), slateWallMat);
+      plinthCollar.position.set(sd * span, 0.06, 0);
+      const plinthGold = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.038, 0.96), gildedHairlineMat);
+      plinthGold.position.set(sd * span, 0.155, 0);
+      const plinthBlock = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.54, 1.08), nanyanBasaltMat);
+      plinthBlock.position.set(sd * span, -0.26, 0);
+      const subPier = new THREE.Mesh(new THREE.BoxGeometry(0.90, subPierH, 1.00), nanyanBasaltMat);
+      subPier.position.set(sd * span, -0.48 - subPierH * 0.5, 0);
+
+      g.add(pier, cinnabarStrip, plinthCollar, plinthGold, plinthBlock, subPier);
     }
 
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 1.15, 0.68, 0.88), heavenGateStoneMat);
@@ -795,12 +940,13 @@ export function buildActs3And4({
     return g;
   }
 
-  buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.55, '一 天 门', '1180M · 朝天初境');
-  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.05, '二 天 门', '1360M · 穿云渐明');
-  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.55, '三 天 门', '1540M · 破晓问鼎');
+  buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.62, '一 天 门', '1180M · 朝天初境');
+  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1360M · 穿云渐明');
+  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1540M · 破晓问鼎');
 
-  // Real Photographic Parting Sunlit Cloud Wings around Three-Heaven-Gates (ZERO whiteout smog curtains!)
-  function makePartingMistMat(tex) {
+  // Real Photographic Parting Sunlit Cloud Wings around Three-Heaven-Gates
+  // Includes smooth uFloorY dissolution above stone stair treads -> ZERO hard mid-stair cutoff line!
+  function makePartingMistMat(tex, floorY = TERRACE3_Y + 2.0) {
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -809,7 +955,8 @@ export function buildActs3And4({
         uMap: { value: tex },
         uTime: { value: 0 },
         uOpen: { value: 0.0 },
-        uDensity: { value: 0.62 }
+        uDensity: { value: 0.58 },
+        uFloorY: { value: floorY }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -826,20 +973,26 @@ export function buildActs3And4({
         uniform float uTime;
         uniform float uOpen;
         uniform float uDensity;
+        uniform float uFloorY;
         varying vec2 vUv;
         varying vec3 vW;
         void main() {
           vec4 s = texture2D(uMap, vUv);
           if (s.a < 0.015) discard;
           float camDist = length(cameraPosition - vW);
-          float nearFade = smoothstep(3.2, 10.5, camDist);
+          float nearFade = smoothstep(3.4, 11.2, camDist);
+          float uvEdge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(0.0, 0.18, 1.0 - vUv.x)
+                       * smoothstep(0.0, 0.24, vUv.y) * smoothstep(0.0, 0.16, 1.0 - vUv.y);
+          // Dissolve gently before meeting stone treads so ZERO harsh Z-buffer cut line appears across stairs!
+          float stairClear = smoothstep(uFloorY + 0.05, uFloorY + 2.15, vW.y);
           float topSun = smoothstep(0.15, 0.92, vUv.y);
           // Warm backlit dawn cloud edges revealing clear sky as wings glide apart!
           vec3 belly = vec3(0.46, 0.55, 0.64);
           vec3 goldRim = vec3(1.08, 0.92, 0.68);
           vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, goldRim, topSun * (0.48 + 0.48 * uOpen));
-          float alpha = s.a * uDensity * (1.0 - uOpen * 0.78) * nearFade;
-          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.78));
+          float alpha = s.a * uDensity * (1.0 - uOpen * 0.78) * nearFade * uvEdge * stairClear;
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.74));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -847,50 +1000,77 @@ export function buildActs3And4({
     });
   }
 
-  // Golden Dawn Beams pouring dramatically through the Three Heaven Gates!
+  // Golden Dawn Beams pouring softly through the Three Heaven Gates
+  // Analytical stair-slope dissolution + camera nearFade -> ZERO hard Z-buffer cut lines across treads or piers!
   const gateRayMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uIntensity: { value: 0.42 } },
+    uniforms: {
+      uTime: { value: 0 },
+      uIntensity: { value: 0.42 },
+      uStairZ0: { value: STAIR3_Z0 },
+      uStairZ1: { value: STAIR3_Z1 },
+      uTerrace3Y: { value: TERRACE3_Y },
+      uTerrace4Y: { value: TERRACE4_Y }
+    },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      varying vec3 vW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uIntensity;
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform float uStairZ0;
+      uniform float uStairZ1;
+      uniform float uTerrace3Y;
+      uniform float uTerrace4Y;
       varying vec2 vUv;
+      varying vec3 vW;
       void main() {
         float h = sin(vUv.x * 3.14159);
-        float v = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
-        float sh = 0.72 + 0.28 * sin(vUv.x * 12.0 + uTime * 0.45);
-        gl_FragColor = vec4(1.0, 0.88, 0.64, h * h * v * sh * uIntensity * 0.26);
+        float v = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
+        float sh = 0.74 + 0.26 * sin(vUv.x * 10.0 + uTime * 0.45);
+        float stairT = clamp((uStairZ0 - vW.z) / max(uStairZ0 - uStairZ1, 0.001), 0.0, 1.0);
+        float stairY = mix(uTerrace3Y, uTerrace4Y, stairT);
+        float stairClear = smoothstep(stairY + 0.45, stairY + 3.0, vW.y);
+        float nearFade = smoothstep(2.4, 8.5, length(cameraPosition - vW));
+        gl_FragColor = vec4(1.0, 0.88, 0.64, h * h * v * sh * stairClear * nearFade * uIntensity * 0.24);
       }
     `
   });
+  // Positioned cleanly in the clear bays BETWEEN gate piers (zero pier clipping!)
   for (const [gx, gy, gz, rotZ] of [
-    [-1.4, TERRACE3_Y + 6.8, -173.5, -0.26],
-    [1.6,  TERRACE3_Y + 8.0, -179.5,  0.24],
-    [0.0,  TERRACE4_Y + 3.4, -184.5, -0.14]
+    [-0.9, TERRACE3_Y + 7.4, -175.8, -0.22],
+    [ 1.0, TERRACE3_Y + 8.6, -182.2,  0.20],
+    [ 0.0, TERRACE4_Y + 4.4, -186.2, -0.12]
   ]) {
-    const ray = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 12.0), gateRayMat);
+    const ray = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 11.2), gateRayMat);
     ray.position.set(gx, gy, gz);
-    ray.rotation.set(0.18, 0, rotZ);
+    ray.rotation.set(0.14, 0, rotZ);
     root.add(ray);
   }
 
   const gateMistCurtains = [];
   // Twin left/right backlit real cloud banks flanking each Heaven Gate that glide gracefully outward as you ascend!
   for (const [cz, cy, cw, ch, texIdx] of [
-    [-174.6, TERRACE3_Y + 5.8, 12.5, 6.4, 0],
-    [-178.4, TERRACE3_Y + 7.2, 13.5, 6.8, 2],
-    [-182.0, TERRACE3_Y + 8.6, 14.5, 7.2, 3]
+    [-174.6, TERRACE3_Y + 6.3, 12.5, 6.4, 0],
+    [-178.4, TERRACE3_Y + 7.7, 13.5, 6.8, 2],
+    [-182.0, TERRACE3_Y + 9.0, 14.5, 7.2, 3]
   ]) {
+    const stairT = THREE.MathUtils.clamp((STAIR3_Z0 - cz) / (STAIR3_Z0 - STAIR3_Z1), 0, 1);
+    const stairFloorY = TERRACE3_Y + stairT * (TERRACE4_Y - TERRACE3_Y);
     for (const side of [-1, 1]) {
-      const mMat = makePartingMistMat(puffTexs[(texIdx + (side > 0 ? 1 : 0)) % puffTexs.length]);
+      const mMat = makePartingMistMat(puffTexs[(texIdx + (side > 0 ? 1 : 0)) % puffTexs.length], stairFloorY);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), mMat);
-      const baseX = side * 3.8;
+      const baseX = side * 4.35;
       mesh.position.set(baseX, cy, cz);
       root.add(mesh);
       gateMistCurtains.push({ mesh, mat: mMat, z: cz, baseX, side });
@@ -924,13 +1104,58 @@ export function buildActs3And4({
     const px = Math.sin(aMid) * RIM_RADIUS;
     const pz = SUMMIT_CENTER_Z + Math.cos(aMid) * RIM_RADIUS;
 
-    const rimBlock = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.52, 0.34), slateWallMat);
-    rimBlock.position.set(px, TERRACE4_Y + 0.24, pz);
+    const rimBlock = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.56, 0.36), slateWallMat);
+    rimBlock.position.set(px, TERRACE4_Y + 0.26, pz);
     rimBlock.rotation.y = aMid;
-    const rimGold = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.035, 0.38), gildedHairlineMat);
-    rimGold.position.set(px, TERRACE4_Y + 0.52, pz);
+    const rimSkirt = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.04, 0.78, 0.46), nanyanBasaltMat);
+    rimSkirt.position.set(px, TERRACE4_Y - 0.38, pz);
+    rimSkirt.rotation.y = aMid;
+    const rimGold = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.035, 0.40), gildedHairlineMat);
+    rimGold.position.set(px, TERRACE4_Y + 0.56, pz);
     rimGold.rotation.y = aMid;
-    summitRimGroup.add(rimBlock, rimGold);
+    summitRimGroup.add(rimBlock, rimSkirt, rimGold);
+  }
+
+  // Ceremonial Flared Summit Entry Wings seamlessly connecting Stairway 3 top newels (±2.92, z=-184.0)
+  // straight into the cut ends of the circular Golden Summit rim (±5.78, z=-181.9) -> ZERO floating rim gaps!
+  const summitEntryApron = new THREE.Mesh(new THREE.BoxGeometry(6.32, 0.26, 2.2), stoneMat);
+  summitEntryApron.position.set(0.0, TERRACE4_Y - 0.14, STAIR3_Z1 - 0.92);
+  const summitEntryGold = new THREE.Mesh(new THREE.BoxGeometry(5.68, 0.028, 0.04), gildedHairlineMat);
+  summitEntryGold.position.set(0.0, TERRACE4_Y + 0.006, STAIR3_Z1 - 1.98);
+  summitRimGroup.add(summitEntryApron, summitEntryGold);
+
+  const rimGapAngle = (2.0 / rimSegs) * Math.PI * 2; // exact south cut edge of segment i=2 & i=37 (18 deg)
+  const rimEndX = Math.sin(rimGapAngle) * RIM_RADIUS;
+  const rimEndZ = SUMMIT_CENTER_Z + Math.cos(rimGapAngle) * RIM_RADIUS;
+  for (const sd of [-1, 1]) {
+    const x0 = sd * 2.92;
+    const z0 = STAIR3_Z1 - 0.04;
+    const x1 = sd * rimEndX;
+    const z1 = rimEndZ;
+    const wingLen = Math.hypot(x1 - x0, z1 - z0) + 0.28;
+    const wingMidX = (x0 + x1) * 0.5;
+    const wingMidZ = (z0 + z1) * 0.5;
+    const wingRotY = Math.atan2(x1 - x0, z1 - z0);
+
+    const sWing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.58, wingLen), slateWallMat);
+    sWing.position.set(wingMidX, TERRACE4_Y + 0.27, wingMidZ);
+    sWing.rotation.y = wingRotY;
+    const sWingSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.78, wingLen + 0.04), nanyanBasaltMat);
+    sWingSkirt.position.set(wingMidX, TERRACE4_Y - 0.38, wingMidZ);
+    sWingSkirt.rotation.y = wingRotY;
+    const sWingGold = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.036, wingLen), gildedHairlineMat);
+    sWingGold.position.set(wingMidX, TERRACE4_Y + 0.58, wingMidZ);
+    sWingGold.rotation.y = wingRotY;
+
+    // Corner terminal post cleanly anchoring where the flared entry wing meets the circular rim
+    const cornerPier = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.84, 0.52), slateWallMat);
+    cornerPier.position.set(x1, TERRACE4_Y + 0.40, z1);
+    const cornerPierCap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.58), nanyanBasaltMat);
+    cornerPierCap.position.set(x1, TERRACE4_Y + 0.84, z1);
+    const cornerPierGold = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.032, 0.60), gildedHairlineMat);
+    cornerPierGold.position.set(x1, TERRACE4_Y + 0.79, z1);
+
+    summitRimGroup.add(sWing, sWingSkirt, sWingGold, cornerPier, cornerPierCap, cornerPierGold);
   }
 
   // Subtle low architectural bollard lanterns spacing gently around the southern rim
@@ -1316,6 +1541,288 @@ export function buildActs3And4({
   const summitMotes = new THREE.Points(moteGeo, moteMat);
   root.add(summitMotes);
 
+  // ==========================================================================
+  // 4B. AUSPICIOUS SONG-INK CLOUD CRANES (金顶瑞鹤 · 凌云盘旋, inspired by 《瑞鹤图》)
+  //     7 sculptural Xuan-white & pine-ink red-crowned cranes gliding serenely
+  //     in front of the 136° Golden Summit Sanctuary, with dual-hinge vertex-shader
+  //     wingbeats, thermal soaring cadence, and natural mirror-water reflections!
+  // ==========================================================================
+  const summitCranesGroup = new THREE.Group();
+  summitCranesGroup.name = 'SummitAuspiciousCranes';
+  summitCranesGroup.visible = false;
+  root.add(summitCranesGroup);
+
+  function buildCraneWingPairGeometry() {
+    const SPAN_SEGS = 14;
+    const CHORD_SEGS = 4;
+    const WING_SPAN = 1.18;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+
+    for (const side of [-1, 1]) {
+      const baseVertex = positions.length / 3;
+      for (let i = 0; i <= SPAN_SEGS; i++) {
+        const s = i / SPAN_SEGS; // 0 = shoulder, 1 = primary wingtip
+        const x = side * (0.065 + s * WING_SPAN);
+
+        // Classic red-crowned crane wing planform: forward wrist sweep then graceful tapered primary feathers
+        const leadZ = 0.19 + Math.sin(s * Math.PI * 0.82) * 0.14 - s * s * 0.36;
+        // Converge trailing edge smoothly toward leading edge near s -> 1 for organic pointed primary wingtips
+        const taper = Math.pow(Math.max(0, 1.0 - s), 0.58);
+        const featherNotch = s > 0.70 ? Math.sin((s - 0.70) * 46.0) * 0.024 * (1.0 - s * 0.35) : 0.0;
+        const chordWidth = (0.48 * taper + 0.055 * (1.0 - s * 0.65)) + featherNotch;
+        const trailZ = leadZ - Math.max(0.032, chordWidth);
+        const camberY = Math.sin(s * Math.PI) * 0.052 - s * 0.018;
+
+        for (let j = 0; j <= CHORD_SEGS; j++) {
+          const c = j / CHORD_SEGS; // 0 = leading edge, 1 = trailing edge
+          const z = leadZ + (trailZ - leadZ) * c;
+          const arch = Math.sin(c * Math.PI) * 0.032 * (1.0 - s * 0.55);
+          const y = camberY + arch;
+          positions.push(x, y, z);
+          // uv.x = span fraction (0..1), uv.y = chord fraction (0 = leading edge, 1 = trailing edge)
+          uvs.push(s, c);
+        }
+      }
+      const stride = CHORD_SEGS + 1;
+      for (let i = 0; i < SPAN_SEGS; i++) {
+        for (let j = 0; j < CHORD_SEGS; j++) {
+          const a = baseVertex + i * stride + j;
+          const b = a + stride;
+          const c = a + 1;
+          const d = b + 1;
+          if (side > 0) {
+            indices.push(a, c, b, c, d, b);
+          } else {
+            indices.push(a, b, c, c, b, d);
+          }
+        }
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const craneWingGeo = buildCraneWingPairGeometry();
+  const craneTorsoGeo = new THREE.SphereGeometry(0.115, 14, 10);
+  craneTorsoGeo.scale(0.84, 0.70, 2.75);
+
+  const craneNeckCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.015, 0.24),
+    new THREE.Vector3(0, 0.055, 0.48),
+    new THREE.Vector3(0, 0.072, 0.72),
+    new THREE.Vector3(0, 0.058, 0.90)
+  ]);
+  const craneNeckGeo = new THREE.TubeGeometry(craneNeckCurve, 12, 0.031, 8, false);
+
+  const craneHeadGeo = new THREE.SphereGeometry(0.048, 10, 8);
+  craneHeadGeo.scale(0.86, 0.84, 1.28);
+
+  const craneCrownGeo = new THREE.SphereGeometry(0.024, 8, 6);
+  craneCrownGeo.scale(0.95, 0.65, 1.25);
+
+  const craneBeakGeo = new THREE.ConeGeometry(0.017, 0.23, 6);
+  craneBeakGeo.rotateX(Math.PI / 2);
+
+  const craneTailGeo = new THREE.ConeGeometry(0.125, 0.34, 5);
+  craneTailGeo.rotateX(-Math.PI / 2);
+  craneTailGeo.scale(1.05, 0.28, 1.0);
+
+  const craneLegGeo = new THREE.CylinderGeometry(0.009, 0.007, 0.56, 5);
+  craneLegGeo.rotateX(Math.PI / 2);
+
+  const craneWhiteMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#f7f2e7'),
+    emissive: new THREE.Color('#d8b67c'),
+    emissiveIntensity: 0.22,
+    roughness: 0.72,
+    metalness: 0.04,
+    transparent: true,
+    opacity: 1.0
+  });
+  const craneInkMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#19212a'),
+    emissive: new THREE.Color('#10161e'),
+    emissiveIntensity: 0.08,
+    roughness: 0.80,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 1.0
+  });
+  const craneCrownMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#b62d22'),
+    emissive: new THREE.Color('#8c2218'),
+    emissiveIntensity: 0.35,
+    roughness: 0.55,
+    transparent: true,
+    opacity: 1.0
+  });
+  const craneBeakMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d4b672'),
+    emissive: new THREE.Color('#9c7d3c'),
+    emissiveIntensity: 0.22,
+    roughness: 0.50,
+    transparent: true,
+    opacity: 1.0
+  });
+
+  function makeCraneWingMat(phaseOffset, flapSpeed) {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uPhase: { value: phaseOffset },
+        uSpeed: { value: flapSpeed },
+        uOpacity: { value: 0.0 },
+        uFogColor: { value: baseFogColor.clone() },
+        uFogDensity: { value: 0.0046 }
+      },
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uPhase;
+        uniform float uSpeed;
+        varying vec2 vUv;
+        varying vec3 vW;
+        varying float vLift;
+
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float s = uv.x; // 0 shoulder -> 1 wingtip
+          float ph = uTime * uSpeed + uPhase;
+          // Serene Taoist wingbeat cadence: slow deep beats alternating with effortless thermal glide
+          float glideCycle = 0.62 + 0.38 * sin(uTime * 0.42 + uPhase * 1.7);
+          float innerFlap = sin(ph) * 0.42 * glideCycle;
+          float outerLag = sin(ph - 0.85 * s) * 0.58 * glideCycle;
+          // Slight positive soaring dihedral + fluid whip at primary tips
+          float yOff = (innerFlap * s + outerLag * s * s) * 0.88 + 0.08 * s * (1.0 - 0.35 * glideCycle);
+          p.y += yOff;
+          // Natural wingtip tuck on downstroke/upstroke
+          float tuck = 1.0 - abs(yOff) * 0.14 * s;
+          p.x *= tuck;
+          // Subtle feather trailing-edge aero-flex
+          p.y += cos(ph - 0.5 * s) * 0.045 * uv.y * s * glideCycle;
+
+          vLift = yOff;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vW = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec2 vUv;
+        varying vec3 vW;
+        varying float vLift;
+
+        void main() {
+          float s = vUv.x; // span
+          float c = vUv.y; // chord (0 leading -> 1 trailing)
+
+          // Iconic Chinese red-crowned crane plumage: luminous Xuan-white inner wing + Song-ink black primary tips & trailing tertials
+          float tipInk = smoothstep(0.60, 0.80, s);
+          float trailInk = smoothstep(0.56, 0.82, c) * smoothstep(0.28, 0.58, s);
+          float inkMask = clamp(max(tipInk, trailInk * 0.94), 0.0, 1.0);
+
+          // Delicate gongbi feather-barb micro-ribbing
+          float ribs = 0.96 + 0.04 * sin(s * 54.0 + c * 4.0);
+          vec3 whitePlume = vec3(0.98, 0.95, 0.89) * ribs;
+          vec3 inkPlume = vec3(0.08, 0.11, 0.15) * (0.92 + 0.08 * ribs);
+
+          // Warm 1612m dawn sunlight kissing the leading edge & upper wing camber
+          float sunKiss = (1.0 - c) * (0.55 + 0.45 * smoothstep(-0.3, 0.45, vLift));
+          vec3 col = mix(whitePlume, inkPlume, inkMask);
+          col += vec3(0.16, 0.11, 0.04) * sunKiss * (1.0 - inkMask * 0.72);
+          // Crisp golden dawn rim along leading edge so crane silhouettes glow subtly against both mist & sky
+          float rim = exp(-c * 8.5) * 0.18;
+          col += vec3(1.0, 0.86, 0.56) * rim;
+
+          // Feathered primary wingtip silhouette cutout at outer tip (s > 0.82) for delicate splayed crane feathers
+          float tipFade = 1.0;
+          if (s > 0.82) {
+            float ts = (s - 0.82) / 0.18;
+            float finger = 0.5 + 0.5 * sin(c * 24.0 + ts * 2.5);
+            float cut = 1.0 - smoothstep(0.04 + ts * 0.72, 0.18 + ts * 0.72, finger * (1.0 - ts * 0.55) + (1.0 - c) * 0.35);
+            tipFade = 1.0 - cut * smoothstep(0.84, 0.98, s);
+          }
+
+          float dist = length(cameraPosition - vW);
+          float fd = uFogDensity * dist * 0.52;
+          col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.42));
+
+          float finalA = uOpacity * tipFade;
+          if (finalA < 0.02) discard;
+          gl_FragColor = vec4(col, finalA);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+    fogAwareMats.push(mat);
+    return mat;
+  }
+
+  // 7 harmonized Auspicious Cranes: strictly inside r < 21.5m (zero clipping behind ARC_R = 23.2m!)
+  // Pair 0–1: Low mirror-skimming dawn pair echoing Wudang's iconic 「双鹤迎晨」 (auto-reflected in mirrorTerrace4!)
+  // Flock 2–6: Graceful circling cranes soaring in the luminous sunrise sky above & flanking the Golden Hall eaves
+  const CRANE_SPECS = [
+    // Low mirror-skimming pair (poetic, sleek scale casting reflections on mirrorTerrace4)
+    { rx: 9.4,  rz: 3.1, cz: -222.0, yBase: TERRACE4_Y + 3.95, yAmp: 0.42, speed:  0.135, phase: -0.78, scale: 0.76, flap: 3.15 },
+    { rx: 9.6,  rz: 3.2, cz: -222.2, yBase: TERRACE4_Y + 4.42, yAmp: 0.38, speed:  0.135, phase: -1.06, scale: 0.68, flap: 3.05 },
+    // Mid-high sky circling quintet soaring gracefully above & flanking the Golden Hall eaves
+    { rx: 11.2, rz: 3.2, cz: -222.6, yBase: TERRACE4_Y + 6.85, yAmp: 0.50, speed: -0.115, phase:  0.52, scale: 0.70, flap: 2.95 },
+    { rx: 12.0, rz: 3.3, cz: -222.8, yBase: TERRACE4_Y + 7.60, yAmp: 0.45, speed: -0.115, phase:  0.84, scale: 0.64, flap: 2.88 },
+    { rx: 10.2, rz: 2.9, cz: -222.8, yBase: TERRACE4_Y + 8.15, yAmp: 0.40, speed:  0.108, phase: -0.18, scale: 0.65, flap: 2.82 },
+    { rx: 12.4, rz: 3.3, cz: -222.5, yBase: TERRACE4_Y + 6.35, yAmp: 0.48, speed:  0.112, phase: -2.25, scale: 0.62, flap: 3.00 },
+    { rx: 11.6, rz: 3.2, cz: -222.6, yBase: TERRACE4_Y + 7.20, yAmp: 0.44, speed: -0.110, phase:  2.40, scale: 0.62, flap: 2.92 }
+  ];
+
+  const summitCranes = CRANE_SPECS.map((spec, idx) => {
+    const grp = new THREE.Group();
+    grp.scale.setScalar(spec.scale);
+
+    const wingMat = makeCraneWingMat(idx * 1.45, spec.flap);
+    const wings = new THREE.Mesh(craneWingGeo, wingMat);
+    wings.position.set(0, 0.02, 0.04);
+
+    const torso = new THREE.Mesh(craneTorsoGeo, craneWhiteMat);
+    const neck = new THREE.Mesh(craneNeckGeo, craneWhiteMat);
+    const neckBand = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.24, 7), craneInkMat);
+    neckBand.rotation.x = Math.PI / 2 - 0.14;
+    neckBand.position.set(0, 0.048, 0.54);
+
+    const head = new THREE.Mesh(craneHeadGeo, craneWhiteMat);
+    head.position.set(0, 0.062, 0.91);
+    const crown = new THREE.Mesh(craneCrownGeo, craneCrownMat);
+    crown.position.set(0, 0.098, 0.90);
+    const beak = new THREE.Mesh(craneBeakGeo, craneBeakMat);
+    beak.position.set(0, 0.056, 1.05);
+
+    const tail = new THREE.Mesh(craneTailGeo, craneInkMat);
+    tail.position.set(0, 0.01, -0.38);
+
+    const legL = new THREE.Mesh(craneLegGeo, craneInkMat);
+    legL.position.set(-0.034, -0.045, -0.56);
+    const legR = new THREE.Mesh(craneLegGeo, craneInkMat);
+    legR.position.set(0.034, -0.045, -0.56);
+
+    grp.add(wings, torso, neck, neckBand, head, crown, beak, tail, legL, legR);
+    summitCranesGroup.add(grp);
+    return { spec, grp, wingMat, idx };
+  });
+
+  const _craneNextPos = new THREE.Vector3();
+
   /* ==========================================================================
      5. PER-FRAME UPDATE & FOG SYNC
      ========================================================================== */
@@ -1401,6 +1908,34 @@ export function buildActs3And4({
     moteMat.uniforms.uTime.value = t;
     moteMat.uniforms.uSummitMix.value = summitMix;
     summitMotes.visible = summitMix > 0.04;
+
+    // 4B. Update gliding Song-ink Cloud Cranes (strictly gated behind Three-Heaven-Gates!)
+    const craneOp = arcFade * THREE.MathUtils.smoothstep(summitMix, 0.05, 0.45);
+    summitCranesGroup.visible = inSummitZone && craneOp > 0.015;
+    if (summitCranesGroup.visible) {
+      craneWhiteMat.opacity = craneOp;
+      craneInkMat.opacity = craneOp;
+      craneCrownMat.opacity = craneOp;
+      craneBeakMat.opacity = craneOp;
+      for (const cr of summitCranes) {
+        const s = cr.spec;
+        const ang = s.phase + t * s.speed;
+        const angNext = ang + Math.sign(s.speed) * 0.06;
+        const px = Math.sin(ang) * s.rx;
+        const pz = s.cz + Math.cos(ang) * s.rz;
+        const py = s.yBase + Math.sin(ang * 2.0 + cr.idx) * s.yAmp;
+        const nx = Math.sin(angNext) * s.rx;
+        const nz = s.cz + Math.cos(angNext) * s.rz;
+        const ny = s.yBase + Math.sin(angNext * 2.0 + cr.idx) * s.yAmp;
+        cr.grp.position.set(px, py, pz);
+        _craneNextPos.set(nx, ny, nz);
+        cr.grp.lookAt(_craneNextPos);
+        // Gentle authentic inward bank angle into each elliptical turn
+        cr.grp.rotateZ(Math.sign(s.speed) * -0.22);
+        cr.wingMat.uniforms.uTime.value = t;
+        cr.wingMat.uniforms.uOpacity.value = craneOp;
+      }
+    }
   }
 
   return {

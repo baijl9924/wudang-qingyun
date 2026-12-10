@@ -37,7 +37,7 @@ const CHAPTERS = [
 ];
 
 const AUDIO_CORE_SOURCES = {
-  theme: '/soundtrack/prologue_stillness_62s.mp3?v=1',
+  theme: '/soundtrack/light_prologue_62s.mp3?v=1',
   stream: '/opening_candidates/audio_lite/stream_lite.mp3',
   bell: '/opening_candidates/audio_lite/bell_lite.mp3'
 };
@@ -521,21 +521,21 @@ function createInterludeAudio() {
       if (ctx.state === 'suspended') {
         await ctx.resume().catch(() => {});
       }
-      const targetMaster = soundOn ? 0.86 : 0.0001;
+      const targetMaster = soundOn ? 0.62 : 0.0001;
       masterGain.gain.cancelScheduledValues(ctx.currentTime);
-      masterGain.gain.setTargetAtTime(targetMaster, ctx.currentTime, 0.35);
+      masterGain.gain.setTargetAtTime(targetMaster, ctx.currentTime, 0.45);
 
-      // Stage 1: Fast-start 62s solo cello theme + soft stream + distant bell
+      // Stage 1: Feather-light L1 Sunlit Mirror Pool + whisper stream + delicate crystal chime
       await ensureCoreBuffers();
       if (!running) return;
 
-      startLoop('theme', 0.72);
-      startLoop('stream', 0.13);
-      if (buffers.wind) startLoop('wind', 0.05);
+      startLoop('theme', 0.64);
+      startLoop('stream', 0.08);
+      if (buffers.wind) startLoop('wind', 0.03);
 
       if (!ch0BellPlayed) {
         ch0BellPlayed = true;
-        playOneShot('bell', 0.22, 0.86);
+        playOneShot('bell', 0.13, 1.12);
       }
 
       // Stage 2: Defer pine wind + singing bowl chime by 2.6s so HTTP/1.1 slots never block opening frames!
@@ -563,45 +563,45 @@ function createInterludeAudio() {
       ensureDeferredBuffers();
     }
 
-    // Smooth per-chapter minimalist crossfade weights (zero ear fatigue!)
+    // Weightless Monet-100 airy crossfade weights (zero heaviness, zero fatigue!)
     const p = Math.max(0, Math.min(MAX_POS, pos));
-    let wTheme = 0.72;
-    let wStream = 0.03;
-    let wWind = 0.08;
+    let wTheme = 0.64;
+    let wStream = 0.02;
+    let wWind = 0.04;
 
     if (p < 1.0) {
-      // Ch1 壹·敕建: Deep solo cello & spacious hall resonance + whisper stream
-      wTheme = 0.72;
-      wStream = 0.13 * (1.0 - p * 0.45);
-      wWind = 0.05 + p * 0.05;
+      // Ch1 壹·敕建: Crystalline sunlit water-droplet harmonics + whisper stream
+      wTheme = 0.64;
+      wStream = 0.08 * (1.0 - p * 0.50);
+      wWind = 0.03 + p * 0.03;
     } else if (p < 2.0) {
-      // Ch2 贰·太极: Bowed Eastern string & sparse guqin bloom + gentle mountain breeze
+      // Ch2 贰·太极: Airy floating mist + gentle mountain breeze
       const f = p - 1.0;
-      wTheme = 0.74;
-      wStream = 0.07 * (1.0 - f * 0.75);
-      wWind = 0.10 + f * 0.12;
+      wTheme = 0.66;
+      wStream = 0.04 * (1.0 - f * 0.75);
+      wWind = 0.06 + f * 0.06;
     } else {
-      // Ch3 叁·启程: Poetic ascent settling into silky 3.0..3.45 celadon handoff into 3D Wudang Mist
+      // Ch3 叁·启程: Seamless crystalline handoff into Act 1 Sunlit Mirror Pool
       const f = Math.min(1.0, p - 2.0);
       const handoffFade = p > DISSOLVE_START
         ? Math.max(0.0001, 1.0 - (p - DISSOLVE_START) / (MAX_POS - DISSOLVE_START))
         : 1.0;
-      wTheme = (0.72 - f * 0.06) * handoffFade;
-      wStream = 0.015 * handoffFade;
-      wWind = (0.22 - f * 0.08) * handoffFade;
+      wTheme = (0.64 - f * 0.04) * handoffFade;
+      wStream = 0.01 * handoffFade;
+      wWind = (0.12 - f * 0.05) * handoffFade;
     }
 
-    if (loops.theme) loops.theme.gain.gain.setTargetAtTime(Math.max(0.0001, wTheme), now, 0.30);
-    if (loops.stream) loops.stream.gain.gain.setTargetAtTime(Math.max(0.0001, wStream), now, 0.30);
-    if (loops.wind) loops.wind.gain.gain.setTargetAtTime(Math.max(0.0001, wWind), now, 0.30);
+    if (loops.theme) loops.theme.gain.gain.setTargetAtTime(Math.max(0.0001, wTheme), now, 0.35);
+    if (loops.stream) loops.stream.gain.gain.setTargetAtTime(Math.max(0.0001, wStream), now, 0.35);
+    if (loops.wind) loops.wind.gain.gain.setTargetAtTime(Math.max(0.0001, wWind), now, 0.35);
 
-    // Subtle chapter transition accents (soft bronze singing bowl on Ch1->Ch2, distant dawn bell on Ch2->Ch3)
+    // Ultra-delicate bright crystal chimes on chapter shifts (never heavy!)
     if (lastChIdx !== -1 && chIdx !== lastChIdx) {
       if (chIdx === 1) {
-        playOneShot('chime', 0.22, 0.96);
+        playOneShot('chime', 0.14, 1.08);
       } else if (chIdx === 2 && !ch2BellPlayed) {
         ch2BellPlayed = true;
-        playOneShot('bell', 0.34, 0.82);
+        playOneShot('bell', 0.16, 1.05);
       }
     }
     lastChIdx = chIdx;
@@ -614,7 +614,7 @@ function createInterludeAudio() {
       ctx.resume().catch(() => {});
     }
     masterGain.gain.cancelScheduledValues(ctx.currentTime);
-    masterGain.gain.setTargetAtTime(soundOn && running ? 0.86 : 0.0001, ctx.currentTime, 0.22);
+    masterGain.gain.setTargetAtTime(soundOn && running ? 0.62 : 0.0001, ctx.currentTime, 0.25);
   }
 
   function stop(fadeSec = 0.45) {

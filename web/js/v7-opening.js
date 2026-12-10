@@ -7,9 +7,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=5';
-import { buildActs3And4 } from './v7-acts34.js?v=11';
-import { initV7Epilogue } from './v7-epilogue.js?v=6';
+import { createWudangInterlude } from './v7-interlude.js?v=6';
+import { buildActs3And4 } from './v7-acts34.js?v=14';
+import { initV7Epilogue } from './v7-epilogue.js?v=8';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -207,60 +207,6 @@ const WINDOWS = [
     quote: '登临千米绝壁之前，在乌鸦岭与南岩道院歇脚品一盏武当道茶——今日武当正以生态康养与慢游旅居，让远客停下来感受山居烟火。',
     metaLabel: '人文拾暖与实拍溯源（100% 真实摄影）',
     meta: '陶壶清茶暗金光影实拍。摄影：Michael.Camilleri · Flickr / Wikimedia · CC BY 2.0。'
-  },
-  {
-    id: 'jindian_2025',
-    actId: 'act4',
-    motifId: 'jinding_dawn',
-    altitudeM: 1612,
-    tag: '第四境 · 问鼎｜1612M',
-    title: '天柱金殿 · 铜铸飞檐',
-    sub: '大岳太和宫绝顶金殿（ALT 1612M）',
-    img: '/gallery_real/jindian_2025_a.jpg',
-    pos: [-17.8, TERRACE4_Y + 2.35, -203.0],
-    rotY: 1.18,
-    w: 3.5, h: 2.35,
-    freestanding: true,
-    stopP: 0.84,
-    quote: '破晓晨光倾泻天柱峰顶，明永乐铜铸鎏金飞檐在万顷云海之上熠熠生辉，六百年气象如初。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '天柱峰金殿建于明永乐十四年，为中国现存最大铜铸鎏金仿木宫殿。摄影：Yumeto（2025 实拍）· CC BY-SA 4.0。'
-  },
-  {
-    id: 'jinding_classic',
-    actId: 'act4',
-    motifId: 'jinding_dawn',
-    altitudeM: 1612,
-    tag: '第四境 · 问鼎｜1612M',
-    title: '金顶太和殿 · 苍穹剪影',
-    sub: '天柱峰绝顶重檐龙脊（ALT 1612M）',
-    img: '/gallery_real/jinding_classic.jpg',
-    pos: [17.8, TERRACE4_Y + 2.35, -203.0],
-    rotY: -1.18,
-    w: 3.5, h: 2.35,
-    freestanding: true,
-    stopP: 0.855,
-    quote: '二十吨精铜与三百公斤黄金铸就重檐庑殿，任凭雷火风雨淬炼，鎏金脊兽始终昂首朝天。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '天柱峰金殿龙脊实拍。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。'
-  },
-  {
-    id: 'xiq_jinding_b',
-    actId: 'act4',
-    motifId: 'jinding_dawn',
-    altitudeM: 1612,
-    tag: '第四境 · 问鼎｜1612M',
-    title: '天柱金顶 · 双鹤迎晨',
-    sub: '太和殿前铜鹤与紫禁城垣（ALT 1612M）',
-    img: '/real_v7/photos_extra/xiq_jinding_b.jpg',
-    pos: [-19.4, TERRACE4_Y + 2.35, -212.5],
-    rotY: 1.32,
-    w: 3.5, h: 2.35,
-    freestanding: true,
-    stopP: 0.87,
-    quote: '殿前双铜鹤迎着海拔一千六百十二米的晨风展翅欲飞，一轴青云道行至此处，天地豁然澄明。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '武当金顶太和殿正面实拍。摄影：xiquinhosilva · Wikimedia Commons · CC BY 2.0。'
   }
 ];
 
@@ -297,15 +243,6 @@ const TWELVE_BEAMS_INFO = {
   quote: '一根八角楠木主柱以穿斗榫卯凌空承托十二根交叉横梁，全无一颗铁钉，顺应山势化解千斤荷载，暗合武当太极「四两拨千斤」的力学哲学。',
   metaLabel: '数字孪生与交互说明',
   meta: '点击下方按钮可动态拆解与复位十二道交错榫卯横梁；这一明代穿斗式结构，亦是「数字武当」文化遗产数字资产库重点记录的东方建筑基因。'
-};
-
-const ROUTE_INFO = {
-  tag: '全域导览 · 路线与预约',
-  title: '祈福胜地 · 太极武当全域行旅',
-  sub: '山上朝山祈福（240M → 1612M）+ 山下沉浸演艺与太极康养',
-  quote: '线上云游「青云问道」，线下无缝衔通山上双经典路线与山下《武当一梦》、“太极之夜”及“神武峡”黄金走廊。',
-  metaLabel: '行前路线与官方智慧服务',
-  meta: '① 琼台索道省力线（1 日）：观光车经太子坡、紫霄宫至琼台乘索道登顶，晚间山下赏《武当一梦》沉浸演艺。\n② 南岩古道徒步康养线（2 日）：经南岩绝壁、三天门徒步破晓登顶，宿山间民宿体验太极晨练与道茶康养。\n官方预约入口：https://www.wdszwd.com/'
 };
 
 /* ============================================================================
@@ -1961,7 +1898,7 @@ const CURTAIN_SPECS = [
     sub: '第三境 · 南岩绝壁 · ALT 1050M'
   },
   {
-    x: 0.0, yBase: TERRACE4_Y + 1.48, z: -202.0,
+    x: 0.0, yBase: TERRACE4_Y + 3.05, z: -202.0,
     inFar: 20.0, inNear: 11.2, outFar: 7.8, outNear: 3.2,
     line1: '祈福胜地', line2: '太极武当',
     sub: '第四境 · 世界文化遗产天柱金顶 · ALT 1612M'
@@ -2879,8 +2816,8 @@ beamsGltfLoader.load('/twelve_beams_baked.glb?v=2', (gltf) => {
   beamsCore.add(glbRoot);
   fallbackBeamsGroup.visible = false;
   beamsGlbLoaded = true;
-}, undefined, (err) => {
-  console.warn('[V7] twelve_beams_baked.glb fallback active:', err);
+}, undefined, () => {
+  // Fallback geometry remains visible if GLB fails to load
 });
 
 // Clickable invisible bounding cylinder for effortless Raycaster selection
@@ -3031,8 +2968,8 @@ function ensureMidTracks() {
   midTracksRequested = true;
   if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
 
-  // Act 2 Zixiao -> Act 3 Nanyan: 05 Misty Canyon Xiao (routed through dynamic warmth LPF)
-  fetch('/soundtrack/act23_canyon_xiao.mp3?v=1')
+  // Act 2 Zixiao -> Act 3 Nanyan: L2 Celadon Morning Mist (feather-light breezy guzheng & sky air!)
+  fetch('/soundtrack/light_act23_celadon.mp3?v=1')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
     .then((b) => {
@@ -3042,7 +2979,7 @@ function ensureMidTracks() {
       s.loop = true;
       xiaoLPF = audioCtx.createBiquadFilter();
       xiaoLPF.type = 'lowpass';
-      xiaoLPF.frequency.value = 2800;
+      xiaoLPF.frequency.value = 9500;
       xiaoGain = audioCtx.createGain();
       xiaoGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
       s.connect(xiaoLPF);
@@ -3075,8 +3012,8 @@ function ensureSummitTrack() {
   summitTrackRequested = true;
   if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
 
-  // Act 4 1612m Golden Summit: 02 Golden Sea of Clouds (starts at 0:00 gong on arrival!)
-  fetch('/soundtrack/act4_golden_clouds.mp3?v=1')
+  // Act 4 1612m Golden Summit: L3 Sea of Clouds Sunrise (radiant, airy harp sparkles + soaring sunlit flute!)
+  fetch('/soundtrack/light_act4_sunrise.mp3?v=1')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
     .then((b) => {
@@ -3099,8 +3036,8 @@ function updateEpilogueAudio(frac) {
   if (!audioCtx || !audioOn) return;
   const now = audioCtx.currentTime;
   if (frac > 0.02) {
-    // Smoothly transition into quiet museum reading-room ambience (06 Wudang Mist whisper)
-    if (mistGain) mistGain.gain.setTargetAtTime(0.24 * Math.min(1, frac * 1.15), now, 0.55);
+    // Whisper-light sunlit water-droplet reading lounge (L1 at ultra-gentle level)
+    if (mistGain) mistGain.gain.setTargetAtTime(0.22 * Math.min(1, frac * 1.15), now, 0.55);
     if (summitGain) summitGain.gain.setTargetAtTime(0.0005, now, 0.55);
     if (xiaoGain) xiaoGain.gain.setTargetAtTime(0.0005, now, 0.45);
     if (windGain) windGain.gain.setTargetAtTime(0.0005, now, 0.45);
@@ -3113,7 +3050,7 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
     if (audioCtx.state === 'suspended') await audioCtx.resume();
     audioOn = true;
     masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
-    masterGain.gain.setTargetAtTime(0.84, audioCtx.currentTime, Math.max(0.25, fadeSec * 0.35));
+    masterGain.gain.setTargetAtTime(0.62, audioCtx.currentTime, Math.max(0.25, fadeSec * 0.35));
     syncAudioUI();
     if (currentP >= 0.28) ensureMidTracks();
     if (currentP >= 0.62) ensureSummitTrack();
@@ -3125,13 +3062,13 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
   audioCtx = new AC();
   masterGain = audioCtx.createGain();
   masterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-  masterGain.gain.exponentialRampToValueAtTime(0.84, audioCtx.currentTime + Math.max(0.4, fadeSec));
+  masterGain.gain.exponentialRampToValueAtTime(0.62, audioCtx.currentTime + Math.max(0.4, fadeSec));
   masterGain.connect(audioCtx.destination);
   audioOn = true;
   syncAudioUI();
 
-  // Priority 1A: 06 Wudang Mist — Act 1 Red Wall & Act 5 Epilogue zero-fatigue museum air!
-  fetch('/soundtrack/act1_wudang_mist.mp3?v=1')
+  // Priority 1A: L1 Sunlit Mirror Pool — weightless Monet-100 continuation from prologue into Act 1 & Epilogue!
+  fetch('/soundtrack/light_act1_sunlit.mp3?v=1')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
     .then((b) => {
@@ -3140,7 +3077,7 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
       s.buffer = b;
       s.loop = true;
       mistGain = audioCtx.createGain();
-      const initMist = inEpilogue ? 0.24 : (currentP < 0.45 ? 0.56 : 0.001);
+      const initMist = inEpilogue ? 0.22 : (currentP < 0.45 ? 0.56 : 0.001);
       mistGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
       mistGain.gain.setTargetAtTime(initMist, audioCtx.currentTime, 0.65);
       s.connect(mistGain);
@@ -3149,7 +3086,7 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
     })
     .catch(() => {});
 
-  // Priority 1B: Real mountain stream (already browser-cached from prologue, softly lowpassed)
+  // Priority 1B: Real mountain stream (already browser-cached from prologue, whisper-soft)
   fetch('/opening_candidates/audio_lite/stream_lite.mp3')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
@@ -3160,9 +3097,9 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
       s.loop = true;
       const lpf = audioCtx.createBiquadFilter();
       lpf.type = 'lowpass';
-      lpf.frequency.value = 2200;
+      lpf.frequency.value = 2400;
       streamGain = audioCtx.createGain();
-      streamGain.gain.setValueAtTime(inEpilogue ? 0.0005 : 0.13, audioCtx.currentTime);
+      streamGain.gain.setValueAtTime(inEpilogue ? 0.0005 : 0.08, audioCtx.currentTime);
       s.connect(lpf);
       lpf.connect(streamGain);
       streamGain.connect(masterGain);
@@ -3170,14 +3107,14 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
     })
     .catch(() => {});
 
-  // Priority 1C: CC0 Bronze Temple Bell / Chime (cached lite file)
+  // Priority 1C: Delicate crystal chime accent
   fetch('/opening_candidates/audio_lite/bell_lite.mp3')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
     .then((b) => {
       if (!b) return;
       bellBuf = b;
-      if (playEntryBell) playChime(0.24, 0.88);
+      if (playEntryBell) playChime(0.14, 1.12);
     })
     .catch(() => {});
 
@@ -3194,13 +3131,13 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
   }
 }
 
-function playChime(vol = 0.30, rate = 1.0) {
+function playChime(vol = 0.22, rate = 1.08) {
   if (!audioCtx || !audioOn || !bellBuf) return;
   try {
     const s = audioCtx.createBufferSource();
     s.buffer = bellBuf;
-    s.playbackRate.value = rate;
-    const g = audioCtx.createGain(); g.gain.value = vol;
+    s.playbackRate.value = Math.max(0.95, rate);
+    const g = audioCtx.createGain(); g.gain.value = vol * 0.68;
     s.connect(g); g.connect(masterGain);
     s.start(0);
   } catch (_) {}
@@ -3268,7 +3205,7 @@ audioBtn.addEventListener('click', () => {
   }
   audioOn = !audioOn;
   preferredSound = audioOn;
-  masterGain.gain.setTargetAtTime(audioOn ? 0.84 : 0.0001, audioCtx.currentTime, 0.25);
+  masterGain.gain.setTargetAtTime(audioOn ? 0.62 : 0.0001, audioCtx.currentTime, 0.25);
   syncAudioUI();
 });
 
@@ -3525,9 +3462,27 @@ function restore3DFromEpilogue(p = 0.88) {
   wakeAltRuler();
 }
 
+function skipInterludeImmediate() {
+  if (portalTween) {
+    portalTween.kill();
+    portalTween = null;
+    portalZooming = false;
+  }
+  if (interludeActive) {
+    interlude.skip();
+  } else {
+    reveal3DTerrace1({ glide: false });
+    document.body.classList.remove('interlude-active');
+    document.getElementById('altRuler').classList.add('visible');
+    document.getElementById('stageCaption').classList.add('visible');
+    document.getElementById('scrollCue').classList.add('show');
+    if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
+  }
+}
+
 function scrollToEpilogue(instant = false) {
   if (portalZooming || interludeActive) {
-    window.__V7_OPENING__.skipInterlude();
+    skipInterludeImmediate();
   }
   if (!entered) enterExperience(false);
   cancelEntryGlide();
@@ -3888,28 +3843,15 @@ document.querySelectorAll('.alt-stop[data-p]').forEach((btn) => {
 const hoverPill = document.getElementById('hoverPill');
 const hoverTitle = document.getElementById('hoverTitle');
 const hoverSub = document.getElementById('hoverSub');
-const paperDrawer = document.getElementById('paperDrawer');
 const inspectStage = document.getElementById('inspectStage');
 const insPrevBtn = document.getElementById('insPrevBtn');
 const insNextBtn = document.getElementById('insNextBtn');
 const insRepaintBtn = document.getElementById('insRepaintBtn');
 const insExplodeBtn = document.getElementById('insExplodeBtn');
-const insLabLink = document.getElementById('insLabLink');
 let focusMixGlobal = 0.0;
 const tmpEuler = new THREE.Euler();
 const tmpQuat = new THREE.Quaternion();
 const tmpTargetQuat = new THREE.Quaternion();
-
-function openRouteSheet() {
-  closeDrawer();
-  document.getElementById('drTag').textContent = ROUTE_INFO.tag;
-  document.getElementById('drTitle').textContent = ROUTE_INFO.title;
-  document.getElementById('drSub').textContent = ROUTE_INFO.sub;
-  document.getElementById('drQuote').textContent = `“${ROUTE_INFO.quote}”`;
-  document.getElementById('drMetaLabel').textContent = ROUTE_INFO.metaLabel;
-  document.getElementById('drMetaText').textContent = ROUTE_INFO.meta;
-  paperDrawer.classList.add('open');
-}
 
 function populateInspectStage(info, { kind, winIdx = -1 }) {
   const parts = info.title.split('·').map(s => s.trim());
@@ -3947,9 +3889,7 @@ function populateInspectStage(info, { kind, winIdx = -1 }) {
   insNextBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
   insRepaintBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
   insExplodeBtn.style.display = kind === 'artifact' ? 'inline-flex' : 'none';
-  if (insLabLink) insLabLink.style.display = kind === 'artifact' ? 'inline-flex' : 'none';
 
-  paperDrawer.classList.remove('open');
   document.body.classList.add('inspecting');
   inspectStage.classList.add('open');
   inspectStage.setAttribute('aria-hidden', 'false');
@@ -4049,14 +3989,11 @@ function inspectGoldenHall() {
 function closeDrawer() {
   inspecting = null;
   beamsExploded = false;
-  paperDrawer.classList.remove('open');
   document.body.classList.remove('inspecting');
   inspectStage.classList.remove('open');
   inspectStage.setAttribute('aria-hidden', 'true');
 }
 
-document.getElementById('drCloseBtn').addEventListener('click', closeDrawer);
-document.getElementById('drReturnBtn').addEventListener('click', closeDrawer);
 document.getElementById('insCloseBtn').addEventListener('click', closeDrawer);
 insPrevBtn.addEventListener('click', () => {
   if (!inspecting || inspecting.kind !== 'window') return;
@@ -4079,7 +4016,6 @@ insExplodeBtn.addEventListener('click', () => {
 });
 document.getElementById('routeBtn').addEventListener('click', () => {
   if (epilogueSectionEl) scrollToEpilogue(false);
-  else openRouteSheet();
 });
 
 window.addEventListener('keydown', (e) => {
@@ -4224,7 +4160,6 @@ const altFill = document.getElementById('altFill');
 const altStops = Array.from(document.querySelectorAll('.alt-stop[data-p]'));
 const stageCaption = document.getElementById('stageCaption');
 const scrollCue = document.getElementById('scrollCue');
-const sliceEndNote = document.getElementById('sliceEndNote');
 
 // Auto-fade right Altitude Ruler (labels gracefully retract to thin hairline 1.9s after scrolling stops!)
 let altWakeTimer = 0;
@@ -4452,7 +4387,7 @@ if (finePointer && baguaCursorEl) {
     const hotEl = e.target && e.target.closest && e.target.closest('button, a, .alt-stop');
     const shichenOpen = Boolean(epilogue && epilogue.getState().modalOpen);
     baguaCursorEl.classList.toggle('is-hot', Boolean(hoveredObj || hotEl));
-    baguaCursorEl.classList.toggle('is-dark-bg', Boolean(interludeActive || !entered || inspecting || shichenOpen || paperDrawer.classList.contains('open')));
+    baguaCursorEl.classList.toggle('is-dark-bg', Boolean(interludeActive || !entered || inspecting || shichenOpen));
   }, { passive: true });
   document.addEventListener('mouseleave', () => {
     bgVisible = false;
@@ -4474,7 +4409,6 @@ function updateStageUI(p, alt) {
   altReadoutNum.textContent = `ALT ${alt}M`;
   altFill.style.height = `${Math.round(THREE.MathUtils.clamp(p, 0, 1) * 100)}%`;
   if (p > 0.16 && scrollCue) scrollCue.classList.remove('show');
-  if (sliceEndNote) sliceEndNote.classList.toggle('show', p > 0.96 && !inspecting);
 
   const st = STAGES.find(s => p <= s.maxP) || STAGES[STAGES.length - 1];
   if (st.idx !== activeStageIdx) {
@@ -4904,42 +4838,42 @@ renderer.setAnimationLoop(() => {
     );
   }
 
-  // Plan-A 5-Act Adaptive Web Audio Crossfade (06 Wudang Mist -> 05 Canyon Xiao -> Three-Heaven-Gates Breath -> 02 Golden Sea of Clouds!)
+  // Weightless Celadon 5-Act Crossfade (L1 Sunlit Mirror Pool -> L2 Celadon Morning Mist -> L3 Sea of Clouds Sunrise!)
   if (audioCtx && audioOn && !inEpilogue) {
     const nowA = audioCtx.currentTime;
     if (currentP >= 0.26) ensureMidTracks();
     if (currentP >= 0.60) ensureSummitTrack();
 
-    // Start 02 Golden Sea of Clouds cleanly from 0:00 (monumental bronze gong!) right on Summit approach
+    // Start L3 Sea of Clouds Sunrise cleanly from 0:00 shimmering harp sparkles on Summit approach
     if (currentP >= 0.75) {
       maybeStartSummitTrack();
     } else if (currentP < 0.54 && summitSrc) {
       stopSummitTrack();
     }
 
-    const act1Mist = THREE.MathUtils.lerp(0.56, 0.06, morningMix) * (1.0 - nanyanEnter * 0.90) * (1.0 - summitMix);
-    const act1Stream = THREE.MathUtils.lerp(0.13, 0.02, morningMix) * (1.0 - nanyanEnter * 0.85);
-    const act23Xiao = THREE.MathUtils.lerp(0.001, 0.54, morningMix)
-      * (1.0 - mistGateMix * 0.68)
+    const act1Mist = THREE.MathUtils.lerp(0.56, 0.05, morningMix) * (1.0 - nanyanEnter * 0.90) * (1.0 - summitMix);
+    const act1Stream = THREE.MathUtils.lerp(0.08, 0.015, morningMix) * (1.0 - nanyanEnter * 0.85);
+    const act23Xiao = THREE.MathUtils.lerp(0.001, 0.56, morningMix)
+      * (1.0 - mistGateMix * 0.52)
       * (1.0 - summitMix);
-    const act3Wind = 0.004 + nanyanMix * 0.24 + mistGateMix * 0.28 + summitMix * 0.05;
-    const act4Summit = THREE.MathUtils.smoothstep(currentP, 0.75, 0.83) * 0.76;
+    const act3Wind = 0.003 + nanyanMix * 0.14 + mistGateMix * 0.16 + summitMix * 0.04;
+    const act4Summit = THREE.MathUtils.smoothstep(currentP, 0.75, 0.83) * 0.66;
 
-    if (mistGain) mistGain.gain.setTargetAtTime(Math.max(0.0005, act1Mist), nowA, 0.50);
-    if (streamGain) streamGain.gain.setTargetAtTime(Math.max(0.0005, act1Stream), nowA, 0.40);
-    if (xiaoGain) xiaoGain.gain.setTargetAtTime(Math.max(0.0005, act23Xiao), nowA, 0.45);
+    if (mistGain) mistGain.gain.setTargetAtTime(Math.max(0.0005, act1Mist), nowA, 0.55);
+    if (streamGain) streamGain.gain.setTargetAtTime(Math.max(0.0005, act1Stream), nowA, 0.45);
+    if (xiaoGain) xiaoGain.gain.setTargetAtTime(Math.max(0.0005, act23Xiao), nowA, 0.50);
     if (xiaoLPF) {
-      // Distant palace-wall warmth in Act 2 Zixiao (2600Hz) -> crisp open cliff air in Act 3 Nanyan (6800Hz)
-      const targetCutoff = THREE.MathUtils.lerp(2600, 6800, nanyanEnter);
+      // Bright luminous celadon clarity (never dark or muddy!)
+      const targetCutoff = THREE.MathUtils.lerp(9500, 14500, nanyanEnter);
       xiaoLPF.frequency.setTargetAtTime(targetCutoff, nowA, 0.55);
     }
     if (windGain) windGain.gain.setTargetAtTime(Math.max(0.0005, act3Wind), nowA, 0.45);
-    if (summitGain) summitGain.gain.setTargetAtTime(Math.max(0.0005, act4Summit), nowA, 0.50);
+    if (summitGain) summitGain.gain.setTargetAtTime(Math.max(0.0005, act4Summit), nowA, 0.55);
 
-    // Subtle temple bell only on Act 2 Zixiao entry; Act 4 Summit uses 02 Golden Sea of Clouds' own opening bronze gong!
+    // Whisper-light chime only on Act 2 Zixiao entry
     if (morningMix > 0.65 && lastChimeTerrace < 1) {
       lastChimeTerrace = 1;
-      playChime(0.24, 0.86);
+      playChime(0.14, 1.12);
     } else if (currentP < 0.20) {
       lastChimeTerrace = 0;
     }
@@ -4959,208 +4893,3 @@ renderer.setAnimationLoop(() => {
     renderer.render(scene, camera);
   }
 });
-
-// Clean debug/QA hook for headless Chromium visual verification
-window.__V7_OPENING__ = {
-  enter: (autoGlide = false) => enterExperience(autoGlide),
-  enterWithInterlude: (opts = {}) => {
-    const cfg = typeof opts === 'boolean' ? { withSound: opts } : (opts || {});
-    startPortalToInterlude({ withSound: !!cfg.withSound, instant: !!cfg.instant });
-    return interlude.getState();
-  },
-  seekInterlude: (pos) => {
-    if (portalTween) {
-      portalTween.kill();
-      portalTween = null;
-      portalZooming = false;
-    }
-    if (!interludeActive) {
-      startPortalToInterlude({ withSound: false, instant: true });
-    }
-    interlude.seek(pos);
-    return interlude.getState();
-  },
-  skipInterlude: () => {
-    if (portalTween) {
-      portalTween.kill();
-      portalTween = null;
-      portalZooming = false;
-    }
-    if (interludeActive) {
-      interlude.skip();
-    } else {
-      reveal3DTerrace1({ glide: false });
-      document.body.classList.remove('interlude-active');
-      document.getElementById('altRuler').classList.add('visible');
-      document.getElementById('stageCaption').classList.add('visible');
-      document.getElementById('scrollCue').classList.add('show');
-      if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
-    }
-    return window.__V7_OPENING__.getState();
-  },
-  getInterludeState: () => ({
-    ...interlude.getState(),
-    portalZooming,
-    glPaused,
-    heroReady,
-    preloaderPct: Math.round(odoPct)
-  }),
-  setProgress: (p, snapCam = false) => {
-    cancelEntryGlide();
-    if (portalZooming || interludeActive) {
-      window.__V7_OPENING__.skipInterlude();
-    }
-    if (!entered) enterExperience(false);
-    inEpilogue = false;
-    epiloguePaused = false;
-    document.body.classList.remove('in-epilogue');
-    clear3DHoverChrome();
-    stageEl.style.opacity = '';
-    stageEl.style.pointerEvents = '';
-    if (altRulerEl) altRulerEl.style.opacity = '';
-    if (stageCaption) stageCaption.style.opacity = '';
-    if (floatLabelsEl) floatLabelsEl.style.opacity = '';
-    const maxScroll = getTrackMaxScroll();
-    const clamped = THREE.MathUtils.clamp(p, 0, 1);
-    isVirtualScrollSync = true;
-    window.scrollTo(0, clamped * maxScroll);
-    isVirtualScrollSync = false;
-    targetP = clamped;
-    currentP = clamped;
-    if (snapCam) {
-      const s = sampleRoute(currentP);
-      camCurPos.copy(s.pos);
-      camCurLook.copy(s.look);
-      camera.position.copy(camCurPos);
-      camera.lookAt(camCurLook);
-      setActiveTerrace(getActiveTerraceIdx(camera.position.z));
-      updateStageUI(currentP, s.alt);
-      if (epilogue) {
-        epilogue.setSummitTriggerVisible(currentP >= 0.84 && currentP <= 0.96 && !inspecting && !interludeActive);
-      }
-    }
-  },
-  inspectWindow: (idOrIdx = 0, animOverride = null, snapCam = true) => {
-    const win = typeof idOrIdx === 'number' ? WINDOWS[idOrIdx] : WINDOWS.find(w => w.id === idOrIdx);
-    if (!win) return;
-    if (portalZooming || interludeActive) window.__V7_OPENING__.skipInterlude();
-    if (!entered) enterExperience(false);
-    inspectWindow(win, { replayInk: true });
-    if (animOverride !== null && inspecting && inspecting.entry) {
-      inspecting.entry.animVal = animOverride;
-      inspecting.entry.inspectMix = 1.0;
-      focusMixGlobal = 1.0;
-    }
-    if (snapCam && inspecting) {
-      camCurPos.copy(inspecting.camPos);
-      camCurLook.copy(inspecting.lookPos);
-      camera.position.copy(camCurPos);
-      camera.lookAt(camCurLook);
-      setActiveTerrace(getActiveTerraceIdx(camera.position.z));
-      camera.fov = 38.0;
-      camera.updateProjectionMatrix();
-    }
-  },
-  inspectArtifact: (explode = false, snapCam = false) => {
-    if (portalZooming || interludeActive) window.__V7_OPENING__.skipInterlude();
-    if (!entered) enterExperience(false);
-    inspectArtifact();
-    beamsExploded = explode;
-    if (explode) beamsExplodeVal = 1.0;
-    if (snapCam && inspecting) {
-      camCurPos.copy(inspecting.camPos);
-      camCurLook.copy(inspecting.lookPos);
-      camera.position.copy(camCurPos);
-      camera.lookAt(camCurLook);
-      setActiveTerrace(getActiveTerraceIdx(camera.position.z));
-    }
-  },
-  inspectDragon: (snapCam = true) => {
-    if (portalZooming || interludeActive) window.__V7_OPENING__.skipInterlude();
-    if (!entered) enterExperience(false);
-    inspectDragon();
-    if (snapCam && inspecting) {
-      camCurPos.copy(inspecting.camPos);
-      camCurLook.copy(inspecting.lookPos);
-      camera.position.copy(camCurPos);
-      camera.lookAt(camCurLook);
-      setActiveTerrace(getActiveTerraceIdx(camera.position.z));
-    }
-  },
-  inspectGoldenHall: (snapCam = true) => {
-    if (portalZooming || interludeActive) window.__V7_OPENING__.skipInterlude();
-    if (!entered) enterExperience(false);
-    inspectGoldenHall();
-    if (snapCam && inspecting) {
-      camCurPos.copy(inspecting.camPos);
-      camCurLook.copy(inspecting.lookPos);
-      camera.position.copy(camCurPos);
-      camera.lookAt(camCurLook);
-      setActiveTerrace(getActiveTerraceIdx(camera.position.z));
-    }
-  },
-  openShichen: (opts = {}) => {
-    if (portalZooming || interludeActive) window.__V7_OPENING__.skipInterlude();
-    if (!entered) enterExperience(false);
-    closeDrawer();
-    if (epilogue && typeof epilogue.openShichenModal === 'function') {
-      epilogue.openShichenModal(opts);
-    }
-    return epilogue ? epilogue.getState() : null;
-  },
-  closeShichen: () => {
-    if (epilogue && typeof epilogue.closeShichenModal === 'function') {
-      epilogue.closeShichenModal();
-    }
-    return epilogue ? epilogue.getState() : null;
-  },
-  exportShichen: (format = 'wallpaper') => (
-    epilogue && typeof epilogue.exportShichen === 'function' ? epilogue.exportShichen(format) : null
-  ),
-  scrollToEpilogue: (instant = false) => {
-    scrollToEpilogue(instant);
-    return epilogue ? epilogue.getState() : null;
-  },
-  getEpilogueState: () => (epilogue ? epilogue.getState() : null),
-  clickWater: (wx, wz, ageOffsetSec = 0) => {
-    const tIdx = getActiveTerraceIdx(camera.position.z);
-    const m = getActiveMirrorByIdx(tIdx);
-    const cx = typeof wx === 'number' ? wx : 0.0;
-    const cz = typeof wz === 'number' ? wz : (camera.position.z - 6.5);
-    spawnWaterClickFX(cx, m.yPos, cz, m, simTime - ageOffsetSec);
-  },
-  closeDrawer,
-  getState: () => ({
-    entered,
-    heroReady,
-    preloaderPct: Math.round(odoPct),
-    portalZooming,
-    interludeActive,
-    glPaused,
-    epiloguePaused,
-    inEpilogue,
-    replayBtnVisible: !!(replayIntroBtn && replayIntroBtn.style.display !== 'none'),
-    entryGliding: !!entryGlideTween,
-    progress: currentP,
-    cameraPos: camera.position.toArray(),
-    activeTerrace: getActiveTerraceIdx(camera.position.z),
-    terrace1ReflectorOn: mirrorTerrace1.refl.visible,
-    terrace2ReflectorOn: mirrorTerrace2.refl.visible,
-    terrace3ReflectorOn: mirrorTerrace3.refl.visible,
-    terrace4ReflectorOn: mirrorTerrace4.refl.visible,
-    activeReflectorCount: mirrorTerraces.filter(m => m.refl.visible).length,
-    windowCount: WINDOWS.length,
-    altText: altReadoutNum.textContent,
-    placeText: altReadoutPlace.textContent,
-    beamsExploded,
-    beamsGlbLoaded,
-    visibleCurtains: curtainEntries.filter(c => c.mesh.visible).map(c => ({
-      idx: c.idx,
-      line1: c.line1,
-      reveal: +c.mat.uniforms.uReveal.value.toFixed(2),
-      dissolve: +c.mat.uniforms.uDissolve.value.toFixed(2),
-      opacity: +c.mat.uniforms.uOpacity.value.toFixed(2)
-    })),
-    archPortalOpen: +archPortalMat.uniforms.uOpen.value.toFixed(2)
-  })
-};

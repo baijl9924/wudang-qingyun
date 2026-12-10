@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>青云问道 · 武当 — 五幕完整典藏版</title>
+  <title>青云问道 · 武当 — 数字文旅空间站</title>
   <meta name="description" content="一轴青云道，步步见武当：玄岳启门、太子坡九曲红墙、紫霄崇台道乐、南岩绝壁龙头香、天柱金顶破晓云海，落印求取武当云海时辰帖并展开行旅实用志。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%238C2D23'/%3E%3Crect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%23F6F1E7' stroke-width='2.5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23F6F1E7'%3E道%3C/text%3E%3C/svg%3E" />
   <script type="importmap">
@@ -767,35 +767,6 @@
       100% { transform: scaleY(0.15) translateY(10px); opacity: 0; }
     }
 
-    /* Slice-end preview completion whisper (ZERO white block!) */
-    .slice-end-note {
-      position: fixed;
-      right: clamp(20px, 3vw, 44px);
-      bottom: clamp(22px, 3.6vh, 38px);
-      transform: translateY(12px);
-      z-index: 36;
-      max-width: min(440px, 44vw);
-      padding: 0;
-      background: none;
-      border: none;
-      box-shadow: none;
-      color: var(--ink);
-      font-size: 12px;
-      line-height: 1.7;
-      letter-spacing: 1px;
-      text-align: right;
-      text-shadow: 0 1px 12px rgba(238, 244, 249, 0.98), 0 0 24px rgba(224, 235, 244, 0.92);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.65s ease, transform 0.65s ease;
-    }
-    .slice-end-note.show {
-      opacity: 0.92;
-      transform: translateY(0);
-      pointer-events: auto;
-    }
-    .slice-end-note span { color: var(--cinnabar); font-weight: 600; }
-
     /* =====================================================================
        MUSEUM-CINEMA PAINTING INSPECTION STAGE (Monet-100 Editorial Mode · ZERO White Box!)
        Left monumental Song title | Center floating 3D artwork | Right 01/02 curatorial notes
@@ -1001,104 +972,6 @@
     }
     body.inspecting .brand-tag { color: rgba(246, 241, 231, 0.72); }
     body.inspecting .hair-btn.gold-outline { color: var(--gold); border-bottom-color: rgba(212, 175, 106, 0.72); }
-
-    /* Sleek translucent dark-ink Route Sheet (for top-right 路线与预约 only — ZERO harsh white block!) */
-    .paper-drawer {
-      position: fixed;
-      top: 76px;
-      right: clamp(16px, 3vw, 40px);
-      bottom: 28px;
-      width: min(370px, calc(100vw - 32px));
-      z-index: 52;
-      background: rgba(18, 25, 34, 0.84);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      color: var(--paper);
-      border-radius: 6px;
-      border: 1px solid rgba(212, 175, 106, 0.28);
-      box-shadow: 0 24px 64px rgba(8, 11, 15, 0.56);
-      padding: 26px 24px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transform: translateX(120%);
-      opacity: 0;
-      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s;
-      overflow-y: auto;
-    }
-    .paper-drawer.open {
-      transform: translateX(0);
-      opacity: 1;
-    }
-    .dr-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    .dr-tag {
-      background: rgba(140, 45, 35, 0.88);
-      color: var(--paper);
-      font-size: 11px;
-      letter-spacing: 2px;
-      padding: 3px 10px;
-      border-radius: 2px;
-    }
-    .dr-close {
-      background: transparent;
-      border: 1px solid rgba(246, 241, 231, 0.26);
-      color: var(--paper);
-      padding: 4px 11px;
-      border-radius: 4px;
-      font-size: 11.5px;
-      cursor: pointer;
-    }
-    .dr-close:hover { border-color: var(--gold); color: var(--gold); }
-    .dr-title {
-      font-size: 23px;
-      letter-spacing: 3px;
-      margin-bottom: 6px;
-      font-weight: 600;
-      color: var(--paper);
-    }
-    .dr-sub {
-      font-size: 12px;
-      letter-spacing: 1.5px;
-      color: var(--gold);
-      margin-bottom: 16px;
-    }
-    .dr-quote {
-      font-size: 14.5px;
-      line-height: 1.85;
-      color: rgba(246, 241, 231, 0.88);
-      border-left: 2px solid var(--gold);
-      padding-left: 13px;
-      margin-bottom: 16px;
-    }
-    .dr-meta {
-      font-size: 12.5px;
-      line-height: 1.85;
-      color: rgba(246, 241, 231, 0.76);
-      background: rgba(246, 241, 231, 0.06);
-      padding: 12px 14px;
-      border-radius: 4px;
-      margin-bottom: 14px;
-      white-space: pre-line;
-    }
-    .dr-meta strong { display: block; color: var(--gold); margin-bottom: 4px; font-weight: 500; }
-    .dr-btn {
-      width: 100%;
-      padding: 10px 14px;
-      border-radius: 4px;
-      border: 1px solid rgba(212, 175, 106, 0.42);
-      background: rgba(212, 175, 106, 0.12);
-      color: var(--paper);
-      font-size: 12.5px;
-      letter-spacing: 2px;
-      cursor: pointer;
-      transition: background 0.25s, border-color 0.25s;
-    }
-    .dr-btn:hover { background: rgba(140, 45, 35, 0.82); border-color: rgba(186, 62, 48, 0.9); }
 
     @media (max-width: 820px) {
       .inspect-left { left: 18px; right: 18px; width: auto; top: 74px; }
@@ -1419,7 +1292,7 @@
     }
 
     /* =====================================================================
-       INTERACTIVE 「武当云海时辰帖」 MODAL (100% Pure Algorithmic Art)
+       V9 「武当云海时辰笺 · 宫墙鎏金双面明信片」 ZERO-CONFIG 3D GALLERY MODAL
        ===================================================================== */
     .shichen-modal {
       position: fixed;
@@ -1428,7 +1301,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: clamp(14px, 2.4vw, 32px);
+      padding: clamp(16px, 2.6vw, 34px);
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -1442,229 +1315,216 @@
     .sh-backdrop {
       position: absolute;
       inset: 0;
-      background: rgba(12, 16, 22, 0.86);
-      backdrop-filter: blur(12px);
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 48%, rgba(212, 175, 106, 0.12) 0%, rgba(15, 20, 28, 0.88) 52%, rgba(8, 11, 16, 0.96) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
     }
-    .sh-dialog {
-      position: relative;
-      z-index: 2;
-      width: min(1040px, 100%);
-      max-height: min(92vh, 840px);
-      background: linear-gradient(160deg, #161c24 0%, #11161d 100%);
-      border: 1px solid rgba(212, 175, 106, 0.32);
-      border-radius: 10px;
-      box-shadow: 0 32px 96px rgba(4, 7, 11, 0.78);
+    .sh-close-corner {
+      position: fixed;
+      top: clamp(16px, 2.2vw, 26px);
+      right: clamp(18px, 3vw, 34px);
+      z-index: 5;
+      background: rgba(14, 19, 25, 0.62);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(246, 241, 231, 0.20);
       color: var(--paper);
-      display: grid;
-      grid-template-columns: minmax(280px, 430px) minmax(0, 1fr);
-      overflow: hidden;
-      transform: translateY(16px) scale(0.98);
-      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      transition: border-color 0.25s, color 0.25s, background 0.25s;
     }
-    .shichen-modal.open .sh-dialog {
-      transform: translateY(0) scale(1);
+    .sh-close-corner:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(20, 26, 34, 0.85);
     }
-    .sh-preview-pane {
-      background: radial-gradient(circle at 50% 35%, rgba(212, 175, 106, 0.08) 0%, rgba(12, 16, 22, 0.92) 78%);
-      border-right: 1px solid rgba(212, 175, 106, 0.16);
-      padding: 22px;
+    .sh-gallery-stage {
+      position: relative;
+      z-index: 3;
+      width: min(860px, 100%);
+      max-height: 94vh;
+      color: var(--paper);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: clamp(13px, 1.9vh, 20px);
+      transform: translateY(18px) scale(0.97);
+      transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .sh-canvas {
-      width: 100%;
-      max-width: 376px;
-      max-height: 76vh;
-      aspect-ratio: 760 / 1060;
-      height: auto;
-      border-radius: 6px;
-      box-shadow: 0 18px 54px rgba(0, 0, 0, 0.62);
-      cursor: pointer;
-      display: block;
+    .shichen-modal.open .sh-gallery-stage {
+      transform: translateY(0) scale(1);
     }
-    .sh-canvas-tip {
-      font-size: 11px;
-      letter-spacing: 2px;
-      color: rgba(246, 241, 231, 0.56);
-    }
-    .sh-controls-pane {
-      padding: 26px 28px;
-      overflow-y: auto;
+    .sh-destiny-head {
+      text-align: center;
+      max-width: 680px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
-    }
-    .sh-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      border-bottom: 1px solid rgba(212, 175, 106, 0.2);
-      padding-bottom: 14px;
-    }
-    .sh-eyebrow {
-      font-size: 11px;
-      letter-spacing: 3px;
-      color: var(--gold);
-      margin-bottom: 5px;
-    }
-    .sh-title {
-      font-size: 24px;
-      letter-spacing: 4px;
-      font-weight: 600;
-      color: var(--paper);
-    }
-    .sh-close-btn {
-      background: transparent;
-      border: 1px solid rgba(246, 241, 231, 0.28);
-      color: var(--paper);
-      padding: 6px 13px;
-      border-radius: 4px;
-      font-size: 11.5px;
-      letter-spacing: 1.5px;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: border-color 0.25s, color 0.25s;
-    }
-    .sh-close-btn:hover { border-color: var(--gold); color: var(--gold); }
-    .sh-daoist-box {
-      background: rgba(246, 241, 231, 0.04);
-      border: 1px solid rgba(212, 175, 106, 0.22);
-      border-radius: 6px;
-      padding: 14px 16px;
+      align-items: center;
+      gap: 6px;
     }
     .sh-daoist-code {
-      font-size: 17px;
-      letter-spacing: 2.5px;
-      color: var(--gold);
-      font-weight: 600;
-      margin-bottom: 10px;
-    }
-    .sh-daoist-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .sh-pill {
-      font-size: 11px;
-      letter-spacing: 1px;
-      color: var(--paper-muted);
-      background: rgba(20, 25, 32, 0.65);
-      border: 1px solid rgba(246, 241, 231, 0.14);
-      border-radius: 3px;
-      padding: 3px 8px;
-    }
-    .sh-pill b {
+      font-size: 12px;
+      letter-spacing: 3px;
       color: var(--gold);
       font-weight: 500;
-      margin-right: 5px;
+    }
+    .sh-title {
+      font-size: clamp(22px, 2.8vw, 30px);
+      letter-spacing: 6px;
+      font-weight: 600;
+      color: var(--paper);
     }
     .sh-memory {
-      font-size: 13px;
-      line-height: 1.7;
-      color: rgba(246, 241, 231, 0.86);
-      border-left: 2px solid var(--cinnabar);
-      padding-left: 10px;
-    }
-    .sh-sec-label {
-      font-size: 11.5px;
-      letter-spacing: 2.5px;
-      color: var(--paper-muted);
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .sh-sec-label small { color: var(--gold); font-size: 10.5px; }
-    .sh-motif-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 8px;
-    }
-    .sh-motif-btn {
-      background: rgba(246, 241, 231, 0.04);
-      border: 1px solid rgba(246, 241, 231, 0.16);
-      color: var(--paper);
-      border-radius: 5px;
-      padding: 9px 11px;
-      text-align: left;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      transition: border-color 0.25s, background 0.25s;
-    }
-    .sh-motif-btn:hover { border-color: rgba(212, 175, 106, 0.65); }
-    .sh-motif-btn.active {
-      border-color: var(--gold);
-      background: rgba(212, 175, 106, 0.14);
-    }
-    .sh-motif-name { font-size: 13px; letter-spacing: 1px; }
-    .sh-motif-btn small { font-size: 10px; letter-spacing: 1.5px; color: var(--gold); }
-    .sh-seal-grid {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      gap: 6px;
-    }
-    .sh-seal-btn {
-      aspect-ratio: 1;
-      border-radius: 4px;
-      border: 1px solid rgba(140, 45, 35, 0.55);
-      background: rgba(140, 45, 35, 0.22);
-      color: var(--paper);
-      font-family: var(--serif);
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.2s, background 0.2s, border-color 0.2s;
-    }
-    .sh-seal-btn:hover {
-      background: rgba(140, 45, 35, 0.62);
-      transform: translateY(-1px);
-    }
-    .sh-seal-btn.active {
-      background: var(--cinnabar);
-      border-color: var(--paper);
-      box-shadow: 0 0 14px rgba(140, 45, 35, 0.65);
-    }
-    .sh-export-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: auto;
-    }
-    .sh-export-btn {
-      padding: 12px 14px;
-      border-radius: 5px;
-      border: 1px solid rgba(212, 175, 106, 0.45);
-      background: rgba(212, 175, 106, 0.12);
-      color: var(--paper);
       font-size: 12.5px;
-      letter-spacing: 1.4px;
+      line-height: 1.72;
+      letter-spacing: 0.7px;
+      color: rgba(246, 241, 231, 0.62);
+      max-width: 54ch;
+    }
+    .sh-card-stage {
+      width: 100%;
+      max-width: min(740px, 90vw, 80vh);
+      perspective: 2000px;
+      position: relative;
+      padding: 4px 0;
+    }
+    .sh-card-stage::before {
+      content: "";
+      position: absolute;
+      inset: 10% 6% -6% 6%;
+      background: radial-gradient(ellipse at center, rgba(212, 175, 106, 0.20) 0%, rgba(0, 0, 0, 0) 70%);
+      filter: blur(26px);
+      pointer-events: none;
+    }
+    .sh-card-tilt {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      transform-style: preserve-3d;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .sh-card-flipper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.88s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .sh-card-flipper.is-back {
+      transform: rotateY(180deg);
+    }
+    .sh-card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 3px;
+      overflow: hidden;
       cursor: pointer;
-      transition: background 0.25s, border-color 0.25s, transform 0.2s;
+      box-shadow:
+        0 34px 86px rgba(0, 0, 0, 0.70),
+        0 8px 24px rgba(0, 0, 0, 0.42),
+        0 0 0 1px rgba(246, 241, 231, 0.14);
     }
-    .sh-export-btn.primary {
-      background: var(--cinnabar);
-      border-color: rgba(246, 241, 231, 0.32);
+    .sh-card-face-back {
+      transform: rotateY(180deg);
     }
-    .sh-export-btn:hover {
+    .sh-card-face canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .sh-card-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(
+          circle 420px at var(--mx, 50%) var(--my, 35%),
+          rgba(255, 240, 194, 0.24) 0%,
+          rgba(223, 182, 100, 0.08) 38%,
+          rgba(255, 240, 194, 0) 70%
+        ),
+        linear-gradient(
+          118deg,
+          rgba(255, 244, 210, 0) 32%,
+          rgba(255, 242, 198, 0.12) 48%,
+          rgba(255, 244, 210, 0) 64%
+        );
+      mix-blend-mode: screen;
+      opacity: 0;
+      transition: opacity 0.35s;
+    }
+    .sh-card-stage:hover .sh-card-sheen {
+      opacity: 1;
+    }
+    .sh-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      flex-wrap: wrap;
+    }
+    .sh-dock-btn {
+      padding: 10px 21px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      letter-spacing: 1.6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.22s, background 0.25s, border-color 0.25s, color 0.25s, filter 0.2s;
+    }
+    .sh-dock-btn.flip {
+      background: rgba(246, 241, 231, 0.07);
+      border: 1px solid rgba(212, 175, 106, 0.46);
+      color: var(--paper);
+    }
+    .sh-dock-btn.flip:hover {
+      background: rgba(212, 175, 106, 0.16);
+      border-color: var(--gold);
       transform: translateY(-1px);
-      border-color: var(--gold);
-      background: rgba(212, 175, 106, 0.24);
     }
-    .sh-export-btn.primary:hover {
-      background: #a0362b;
+    .sh-dock-btn.primary {
+      background: linear-gradient(135deg, #9A3327 0%, #7F251B 100%);
+      border: 1px solid rgba(246, 241, 231, 0.28);
+      color: var(--paper);
+      padding: 10px 25px;
+      box-shadow: 0 10px 28px rgba(142, 43, 33, 0.38);
+    }
+    .sh-dock-btn.primary:hover {
+      filter: brightness(1.08);
       border-color: var(--gold);
+      transform: translateY(-1px);
+    }
+    .sh-dock-btn.subtle {
+      background: transparent;
+      border: 1px solid rgba(246, 241, 231, 0.18);
+      color: rgba(246, 241, 231, 0.80);
+    }
+    .sh-dock-btn.subtle:hover {
+      border-color: var(--gold);
+      color: var(--paper);
+      transform: translateY(-1px);
+    }
+    .sh-flip-glyph {
+      display: inline-block;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sh-dock-btn.flip.on-back .sh-flip-glyph {
+      transform: rotate(180deg);
     }
     .sh-export-hint {
       font-size: 11px;
-      letter-spacing: 1.4px;
-      color: rgba(246, 241, 231, 0.6);
+      letter-spacing: 1.3px;
+      color: rgba(246, 241, 231, 0.52);
       text-align: center;
     }
 
@@ -2586,35 +2446,7 @@
     }
     .epi-lb-nav button:hover { border-color: var(--gold); color: var(--gold); }
 
-    .sh-paper-row {
-      display: inline-flex;
-      gap: 4px;
-      background: rgba(255, 255, 255, 0.05);
-      padding: 3px;
-      border-radius: 999px;
-      border: 1px solid rgba(212, 175, 106, 0.28);
-    }
-    .sh-paper-btn {
-      border: none;
-      background: transparent;
-      color: rgba(246, 241, 231, 0.72);
-      padding: 4px 12px;
-      border-radius: 999px;
-      font-size: 11px;
-      letter-spacing: 1.5px;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .sh-paper-btn.active {
-      background: #F6F1E7;
-      color: #141920;
-      font-weight: 600;
-    }
-
     @media (max-width: 960px) {
-      .sh-dialog { grid-template-columns: 1fr; max-height: 94vh; overflow-y: auto; }
-      .sh-preview-pane { border-right: none; border-bottom: 1px solid rgba(212, 175, 106, 0.16); }
-      .sh-canvas { max-width: 260px; }
       .wcat-hud { grid-template-columns: auto minmax(0, 1fr); }
       .wcat-right { grid-column: 1 / -1; align-items: flex-start; padding-top: 0; }
       .wcat-chapters { justify-content: flex-start; }
@@ -2627,8 +2459,8 @@
       .epi-fin-col--end .epi-fin-links { justify-content: flex-start; }
     }
     @media (max-width: 640px) {
-      .sh-seal-grid { grid-template-columns: repeat(8, 1fr); }
-      .sh-export-row { grid-template-columns: 1fr; }
+      .sh-dock { gap: 8px; }
+      .sh-dock-btn { padding: 9px 15px; font-size: 11.5px; }
       .wcat-stage { height: 320px; }
       .wcat-arrow { width: 34px; height: 34px; font-size: 13px; }
       .epi-topstrip { flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -2726,13 +2558,11 @@
     <!-- 04. Minimalist 3-Column Footer (Monet 100 .mui-fin spirit) -->
     <footer class="epi-fin">
       <div class="epi-fin-col">
-        <b>官方入口与延伸</b>
-        <nav class="epi-fin-links" id="epiFinOfficial" aria-label="官方预约与延伸下载">
+        <b>官方预约与文旅平台</b>
+        <nav class="epi-fin-links" id="epiFinOfficial" aria-label="官方预约与文旅平台">
           <a href="https://www.wdszwd.com/" target="_blank" rel="noopener noreferrer">武当山官方文旅 ↗</a>
           <a href="https://www.wudangwenlv.com" target="_blank" rel="noopener noreferrer">武当文旅平台 ↗</a>
           <a href="https://www.wudangshan.gov.cn/" target="_blank" rel="noopener noreferrer">武当山旅游官网 ↗</a>
-          <a href="/handbook.pdf">《武当拾暖志》PDF</a>
-          <a href="/project.zip">完整工程包 ZIP</a>
         </nav>
       </div>
 
@@ -2746,7 +2576,7 @@
       </div>
 
       <div class="epi-fin-col epi-fin-col--end">
-        <b>青云问道 · 武当 V7</b>
+        <b>青云问道 · 武当</b>
         <span>© 2026 “数字武当杯”赛道四（数字文创）参赛作品</span>
         <div class="epi-fin-links">
           <button class="epi-fin-btn" id="epiFinShichenBtn" type="button">落印取时辰帖</button>
@@ -2801,7 +2631,7 @@
         <div class="odo-track">
           <div class="odo-fill" id="odoFill"></div>
         </div>
-        <div class="hero-load-note sans" id="loadNote">正在铺展玄岳云雾与两重水镜云台...</div>
+        <div class="hero-load-note sans" id="loadNote">正在铺展玄岳云雾与叠水天镜...</div>
       </div>
     </div>
   </section>
@@ -2811,7 +2641,7 @@
     <a class="brand-mark" href="#openingTrack">
       <span class="seal-sq">道</span>
       <span class="brand-name">青云问道 · 武当</span>
-      <span class="brand-tag sans">五幕完整典藏版</span>
+      <span class="brand-tag sans">大岳太和 · 数字文旅</span>
     </a>
     <div class="top-actions sans">
       <button class="hair-btn" id="replayIntroBtn" type="button" style="display:none;">重温序幕</button>
@@ -2874,58 +2704,43 @@
     <button class="sh-quick-btn sans" id="shichenQuickBtn" type="button">轻点直览时辰帖</button>
   </div>
 
-  <!-- INTERACTIVE 「武当云海时辰帖」 MODAL (100% Pure Algorithmic Oriental Art) -->
+  <!-- V9 ZERO-CONFIG CENTERED 3D DUAL-SIDED 「武当云海时辰笺」 MODAL -->
   <section class="shichen-modal" id="shichenModal" role="dialog" aria-modal="true" aria-labelledby="shichenModalTitle" aria-hidden="true">
     <div class="sh-backdrop" id="shichenBackdrop"></div>
-    <div class="sh-dialog">
-      <div class="sh-preview-pane">
-        <canvas class="sh-canvas" id="shichenCanvas" width="760" height="1060"></canvas>
-        <div class="sh-canvas-tip sans">轻点帖中朱红方印或右侧字格，即时换字重印</div>
+    <button class="sh-close-corner sans" id="shichenCloseBtn" type="button">ESC · 关闭</button>
+
+    <div class="sh-gallery-stage">
+      <div class="sh-destiny-head">
+        <div class="sh-daoist-code sans" id="shichenDaoistCode">正在校对武当山此刻时辰……</div>
+        <h3 class="sh-title" id="shichenModalTitle">武当云海时辰笺</h3>
+        <p class="sh-memory sans" id="shichenMemoryLine">沿一轴青云道登临天柱金顶，此刻武当山色与四重时辰已为你鎏金封缄。</p>
       </div>
 
-      <div class="sh-controls-pane">
-        <div class="sh-head">
-          <div>
-            <div class="sh-eyebrow sans">公版明清真迹 · 实时 3D 天镜 · 零 AI 典藏</div>
-            <h3 class="sh-title" id="shichenModalTitle">武当云海时辰帖</h3>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
-            <div class="sh-paper-row sans" id="shichenPaperTheme" role="group" aria-label="纸笺色调切换">
-              <button type="button" class="sh-paper-btn active" data-paper="xuan">云宣素笺</button>
-              <button type="button" class="sh-paper-btn" data-paper="ink">墨黛夜笺</button>
+      <div class="sh-card-stage" id="shichenCardStage">
+        <div class="sh-card-tilt" id="shichenCardTilt">
+          <div class="sh-card-flipper" id="shichenCardFlipper">
+            <div class="sh-card-face sh-card-face-front" title="轻点翻看花笺背面 · 轻点朱印可换一字">
+              <canvas id="shichenFrontCanvas" width="1440" height="960"></canvas>
+              <div class="sh-card-sheen"></div>
             </div>
-            <button class="sh-close-btn sans" id="shichenCloseBtn" type="button">ESC · 关闭</button>
+            <div class="sh-card-face sh-card-face-back" title="轻点翻回正面画境 · 轻点朱印可换一字">
+              <canvas id="shichenBackCanvas" width="1440" height="960"></canvas>
+              <div class="sh-card-sheen"></div>
+            </div>
           </div>
         </div>
-
-        <div class="sh-daoist-box">
-          <div class="sh-daoist-code" id="shichenDaoistCode">丙午 · 大雪 · 酉初二刻 · 零壹息 · 观</div>
-          <div class="sh-daoist-pills sans" id="shichenDaoistPills"></div>
-          <p class="sh-memory sans" id="shichenMemoryLine">沿一轴青云道登临天柱金顶，此刻武当山色已为你留印。</p>
-        </div>
-
-        <div>
-          <div class="sh-sec-label sans">
-            <span>五境馆藏画幅切换</span>
-            <small>1744 明清真迹版画 + 实时 3D 天镜</small>
-          </div>
-          <div class="sh-motif-list" id="shichenMotifList"></div>
-        </div>
-
-        <div>
-          <div class="sh-sec-label sans">
-            <span>轻点红印可换一字</span>
-            <small>精选 24 枚篆韵雅字</small>
-          </div>
-          <div class="sh-seal-grid" id="shichenSealGrid"></div>
-        </div>
-
-        <div class="sh-export-row sans">
-          <button class="sh-export-btn primary" id="shichenExportWallBtn" type="button">存为 9:16 手机锁屏壁纸 (1080×1920)</button>
-          <button class="sh-export-btn" id="shichenExportCardBtn" type="button">存为 3:4 典藏明信片 (1200×1600)</button>
-        </div>
-        <div class="sh-export-hint sans" id="shichenExportHint">公版明清武当真迹装裱 · 无水印高清 PNG 免费保存</div>
       </div>
+
+      <div class="sh-dock sans">
+        <button class="sh-dock-btn flip" id="shichenFlipBtn" type="button">
+          <span class="sh-flip-glyph">↻</span>
+          <span id="shichenFlipLabel">翻面细赏花笺背面</span>
+        </button>
+        <button class="sh-dock-btn primary" id="shichenExportCardBtn" type="button">保存双面典藏明信片</button>
+        <button class="sh-dock-btn subtle" id="shichenExportWallBtn" type="button">存为 9:16 锁屏壁纸</button>
+      </div>
+
+      <div class="sh-export-hint sans" id="shichenExportHint">轻点卡片翻看正反双面 · 轻点朱印可换一字 · 零 AI 武当实景鎏金典藏</div>
     </div>
   </section>
 
@@ -2987,31 +2802,10 @@
       <button class="ins-btn" id="insPrevBtn" type="button">← 上一景</button>
       <button class="ins-btn accent" id="insRepaintBtn" type="button">重绘丹青</button>
       <button class="ins-btn accent" id="insExplodeBtn" type="button" style="display:none;">拆解 / 复位榫卯</button>
-      <a class="ins-btn" id="insLabLink" href="/twelve-beams-lab.html" target="_blank" rel="noopener" style="display:none;text-decoration:none;">X光力学实验台 ↗</a>
       <button class="ins-btn" id="insNextBtn" type="button">下一景 →</button>
       <button class="ins-btn" id="insCloseBtn" type="button">ESC · 返回云道</button>
     </div>
   </section>
-
-  <!-- SLEEK DARK-INK ROUTE & RESERVATION SHEET (Top-right 路线与预约 only) -->
-  <aside class="paper-drawer" id="paperDrawer">
-    <div>
-      <div class="dr-head sans">
-        <span class="dr-tag" id="drTag">实用导览</span>
-        <button class="dr-close" id="drCloseBtn" type="button">ESC · 关闭</button>
-      </div>
-      <h3 class="dr-title" id="drTitle">武当山经典登山路线</h3>
-      <div class="dr-sub sans" id="drSub">玄岳门 → 太子坡 → 紫霄宫 → 南岩 → 天柱峰金顶</div>
-      <p class="dr-quote" id="drQuote"></p>
-      <div class="dr-meta sans">
-        <strong id="drMetaLabel">官方预约与路线速览</strong>
-        <span id="drMetaText"></span>
-      </div>
-    </div>
-    <div class="sans" style="display:flex;flex-direction:column;gap:8px;">
-      <button class="dr-btn" id="drReturnBtn" type="button">返回云道继续登高</button>
-    </div>
-  </aside>
 
   <!-- 3D-PROJECTED FLOATING ARTWORK LABELS -->
   <div class="float-labels" id="floatLabels" aria-hidden="true"></div>
@@ -3085,6 +2879,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/v7-opening.js?v=40"></script>
+  <script type="module" src="/js/v7-opening.js?v=47"></script>
 </body>
 </html>

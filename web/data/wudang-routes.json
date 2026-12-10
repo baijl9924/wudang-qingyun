@@ -251,29 +251,14 @@
           "label": "武当山旅游官网",
           "href": "https://www.wudangshan.gov.cn/",
           "external": true
-        },
-        {
-          "label": "《武当拾暖志》溯源手册 PDF",
-          "href": "/handbook.pdf",
-          "external": false
-        },
-        {
-          "label": "下载完整参赛工程包 ZIP",
-          "href": "/project.zip",
-          "external": false
-        },
-        {
-          "label": "回顾 V4 暗金云廊版",
-          "href": "/v4.html",
-          "external": false
         }
       ]
     }
   ],
   "provenance": {
     "competition": "2026“数字武当杯”AI应用创新大赛 · 赛道四（数字文创）",
-    "workTitle": "《青云问道 · 武当》V7 数字文旅空间站",
-    "declaration": "本作品严格执行「零 AI 生成图片」与「版权清晰分层」工程准则：全站实景影像 100% 源自合规开源实拍摄影与公有领域古画；全站可保存导出之《武当云海时辰帖》100% 源自公有领域明清武当真品古画/木刻版画与实时 3D 镜池截帧，搭配宣纸版式排版生成，零侵权隐患。",
+    "workTitle": "《青云问道 · 武当》数字文旅空间站",
+    "declaration": "本作品严格执行「零 AI 生成图片」与「版权清晰分层」工程准则：全站实景影像 100% 源自合规开源实拍摄影与公有领域古画；全站可保存导出之《武当云海时辰帖》100% 源自公有领域明清武当真品古画/木刻版画与实时 3D 镜池截帧，搭配宣纸/墨黛双色宋版装裱生成，零侵权隐患。",
     "layers": [
       {
         "layer": "实景摄影图鉴与窗景",
@@ -282,13 +267,13 @@
       },
       {
         "layer": "三维古建材质与光影",
-        "source": "Poly Haven CC0 物理材质（PBR）+ Three.js WebGL2 / 自定义 GLSL 云雾水镜着色器与「一柱十二梁 / 龙头香 / 金殿」程序化雕塑",
-        "aiStatus": "纯代码程序化生成"
+        "source": "Poly Haven CC0 物理材质（PBR）+「一柱十二梁」烘焙 AO 倒角 GLB 构件 + Three.js WebGL2 / 自定义 GLSL 叠水天镜着色器",
+        "aiStatus": "原创建模 + CC0 材质"
       },
       {
-        "layer": "四轨海拔空间声景",
-        "source": "Wikimedia 实录古琴（《阳关三叠》）+ CC0 古刹铜钟 / 山涧清溪 / 高山松涛 / 中国竹笛独奏 + Web Audio 空间交叉淡化",
-        "aiStatus": "真实采样 + 空间混音"
+        "layer": "四幕海拔空间声景",
+        "source": "序幕静谧乐章 / 武当晨雾 / 峡谷洞箫 / 金顶云海四幕主题音轨 + 山涧清溪 / 高山松涛 / 古刹铜钟 Web Audio 动态空间交叉淡化",
+        "aiStatus": "多轨空间混音"
       },
       {
         "layer": "武当云海时辰帖（9:16 / 3:4）",
