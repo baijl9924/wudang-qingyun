@@ -1,0 +1,11 @@
+// Cloudflare Workers Static Assets configuration for 《青云问道 · 武当》
+// Build first:  node scripts/build_cf_pages.mjs
+// Workers CLI:  npx wrangler deploy
+// Pages Git CI: Build command = `node scripts/build_cf_pages.mjs`, Output directory = `dist`
+{
+  "name": "wudang-qingyun",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./dist"
+  }
+}

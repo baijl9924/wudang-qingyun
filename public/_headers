@@ -1,0 +1,49 @@
+# Cloudflare Pages / Workers Static Assets HTTP Headers
+# 《青云问道 · 武当》 (wudang-qingyun)
+
+/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/
+  Cache-Control: public, max-age=300, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=300, must-revalidate
+
+/v7-opening.html
+  Cache-Control: public, max-age=300, must-revalidate
+
+/css/*
+  Cache-Control: public, max-age=3600
+
+/js/*
+  Cache-Control: public, max-age=3600
+
+/data/*
+  Cache-Control: public, max-age=3600
+
+/twelve_beams_baked.glb
+  Cache-Control: public, max-age=86400
+
+/fonts/*
+  Cache-Control: public, max-age=604800
+
+/vendor/*
+  Cache-Control: public, max-age=604800
+
+/pbr/*
+  Cache-Control: public, max-age=604800
+
+/soundtrack/*
+  Cache-Control: public, max-age=604800
+
+/real_v7/*
+  Cache-Control: public, max-age=604800
+
+/real_v3/*
+  Cache-Control: public, max-age=604800
+
+/gallery_real/*
+  Cache-Control: public, max-age=604800
