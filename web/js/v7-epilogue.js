@@ -7,6 +7,7 @@
  *   -> { setSummitTriggerVisible(v), openShichenModal(opts), closeShichenModal(), scrollToEpilogue(), exportShichen(format), getState() }
  */
 
+import { wudangAudio } from './v7-audio-engine.js?v=1';
 import {
   CURATED_SEAL_CHARS,
   preloadShichenArtworks,
@@ -15,7 +16,7 @@ import {
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=10';
+} from './v7-shichen-card.js?v=11';
 
 // Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
@@ -298,69 +299,15 @@ export function initV7Epilogue({
   let frontMeta = null;
   let backMeta = null;
   let modalClockTimer = 0;
-  let foleyCtx = null;
-
-  function ensureFoleyAudio() {
-    if (!foleyCtx && typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) {
-      try { foleyCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
-    }
-    if (foleyCtx && foleyCtx.state === 'suspended') {
-      foleyCtx.resume().catch(() => {});
-    }
-    return foleyCtx;
-  }
 
   function playCardFlipFoley() {
-    const ctx = ensureFoleyAudio();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const len = Math.floor(ctx.sampleRate * 0.14);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI) * 0.16;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(950, now);
-      bp.frequency.exponentialRampToValueAtTime(2100, now + 0.12);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.18, now + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      src.connect(bp).connect(g).connect(ctx.destination);
-      src.start(now);
-    } catch (_) {}
+    // Routed through unified spatial Web Audio engine (respects global mute + courtyard IR!)
+    wudangAudio.playPaperFlip({ gain: 0.44, pan: isCardBack ? 0.14 : -0.14 });
   }
 
   function playSealStampFoley() {
-    const ctx = ensureFoleyAudio();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(140, now);
-      osc.frequency.exponentialRampToValueAtTime(48, now + 0.08);
-      g.gain.setValueAtTime(0.22, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
-      osc.connect(g).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.11);
-
-      const chime = ctx.createOscillator();
-      const cg = ctx.createGain();
-      chime.type = 'sine';
-      chime.frequency.setValueAtTime(528, now + 0.02);
-      cg.gain.setValueAtTime(0.001, now + 0.02);
-      cg.gain.linearRampToValueAtTime(0.045, now + 0.05);
-      cg.gain.exponentialRampToValueAtTime(0.0008, now + 0.85);
-      chime.connect(cg).connect(ctx.destination);
-      chime.start(now + 0.02);
-      chime.stop(now + 0.88);
-    } catch (_) {}
+    // Physically modeled Shoushan stone seal on Xuan paper (replaces raw 528Hz sine beep!)
+    wudangAudio.playSealStamp({ gain: 0.56, pan: 0 });
   }
 
   function buildResolvedConfig(opts = {}) {
@@ -441,6 +388,15 @@ export function initV7Epilogue({
     document.body.classList.add('shichen-open');
 
     redrawShichenPreview();
+    if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
+      Promise.allSettled([
+        document.fonts.load('400 32px "WudangSerif"'),
+        document.fonts.load('600 32px "WudangSerif"'),
+        document.fonts.load('400 32px "WudangKai"')
+      ]).then(() => {
+        if (modalOpen && activeConfig) redrawShichenPreview();
+      });
+    }
     if (modalClockTimer) clearInterval(modalClockTimer);
     modalClockTimer = setInterval(() => {
       if (!modalOpen || !activeConfig) return;

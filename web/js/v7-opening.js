@@ -5,11 +5,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=8';
-import { buildActs3And4 } from './v7-acts34.js?v=15';
-import { initV7Epilogue } from './v7-epilogue.js?v=9';
+import { createWudangInterlude } from './v7-interlude.js?v=12';
+import { buildActs3And4 } from './v7-acts34.js?v=18';
+import { initV7Epilogue } from './v7-epilogue.js?v=12';
+import { wudangAudio } from './v7-audio-engine.js?v=1';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -289,7 +292,7 @@ const CAMERA_ROUTE = [
 ];
 
 const STAGES = [
-  { maxP: 0.11,  idx: 0, place: '玄岳门 · 寅时',   kicker: '序 · 启门｜治世玄岳 · 180M',       title: '治世玄岳 · 数智启山', desc: '穿过山门外围明代「治世玄岳」石牌坊，步入数字武当叠水天镜，开启世界文化遗产五幕云游之旅。' },
+  { maxP: 0.085, idx: 0, place: '玄岳门 · 寅时',   kicker: '序 · 启门｜治世玄岳 · 180M',       title: '治世玄岳 · 数智启山', desc: '穿过山门外围明代「治世玄岳」石牌坊，步入数字武当叠水天镜，开启世界文化遗产五幕云游之旅。' },
   { maxP: 0.295, idx: 1, place: '太子坡 · 卯时',   kicker: '第一境 · 建筑智慧｜太子坡 · 600M',  title: '九曲朱墙 · 一重天镜', desc: '沿青石御道缓行，感悟五云楼「一柱十二梁」暗合太极力学的榫卯原理，点击画窗或 3D 示意模型即可拆解细赏。' },
   { maxP: 0.395, idx: 2, place: '太极云桥 · 登高', kicker: '太极和合云桥｜600M → 780M',        title: '太极和合 · 踏云登高', desc: '脚下浮石随太极动静韵律拾级而上，鎏金太极云纹在山岚间缓缓流转，衔通太子坡与紫霄福地。' },
   { maxP: 0.565, idx: 3, place: '紫霄宫 · 辰时',   kicker: '第二境 · 皇家道观｜紫霄崇台 · 780M', title: '紫霄崇台 · 二重镜池', desc: '登临皇家道观紫霄宫，远瞻重檐歇山木构大殿与孔雀蓝琉璃瓦共映一池，伴清雅意境配乐致敬武当山宫观道乐非遗。' },
@@ -306,16 +309,18 @@ const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-
 const stageEl = document.getElementById('gl-stage');
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: !isMobile,
+  antialias: true,
   powerPreference: 'high-performance'
 });
-const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.35 : 2);
+const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 let curDpr = maxDpr;
 renderer.setPixelRatio(curDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.94;
+renderer.toneMappingExposure = 0.96;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 stageEl.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -326,6 +331,32 @@ const FOG_MIST_GATE = new THREE.Color(0xe8d9c2); // 三天门暖金流云微曦
 const FOG_ACT4 = new THREE.Color(0xedd9bc);      // 金顶破晓晨霞
 scene.background = FOG_ACT1.clone();
 scene.fog = new THREE.FogExp2(FOG_ACT1.getHex(), 0.0046);
+
+// True Physically-Based IBL: Instant PMREM RoomEnvironment -> Dual Poly Haven 1K HDRI (Dawn Acts 1-3 & Sunrise Act 4)
+const pmremGen = new THREE.PMREMGenerator(renderer);
+pmremGen.compileEquirectangularShader();
+let envFallbackTex = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
+let envDawnTex = null;
+let envSunriseTex = null;
+let activeEnvKey = 'fallback';
+scene.environment = envFallbackTex;
+scene.environmentIntensity = 0.78;
+
+const hdrLoader = new HDRLoader();
+hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  envDawnTex = pmremGen.fromEquirectangular(hdr).texture;
+  hdr.dispose();
+  if (activeEnvKey === 'fallback') {
+    scene.environment = envDawnTex;
+    activeEnvKey = 'dawn';
+  }
+}, undefined, () => {});
+hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  envSunriseTex = pmremGen.fromEquirectangular(hdr).texture;
+  hdr.dispose();
+}, undefined, () => {});
 
 const camera = new THREE.PerspectiveCamera(44.5, window.innerWidth / window.innerHeight, 0.15, 420);
 camera.position.set(0, 1.42, 5.4);
@@ -388,6 +419,10 @@ function completeHeroPreloader() {
 
 function updatePreloader(dt) {
   if (heroReady) return;
+  if (preloadTimedOut) {
+    completeHeroPreloader();
+    return;
+  }
   const ist = interlude ? interlude.getState() : null;
   const headRatio = ist ? Math.min(1.0, (ist.loadedFrames || 0) / 48.0) : 0.0;
   const headDone = isInterludeHeadReady();
@@ -467,7 +502,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       color: { value: null },
       tDiffuse: { value: null },
       textureMatrix: { value: null },
-      uNormalMap: { value: waterNormalTex },
+      uNormalMap: { value: null },
       uTime: { value: 0 },
       uRipples: { value: ripples },
       uCursorWorld: { value: new THREE.Vector3(999, yPos, 999) },
@@ -587,20 +622,25 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
     multisample: isMobile ? 0 : 2,
     shader
   });
+  // Assign shared waterNormalTex AFTER UniformsUtils.clone inside Reflector (prevents cloning unloaded Texture!)
+  refl.material.uniforms.uNormalMap.value = waterNormalTex;
   refl.rotation.x = -Math.PI / 2;
   refl.position.set(xCenter, yPos, zCenter);
   scene.add(refl);
 
-  // Luminous cerulean-jade backup plane shown ONLY when this reflector is sleeping
+  // High-gloss HDRI-reflecting celadon water plane shown ONLY when far away from this terrace
   const dormantGeo = circleRadius > 0
     ? new THREE.CircleGeometry(circleRadius, 64)
     : new THREE.PlaneGeometry(width, length);
   const dormant = new THREE.Mesh(
     dormantGeo,
-    new THREE.MeshStandardMaterial({
-      color: 0x6b879a,
-      roughness: 0.16,
-      metalness: 0.25
+    new THREE.MeshPhysicalMaterial({
+      color: 0x3b586c,
+      roughness: 0.08,
+      metalness: 0.34,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.45
     })
   );
   dormant.rotation.x = -Math.PI / 2;
@@ -623,15 +663,24 @@ function getActiveTerraceIdx(z) {
 function getActiveMirrorByIdx(idx) {
   return mirrorTerraces[Math.max(0, Math.min(3, idx - 1))];
 }
-function setActiveTerrace(idx) {
+function setActiveTerrace(idx, camZ = null) {
+  // Visual-perfection handoff: keep BOTH adjacent Reflectors active simultaneously across every stair transition
+  // so no mirror pool ever snaps from dormant to mirror while visible in the frustum!
+  const onFlags = [false, false, false, false];
+  if (typeof camZ === 'number') {
+    onFlags[0] = camZ > -76.0;
+    onFlags[1] = camZ < -42.0 && camZ > -130.0;
+    onFlags[2] = camZ < -92.0 && camZ > -192.0;
+    onFlags[3] = camZ < -150.0;
+  } else {
+    onFlags[Math.max(0, Math.min(3, idx - 1))] = true;
+  }
   for (let i = 0; i < mirrorTerraces.length; i++) {
-    const on = (i === idx - 1);
-    mirrorTerraces[i].refl.visible = on;
-    mirrorTerraces[i].dormant.visible = !on;
+    mirrorTerraces[i].refl.visible = onFlags[i];
+    mirrorTerraces[i].dormant.visible = !onFlags[i];
   }
 }
-// Start with ONLY Terrace 1 Reflector active (strictly 1 active Reflector at any time!)
-setActiveTerrace(1);
+setActiveTerrace(1, 5.4);
 
 function triggerRipple(targetMirror, wx, wz, strength, nowSec) {
   const arr = targetMirror.refl.material.uniforms.uRipples.value;
@@ -660,12 +709,197 @@ plasterNor.wrapS = plasterNor.wrapT = THREE.RepeatWrapping;
 const plasterRough = loadTex('/pbr/painted_plaster_wall_rough.jpg', false, 1, 1);
 plasterRough.wrapS = plasterRough.wrapT = THREE.RepeatWrapping;
 
-const stoneDiff = loadTex('/pbr/coast_sand_rocks_02_diff.jpg', true, 1, 1);
-stoneDiff.wrapS = stoneDiff.wrapT = THREE.RepeatWrapping;
-const stoneNor = loadTex('/pbr/coast_sand_rocks_02_nor.jpg', false, 1, 1);
-stoneNor.wrapS = stoneNor.wrapT = THREE.RepeatWrapping;
-const stoneRough = loadTex('/pbr/coast_sand_rocks_02_rough.jpg', false, 1, 1);
-stoneRough.wrapS = stoneRough.wrapT = THREE.RepeatWrapping;
+// Procedural Authentic Ming Chiseled Wudang Bluestone Flagstone PBR Maps (replaces beach pebbles!)
+function makeBluestoneMaps() {
+  const S = 512;
+  const hBuf = new Float32Array(S * S);
+  const diffCv = document.createElement('canvas');
+  const norCv = document.createElement('canvas');
+  const rghCv = document.createElement('canvas');
+  diffCv.width = norCv.width = rghCv.width = S;
+  diffCv.height = norCv.height = rghCv.height = S;
+  const dCtx = diffCv.getContext('2d');
+  const nCtx = norCv.getContext('2d');
+  const rCtx = rghCv.getContext('2d');
+  const dImg = dCtx.createImageData(S, S);
+  const nImg = nCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  const hash2 = (x, y) => {
+    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  const vnoise = (x, y, p) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(((ix % p) + p) % p, ((iy % p) + p) % p);
+    const b = hash2((((ix + 1) % p) + p) % p, ((iy % p) + p) % p);
+    const c = hash2(((ix % p) + p) % p, (((iy + 1) % p) + p) % p);
+    const d = hash2((((ix + 1) % p) + p) % p, (((iy + 1) % p) + p) % p);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+  };
+
+  const rows = 4, cols = 2;
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    const rowIdx = Math.floor(v * rows);
+    const rowF = (v * rows) - rowIdx;
+    const stagger = (rowIdx % 2) * 0.5;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const uStag = (u * cols + stagger) % cols;
+      const colIdx = Math.floor(uStag);
+      const colF = uStag - colIdx;
+
+      const blockSeed = hash2(colIdx + rowIdx * 7.3, rowIdx * 13.7);
+      const jv = Math.min(rowF, 1 - rowF) * rows;
+      const jh = Math.min(colF, 1 - colF) * cols;
+      const joint = Math.min(1, Math.min(jv, jh) / 0.042);
+      const bevel = joint * joint * (3 - 2 * joint);
+
+      // Authentic Ming hand-dressed parallel stone chisel tooling + mineral micro-grain
+      const macro = vnoise(u * 8, v * 8, 8) * 0.55 + vnoise(u * 20, v * 20, 20) * 0.30 + vnoise(u * 48, v * 48, 48) * 0.15;
+      const chisel = Math.sin((u * 96 + v * 28 + blockSeed * 9.0) * Math.PI * 2) * 0.5 + 0.5;
+      const vein = Math.pow(Math.max(0, 1 - Math.abs(vnoise(u * 10 + 3, v * 10 + 1, 10) - 0.5) * 9.0), 2.0);
+
+      const h = bevel * (0.64 + 0.22 * macro + 0.08 * chisel + 0.06 * blockSeed) + (1 - bevel) * 0.08;
+      hBuf[y * S + x] = h;
+
+      const idx = (y * S + x) * 4;
+      const baseTone = 0.72 + (blockSeed - 0.5) * 0.14 + (macro - 0.5) * 0.18 + (chisel - 0.5) * 0.04;
+      const jointDark = 0.42 + 0.58 * bevel;
+      const r = Math.min(255, Math.max(0, Math.round((134 * baseTone + vein * 34) * jointDark)));
+      const g = Math.min(255, Math.max(0, Math.round((146 * baseTone + vein * 36) * jointDark)));
+      const b = Math.min(255, Math.max(0, Math.round((158 * baseTone + vein * 32) * jointDark)));
+      dImg.data[idx] = r; dImg.data[idx + 1] = g; dImg.data[idx + 2] = b; dImg.data[idx + 3] = 255;
+
+      const roughVal = Math.min(255, Math.max(80, Math.round((0.88 - bevel * 0.30 + (0.5 - macro) * 0.18) * 255)));
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = roughVal; rImg.data[idx + 3] = 255;
+    }
+  }
+  const strength = 4.2;
+  for (let y = 0; y < S; y++) {
+    const ym = (y - 1 + S) % S, yp = (y + 1) % S;
+    for (let x = 0; x < S; x++) {
+      const xm = (x - 1 + S) % S, xp = (x + 1) % S;
+      const dx = (hBuf[y * S + xp] - hBuf[y * S + xm]) * strength;
+      const dy = (hBuf[yp * S + x] - hBuf[ym * S + x]) * strength;
+      const inv = 1 / Math.hypot(-dx, -dy, 1.0);
+      const idx = (y * S + x) * 4;
+      nImg.data[idx]     = Math.round(((-dx * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round(((-dy * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round(((1.0 * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+    }
+  }
+  dCtx.putImageData(dImg, 0, 0);
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const mk = (cv, srgb) => {
+    const t = new THREE.CanvasTexture(cv);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = maxAniso;
+    return t;
+  };
+  return { diff: mk(diffCv, true), nor: mk(norCv, false), rough: mk(rghCv, false) };
+}
+
+// Procedural Authentic Ming Peacock-Blue Glazed Cylindrical Barrel Tile PBR Maps (孔雀蓝筒瓦/板瓦瓦垄!)
+function makeGlazedTileMaps() {
+  const S = 512;
+  const hBuf = new Float32Array(S * S);
+  const diffCv = document.createElement('canvas');
+  const norCv = document.createElement('canvas');
+  const rghCv = document.createElement('canvas');
+  diffCv.width = norCv.width = rghCv.width = S;
+  diffCv.height = norCv.height = rghCv.height = S;
+  const dCtx = diffCv.getContext('2d');
+  const nCtx = norCv.getContext('2d');
+  const rCtx = rghCv.getContext('2d');
+  const dImg = dCtx.createImageData(S, S);
+  const nImg = nCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  const flutes = 10;  // 10 semicircular barrel-tile flutes across UV.x
+  const courses = 6;  // 6 stepped tile overlap joints along UV.y
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    const cIdx = Math.floor(v * courses);
+    const cF = (v * courses) - cIdx;
+    // Overlapping tile step lip
+    const stepLip = Math.min(1, cF / 0.14);
+    const lapHeight = (0.18 * (1 - cF)) * stepLip;
+    const lapAO = 0.62 + 0.38 * Math.min(1, cF / 0.22);
+
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const fIdx = Math.floor(u * flutes);
+      const fF = (u * flutes) - fIdx; // 0..1 within one barrel-tile + pan-tile cycle
+      // Semicircular barrel ridge centered at fF = 0.5, concave pan valley near 0 & 1
+      const distRidge = Math.abs(fF - 0.5) * 2.0; // 0 at crown, 1 at trough
+      let barrelH;
+      if (distRidge < 0.52) {
+        const t = distRidge / 0.52;
+        barrelH = 0.32 + 0.68 * Math.sqrt(Math.max(0, 1 - t * t));
+      } else {
+        const t = (distRidge - 0.52) / 0.48;
+        barrelH = 0.12 + 0.20 * (1 - Math.sin(t * Math.PI));
+      }
+      const kilnVar = Math.sin(fIdx * 4.7 + cIdx * 7.3) * 0.5 + 0.5;
+      const glazeMicro = Math.sin((u * 42 + v * 36) * Math.PI * 2) * 0.015;
+      const h = barrelH * 0.82 + lapHeight + glazeMicro;
+      hBuf[y * S + x] = h;
+
+      // Authentic kiln-fired Ming Wudang peacock-blue glaze (deep jewel jade-indigo valleys -> luminous turquoise crowns)
+      const crownGlow = Math.pow(Math.max(0, barrelH), 1.35);
+      const idx = (y * S + x) * 4;
+      const r = Math.min(255, Math.max(0, Math.round((8 + crownGlow * 18 + kilnVar * 7) * lapAO)));
+      const g = Math.min(255, Math.max(0, Math.round((44 + crownGlow * 54 + kilnVar * 14) * lapAO)));
+      const b = Math.min(255, Math.max(0, Math.round((58 + crownGlow * 66 + kilnVar * 12) * lapAO)));
+      dImg.data[idx] = r; dImg.data[idx + 1] = g; dImg.data[idx + 2] = b; dImg.data[idx + 3] = 255;
+
+      // Vitrified ceramic glaze on convex crowns (roughness ~0.16), rain-patinated troughs (~0.44)
+      const rgh = Math.min(255, Math.max(34, Math.round((0.46 - crownGlow * 0.28 + (1 - lapAO) * 0.16) * 255)));
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rgh; rImg.data[idx + 3] = 255;
+    }
+  }
+  const strength = 5.5;
+  for (let y = 0; y < S; y++) {
+    const ym = (y - 1 + S) % S, yp = (y + 1) % S;
+    for (let x = 0; x < S; x++) {
+      const xm = (x - 1 + S) % S, xp = (x + 1) % S;
+      const dx = (hBuf[y * S + xp] - hBuf[y * S + xm]) * strength;
+      const dy = (hBuf[yp * S + x] - hBuf[ym * S + x]) * strength;
+      const inv = 1 / Math.hypot(-dx, -dy, 1.0);
+      const idx = (y * S + x) * 4;
+      nImg.data[idx]     = Math.round(((-dx * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round(((-dy * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round(((1.0 * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+    }
+  }
+  dCtx.putImageData(dImg, 0, 0);
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const mk = (cv, srgb) => {
+    const t = new THREE.CanvasTexture(cv);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = maxAniso;
+    return t;
+  };
+  return { diff: mk(diffCv, true), nor: mk(norCv, false), rough: mk(rghCv, false) };
+}
+
+const bluestoneMaps = makeBluestoneMaps();
+const stoneDiff = bluestoneMaps.diff;
+const stoneNor = bluestoneMaps.nor;
+const stoneRough = bluestoneMaps.rough;
+const tileMaps = makeGlazedTileMaps();
 
 const woodDiff = loadTex('/pbr/wood_table_worn_diff.jpg', true, 1, 1);
 woodDiff.wrapS = woodDiff.wrapT = THREE.RepeatWrapping;
@@ -674,10 +908,11 @@ woodNor.wrapS = woodNor.wrapT = THREE.RepeatWrapping;
 const woodRough = loadTex('/pbr/wood_table_worn_rough.jpg', false, 1, 1);
 woodRough.wrapS = woodRough.wrapT = THREE.RepeatWrapping;
 
-// Pack all 13 real palace windows (padded to 14) for analytical daylight gallery wash + 2D Box SDF contact shadows!
+// Pack all 13 real palace windows (padded to 14) for analytical daylight gallery wash + rotated 2D Box SDF contact shadows!
 const MAX_SPOTS = 14;
 const spotPosArr = [];
 const spotSizeArr = [];
+const spotLiftArr = new Float32Array(MAX_SPOTS);
 for (let i = 0; i < MAX_SPOTS; i++) {
   const w = WINDOWS[i];
   if (w) {
@@ -688,6 +923,9 @@ for (let i = 0; i < MAX_SPOTS; i++) {
     spotSizeArr.push(new THREE.Vector4(0, 0, 0, 0));
   }
 }
+
+const curSunDir = new THREE.Vector3(-0.56, 0.58, 0.34).normalize();
+const curSunColor = new THREE.Color(1.06, 0.94, 0.78);
 
 function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale = 0.24, bumpGain = 0.42, isWall = 1.0, spotGain = 1.0 }) {
   return new THREE.ShaderMaterial({
@@ -702,6 +940,9 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       uSpotGain: { value: spotGain },
       uSpotPos: { value: spotPosArr },
       uSpotSize: { value: spotSizeArr },
+      uSpotLift: { value: spotLiftArr },
+      uSunDir: { value: curSunDir.clone() },
+      uSunColor: { value: curSunColor.clone() },
       uFogColor: { value: FOG_ACT1.clone() },
       uFogDensity: { value: 0.0108 },
       uMorningMix: { value: 0.0 },
@@ -711,9 +952,13 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       varying vec3 vW;
       varying vec3 vN;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        mat4 wm = modelMatrix;
+        #ifdef USE_INSTANCING
+          wm = modelMatrix * instanceMatrix;
+        #endif
+        vec4 wp = wm * vec4(position, 1.0);
         vW = wp.xyz;
-        vN = normalize(mat3(modelMatrix) * normal);
+        vN = normalize(transpose(inverse(mat3(wm))) * normal);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -728,6 +973,9 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       uniform float uSpotGain;
       uniform vec4 uSpotPos[14];
       uniform vec4 uSpotSize[14];
+      uniform float uSpotLift[14];
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       uniform float uMorningMix;
@@ -738,101 +986,141 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       void main() {
         vec3 N0 = normalize(vN);
         vec3 an = abs(N0);
-        vec2 triUv = an.y > 0.5 ? vW.xz : (an.x > 0.5 ? vW.zy : vW.xy);
-        vec2 uvT = triUv * uUvScale;
 
-        // Genuine Poly Haven PBR diffuse, normal-relief & roughness sampling (100% eliminates plastic clay look!)
-        vec3 tx = texture2D(uMap, uvT).rgb;
-        vec3 txFar = texture2D(uMap, uvT * 0.27 + vec2(0.31, 0.17)).rgb;
-        vec3 nSamp = texture2D(uNorMap, uvT).rgb * 2.0 - 1.0;
-        float rough = clamp(texture2D(uRoughMap, uvT).r, 0.25, 0.96);
+        // Smooth triplanar blending weights (eliminates UV tearing & seam pops on curved/angled walls!)
+        vec3 tw = pow(an, vec3(5.0));
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
-        // Perturb world normal with tangent-aligned triplanar bump relief!
-        vec3 T = an.y > 0.5 ? vec3(1.0, 0.0, 0.0) : (an.x > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
-        vec3 B = normalize(cross(N0, T));
-        vec3 N = normalize(N0 + (T * nSamp.x + B * nSamp.y) * uBumpGain);
+        vec2 uvX = vW.zy * uUvScale;
+        vec2 uvY = vW.xz * uUvScale;
+        vec2 uvZ = vW.xy * uUvScale;
 
-        // Rich multi-scale weathered mineral / lime-plaster color variation
-        float lumaFine = dot(tx, vec3(0.333));
-        float lumaMacro = dot(txFar, vec3(0.333));
-        float texMod = (0.64 + 0.58 * lumaFine) * (0.86 + 0.28 * lumaMacro);
+        vec3 tx = texture2D(uMap, uvX).rgb * tw.x
+                + texture2D(uMap, uvY).rgb * tw.y
+                + texture2D(uMap, uvZ).rgb * tw.z;
+        vec3 txFar = texture2D(uMap, uvX * 0.27 + vec2(0.31, 0.17)).rgb * tw.x
+                   + texture2D(uMap, uvY * 0.27 + vec2(0.31, 0.17)).rgb * tw.y
+                   + texture2D(uMap, uvZ * 0.27 + vec2(0.31, 0.17)).rgb * tw.z;
+        vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
+        vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
+        vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
+        float rough = clamp(
+          texture2D(uRoughMap, uvX).r * tw.x +
+          texture2D(uRoughMap, uvY).r * tw.y +
+          texture2D(uRoughMap, uvZ).r * tw.z,
+          0.22, 0.96
+        );
 
-        // Chiselled stone slab joints & Ming imperial bay seams with real bevel shadow!
+        // Smooth triplanar world-space normal perturbation
+        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
+                          + vec3(nY.x, 0.0, nY.y) * tw.y
+                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec3 N = normalize(N0 + worldPerturb * uBumpGain);
+
+        // Color-preserving mineral & lime-plaster patina modulation (NO grayscale crush!)
+        float lumaFine = dot(tx, vec3(0.299, 0.587, 0.114));
+        float lumaMacro = dot(txFar, vec3(0.299, 0.587, 0.114));
+        vec3 txChroma = clamp(tx / max(lumaFine, 0.14), vec3(0.78), vec3(1.24));
+        vec3 texTint = mix(vec3(1.0), txChroma, 0.55) * (0.68 + 0.52 * lumaFine) * (0.88 + 0.24 * lumaMacro);
+
+        // Chiseled stone slab joints & Ming imperial plaster course lines
         float joint = 1.0;
-        if (an.y > 0.7) {
-          float jz = smoothstep(0.010, 0.038, abs(fract(vW.z * 0.55) - 0.5));
-          float jx = smoothstep(0.010, 0.038, abs(fract(vW.x * 0.55) - 0.5));
-          joint = mix(0.68, 1.0, jz * jx);
+        if (an.y > 0.72) {
+          float jz = smoothstep(0.010, 0.036, abs(fract(vW.z * 0.55) - 0.5));
+          float jx = smoothstep(0.010, 0.036, abs(fract(vW.x * 0.55) - 0.5));
+          joint = mix(0.74, 1.0, jz * jx);
         } else if (uIsWall > 0.5) {
-          float along = an.x > 0.5 ? vW.z : vW.x;
+          float along = an.x > an.z ? vW.z : vW.x;
           float seamV = smoothstep(0.007, 0.022, abs(fract(along / 3.25) - 0.5));
           float courseH = smoothstep(0.006, 0.024, abs(fract(vW.y * 0.78) - 0.5));
-          joint = mix(0.80, 1.0, seamV) * mix(0.90, 1.0, courseH);
+          joint = mix(0.84, 1.0, seamV) * mix(0.92, 1.0, courseH);
         }
 
-        // Authentic architectural patina: damp dark waterline + crisp under-eave occlusion shadow across Terraces 1..4!
-        float floorY = vW.z < -173.0 ? 16.0 : (vW.z < -112.0 ? 9.2 : (vW.z < -58.0 ? 3.6 : 0.0));
+        // Continuous slope-interpolated floorY across ALL 3 stairways (eliminates floating mid-stair dark waterline!)
+        float nz = -vW.z;
+        float floorY = 0.0;
+        floorY = mix(floorY, 3.6,  clamp((nz - 50.2) / 16.0, 0.0, 1.0));
+        floorY = mix(floorY, 9.2,  clamp((nz - 101.2) / 20.0, 0.0, 1.0));
+        floorY = mix(floorY, 16.0, clamp((nz - 162.0) / 22.0, 0.0, 1.0));
+        float onStair = clamp(
+          step(50.0, nz) * step(nz, 66.5) +
+          step(101.0, nz) * step(nz, 121.5) +
+          step(161.8, nz) * step(nz, 184.5),
+          0.0, 1.0
+        );
         float relY = max(vW.y - floorY, 0.0);
-        float aoBase = mix(0.56, 1.0, smoothstep(0.0, 0.85, relY));
-        float wetBand = 1.0 - smoothstep(0.0, 0.55, relY);
-        float eaveH = vW.z < -173.0 ? 6.20 : (vW.z < -112.0 ? 5.60 : (vW.z < -62.0 ? 5.35 : 4.55));
-        float aoTop = uIsWall > 0.5 ? mix(0.58, 1.0, smoothstep(0.0, 0.72, max(eaveH - relY, 0.0))) : 1.0;
+        float poolWetMask = 1.0 - onStair * 0.85;
+        float aoBase = mix(mix(0.62, 0.86, onStair), 1.0, smoothstep(0.0, 0.82, relY));
+        float wetBand = (1.0 - smoothstep(0.0, 0.52, relY)) * poolWetMask;
+        float eaveH = nz > 173.0 ? 6.20 : (nz > 112.0 ? 5.60 : (nz > 62.0 ? 5.45 : 4.65));
+        float aoTop = uIsWall > 0.5 ? mix(0.56, 1.0, smoothstep(0.0, 0.78, max(eaveH - relY, 0.0))) : 1.0;
 
-        // Crisp sculptural chiaroscuro: warm sunlit faces vs cool Song-cerulean shaded faces!
-        vec3 sunDir = normalize(vec3(-0.56, 0.64, 0.34));
+        // Energy-conserving GGX PBR specular + dynamic 5-act sun direction synced with dirLight!
+        vec3 L = normalize(uSunDir);
         vec3 V = normalize(cameraPosition - vW);
-        float ndl = max(dot(N, sunDir), 0.0);
-        float skyWash = mix(0.46, 0.58, uMorningMix) * (0.52 + 0.48 * max(N.y, 0.0));
-        float sunDiff = ndl * mix(0.76, 0.92, uMorningMix);
-        // Water-mirror up-bounce fill + subtle Blinn-Phong sunlit mineral specular!
-        float bounceFill = (1.0 - smoothstep(0.0, 2.8, relY)) * (1.0 - an.y) * 0.24;
-        vec3 H = normalize(sunDir + V);
-        float specPow = mix(42.0, 10.0, rough * (1.0 - wetBand * 0.45));
-        float specAmt = pow(max(dot(N, H), 0.0), specPow) * (1.0 - rough * 0.72) * (0.28 + wetBand * 0.35);
+        vec3 H = normalize(L + V);
+        float ndl = max(dot(N, L), 0.0);
+        float ndv = max(dot(N, V), 0.001);
+        float ndh = max(dot(N, H), 0.0);
+        float vdh = max(dot(V, H), 0.0);
 
-        vec3 albedo = uBaseColor * texMod * joint * aoBase * aoTop;
-        // Subtle mossy-slate dampness right near waterline
-        albedo = mix(albedo, albedo * vec3(0.76, 0.82, 0.84), wetBand * 0.55);
+        float effRough = clamp(rough * (1.0 - wetBand * 0.42), 0.14, 0.96);
+        float a2 = effRough * effRough * effRough * effRough;
+        float denom = (ndh * ndh) * (a2 - 1.0) + 1.0;
+        float D = a2 / max(3.14159265 * denom * denom, 0.0005);
+        float k = ((effRough + 1.0) * (effRough + 1.0)) * 0.125;
+        float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
+        float F0 = mix(0.04, 0.08, wetBand);
+        float F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+        vec3 specBRDF = uSunColor * ((D * G * F) / max(4.0 * ndv * ndl + 0.001, 0.001)) * ndl * 0.85;
 
-        vec3 skyCol = mix(vec3(0.74, 0.84, 0.94), vec3(0.94, 0.86, 0.74), uDawnMix * 0.65);
-        vec3 sunCol = mix(vec3(1.04, 0.94, 0.78), vec3(1.22, 0.96, 0.68), uDawnMix);
+        float skyWash = mix(0.46, 0.58, uMorningMix) * (0.48 + 0.52 * max(N.y, 0.0));
+        float sunDiff = ndl * mix(0.76, 0.94, max(uMorningMix, uDawnMix));
+        float bounceFill = (1.0 - smoothstep(0.0, 2.8, relY)) * (1.0 - an.y) * 0.24 * poolWetMask;
+
+        vec3 albedo = uBaseColor * texTint * joint * aoBase * aoTop;
+        albedo = mix(albedo, albedo * vec3(0.78, 0.84, 0.86), wetBand * 0.48);
+
+        vec3 skyCol = mix(vec3(0.74, 0.84, 0.94), vec3(0.95, 0.86, 0.72), uDawnMix * 0.68);
         vec3 lightAcc = skyCol * skyWash
-                      + sunCol * sunDiff
-                      + vec3(0.72, 0.84, 0.94) * bounceFill;
+                      + uSunColor * sunDiff
+                      + vec3(0.74, 0.86, 0.95) * bounceFill;
 
-        // Warm museum picture-lamp highlight + crisp 2D Box SDF contact shadow behind frames!
+        // Warm museum picture-lamp highlight + rotY-aligned & lift-softened 2D Box SDF contact shadows!
         float fShadow = 1.0;
         for (int i = 0; i < 14; i++) {
           vec3 sp = uSpotPos[i].xyz;
+          float rotY = uSpotPos[i].w;
           vec2 hs = uSpotSize[i].xy;
-          float d3 = length(vW - sp);
-          if (d3 > 11.5) continue;
+          vec3 dv = vW - sp;
+          if (dot(dv, dv) > 132.0) continue;
 
-          float dx = abs(vW.x - sp.x);
-          float dz = abs(vW.z - sp.z);
-          float dy = vW.y - sp.y;
-          float cone = exp(-((dx * dx) * 0.16 + (dz * dz) * 0.18 + ((dy - 0.32) * (dy - 0.32)) * 0.22));
-          lightAcc += vec3(1.0, 0.88, 0.66) * cone * 0.48 * uSpotGain;
+          float cR = cos(rotY);
+          float sR = sin(rotY);
+          // Transform world delta into painting's exact local frame (localX along width, localZ along normal)
+          float lx = dv.x * cR - dv.z * sR;
+          float lz = dv.x * sR + dv.z * cR;
+          float ly = dv.y;
 
-          if (uIsWall > 0.5 && an.x > 0.5 && abs(vW.x - sp.x) < 0.55) {
-            vec2 q = abs(vec2(vW.z - sp.z, vW.y - sp.y + 0.08)) - (hs - vec2(0.04, 0.03));
+          float cone = exp(-((lx * lx) * 0.16 + (lz * lz) * 0.22 + ((ly - 0.34) * (ly - 0.34)) * 0.22));
+          lightAcc += vec3(1.0, 0.88, 0.66) * cone * 0.46 * uSpotGain;
+
+          if (uIsWall > 0.5 && abs(lz) < 0.48) {
+            float lift = uSpotLift[i];
+            vec2 q = abs(vec2(lx, ly + 0.06 + lift * 0.05)) - (hs - vec2(0.04, 0.03));
             float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-            fShadow *= mix(0.52, 1.0, smoothstep(-0.08, 0.18, sdf));
-          } else if (uIsWall > 0.5 && an.z > 0.5 && abs(vW.z - sp.z) < 1.6) {
-            vec2 q = abs(vec2(vW.x - sp.x, vW.y - sp.y + 0.08)) - (hs - vec2(0.04, 0.03));
-            float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-            fShadow *= mix(0.50, 1.0, smoothstep(-0.08, 0.22, sdf));
+            float blur = 0.16 + lift * 0.32;
+            float dark = mix(0.48, 0.82, lift);
+            fShadow *= mix(dark, 1.0, smoothstep(-0.08, blur, sdf));
           }
         }
 
-        vec3 col = albedo * lightAcc * fShadow + vec3(1.0, 0.94, 0.84) * specAmt;
-        // Damp morning granite grazing sheen
+        vec3 col = albedo * lightAcc * fShadow + specBRDF;
         if (an.y > 0.65) {
           float rf = max(1.0 - clamp(V.y, 0.0, 1.0), 0.0001);
-          col += vec3(0.76, 0.86, 0.94) * (rf * rf * rf) * (0.28 + wetBand * 0.20);
+          col += mix(vec3(0.76, 0.86, 0.94), vec3(0.98, 0.86, 0.68), uDawnMix * 0.6) * (rf * rf * rf) * (0.24 + wetBand * 0.24);
         }
 
-        // Airy height-weighted mountain mist (keeps near architecture crisp, soft valley mist low near waterline!)
         float dist = length(cameraPosition - vW);
         float heightMist = mix(0.42, 1.0, exp(-max(relY - 0.5, 0.0) * 0.24));
         float fd = uFogDensity * dist * heightMist;
@@ -846,26 +1134,89 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
   });
 }
 
-const redWallMat = makeArchitecturalMat({ baseColorHex: 0x923326, texMap: plasterDiff, norMap: plasterNor, roughMap: plasterRough, uvScale: 0.28, bumpGain: 0.45, isWall: 1.0, spotGain: 1.0 });
-const slateWallMat = makeArchitecturalMat({ baseColorHex: 0x8e98a3, texMap: plasterDiff, norMap: plasterNor, roughMap: plasterRough, uvScale: 0.25, bumpGain: 0.42, isWall: 1.0, spotGain: 0.95 });
-const stoneMat = makeArchitecturalMat({ baseColorHex: 0x677480, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.38, bumpGain: 0.58, isWall: 0.0, spotGain: 0.85 });
-const archMats = [redWallMat, slateWallMat, stoneMat];
+const redWallMat = makeArchitecturalMat({ baseColorHex: 0x943225, texMap: plasterDiff, norMap: plasterNor, roughMap: plasterRough, uvScale: 0.28, bumpGain: 0.44, isWall: 1.0, spotGain: 1.0 });
+const slateWallMat = makeArchitecturalMat({ baseColorHex: 0x7b8894, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.32, bumpGain: 0.48, isWall: 1.0, spotGain: 0.95 });
+const basaltWallMat = makeArchitecturalMat({ baseColorHex: 0x45525f, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.34, bumpGain: 0.54, isWall: 1.0, spotGain: 0.35 });
+const stoneMat = makeArchitecturalMat({ baseColorHex: 0x6b7884, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.42, bumpGain: 0.55, isWall: 0.0, spotGain: 0.85 });
+const archMats = [redWallMat, slateWallMat, basaltWallMat, stoneMat];
 
-const copingMat = new THREE.MeshStandardMaterial({ map: stoneDiff, normalMap: stoneNor, roughnessMap: stoneRough, color: 0x5c6a76, roughness: 0.72, metalness: 0.08 });
-const glazedTileMat = new THREE.MeshStandardMaterial({ normalMap: plasterNor, color: 0x1e6b7c, roughness: 0.24, metalness: 0.22, emissive: 0x0a2931, emissiveIntensity: 0.20 });
-const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xc5a05c, roughness: 0.30, metalness: 0.78, emissive: 0x22190c, emissiveIntensity: 0.16 });
-const timberMat = new THREE.MeshStandardMaterial({ map: woodDiff, normalMap: woodNor, roughnessMap: woodRough, color: 0x9b6b42, roughness: 0.58, metalness: 0.05 });
-const redPillarMat = new THREE.MeshStandardMaterial({ map: plasterDiff, normalMap: plasterNor, roughnessMap: plasterRough, color: 0x913225, roughness: 0.46, metalness: 0.06 });
+const copingMat = new THREE.MeshStandardMaterial({ map: stoneDiff, normalMap: stoneNor, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: stoneRough, color: 0x677582, roughness: 0.66, metalness: 0.06, envMapIntensity: 0.9 });
+const glazedTileMat = new THREE.MeshPhysicalMaterial({
+  map: tileMaps.diff,
+  normalMap: tileMaps.nor,
+  normalScale: new THREE.Vector2(1.45, 1.45),
+  roughnessMap: tileMaps.rough,
+  color: 0xffffff,
+  roughness: 0.28,
+  metalness: 0.06,
+  clearcoat: 0.78,
+  clearcoatRoughness: 0.16,
+  envMapIntensity: 1.05
+});
+// Authentic dark cedar-lacquer Ming eaves soffit & rafter board (望板椽木 — matte warm wood underside!)
+const eaveSoffitMat = new THREE.MeshStandardMaterial({
+  map: woodDiff,
+  normalMap: woodNor,
+  normalScale: new THREE.Vector2(0.75, 0.75),
+  roughnessMap: woodRough,
+  color: 0x4b2f1f,
+  roughness: 0.74,
+  metalness: 0.02,
+  envMapIntensity: 0.45
+});
+const glazedEaveMats = [glazedTileMat, eaveSoffitMat];
+const bronzeMat = new THREE.MeshStandardMaterial({
+  color: 0xd4ae62,
+  roughness: 0.27,
+  metalness: 0.88,
+  envMapIntensity: 1.42
+});
+const timberMat = new THREE.MeshStandardMaterial({
+  map: woodDiff,
+  normalMap: woodNor,
+  normalScale: new THREE.Vector2(0.8, 0.8),
+  roughnessMap: woodRough,
+  color: 0x9b683e,
+  roughness: 0.56,
+  metalness: 0.04,
+  envMapIntensity: 0.85
+});
+const redPillarMat = new THREE.MeshPhysicalMaterial({
+  map: woodDiff,
+  normalMap: woodNor,
+  normalScale: new THREE.Vector2(0.45, 0.45),
+  roughnessMap: woodRough,
+  color: 0x8e271c,
+  roughness: 0.34,
+  metalness: 0.04,
+  clearcoat: 0.68,
+  clearcoatRoughness: 0.20,
+  envMapIntensity: 1.05
+});
 const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3d8 });
 
-// Fresh Song-painting morning hemisphere & sunlit directional lights (zero gloomy dark-crypt look!)
-const hemiLight = new THREE.HemisphereLight(0xedf5fc, 0x8a98a6, 1.85);
+// Fresh Song-painting morning hemisphere + dynamic soft-shadow directional sunlight!
+const hemiLight = new THREE.HemisphereLight(0xedf5fc, 0x8a98a6, 1.25);
 scene.add(hemiLight);
-const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.75);
-dirLight.position.set(-14, 22, 10);
+const dirLight = new THREE.DirectionalLight(0xfff1d6, 2.05);
+dirLight.position.set(-18, 24, 10);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+dirLight.shadow.camera.near = 2;
+dirLight.shadow.camera.far = 96;
+dirLight.shadow.camera.left = -26;
+dirLight.shadow.camera.right = 26;
+dirLight.shadow.camera.top = 26;
+dirLight.shadow.camera.bottom = -26;
+dirLight.shadow.bias = -0.0005;
+dirLight.shadow.normalBias = 0.032;
 scene.add(dirLight);
-const artifactSpot = new THREE.PointLight(0xffe9c2, 14, 16, 1.4);
-artifactSpot.position.set(-1.7, 3.4, -42.5);
+scene.add(dirLight.target);
+const artifactSpot = new THREE.PointLight(0xffe9c2, 16, 16, 1.4);
+artifactSpot.position.set(-1.5, 3.6, -42.2);
+artifactSpot.castShadow = true;
+artifactSpot.shadow.mapSize.set(512, 512);
+artifactSpot.shadow.bias = -0.0012;
 scene.add(artifactSpot);
 
 // Real CC0 Poly Haven Pure Skies 360° Photographic Cloud Domes (Morning Cerulean Clouds <-> Golden Summit Dawn Clouds!)
@@ -919,6 +1270,11 @@ const skyDomeMat = new THREE.ShaderMaterial({
       cDawn = pow(max(cDawn, vec3(0.0001)), vec3(0.96, 1.00, 1.04)) * vec3(1.06, 1.00, 0.93);
       vec3 col = mix(cMorn, cDawn, uDawnMix);
 
+      // Eliminate equirectangular zenith-pole pinch & dark concentric bullseye ring in mirror-water reflections!
+      float poleFade = smoothstep(0.76, 0.97, abs(vDir.y));
+      vec3 zenithCol = mix(vec3(0.28, 0.44, 0.62), vec3(0.56, 0.52, 0.56), uDawnMix);
+      col = mix(col, zenithCol, poleFade);
+
       // Tight low horizon haze (only y < 0.08, linear-calibrated so mid-sky clouds stay crystal clear!)
       float horBand = exp(-pow(vDir.y / 0.078, 2.0));
       vec3 horMist = mix(vec3(0.46, 0.58, 0.69), vec3(0.76, 0.56, 0.36), uDawnMix);
@@ -939,153 +1295,489 @@ const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 20), skyDomeMat
 skyDome.position.set(0, 6, -45);
 scene.add(skyDome);
 
-// --- A. TERRACE 1: TAIZIPO NINE-BEND RED WALL (Right) & WET BLUESTONE WALKWAY (Left) ---
-// Sculpted gentle S-curving Nine-Bend Cinnabar Wall (#8C2D23) with dark-slate coping ridge
-const wallSegs = 28;
-const rwPts = [];
-for (let i = 0; i <= wallSegs; i++) {
-  const t = i / wallSegs;
-  const z = 4.0 - t * 55.0; // z = +4 .. -51
-  const x = redWallCenterX(z);
-  rwPts.push([x, z]);
+/* ============================================================================
+   5A. CURVED MING GLAZED EAVE & SEAMLESS ARCHITECTURAL GEOMETRY BUILDERS
+       Authentic concave Ming roof sweep (反宇举折) + upturned flying-eave lip
+       + UV-aligned cylindrical barrel-tile flutes running perpendicular to ridge!
+   ============================================================================ */
+// Builds a single-slope concave curved Ming glazed eave oriented along Z (length = lenZ)
+// Slopes downward from x = 0 (ridge, y = rise) to x = dirX * span (eave tip, y = upkick)
+function makeMingCurvedEaveGeo(lenZ, span, rise = 0.52, upkick = 0.055, thick = 0.09, dirX = 1) {
+  const segS = 8;
+  const halfL = lenZ * 0.5;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  const evalProfile = (s) => {
+    // Concave Ming catenary-like sweep + delicate upward flying-eave lip kick at outer 25%
+    const x = dirX * s * span;
+    const baseCurve = Math.pow(1.0 - s, 1.85) * rise;
+    const lipT = Math.max(0, (s - 0.72) / 0.28);
+    const y = baseCurve + lipT * lipT * upkick;
+    return [x, y];
+  };
+
+  // Top glazed-tile surface (UV.x = along Z for barrel-tile flutes; UV.y = along slope for drip courses)
+  const addQuad = (p0, p1, p2, p3, u0, v0, u1, v1, flip = false) => {
+    const base = positions.length / 3;
+    positions.push(...p0, ...p1, ...p2, ...p3);
+    uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    if (!flip) indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    else indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  };
+
+  const uRep = lenZ * 0.72;
+  const vRep = Math.max(0.45, span * 0.52);
+
+  // Material group 0: Top Peacock-Blue Glazed Barrel Tiles + Outer Drip-Tile Lip (瓦当滴水)
+  const tileStartIdx = indices.length;
+  for (let i = 0; i < segS; i++) {
+    const s0 = i / segS, s1 = (i + 1) / segS;
+    const [x0, y0] = evalProfile(s0);
+    const [x1, y1] = evalProfile(s1);
+    const flipTop = dirX < 0;
+    addQuad(
+      [x0, y0, -halfL], [x0, y0, halfL], [x1, y1, halfL], [x1, y1, -halfL],
+      0, s0 * vRep, uRep, s1 * vRep, flipTop
+    );
+  }
+  const [xe, ye] = evalProfile(1.0);
+  addQuad(
+    [xe, ye, -halfL], [xe, ye, halfL], [xe, ye - thick, halfL], [xe, ye - thick, -halfL],
+    0, 0, uRep, 0.16, dirX < 0
+  );
+  const tileCount = indices.length - tileStartIdx;
+
+  // Material group 1: Warm Dark Ming Cedar Timber Underside Soffit & Gable Ends (望板檐底木!)
+  const soffitStartIdx = indices.length;
+  for (let i = 0; i < segS; i++) {
+    const s0 = i / segS, s1 = (i + 1) / segS;
+    const [x0, y0] = evalProfile(s0);
+    const [x1, y1] = evalProfile(s1);
+    const flipTop = dirX < 0;
+    addQuad(
+      [x0, y0 - thick, -halfL], [x0, y0 - thick, halfL], [x1, y1 - thick, halfL], [x1, y1 - thick, -halfL],
+      0, s0 * 1.4, lenZ * 0.45, s1 * 1.4, !flipTop
+    );
+    addQuad([x0, y0, halfL], [x0, y0 - thick, halfL], [x1, y1 - thick, halfL], [x1, y1, halfL], s0, 1, s1, 0, dirX < 0);
+    addQuad([x0, y0, -halfL], [x0, y0 - thick, -halfL], [x1, y1 - thick, -halfL], [x1, y1, -halfL], s0, 1, s1, 0, dirX > 0);
+  }
+  const soffitCount = indices.length - soffitStartIdx;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.addGroup(tileStartIdx, tileCount, 0);
+  geo.addGroup(soffitStartIdx, soffitCount, 1);
+  geo.computeVertexNormals();
+  return geo;
 }
-for (let i = 0; i < wallSegs; i++) {
-  const [x0, z0] = rwPts[i];
-  const [x1, z1] = rwPts[i + 1];
-  const segLen = Math.hypot(x1 - x0, z1 - z0) + 0.08;
-  const ang = Math.atan2(x1 - x0, z0 - z1);
-  const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
-  const wallH = 4.65;
-  const seg = new THREE.Mesh(new THREE.BoxGeometry(0.62, wallH, segLen), redWallMat);
-  seg.position.set(mx, wallH * 0.5 - 0.1, mz);
-  seg.rotation.y = ang;
-  scene.add(seg);
 
-  // Sculpted 2-tier Ming Peacock-Blue Glazed Tile Eave (青琉璃瓦坡檐 + 檐下木梁 + 鎏金脊线!)
-  const eaveTimber = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, segLen + 0.02), timberMat);
-  eaveTimber.position.set(mx - 0.04, wallH - 0.10, mz);
-  eaveTimber.rotation.y = ang;
-  scene.add(eaveTimber);
+// Builds a grand symmetrical double-slope curved Ming gateway / palace roof (spanning along X, slopes ±Z)
+function addCurvedArchRoof(parent, {
+  width = 14.0,
+  halfSpanZ = 1.05,
+  rise = 0.72,
+  yBase = 6.2,
+  zCenter = 0.0,
+  castShadow = true
+} = {}) {
+  const grp = new THREE.Group();
+  grp.position.set(0, yBase, zCenter);
 
-  const glazedLower = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, segLen + 0.05), glazedTileMat);
-  glazedLower.position.set(mx - 0.06, wallH + 0.04, mz);
-  glazedLower.rotation.y = ang;
-  scene.add(glazedLower);
+  // Carved timber bracket eave cornice beam + rhythmic exposed rafter tails (斗拱托木与椽头)
+  const timberBeam = new THREE.Mesh(new THREE.BoxGeometry(width - 0.55, 0.20, halfSpanZ * 1.15), timberMat);
+  timberBeam.position.y = -0.06;
+  timberBeam.castShadow = castShadow;
+  timberBeam.receiveShadow = true;
+  grp.add(timberBeam);
 
-  const glazedUpper = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.20, segLen + 0.05), glazedTileMat);
-  glazedUpper.position.set(mx, wallH + 0.20, mz);
-  glazedUpper.rotation.y = ang;
-  scene.add(glazedUpper);
+  const rafterCount = Math.max(8, Math.floor(width * 1.6));
+  const rGeo = new THREE.BoxGeometry(0.065, 0.065, halfSpanZ * 1.88);
+  for (let i = 0; i <= rafterCount; i++) {
+    const rx = -width * 0.46 + (i / rafterCount) * (width * 0.92);
+    const raf = new THREE.Mesh(rGeo, timberMat);
+    raf.position.set(rx, 0.01, 0);
+    grp.add(raf);
+  }
 
-  const ridgeGold = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, segLen + 0.05), bronzeMat);
-  ridgeGold.position.set(mx, wallH + 0.33, mz);
-  ridgeGold.rotation.y = ang;
-  scene.add(ridgeGold);
+  // Front (+Z) & Back (-Z) sweeping concave peacock-blue glazed tile slopes (warm dark cedar soffit underneath!)
+  const slopeFGeo = makeMingCurvedEaveGeo(width, halfSpanZ, rise, 0.085, 0.095, 1);
+  const slopeF = new THREE.Mesh(slopeFGeo, glazedEaveMats);
+  slopeF.rotation.y = -Math.PI / 2; // local +X -> world +Z, local Z -> world X
+  slopeF.castShadow = castShadow;
+  slopeF.receiveShadow = true;
+  grp.add(slopeF);
+
+  const slopeBGeo = makeMingCurvedEaveGeo(width, halfSpanZ, rise, 0.085, 0.095, -1);
+  const slopeB = new THREE.Mesh(slopeBGeo, glazedEaveMats);
+  slopeB.rotation.y = -Math.PI / 2; // local -X -> world -Z
+  slopeB.castShadow = castShadow;
+  slopeB.receiveShadow = true;
+  grp.add(slopeB);
+
+  // Upturned gilded bronze main ridge (正脊) + twin sculpted Chiwen ridge finials (鸱吻翘尾)!
+  const ridgeMain = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.15, 0.18), glazedTileMat);
+  ridgeMain.position.y = rise + 0.05;
+  const ridgeGold = new THREE.Mesh(new THREE.BoxGeometry(width + 0.24, 0.07, 0.12), bronzeMat);
+  ridgeGold.position.y = rise + 0.15;
+  grp.add(ridgeMain, ridgeGold);
+
+  for (const sd of [-1, 1]) {
+    const chiwen = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.16), bronzeMat);
+    chiwen.position.set(sd * (width * 0.5 + 0.02), rise + 0.24, 0);
+    chiwen.rotation.z = sd * -0.26;
+    grp.add(chiwen);
+  }
+
+  parent.add(grp);
+  return grp;
 }
 
-// Recessed Ming bronze-framed circular moon-lattice windows (红墙漏窗) glowing with airy sunlit Xuan-paper morning mist!
-const alcoveGlowMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uFogColor: { value: FOG_ACT1.clone() }, uFogDensity: { value: 0.0108 } },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv; varying vec3 vW;
-    void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform float uTime; uniform vec3 uFogColor; uniform float uFogDensity;
-    varying vec2 vUv; varying vec3 vW;
-    void main() {
-      vec2 c = (vUv - 0.5) * 2.0;
-      float r = length(c);
-      float sky = smoothstep(-0.7, 0.85, c.y);
-      vec3 col = mix(vec3(0.68, 0.76, 0.82), vec3(0.95, 0.93, 0.88), sky * 0.85 + 0.15 * exp(-r * r));
-      float dist = length(cameraPosition - vW);
-      float fd = uFogDensity * dist;
-      col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.80));
-      gl_FragColor = vec4(col, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+// --- A. TERRACE 1: SEAMLESS MITERED NINE-BEND RED WALL + 3 REAL PUNCHED MOON WINDOWS + CURVED GLAZED EAVE! ---
+const WALL_H = 4.65;
+const WALL_HALF_T = 0.31;
+const MOON_WIN_ZS = [-10.2, -23.5, -35.0];
+const MOON_HALF_W = 1.05;
+const MOON_RADIUS = 0.68;
+const MOON_CENTER_Y = 2.38;
+
+function redWallMiterNormal(z) {
+  const dx = redWallCenterX(z - 0.08) - redWallCenterX(z + 0.08);
+  const dz = -0.16;
+  const inv = 1.0 / Math.hypot(dx, dz);
+  // Outward (+X) normal perpendicular to tangent (dx, dz)
+  return [-dz * inv, dx * inv];
+}
+
+// Builds a watertight, vertex-shared curved wall ribbon between zStart (> zEnd) and zEnd with ZERO Z-fighting!
+function buildMiteredRedWallRibbon(zStart, zEnd, steps = 10) {
+  const yBot = -0.12, yTop = WALL_H - 0.10;
+  const inPts = [], outPts = [];
+  for (let i = 0; i <= steps; i++) {
+    const z = zStart + (zEnd - zStart) * (i / steps);
+    const cx = redWallCenterX(z);
+    const [nx, nz] = redWallMiterNormal(z);
+    inPts.push([cx - nx * WALL_HALF_T, z - nz * WALL_HALF_T]);
+    outPts.push([cx + nx * WALL_HALF_T, z + nz * WALL_HALF_T]);
+  }
+  const pos = [];
+  const idx = [];
+  const pushQuad = (a, b, c, d) => {
+    const base = pos.length / 3;
+    pos.push(...a, ...b, ...c, ...d);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  for (let i = 0; i < steps; i++) {
+    const [ix0, iz0] = inPts[i], [ix1, iz1] = inPts[i + 1];
+    const [ox0, oz0] = outPts[i], [ox1, oz1] = outPts[i + 1];
+    // Inner face (-X toward courtyard)
+    pushQuad([ix0, yBot, iz0], [ix0, yTop, iz0], [ix1, yTop, iz1], [ix1, yBot, iz1]);
+    // Outer face (+X toward hillside)
+    pushQuad([ox0, yBot, oz0], [ox1, yBot, oz1], [ox1, yTop, oz1], [ox0, yTop, oz0]);
+    // Top wall crown (+Y)
+    pushQuad([ix0, yTop, iz0], [ox0, yTop, oz0], [ox1, yTop, oz1], [ix1, yTop, iz1]);
+  }
+  // End caps at zStart (+Z) & zEnd (-Z)
+  pushQuad([inPts[0][0], yBot, inPts[0][1]], [outPts[0][0], yBot, outPts[0][1]], [outPts[0][0], yTop, outPts[0][1]], [inPts[0][0], yTop, inPts[0][1]]);
+  const last = steps;
+  pushQuad([inPts[last][0], yBot, inPts[last][1]], [inPts[last][0], yTop, inPts[last][1]], [outPts[last][0], yTop, outPts[last][1]], [outPts[last][0], yBot, outPts[last][1]]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, redWallMat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+// Partition Nine-Bend Red Wall (+4.0 .. -51.0) into seamless non-overlapping curved spans + 3 real punched moon-window bays!
+const solidWallSpans = [
+  [4.0, MOON_WIN_ZS[0] + MOON_HALF_W, 10],
+  [MOON_WIN_ZS[0] - MOON_HALF_W, MOON_WIN_ZS[1] + MOON_HALF_W, 10],
+  [MOON_WIN_ZS[1] - MOON_HALF_W, MOON_WIN_ZS[2] + MOON_HALF_W, 10],
+  [MOON_WIN_ZS[2] - MOON_HALF_W, -51.0, 12]
+];
+for (const [zs, ze, st] of solidWallSpans) {
+  buildMiteredRedWallRibbon(zs, ze, st);
+}
+
+// 3 REAL Punched-Through Circular Ming Moon-Lattice Windows (红墙真穿洞月洞漏窗 — real sky & 72 peaks visible through hole!)
+for (const az of MOON_WIN_ZS) {
+  const zA = az + MOON_HALF_W;
+  const zB = az - MOON_HALF_W;
+  const xA = redWallCenterX(zA);
+  const xB = redWallCenterX(zB);
+  const vx = xA - xB;
+  const vz = zA - zB;
+  const panelW = Math.hypot(vx, vz) + 0.02;
+  const rotY = Math.atan2(-vz, vx); // local +X along chord B->A, local +Z straight into courtyard (-X)!
+
+  const winGrp = new THREE.Group();
+  winGrp.position.set((xA + xB) * 0.5, 0, (zA + zB) * 0.5);
+  winGrp.rotation.y = rotY;
+
+  const panelShape = new THREE.Shape();
+  panelShape.moveTo(-panelW * 0.5, -0.12);
+  panelShape.lineTo(panelW * 0.5, -0.12);
+  panelShape.lineTo(panelW * 0.5, WALL_H - 0.10);
+  panelShape.lineTo(-panelW * 0.5, WALL_H - 0.10);
+  panelShape.closePath();
+
+  const hole = new THREE.Path();
+  hole.absarc(0, MOON_CENTER_Y, MOON_RADIUS, 0, Math.PI * 2, true);
+  panelShape.holes.push(hole);
+
+  const panelGeo = new THREE.ExtrudeGeometry(panelShape, {
+    depth: WALL_HALF_T * 2,
+    bevelEnabled: false,
+    curveSegments: 32
+  });
+  panelGeo.translate(0, 0, -WALL_HALF_T);
+  const panelMesh = new THREE.Mesh(panelGeo, redWallMat);
+  panelMesh.castShadow = true;
+  panelMesh.receiveShadow = true;
+  winGrp.add(panelMesh);
+
+  // Carved bronze circular reveal liner + twin molding rings + delicate Ming moon-window lattice (ZERO blue-sky sticker!)
+  const revealLiner = new THREE.Mesh(
+    new THREE.CylinderGeometry(MOON_RADIUS - 0.008, MOON_RADIUS - 0.008, WALL_HALF_T * 2 + 0.012, 32, 1, true),
+    bronzeMat
+  );
+  revealLiner.rotation.x = Math.PI / 2;
+  revealLiner.position.set(0, MOON_CENTER_Y, 0);
+  revealLiner.material = bronzeMat.clone();
+  revealLiner.material.side = THREE.BackSide;
+
+  const ringFront = new THREE.Mesh(new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.048, 10, 32), bronzeMat);
+  ringFront.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.01);
+  const ringBack = new THREE.Mesh(new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.042, 10, 32), bronzeMat);
+  ringBack.position.set(0, MOON_CENTER_Y, -WALL_HALF_T - 0.01);
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.024, 8, 24), bronzeMat);
+  innerRing.position.set(0, MOON_CENTER_Y, 0.0);
+  const barH = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.96, 0.028, 0.036), bronzeMat);
+  barH.position.set(0, MOON_CENTER_Y, 0.0);
+  const barV = new THREE.Mesh(new THREE.BoxGeometry(0.028, MOON_RADIUS * 1.96, 0.036), bronzeMat);
+  barV.position.set(0, MOON_CENTER_Y, 0.0);
+  const diag1 = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026), bronzeMat);
+  diag1.position.set(0, MOON_CENTER_Y, 0.0);
+  diag1.rotation.z = Math.PI / 4;
+  const diag2 = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026), bronzeMat);
+  diag2.position.set(0, MOON_CENTER_Y, 0.0);
+  diag2.rotation.z = -Math.PI / 4;
+
+  winGrp.add(revealLiner, ringFront, ringBack, innerRing, barH, barV, diag1, diag2);
+  scene.add(winGrp);
+}
+
+// Single Continuous Seamless Curved Peacock-Blue Glazed Tile Roof Ribbon capping the entire 55m Nine-Bend Red Wall!
+(function buildCurvedNineBendRoof() {
+  const segsZ = 48;
+  const profPts = [
+    // [crossOffset (negative = courtyard -X overhang, positive = hillside +X), yOffset above WALL_H - 0.10, vFrac]
+    [-0.68, 0.055, 1.00],
+    [-0.50, 0.065, 0.74],
+    [-0.32, 0.165, 0.48],
+    [-0.14, 0.325, 0.22],
+    [ 0.00, 0.455, 0.00],
+    [ 0.14, 0.325, 0.22],
+    [ 0.32, 0.165, 0.48],
+    [ 0.50, 0.065, 0.74],
+    [ 0.68, 0.055, 1.00]
+  ];
+  const P = profPts.length;
+  const pos = [], uvs = [], idx = [];
+  const ridgePos = [], ridgeIdx = [];
+  const timberPos = [], timberIdx = [];
+  let accArc = 0, prevX = redWallCenterX(4.2), prevZ = 4.2;
+
+  for (let i = 0; i <= segsZ; i++) {
+    const t = i / segsZ;
+    const z = 4.2 - t * 55.4;
+    const cx = redWallCenterX(z);
+    if (i > 0) accArc += Math.hypot(cx - prevX, z - prevZ);
+    prevX = cx; prevZ = z;
+    const [nx, nz] = redWallMiterNormal(z);
+    const uCoord = accArc * 0.72;
+
+    for (let j = 0; j < P; j++) {
+      const [off, dy, vf] = profPts[j];
+      pos.push(cx + nx * off, (WALL_H - 0.10) + dy, z + nz * off);
+      uvs.push(uCoord, vf * 0.58);
     }
-  `
-});
-for (const az of [-10.2, -23.5, -35.0]) {
-  const alc = new THREE.Group();
-  alc.position.set(redWallInnerX(az) - 0.10, 2.38, az);
-  alc.rotation.y = redWallRotY(az);
-  const backRing = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.08, 28), bronzeMat);
-  backRing.rotation.x = Math.PI / 2;
-  backRing.position.z = -0.02;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 8, 28), bronzeMat);
-  ring.position.z = 0.04;
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.028, 6, 20), bronzeMat);
-  innerRing.position.z = 0.045;
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.66, 28), alcoveGlowMat);
-  disc.position.z = 0.025;
-  const barH = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.032, 0.035), bronzeMat);
-  barH.position.z = 0.042;
-  const barV = new THREE.Mesh(new THREE.BoxGeometry(0.032, 1.32, 0.035), bronzeMat);
-  barV.position.z = 0.042;
-  alc.add(backRing, disc, ring, innerRing, barH, barV);
-  scene.add(alc);
-}
+    // Continuous bronze main ridge crown & timber fascia beam points
+    const ry = WALL_H + 0.385;
+    ridgePos.push(
+      cx - nx * 0.065, ry, z - nz * 0.065,
+      cx + nx * 0.065, ry, z + nz * 0.065,
+      cx + nx * 0.055, ry + 0.085, z + nz * 0.055,
+      cx - nx * 0.055, ry + 0.085, z - nz * 0.055
+    );
+    const ty = WALL_H - 0.12;
+    timberPos.push(
+      cx - nx * 0.44, ty - 0.12, z - nz * 0.44,
+      cx + nx * 0.44, ty - 0.12, z + nz * 0.44,
+      cx + nx * 0.48, ty + 0.06, z + nz * 0.48,
+      cx - nx * 0.48, ty + 0.06, z - nz * 0.48
+    );
+  }
+  for (let i = 0; i < segsZ; i++) {
+    for (let j = 0; j < P - 1; j++) {
+      const a = i * P + j;
+      const b = (i + 1) * P + j;
+      const c = (i + 1) * P + (j + 1);
+      const d = i * P + (j + 1);
+      // Winding verified for +Y outward normal on both slopes
+      idx.push(a, d, c, a, c, b);
+    }
+    const r0 = i * 4, r1 = (i + 1) * 4;
+    // Left, top, right faces of continuous bronze ridge & timber beam
+    ridgeIdx.push(
+      r0 + 0, r0 + 3, r1 + 3, r0 + 0, r1 + 3, r1 + 0,
+      r0 + 3, r0 + 2, r1 + 2, r0 + 3, r1 + 2, r1 + 3,
+      r0 + 2, r0 + 1, r1 + 1, r0 + 2, r1 + 1, r1 + 2
+    );
+    timberIdx.push(
+      r0 + 0, r0 + 3, r1 + 3, r0 + 0, r1 + 3, r1 + 0,
+      r0 + 0, r1 + 0, r1 + 1, r0 + 0, r1 + 1, r0 + 1,
+      r0 + 2, r0 + 1, r1 + 1, r0 + 2, r1 + 1, r1 + 2
+    );
+  }
 
-// Left wet granite walkway + OPEN-AIR MING IMPERIAL COLONNADE (明代通透朱红游廊 + 青瓦单坡廊檐 + 雕石望柱!)
-// Pure sculptural Eastern architecture framing the Song-painting blue-green mountains — ZERO fake 3D sticker trees!
+  const roofGeo = new THREE.BufferGeometry();
+  roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  roofGeo.setIndex(idx);
+  roofGeo.computeVertexNormals();
+  // Top glazed barrel-tile surface (FrontSide +Y normal)
+  const roofMesh = new THREE.Mesh(roofGeo, glazedTileMat);
+  roofMesh.castShadow = true;
+  roofMesh.receiveShadow = true;
+  scene.add(roofMesh);
+
+  // Matching dark cedar timber eaves soffit underside (offset -0.075m, reversed winding for -Y normal!)
+  const sofPos = new Float32Array(pos.length);
+  for (let k = 0; k < pos.length; k += 3) {
+    sofPos[k] = pos[k];
+    sofPos[k + 1] = pos[k + 1] - 0.075;
+    sofPos[k + 2] = pos[k + 2];
+  }
+  const sofIdx = [];
+  for (let k = 0; k < idx.length; k += 3) {
+    sofIdx.push(idx[k], idx[k + 2], idx[k + 1]);
+  }
+  const sofGeo = new THREE.BufferGeometry();
+  sofGeo.setAttribute('position', new THREE.Float32BufferAttribute(sofPos, 3));
+  sofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  sofGeo.setIndex(sofIdx);
+  sofGeo.computeVertexNormals();
+  const sofMesh = new THREE.Mesh(sofGeo, eaveSoffitMat);
+  sofMesh.receiveShadow = true;
+  scene.add(sofMesh);
+
+  const ridgeGeo = new THREE.BufferGeometry();
+  ridgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(ridgePos, 3));
+  ridgeGeo.setIndex(ridgeIdx);
+  ridgeGeo.computeVertexNormals();
+  const ridgeMesh = new THREE.Mesh(ridgeGeo, bronzeMat);
+  ridgeMesh.castShadow = true;
+  scene.add(ridgeMesh);
+
+  const tGeo = new THREE.BufferGeometry();
+  tGeo.setAttribute('position', new THREE.Float32BufferAttribute(timberPos, 3));
+  tGeo.setIndex(timberIdx);
+  tGeo.computeVertexNormals();
+  const tMesh = new THREE.Mesh(tGeo, timberMat);
+  tMesh.castShadow = true;
+  tMesh.receiveShadow = true;
+  scene.add(tMesh);
+})();
+
+// Left wet granite walkway + OPEN-AIR MING IMPERIAL COLONNADE (明代通透朱红游廊 + 曲面孔雀蓝琉璃挑檐 + 雕石望柱!)
 const walkL1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.32, 57.0), stoneMat);
 walkL1.position.set(-5.15, -0.02, -21.8);
+walkL1.receiveShadow = true;
 scene.add(walkL1);
 const curbL1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 57.0), stoneMat);
 curbL1.position.set(-4.12, 0.09, -21.8);
+curbL1.receiveShadow = true;
 scene.add(curbL1);
-// Low carved pale-granite cliffside balustrade & railing (美人靠矮栏) overlooking the misty blue-green gorge!
 const parapetL1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.62, 55.0), stoneMat);
 parapetL1.position.set(-6.05, 0.45, -21.8);
+parapetL1.castShadow = true;
+parapetL1.receiveShadow = true;
 scene.add(parapetL1);
 const railCapL1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 55.0), copingMat);
 railCapL1.position.set(-6.05, 0.78, -21.8);
+railCapL1.castShadow = true;
+railCapL1.receiveShadow = true;
 scene.add(railCapL1);
 
-// Slender Ming Cinnabar Colonnade Columns spaced every 6.8m -> wide open scenic mountain bays (框景借山)!
+// Slender Ming Cinnabar Lacquer Colonnade Columns + Carved Timber Queti Brackets every 6.8m -> InstancedMesh batched (46 draw calls -> 6!)
+const colZList = [];
+const midPostZList = [];
 for (let z = 1.0; z >= -47.0; z -= 6.8) {
-  // Carved stone drum plinth (柱础)
-  const plinthBase = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 0.28, 12), stoneMat);
-  plinthBase.position.set(-6.02, 0.92, z);
-  scene.add(plinthBase);
-  // Slender octagonal cinnabar lacquer pillar
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.138, 3.35, 12), redPillarMat);
-  pillar.position.set(-6.02, 2.72, z);
-  scene.add(pillar);
-  // Subtle bronze collar ring at pillar top
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.09, 12), bronzeMat);
-  collar.position.set(-6.02, 4.22, z);
-  scene.add(collar);
-  // Minimalist carved granite lotus-bud balustrade post between columns (mid-bay)
-  if (z - 3.4 >= -48.0) {
-    const midPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.94, 0.26), stoneMat);
-    midPost.position.set(-6.05, 0.60, z - 3.4);
-    scene.add(midPost);
-    const lotusBud = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bronzeMat);
-    lotusBud.scale.set(1, 1.35, 1);
-    lotusBud.position.set(-6.05, 1.15, z - 3.4);
-    scene.add(lotusBud);
-  }
+  colZList.push(z);
+  if (z - 3.4 >= -48.0) midPostZList.push(z - 3.4);
 }
-// Continuous Ming colonnade tie-beam (额枋), delicate bronze lattice frieze (挂落), & cantilevered peacock-blue tile eave!
+const instPlinth = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.20, 0.24, 0.28, 14), copingMat, colZList.length);
+const instPillar = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.125, 0.138, 3.35, 16), redPillarMat, colZList.length);
+const instCollar = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.155, 0.155, 0.09, 14), bronzeMat, colZList.length);
+const instBracketCap = new THREE.InstancedMesh(new THREE.BoxGeometry(0.76, 0.15, 0.28), timberMat, colZList.length);
+instPlinth.castShadow = true; instPlinth.receiveShadow = true;
+instPillar.castShadow = true; instPillar.receiveShadow = true;
+instBracketCap.castShadow = true;
+const _colDummy = new THREE.Object3D();
+colZList.forEach((z, idx) => {
+  _colDummy.rotation.set(0, 0, 0);
+  _colDummy.scale.set(1, 1, 1);
+  _colDummy.position.set(-6.02, 0.92, z); _colDummy.updateMatrix(); instPlinth.setMatrixAt(idx, _colDummy.matrix);
+  _colDummy.position.set(-6.02, 2.72, z); _colDummy.updateMatrix(); instPillar.setMatrixAt(idx, _colDummy.matrix);
+  _colDummy.position.set(-6.02, 4.22, z); _colDummy.updateMatrix(); instCollar.setMatrixAt(idx, _colDummy.matrix);
+  _colDummy.position.set(-5.86, 4.34, z); _colDummy.updateMatrix(); instBracketCap.setMatrixAt(idx, _colDummy.matrix);
+});
+instPlinth.instanceMatrix.needsUpdate = true;
+instPillar.instanceMatrix.needsUpdate = true;
+instCollar.instanceMatrix.needsUpdate = true;
+instBracketCap.instanceMatrix.needsUpdate = true;
+scene.add(instPlinth, instPillar, instCollar, instBracketCap);
+
+const instMidPost = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.94, 0.26), stoneMat, midPostZList.length);
+const instLotusBud = new THREE.InstancedMesh(new THREE.SphereGeometry(0.085, 12, 10), bronzeMat, midPostZList.length);
+instMidPost.castShadow = true;
+midPostZList.forEach((mz, idx) => {
+  _colDummy.rotation.set(0, 0, 0);
+  _colDummy.scale.set(1, 1, 1);
+  _colDummy.position.set(-6.05, 0.60, mz); _colDummy.updateMatrix(); instMidPost.setMatrixAt(idx, _colDummy.matrix);
+  _colDummy.scale.set(1, 1.35, 1);
+  _colDummy.position.set(-6.05, 1.15, mz); _colDummy.updateMatrix(); instLotusBud.setMatrixAt(idx, _colDummy.matrix);
+});
+instMidPost.instanceMatrix.needsUpdate = true;
+instLotusBud.instanceMatrix.needsUpdate = true;
+scene.add(instMidPost, instLotusBud);
 const colBeam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 51.0), timberMat);
 colBeam.position.set(-6.02, 4.38, -23.0);
+colBeam.castShadow = true;
 scene.add(colBeam);
 const colGoldRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 51.0), bronzeMat);
-colGoldRail.position.set(-5.90, 4.02, -23.0);
+colGoldRail.position.set(-5.88, 4.02, -23.0);
 scene.add(colGoldRail);
-const colEaveLower = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.15, 51.6), glazedTileMat);
-colEaveLower.position.set(-5.65, 4.56, -23.0);
-colEaveLower.rotation.z = -0.14;
-scene.add(colEaveLower);
-const colEaveUpper = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.18, 51.6), glazedTileMat);
-colEaveUpper.position.set(-6.05, 4.74, -23.0);
-colEaveUpper.rotation.z = -0.10;
-scene.add(colEaveUpper);
-const colRidgeGold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 51.6), bronzeMat);
-colRidgeGold.position.set(-6.45, 4.86, -23.0);
+// True Concave Curved Peacock-Blue Ming Glazed Colonnade Eaves (glazed tiles on top, warm cedar soffit underneath!)
+const colEaveIn = new THREE.Mesh(makeMingCurvedEaveGeo(51.8, 1.55, 0.58, 0.065, 0.085, 1), glazedEaveMats);
+colEaveIn.position.set(-6.22, 4.44, -23.0);
+colEaveIn.castShadow = true;
+colEaveIn.receiveShadow = true;
+scene.add(colEaveIn);
+const colEaveOut = new THREE.Mesh(makeMingCurvedEaveGeo(51.8, 0.92, 0.58, 0.055, 0.085, -1), glazedEaveMats);
+colEaveOut.position.set(-6.22, 4.44, -23.0);
+colEaveOut.castShadow = true;
+scene.add(colEaveOut);
+const colRidgeGold = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 51.9), bronzeMat);
+colRidgeGold.position.set(-6.22, 5.06, -23.0);
 scene.add(colRidgeGold);
 
 // --- B. ETHEREAL WUDANG ASCENSION: 「太极浮石云桥 · 凌波登仙桥」 (z = -50.2 -> -66.2, y = 0 -> +3.6m!) ---
@@ -1290,20 +1982,28 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
     uniforms: {
       uTaiji: { value: taijiArrayTex },
       uAge: { value: 9.0 },
-      uTime: { value: 0.0 }
+      uTime: { value: 0.0 },
+      uPoolBounds: { value: new THREE.Vector4(-4.1, 5.3, -50.0, 5.4) },
+      uPoolCircle: { value: new THREE.Vector3(0.0, -206.0, 0.0) }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
+      varying vec3 vW;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: /* glsl */ `
       uniform sampler2D uTaiji;
       uniform float uAge;
       uniform float uTime;
+      uniform vec4 uPoolBounds;
+      uniform vec3 uPoolCircle;
       varying vec2 vUv;
+      varying vec3 vW;
 
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p) {
@@ -1315,6 +2015,19 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
 
       void main() {
         if (uAge >= 1.0 || uAge < 0.0) discard;
+        // Strictly clip water-click ripple inside active terrace mirror pool (NEVER slices into walls/steps/plinths!)
+        float poolMask = 1.0;
+        if (uPoolCircle.z > 0.5) {
+          float drC = length(vW.xz - uPoolCircle.xy);
+          poolMask = 1.0 - smoothstep(uPoolCircle.z - 0.55, uPoolCircle.z - 0.05, drC);
+        } else {
+          float mx0 = smoothstep(uPoolBounds.x, uPoolBounds.x + 0.35, vW.x);
+          float mx1 = 1.0 - smoothstep(uPoolBounds.y - 0.35, uPoolBounds.y, vW.x);
+          float mz0 = smoothstep(uPoolBounds.z, uPoolBounds.z + 0.35, vW.z);
+          float mz1 = 1.0 - smoothstep(uPoolBounds.w - 0.35, uPoolBounds.w, vW.z);
+          poolMask = mx0 * mx1 * mz0 * mz1;
+        }
+        if (poolMask < 0.01) discard;
         vec2 c = vUv - 0.5;
         float r = length(c) * 2.0;
         if (r > 1.0) discard;
@@ -1348,7 +2061,7 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
         float hiAmt  = (ring1Hi + ring2Hi + ring3Hi) * nBreak * lifeFade + sealA * 0.42 + coreDrop;
         float inkAmt = (ring1Ink + ring2Ink) * nBreak * lifeFade + sealA * 0.26;
         float edgeGuard = 1.0 - smoothstep(0.84, 1.0, r);
-        float totalA = clamp((hiAmt + inkAmt) * edgeGuard * 0.64, 0.0, 0.48);
+        float totalA = clamp((hiAmt + inkAmt) * edgeGuard * poolMask * 0.64, 0.0, 0.48);
         if (totalA < 0.004) discard;
 
         // Restrained Song-painting palette: pale champagne-ivory water glint + muted celadon-ink trough
@@ -1508,12 +2221,24 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
     if (!glPaused) triggerRipple(targetMirror, wx, wz, 0.75, simTime);
   }, 210);
 
-  // 2. Restrained 4.6m Ink-Ivory Concentric Ripple & Tiny Spring-Mist Crown
+  // 2. Restrained 4.6m Ink-Ivory Concentric Ripple (clipped cleanly to active terrace mirror pool!)
   const ring = waterClickRings[waterRingCursor];
   waterRingCursor = (waterRingCursor + 1) % WATER_RING_POOL;
   ring.mesh.position.set(wx, wy + 0.024, wz);
   ring.spire.position.set(wx, wy + 0.36, wz);
   ring.startTime = nowSec;
+  if (wy < 1.5) {
+    ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
+    ring.mat.uniforms.uPoolBounds.value.set(-4.05, 5.25, -49.8, 5.4);
+  } else if (wy < 6.0) {
+    ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
+    ring.mat.uniforms.uPoolBounds.value.set(-4.20, 4.20, -100.6, -66.6);
+  } else if (wy < 12.0) {
+    ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
+    ring.mat.uniforms.uPoolBounds.value.set(-4.12, 4.28, -161.5, -121.6);
+  } else {
+    ring.mat.uniforms.uPoolCircle.value.set(0.0, -206.0, 24.4);
+  }
   ring.mat.uniforms.uAge.value = 0.01;
   ring.spireMat.uniforms.uAge.value = 0.01;
   ring.mesh.visible = true;
@@ -1554,7 +2279,7 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
     }
   }
 
-  // 5. Crisp Pentatonic Daoist Water-Drop Harmonic Chime (水镜抚琴)
+  // 5. Spatial Pentatonic Daoist Water-Drop & Guqin Silk-String Harmonic (水镜抚琴)
   playWaterDropChime(wx, wz);
 }
 
@@ -1719,7 +2444,7 @@ function makeLightCurtainTexture(line1, line2, sub) {
 
     // Pure white alpha mask (shader colors the strokes directly -> ZERO dark bilinear edge halo!)
     const mainSize = Math.max(line1.length, line2.length) > 6 ? 116 : 128;
-    ctx.font = `500 ${mainSize}px "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif`;
+    ctx.font = `500 ${mainSize}px "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif`;
     drawTrackedText(ctx, line1, W * 0.5, 256, 26);
     drawTrackedText(ctx, line2, W * 0.5, 426, 26);
 
@@ -1850,16 +2575,16 @@ function makeLightCurtainMaterial(tex, aspect) {
         float ember = burn * (1.0 - smoothstep(0.0, 0.036, dz));
         inkCol += vec3(1.48, 0.96, 0.28) * ember * 1.42;
 
-        // Ultra-delicate wide radial Xuan-morning atmospheric light-veil behind the inscription (zero stroke edge!)
-        vec2 vc = (vUv - vec2(0.5, 0.52)) * vec2(2.2, 2.4);
-        float mistVeil = exp(-dot(vc, vc) * 1.65) * 0.14 * (1.0 - uDissolve) * uReveal;
-        vec3 auraCol = vec3(0.90, 0.93, 0.95);
+        // Ultra-delicate wide radial Xuan-morning atmospheric cloud-pillow behind the inscription (keeps strokes crystal clear over bright dawn sky!)
+        vec2 vc = (vUv - vec2(0.5, 0.52)) * vec2(2.0, 2.2);
+        float mistVeil = exp(-dot(vc, vc) * 1.45) * 0.24 * (1.0 - uDissolve) * uReveal;
+        vec3 auraCol = vec3(0.94, 0.94, 0.92);
 
         float strokeA = aGlyph * keepR * keepD;
         float totalA = clamp((strokeA + mistVeil) * uOpacity, 0.0, 1.0);
         if (totalA < 0.004) discard;
 
-        vec3 finalCol = mix(auraCol, inkCol, clamp(strokeA / max(strokeA + mistVeil, 0.001), 0.0, 1.0));
+        vec3 finalCol = mix(auraCol, inkCol, clamp(strokeA / max(strokeA + mistVeil * 0.72, 0.001), 0.0, 1.0));
         gl_FragColor = vec4(finalCol, totalA);
       }
     `
@@ -1929,73 +2654,114 @@ const curtainEntries = CURTAIN_SPECS.map((spec, idx) => {
 });
 let curtainWordGate = 1.0;
 
-// Clean carved stone & bronze imperial cornice finials aligned strictly with bay pilasters (ZERO painting overlap!)
+// Grand Sweeping Curved Ming Peacock-Blue Glazed Palace Roof crowning the Zixiao Archway!
+zixiaoArch.castShadow = true;
+zixiaoArch.receiveShadow = true;
+// Solid carved Sumeru bluestone bastion piers grounding the Zixiao Archway shoulders cleanly into Terrace 1 mirror water!
 for (const sd of [-1, 1]) {
-  for (const lz of [-71.2, -88.8]) {
-    // Elegant Ming bronze & Xuan-paper daylight decorative wall bracket on Zixiao cinnabar pilasters
-    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.04), bronzeMat);
-    bracket.position.set(sd * 5.62, TERRACE2_Y + 3.08, lz);
-    scene.add(bracket);
-    const frameBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.18), lampGlowMat);
-    frameBody.position.set(sd * 5.46, TERRACE2_Y + 2.90, lz);
-    scene.add(frameBody);
-    const capRoof = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 4), glazedTileMat);
-    capRoof.rotation.y = Math.PI / 4;
-    capRoof.position.set(sd * 5.46, TERRACE2_Y + 3.09, lz);
-    scene.add(capRoof);
-  }
+  const bastion = new THREE.Mesh(new THREE.BoxGeometry(3.2, TERRACE2_Y + 0.12, 1.38), slateWallMat);
+  bastion.position.set(sd * 5.05, TERRACE2_Y * 0.5 - 0.04, STAIR_Z1 - 0.36);
+  bastion.castShadow = true;
+  bastion.receiveShadow = true;
+  const bCap = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.16, 1.54), copingMat);
+  bCap.position.set(sd * 5.05, TERRACE2_Y + 0.02, STAIR_Z1 - 0.36);
+  const bGold = new THREE.Mesh(new THREE.BoxGeometry(3.40, 0.04, 1.56), bronzeMat);
+  bGold.position.set(sd * 5.05, TERRACE2_Y - 0.10, STAIR_Z1 - 0.36);
+  scene.add(bastion, bCap, bGold);
 }
+addCurvedArchRoof(scene, {
+  width: 14.3,
+  halfSpanZ: 1.12,
+  rise: 0.78,
+  yBase: TERRACE2_Y + 6.26,
+  zCenter: STAIR_Z1 - 0.36,
+  castShadow: true
+});
 
-// Glazed Peacock-Blue Tile Crown on top of Zixiao Archway
-const archCap = new THREE.Mesh(new THREE.BoxGeometry(13.9, 0.28, 1.32), glazedTileMat);
-archCap.position.set(0, TERRACE2_Y + 6.28, STAIR_Z1 - 0.36);
-scene.add(archCap);
-const archCapTop = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.24, 0.88), glazedTileMat);
-archCapTop.position.set(0, TERRACE2_Y + 6.54, STAIR_Z1 - 0.36);
-scene.add(archCapTop);
-const archRidgeGold = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.09, 0.16), bronzeMat);
-archRidgeGold.position.set(0, TERRACE2_Y + 6.72, STAIR_Z1 - 0.36);
-scene.add(archRidgeGold);
-
-// Symmetrical solemn Zixiao Terrace flanking walls, cinnabar pilasters & upper stone walkways (y = +3.6m)
+// TERRACE 2: OPEN-AIR MING IMPERIAL CLOISTER COURTYARD (紫霄崇台露天井庭 — cinnabar walls, Sumeru stone dado,
+// lacquered columns, twin inward-projecting curved peacock-blue glazed cloister eaves framing open sky!)
 for (const sd of [-1, 1]) {
-  const uw = new THREE.Mesh(new THREE.BoxGeometry(0.68, 5.4, 42.0), slateWallMat);
-  uw.position.set(sd * 6.15, TERRACE2_Y + 2.7, -87.2);
+  // Lower carved Sumeru bluestone plinth dado (须弥座石基)
+  const dado = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.96, 42.0), slateWallMat);
+  dado.position.set(sd * 6.14, TERRACE2_Y + 0.48, -87.2);
+  dado.receiveShadow = true;
+  scene.add(dado);
+  const dadoCap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 42.1), copingMat);
+  dadoCap.position.set(sd * 6.12, TERRACE2_Y + 0.99, -87.2);
+  scene.add(dadoCap);
+
+  // Rich Ming Cinnabar Imperial Courtyard Wall above Sumeru dado (replaces cold indoor grey pool corridor!)
+  const uw = new THREE.Mesh(new THREE.BoxGeometry(0.66, 4.52, 42.0), redWallMat);
+  uw.position.set(sd * 6.16, TERRACE2_Y + 3.26, -87.2);
+  uw.castShadow = true;
+  uw.receiveShadow = true;
   scene.add(uw);
-  const uc = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 42.2), copingMat);
-  uc.position.set(sd * 6.15, TERRACE2_Y + 5.45, -87.2);
-  scene.add(uc);
-  // Cinnabar imperial frieze band + gold hairline trim linking Terrace 1 -> Terrace 2
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 41.6), redWallMat);
-  trim.position.set(sd * 5.79, TERRACE2_Y + 5.05, -87.2);
-  scene.add(trim);
-  const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 41.6), bronzeMat);
-  goldTrim.position.set(sd * 5.76, TERRACE2_Y + 4.86, -87.2);
+
+  // Carved timber eave tie-beam (额枋) + subtle gold frieze band under the projecting cloister eave
+  const friezeTimber = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 41.8), timberMat);
+  friezeTimber.position.set(sd * 5.74, TERRACE2_Y + 5.18, -87.2);
+  friezeTimber.castShadow = true;
+  scene.add(friezeTimber);
+  const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 41.6), bronzeMat);
+  goldTrim.position.set(sd * 5.72, TERRACE2_Y + 4.92, -87.2);
   scene.add(goldTrim);
 
-  // Sculpted Cinnabar architectural pilasters framing each 8.8m painting bay cleanly (ZERO clipping across paintings!)
+  // Sculpted lacquered cinnabar columns + carved stone drum plinths + octagonal palace lanterns at each bay!
   for (const pz of [-71.2, -80.0, -88.8, -96.8]) {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.2, 0.34), redWallMat);
-    pil.position.set(sd * 5.78, TERRACE2_Y + 2.6, pz);
-    scene.add(pil);
+    const cPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.25, 0.24, 14), copingMat);
+    cPlinth.position.set(sd * 5.66, TERRACE2_Y + 0.26, pz);
+    const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.148, 4.86, 16), redPillarMat);
+    colMesh.position.set(sd * 5.66, TERRACE2_Y + 2.78, pz);
+    colMesh.castShadow = true;
+    colMesh.receiveShadow = true;
+    const cCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.09, 14), bronzeMat);
+    cCollar.position.set(sd * 5.66, TERRACE2_Y + 5.04, pz);
+    // Projecting timber dougong bracket supporting the inward-cantilevered cloister eave
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 0.26), timberMat);
+    bracket.position.set(sd * 5.38, TERRACE2_Y + 5.26, pz);
+    bracket.castShadow = true;
+    scene.add(cPlinth, colMesh, cCollar, bracket);
+
+    // Warm octagonal Ming palace lantern suspended gracefully beneath the projecting cloister eave!
+    if (pz === -71.2 || pz === -88.8) {
+      const lx = sd * 5.05;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.56, 6), bronzeMat);
+      rod.position.set(lx, TERRACE2_Y + 4.88, pz);
+      const lRoof = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.14, 8), glazedTileMat);
+      lRoof.position.set(lx, TERRACE2_Y + 4.58, pz);
+      const lCore = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.30, 8), lampGlowMat);
+      lCore.position.set(lx, TERRACE2_Y + 4.38, pz);
+      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.05, 8), bronzeMat);
+      lBase.position.set(lx, TERRACE2_Y + 4.21, pz);
+      scene.add(rod, lRoof, lCore, lBase);
+    }
   }
+
+  // Twin Inward-Cantilevered Curved Peacock-Blue Glazed Cloister Eaves (framing 7.8m wide open sky overhead!)
+  const clEaveIn = new THREE.Mesh(
+    makeMingCurvedEaveGeo(42.2, 1.88, 0.68, 0.075, 0.09, -sd),
+    glazedEaveMats
+  );
+  clEaveIn.position.set(sd * 6.08, TERRACE2_Y + 5.28, -87.2);
+  clEaveIn.castShadow = true;
+  clEaveIn.receiveShadow = true;
+  scene.add(clEaveIn);
+  const clEaveOut = new THREE.Mesh(
+    makeMingCurvedEaveGeo(42.2, 0.85, 0.68, 0.05, 0.09, sd),
+    glazedEaveMats
+  );
+  clEaveOut.position.set(sd * 6.08, TERRACE2_Y + 5.28, -87.2);
+  scene.add(clEaveOut);
+  const clRidge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 42.4), bronzeMat);
+  clRidge.position.set(sd * 6.08, TERRACE2_Y + 6.00, -87.2);
+  scene.add(clRidge);
 
   const walkway2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 42.0), stoneMat);
   walkway2.position.set(sd * 5.05, TERRACE2_Y + 0.02, -87.2);
+  walkway2.receiveShadow = true;
   scene.add(walkway2);
 }
 // Open north end of Terrace 2 (z = -101.2) hands off cleanly to buildActs3And4's sculpted 「紫霄出云门」 archway!
-
-for (let rz = -71; rz >= -98; rz -= 6.5) {
-  const rib = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.16, 0.18), bronzeMat);
-  rib.position.set(0, TERRACE2_Y + 5.45, rz);
-  scene.add(rib);
-}
-for (const rx of [-2.4, 2.4]) {
-  const longRib = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 34.0), bronzeMat);
-  longRib.position.set(rx, TERRACE2_Y + 5.48, -84.0);
-  scene.add(longRib);
-}
 
 // Delicate real photographic sunlit cloud veil drifting across the Zixiao bronze skylight (letting real Pure Skies shine through!)
 const skylightCloudMat = new THREE.ShaderMaterial({
@@ -2083,7 +2849,7 @@ for (const bc of beamConfigs) {
    6. 3-TIER LAYERED WUDANG MOUNTAINS (近/中/远三层叠嶂), INK PINES, FLOATING LEAVES & MIST
    ============================================================================ */
 // Multi-tier Wudang mountain silhouette rings (fog: false so aerial ink-wash perspective stays 100% legible!)
-function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, peakColB, rimGain, cloudBelt, hasPavilion }) {
+function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, peakColB, rimGain, cloudBelt, fogBlend = 0.26, parallaxZ = 0.72 }) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -2107,7 +2873,7 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
       varying vec2 vUv;
       void main() {
         float a = vUv.x * 6.2831853 + ${seed.toFixed(2)};
-        // Layered jagged Wudang 72-peaks craggy silhouette
+        // Layered jagged Wudang 72-peaks craggy silhouette (pure natural peaks, ZERO blocky pixel pavilion!)
         float h = ${baseH.toFixed(3)}
           + ${(amp * 0.46).toFixed(3)} * sin(a * 3.0 + 0.5)
           + ${(amp * 0.28).toFixed(3)} * abs(cos(a * 5.0 - 1.2))
@@ -2115,17 +2881,7 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
           + ${(amp * 0.08).toFixed(3)} * cos(a * 23.0 - 0.7)
           + ${(amp * 0.04).toFixed(3)} * sin(a * 41.0 + 1.4);
 
-        // Optional distant Tianzhu cliff pavilion silhouette perched on a left-horizon peak!
-        float pav = 0.0;
-        ${hasPavilion ? `
-        float dp = abs(fract(vUv.x - 0.34 + 0.5) - 0.5);
-        float roof1 = step(dp, 0.0085) * step(vUv.y, h + 0.032) * step(h - 0.01, vUv.y);
-        float roof2 = step(dp, 0.0052) * step(vUv.y, h + 0.052) * step(h + 0.025, vUv.y);
-        float spire = step(dp, 0.0012) * step(vUv.y, h + 0.068) * step(h + 0.048, vUv.y);
-        pav = max(roof1, max(roof2, spire));
-        ` : ''}
-
-        float mtn = max(1.0 - smoothstep(h - 0.010, h + 0.010, vUv.y), pav);
+        float mtn = 1.0 - smoothstep(h - 0.010, h + 0.010, vUv.y);
         if (mtn < 0.01) discard;
 
         // Song-painting blue-green aerial perspective (《千里江山图》淡青绿叠嶂 + 宣纸白山腰云海!)
@@ -2133,8 +2889,8 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
         float ridgeBand = smoothstep(h - 0.07, h, vUv.y);
         vec3 baseCol = mix(vec3(${peakColA}), vec3(${peakColB}), uMorningMix);
         baseCol = mix(baseCol, baseCol * vec3(1.05, 0.94, 0.82), uDawnMix * 0.55);
-        vec3 mistBase = mix(vec3(0.78, 0.84, 0.89), vec3(0.86, 0.90, 0.92), uMorningMix);
-        mistBase = mix(mistBase, vec3(0.94, 0.86, 0.72), uDawnMix * 0.75);
+        vec3 mistBase = mix(uFogColor * 0.92, vec3(0.86, 0.90, 0.92), 0.35 + 0.25 * uMorningMix);
+        mistBase = mix(mistBase, vec3(0.94, 0.86, 0.72), uDawnMix * 0.72);
         vec3 col = mix(mistBase, baseCol, valleyMist);
         // Subtle morning sunlight cream-gold kissing the mountain crests (brightening to dawn gold in Act 4!)
         vec3 rimCol = mix(vec3(0.88, 0.86, 0.78), vec3(0.95, 0.91, 0.80), uMorningMix);
@@ -2145,9 +2901,11 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
         float cWave = 0.5 + 0.5 * sin(a * 4.0 + uTime * 0.08 + vUv.y * 12.0);
         float beltD = (vUv.y - 0.34) / 0.13;
         float belt = exp(-(beltD * beltD)) * (0.55 + 0.45 * cWave) * ${cloudBelt.toFixed(2)};
-        vec3 cloudCol = mix(vec3(0.86, 0.90, 0.93), vec3(0.94, 0.95, 0.94), uMorningMix);
-        cloudCol = mix(cloudCol, vec3(0.97, 0.89, 0.74), uDawnMix * 0.80);
+        vec3 cloudCol = mix(uFogColor * 1.02, vec3(0.94, 0.95, 0.94), 0.45 + 0.20 * uMorningMix);
+        cloudCol = mix(cloudCol, vec3(0.97, 0.89, 0.74), uDawnMix * 0.78);
         col = mix(col, cloudCol, clamp(belt, 0.0, 0.82));
+        // Aerial atmospheric integration with real 5-act uFogColor
+        col = mix(col, uFogColor, ${(fogBlend).toFixed(2)} * (1.0 - ridgeBand * 0.45));
 
         float bottomFade = smoothstep(0.0, 0.08, vUv.y);
         gl_FragColor = vec4(col, mtn * bottomFade * 0.96);
@@ -2159,21 +2917,21 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 84, 1, true), mat);
   mesh.position.set(0, yPos, -48);
   scene.add(mesh);
-  return { mat, mesh, baseY: yPos, baseZ: -48 };
+  return { mat, mesh, baseY: yPos, baseZ: -48, parallaxZ };
 }
 
 const mountainRingEntries = [
-  // Far Tianzhu 72-peaks range (Song-painting azurite-celadon peaks + distant Golden Hall silhouette)
+  // Far Tianzhu 72-peaks range (higher parallaxZ = slower apparent motion = truly distant horizon!)
   makeMountainRing({
-    radius: 124, height: 118, yPos: 35, seed: 0.7, baseH: 0.49, amp: 0.25,
+    radius: 138, height: 122, yPos: 36, seed: 0.7, baseH: 0.49, amp: 0.25,
     peakColA: '0.38, 0.52, 0.63', peakColB: '0.46, 0.59, 0.70',
-    rimGain: 0.26, cloudBelt: 0.64, hasPavilion: true
+    rimGain: 0.26, cloudBelt: 0.64, fogBlend: 0.34, parallaxZ: 0.84
   }),
-  // Mid Wudang layered peaks (richer celadon-blue-green ridges separated by luminous valley cloud sea!)
+  // Mid Wudang layered peaks (closer parallaxZ = moves noticeably faster than far peaks!)
   makeMountainRing({
-    radius: 90, height: 80, yPos: 20, seed: 2.6, baseH: 0.43, amp: 0.24,
+    radius: 96, height: 82, yPos: 20, seed: 2.6, baseH: 0.43, amp: 0.24,
     peakColA: '0.24, 0.39, 0.50', peakColB: '0.31, 0.46, 0.56',
-    rimGain: 0.18, cloudBelt: 0.72, hasPavilion: false
+    rimGain: 0.18, cloudBelt: 0.72, fogBlend: 0.18, parallaxZ: 0.58
   })
 ];
 const mountainMats = mountainRingEntries.map(e => e.mat);
@@ -2337,52 +3095,53 @@ const moteMat = new THREE.ShaderMaterial({
 const mistMotes = new THREE.Points(moteGeo, moteMat);
 scene.add(mistMotes);
 
-// REAL Photographic Drifting Sunlit Mountain Cloud Sprites (replaces flat smoggy vnoise squares!)
-const cloudSheetMats = cloudPuffTexs.map((tex) => new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  side: THREE.DoubleSide,
-  uniforms: {
-    uMap: { value: tex },
-    uTime: { value: 0 },
-    uMorningMix: { value: 0.0 },
-    uOpacity: { value: 0.52 }
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    varying vec3 vW;
-    void main() {
-      vUv = uv;
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vW = wp.xyz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D uMap;
-    uniform float uTime;
-    uniform float uMorningMix;
-    uniform float uOpacity;
-    varying vec2 vUv;
-    varying vec3 vW;
-    void main() {
-      vec4 s = texture2D(uMap, vUv);
-      if (s.a < 0.015) discard;
-      // Soft near-camera fade so clouds part gracefully instead of smearing across the lens!
-      float camDist = length(cameraPosition - vW);
-      float nearFade = smoothstep(4.5, 13.0, camDist);
-      // Sunlit silver-cream crown + cool azure-slate cloud underside (linear RGB)
-      float topLight = smoothstep(0.14, 0.90, vUv.y);
-      vec3 belly = mix(vec3(0.42, 0.54, 0.66), vec3(0.54, 0.64, 0.74), uMorningMix);
-      vec3 crown = mix(vec3(1.04, 1.02, 0.98), vec3(1.06, 1.00, 0.90), uMorningMix);
-      vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, crown, topLight);
-      gl_FragColor = vec4(col, s.a * uOpacity * nearFade);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }
-  `
-}));
-const cloudSheetMat = cloudSheetMats[0];
+// REAL Photographic Drifting Sunlit Mountain Cloud Sprites (fresh ShaderMaterial per sprite -> ZERO Texture.clone warning!)
+function makeCloudSheetMat(tex, opacity = 0.52) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uMap: { value: tex },
+      uTime: { value: 0 },
+      uMorningMix: { value: 0.0 },
+      uOpacity: { value: opacity }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uTime;
+      uniform float uMorningMix;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        vec4 s = texture2D(uMap, vUv);
+        if (s.a < 0.015) discard;
+        // Soft near-camera fade so clouds part gracefully instead of smearing across the lens!
+        float camDist = length(cameraPosition - vW);
+        float nearFade = smoothstep(4.5, 13.0, camDist);
+        // Sunlit silver-cream crown + cool azure-slate cloud underside (linear RGB)
+        float topLight = smoothstep(0.14, 0.90, vUv.y);
+        vec3 belly = mix(vec3(0.42, 0.54, 0.66), vec3(0.54, 0.64, 0.74), uMorningMix);
+        vec3 crown = mix(vec3(1.04, 1.02, 0.98), vec3(1.06, 1.00, 0.90), uMorningMix);
+        vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, crown, topLight);
+        gl_FragColor = vec4(col, s.a * uOpacity * nearFade);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
 
 const cloudSheets = [];
 // Placed organically along the open left valley cliff & low beneath the Taiji cloud steps (NEVER blocking clear air!)
@@ -2395,8 +3154,7 @@ const cloudConfigs = [
   [-14.0, 4.8, -64, 24, 9.0, 2, 0.50]
 ];
 for (const [cx, cy, cz, cw, ch, texIdx, op] of cloudConfigs) {
-  const mat = cloudSheetMats[texIdx % cloudSheetMats.length].clone();
-  mat.uniforms.uOpacity.value = op;
+  const mat = makeCloudSheetMat(cloudPuffTexs[texIdx % cloudPuffTexs.length], op);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), mat);
   m.position.set(cx, cy, cz);
   scene.add(m);
@@ -2409,7 +3167,7 @@ for (const [cx, cy, cz, cw, ch, texIdx, op] of cloudConfigs) {
 const interactables = [];
 const windowEntries = [];
 
-WINDOWS.forEach((win) => {
+WINDOWS.forEach((win, winIdx) => {
   const grp = new THREE.Group();
   grp.position.set(win.pos[0], win.pos[1], win.pos[2]);
   grp.rotation.y = win.rotY;
@@ -2426,19 +3184,32 @@ WINDOWS.forEach((win) => {
   leftRail.position.set(-(win.w + border) * 0.5, 0, 0.02);
   const rightRail = new THREE.Mesh(new THREE.BoxGeometry(border, win.h, fDepth), frameMat);
   rightRail.position.set((win.w + border) * 0.5, 0, 0.02);
+  for (const r of [topRail, botRail, leftRail, rightRail]) {
+    r.castShadow = true;
+    r.receiveShadow = true;
+  }
   grp.add(topRail, botRail, leftRail, rightRail);
 
-  // Minimalist cantilevered antique-bronze museum picture-lamp above each painting (Monet-100 precision!)
+  // Wall-anchored static mount group for cantilevered museum picture-lamp, arms & spotlight cone
+  // (stays firmly bolted to the wall when the painting glides forward +0.36m during close inspection!)
+  const mountGrp = new THREE.Group();
+  mountGrp.position.set(win.pos[0], win.pos[1], win.pos[2]);
+  mountGrp.rotation.y = win.rotY;
+
   const lampW = win.w * 0.54;
   const lampY = win.h * 0.5 + 0.34;
-  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(lampW, 0.045, 0.075), frameMat);
+  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(lampW, 0.045, 0.075), bronzeMat);
   lampBar.position.set(0, lampY, 0.36);
+  lampBar.castShadow = true;
   const lampFilament = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.88, 0.016, 0.036), lampGlowMat);
   lampFilament.position.set(0, lampY - 0.025, 0.36);
   for (const ax of [-lampW * 0.34, lampW * 0.34]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.028, 0.36), frameMat);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.028, 0.36), bronzeMat);
     arm.position.set(ax, lampY + 0.01, 0.18);
-    grp.add(arm);
+    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.024, 10), bronzeMat);
+    rosette.rotation.x = Math.PI / 2;
+    rosette.position.set(ax, lampY + 0.01, 0.01);
+    mountGrp.add(arm, rosette);
   }
   // Soft overhead warm-gold gallery spotlight wash cone (signals clickable artwork from afar!)
   const spotConeMat = new THREE.ShaderMaterial({
@@ -2473,9 +3244,8 @@ WINDOWS.forEach((win) => {
   const spotCone = new THREE.Mesh(new THREE.PlaneGeometry(win.w * 1.38, win.h * 1.32), spotConeMat);
   spotCone.position.set(0, 0.14, 0.14);
   spotCone.renderOrder = 4;
-  grp.add(spotCone);
-
-  grp.add(lampBar, lampFilament);
+  mountGrp.add(lampBar, lampFilament, spotCone);
+  scene.add(mountGrp);
 
   const tex = loadTex(win.img, true);
   // LIVING PALACE PAINTING SHADER:
@@ -2664,7 +3434,9 @@ WINDOWS.forEach((win) => {
   const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(baseQuat).normalize();
   windowEntries.push({
     win,
+    winIdx,
     group: grp,
+    mountGrp,
     plane,
     mat,
     frameMat,
@@ -2682,19 +3454,21 @@ WINDOWS.forEach((win) => {
 });
 
 /* ============================================================================
-   8. INTERACTIVE 3D 「一柱十二梁」 PURE-TIMBER CONCEPTUAL BAKED-AO GLB ARTIFACT
-      Chamfered multi-node glTF 2.0 (/twelve_beams_baked.glb, 7,296 tris +
-      baked Vertex AO + Poly Haven wood PBR; zero metal fasteners!)
+   8. INTERACTIVE 3D 「一柱十二梁」 PURE-TIMBER TRUE-CHAMFERED GLB ARTIFACT
+      True 45° chamfered multi-node glTF 2.0 (/twelve_beams_baked.glb?v=4,
+      8,192 tris + split static/movable AO + real HDRI IBL + soft shadows!)
    ============================================================================ */
 const artifactGroup = new THREE.Group();
 artifactGroup.position.set(-2.35, 1.55, -43.2);
 scene.add(artifactGroup);
 
 // Dark stone museum plinth rising out of the mirror pool
-const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.76, 1.25, 16), stoneMat);
+const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.76, 1.25, 24), stoneMat);
 plinth.position.y = -1.0;
+plinth.castShadow = true;
+plinth.receiveShadow = true;
 artifactGroup.add(plinth);
-const plinthRing = new THREE.Mesh(new THREE.TorusGeometry(0.67, 0.026, 10, 32), bronzeMat);
+const plinthRing = new THREE.Mesh(new THREE.TorusGeometry(0.67, 0.026, 12, 36), bronzeMat);
 plinthRing.rotation.x = Math.PI / 2;
 plinthRing.position.y = -0.37;
 artifactGroup.add(plinthRing);
@@ -2734,15 +3508,17 @@ for (let tier = 0; tier < 3; tier++) {
   }
 }
 
-// Conceptual Baked-AO glTF 2.0 「一柱十二梁」 Mortise-and-Tenon Model (纯木梁枋 + 硬木楔榫 + 展示托座，无金属箍钉)
+// Conceptual True-Chamfered glTF 2.0 「一柱十二梁」 Mortise-and-Tenon Model (纯木梁枋 + 硬木楔榫 + 展示托座，无金属箍钉)
 const glbMovables = [];
 let beamsGlbLoaded = false;
 const beamsGltfLoader = new GLTFLoader(loadMgr);
-beamsGltfLoader.load('/twelve_beams_baked.glb?v=3', (gltf) => {
+beamsGltfLoader.load('/twelve_beams_baked.glb?v=4', (gltf) => {
   const glbRoot = gltf.scene;
   glbRoot.scale.setScalar(0.68);
   glbRoot.traverse((obj) => {
     if (!obj.isMesh) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
     const mName = obj.material?.name || '';
     if (mName.includes('Stone')) {
       obj.material = new THREE.MeshStandardMaterial({
@@ -2750,20 +3526,24 @@ beamsGltfLoader.load('/twelve_beams_baked.glb?v=3', (gltf) => {
         normalMap: stoneNor,
         normalScale: new THREE.Vector2(1.0, 1.0),
         roughnessMap: stoneRough,
-        color: 0x737e8a,
-        roughness: 0.78,
+        color: 0x76828e,
+        roughness: 0.72,
         metalness: 0.06,
+        envMapIntensity: 0.95,
         vertexColors: true
       });
     } else if (mName.includes('Hardwood') || mName.includes('Wedge') || mName.includes('Bronze')) {
-      obj.material = new THREE.MeshStandardMaterial({
+      obj.material = new THREE.MeshPhysicalMaterial({
         map: woodDiff,
         normalMap: woodNor,
         normalScale: new THREE.Vector2(0.85, 0.85),
         roughnessMap: woodRough,
-        color: 0x6b3f24,
-        roughness: 0.62,
+        color: 0x5c341d,
+        roughness: 0.46,
         metalness: 0.02,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.32,
+        envMapIntensity: 1.05,
         vertexColors: true
       });
     } else if (mName.includes('Mortise')) {
@@ -2774,25 +3554,31 @@ beamsGltfLoader.load('/twelve_beams_baked.glb?v=3', (gltf) => {
         vertexColors: true
       });
     } else if (mName.includes('Vermilion')) {
-      obj.material = new THREE.MeshStandardMaterial({
+      obj.material = new THREE.MeshPhysicalMaterial({
         map: woodDiff,
         normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.65, 0.65),
+        normalScale: new THREE.Vector2(0.55, 0.55),
         roughnessMap: woodRough,
-        color: 0x993227,
-        roughness: 0.44,
-        metalness: 0.08,
+        color: 0x992e22,
+        roughness: 0.32,
+        metalness: 0.04,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.18,
+        envMapIntensity: 1.12,
         vertexColors: true
       });
     } else {
-      obj.material = new THREE.MeshStandardMaterial({
+      obj.material = new THREE.MeshPhysicalMaterial({
         map: woodDiff,
         normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.92, 0.92),
+        normalScale: new THREE.Vector2(0.95, 0.95),
         roughnessMap: woodRough,
-        color: 0xa66940,
-        roughness: 0.54,
-        metalness: 0.05,
+        color: 0xb17144,
+        roughness: 0.46,
+        metalness: 0.04,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.36,
+        envMapIntensity: 1.08,
         vertexColors: true
       });
     }
@@ -2844,12 +3630,19 @@ const acts34 = buildActs3And4({
   materials: {
     redWallMat,
     slateWallMat,
+    basaltWallMat,
     stoneMat,
     copingMat,
     bronzeMat,
     timberMat,
     glazedTileMat,
+    glazedEaveMats,
+    bluestoneMaps,
     fogColor: FOG_ACT1
+  },
+  helpers: {
+    makeMingCurvedEaveGeo,
+    addCurvedArchRoof
   },
   loadTex,
   skyAssets: {
@@ -2864,13 +3657,28 @@ const acts34 = buildActs3And4({
 });
 
 /* ============================================================================
-   9. SUBTLE CINEMATIC POST-PROCESSING (Cloud-Parting Ink Veil + Clean Focus)
+   9. SUBTLE CINEMATIC POST-PROCESSING (4x MSAA HalfFloat RT + OutputPass BEFORE cinePass!)
+      Ensures razor-sharp desktop MSAA edges & sRGB-space perceptual mist/vignette/grain!
    ============================================================================ */
 let composer = null;
+let composerTarget = null;
 let cinePass = null;
 if (!isMobile) {
-  composer = new EffectComposer(renderer);
+  composerTarget = new THREE.WebGLRenderTarget(
+    Math.max(1, Math.floor(window.innerWidth * curDpr)),
+    Math.max(1, Math.floor(window.innerHeight * curDpr)),
+    {
+      type: THREE.HalfFloatType,
+      samples: renderer.capabilities.isWebGL2 ? 4 : 0
+    }
+  );
+  composer = new EffectComposer(renderer, composerTarget);
+  composer.setPixelRatio(curDpr);
+  composer.setSize(window.innerWidth, window.innerHeight);
   composer.addPass(new RenderPass(scene, camera));
+  // OutputPass runs FIRST (ACES Filmic tone mapping + linear -> sRGB encoding)
+  composer.addPass(new OutputPass());
+  // cinePass runs AFTER OutputPass in perceptual sRGB space (zero gamma-amplified dark noise or washed-out linear mist!)
   cinePass = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
@@ -2894,300 +3702,86 @@ if (!isMobile) {
         vec2 c = vUv - 0.5;
         float r2 = dot(c, c);
 
-        // Soft cloud-parting mist luminescence when passing Xuan-Yue-Men or ascending stairs
+        // Soft perceptual sRGB cloud-parting mist luminescence when passing gates or ascending stairs
         if (uPortalMist > 0.005) {
-          float veil = uPortalMist * (0.14 + 0.16 * smoothstep(0.05, 0.45, r2));
-          col = mix(col, vec3(0.92, 0.94, 0.95), clamp(veil, 0.0, 0.34));
+          float veil = uPortalMist * (0.12 + 0.14 * smoothstep(0.06, 0.45, r2));
+          col = mix(col, vec3(0.88, 0.91, 0.93), clamp(veil, 0.0, 0.28));
         }
 
-        // Ultra-airy Song-painting daylight edge vignette (never darkens sky corners!)
-        float vigAmt = 0.07 + 0.15 * uInspectVig;
-        float vig = 1.0 - smoothstep(0.32, 0.84, r2) * vigAmt;
+        // Ultra-airy Song-painting daylight edge vignette (in perceptual sRGB!)
+        float vigAmt = 0.055 + 0.14 * uInspectVig;
+        float vig = 1.0 - smoothstep(0.32, 0.86, r2) * vigAmt;
         col *= vig;
 
-        // Ultra-subtle Xuan-paper micro-grain (18 fps locked)
+        // Ultra-fine perceptual sRGB Xuan-paper micro-grain (18 fps locked, zero shadow banding!)
         float gt = floor(uTime * 18.0);
-        float gr = (hash(vUv * 420.0 + gt) - 0.5) * 0.012;
+        float gr = (hash(vUv * 420.0 + gt) - 0.5) * 0.0055;
         col += vec3(gr);
-        gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }
     `
   });
   composer.addPass(cinePass);
-  composer.addPass(new OutputPass());
 }
 
 /* ============================================================================
-   10. WEB AUDIO 5-ACT ADAPTIVE SOUNDTRACK (Kevin MacLeod CC BY 4.0 + Wikimedia CC0)
-       Act 1 (600m Red Wall)    : Ripples (CC BY 4.0) + soft stream
-       Act 2-3 (780m->1050m)    : Meditation Impromptu 02 (CC BY 4.0) + pine wind
-       Act 4 (1612m Summit)     : Water Lily (CC BY 4.0) + traditional bronze bell
-       Act 5 (Epilogue Gallery) : Soft ambient underscore
+   10. UNIFIED SPATIAL WEB AUDIO 5-ACT ENGINE (v7-audio-engine.js)
+       Single AudioContext · 3.2s Altitude-Adaptive Mountain/Hall Convolver IR
+       Master Soft Limiter · Equal-Power Crossfades · Diatonic C/Am/Dm Mastering
+       Act 1 (600m Red Wall)    : Ripples (-16 LUFS, C/Am) + Stereo Brook
+       Act 2-3 (780m->1050m)    : Meditation Impromptu 02 (-16 LUFS, C/Am) + Pine Wind
+       Act 4 (1612m Summit)     : Water Lily (-16 LUFS, Dm) + Ming Bronze Bell (C3)
+       Act 5 (Epilogue Gallery) : Museum Underscore + Stone Seal & Xuan-Paper Foley
    ============================================================================ */
-let audioCtx = null;
 let audioOn = false;
-let masterGain = null;
-let streamGain = null;
-let mistGain = null;
-let xiaoGain = null;
-let xiaoLPF = null;
-let windGain = null;
-let summitGain = null;
-let summitBuf = null;
-let summitSrc = null;
-let bellBuf = null;
+let scene3DAudioStarted = false;
 let lastChimeTerrace = 0;
-let midTracksRequested = false;
-let summitTrackRequested = false;
 let midDeferTimer = 0;
 let summitDeferTimer = 0;
 let lastEpilogueAudioFrac = 0;
 
-function maybeStartSummitTrack() {
-  if (!audioCtx || !summitBuf || !summitGain || summitSrc) return;
-  try {
-    const s = audioCtx.createBufferSource();
-    s.buffer = summitBuf;
-    s.loop = true;
-    s.connect(summitGain);
-    s.start(0);
-    summitSrc = s;
-  } catch (_) {}
-}
-
-function stopSummitTrack() {
-  if (!summitSrc) return;
-  const old = summitSrc;
-  summitSrc = null;
-  setTimeout(() => {
-    try { old.stop(); } catch (_) {}
-    try { old.disconnect(); } catch (_) {}
-  }, 950);
-}
-
-function ensureMidTracks() {
-  if (!audioCtx || !masterGain || midTracksRequested) return;
-  midTracksRequested = true;
-  if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
-
-  // Act 2 Zixiao -> Act 3 Nanyan & Act 5 Epilogue: Meditation Impromptu 02 (Kevin MacLeod, CC BY 4.0)
-  fetch('/soundtrack/oss_act23_meditation02.mp3?v=1')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || xiaoGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      xiaoLPF = audioCtx.createBiquadFilter();
-      xiaoLPF.type = 'lowpass';
-      xiaoLPF.frequency.value = 9500;
-      xiaoGain = audioCtx.createGain();
-      xiaoGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-      s.connect(xiaoLPF);
-      xiaoLPF.connect(xiaoGain);
-      xiaoGain.connect(masterGain);
-      s.start(0);
-      if (inEpilogue) updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
-    })
-    .catch(() => {});
-
-  // Act 3 Nanyan & Three-Heaven-Gates real pine wind
-  fetch('/opening_candidates/audio_lite/wind_lite.mp3')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || windGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      windGain = audioCtx.createGain();
-      windGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-      s.connect(windGain);
-      windGain.connect(masterGain);
-      s.start(0);
-    })
-    .catch(() => {});
-}
-
-function ensureSummitTrack() {
-  if (!audioCtx || !masterGain || summitTrackRequested) return;
-  summitTrackRequested = true;
-  if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
-
-  // Act 4 1612m Golden Summit: Water Lily (Kevin MacLeod, CC BY 4.0 — poetic warm piano & soft strings!)
-  fetch('/soundtrack/oss_act4_waterlily.mp3?v=1')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain) return;
-      summitBuf = b;
-      if (!summitGain) {
-        summitGain = audioCtx.createGain();
-        summitGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-        summitGain.connect(masterGain);
-      }
-      if (currentP >= 0.75 && !inEpilogue) {
-        maybeStartSummitTrack();
-      }
-    })
-    .catch(() => {});
-}
-
 function updateEpilogueAudio(frac) {
   lastEpilogueAudioFrac = frac;
-  if (!audioCtx || !audioOn) return;
-  const now = audioCtx.currentTime;
-  if (frac > 0.02) {
-    // Whisper-light museum reading lounge (Meditation Impromptu 02, or gentle Ripples fallback while loading)
-    ensureMidTracks();
-    const epiVol = 0.28 * Math.min(1, frac * 1.15);
-    if (xiaoGain) {
-      xiaoGain.gain.setTargetAtTime(epiVol, now, 0.55);
-      if (mistGain) mistGain.gain.setTargetAtTime(0.0005, now, 0.50);
-    } else if (mistGain) {
-      mistGain.gain.setTargetAtTime(epiVol * 0.85, now, 0.55);
-    }
-    if (summitGain) summitGain.gain.setTargetAtTime(0.0005, now, 0.55);
-    if (windGain) windGain.gain.setTargetAtTime(0.0005, now, 0.45);
-    if (streamGain) streamGain.gain.setTargetAtTime(0.0005, now, 0.45);
-  }
+  if (!audioOn) return;
+  wudangAudio.updateEpilogueMix(frac);
 }
 
 async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
-  if (audioCtx) {
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-    audioOn = true;
-    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
-    masterGain.gain.setTargetAtTime(0.62, audioCtx.currentTime, Math.max(0.25, fadeSec * 0.35));
-    syncAudioUI();
-    if (currentP >= 0.28) ensureMidTracks();
-    if (currentP >= 0.62) ensureSummitTrack();
-    if (inEpilogue) updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
-    return;
-  }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  audioCtx = new AC();
-  masterGain = audioCtx.createGain();
-  masterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-  masterGain.gain.exponentialRampToValueAtTime(0.62, audioCtx.currentTime + Math.max(0.4, fadeSec));
-  masterGain.connect(audioCtx.destination);
   audioOn = true;
+  scene3DAudioStarted = true;
   syncAudioUI();
-
-  // Priority 1A: Ripples (Kevin MacLeod, CC BY 4.0) — sparse Eastern koto/guzheng for Act 1 Mirror Pool!
-  fetch('/soundtrack/oss_act1_ripples.mp3?v=1')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || mistGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      mistGain = audioCtx.createGain();
-      const initMist = inEpilogue ? 0.22 : (currentP < 0.45 ? 0.56 : 0.001);
-      mistGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-      mistGain.gain.setTargetAtTime(initMist, audioCtx.currentTime, 0.65);
-      s.connect(mistGain);
-      mistGain.connect(masterGain);
-      s.start(0);
-    })
-    .catch(() => {});
-
-  // Priority 1B: Real mountain stream (already browser-cached from prologue, whisper-soft)
-  fetch('/opening_candidates/audio_lite/stream_lite.mp3')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || streamGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      const lpf = audioCtx.createBiquadFilter();
-      lpf.type = 'lowpass';
-      lpf.frequency.value = 2400;
-      streamGain = audioCtx.createGain();
-      streamGain.gain.setValueAtTime(inEpilogue ? 0.0005 : 0.08, audioCtx.currentTime);
-      s.connect(lpf);
-      lpf.connect(streamGain);
-      streamGain.connect(masterGain);
-      s.start(0);
-    })
-    .catch(() => {});
-
-  // Priority 1C: Delicate crystal chime accent
-  fetch('/opening_candidates/audio_lite/bell_lite.mp3')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b) return;
-      bellBuf = b;
-      if (playEntryBell) playChime(0.14, 1.12);
-    })
-    .catch(() => {});
-
-  // Staged deferred preloading for Acts 2–4 (zero network contention on Act 1 reveal!)
-  if (currentP >= 0.28) {
-    ensureMidTracks();
-  } else {
-    midDeferTimer = setTimeout(() => { midDeferTimer = 0; ensureMidTracks(); }, 1500);
+  await wudangAudio.startScene3D({
+    fadeSec,
+    playEntryBell,
+    currentP,
+    inEpilogue
+  });
+  if (inEpilogue) {
+    updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
   }
-  if (currentP >= 0.62) {
-    ensureSummitTrack();
-  } else {
-    summitDeferTimer = setTimeout(() => { summitDeferTimer = 0; ensureSummitTrack(); }, 3200);
+
+  // Staged deferred preloading for Acts 2-4 (zero network contention on Act 1 reveal)
+  if (currentP >= 0.24) {
+    wudangAudio.ensureMidTracks({ inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+  } else if (!midDeferTimer) {
+    midDeferTimer = setTimeout(() => {
+      midDeferTimer = 0;
+      wudangAudio.ensureMidTracks({ inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+    }, 1500);
+  }
+  if (currentP >= 0.56) {
+    wudangAudio.ensureSummitTrack();
+  } else if (!summitDeferTimer) {
+    summitDeferTimer = setTimeout(() => {
+      summitDeferTimer = 0;
+      wudangAudio.ensureSummitTrack();
+    }, 3200);
   }
 }
 
-function playChime(vol = 0.22, rate = 1.08) {
-  if (!audioCtx || !audioOn || !bellBuf) return;
-  try {
-    const s = audioCtx.createBufferSource();
-    s.buffer = bellBuf;
-    s.playbackRate.value = Math.max(0.95, rate);
-    const g = audioCtx.createGain(); g.gain.value = vol * 0.68;
-    s.connect(g); g.connect(masterGain);
-    s.start(0);
-  } catch (_) {}
-}
-
-// Pure procedural Web Audio D-Pentatonic Daoist Water-Drop & Guqin Harmonic (D-E-G-A-B · 与全站配乐同调!)
-const PENTATONIC_HZ = [587.33, 659.25, 783.99, 880.00, 987.77, 1174.66];
 function playWaterDropChime(wx, wz) {
-  if (!audioCtx || !audioOn) return;
-  try {
-    const now = audioCtx.currentTime;
-    const idx = Math.abs(Math.floor((wx + wz) * 0.75)) % PENTATONIC_HZ.length;
-    const baseHz = PENTATONIC_HZ[idx];
-
-    // 1. Liquid water-droplet upward pitch-blip (48ms, soft museum blend)
-    const dropOsc = audioCtx.createOscillator();
-    const dropGain = audioCtx.createGain();
-    dropOsc.type = 'sine';
-    dropOsc.frequency.setValueAtTime(baseHz * 0.74, now);
-    dropOsc.frequency.exponentialRampToValueAtTime(baseHz * 1.22, now + 0.048);
-    dropGain.gain.setValueAtTime(0.0001, now);
-    dropGain.gain.exponentialRampToValueAtTime(0.095, now + 0.008);
-    dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-    dropOsc.connect(dropGain);
-    dropGain.connect(masterGain);
-    dropOsc.start(now);
-    dropOsc.stop(now + 0.16);
-
-    // 2. Shimmering Guqin-harmonic overtone resonance (1.65s warm tail)
-    const bellOsc = audioCtx.createOscillator();
-    const bellGain = audioCtx.createGain();
-    bellOsc.type = 'triangle';
-    bellOsc.frequency.setValueAtTime(baseHz, now + 0.015);
-    bellGain.gain.setValueAtTime(0.0001, now + 0.015);
-    bellGain.gain.exponentialRampToValueAtTime(0.055, now + 0.048);
-    bellGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.65);
-    bellOsc.connect(bellGain);
-    bellGain.connect(masterGain);
-    bellOsc.start(now + 0.015);
-    bellOsc.stop(now + 1.70);
-  } catch (_) {}
+  if (!audioOn) return;
+  wudangAudio.playWaterDropChime(wx, wz, camera);
 }
 
 const audioBtn = document.getElementById('audioBtn');
@@ -3207,14 +3801,14 @@ audioBtn.addEventListener('click', () => {
     interlude.setSound(preferredSound);
     return;
   }
-  if (!audioCtx) {
+  if (!wudangAudio.hasContext() || !scene3DAudioStarted) {
     preferredSound = true;
-    initAudio();
+    initAudio({ fadeSec: 0.9, playEntryBell: false });
     return;
   }
   audioOn = !audioOn;
   preferredSound = audioOn;
-  masterGain.gain.setTargetAtTime(audioOn ? 0.62 : 0.0001, audioCtx.currentTime, 0.25);
+  wudangAudio.setSoundEnabled(audioOn, 0.35);
   syncAudioUI();
 });
 
@@ -3313,6 +3907,24 @@ function sampleRoute(p) {
 const trackEl = document.getElementById('openingTrack');
 const epilogueSectionEl = document.getElementById('epilogueSection');
 let isVirtualScrollSync = false;
+let virtualSyncUntil = 0;
+let lastSyncedScrollY = -9999;
+let activeScrollTween = null;
+
+function cancelScrollTween() {
+  if (activeScrollTween) {
+    activeScrollTween.kill();
+    activeScrollTween = null;
+  }
+}
+
+function syncWindowScroll(y, guardMs = 360) {
+  isVirtualScrollSync = true;
+  lastSyncedScrollY = Math.round(y);
+  virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + guardMs);
+  window.scrollTo(0, y);
+  requestAnimationFrame(() => { isVirtualScrollSync = false; });
+}
 
 function getTrackMaxScroll() {
   return Math.max(1, trackEl.offsetHeight - window.innerHeight);
@@ -3373,7 +3985,11 @@ ScrollTrigger.create({
   start: 'top top',
   end: 'bottom bottom',
   onUpdate: (self) => {
-    if (!entered || isVirtualScrollSync) return;
+    const sy = window.scrollY || window.pageYOffset || 0;
+    if (!entered || isVirtualScrollSync || performance.now() < virtualSyncUntil) return;
+    if (Math.abs(sy - lastSyncedScrollY) <= 10) return;
+    cancelEntryGlide();
+    cancelScrollTween();
     targetP = self.progress;
     wakeAltRuler();
     syncEpilogueScrollState();
@@ -3391,8 +4007,7 @@ function cancelEntryGlide() {
   }
 }
 
-// Single-stage brisk & silky virtual wheel & touch scroll engine (yields cleanly to 2D Epilogue & Modals!)
-let lastTouchY = null;
+// Single-source-of-truth wheel & native-touch scroll engine (syncs window.scrollY to targetP only, yields cleanly to 2D Epilogue & Modals!)
 let wheelExitGuard = 0;
 window.addEventListener('wheel', (e) => {
   if (!entered || interludeActive || portalZooming) return;
@@ -3402,6 +4017,7 @@ window.addEventListener('wheel', (e) => {
   const sy = window.scrollY || window.pageYOffset || 0;
   if (sy > maxS + 4) return;
   cancelEntryGlide();
+  cancelScrollTween();
   if (inspecting) {
     e.preventDefault();
     if (performance.now() - wheelExitGuard > 450 && Math.abs(e.deltaY) > 12) {
@@ -3417,34 +4033,24 @@ window.addEventListener('wheel', (e) => {
   e.preventDefault();
   dy = THREE.MathUtils.clamp(dy, -360, 360);
   targetP = THREE.MathUtils.clamp(targetP + dy * 0.00046, 0, 1);
+  syncWindowScroll(targetP * maxS, 140);
   wakeAltRuler();
 }, { passive: false });
 
+// Let native touch scrolling drive ScrollTrigger -> targetP smoothly without fighting!
 window.addEventListener('touchstart', (e) => {
   if (!entered || interludeActive || portalZooming || inspecting || e.touches.length !== 1) return;
   if (e.target && e.target.closest && e.target.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) return;
   if (epilogue && epilogue.getState().modalOpen) return;
   if ((window.scrollY || window.pageYOffset || 0) > getTrackMaxScroll() + 4) return;
   cancelEntryGlide();
-  lastTouchY = e.touches[0].clientY;
+  cancelScrollTween();
 }, { passive: true });
-window.addEventListener('touchmove', (e) => {
-  if (lastTouchY === null || !entered || interludeActive || portalZooming || inspecting || e.touches.length !== 1) return;
-  if (e.target && e.target.closest && e.target.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) return;
-  if (epilogue && epilogue.getState().modalOpen) return;
-  if ((window.scrollY || window.pageYOffset || 0) > getTrackMaxScroll() + 4) { lastTouchY = null; return; }
-  const y = e.touches[0].clientY;
-  const dy = lastTouchY - y;
-  lastTouchY = y;
-  if (targetP >= 0.996 && dy > 0 && epilogueSectionEl) { lastTouchY = null; return; }
-  targetP = THREE.MathUtils.clamp(targetP + dy * 0.0011, 0, 1);
-  wakeAltRuler();
-}, { passive: true });
-window.addEventListener('touchend', () => { lastTouchY = null; }, { passive: true });
 
 function restore3DFromEpilogue(p = 0.88) {
   if (!entered) enterExperience(false);
   cancelEntryGlide();
+  cancelScrollTween();
   const clamped = THREE.MathUtils.clamp(p, 0, 1);
   inEpilogue = false;
   epiloguePaused = false;
@@ -3457,8 +4063,9 @@ function restore3DFromEpilogue(p = 0.88) {
   if (floatLabelsEl) floatLabelsEl.style.opacity = '';
   const maxS = getTrackMaxScroll();
   isVirtualScrollSync = true;
+  virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + 720);
   window.scrollTo({ top: clamped * maxS, behavior: prefersReduced ? 'auto' : 'smooth' });
-  setTimeout(() => { isVirtualScrollSync = false; }, 650);
+  setTimeout(() => { isVirtualScrollSync = false; }, 680);
   targetP = clamped;
   currentP = clamped;
   const s = sampleRoute(clamped);
@@ -3466,7 +4073,7 @@ function restore3DFromEpilogue(p = 0.88) {
   camCurLook.copy(s.look);
   camera.position.copy(camCurPos);
   camera.lookAt(camCurLook);
-  setActiveTerrace(getActiveTerraceIdx(camera.position.z));
+  setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
   updateStageUI(clamped, s.alt);
   wakeAltRuler();
 }
@@ -3495,6 +4102,7 @@ function scrollToEpilogue(instant = false) {
   }
   if (!entered) enterExperience(false);
   cancelEntryGlide();
+  cancelScrollTween();
   closeDrawer();
   clear3DHoverChrome();
   bgVisible = false;
@@ -3505,16 +4113,12 @@ function scrollToEpilogue(instant = false) {
   if (epilogueSectionEl) {
     const destY = epilogueSectionEl.offsetTop;
     if (instant || prefersReduced) {
-      isVirtualScrollSync = true;
-      window.scrollTo(0, destY);
-      isVirtualScrollSync = false;
+      syncWindowScroll(destY, 220);
       syncEpilogueScrollState();
     } else {
       // Pre-position right at the bottom border of the 1120vh track if far above so smooth glide lands briskly!
       if ((window.scrollY || 0) < maxS - 180) {
-        isVirtualScrollSync = true;
-        window.scrollTo(0, maxS);
-        isVirtualScrollSync = false;
+        syncWindowScroll(maxS, 220);
       }
       if (epilogue && typeof epilogue.scrollToEpilogue === 'function') {
         epilogue.scrollToEpilogue();
@@ -3547,7 +4151,7 @@ const epilogue = initV7Epilogue({
   onReturnTo3D: () => restore3DFromEpilogue(0.88),
   onReturnToGate: () => restore3DFromEpilogue(0.13),
   onToggleAudio: () => { audioBtn.click(); return audioOn; },
-  onPlayBell: () => playChime(0.48, 0.78),
+  onPlayBell: () => wudangAudio.playTempleBell({ gain: 0.54, rate: 0.96, pan: 0, duckDb: -3.0 }),
   getBehaviorStats,
   captureLive3DSnapshot
 });
@@ -3555,6 +4159,7 @@ const epilogue = initV7Epilogue({
 function scrollToProgress(p, dur = 1.45) {
   if (!entered) enterExperience(false);
   cancelEntryGlide();
+  cancelScrollTween();
   if (inEpilogue || epiloguePaused || (window.scrollY || 0) > getTrackMaxScroll() + 4 || document.body.classList.contains('in-epilogue')) {
     inEpilogue = false;
     epiloguePaused = false;
@@ -3565,23 +4170,31 @@ function scrollToProgress(p, dur = 1.45) {
     if (altRulerEl) altRulerEl.style.opacity = '';
     if (stageCaption) stageCaption.style.opacity = '';
     if (floatLabelsEl) floatLabelsEl.style.opacity = '';
-    isVirtualScrollSync = true;
-    window.scrollTo(0, THREE.MathUtils.clamp(p, 0, 1) * getTrackMaxScroll());
-    isVirtualScrollSync = false;
+    syncWindowScroll(THREE.MathUtils.clamp(p, 0, 1) * getTrackMaxScroll(), 260);
   }
   const clamped = THREE.MathUtils.clamp(p, 0, 1);
   wakeAltRuler();
   if (prefersReduced) {
     targetP = clamped;
     currentP = clamped;
+    syncWindowScroll(clamped * getTrackMaxScroll(), 260);
     return;
   }
+  virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + dur * 1000 + 280);
   const obj = { v: targetP };
-  gsap.to(obj, {
+  activeScrollTween = gsap.to(obj, {
     v: clamped,
     duration: dur,
     ease: 'power2.inOut',
-    onUpdate: () => { targetP = obj.v; }
+    onUpdate: () => {
+      targetP = obj.v;
+      syncWindowScroll(targetP * getTrackMaxScroll(), 180);
+    },
+    onComplete: () => {
+      activeScrollTween = null;
+      targetP = clamped;
+      syncWindowScroll(clamped * getTrackMaxScroll(), 240);
+    }
   });
 }
 
@@ -3594,6 +4207,7 @@ function reveal3DTerrace1({ glide = true } = {}) {
   if (revealed3DForRun) return;
   revealed3DForRun = true;
   cancelEntryGlide();
+  cancelScrollTween();
   glPaused = false;
   entered = true;
   document.body.classList.remove('locked');
@@ -3608,9 +4222,7 @@ function reveal3DTerrace1({ glide = true } = {}) {
   const pStart = useGlide ? 0.09 : 0.13;
   const pEnd = 0.13;
 
-  isVirtualScrollSync = true;
-  window.scrollTo(0, pStart * maxScroll);
-  requestAnimationFrame(() => { isVirtualScrollSync = false; });
+  syncWindowScroll(pStart * maxScroll, 240);
 
   targetP = pStart;
   currentP = pStart;
@@ -3622,8 +4234,8 @@ function reveal3DTerrace1({ glide = true } = {}) {
   camera.position.copy(camCurPos);
   camera.lookAt(camCurLook);
 
-  // Guarantee ONLY Terrace 1 Nine-Bend Red Wall mirror pool is active underneath the dissolve!
-  setActiveTerrace(1);
+  // Ensure Terrace 1 Nine-Bend Red Wall mirror pool is active underneath the dissolve!
+  setActiveTerrace(1, camera.position.z);
 
   // Drop first gentle welcome water ripple on Terrace 1 mirror pool as the celadon mist parts!
   const nowSec = timer.getElapsed();
@@ -3641,9 +4253,12 @@ function reveal3DTerrace1({ glide = true } = {}) {
       ease: 'power2.out',
       onUpdate: () => {
         targetP = glideObj.p;
+        syncWindowScroll(targetP * getTrackMaxScroll(), 180);
       },
       onComplete: () => {
         entryGlideTween = null;
+        targetP = pEnd;
+        syncWindowScroll(pEnd * getTrackMaxScroll(), 220);
       }
     });
     entryRippleTimer = setTimeout(() => {
@@ -3680,9 +4295,7 @@ interlude = createWudangInterlude({
       initAudio({ fadeSec: 1.2, playEntryBell: false });
     } else {
       audioOn = false;
-      if (audioCtx && masterGain) {
-        masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
-      }
+      wudangAudio.setSoundEnabled(false, 0.30);
       syncAudioUI();
     }
   },
@@ -3712,6 +4325,8 @@ function startPortalToInterlude({ withSound = true, instant = false } = {}) {
   closeDrawer();
 
   preferredSound = !!withSound;
+  // Synchronously unlock the single shared AudioContext while browser user-gesture token is active!
+  wudangAudio.unlockFromGesture();
   revealed3DForRun = false;
   // Immediately pause 3D WebGL BEFORE portal zoom so the 1.45s CSS zoom & interlude launch have 100% GPU headroom!
   glPaused = true;
@@ -3784,10 +4399,7 @@ function replayInterlude() {
   if (interludeActive || portalZooming) return;
   closeDrawer();
   revealed3DForRun = false;
-  // Quietly fade out 3D scene audio so WudangInterlude's 6-track soundscape plays cleanly
-  if (audioCtx && masterGain) {
-    masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.22);
-  }
+  // WudangInterlude shares the unified AudioContext and smoothly crossfades 3D stems out
   interludeActive = true;
   glPaused = true;
   document.body.classList.add('interlude-active');
@@ -3924,8 +4536,11 @@ function inspectWindow(win, { replayInk = true } = {}) {
 
   // Keep corridor scroll synced cleanly if switching across paintings/terraces
   if (typeof win.stopP === 'number') {
+    cancelEntryGlide();
+    cancelScrollTween();
     targetP = win.stopP;
     currentP = win.stopP;
+    syncWindowScroll(targetP * getTrackMaxScroll(), 200);
   }
   if (replayInk) {
     entry.animVal = 0.0; // Triggers live 「白描墨稿 -> 青绿丹青 -> 真实武当」 2.8s reveal!
@@ -3941,7 +4556,11 @@ function inspectWindow(win, { replayInk = true } = {}) {
   };
   populateInspectStage(win, { kind: 'window', winIdx });
   hoverPill.classList.remove('show');
-  playChime(0.28, 1.15);
+  wudangAudio.playDaoistQing({
+    gain: 0.28,
+    rate: 1.02,
+    pan: wudangAudio.computePanFrom3D(entry.basePos.x, entry.basePos.z, camera)
+  });
 }
 
 function inspectArtifact() {
@@ -3954,7 +4573,11 @@ function inspectArtifact() {
   };
   populateInspectStage(TWELVE_BEAMS_INFO, { kind: 'artifact' });
   hoverPill.classList.remove('show');
-  playChime(0.32, 1.28);
+  wudangAudio.playWoodMortise({
+    exploded: false,
+    gain: 0.50,
+    pan: wudangAudio.computePanFrom3D(c.x, c.z, camera)
+  });
 }
 
 function inspectDragon() {
@@ -3964,8 +4587,11 @@ function inspectDragon() {
     ? new THREE.Vector3(0, 0, 1).applyQuaternion(grp.quaternion).normalize()
     : new THREE.Vector3(0.53, 0, 0.85);
   wheelExitGuard = performance.now();
+  cancelEntryGlide();
+  cancelScrollTween();
   targetP = 0.685;
   currentP = 0.685;
+  syncWindowScroll(targetP * getTrackMaxScroll(), 200);
   inspecting = {
     kind: 'dragon',
     camPos: c.clone().addScaledVector(fwd, 4.6).add(new THREE.Vector3(0, 0.12, 0)),
@@ -3976,15 +4602,23 @@ function inspectDragon() {
   }
   populateInspectStage(DRAGON_INFO, { kind: 'dragon' });
   hoverPill.classList.remove('show');
-  playChime(0.38, 0.92);
+  wudangAudio.playTempleBell({
+    gain: 0.44,
+    rate: 0.94,
+    pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
+    duckDb: -2.6
+  });
 }
 
 function inspectGoldenHall() {
   const grp = acts34 && acts34.goldenHallGroup;
   const c = grp ? grp.position.clone() : new THREE.Vector3(0, TERRACE4_Y, -229.2);
   wheelExitGuard = performance.now();
+  cancelEntryGlide();
+  cancelScrollTween();
   targetP = 0.90;
   currentP = 0.90;
+  syncWindowScroll(targetP * getTrackMaxScroll(), 200);
   inspecting = {
     kind: 'golden_hall',
     camPos: new THREE.Vector3(c.x, c.y + 4.55, c.z + 19.5),
@@ -3992,7 +4626,12 @@ function inspectGoldenHall() {
   };
   populateInspectStage(GOLDEN_HALL_INFO, { kind: 'golden_hall' });
   hoverPill.classList.remove('show');
-  playChime(0.46, 0.74);
+  wudangAudio.playTempleBell({
+    gain: 0.62,
+    rate: 0.88,
+    pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
+    duckDb: -3.4
+  });
 }
 
 function closeDrawer() {
@@ -4017,11 +4656,11 @@ insNextBtn.addEventListener('click', () => {
 insRepaintBtn.addEventListener('click', () => {
   if (!inspecting || inspecting.kind !== 'window' || !inspecting.entry) return;
   inspecting.entry.animVal = 0.0;
-  playChime(0.24, 1.24);
+  wudangAudio.playDaoistQing({ gain: 0.24, rate: 1.12, pan: 0 });
 });
 insExplodeBtn.addEventListener('click', () => {
   beamsExploded = !beamsExploded;
-  playChime(0.24, beamsExploded ? 1.35 : 0.98);
+  wudangAudio.playWoodMortise({ exploded: beamsExploded, gain: 0.52, pan: 0 });
 });
 document.getElementById('routeBtn').addEventListener('click', () => {
   if (epilogueSectionEl) scrollToEpilogue(false);
@@ -4050,11 +4689,17 @@ window.addEventListener('keydown', (e) => {
   if (!entered || portalZooming || inspecting || inEpilogue) return;
   if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
     e.preventDefault();
+    cancelEntryGlide();
+    cancelScrollTween();
     targetP = THREE.MathUtils.clamp(targetP + (e.key === 'PageDown' ? 0.08 : 0.035), 0, 1);
+    syncWindowScroll(targetP * getTrackMaxScroll(), 160);
     wakeAltRuler();
   } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
     e.preventDefault();
+    cancelEntryGlide();
+    cancelScrollTween();
     targetP = THREE.MathUtils.clamp(targetP - (e.key === 'PageUp' ? 0.08 : 0.035), 0, 1);
+    syncWindowScroll(targetP * getTrackMaxScroll(), 160);
     wakeAltRuler();
   }
 });
@@ -4462,12 +5107,13 @@ let lastCascadeRipple = 0;
 renderer.setAnimationLoop(() => {
   if (document.hidden) return;
   timer.update();
-  const dt = Math.min(0.05, timer.getDelta());
+  const rawDt = Math.min(0.5, timer.getDelta());
+  const dt = Math.min(0.05, rawDt);
   simTime += dt;
   const t = simTime;
 
-  // Always drive smooth 00 -> 100 preloader odometer until ready
-  if (!heroReady) updatePreloader(dt);
+  // Always drive smooth 00 -> 100 preloader odometer until ready (wall-clock dt so low-FPS GPUs never stall!)
+  if (!heroReady) updatePreloader(rawDt);
 
   // Update custom Daoist Taiji-Bagua cursor even while interlude plays!
   if (bgVisible && bgCoreEl && bgRingEl) {
@@ -4480,15 +5126,15 @@ renderer.setAnimationLoop(() => {
   // Sync 3D -> 2D Epilogue fade & pause state before skipping WebGL work
   syncEpilogueScrollState();
 
-  // Pause 3D WebGL loop while fullscreen WudangInterlude plays OR while reading 2D Epilogue (100% GPU savings!)
-  if (glPaused || epiloguePaused) return;
+  // Pause 3D WebGL loop while fullscreen WudangInterlude plays, Shichen postcard modal is open, OR reading 2D Epilogue (100% GPU savings!)
+  if (glPaused || epiloguePaused || (epilogue && epilogue.getState().modalOpen)) return;
 
-  // Adaptive DPR check
+  // Keep full native DPR on desktop for crisp MSAA visual perfection (only gently throttle on severe mobile lag)
   emaMs = emaMs * 0.94 + (dt * 1000) * 0.06;
-  if (emaMs > 23.0) {
+  if (isMobile && emaMs > 34.0) {
     lowCount++;
-    if (lowCount > 45 && curDpr > 1.0) {
-      curDpr = Math.max(1.0, curDpr - 0.15);
+    if (lowCount > 60 && curDpr > 1.15) {
+      curDpr = Math.max(1.15, curDpr - 0.12);
       renderer.setPixelRatio(curDpr);
       lowCount = 0;
     }
@@ -4503,14 +5149,6 @@ renderer.setAnimationLoop(() => {
   currentP += (targetP - currentP) * (1.0 - Math.exp(-dampRate * dt));
   const vel = Math.abs(currentP - prevP) / Math.max(dt, 0.001);
   prevP = currentP;
-
-  // Quietly keep native scrollbar position mirrored with virtual scroll ONLY while within 3D track!
-  const maxS = getTrackMaxScroll();
-  if (entered && !inEpilogue && (window.scrollY || 0) <= maxS + 2 && Math.abs(targetP - currentP) > 0.0003) {
-    isVirtualScrollSync = true;
-    window.scrollTo(0, currentP * maxS);
-    isVirtualScrollSync = false;
-  }
 
   // Smooth mouse parallax
   mouseSmooth.lerp(mouseNdc, Math.min(1, dt * 4.5));
@@ -4565,15 +5203,15 @@ renderer.setAnimationLoop(() => {
     camera.updateProjectionMatrix();
   }
 
-  // 4. Strictly 1-Active-Reflector Handoff across ALL 4 Elevated Mirror Terraces (0m, +3.6m, +9.2m, +16.0m)!
+  // 4. Seamless Overlapping Multi-Reflector Handoff across ALL 4 Elevated Mirror Terraces (ZERO snap-switch!)
   const activeTIdx = getActiveTerraceIdx(camera.position.z);
-  setActiveTerrace(activeTIdx);
+  setActiveTerrace(activeTIdx, camera.position.z);
   const activeMirrorNow = getActiveMirrorByIdx(activeTIdx);
 
-  // Gently track skyDome & outer 72-peaks mountain rings along z so Acts 3–4 remain gloriously framed!
-  skyDome.position.set(0, 6 + camera.position.y * 0.55, -45 + camera.position.z * 0.65);
+  // Gently track skyDome & outer 72-peaks mountain rings with true depth-ordered parallax (far slower than mid!)
+  skyDome.position.set(0, 6 + camera.position.y * 0.55, -45 + camera.position.z * 0.88);
   for (const mr of mountainRingEntries) {
-    mr.mesh.position.z = mr.baseZ + camera.position.z * 0.65;
+    mr.mesh.position.z = mr.baseZ + camera.position.z * mr.parallaxZ;
     mr.mesh.position.y = mr.baseY + camera.position.y * 0.42;
   }
 
@@ -4628,17 +5266,52 @@ renderer.setAnimationLoop(() => {
     u.uCursorWorld.value.copy(cursorWorld);
     u.uMorningMix.value = Math.max(morningMix, summitMix);
   }
+  // Sync 5-Act Sun Direction, Color, Dynamic Camera-Following Soft Shadow Frustum & Dual Poly Haven HDRI IBL!
+  const sunX = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.56, -0.40, morningMix), -0.32, summitMix);
+  const sunY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.58, 0.78, morningMix), 0.44, summitMix);
+  const sunZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.34, 0.28, morningMix), -0.82, summitMix);
+  curSunDir.set(sunX, sunY, sunZ).normalize();
+  curSunColor.setRGB(
+    THREE.MathUtils.lerp(1.04, 1.24, summitMix),
+    THREE.MathUtils.lerp(0.95, 0.96, summitMix),
+    THREE.MathUtils.lerp(0.80, 0.66, summitMix)
+  );
+  dirLight.color.setRGB(
+    THREE.MathUtils.lerp(1.0, 1.0, summitMix),
+    THREE.MathUtils.lerp(0.95, 0.86, summitMix),
+    THREE.MathUtils.lerp(0.85, 0.64, summitMix)
+  );
+  dirLight.intensity = THREE.MathUtils.lerp(1.95, 2.35, Math.max(morningMix * 0.5, summitMix));
+  hemiLight.intensity = THREE.MathUtils.lerp(1.22, 1.45, Math.max(morningMix * 0.6, summitMix));
+
+  // Texel-snapped dynamic shadow frustum tracking the camera cleanly across all 240m of Wudang!
+  const sSnap = 0.25;
+  const stx = Math.round(camera.position.x / sSnap) * sSnap;
+  const sty = Math.round(camera.position.y / sSnap) * sSnap;
+  const stz = Math.round((camera.position.z - 12.0) / sSnap) * sSnap;
+  dirLight.target.position.set(stx, sty, stz);
+  dirLight.position.set(stx + curSunDir.x * 36.0, sty + curSunDir.y * 36.0, stz + curSunDir.z * 36.0);
+
+  // Swap Poly Haven 1K HDRI cleanly inside Three-Heaven-Gates clouds (Dawn Acts 1-3 <-> Sunrise Act 4)
+  if (summitMix >= 0.48 && envSunriseTex && activeEnvKey !== 'sunrise') {
+    scene.environment = envSunriseTex;
+    activeEnvKey = 'sunrise';
+  } else if (summitMix < 0.42 && envDawnTex && activeEnvKey !== 'dawn') {
+    scene.environment = envDawnTex;
+    activeEnvKey = 'dawn';
+  }
+  scene.environmentIntensity = THREE.MathUtils.lerp(0.84, 1.18, summitMix);
+
   for (const am of archMats) {
     am.uniforms.uFogColor.value.copy(curFog);
     am.uniforms.uFogDensity.value = finalDensity;
     am.uniforms.uMorningMix.value = morningMix;
     am.uniforms.uDawnMix.value = summitMix;
+    am.uniforms.uSunDir.value.copy(curSunDir);
+    am.uniforms.uSunColor.value.copy(curSunColor);
   }
   cascadeMat.uniforms.uTime.value = t;
   underCloudMat.uniforms.uTime.value = t;
-  alcoveGlowMat.uniforms.uTime.value = t;
-  alcoveGlowMat.uniforms.uFogColor.value.copy(curFog);
-  alcoveGlowMat.uniforms.uFogDensity.value = finalDensity;
   for (const mm of mountainMats) {
     mm.uniforms.uTime.value = t;
     mm.uniforms.uFogColor.value.copy(curFog);
@@ -4746,7 +5419,11 @@ renderer.setAnimationLoop(() => {
     }
 
     // Physical 3D detachment (+0.36m off wall) + sculptural Bagua-cursor 3D tilt during inspection!
+    // Wall-mounted picture lamp stays anchored in mountGrp, and wall SDF contact shadow softens via spotLiftArr!
     const lift = we.inspectMix * 0.36;
+    if (typeof we.winIdx === 'number' && we.winIdx < MAX_SPOTS) {
+      spotLiftArr[we.winIdx] = we.inspectMix;
+    }
     we.group.position.copy(we.basePos).addScaledVector(we.normal, lift);
     const targetTX = isFocused ? mouseSmooth.x * 0.062 : 0.0;
     const targetTY = isFocused ? -mouseSmooth.y * 0.042 : 0.0;
@@ -4847,42 +5524,23 @@ renderer.setAnimationLoop(() => {
     );
   }
 
-  // Weightless Celadon 5-Act Crossfade (L1 Sunlit Mirror Pool -> L2 Celadon Morning Mist -> L3 Sea of Clouds Sunrise!)
-  if (audioCtx && audioOn && !inEpilogue) {
-    const nowA = audioCtx.currentTime;
-    if (currentP >= 0.26) ensureMidTracks();
-    if (currentP >= 0.60) ensureSummitTrack();
+  // Unified Spatial Equal-Power 5-Act Crossfade (throttled ~20Hz AudioParam updates, zero 60fps spam)
+  if (audioOn && !inEpilogue) {
+    wudangAudio.updateScene3DMix({
+      currentP,
+      altitudeM: sample.alt,
+      morningMix,
+      nanyanEnter,
+      nanyanMix,
+      mistGateMix,
+      summitMix,
+      elapsedSec: t
+    });
 
-    // Start L3 Sea of Clouds Sunrise cleanly from 0:00 shimmering harp sparkles on Summit approach
-    if (currentP >= 0.75) {
-      maybeStartSummitTrack();
-    } else if (currentP < 0.54 && summitSrc) {
-      stopSummitTrack();
-    }
-
-    const act1Mist = THREE.MathUtils.lerp(0.56, 0.05, morningMix) * (1.0 - nanyanEnter * 0.90) * (1.0 - summitMix);
-    const act1Stream = THREE.MathUtils.lerp(0.08, 0.015, morningMix) * (1.0 - nanyanEnter * 0.85);
-    const act23Xiao = THREE.MathUtils.lerp(0.001, 0.56, morningMix)
-      * (1.0 - mistGateMix * 0.52)
-      * (1.0 - summitMix);
-    const act3Wind = 0.003 + nanyanMix * 0.14 + mistGateMix * 0.16 + summitMix * 0.04;
-    const act4Summit = THREE.MathUtils.smoothstep(currentP, 0.75, 0.83) * 0.66;
-
-    if (mistGain) mistGain.gain.setTargetAtTime(Math.max(0.0005, act1Mist), nowA, 0.55);
-    if (streamGain) streamGain.gain.setTargetAtTime(Math.max(0.0005, act1Stream), nowA, 0.45);
-    if (xiaoGain) xiaoGain.gain.setTargetAtTime(Math.max(0.0005, act23Xiao), nowA, 0.50);
-    if (xiaoLPF) {
-      // Bright luminous celadon clarity (never dark or muddy!)
-      const targetCutoff = THREE.MathUtils.lerp(9500, 14500, nanyanEnter);
-      xiaoLPF.frequency.setTargetAtTime(targetCutoff, nowA, 0.55);
-    }
-    if (windGain) windGain.gain.setTargetAtTime(Math.max(0.0005, act3Wind), nowA, 0.45);
-    if (summitGain) summitGain.gain.setTargetAtTime(Math.max(0.0005, act4Summit), nowA, 0.55);
-
-    // Whisper-light chime only on Act 2 Zixiao entry
+    // Crisp Daoist qing accent upon arriving at Act 2 Zixiao Palace
     if (morningMix > 0.65 && lastChimeTerrace < 1) {
       lastChimeTerrace = 1;
-      playChime(0.14, 1.12);
+      wudangAudio.playDaoistQing({ gain: 0.26, rate: 0.98, pan: 0.12 });
     } else if (currentP < 0.20) {
       lastChimeTerrace = 0;
     }
@@ -4901,4 +5559,32 @@ renderer.setAnimationLoop(() => {
   } else {
     renderer.render(scene, camera);
   }
+});
+
+// Clean GPU resource disposal on page unload to prevent WebGL context & render-target leaks
+window.addEventListener('pagehide', () => {
+  try {
+    renderer.setAnimationLoop(null);
+    if (pmremGen) pmremGen.dispose();
+    if (envFallbackTex) envFallbackTex.dispose();
+    if (envDawnTex) envDawnTex.dispose();
+    if (envSunriseTex) envSunriseTex.dispose();
+    if (tileMaps) {
+      if (tileMaps.diff) tileMaps.diff.dispose();
+      if (tileMaps.nor) tileMaps.nor.dispose();
+      if (tileMaps.rough) tileMaps.rough.dispose();
+    }
+    if (composerTarget) composerTarget.dispose();
+    if (composer) composer.dispose();
+    scene.traverse((obj) => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m && typeof m.dispose === 'function') m.dispose();
+        }
+      }
+    });
+    renderer.dispose();
+  } catch (_) {}
 });

@@ -201,7 +201,7 @@ export const POSTCARD_STAMPS = {
   jinding_gold: {
     id: 'jinding_gold',
     name: '天柱金殿',
-    value: '80分',
+    value: '云海珍藏',
     bandColor: '#7B241C',
     goldColor: '#F3D792',
     img: '/gallery_real/jinding_classic.jpg',
@@ -210,7 +210,7 @@ export const POSTCARD_STAMPS = {
   zixiao_tiles: {
     id: 'zixiao_tiles',
     name: '孔雀琉璃',
-    value: '80分',
+    value: '云海珍藏',
     bandColor: '#154A58',
     goldColor: '#F3D792',
     img: '/gallery_real/zixiao_tiles.jpg',
@@ -219,7 +219,7 @@ export const POSTCARD_STAMPS = {
   sunrise_wudang: {
     id: 'sunrise_wudang',
     name: '仙山破晓',
-    value: '80分',
+    value: '云海珍藏',
     bandColor: '#1E463E',
     goldColor: '#F3D792',
     img: '/real_v7/photos/sunrise_wudang.jpg',
@@ -228,7 +228,7 @@ export const POSTCARD_STAMPS = {
   taizipo_wall: {
     id: 'taizipo_wall',
     name: '九曲红墙',
-    value: '80分',
+    value: '云海珍藏',
     bandColor: '#7B241C',
     goldColor: '#F3D792',
     img: '/real_v7/photos/taizipo_a.jpg',
@@ -254,8 +254,8 @@ const SOLAR_TERMS = [
 ];
 const UPPER_DIGITS = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
 
-const FONT_SERIF = '"Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif';
-const FONT_KAI = '"Kaiti SC", "STKaiti", "LXGW WenKai", "AR PL UKai CN", "KaiTi", "Noto Serif CJK SC", serif';
+const FONT_SERIF = '"WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif';
+const FONT_KAI = '"WudangKai", "Kaiti SC", "STKaiti", "LXGW WenKai", "AR PL UKai CN", "KaiTi", "WudangSerif", serif';
 const FONT_SANS = '"Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
 
 const imgCache = new Map();
@@ -698,11 +698,28 @@ function drawGoldLeadSeal(ctx, cx, cy, w, h, text, pal) {
   ctx.restore();
 }
 
+const VERT_PUNCT_TOP_RIGHT = new Set(['，', '。', '、', '；', '：', '！', '？']);
+const VERT_PUNCT_ROTATE = new Set(['「', '」', '『', '』', '《', '》', '（', '）', '—', '…']);
+
 function drawVerticalText(ctx, text, cx, topY, stepY) {
   const chars = Array.from(String(text || ''));
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  chars.forEach((ch, idx) => ctx.fillText(ch, cx, topY + idx * stepY));
+  chars.forEach((ch, idx) => {
+    const y = topY + idx * stepY;
+    if (VERT_PUNCT_TOP_RIGHT.has(ch)) {
+      // Authentic traditional East Asian vertical typography: place commas & periods in upper-right cell corner!
+      ctx.fillText(ch, cx + stepY * 0.28, y - stepY * 0.22);
+    } else if (VERT_PUNCT_ROTATE.has(ch)) {
+      ctx.save();
+      ctx.translate(cx, y);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.fillText(ch, cx, y);
+    }
+  });
   return topY + chars.length * stepY;
 }
 
@@ -771,7 +788,7 @@ function drawColorPhotoStamp(ctx, sx, sy, sw, sh, stamp, onAsyncReady) {
   octx.fillText(stamp.name, ix + iw * 0.08, iy + ih * 0.945);
 
   octx.fillStyle = stamp.goldColor;
-  octx.font = `700 ${Math.round(cw * 0.095)}px ${FONT_SANS}`;
+  octx.font = `600 ${Math.round(cw * 0.068)}px ${FONT_SERIF}`;
   octx.textAlign = 'right';
   octx.fillText(stamp.value, ix + iw * 0.92, iy + ih * 0.945);
 
@@ -779,7 +796,7 @@ function drawColorPhotoStamp(ctx, sx, sy, sw, sh, stamp, onAsyncReady) {
   octx.font = `500 ${Math.round(cw * 0.056)}px ${FONT_SERIF}`;
   octx.textAlign = 'left';
   octx.textBaseline = 'top';
-  octx.fillText('中国邮政 · 武当', ix + iw * 0.08, iy + ih * 0.06);
+  octx.fillText('武当邮驿 · 仙山', ix + iw * 0.08, iy + ih * 0.06);
 
   octx.restore();
 
@@ -1287,7 +1304,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
   ctx.font = `500 ${Math.round(13.5 * sc)}px ${FONT_SANS}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('中国邮政明信片  ·  湖北十堰武当山', zipX, zipY + boxH + Math.round(25 * sc));
+  ctx.fillText('武当山云海时辰纪念笺  ·  湖北十堰', zipX, zipY + boxH + Math.round(25 * sc));
 
   const midX = Math.round(W * 0.538);
   const divTop = m + Math.round(48 * sc);
