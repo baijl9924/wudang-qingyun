@@ -115,7 +115,7 @@ async function testDataMatPhase() {
   checkSyntax('web/js/v7-opening.js');
 
   const dataMod = await import(pathToFileURL(path.join(ROOT, dataRel)).href);
-  assert.equal(dataMod.WINDOWS.length, 13, 'WINDOWS must have 13 entries');
+  assert.equal(dataMod.WINDOWS.length, 10, 'WINDOWS must have 10 Terrace 1-2 palace entries');
   assert.equal(dataMod.STAGES[0].maxP, 0.085, 'STAGES[0].maxP must remain 0.085');
   assert.equal(dataMod.redWallInnerX(0), dataMod.redWallCenterX(0) - 0.33, 'redWallInnerX offset mismatch');
 

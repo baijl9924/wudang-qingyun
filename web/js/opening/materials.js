@@ -1,0 +1,757 @@
+import * as THREE from 'three';
+import { WINDOWS } from './scene-data.js?v=1';
+
+export function createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso, isMobile }) {
+/* ============================================================================
+   5. BUILDHALL.JS-INSPIRED SCULPTURAL ARCHITECTURE + REAL PBR BUMP RELIEF & SDF
+   ============================================================================ */
+const plasterDiff = loadTex('/pbr/painted_plaster_wall_diff.jpg', true, 1, 1);
+plasterDiff.wrapS = plasterDiff.wrapT = THREE.RepeatWrapping;
+const plasterNor = loadTex('/pbr/painted_plaster_wall_nor.jpg', false, 1, 1);
+plasterNor.wrapS = plasterNor.wrapT = THREE.RepeatWrapping;
+const plasterRough = loadTex('/pbr/painted_plaster_wall_rough.jpg', false, 1, 1);
+plasterRough.wrapS = plasterRough.wrapT = THREE.RepeatWrapping;
+
+// Procedural Authentic Ming Chiseled Wudang Bluestone Flagstone PBR Maps (replaces beach pebbles!)
+function makeBluestoneMaps() {
+  const S = 512;
+  const hBuf = new Float32Array(S * S);
+  const diffCv = document.createElement('canvas');
+  const norCv = document.createElement('canvas');
+  const rghCv = document.createElement('canvas');
+  diffCv.width = norCv.width = rghCv.width = S;
+  diffCv.height = norCv.height = rghCv.height = S;
+  const dCtx = diffCv.getContext('2d');
+  const nCtx = norCv.getContext('2d');
+  const rCtx = rghCv.getContext('2d');
+  const dImg = dCtx.createImageData(S, S);
+  const nImg = nCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  const hash2 = (x, y) => {
+    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  const vnoise = (x, y, p) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(((ix % p) + p) % p, ((iy % p) + p) % p);
+    const b = hash2((((ix + 1) % p) + p) % p, ((iy % p) + p) % p);
+    const c = hash2(((ix % p) + p) % p, (((iy + 1) % p) + p) % p);
+    const d = hash2((((ix + 1) % p) + p) % p, (((iy + 1) % p) + p) % p);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+  };
+
+  const rows = 4, cols = 2;
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    const rowIdx = Math.floor(v * rows);
+    const rowF = (v * rows) - rowIdx;
+    const stagger = (rowIdx % 2) * 0.5;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const uStag = (u * cols + stagger) % cols;
+      const colIdx = Math.floor(uStag);
+      const colF = uStag - colIdx;
+
+      const blockSeed = hash2(colIdx + rowIdx * 7.3, rowIdx * 13.7);
+      const jv = Math.min(rowF, 1 - rowF) * rows;
+      const jh = Math.min(colF, 1 - colF) * cols;
+      const joint = Math.min(1, Math.min(jv, jh) / 0.042);
+      const bevel = joint * joint * (3 - 2 * joint);
+
+      // Authentic Ming hand-dressed parallel stone chisel tooling + mineral micro-grain
+      const macro = vnoise(u * 8, v * 8, 8) * 0.55 + vnoise(u * 20, v * 20, 20) * 0.30 + vnoise(u * 48, v * 48, 48) * 0.15;
+      const chisel = Math.sin((u * 96 + v * 28 + blockSeed * 9.0) * Math.PI * 2) * 0.5 + 0.5;
+      const vein = Math.pow(Math.max(0, 1 - Math.abs(vnoise(u * 10 + 3, v * 10 + 1, 10) - 0.5) * 9.0), 2.0);
+
+      const h = bevel * (0.64 + 0.22 * macro + 0.08 * chisel + 0.06 * blockSeed) + (1 - bevel) * 0.08;
+      hBuf[y * S + x] = h;
+
+      const idx = (y * S + x) * 4;
+      const baseTone = 0.72 + (blockSeed - 0.5) * 0.14 + (macro - 0.5) * 0.18 + (chisel - 0.5) * 0.04;
+      const jointDark = 0.42 + 0.58 * bevel;
+      const r = Math.min(255, Math.max(0, Math.round((134 * baseTone + vein * 34) * jointDark)));
+      const g = Math.min(255, Math.max(0, Math.round((146 * baseTone + vein * 36) * jointDark)));
+      const b = Math.min(255, Math.max(0, Math.round((158 * baseTone + vein * 32) * jointDark)));
+      dImg.data[idx] = r; dImg.data[idx + 1] = g; dImg.data[idx + 2] = b; dImg.data[idx + 3] = 255;
+
+      const roughVal = Math.min(255, Math.max(80, Math.round((0.88 - bevel * 0.30 + (0.5 - macro) * 0.18) * 255)));
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = roughVal; rImg.data[idx + 3] = 255;
+    }
+  }
+  const strength = 4.2;
+  for (let y = 0; y < S; y++) {
+    const ym = (y - 1 + S) % S, yp = (y + 1) % S;
+    for (let x = 0; x < S; x++) {
+      const xm = (x - 1 + S) % S, xp = (x + 1) % S;
+      const dx = (hBuf[y * S + xp] - hBuf[y * S + xm]) * strength;
+      const dy = (hBuf[yp * S + x] - hBuf[ym * S + x]) * strength;
+      const inv = 1 / Math.hypot(-dx, -dy, 1.0);
+      const idx = (y * S + x) * 4;
+      nImg.data[idx]     = Math.round(((-dx * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round(((-dy * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round(((1.0 * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+    }
+  }
+  dCtx.putImageData(dImg, 0, 0);
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const mk = (cv, srgb) => {
+    const t = new THREE.CanvasTexture(cv);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = maxAniso;
+    return t;
+  };
+  return { diff: mk(diffCv, true), nor: mk(norCv, false), rough: mk(rghCv, false) };
+}
+
+// Procedural Authentic Ming Peacock-Blue Glazed Cylindrical Barrel Tile PBR Maps (孔雀蓝筒瓦/板瓦瓦垄!)
+function makeGlazedTileMaps() {
+  const S = 512;
+  const hBuf = new Float32Array(S * S);
+  const diffCv = document.createElement('canvas');
+  const norCv = document.createElement('canvas');
+  const rghCv = document.createElement('canvas');
+  diffCv.width = norCv.width = rghCv.width = S;
+  diffCv.height = norCv.height = rghCv.height = S;
+  const dCtx = diffCv.getContext('2d');
+  const nCtx = norCv.getContext('2d');
+  const rCtx = rghCv.getContext('2d');
+  const dImg = dCtx.createImageData(S, S);
+  const nImg = nCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  const flutes = 10;  // 10 semicircular barrel-tile flutes across UV.x
+  const courses = 6;  // 6 stepped tile overlap joints along UV.y
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    const cIdx = Math.floor(v * courses);
+    const cF = (v * courses) - cIdx;
+    // Overlapping tile step lip
+    const stepLip = Math.min(1, cF / 0.14);
+    const lapHeight = (0.18 * (1 - cF)) * stepLip;
+    const lapAO = 0.62 + 0.38 * Math.min(1, cF / 0.22);
+
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const fIdx = Math.floor(u * flutes);
+      const fF = (u * flutes) - fIdx; // 0..1 within one barrel-tile + pan-tile cycle
+      // Semicircular barrel ridge centered at fF = 0.5, concave pan valley near 0 & 1
+      const distRidge = Math.abs(fF - 0.5) * 2.0; // 0 at crown, 1 at trough
+      let barrelH;
+      if (distRidge < 0.52) {
+        const t = distRidge / 0.52;
+        barrelH = 0.32 + 0.68 * Math.sqrt(Math.max(0, 1 - t * t));
+      } else {
+        const t = (distRidge - 0.52) / 0.48;
+        barrelH = 0.12 + 0.20 * (1 - Math.sin(t * Math.PI));
+      }
+      const kilnVar = Math.sin(fIdx * 4.7 + cIdx * 7.3) * 0.5 + 0.5;
+      const glazeMicro = Math.sin((u * 42 + v * 36) * Math.PI * 2) * 0.015;
+      const h = barrelH * 0.82 + lapHeight + glazeMicro;
+      hBuf[y * S + x] = h;
+
+      // Authentic kiln-fired Ming Wudang peacock-blue glaze (deep jewel jade-indigo valleys -> luminous turquoise crowns)
+      const crownGlow = Math.pow(Math.max(0, barrelH), 1.35);
+      const idx = (y * S + x) * 4;
+      const r = Math.min(255, Math.max(0, Math.round((8 + crownGlow * 18 + kilnVar * 7) * lapAO)));
+      const g = Math.min(255, Math.max(0, Math.round((44 + crownGlow * 54 + kilnVar * 14) * lapAO)));
+      const b = Math.min(255, Math.max(0, Math.round((58 + crownGlow * 66 + kilnVar * 12) * lapAO)));
+      dImg.data[idx] = r; dImg.data[idx + 1] = g; dImg.data[idx + 2] = b; dImg.data[idx + 3] = 255;
+
+      // Vitrified ceramic glaze on convex crowns (roughness ~0.16), rain-patinated troughs (~0.44)
+      const rgh = Math.min(255, Math.max(34, Math.round((0.46 - crownGlow * 0.28 + (1 - lapAO) * 0.16) * 255)));
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rgh; rImg.data[idx + 3] = 255;
+    }
+  }
+  const strength = 5.5;
+  for (let y = 0; y < S; y++) {
+    const ym = (y - 1 + S) % S, yp = (y + 1) % S;
+    for (let x = 0; x < S; x++) {
+      const xm = (x - 1 + S) % S, xp = (x + 1) % S;
+      const dx = (hBuf[y * S + xp] - hBuf[y * S + xm]) * strength;
+      const dy = (hBuf[yp * S + x] - hBuf[ym * S + x]) * strength;
+      const inv = 1 / Math.hypot(-dx, -dy, 1.0);
+      const idx = (y * S + x) * 4;
+      nImg.data[idx]     = Math.round(((-dx * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round(((-dy * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round(((1.0 * inv) * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+    }
+  }
+  dCtx.putImageData(dImg, 0, 0);
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const mk = (cv, srgb) => {
+    const t = new THREE.CanvasTexture(cv);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = maxAniso;
+    return t;
+  };
+  return { diff: mk(diffCv, true), nor: mk(norCv, false), rough: mk(rghCv, false) };
+}
+
+const bluestoneMaps = makeBluestoneMaps();
+const stoneDiff = bluestoneMaps.diff;
+const stoneNor = bluestoneMaps.nor;
+const stoneRough = bluestoneMaps.rough;
+const tileMaps = makeGlazedTileMaps();
+
+const woodDiff = loadTex('/pbr/wood_table_worn_diff.jpg', true, 1, 1);
+woodDiff.wrapS = woodDiff.wrapT = THREE.RepeatWrapping;
+const woodNor = loadTex('/pbr/wood_table_worn_nor.jpg', false, 1, 1);
+woodNor.wrapS = woodNor.wrapT = THREE.RepeatWrapping;
+const woodRough = loadTex('/pbr/wood_table_worn_rough.jpg', false, 1, 1);
+woodRough.wrapS = woodRough.wrapT = THREE.RepeatWrapping;
+
+// Pack all 13 real palace windows (padded to 14) for analytical daylight gallery wash + rotated 2D Box SDF contact shadows!
+const MAX_SPOTS = 14;
+const spotPosArr = [];
+const spotSizeArr = [];
+const spotLiftArr = new Float32Array(MAX_SPOTS);
+for (let i = 0; i < MAX_SPOTS; i++) {
+  const w = WINDOWS[i];
+  if (w) {
+    spotPosArr.push(new THREE.Vector4(w.pos[0], w.pos[1], w.pos[2], w.rotY));
+    spotSizeArr.push(new THREE.Vector4(w.w * 0.52, w.h * 0.52, 0, 0));
+  } else {
+    spotPosArr.push(new THREE.Vector4(0, -999, 0, 0));
+    spotSizeArr.push(new THREE.Vector4(0, 0, 0, 0));
+  }
+}
+
+const curSunDir = new THREE.Vector3(-0.56, 0.58, 0.34).normalize();
+const curSunColor = new THREE.Color(1.06, 0.94, 0.78);
+
+function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale = 0.24, bumpGain = 0.42, isWall = 1.0, spotGain = 1.0 }) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: texMap },
+      uNorMap: { value: norMap },
+      uRoughMap: { value: roughMap },
+      uBaseColor: { value: new THREE.Color(baseColorHex) },
+      uUvScale: { value: uvScale },
+      uBumpGain: { value: bumpGain },
+      uIsWall: { value: isWall },
+      uSpotGain: { value: spotGain },
+      uSpotPos: { value: spotPosArr },
+      uSpotSize: { value: spotSizeArr },
+      uSpotLift: { value: spotLiftArr },
+      uSunDir: { value: curSunDir.clone() },
+      uSunColor: { value: curSunColor.clone() },
+      uFogColor: { value: fogAct1.clone() },
+      uFogDensity: { value: 0.0108 },
+      uMorningMix: { value: 0.0 },
+      uDawnMix: { value: 0.0 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vW;
+      varying vec3 vN;
+      void main() {
+        mat4 wm = modelMatrix;
+        #ifdef USE_INSTANCING
+          wm = modelMatrix * instanceMatrix;
+        #endif
+        vec4 wp = wm * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(transpose(inverse(mat3(wm))) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform sampler2D uNorMap;
+      uniform sampler2D uRoughMap;
+      uniform vec3 uBaseColor;
+      uniform float uUvScale;
+      uniform float uBumpGain;
+      uniform float uIsWall;
+      uniform float uSpotGain;
+      uniform vec4 uSpotPos[14];
+      uniform vec4 uSpotSize[14];
+      uniform float uSpotLift[14];
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uMorningMix;
+      uniform float uDawnMix;
+      varying vec3 vW;
+      varying vec3 vN;
+
+      void main() {
+        vec3 N0 = normalize(vN);
+        vec3 an = abs(N0);
+
+        // Smooth triplanar blending weights (eliminates UV tearing & seam pops on curved/angled walls!)
+        vec3 tw = pow(an, vec3(5.0));
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
+
+        vec2 uvX = vW.zy * uUvScale;
+        vec2 uvY = vW.xz * uUvScale;
+        vec2 uvZ = vW.xy * uUvScale;
+
+        vec3 tx = texture2D(uMap, uvX).rgb * tw.x
+                + texture2D(uMap, uvY).rgb * tw.y
+                + texture2D(uMap, uvZ).rgb * tw.z;
+        vec3 txFar = texture2D(uMap, uvX * 0.27 + vec2(0.31, 0.17)).rgb * tw.x
+                   + texture2D(uMap, uvY * 0.27 + vec2(0.31, 0.17)).rgb * tw.y
+                   + texture2D(uMap, uvZ * 0.27 + vec2(0.31, 0.17)).rgb * tw.z;
+        vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
+        vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
+        vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
+        float rough = clamp(
+          texture2D(uRoughMap, uvX).r * tw.x +
+          texture2D(uRoughMap, uvY).r * tw.y +
+          texture2D(uRoughMap, uvZ).r * tw.z,
+          0.22, 0.96
+        );
+
+        // Smooth triplanar world-space normal perturbation
+        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
+                          + vec3(nY.x, 0.0, nY.y) * tw.y
+                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec3 N = normalize(N0 + worldPerturb * uBumpGain);
+
+        // Color-preserving mineral & lime-plaster patina modulation (NO grayscale crush!)
+        float lumaFine = dot(tx, vec3(0.299, 0.587, 0.114));
+        float lumaMacro = dot(txFar, vec3(0.299, 0.587, 0.114));
+        vec3 txChroma = clamp(tx / max(lumaFine, 0.14), vec3(0.78), vec3(1.24));
+        vec3 texTint = mix(vec3(1.0), txChroma, 0.55) * (0.68 + 0.52 * lumaFine) * (0.88 + 0.24 * lumaMacro);
+
+        // Chiseled stone slab joints & Ming imperial plaster course lines
+        float joint = 1.0;
+        if (an.y > 0.72) {
+          float jz = smoothstep(0.010, 0.036, abs(fract(vW.z * 0.55) - 0.5));
+          float jx = smoothstep(0.010, 0.036, abs(fract(vW.x * 0.55) - 0.5));
+          joint = mix(0.74, 1.0, jz * jx);
+        } else if (uIsWall > 0.5) {
+          float along = an.x > an.z ? vW.z : vW.x;
+          float seamV = smoothstep(0.007, 0.022, abs(fract(along / 3.25) - 0.5));
+          float courseH = smoothstep(0.006, 0.024, abs(fract(vW.y * 0.78) - 0.5));
+          joint = mix(0.84, 1.0, seamV) * mix(0.92, 1.0, courseH);
+        }
+
+        // Continuous slope-interpolated floorY across ALL 3 stairways (eliminates floating mid-stair dark waterline!)
+        float nz = -vW.z;
+        float floorY = 0.0;
+        floorY = mix(floorY, 3.6,  clamp((nz - 50.2) / 16.0, 0.0, 1.0));
+        floorY = mix(floorY, 9.2,  clamp((nz - 101.2) / 20.0, 0.0, 1.0));
+        floorY = mix(floorY, 16.0, clamp((nz - 162.0) / 22.0, 0.0, 1.0));
+        float onStair = clamp(
+          step(50.0, nz) * step(nz, 66.5) +
+          step(101.0, nz) * step(nz, 121.5) +
+          step(161.8, nz) * step(nz, 184.5),
+          0.0, 1.0
+        );
+        float relY = max(vW.y - floorY, 0.0);
+        float poolWetMask = 1.0 - onStair * 0.85;
+        float aoBase = mix(mix(0.62, 0.86, onStair), 1.0, smoothstep(0.0, 0.82, relY));
+        float wetBand = (1.0 - smoothstep(0.0, 0.52, relY)) * poolWetMask;
+        float eaveH = nz > 173.0 ? 6.20 : (nz > 112.0 ? 5.60 : (nz > 62.0 ? 5.45 : 4.65));
+        float aoTop = uIsWall > 0.5 ? mix(0.56, 1.0, smoothstep(0.0, 0.78, max(eaveH - relY, 0.0))) : 1.0;
+
+        // Energy-conserving GGX PBR specular + dynamic 5-act sun direction synced with dirLight!
+        vec3 L = normalize(uSunDir);
+        vec3 V = normalize(cameraPosition - vW);
+        vec3 H = normalize(L + V);
+        float ndl = max(dot(N, L), 0.0);
+        float ndv = max(dot(N, V), 0.001);
+        float ndh = max(dot(N, H), 0.0);
+        float vdh = max(dot(V, H), 0.0);
+
+        float effRough = clamp(rough * (1.0 - wetBand * 0.42), 0.14, 0.96);
+        float a2 = effRough * effRough * effRough * effRough;
+        float denom = (ndh * ndh) * (a2 - 1.0) + 1.0;
+        float D = a2 / max(3.14159265 * denom * denom, 0.0005);
+        float k = ((effRough + 1.0) * (effRough + 1.0)) * 0.125;
+        float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
+        float F0 = mix(0.04, 0.08, wetBand);
+        float F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+        vec3 specBRDF = uSunColor * ((D * G * F) / max(4.0 * ndv * ndl + 0.001, 0.001)) * ndl * 0.85;
+
+        float skyWash = mix(0.46, 0.58, uMorningMix) * (0.48 + 0.52 * max(N.y, 0.0));
+        float sunDiff = ndl * mix(0.76, 0.94, max(uMorningMix, uDawnMix));
+        float bounceFill = (1.0 - smoothstep(0.0, 2.8, relY)) * (1.0 - an.y) * 0.24 * poolWetMask;
+
+        vec3 albedo = uBaseColor * texTint * joint * aoBase * aoTop;
+        albedo = mix(albedo, albedo * vec3(0.78, 0.84, 0.86), wetBand * 0.48);
+
+        vec3 skyCol = mix(vec3(0.74, 0.84, 0.94), vec3(0.95, 0.86, 0.72), uDawnMix * 0.68);
+        vec3 lightAcc = skyCol * skyWash
+                      + uSunColor * sunDiff
+                      + vec3(0.74, 0.86, 0.95) * bounceFill;
+
+        // Warm museum picture-lamp highlight + rotY-aligned & lift-softened 2D Box SDF contact shadows!
+        float fShadow = 1.0;
+        for (int i = 0; i < 14; i++) {
+          vec3 sp = uSpotPos[i].xyz;
+          float rotY = uSpotPos[i].w;
+          vec2 hs = uSpotSize[i].xy;
+          vec3 dv = vW - sp;
+          if (dot(dv, dv) > 132.0) continue;
+
+          float cR = cos(rotY);
+          float sR = sin(rotY);
+          // Transform world delta into painting's exact local frame (localX along width, localZ along normal)
+          float lx = dv.x * cR - dv.z * sR;
+          float lz = dv.x * sR + dv.z * cR;
+          float ly = dv.y;
+
+          float cone = exp(-((lx * lx) * 0.16 + (lz * lz) * 0.22 + ((ly - 0.34) * (ly - 0.34)) * 0.22));
+          lightAcc += vec3(1.0, 0.88, 0.66) * cone * 0.46 * uSpotGain;
+
+          if (uIsWall > 0.5 && abs(lz) < 0.48) {
+            float lift = uSpotLift[i];
+            vec2 q = abs(vec2(lx, ly + 0.06 + lift * 0.05)) - (hs - vec2(0.04, 0.03));
+            float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+            float blur = 0.16 + lift * 0.32;
+            float dark = mix(0.48, 0.82, lift);
+            fShadow *= mix(dark, 1.0, smoothstep(-0.08, blur, sdf));
+          }
+        }
+
+        vec3 col = albedo * lightAcc * fShadow + specBRDF;
+        if (an.y > 0.65) {
+          float rf = max(1.0 - clamp(V.y, 0.0, 1.0), 0.0001);
+          col += mix(vec3(0.76, 0.86, 0.94), vec3(0.98, 0.86, 0.68), uDawnMix * 0.6) * (rf * rf * rf) * (0.24 + wetBand * 0.24);
+        }
+
+        float dist = length(cameraPosition - vW);
+        float heightMist = mix(0.42, 1.0, exp(-max(relY - 0.5, 0.0) * 0.24));
+        float fd = uFogDensity * dist * heightMist;
+        float fogF = 1.0 - exp(-(fd * fd));
+        col = mix(col, uFogColor, clamp(fogF * 0.85, 0.0, 0.85));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+const redWallMat = makeArchitecturalMat({ baseColorHex: 0x943225, texMap: plasterDiff, norMap: plasterNor, roughMap: plasterRough, uvScale: 0.28, bumpGain: 0.44, isWall: 1.0, spotGain: 1.0 });
+const slateWallMat = makeArchitecturalMat({ baseColorHex: 0x7b8894, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.32, bumpGain: 0.48, isWall: 1.0, spotGain: 0.95 });
+const basaltWallMat = makeArchitecturalMat({ baseColorHex: 0x45525f, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.34, bumpGain: 0.54, isWall: 1.0, spotGain: 0.35 });
+const stoneMat = makeArchitecturalMat({ baseColorHex: 0x6b7884, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.42, bumpGain: 0.55, isWall: 0.0, spotGain: 0.85 });
+const archMats = [redWallMat, slateWallMat, basaltWallMat, stoneMat];
+
+const copingMat = new THREE.MeshStandardMaterial({ map: stoneDiff, normalMap: stoneNor, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: stoneRough, color: 0x677582, roughness: 0.66, metalness: 0.06, envMapIntensity: 0.9 });
+const glazedTileMat = new THREE.MeshPhysicalMaterial({
+  map: tileMaps.diff,
+  normalMap: tileMaps.nor,
+  normalScale: new THREE.Vector2(1.45, 1.45),
+  roughnessMap: tileMaps.rough,
+  color: 0xffffff,
+  roughness: 0.28,
+  metalness: 0.06,
+  clearcoat: 0.78,
+  clearcoatRoughness: 0.16,
+  envMapIntensity: 1.05
+});
+// Authentic dark cedar-lacquer Ming eaves soffit & rafter board (望板椽木 — matte warm wood underside!)
+const eaveSoffitMat = new THREE.MeshStandardMaterial({
+  map: woodDiff,
+  normalMap: woodNor,
+  normalScale: new THREE.Vector2(0.75, 0.75),
+  roughnessMap: woodRough,
+  color: 0x4b2f1f,
+  roughness: 0.74,
+  metalness: 0.02,
+  envMapIntensity: 0.45
+});
+const glazedEaveMats = [glazedTileMat, eaveSoffitMat];
+const bronzeMat = new THREE.MeshStandardMaterial({
+  color: 0xd4ae62,
+  roughness: 0.27,
+  metalness: 0.88,
+  envMapIntensity: 1.42
+});
+const timberMat = new THREE.MeshStandardMaterial({
+  map: woodDiff,
+  normalMap: woodNor,
+  normalScale: new THREE.Vector2(0.8, 0.8),
+  roughnessMap: woodRough,
+  color: 0x9b683e,
+  roughness: 0.56,
+  metalness: 0.04,
+  envMapIntensity: 0.85
+});
+const redPillarMat = new THREE.MeshPhysicalMaterial({
+  map: woodDiff,
+  normalMap: woodNor,
+  normalScale: new THREE.Vector2(0.45, 0.45),
+  roughnessMap: woodRough,
+  color: 0x8e271c,
+  roughness: 0.34,
+  metalness: 0.04,
+  clearcoat: 0.68,
+  clearcoatRoughness: 0.20,
+  envMapIntensity: 1.05
+});
+const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3d8 });
+
+// Fresh Song-painting morning hemisphere + dynamic soft-shadow directional sunlight!
+const hemiLight = new THREE.HemisphereLight(0xedf5fc, 0x8a98a6, 1.25);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfff1d6, 2.05);
+dirLight.position.set(-18, 24, 10);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+dirLight.shadow.camera.near = 2;
+dirLight.shadow.camera.far = 96;
+dirLight.shadow.camera.left = -26;
+dirLight.shadow.camera.right = 26;
+dirLight.shadow.camera.top = 26;
+dirLight.shadow.camera.bottom = -26;
+dirLight.shadow.bias = -0.0005;
+dirLight.shadow.normalBias = 0.032;
+scene.add(dirLight);
+scene.add(dirLight.target);
+const artifactSpot = new THREE.PointLight(0xffe9c2, 16, 16, 1.4);
+artifactSpot.position.set(-1.5, 3.6, -42.2);
+artifactSpot.castShadow = true;
+artifactSpot.shadow.mapSize.set(512, 512);
+artifactSpot.shadow.bias = -0.0012;
+scene.add(artifactSpot);
+
+// Real CC0 Poly Haven Pure Skies 360° Photographic Cloud Domes (Morning Cerulean Clouds <-> Golden Summit Dawn Clouds!)
+const skyMorningTex = loadTex('/real_v7/skies/sky_morning_clouds.webp', true);
+skyMorningTex.wrapS = THREE.RepeatWrapping;
+skyMorningTex.wrapT = THREE.ClampToEdgeWrapping;
+const skyDawnTex = loadTex('/real_v7/skies/sky_summit_dawn.webp', true);
+skyDawnTex.wrapS = THREE.RepeatWrapping;
+skyDawnTex.wrapT = THREE.ClampToEdgeWrapping;
+const cloudPuffTexs = [1, 2, 3, 4].map((i) => loadTex(`/real_v7/skies/cloud_puff_${i}.webp`, true));
+const cloudSeaRealTex = loadTex('/real_v7/skies/cloud_sea_real.webp', true, 1, 1);
+cloudSeaRealTex.wrapS = cloudSeaRealTex.wrapT = THREE.RepeatWrapping;
+
+const skyDomeMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: {
+    uSkyMorning: { value: skyMorningTex },
+    uSkyDawn: { value: skyDawnTex },
+    uTime: { value: 0.0 },
+    uMorningMix: { value: 0.0 },
+    uDawnMix: { value: 0.0 }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    varying vec3 vDir;
+    void main() {
+      vUv = uv;
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uSkyMorning;
+    uniform sampler2D uSkyDawn;
+    uniform float uTime;
+    uniform float uMorningMix;
+    uniform float uDawnMix;
+    varying vec2 vUv;
+    varying vec3 vDir;
+    void main() {
+      // Azimuth-tuned real-sky cloud drift: places crisp cerulean sky + backlit alto-cumulus clouds ahead (-Z) & overhead!
+      vec2 suvMorn = vec2(fract(vUv.x - 0.17 + uTime * 0.0014), clamp(vUv.y, 0.01, 0.99));
+      vec2 suvDawn = vec2(fract(vUv.x + uTime * 0.0012), clamp(vUv.y, 0.01, 0.99));
+      vec3 cMorn = texture2D(uSkyMorning, suvMorn).rgb;
+      vec3 cDawn = texture2D(uSkyDawn, suvDawn).rgb;
+
+      // Crisp Song-celadon sky clarity in linear RGB (zero milky additive smog!)
+      float h = clamp(vDir.y, 0.0, 1.0);
+      cMorn = pow(max(cMorn, vec3(0.0001)), vec3(1.12, 1.03, 0.94)) * vec3(0.96, 1.01, 1.07);
+      cDawn = pow(max(cDawn, vec3(0.0001)), vec3(0.96, 1.00, 1.04)) * vec3(1.06, 1.00, 0.93);
+      vec3 col = mix(cMorn, cDawn, uDawnMix);
+
+      // Eliminate equirectangular zenith-pole pinch & dark concentric bullseye ring in mirror-water reflections!
+      float poleFade = smoothstep(0.76, 0.97, abs(vDir.y));
+      vec3 zenithCol = mix(vec3(0.28, 0.44, 0.62), vec3(0.56, 0.52, 0.56), uDawnMix);
+      col = mix(col, zenithCol, poleFade);
+
+      // Tight low horizon haze (only y < 0.08, linear-calibrated so mid-sky clouds stay crystal clear!)
+      float horBand = exp(-pow(vDir.y / 0.078, 2.0));
+      vec3 horMist = mix(vec3(0.46, 0.58, 0.69), vec3(0.76, 0.56, 0.36), uDawnMix);
+      col = mix(col, horMist, horBand * 0.26);
+
+      // Subtle radiant golden dawn sun-bloom straight ahead behind the Golden Hall at 1612M
+      float sunAhead = max(-vDir.z, 0.0);
+      float dawnBloom = sunAhead * sunAhead * (1.0 - smoothstep(0.0, 0.45, h)) * uDawnMix;
+      col += vec3(0.24, 0.14, 0.04) * dawnBloom;
+
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 20), skyDomeMat);
+skyDome.position.set(0, 6, -45);
+scene.add(skyDome);
+
+/* ============================================================================
+   5A. CURVED MING GLAZED EAVE & SEAMLESS ARCHITECTURAL GEOMETRY BUILDERS
+       Authentic concave Ming roof sweep (反宇举折) + upturned flying-eave lip
+       + UV-aligned cylindrical barrel-tile flutes running perpendicular to ridge!
+   ============================================================================ */
+// Builds a single-slope concave curved Ming glazed eave oriented along Z (length = lenZ)
+// Slopes downward from x = 0 (ridge, y = rise) to x = dirX * span (eave tip, y = upkick)
+function makeMingCurvedEaveGeo(lenZ, span, rise = 0.52, upkick = 0.055, thick = 0.09, dirX = 1) {
+  const segS = 8;
+  const halfL = lenZ * 0.5;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  const evalProfile = (s) => {
+    // Concave Ming catenary-like sweep + delicate upward flying-eave lip kick at outer 25%
+    const x = dirX * s * span;
+    const baseCurve = Math.pow(1.0 - s, 1.85) * rise;
+    const lipT = Math.max(0, (s - 0.72) / 0.28);
+    const y = baseCurve + lipT * lipT * upkick;
+    return [x, y];
+  };
+
+  // Top glazed-tile surface (UV.x = along Z for barrel-tile flutes; UV.y = along slope for drip courses)
+  const addQuad = (p0, p1, p2, p3, u0, v0, u1, v1, flip = false) => {
+    const base = positions.length / 3;
+    positions.push(...p0, ...p1, ...p2, ...p3);
+    uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    if (!flip) indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    else indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  };
+
+  const uRep = lenZ * 0.72;
+  const vRep = Math.max(0.45, span * 0.52);
+
+  // Material group 0: Top Peacock-Blue Glazed Barrel Tiles + Outer Drip-Tile Lip (瓦当滴水)
+  const tileStartIdx = indices.length;
+  for (let i = 0; i < segS; i++) {
+    const s0 = i / segS, s1 = (i + 1) / segS;
+    const [x0, y0] = evalProfile(s0);
+    const [x1, y1] = evalProfile(s1);
+    const flipTop = dirX < 0;
+    addQuad(
+      [x0, y0, -halfL], [x0, y0, halfL], [x1, y1, halfL], [x1, y1, -halfL],
+      0, s0 * vRep, uRep, s1 * vRep, flipTop
+    );
+  }
+  const [xe, ye] = evalProfile(1.0);
+  addQuad(
+    [xe, ye, -halfL], [xe, ye, halfL], [xe, ye - thick, halfL], [xe, ye - thick, -halfL],
+    0, 0, uRep, 0.16, dirX < 0
+  );
+  const tileCount = indices.length - tileStartIdx;
+
+  // Material group 1: Warm Dark Ming Cedar Timber Underside Soffit & Gable Ends (望板檐底木!)
+  const soffitStartIdx = indices.length;
+  for (let i = 0; i < segS; i++) {
+    const s0 = i / segS, s1 = (i + 1) / segS;
+    const [x0, y0] = evalProfile(s0);
+    const [x1, y1] = evalProfile(s1);
+    const flipTop = dirX < 0;
+    addQuad(
+      [x0, y0 - thick, -halfL], [x0, y0 - thick, halfL], [x1, y1 - thick, halfL], [x1, y1 - thick, -halfL],
+      0, s0 * 1.4, lenZ * 0.45, s1 * 1.4, !flipTop
+    );
+    addQuad([x0, y0, halfL], [x0, y0 - thick, halfL], [x1, y1 - thick, halfL], [x1, y1, halfL], s0, 1, s1, 0, dirX < 0);
+    addQuad([x0, y0, -halfL], [x0, y0 - thick, -halfL], [x1, y1 - thick, -halfL], [x1, y1, -halfL], s0, 1, s1, 0, dirX > 0);
+  }
+  const soffitCount = indices.length - soffitStartIdx;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.addGroup(tileStartIdx, tileCount, 0);
+  geo.addGroup(soffitStartIdx, soffitCount, 1);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Builds a grand symmetrical double-slope curved Ming gateway / palace roof (spanning along X, slopes ±Z)
+function addCurvedArchRoof(parent, {
+  width = 14.0,
+  halfSpanZ = 1.05,
+  rise = 0.72,
+  yBase = 6.2,
+  zCenter = 0.0,
+  castShadow = true
+} = {}) {
+  const grp = new THREE.Group();
+  grp.position.set(0, yBase, zCenter);
+
+  // Carved timber bracket eave cornice beam + rhythmic exposed rafter tails (斗拱托木与椽头)
+  const timberBeam = new THREE.Mesh(new THREE.BoxGeometry(width - 0.55, 0.20, halfSpanZ * 1.15), timberMat);
+  timberBeam.position.y = -0.06;
+  timberBeam.castShadow = castShadow;
+  timberBeam.receiveShadow = true;
+  grp.add(timberBeam);
+
+  const rafterCount = Math.max(8, Math.floor(width * 1.6));
+  const rGeo = new THREE.BoxGeometry(0.065, 0.065, halfSpanZ * 1.88);
+  for (let i = 0; i <= rafterCount; i++) {
+    const rx = -width * 0.46 + (i / rafterCount) * (width * 0.92);
+    const raf = new THREE.Mesh(rGeo, timberMat);
+    raf.position.set(rx, 0.01, 0);
+    grp.add(raf);
+  }
+
+  // Front (+Z) & Back (-Z) sweeping concave peacock-blue glazed tile slopes (warm dark cedar soffit underneath!)
+  const slopeFGeo = makeMingCurvedEaveGeo(width, halfSpanZ, rise, 0.085, 0.095, 1);
+  const slopeF = new THREE.Mesh(slopeFGeo, glazedEaveMats);
+  slopeF.rotation.y = -Math.PI / 2; // local +X -> world +Z, local Z -> world X
+  slopeF.castShadow = castShadow;
+  slopeF.receiveShadow = true;
+  grp.add(slopeF);
+
+  const slopeBGeo = makeMingCurvedEaveGeo(width, halfSpanZ, rise, 0.085, 0.095, -1);
+  const slopeB = new THREE.Mesh(slopeBGeo, glazedEaveMats);
+  slopeB.rotation.y = -Math.PI / 2; // local -X -> world -Z
+  slopeB.castShadow = castShadow;
+  slopeB.receiveShadow = true;
+  grp.add(slopeB);
+
+  // Upturned gilded bronze main ridge (正脊) + twin sculpted Chiwen ridge finials (鸱吻翘尾)!
+  const ridgeMain = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.15, 0.18), glazedTileMat);
+  ridgeMain.position.y = rise + 0.05;
+  const ridgeGold = new THREE.Mesh(new THREE.BoxGeometry(width + 0.24, 0.07, 0.12), bronzeMat);
+  ridgeGold.position.y = rise + 0.15;
+  grp.add(ridgeMain, ridgeGold);
+
+  for (const sd of [-1, 1]) {
+    const chiwen = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.16), bronzeMat);
+    chiwen.position.set(sd * (width * 0.5 + 0.02), rise + 0.24, 0);
+    chiwen.rotation.z = sd * -0.26;
+    grp.add(chiwen);
+  }
+
+  parent.add(grp);
+  return grp;
+}
+
+  return {
+    plasterDiff, plasterNor, plasterRough,
+    bluestoneMaps, stoneDiff, stoneNor, stoneRough,
+    tileMaps, woodDiff, woodNor, woodRough,
+    MAX_SPOTS, spotPosArr, spotSizeArr, spotLiftArr,
+    curSunDir, curSunColor,
+    makeArchitecturalMat,
+    redWallMat, slateWallMat, basaltWallMat, stoneMat, archMats,
+    copingMat, glazedTileMat, eaveSoffitMat, glazedEaveMats,
+    bronzeMat, timberMat, redPillarMat, lampGlowMat,
+    hemiLight, dirLight, artifactSpot,
+    skyMorningTex, skyDawnTex, cloudPuffTexs, cloudSeaRealTex,
+    skyDomeMat, skyDome,
+    makeMingCurvedEaveGeo, addCurvedArchRoof
+  };
+}
