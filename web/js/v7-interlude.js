@@ -37,7 +37,7 @@ const CHAPTERS = [
 ];
 
 const AUDIO_CORE_SOURCES = {
-  theme: '/soundtrack/light_prologue_62s.mp3?v=1',
+  theme: '/soundtrack/oss_prologue_meditation01_62s.mp3?v=1',
   stream: '/opening_candidates/audio_lite/stream_lite.mp3',
   bell: '/opening_candidates/audio_lite/bell_lite.mp3'
 };

@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=6';
+import { createWudangInterlude } from './v7-interlude.js?v=7';
 import { buildActs3And4 } from './v7-acts34.js?v=14';
 import { initV7Epilogue } from './v7-epilogue.js?v=8';
 
@@ -2968,8 +2968,8 @@ function ensureMidTracks() {
   midTracksRequested = true;
   if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
 
-  // Act 2 Zixiao -> Act 3 Nanyan: L2 Celadon Morning Mist (feather-light breezy guzheng & sky air!)
-  fetch('/soundtrack/light_act23_celadon.mp3?v=1')
+  // Act 2 Zixiao -> Act 3 Nanyan & Act 5 Epilogue: Meditation Impromptu 02 (Kevin MacLeod, CC BY 4.0)
+  fetch('/soundtrack/oss_act23_meditation02.mp3?v=1')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
     .then((b) => {
@@ -2986,6 +2986,7 @@ function ensureMidTracks() {
       xiaoLPF.connect(xiaoGain);
       xiaoGain.connect(masterGain);
       s.start(0);
+      if (inEpilogue) updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
     })
     .catch(() => {});
 
@@ -3012,8 +3013,8 @@ function ensureSummitTrack() {
   summitTrackRequested = true;
   if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
 
-  // Act 4 1612m Golden Summit: L3 Sea of Clouds Sunrise (radiant, airy harp sparkles + soaring sunlit flute!)
-  fetch('/soundtrack/light_act4_sunrise.mp3?v=1')
+  // Act 4 1612m Golden Summit: Water Lily (Kevin MacLeod, CC BY 4.0 — poetic warm piano & soft strings!)
+  fetch('/soundtrack/oss_act4_waterlily.mp3?v=1')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
     .then((b) => {
@@ -3036,10 +3037,16 @@ function updateEpilogueAudio(frac) {
   if (!audioCtx || !audioOn) return;
   const now = audioCtx.currentTime;
   if (frac > 0.02) {
-    // Whisper-light sunlit water-droplet reading lounge (L1 at ultra-gentle level)
-    if (mistGain) mistGain.gain.setTargetAtTime(0.22 * Math.min(1, frac * 1.15), now, 0.55);
+    // Whisper-light museum reading lounge (Meditation Impromptu 02, or gentle Ripples fallback while loading)
+    ensureMidTracks();
+    const epiVol = 0.28 * Math.min(1, frac * 1.15);
+    if (xiaoGain) {
+      xiaoGain.gain.setTargetAtTime(epiVol, now, 0.55);
+      if (mistGain) mistGain.gain.setTargetAtTime(0.0005, now, 0.50);
+    } else if (mistGain) {
+      mistGain.gain.setTargetAtTime(epiVol * 0.85, now, 0.55);
+    }
     if (summitGain) summitGain.gain.setTargetAtTime(0.0005, now, 0.55);
-    if (xiaoGain) xiaoGain.gain.setTargetAtTime(0.0005, now, 0.45);
     if (windGain) windGain.gain.setTargetAtTime(0.0005, now, 0.45);
     if (streamGain) streamGain.gain.setTargetAtTime(0.0005, now, 0.45);
   }
@@ -3067,8 +3074,8 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
   audioOn = true;
   syncAudioUI();
 
-  // Priority 1A: L1 Sunlit Mirror Pool — weightless Monet-100 continuation from prologue into Act 1 & Epilogue!
-  fetch('/soundtrack/light_act1_sunlit.mp3?v=1')
+  // Priority 1A: Ripples (Kevin MacLeod, CC BY 4.0) — sparse Eastern koto/guzheng for Act 1 Mirror Pool!
+  fetch('/soundtrack/oss_act1_ripples.mp3?v=1')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
     .then((b) => {
