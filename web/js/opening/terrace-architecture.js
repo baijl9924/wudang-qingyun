@@ -8,6 +8,7 @@ export function buildTerrace12Architecture({ scene, fogAct1, materials }) {
     redWallMat, slateWallMat, stoneMat, copingMat,
     glazedTileMat, eaveSoffitMat, glazedEaveMats,
     bronzeMat, timberMat, redPillarMat, lampGlowMat,
+    cloudSeaRealTex, taijiArrayTex,
     makeMingCurvedEaveGeo, addCurvedArchRoof
   } = materials;
 
@@ -462,63 +463,7 @@ for (const [ux, uy, uz, uw, uh] of underClouds) {
   scene.add(um);
 }
 
-// Rotating Ethereal Song-Gold Taiji-Bagua Cloud Array (凌空鎏金太极八卦云阵) floating inside the cloud gorge!
-function makeTaijiArrayTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  ctx.translate(256, 256);
-
-  // Delicate double concentric celestial rings
-  ctx.strokeStyle = 'rgba(198, 158, 88, 0.72)';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.arc(0, 0, 232, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(198, 158, 88, 0.42)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.arc(0, 0, 178, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.stroke();
-
-  // 8 Authentic Trigram bars around the compass ring
-  const trigrams = [
-    [1,1,1], [1,1,0], [0,1,0], [1,0,0],
-    [0,0,0], [0,0,1], [1,0,1], [0,1,1]
-  ];
-  ctx.strokeStyle = 'rgba(165, 118, 52, 0.85)';
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 5.5;
-  trigrams.forEach((bars, idx) => {
-    ctx.save();
-    ctx.rotate((idx * Math.PI) / 4);
-    bars.forEach((solid, row) => {
-      const y = -194 - row * 12;
-      if (solid) {
-        ctx.beginPath(); ctx.moveTo(-22, y); ctx.lineTo(22, y); ctx.stroke();
-      } else {
-        ctx.beginPath(); ctx.moveTo(-22, y); ctx.lineTo(-4, y); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(4, y); ctx.lineTo(22, y); ctx.stroke();
-      }
-    });
-    ctx.restore();
-  });
-
-  // Minimalist fine-line center Taiji Yin-Yang S-curve (airy filigree, NOT a heavy black/white decal!)
-  ctx.strokeStyle = 'rgba(198, 158, 88, 0.88)';
-  ctx.lineWidth = 3.2;
-  ctx.beginPath(); ctx.arc(0, 0, 86, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, -43, 43, -Math.PI / 2, Math.PI / 2);
-  ctx.arc(0, 43, 43, -Math.PI / 2, Math.PI / 2, true);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(198, 158, 88, 0.75)';
-  ctx.beginPath(); ctx.arc(0, -43, 9, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(0, 43, 9, 0, Math.PI * 2); ctx.fill();
-
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const taijiArrayTex = makeTaijiArrayTexture();
+// Rotating Ethereal Song-Gold Taiji-Bagua Cloud Array (凌空鎏金太极八卦云阵) using shared taijiArrayTex from materials.js
 const taijiArrayMat = new THREE.MeshBasicMaterial({
   map: taijiArrayTex,
   transparent: true,

@@ -12,6 +12,9 @@
 /index.html
   Cache-Control: public, max-age=300, must-revalidate
 
+/v7-opening
+  Cache-Control: public, max-age=300, must-revalidate
+
 /v7-opening.html
   Cache-Control: public, max-age=300, must-revalidate
 
@@ -46,4 +49,7 @@
   Cache-Control: public, max-age=604800
 
 /gallery_real/*
+  Cache-Control: public, max-age=604800
+
+/opening_candidates/*
   Cache-Control: public, max-age=604800

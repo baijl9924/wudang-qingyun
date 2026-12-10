@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=1';
 
-export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, getFloatingLeaves, playWaterDropChime }) {
+export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime }) {
 /* ============================================================================
    4. DUAL-SCROLL FFT NORMAL + 8-TAP VOGEL DISK MIRROR WATER (1 ACTIVE AT A TIME!)
    ============================================================================ */
@@ -473,7 +473,7 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
   // 1. Clean natural mirror-water refraction ripple + subtle delayed harmonic
   triggerRipple(targetMirror, wx, wz, 1.35, nowSec);
   setTimeout(() => {
-    if (!glPaused) triggerRipple(targetMirror, wx, wz, 0.75, simTime);
+    if (!state.glPaused) triggerRipple(targetMirror, wx, wz, 0.75, state.simTime);
   }, 210);
 
   // 2. Restrained 4.6m Ink-Ivory Concentric Ripple (clipped cleanly to active terrace mirror pool!)

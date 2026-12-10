@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -190,7 +191,211 @@ async function testFullPhase() {
     if (f.endsWith('.js')) checkSyntax(path.posix.join('web/js/opening', f));
   }
   assertAcyclic(['web/js/v7-opening.js']);
+  await testOpeningFactoriesRuntime();
   console.log(`[PASS] full phase (v7-opening.js=${openingLines} lines, v7-opening.html=${readLines('web/v7-opening.html').length} lines)`);
+}
+
+let runtimeHooksRegistered = false;
+async function testOpeningFactoriesRuntime() {
+  const threeUrl = pathToFileURL(path.join(ROOT, 'public/vendor/three/three.module.js')).href;
+  const jsmDir = path.join(ROOT, 'public/vendor/three/jsm');
+  if (!runtimeHooksRegistered) {
+    runtimeHooksRegistered = true;
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (specifier === 'three') return { url: threeUrl, shortCircuit: true };
+        if (specifier === 'three/addons/loaders/GLTFLoader.js') {
+          return { url: 'data:text/javascript;base64,' + Buffer.from(`
+            import * as THREE from ${JSON.stringify(threeUrl)};
+            export class GLTFLoader {
+              load(_url, onLoad) {
+                const grp = new THREE.Group();
+                for (const name of [
+                  'Aged_Hardwood_Wedge', 'Aged_Nanmu_Timber', 'Vermilion_Dougong',
+                  'Stone_Base', 'Beam_Tier1_0', 'Crown_Cap'
+                ]) {
+                  const m = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.4, 0.2, 0.4),
+                    new THREE.MeshStandardMaterial({ name })
+                  );
+                  m.name = name;
+                  grp.add(m);
+                }
+                if (typeof onLoad === 'function') onLoad({ scene: grp });
+              }
+            }
+          `).toString('base64'), shortCircuit: true };
+        }
+        if (specifier.startsWith('three/addons/')) {
+          const sub = specifier.slice('three/addons/'.length);
+          return { url: pathToFileURL(path.join(jsmDir, sub)).href, shortCircuit: true };
+        }
+        // Strip ?v= query strings on local relative imports for Node ESM file loading
+        if (specifier.startsWith('.') && specifier.includes('?')) {
+          return nextResolve(specifier.split('?')[0], context);
+        }
+        return nextResolve(specifier, context);
+      }
+    });
+  }
+
+  // Minimal DOM + 2D Canvas shim for headless Node runtime smoke instantiation
+  const makeClassList = () => {
+    const s = new Set();
+    return {
+      add: (...a) => a.forEach((x) => s.add(x)),
+      remove: (...a) => a.forEach((x) => s.delete(x)),
+      toggle: (x, f) => (f === undefined ? (s.has(x) ? (s.delete(x), false) : (s.add(x), true)) : (f ? s.add(x) : s.delete(x), !!f)),
+      contains: (x) => s.has(x)
+    };
+  };
+  const makeCtx2D = (w = 512, h = 512) => {
+    const grad = { addColorStop() {} };
+    return {
+      fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+      font: '', textAlign: 'center', textBaseline: 'middle', globalAlpha: 1,
+      shadowColor: '', shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0,
+      clearRect() {}, translate() {}, save() {}, restore() {}, rotate() {}, scale() {},
+      fillRect() {}, strokeRect() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {},
+      arc() {}, ellipse() {}, quadraticCurveTo() {}, bezierCurveTo() {}, fill() {}, stroke() {},
+      setLineDash() {}, fillText() {}, strokeText() {}, drawImage() {},
+      measureText: (txt) => ({ width: String(txt).length * 16 }),
+      createLinearGradient: () => grad,
+      createRadialGradient: () => grad,
+      createImageData: (iw, ih) => ({ width: iw, height: ih, data: new Uint8ClampedArray(iw * ih * 4) }),
+      getImageData: (_x, _y, iw, ih) => ({ width: iw || w, height: ih || h, data: new Uint8ClampedArray((iw || w) * (ih || h) * 4) }),
+      putImageData() {}
+    };
+  };
+  const makeEl = (tag = 'div') => ({
+    tagName: tag.toUpperCase(),
+    width: 512, height: 512, offsetHeight: 9000, offsetTop: 9000, offsetWidth: 1440,
+    style: { setProperty() {} },
+    dataset: { p: '0.5' },
+    classList: makeClassList(),
+    textContent: '', innerHTML: '',
+    addEventListener() {}, removeEventListener() {}, appendChild() {},
+    setAttribute() {}, getAttribute: () => null, closest: () => null,
+    getContext: () => makeCtx2D(512, 512)
+  });
+
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const scheduledTimeouts = [];
+  const prevSetTimeout = globalThis.setTimeout;
+  globalThis.document = {
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    getElementById: () => makeEl('div'),
+    querySelectorAll: () => [makeEl('button')],
+    addEventListener() {}
+  };
+  globalThis.window = {
+    innerWidth: 1440, innerHeight: 900, scrollY: 0, pageYOffset: 0,
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {}, scrollTo() {}
+  };
+  globalThis.requestAnimationFrame = () => 0;
+  globalThis.setTimeout = (fn, ms) => {
+    scheduledTimeouts.push({ fn, ms });
+    return scheduledTimeouts.length;
+  };
+
+  try {
+    const THREE = await import('three');
+    const { createOpeningMaterials } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/materials.js')).href);
+    const { createMirrorWaterSystem } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/mirror-water.js')).href);
+    const { buildTerrace12Architecture } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/terrace-architecture.js')).href);
+    const { buildMountainEnvironment } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/environment.js')).href);
+    const { buildWindowsAndBeams } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/windows-and-beams.js')).href);
+    const { createOpeningHudAndInspect } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/hud-and-inspect.js')).href);
+    const { createScrollAndPortalController } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/scroll-and-portal.js')).href);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+    const fogAct1 = new THREE.Color(0xc2d5e4);
+    const loadTex = () => new THREE.Texture();
+    const loadMgr = new THREE.LoadingManager();
+    const raycaster = new THREE.Raycaster();
+    const state = {
+      entered: true, targetP: 0.15, currentP: 0.15, prevP: 0.15, inspecting: null,
+      beamsExploded: true, beamsExplodeVal: 0, portalZooming: false, portalProgress: 0,
+      interludeActive: false, glPaused: false, epiloguePaused: false, inEpilogue: false,
+      preferredSound: true, revealed3DForRun: true, audioOn: false, hoveredObj: null,
+      bgVisible: false, lastKnownAlt: 600, wheelExitGuard: 0, simTime: 1.5,
+      dwellByWindow: Object.create(null), dwellByStage: Object.create(null),
+      mouseNdc: new THREE.Vector2(0, 0), mouseSmooth: new THREE.Vector2(0, 0),
+      cursorWorld: new THREE.Vector3(0, 0, -10),
+      camCurPos: new THREE.Vector3(0, 1.42, 5.4), camCurLook: new THREE.Vector3(0, 1.72, -26)
+    };
+
+    const materials = createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso: 4, isMobile: false });
+    assert.ok(materials.taijiArrayTex, 'materials must return taijiArrayTex');
+    assert.ok(materials.cloudSeaRealTex, 'materials must return cloudSeaRealTex');
+
+    let envSystem = null;
+    const mirrorWater = createMirrorWaterSystem({
+      scene, loadTex, isMobile: false, fogAct1, curDpr: 1, taijiArrayTex: materials.taijiArrayTex, state,
+      getFloatingLeaves: () => (envSystem ? envSystem.floatingLeaves : []),
+      playWaterDropChime: () => {}
+    });
+    const archSystem = buildTerrace12Architecture({ scene, fogAct1, materials });
+    envSystem = buildMountainEnvironment({
+      scene, fogAct1, cloudPuffTexs: materials.cloudPuffTexs, maxAniso: 4, isMobile: false, curDpr: 1
+    });
+    const winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials });
+    assert.equal(winBeams.isBeamsGlbLoaded(), true, 'GLB loader callback must complete cleanly without ReferenceError');
+
+    // Exercise per-frame updates & delayed water-click ripple callback
+    mirrorWater.spawnWaterClickFX(0, 0, -12, mirrorWater.mirrorTerrace1, 1.5);
+    for (const t of scheduledTimeouts) t.fn();
+    mirrorWater.updateWaterClickRings(2.0, camera, 1);
+    envSystem.update3DLightCurtains({
+      t: 2.0, dt: 0.016, gateActive: true, camera, raycaster,
+      mouseNdc: state.mouseNdc, mouseSmooth: state.mouseSmooth,
+      archPortalMat: archSystem.archPortalMat, archPortalMesh: archSystem.archPortalMesh
+    });
+    envSystem.updateFloatingLeaves({ t: 2.0, dt: 0.016, activeTIdx: 1, cursorWorld: state.cursorWorld, camera, vel: 0.02 });
+    winBeams.updateWindowsAndBeams({ t: 2.0, dt: 0.016, camera, raycaster, curFog: fogAct1, state });
+
+    const mockAudio = {
+      unlockFromGesture() {}, setSoundEnabled() {}, playDaoistQing() {}, playWoodMortise() {},
+      playTempleBell() {}, computePanFrom3D: () => 0
+    };
+    const mockRenderer = { domElement: makeEl('canvas') };
+    let scrollCtrl = null;
+    const hud = createOpeningHudAndInspect({
+      THREE, camera, renderer: mockRenderer, acts34: {}, artifactGroup: winBeams.artifactGroup,
+      windowEntries: winBeams.windowEntries, interactables: winBeams.interactables,
+      raycaster, mirrorWater, wudangAudio: mockAudio, state, getScrollCtrl: () => scrollCtrl
+    });
+    scrollCtrl = createScrollAndPortalController({
+      THREE,
+      gsap: { to: () => ({ kill() {} }) },
+      ScrollTrigger: { create() {}, refresh() {} },
+      camera, renderer: mockRenderer, stageEl: makeEl('div'), prefersReduced: true,
+      heroVeilEl: makeEl('div'), entryMistVeilEl: makeEl('div'), portalFlashVeilEl: makeEl('div'),
+      enterBtn: makeEl('button'), enterMutedBtn: makeEl('button'), replayIntroBtn: makeEl('button'),
+      hud, mirrorWater, wudangAudio: mockAudio,
+      audioHooks: { updateEpilogueAudio() {}, initAudio() {}, syncAudioUI() {}, toggleAudio() {} },
+      renderOne3DFrame() {}, getHeroReady: () => true, completeHeroPreloader() {},
+      getAssetsReady: () => true, triggerSilentPreloadAndCompile() {},
+      setPass1Preloaded() {}, setPreloaderInterlude() {},
+      createWudangInterlude: () => ({ preloadPass1() {}, play() {}, skip() {}, getState: () => ({ loadedFrames: 48, headReady: true }) }),
+      initV7Epilogue: () => ({ setSummitTriggerVisible() {}, getState: () => ({ modalOpen: false }), scrollToEpilogue() {} }),
+      state, getTimerElapsed: () => 1.5
+    });
+    hud.updateStageUI(0.15, 600);
+    hud.updateFloatingArtworkLabels();
+    scrollCtrl.syncEpilogueScrollState();
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.setTimeout = prevSetTimeout;
+  }
+  console.log('[PASS] runtime factory smoke (all 8 opening modules + GLB + water-click callback)');
 }
 
 async function testCfPhase() {
@@ -234,8 +439,32 @@ async function testCfPhase() {
     }
   }
   walk(distDir);
-  assert.ok(fs.existsSync(path.join(ROOT, 'wrangler.jsonc')), 'Missing wrangler.jsonc');
-  console.log('[PASS] cf phase (dist/ verified symlink-free)');
+
+  // Verify dist/ materialized real web/ contents byte-for-byte (not text symlink stubs)
+  const webHtml = fs.readFileSync(path.join(ROOT, 'web/v7-opening.html'));
+  const distIndex = fs.readFileSync(path.join(distDir, 'index.html'));
+  assert.ok(distIndex.toString('utf8').trimStart().startsWith('<!DOCTYPE html>'), 'dist/index.html must contain real HTML');
+  assert.ok(distIndex.equals(webHtml), 'dist/index.html must match web/v7-opening.html byte-for-byte');
+  assert.ok(fs.readFileSync(path.join(distDir, 'v7-opening.html')).equals(webHtml), 'dist/v7-opening.html must match web/v7-opening.html');
+  for (const rel of [
+    'css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css',
+    'js/v7-opening.js', 'js/opening/materials.js', 'js/opening/mirror-water.js',
+    'data/wudang-routes.json'
+  ]) {
+    assert.ok(
+      fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'web', rel))),
+      `dist/${rel} must match web/${rel} byte-for-byte`
+    );
+  }
+
+  // Validate wrangler.jsonc parses as valid JSONC and targets ./dist
+  const wranglerPath = path.join(ROOT, 'wrangler.jsonc');
+  assert.ok(fs.existsSync(wranglerPath), 'Missing wrangler.jsonc');
+  const wranglerRaw = fs.readFileSync(wranglerPath, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const wranglerCfg = JSON.parse(wranglerRaw);
+  assert.equal(wranglerCfg.name, 'wudang-qingyun', 'wrangler.jsonc name must be wudang-qingyun');
+  assert.equal(wranglerCfg.assets?.directory, './dist', 'wrangler.jsonc assets.directory must be ./dist');
+  console.log('[PASS] cf phase (dist/ verified symlink-free + byte-parity + valid wrangler.jsonc)');
 }
 
 (async () => {

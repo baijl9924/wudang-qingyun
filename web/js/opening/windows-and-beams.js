@@ -4,7 +4,8 @@ import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=1';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
   const {
-    slateWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat, MAX_SPOTS, spotLiftArr
+    slateWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat, MAX_SPOTS, spotLiftArr,
+    stoneDiff, stoneNor, stoneRough, woodDiff, woodNor, woodRough
   } = materials;
 
 /* ============================================================================

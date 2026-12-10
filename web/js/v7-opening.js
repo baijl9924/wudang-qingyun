@@ -17,11 +17,11 @@ import {
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO,
   sampleRoute as sampleRoutePure
 } from './opening/scene-data.js?v=1';
-import { createOpeningMaterials } from './opening/materials.js?v=1';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=1';
-import { buildMountainEnvironment } from './opening/environment.js?v=1';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=1';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=1';
+import { createOpeningMaterials } from './opening/materials.js?v=2';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=2';
+import { buildMountainEnvironment } from './opening/environment.js?v=2';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=2';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=2';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=1';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=1';
 
@@ -249,9 +249,18 @@ const timer = new THREE.Timer();
 timer.connect(document);
 const sampleRoute = (p) => sampleRoutePure(p, THREE);
 
+const materials = createOpeningMaterials({ scene, loadTex, fogAct1: FOG_ACT1, maxAniso, isMobile });
+const {
+  bluestoneMaps, tileMaps, taijiArrayTex,
+  curSunDir, curSunColor, redWallMat, slateWallMat, basaltWallMat, stoneMat, archMats,
+  copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat,
+  hemiLight, dirLight, cloudPuffTexs, cloudSeaRealTex,
+  skyDomeMat, skyDome, makeMingCurvedEaveGeo, addCurvedArchRoof
+} = materials;
+
 let envSystem = null;
 const mirrorWater = createMirrorWaterSystem({
-  scene, loadTex, isMobile, fogAct1: FOG_ACT1,
+  scene, loadTex, isMobile, fogAct1: FOG_ACT1, curDpr, taijiArrayTex, state,
   getFloatingLeaves: () => (envSystem ? envSystem.floatingLeaves : []),
   playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz)
 });
@@ -261,15 +270,6 @@ const {
   triggerRipple, updateWaterClickRings
 } = mirrorWater;
 
-const materials = createOpeningMaterials({ scene, loadTex, fogAct1: FOG_ACT1, maxAniso, isMobile });
-const {
-  bluestoneMaps, tileMaps,
-  curSunDir, curSunColor, redWallMat, slateWallMat, basaltWallMat, stoneMat, archMats,
-  copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat,
-  hemiLight, dirLight, cloudPuffTexs, cloudSeaRealTex,
-  skyDomeMat, skyDome, makeMingCurvedEaveGeo, addCurvedArchRoof
-} = materials;
-
 const archSystem = buildTerrace12Architecture({ scene, fogAct1: FOG_ACT1, materials });
 const {
   floatingSteps, underCloudMat, taijiBridgeArray,
@@ -277,7 +277,7 @@ const {
   skylightCloudMat, sunbeamMat
 } = archSystem;
 
-envSystem = buildMountainEnvironment({ scene, fogAct1: FOG_ACT1, cloudPuffTexs, maxAniso, isMobile });
+envSystem = buildMountainEnvironment({ scene, fogAct1: FOG_ACT1, cloudPuffTexs, maxAniso, isMobile, curDpr });
 const {
   mountainRingEntries, mountainMats, moteMat, cloudSheets,
   update3DLightCurtains: update3DLightCurtainsInner,
@@ -842,28 +842,43 @@ renderer.setAnimationLoop(() => {
 window.addEventListener('pagehide', () => {
   try {
     renderer.setAnimationLoop(null);
+    if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
+    if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
+    if (timer && typeof timer.dispose === 'function') timer.dispose();
     if (pmremGen) pmremGen.dispose();
     if (envFallbackTex) envFallbackTex.dispose();
     if (envDawnTex) envDawnTex.dispose();
     if (envSunriseTex) envSunriseTex.dispose();
-    if (bluestoneMaps) {
-      if (bluestoneMaps.diff) bluestoneMaps.diff.dispose();
-      if (bluestoneMaps.nor) bluestoneMaps.nor.dispose();
-      if (bluestoneMaps.rough) bluestoneMaps.rough.dispose();
-    }
-    if (tileMaps) {
-      if (tileMaps.diff) tileMaps.diff.dispose();
-      if (tileMaps.nor) tileMaps.nor.dispose();
-      if (tileMaps.rough) tileMaps.rough.dispose();
-    }
     if (composerTarget) composerTarget.dispose();
     if (composer) composer.dispose();
+    const disposedTex = new Set();
+    const disposeTex = (tx) => {
+      if (tx && tx.isTexture && !disposedTex.has(tx)) {
+        disposedTex.add(tx);
+        tx.dispose();
+      }
+    };
+    if (bluestoneMaps) { disposeTex(bluestoneMaps.diff); disposeTex(bluestoneMaps.nor); disposeTex(bluestoneMaps.rough); }
+    if (tileMaps) { disposeTex(tileMaps.diff); disposeTex(tileMaps.nor); disposeTex(tileMaps.rough); }
+    disposeTex(taijiArrayTex);
     scene.traverse((obj) => {
       if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
       if (obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
-          if (m && typeof m.dispose === 'function') m.dispose();
+          if (!m) continue;
+          disposeTex(m.map);
+          disposeTex(m.normalMap);
+          disposeTex(m.roughnessMap);
+          disposeTex(m.metalnessMap);
+          disposeTex(m.emissiveMap);
+          disposeTex(m.alphaMap);
+          if (m.uniforms) {
+            for (const u of Object.values(m.uniforms)) {
+              if (u && u.value) disposeTex(u.value);
+            }
+          }
+          if (typeof m.dispose === 'function') m.dispose();
         }
       }
     });
