@@ -1,0 +1,637 @@
+import * as THREE from 'three';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=1';
+
+export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile }) {
+/* ============================================================================
+   8B. 3D WORLD-SPACE CALLIGRAPHIC LIGHT-CURTAINS (Monet-100-Grade Spatial Shader!)
+   Real 3D ShaderMaterial planes suspended right above the mirror water so the
+   Reflector automatically mirrors every letter, gold dissolve & cursor lens!
+   ============================================================================ */
+function drawTrackedText(ctx, text, cx, y, trackPx) {
+  const chars = Array.from(text);
+  const widths = chars.map((ch) => ctx.measureText(ch).width);
+  const totalW = widths.reduce((a, b) => a + b, 0) + trackPx * Math.max(0, chars.length - 1);
+  let x = cx - totalW * 0.5;
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], x + widths[i] * 0.5, y);
+    x += widths[i] + trackPx;
+  }
+}
+
+function makeLightCurtainTexture(line1, line2, sub) {
+  const W = 2048, H = 768;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+
+  const paint = () => {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    // Pure white alpha mask (shader colors the strokes directly -> ZERO dark bilinear edge halo!)
+    const mainSize = Math.max(line1.length, line2.length) > 6 ? 116 : 128;
+    ctx.font = `500 ${mainSize}px "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif`;
+    drawTrackedText(ctx, line1, W * 0.5, 256, 26);
+    drawTrackedText(ctx, line2, W * 0.5, 426, 26);
+
+    // Fine ceremonial cloud hairline + diamond ornament separating verse & altitude note
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(W * 0.5 - 165, 496, 146, 2.2);
+    ctx.fillRect(W * 0.5 + 19, 496, 146, 2.2);
+    ctx.save();
+    ctx.translate(W * 0.5, 497.1);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.restore();
+
+    // Crisp tracked subtitle below the hairline
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '500 40px "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+    drawTrackedText(ctx, sub, W * 0.5, 588, 9);
+  };
+
+  paint();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      paint();
+      tex.needsUpdate = true;
+    }).catch(() => {});
+  }
+  return tex;
+}
+
+function makeLightCurtainMaterial(tex, aspect) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uMap: { value: tex },
+      uOpacity: { value: 0 },
+      uReveal: { value: 0 },
+      uDissolve: { value: 0 },
+      uTime: { value: 0 },
+      uLight: { value: new THREE.Vector3(-9, -9, 0) },
+      uAspect: { value: aspect }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uOpacity;
+      uniform float uReveal;
+      uniform float uDissolve;
+      uniform float uTime;
+      uniform vec3 uLight;
+      uniform float uAspect;
+      varying vec2 vUv;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * vnoise(p);
+          p = p * 2.02 + vec2(1.7, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 uv = vUv;
+        // Subtle weightless air-silk micro-drift
+        uv.x += sin(uv.y * 26.0 + uTime * 1.15) * 0.0014;
+        uv.y += cos(uv.x * 18.0 + uTime * 0.92) * 0.0016;
+
+        // Interactive Bagua cursor liquid lens refraction across the floating strokes!
+        vec2 dl = (uv - uLight.xy) * vec2(uAspect, 1.0);
+        float rCur = length(dl);
+        float lens = exp(-rCur * rCur * 8.5) * uLight.z;
+        uv -= (dl / vec2(uAspect, 1.0)) * lens * 0.062;
+        uv.y += sin(uv.x * uAspect * 8.5 - uTime * 2.8) * 0.0042 * lens;
+
+        // Pure crisp Song-serif glyph alpha (ZERO harsh sticker outline -> Monet-100 ethereal purity!)
+        float aGlyph = texture2D(uMap, uv).a;
+
+        // 1. Organic FBM + radial condensation on approach (uReveal: 0 -> 1) with warm gold forming rim
+        float rv = fbm(vUv * vec2(uAspect * 1.25, 2.0) * 1.35 + vec2(2.8, 1.4)) * 0.56
+                 + (1.0 - length((vUv - vec2(0.5, 0.54)) * vec2(0.95, 1.45))) * 0.44;
+        float thR = 1.0 - uReveal * 1.14;
+        float keepR = smoothstep(thR, thR + 0.055, rv);
+        float rimR = smoothstep(thR + 0.10, thR + 0.006, rv) * keepR * step(uReveal, 0.992);
+
+        // 2. Fine isotropic Xuan-paper & incense-ash grain erosion as viewer glides through (uDissolve: 0 -> 1)
+        float grain = vnoise(vUv * vec2(92.0, 34.0)) * 0.62 + vnoise(vUv * vec2(230.0, 86.0)) * 0.38;
+        float edgeD = uDissolve * 1.24 - 0.12;
+        float keepD = smoothstep(edgeD, edgeD + 0.032, grain);
+        float burn = step(0.001, uDissolve);
+        float dz = grain - edgeD;
+
+        // 3. Deep Song Pine-Soot Ink (main verse) & Wudang Cinnabar (ornament + subtitle) in linear RGB!
+        float isSub = 1.0 - smoothstep(0.32, 0.38, vUv.y);
+        vec3 inkCol = mix(vec3(0.015, 0.028, 0.046), vec3(0.36, 0.042, 0.022), isSub);
+
+        // Sunlit gold-leaf sheen following the Bagua cursor across the calligraphy strokes!
+        float spot = exp(-dot(dl, dl) * 6.5) * uLight.z;
+        float band = exp(-pow((vUv.x - uLight.x) * uAspect * 1.5 + (vUv.y - uLight.y) * 0.9, 2.0) * 3.0) * uLight.z;
+        vec3 goldSheen = vec3(1.16, 0.80, 0.24);
+        inkCol = mix(inkCol, goldSheen, clamp(spot * 0.75 + band * 0.34, 0.0, 0.88));
+
+        // Reveal warm gold shimmer along condensing mist frontier
+        inkCol = mix(inkCol, vec3(1.22, 0.90, 0.38), clamp(rimR * 1.25, 0.0, 1.0));
+
+        // Dissolve gilded incense-ember edge (Song ink -> antique bronze -> fine sunlit gold sparks -> mist!)
+        float scorch = burn * max(1.0 - smoothstep(0.06, 0.42, dz), smoothstep(0.0, 0.18, uDissolve));
+        inkCol = mix(inkCol, vec3(0.54, 0.30, 0.08), scorch * 0.82);
+        float ember = burn * (1.0 - smoothstep(0.0, 0.036, dz));
+        inkCol += vec3(1.48, 0.96, 0.28) * ember * 1.42;
+
+        // Ultra-delicate wide radial Xuan-morning atmospheric cloud-pillow behind the inscription (keeps strokes crystal clear over bright dawn sky!)
+        vec2 vc = (vUv - vec2(0.5, 0.52)) * vec2(2.0, 2.2);
+        float mistVeil = exp(-dot(vc, vc) * 1.45) * 0.24 * (1.0 - uDissolve) * uReveal;
+        vec3 auraCol = vec3(0.94, 0.94, 0.92);
+
+        float strokeA = aGlyph * keepR * keepD;
+        float totalA = clamp((strokeA + mistVeil) * uOpacity, 0.0, 1.0);
+        if (totalA < 0.004) discard;
+
+        vec3 finalCol = mix(auraCol, inkCol, clamp(strokeA / max(strokeA + mistVeil * 0.72, 0.001), 0.0, 1.0));
+        gl_FragColor = vec4(finalCol, totalA);
+      }
+    `
+  });
+}
+
+const CURTAIN_SPECS = [
+  {
+    x: 0.0, yBase: 0.36, z: -22.5,
+    inFar: 16.5, inNear: 9.2, outFar: 7.0, outNear: 3.1,
+    line1: '一轴青云道', line2: '步步见武当',
+    sub: '第一境 · 太子坡九曲红墙 · ALT 600M'
+  },
+  {
+    x: 0.0, yBase: 0.52, z: -47.0,
+    inFar: 15.0, inNear: 8.8, outFar: 6.8, outNear: 3.1,
+    line1: '一柱凌空十二梁', line2: '全木榫卯无钉成',
+    sub: '五云楼顶层穿斗榫卯示意 · 600M → 780M'
+  },
+  {
+    x: 0.0, yBase: 2.75, z: -62.5,
+    inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
+    line1: '太极和合越清岚', line2: '一步抬升一重天',
+    sub: '太极云桥 · 踏云登高 · 600M → 780M'
+  },
+  {
+    x: 0.0, yBase: TERRACE2_Y + 0.44, z: -84.6,
+    inFar: 17.5, inNear: 10.0, outFar: 7.2, outNear: 3.1,
+    line1: '紫霄崇台映晴空', line2: '重檐歇山出云间',
+    sub: '第二境 · 紫霄福地 · ALT 780M'
+  },
+  {
+    x: 0.0, yBase: TERRACE3_Y + 0.52, z: -134.0,
+    inFar: 18.0, inNear: 10.2, outFar: 7.4, outNear: 3.1,
+    line1: '绝壁生观', line2: '云崖问道',
+    sub: '第三境 · 南岩绝壁 · ALT 1050M'
+  },
+  {
+    x: 0.0, yBase: TERRACE4_Y + 3.05, z: -202.0,
+    inFar: 20.0, inNear: 11.2, outFar: 7.8, outNear: 3.2,
+    line1: '祈福胜地', line2: '太极武当',
+    sub: '第四境 · 世界文化遗产天柱金顶 · ALT 1612M'
+  }
+];
+
+const CURTAIN_W = 6.6;
+const CURTAIN_H = CURTAIN_W * (768 / 2048);
+const curtainEntries = CURTAIN_SPECS.map((spec, idx) => {
+  const tex = makeLightCurtainTexture(spec.line1, spec.line2, spec.sub);
+  const mat = makeLightCurtainMaterial(tex, 2048 / 768);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(CURTAIN_W, CURTAIN_H), mat);
+  const baseY = spec.yBase + CURTAIN_H * 0.5;
+  mesh.position.set(spec.x, baseY, spec.z);
+  mesh.renderOrder = 6;
+  mesh.visible = false;
+  scene.add(mesh);
+  return {
+    ...spec,
+    idx,
+    mesh,
+    mat,
+    baseY,
+    ov: 0,
+    tx: 0,
+    ty: 0
+  };
+});
+let curtainWordGate = 1.0;
+
+/* ============================================================================
+   6. 3-TIER LAYERED WUDANG MOUNTAINS (近/中/远三层叠嶂), INK PINES, FLOATING LEAVES & MIST
+   ============================================================================ */
+// Multi-tier Wudang mountain silhouette rings (fog: false so aerial ink-wash perspective stays 100% legible!)
+function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, peakColB, rimGain, cloudBelt, fogBlend = 0.26, parallaxZ = 0.72 }) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    side: THREE.BackSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uFogColor: { value: fogAct1.clone() },
+      uMorningMix: { value: 0.0 },
+      uDawnMix: { value: 0.0 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uFogColor;
+      uniform float uMorningMix;
+      uniform float uDawnMix;
+      varying vec2 vUv;
+      void main() {
+        float a = vUv.x * 6.2831853 + ${seed.toFixed(2)};
+        // Layered jagged Wudang 72-peaks craggy silhouette (pure natural peaks, ZERO blocky pixel pavilion!)
+        float h = ${baseH.toFixed(3)}
+          + ${(amp * 0.46).toFixed(3)} * sin(a * 3.0 + 0.5)
+          + ${(amp * 0.28).toFixed(3)} * abs(cos(a * 5.0 - 1.2))
+          + ${(amp * 0.16).toFixed(3)} * sin(a * 11.0 + 2.1)
+          + ${(amp * 0.08).toFixed(3)} * cos(a * 23.0 - 0.7)
+          + ${(amp * 0.04).toFixed(3)} * sin(a * 41.0 + 1.4);
+
+        float mtn = 1.0 - smoothstep(h - 0.010, h + 0.010, vUv.y);
+        if (mtn < 0.01) discard;
+
+        // Song-painting blue-green aerial perspective (《千里江山图》淡青绿叠嶂 + 宣纸白山腰云海!)
+        float valleyMist = smoothstep(0.10, 0.54, vUv.y);
+        float ridgeBand = smoothstep(h - 0.07, h, vUv.y);
+        vec3 baseCol = mix(vec3(${peakColA}), vec3(${peakColB}), uMorningMix);
+        baseCol = mix(baseCol, baseCol * vec3(1.05, 0.94, 0.82), uDawnMix * 0.55);
+        vec3 mistBase = mix(uFogColor * 0.92, vec3(0.86, 0.90, 0.92), 0.35 + 0.25 * uMorningMix);
+        mistBase = mix(mistBase, vec3(0.94, 0.86, 0.72), uDawnMix * 0.72);
+        vec3 col = mix(mistBase, baseCol, valleyMist);
+        // Subtle morning sunlight cream-gold kissing the mountain crests (brightening to dawn gold in Act 4!)
+        vec3 rimCol = mix(vec3(0.88, 0.86, 0.78), vec3(0.95, 0.91, 0.80), uMorningMix);
+        rimCol = mix(rimCol, vec3(1.00, 0.85, 0.56), uDawnMix);
+        col = mix(col, rimCol, ridgeBand * (${rimGain.toFixed(2)} + uDawnMix * 0.34));
+
+        // Sweeping luminous Xuan-white mountain-waist cloud sea ribbon!
+        float cWave = 0.5 + 0.5 * sin(a * 4.0 + uTime * 0.08 + vUv.y * 12.0);
+        float beltD = (vUv.y - 0.34) / 0.13;
+        float belt = exp(-(beltD * beltD)) * (0.55 + 0.45 * cWave) * ${cloudBelt.toFixed(2)};
+        vec3 cloudCol = mix(uFogColor * 1.02, vec3(0.94, 0.95, 0.94), 0.45 + 0.20 * uMorningMix);
+        cloudCol = mix(cloudCol, vec3(0.97, 0.89, 0.74), uDawnMix * 0.78);
+        col = mix(col, cloudCol, clamp(belt, 0.0, 0.82));
+        // Aerial atmospheric integration with real 5-act uFogColor
+        col = mix(col, uFogColor, ${(fogBlend).toFixed(2)} * (1.0 - ridgeBand * 0.45));
+
+        float bottomFade = smoothstep(0.0, 0.08, vUv.y);
+        gl_FragColor = vec4(col, mtn * bottomFade * 0.96);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 84, 1, true), mat);
+  mesh.position.set(0, yPos, -48);
+  scene.add(mesh);
+  return { mat, mesh, baseY: yPos, baseZ: -48, parallaxZ };
+}
+
+const mountainRingEntries = [
+  // Far Tianzhu 72-peaks range (higher parallaxZ = slower apparent motion = truly distant horizon!)
+  makeMountainRing({
+    radius: 138, height: 122, yPos: 36, seed: 0.7, baseH: 0.49, amp: 0.25,
+    peakColA: '0.38, 0.52, 0.63', peakColB: '0.46, 0.59, 0.70',
+    rimGain: 0.26, cloudBelt: 0.64, fogBlend: 0.34, parallaxZ: 0.84
+  }),
+  // Mid Wudang layered peaks (closer parallaxZ = moves noticeably faster than far peaks!)
+  makeMountainRing({
+    radius: 96, height: 82, yPos: 20, seed: 2.6, baseH: 0.43, amp: 0.24,
+    peakColA: '0.24, 0.39, 0.50', peakColB: '0.31, 0.46, 0.56',
+    rimGain: 0.18, cloudBelt: 0.72, fogBlend: 0.18, parallaxZ: 0.58
+  })
+];
+const mountainMats = mountainRingEntries.map(e => e.mat);
+
+// Near Left-Valley Song Blue-Green Cliff Shoulder (framed gracefully between the open Ming colonnade pillars!)
+const nearCliffMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  fog: false,
+  side: THREE.DoubleSide,
+  uniforms: { uTime: { value: 0 }, uFogColor: { value: fogAct1.clone() }, uMorningMix: { value: 0 } },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform float uTime; uniform vec3 uFogColor; uniform float uMorningMix;
+    varying vec2 vUv;
+    void main() {
+      float x = vUv.x * 8.5;
+      float h = 0.42 + 0.20 * sin(x * 1.15 + 0.5) + 0.12 * cos(x * 2.6 - 0.3) + 0.06 * sin(x * 6.2);
+      float mask = 1.0 - smoothstep(h - 0.012, h + 0.012, vUv.y);
+      float edgeFade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
+      vec3 rock = mix(vec3(0.18, 0.31, 0.41), vec3(0.25, 0.38, 0.48), uMorningMix);
+      float mist = exp(-pow((vUv.y - 0.18) / 0.15, 2.0)) * (0.58 + 0.28 * sin(x * 2.0 + uTime * 0.14));
+      vec3 mistCol = mix(vec3(0.80, 0.86, 0.90), vec3(0.89, 0.92, 0.94), uMorningMix);
+      vec3 col = mix(rock, mistCol, clamp(mist * 0.78, 0.0, 0.82));
+      gl_FragColor = vec4(col, mask * edgeFade * 0.94);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const nearCliffL = new THREE.Mesh(new THREE.PlaneGeometry(92, 36), nearCliffMat);
+nearCliffL.position.set(-23.5, 9.5, -34.0);
+nearCliffL.rotation.y = Math.PI / 2 - 0.06;
+scene.add(nearCliffL);
+mountainMats.push(nearCliffMat);
+
+// Interactive Cursor-Pushed Floating Pine Needles & Ginkgo Leaves (Monet-100 physics adapted to Wudang!)
+function makeLeafTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  // Crisp minimalist golden-amber ginkgo fan leaf (zero AI, 100% vector botanical silhouette!)
+  ctx.save();
+  ctx.translate(64, 72);
+  ctx.fillStyle = '#c89b4f';
+  ctx.beginPath();
+  ctx.moveTo(0, 26);
+  ctx.bezierCurveTo(-10, 10, -46, -6, -42, -32);
+  ctx.quadraticCurveTo(-20, -48, -3, -24);
+  ctx.quadraticCurveTo(0, -18, 3, -24);
+  ctx.quadraticCurveTo(20, -48, 42, -32);
+  ctx.bezierCurveTo(46, -6, 10, 10, 0, 26);
+  ctx.closePath();
+  ctx.fill();
+  // Subtle leaf veins & dark stem
+  ctx.strokeStyle = 'rgba(72, 46, 16, 0.55)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0, 24); ctx.lineTo(0, 44);
+  ctx.moveTo(0, 18); ctx.lineTo(-22, -22);
+  ctx.moveTo(0, 18); ctx.lineTo(22, -22);
+  ctx.moveTo(0, 18); ctx.lineTo(-10, -28);
+  ctx.moveTo(0, 18); ctx.lineTo(10, -28);
+  ctx.stroke();
+  ctx.restore();
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const leafTex = makeLeafTexture();
+const leafMat = new THREE.MeshBasicMaterial({
+  map: leafTex,
+  transparent: true,
+  opacity: 0.86,
+  depthWrite: false,
+  side: THREE.DoubleSide
+});
+const floatingLeaves = [];
+const leafGeo = new THREE.PlaneGeometry(0.34, 0.34);
+// 18 leaves gently drifting across Terrace 1 mirror pool, 10 across Terrace 2 elevated pool!
+for (let i = 0; i < 28; i++) {
+  const isUpper = i >= 18;
+  const x = isUpper
+    ? (Math.sin(i * 4.7) * 3.2)
+    : (-2.8 + ((i * 1.73) % 1) * 6.8);
+  const z = isUpper
+    ? (-70.5 - ((i - 18) * 2.6))
+    : (-5.5 - (i * 2.35));
+  const y = (isUpper ? TERRACE2_Y : TERRACE1_Y) + 0.016;
+  const sc = 0.72 + ((i * 0.37) % 0.65);
+  const mesh = new THREE.Mesh(leafGeo, leafMat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = (i * 1.9) % (Math.PI * 2);
+  mesh.position.set(x, y, z);
+  mesh.scale.setScalar(sc);
+  scene.add(mesh);
+  floatingLeaves.push({
+    mesh,
+    isUpper,
+    homeX: x,
+    homeZ: z,
+    vx: 0,
+    vz: 0,
+    angV: (i % 2 === 0 ? 1 : -1) * (0.08 + (i % 5) * 0.025),
+    ph: i * 1.37
+  });
+}
+
+// 160 ultra-delicate golden-mist atmospheric dust motes drifting across terraces & ascending steps!
+const MOTE_COUNT = isMobile ? 80 : 160;
+const motePos = new Float32Array(MOTE_COUNT * 3);
+const motePhase = new Float32Array(MOTE_COUNT);
+for (let i = 0; i < MOTE_COUNT; i++) {
+  const z = 2.0 - Math.random() * 100.0;
+  const baseY = z < -64 ? TERRACE2_Y : (z < -50 ? TERRACE2_Y * ((-50 - z) / 14) : 0);
+  motePos[i * 3] = (Math.random() - 0.5) * 11.5;
+  motePos[i * 3 + 1] = baseY + 0.35 + Math.random() * 4.6;
+  motePos[i * 3 + 2] = z;
+  motePhase[i] = Math.random() * 6.283;
+}
+const moteGeo = new THREE.BufferGeometry();
+moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+moteGeo.setAttribute('aPhase', new THREE.BufferAttribute(motePhase, 1));
+const moteMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 }, uMorningMix: { value: 0 }, uPixelRatio: { value: curDpr } },
+  vertexShader: /* glsl */ `
+    attribute float aPhase;
+    uniform float uTime; uniform float uPixelRatio;
+    varying float vAlpha;
+    void main() {
+      vec3 p = position;
+      p.x += sin(uTime * 0.28 + aPhase) * 0.35;
+      p.y += mod(uTime * 0.09 + aPhase * 0.3, 1.4) - 0.7;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      float dist = max(-mv.z, 1.0);
+      gl_PointSize = clamp((24.0 * uPixelRatio) / dist, 1.5, 6.5);
+      vAlpha = (0.30 + 0.26 * sin(uTime * 0.9 + aPhase * 2.0)) * (1.0 - smoothstep(18.0, 52.0, dist));
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform float uMorningMix;
+    varying float vAlpha;
+    void main() {
+      vec2 c = gl_PointCoord - 0.5;
+      float r = length(c);
+      if (r > 0.5) discard;
+      float soft = exp(-r * r * 14.0);
+      vec3 col = mix(vec3(0.84, 0.74, 0.56), vec3(0.96, 0.88, 0.70), uMorningMix);
+      gl_FragColor = vec4(col, soft * vAlpha * 0.65);
+    }
+  `
+});
+const mistMotes = new THREE.Points(moteGeo, moteMat);
+scene.add(mistMotes);
+
+// REAL Photographic Drifting Sunlit Mountain Cloud Sprites (fresh ShaderMaterial per sprite -> ZERO Texture.clone warning!)
+function makeCloudSheetMat(tex, opacity = 0.52) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uMap: { value: tex },
+      uTime: { value: 0 },
+      uMorningMix: { value: 0.0 },
+      uOpacity: { value: opacity }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uTime;
+      uniform float uMorningMix;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        vec4 s = texture2D(uMap, vUv);
+        if (s.a < 0.015) discard;
+        // Soft near-camera fade so clouds part gracefully instead of smearing across the lens!
+        float camDist = length(cameraPosition - vW);
+        float nearFade = smoothstep(4.5, 13.0, camDist);
+        // Sunlit silver-cream crown + cool azure-slate cloud underside (linear RGB)
+        float topLight = smoothstep(0.14, 0.90, vUv.y);
+        vec3 belly = mix(vec3(0.42, 0.54, 0.66), vec3(0.54, 0.64, 0.74), uMorningMix);
+        vec3 crown = mix(vec3(1.04, 1.02, 0.98), vec3(1.06, 1.00, 0.90), uMorningMix);
+        vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, crown, topLight);
+        gl_FragColor = vec4(col, s.a * uOpacity * nearFade);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+const cloudSheets = [];
+// Placed organically along the open left valley cliff & low beneath the Taiji cloud steps (NEVER blocking clear air!)
+const cloudConfigs = [
+  [-15.5, 1.8, -14, 24, 9.5, 0, 0.56],
+  [-19.0, 3.6, -34, 28, 11.5, 2, 0.52],
+  [-14.5, 1.4, -48, 22, 8.2, 1, 0.54],
+  [-8.2,  0.8, -51, 14, 4.6, 3, 0.44],
+  [ 8.2,  1.2, -55, 15, 5.0, 0, 0.44],
+  [-14.0, 4.8, -64, 24, 9.0, 2, 0.50]
+];
+for (const [cx, cy, cz, cw, ch, texIdx, op] of cloudConfigs) {
+  const mat = makeCloudSheetMat(cloudPuffTexs[texIdx % cloudPuffTexs.length], op);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), mat);
+  m.position.set(cx, cy, cz);
+  scene.add(m);
+  cloudSheets.push({ mesh: m, mat, baseX: cx, ph: cz * 0.13 });
+}
+
+function smooth01(val, edge0, edge1) {
+  const x = THREE.MathUtils.clamp((val - edge0) / (edge1 - edge0), 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc, mouseSmooth, archPortalMat, archPortalMesh }) {
+  const gateTarget = gateActive ? 1 : 0;
+  curtainWordGate = gateTarget
+    ? Math.min(1, curtainWordGate + dt / 0.9)
+    : Math.max(0, curtainWordGate - dt / 0.35);
+
+  const aspectScale = Math.min(1.0, camera.aspect / 1.48) * (camera.aspect < 1 ? 1.38 : 1.0);
+  raycaster.setFromCamera(mouseNdc, camera);
+
+  for (const c of curtainEntries) {
+    c.mesh.scale.setScalar(aspectScale);
+    const dist = camera.position.z - c.z; // positive when camera is in front of curtain (approaching)
+    const rev = 1.0 - smooth01(dist, c.inNear, c.inFar);
+    const rawDis = THREE.MathUtils.clamp((c.outFar - dist) / (c.outFar - c.outNear), 0, 1);
+
+    // Smooth rate-limited dissolve progression (matching Monet 100's unhurried forward glide-through!)
+    if (dist < -9.0) c.ov = rawDis;
+    else c.ov = rawDis > c.ov ? Math.min(rawDis, c.ov + dt / 0.55) : Math.max(rawDis, c.ov - dt / 0.85);
+    const dis = c.ov * c.ov * (3.0 - 2.0 * c.ov);
+
+    // Gently rides slightly ahead during dissolve so strokes disperse cleanly before camera clipping
+    c.mesh.position.z = Math.min(c.z, camera.position.z - (c.outFar - c.ov * (c.outFar - c.outNear)));
+    // Rises smoothly out of the mirror water as mist condenses into calligraphy
+    c.mesh.position.y = c.baseY - (1.0 - rev) * (1.0 - rev) * 0.85 + Math.sin(t * 0.85 + c.idx * 1.4) * 0.04;
+
+    // Subtle weightless 3D silk tilt following cursor NDC
+    c.tx = THREE.MathUtils.damp(c.tx, mouseSmooth.x, 3.2, dt);
+    c.ty = THREE.MathUtils.damp(c.ty, mouseSmooth.y, 3.2, dt);
+    c.mesh.rotation.set(-c.ty * 0.055, c.tx * 0.095, 0);
+
+    const vis = curtainWordGate > 0.005 && rev > 0.003 && dis < 0.998 && dist > -3.0;
+    c.mesh.visible = vis;
+
+    const u = c.mat.uniforms;
+    u.uTime.value = t;
+    u.uReveal.value = rev;
+    u.uDissolve.value = dis;
+    u.uOpacity.value = Math.min(1.0, rev * 5.5) * (1.0 - dis * 0.35) * (curtainWordGate * curtainWordGate);
+
+    if (vis) {
+      const hit = raycaster.intersectObject(c.mesh, false)[0];
+      const lv = u.uLight.value;
+      if (hit && hit.uv) {
+        lv.x = THREE.MathUtils.damp(lv.x, hit.uv.x, 8.5, dt);
+        lv.y = THREE.MathUtils.damp(lv.y, hit.uv.y, 8.5, dt);
+        lv.z = THREE.MathUtils.damp(lv.z, 1.0, 5.5, dt);
+      } else {
+        lv.z = THREE.MathUtils.damp(lv.z, 0.0, 3.5, dt);
+      }
+    }
+  }
+
+  // Update Arched Cloud-Light Portal Curtain inside Zixiao Archway (z = -66.56)
+  const archDist = camera.position.z - (STAIR_Z1 - 0.36); // >0 approaching from Terrace 1 / Cloud Bridge
+  const archOpen = 1.0 - smooth01(archDist, 1.6, 10.5);
+  archPortalMat.uniforms.uTime.value = t;
+  archPortalMat.uniforms.uOpen.value = archOpen;
+  archPortalMesh.visible = archOpen < 0.996 && archDist > -2.0;
+}
+
+  return {
+    curtainEntries,
+    mountainRingEntries,
+    mountainMats,
+    nearCliffMat,
+    floatingLeaves,
+    moteMat,
+    mistMotes,
+    cloudSheets,
+    update3DLightCurtains
+  };
+}
