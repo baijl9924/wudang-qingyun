@@ -12,9 +12,10 @@ import json
 import math
 import os
 import struct
+from pathlib import Path
 import numpy as np
 
-OUT_PATH = "/home/ai-hacks/wudang-shinuang/public/twelve_beams_baked.glb"
+OUT_PATH = str(Path(__file__).resolve().parent.parent / "public" / "twelve_beams_baked.glb")
 
 
 class MeshBuilder:
@@ -278,15 +279,18 @@ def make_lathe(profile_ry, segs=32, smooth_y=True, uv_v_scale=1.0, lotus_lobes=0
     return P_flat, N.astype(np.float32), UV_flat, I
 
 
-def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
+def make_extruded_profile(poly_yz, width_x, uv_scale=1.2, bevel=0.008):
     """
-    Extrude a 2D closed polygon in (y, z) plane symmetrically along X in [-width_x/2, +width_x/2].
-    Ideal for authentic Ming arched beams (月梁), scrolling queti brackets (雀替), and dougong arms (华拱)!
+    Chamfered 3-slice extrusion of a 2D closed polygon in (y, z) plane symmetrically along X
+    in [-width_x/2, +width_x/2]. Bevels ALL perimeter edges along +/-X so HDR IBL & sunlight
+    catch authentic timber highlights on Ming arched beams (月梁), queti brackets (雀替), and dougong arms (华拱).
     """
     pts = np.asarray(poly_yz, dtype=np.float32)  # (K, 2) -> (y, z)
     K = len(pts)
     hx = width_x * 0.5
-    # Ensure CCW order in (z, y) so side normals face outward
+    bx = min(bevel, width_x * 0.18)
+
+    # Ensure consistent winding in (z, y)
     area = 0.0
     for k in range(K):
         kn = (k + 1) % K
@@ -294,44 +298,82 @@ def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
     if area < 0:
         pts = pts[::-1].copy()
 
+    cy_s, cz_s = pts.mean(axis=0)
+
+    # Compute safe inward-inset polygon for the +/-X chamfered cap rings
+    inset_pts = np.empty_like(pts)
+    for k in range(K):
+        kp = (k - 1 + K) % K
+        kn = (k + 1) % K
+        e_prev = pts[k] - pts[kp]
+        e_next = pts[kn] - pts[k]
+        l_prev = max(float(np.linalg.norm(e_prev)), 1e-6)
+        l_next = max(float(np.linalg.norm(e_next)), 1e-6)
+        # Inward candidate normals (rotate 90 deg and pick the side pointing toward centroid)
+        def inward_n(edge, length, p_mid):
+            n = np.array([-edge[1] / length, edge[0] / length], dtype=np.float32)
+            to_c = np.array([cy_s - p_mid[0], cz_s - p_mid[1]], dtype=np.float32)
+            if float(np.dot(n, to_c)) < 0.0:
+                n = -n
+            return n
+        n1 = inward_n(e_prev, l_prev, 0.5 * (pts[kp] + pts[k]))
+        n2 = inward_n(e_next, l_next, 0.5 * (pts[k] + pts[kn]))
+        bis = n1 + n2
+        bl = float(np.linalg.norm(bis))
+        if bl < 1e-4:
+            bis = n1
+        else:
+            bis = bis / bl
+        # Clamp inset to avoid self-intersection on very short tenon shoulders
+        max_step = min(bx * 0.9, l_prev * 0.28, l_next * 0.28)
+        inset_pts[k] = pts[k] + bis * max_step
+
+    slices = [
+        (-hx,      inset_pts),
+        (-hx + bx, pts),
+        ( hx - bx, pts),
+        ( hx,      inset_pts),
+    ]
+
     P_list, N_list, UV_list, I_list = [], [], [], []
     vc = 0
 
-    # Side walls around perimeter — verify outward normal away from (cy, cz) centroid!
-    cy_s, cz_s = pts.mean(axis=0)
-    for k in range(K):
-        kn = (k + 1) % K
-        y0, z0 = pts[k]
-        y1, z1 = pts[kn]
-        v0 = np.array([-hx, y0, z0], dtype=np.float32)
-        v1 = np.array([ hx, y0, z0], dtype=np.float32)
-        v2 = np.array([ hx, y1, z1], dtype=np.float32)
-        v3 = np.array([-hx, y1, z1], dtype=np.float32)
-        n = np.cross(v1 - v0, v2 - v0)
-        nl = np.linalg.norm(n)
-        if nl < 1e-8:
-            continue
-        n /= nl
-        mid_vec = np.array([0.0, (y0 + y1) * 0.5 - cy_s, (z0 + z1) * 0.5 - cz_s], dtype=np.float32)
-        if np.dot(n, mid_vec) < 0:
-            v1, v3 = v3, v1
-            n = -n
-        quad = np.stack([v0, v1, v2, v3], axis=0)
-        P_list.append(quad)
-        N_list.append(np.tile(n, (4, 1)))
-        seg_l = math.hypot(y1 - y0, z1 - z0)
-        UV_list.append(np.array([
-            [0.0, 0.0],
-            [width_x * uv_scale, 0.0],
-            [width_x * uv_scale, seg_l * uv_scale],
-            [0.0, seg_l * uv_scale]
-        ], dtype=np.float32))
-        I_list.append(np.array([vc, vc + 1, vc + 2, vc, vc + 2, vc + 3], dtype=np.uint32))
-        vc += 4
+    for s_idx in range(len(slices) - 1):
+        xa, pa = slices[s_idx]
+        xb, pb = slices[s_idx + 1]
+        for k in range(K):
+            kn = (k + 1) % K
+            v0 = np.array([xa, pa[k, 0],  pa[k, 1]],  dtype=np.float32)
+            v1 = np.array([xb, pb[k, 0],  pb[k, 1]],  dtype=np.float32)
+            v2 = np.array([xb, pb[kn, 0], pb[kn, 1]], dtype=np.float32)
+            v3 = np.array([xa, pa[kn, 0], pa[kn, 1]], dtype=np.float32)
+            n = np.cross(v1 - v0, v2 - v0)
+            nl = float(np.linalg.norm(n))
+            if nl < 1e-8:
+                continue
+            n /= nl
+            mid = 0.25 * (v0 + v1 + v2 + v3)
+            out_ref = np.array([mid[0], mid[1] - cy_s, mid[2] - cz_s], dtype=np.float32)
+            if float(np.dot(n, out_ref)) < 0.0:
+                v1, v3 = v3, v1
+                n = -n
+            quad = np.stack([v0, v1, v2, v3], axis=0)
+            P_list.append(quad)
+            N_list.append(np.tile(n, (4, 1)))
+            u_span = float(np.linalg.norm(v1 - v0))
+            v_span = float(np.linalg.norm(v3 - v0))
+            UV_list.append(np.array([
+                [0.0, 0.0],
+                [u_span * uv_scale, 0.0],
+                [u_span * uv_scale, v_span * uv_scale],
+                [0.0, v_span * uv_scale]
+            ], dtype=np.float32))
+            I_list.append(np.array([vc, vc + 1, vc + 2, vc, vc + 2, vc + 3], dtype=np.uint32))
+            vc += 4
 
-    # Front (+X) and Back (-X) fan caps with guaranteed outward CCW winding!
+    # Front (+X) and Back (-X) recessed chamfer caps with guaranteed outward CCW winding!
     cy, cz = cy_s, cz_s
-    for sign in [-1.0, 1.0]:
+    for sign, cap_poly in [(-1.0, inset_pts), (1.0, inset_pts)]:
         x = sign * hx
         n = np.array([sign, 0.0, 0.0], dtype=np.float32)
         c_idx = vc
@@ -340,13 +382,12 @@ def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
         UV_list.append(np.array([[cz * uv_scale + 0.5, cy * uv_scale + 0.5]], dtype=np.float32))
         vc += 1
         base = vc
-        cap_pts = np.column_stack([np.full(K, x, dtype=np.float32), pts[:, 0], pts[:, 1]])
+        cap_pts = np.column_stack([np.full(K, x, dtype=np.float32), cap_poly[:, 0], cap_poly[:, 1]])
         P_list.append(cap_pts)
         N_list.append(np.tile(n, (K, 1)))
-        UV_list.append(np.column_stack([pts[:, 1] * uv_scale + 0.5, pts[:, 0] * uv_scale + 0.5]))
+        UV_list.append(np.column_stack([cap_poly[:, 1] * uv_scale + 0.5, cap_poly[:, 0] * uv_scale + 0.5]))
         vc += K
         tris = []
-        # Check orientation of first triangle against desired outward normal (+sign, 0, 0)
         eA = cap_pts[0] - np.array([x, cy, cz], dtype=np.float32)
         eB = cap_pts[1] - np.array([x, cy, cz], dtype=np.float32)
         flip_cap = (np.cross(eA, eB)[0] * sign) < 0
@@ -366,49 +407,54 @@ def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
     )
 
 
-def bake_architectural_ao(world_pos, world_nor, occluder_boxes, floor_y=0.0):
+def bake_architectural_ao(world_pos, world_nor, occluder_boxes, floor_y=0.0, is_movable=False):
     """
-    Analytical + Multi-Occluder Cavity Ambient Occlusion Baker (simulates Blender Cycles AO):
-    Darkens floor contact, under-faces, pillar-beam mortise joints, and tight architectural crevices!
+    Analytical + Multi-Occluder Cavity Ambient Occlusion Baker:
+    Static pillar & plinth receive full mortise-cavity occlusion; movable beams/crown receive
+    clean self-shading ONLY so exploding the joinery never drags static pillar-root dark stains into mid-air!
     """
     P = world_pos
     N = world_nor
     ao = np.ones(len(P), dtype=np.float32)
 
+    if is_movable:
+        # Gentle self-shading gradient (downward undersides slightly warmer-shaded; zero baked pillar stain!)
+        hemi = 0.78 + 0.22 * np.clip(N[:, 1] * 0.5 + 0.5, 0.0, 1.0)
+        ao *= hemi
+        return np.clip(ao, 0.72, 1.0).astype(np.float32)
+
     # 1. Sky hemisphere bounce (downward-facing undersides naturally sit deeper in shadow)
-    hemi = 0.62 + 0.38 * np.clip(N[:, 1] * 0.5 + 0.5, 0.0, 1.0)
+    hemi = 0.64 + 0.36 * np.clip(N[:, 1] * 0.5 + 0.5, 0.0, 1.0)
     ao *= hemi
 
     # 2. Ground/plinth contact shadow
     h_floor = np.maximum(0.0, P[:, 1] - floor_y)
-    ao *= (0.48 + 0.52 * np.clip(h_floor / 0.28, 0.0, 1.0))
+    ao *= (0.50 + 0.50 * np.clip(h_floor / 0.28, 0.0, 1.0))
 
-    # 3. Pillar-core radial mortise cavity occlusion (deepens creases right where beams enter the pillar!)
+    # 3. Pillar-core radial mortise cavity occlusion (strictly on static pillar/mortise faces!)
     rad_xz = np.sqrt(P[:, 0] ** 2 + P[:, 2] ** 2)
     for joint_y in [0.95, 1.56, 2.15]:
         dy = np.abs(P[:, 1] - joint_y)
-        near_joint = np.exp(-((dy / 0.22) ** 2)) * np.exp(-((np.maximum(0.0, rad_xz - 0.14) / 0.20) ** 2))
-        ao *= (1.0 - 0.38 * near_joint)
+        near_joint = np.exp(-((dy / 0.20) ** 2)) * np.exp(-((np.maximum(0.0, rad_xz - 0.14) / 0.16) ** 2))
+        ao *= (1.0 - 0.34 * near_joint)
 
-    # 4. Signed-distance proximity occlusion against key architectural volumes (beams, brackets, roof crown)
+    # 4. Signed-distance proximity occlusion against static volumes
     for (cx, cy, cz, hx, hy, hz, weight) in occluder_boxes:
         dx = np.maximum(0.0, np.abs(P[:, 0] - cx) - hx)
         dy = np.maximum(0.0, np.abs(P[:, 1] - cy) - hy)
         dz = np.maximum(0.0, np.abs(P[:, 2] - cz) - hz)
         d = np.sqrt(dx * dx + dy * dy + dz * dz)
-        # Only occlude surfaces slightly outside or kissing the box (not its own outward face far away)
         inside = (d < 1e-4)
         occ = np.where(inside, 0.0, np.exp(-d / 0.13) * weight)
-        ao *= (1.0 - np.clip(occ, 0.0, 0.45))
+        ao *= (1.0 - np.clip(occ, 0.0, 0.42))
 
-    return np.clip(ao, 0.24, 1.0).astype(np.float32)
+    return np.clip(ao, 0.28, 1.0).astype(np.float32)
 
 
-def add_transformed(builder, geom, mat4, occ_boxes, floor_y=0.0, ao_tint=(1.0, 0.98, 0.95)):
+def add_transformed(builder, geom, mat4, occ_boxes, floor_y=0.0, ao_tint=(1.0, 0.98, 0.95), is_movable=False):
     P, N, UV, I = geom
     Pw, Nw = transform_pts(P, N, mat4)
-    ao = bake_architectural_ao(Pw, Nw, occ_boxes, floor_y)
-    # Keep mesh in local node space OR world space (for nodes that translate/explode, transform into node-local)
+    ao = bake_architectural_ao(Pw, Nw, occ_boxes, floor_y, is_movable=is_movable)
     C = np.stack([ao * ao_tint[0], ao * ao_tint[1], ao * ao_tint[2]], axis=1).astype(np.float32)
     builder.add_mesh(Pw, Nw, UV, I, C)
 
@@ -546,13 +592,13 @@ def build_scene_nodes():
                     (-hh * 0.70, z_in),
                 ]
 
-            g_body = make_extruded_profile(poly, bw, uv_scale=1.6)
+            g_body = make_extruded_profile(poly, bw, uv_scale=1.6, bevel=0.008)
             M_beam = mat_rot_y(ang) @ mat_translate(0.0, yh, 0.0)
-            add_transformed(b_beam, g_body, M_beam, occ_pillar, floor_y=0.0)
+            add_transformed(b_beam, g_body, M_beam, occ_pillar, floor_y=0.0, is_movable=True)
 
             # B. Stepped Dovetail Tenon Shoulder Collar & Recessed Groove (燕尾榫头强化)
             g_tenon = make_beveled_box(bw * 0.62, bh * 0.52, 0.14, bevel=0.008)
-            add_transformed(b_beam, g_tenon, M_beam @ mat_translate(0.0, 0.0, 0.08), occ_pillar, floor_y=0.0, ao_tint=(0.82, 0.78, 0.72))
+            add_transformed(b_beam, g_tenon, M_beam @ mat_translate(0.0, 0.0, 0.08), occ_pillar, floor_y=0.0, ao_tint=(0.86, 0.82, 0.76), is_movable=True)
 
             # C. Carved Scrolling Queti Bracket (雀替) tucked under beam-column corner!
             if style in ("main_tie", "diagonal_moon"):
@@ -565,20 +611,20 @@ def build_scene_nodes():
                     (-0.21, 0.195),
                     (-0.23, 0.165),
                 ]
-                g_queti = make_extruded_profile(q_poly, bw * 0.72, uv_scale=2.0)
-                add_transformed(b_beam, g_queti, M_beam @ mat_translate(0.0, -hh * 0.92, 0.0), occ_pillar, floor_y=0.0)
+                g_queti = make_extruded_profile(q_poly, bw * 0.72, uv_scale=2.0, bevel=0.006)
+                add_transformed(b_beam, g_queti, M_beam @ mat_translate(0.0, -hh * 0.92, 0.0), occ_pillar, floor_y=0.0, is_movable=True)
 
             # D. Outer Purlin Saddle Block (托木 / 斗垫) & Bronze Reinforcing Band (铜箍)
             g_pad = make_beveled_box(bw * 1.48, 0.045, 0.12, bevel=0.008)
-            add_transformed(b_beam, g_pad, M_beam @ mat_translate(0.0, hh + 0.022, z_out - 0.14), occ_pillar, floor_y=0.0)
+            add_transformed(b_beam, g_pad, M_beam @ mat_translate(0.0, hh + 0.022, z_out - 0.14), occ_pillar, floor_y=0.0, is_movable=True)
 
             # Subtle antique bronze structural ferrule collar near outer tip + wooden locking pin
             g_ferrule = make_beveled_box(bw + 0.016, bh * 0.92, 0.036, bevel=0.006)
-            add_transformed(b_gold, g_ferrule, M_beam @ mat_translate(0.0, 0.0, z_out - 0.14), occ_pillar, floor_y=0.0)
+            add_transformed(b_gold, g_ferrule, M_beam @ mat_translate(0.0, 0.0, z_out - 0.14), occ_pillar, floor_y=0.0, is_movable=True)
 
             # Locking wooden/bronze mortise wedge pin sitting right at column collar
             g_pin = make_beveled_box(0.028, bh * 1.42, 0.028, bevel=0.005)
-            add_transformed(b_gold, g_pin, M_beam @ mat_translate(0.0, 0.02, 0.21), occ_pillar, floor_y=0.0)
+            add_transformed(b_gold, g_pin, M_beam @ mat_translate(0.0, 0.02, 0.21), occ_pillar, floor_y=0.0, is_movable=True)
 
             node_name = f"Beam_T{tier_idx}_{k}"
             nodes[node_name] = {
@@ -599,7 +645,7 @@ def build_scene_nodes():
     # Ludou (栌斗 — beveled trapezoidal main bearing block)
     ludou_prof = [(0.001, DG_Y), (0.16, DG_Y), (0.25, DG_Y + 0.14), (0.25, DG_Y + 0.19), (0.001, DG_Y + 0.19)]
     g_ludou = make_lathe(ludou_prof, segs=4)
-    add_transformed(b_dougong, g_ludou, mat_rot_y(math.pi / 4.0), occ_pillar, floor_y=0.0)
+    add_transformed(b_dougong, g_ludou, mat_rot_y(math.pi / 4.0), occ_pillar, floor_y=0.0, is_movable=True)
 
     # Crossed Huagong & Nidaogong curved bracket arms (华拱 / 泥道拱) + Sansheng sub-blocks (散斗)
     for tier_dg, (dy, span, arm_w, arm_h) in enumerate([
@@ -618,24 +664,24 @@ def build_scene_nodes():
                 (-arm_h * 0.5, -hspan + 0.08),
                 (-arm_h * 0.05,-hspan),
             ]
-            g_arm = make_extruded_profile(g_arm_poly, arm_w, uv_scale=1.8)
+            g_arm = make_extruded_profile(g_arm_poly, arm_w, uv_scale=1.8, bevel=0.006)
             M_arm = mat_rot_y(ang) @ mat_translate(0.0, DG_Y + dy, 0.0)
-            add_transformed(b_dougong, g_arm, M_arm, occ_pillar, floor_y=0.0)
+            add_transformed(b_dougong, g_arm, M_arm, occ_pillar, floor_y=0.0, is_movable=True)
             # Small bearing blocks (散斗) perched at both ends and center of each bracket arm
             for z_blk in [-hspan + 0.05, 0.0, hspan - 0.05]:
                 g_sb = make_beveled_box(0.095, 0.062, 0.095, bevel=0.010)
-                add_transformed(b_dg_gold if z_blk != 0 else b_dougong, g_sb, M_arm @ mat_translate(0.0, arm_h * 0.78, z_blk), occ_pillar, floor_y=0.0)
+                add_transformed(b_dg_gold if z_blk != 0 else b_dougong, g_sb, M_arm @ mat_translate(0.0, arm_h * 0.78, z_blk), occ_pillar, floor_y=0.0, is_movable=True)
 
     # Top Eave Framing Ring (承檐方框 — clearly shows how the pillar + 12 beams carry Wuyunlou's upper story!)
     ring_y = DG_Y + 0.55
     for ang in [0.0, math.pi / 2.0, math.pi, 1.5 * math.pi]:
         g_eave = make_beveled_box(1.36, 0.085, 0.085, bevel=0.010)
         M_e = mat_rot_y(ang) @ mat_translate(0.0, ring_y, 0.64)
-        add_transformed(b_dougong, g_eave, M_e, occ_pillar, floor_y=0.0)
+        add_transformed(b_dougong, g_eave, M_e, occ_pillar, floor_y=0.0, is_movable=True)
         # Upturned corner rafter stub (角翘飞椽)
         g_raf = make_beveled_box(0.065, 0.058, 0.44, bevel=0.008)
         M_r = mat_rot_y(ang + math.pi / 4.0) @ mat_translate(0.0, ring_y + 0.09, 0.92) @ mat_rot_x(-0.24)
-        add_transformed(b_dg_gold, g_raf, M_r, occ_pillar, floor_y=0.0)
+        add_transformed(b_dg_gold, g_raf, M_r, occ_pillar, floor_y=0.0, is_movable=True)
 
     nodes["Dougong_Crown"] = {"mat": 4, "builder": b_dougong, "meta": {"kind": "crown"}}
     nodes["Dougong_GoldTrim"] = {"mat": 2, "builder": b_dg_gold, "meta": {"kind": "crown"}}

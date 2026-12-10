@@ -1249,9 +1249,18 @@ export function createWudangInterlude({
       if (vignetteEl) vignetteEl.style.opacity = '1';
     }
 
-    // Release ImageBitmaps from GPU/RAM once overlay is dismissed
+    // Release BOTH ImageBitmaps (GPU/RAM) AND 360-frame Blob pool (~8.4 MB heap) once overlay is dismissed;
+    // explicit replay reloads quickly from browser HTTP disk cache!
     setTimeout(() => {
-      if (!active) clearBitmapCache();
+      if (!active) {
+        clearBitmapCache();
+        blobPool.clear();
+        fetchingMap.clear();
+        pass1Promise = null;
+        headPromise = null;
+        pass2Started = false;
+        headWarmed = false;
+      }
     }, 700);
 
     try { onComplete(); } catch (_) {}

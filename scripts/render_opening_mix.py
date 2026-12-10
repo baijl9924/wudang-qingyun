@@ -20,15 +20,19 @@ import json
 import os
 import subprocess
 import time
+import tempfile
+from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-PUB = "/home/ai-hacks/wudang-shinuang/public"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PUB = str(REPO_ROOT / "public")
 OUT_DIR = os.path.join(PUB, "real_v7", "prologue_mix")
-CONTACT_PATH = "/root/.gemini/antigravity/brain/d0afd709-1345-4dba-8021-0742513ca350/scratch/v3_contact.jpg"
-PREVIEW_MP4 = "/root/.gemini/antigravity/brain/d0afd709-1345-4dba-8021-0742513ca350/scratch/v3_opening_preview.mp4"
-F359_PATH = "/root/.gemini/antigravity/brain/d0afd709-1345-4dba-8021-0742513ca350/scratch/v3_f359.jpg"
+SCRATCH_DIR = Path(os.environ.get("WUDANG_SCRATCH_DIR", tempfile.gettempdir()))
+CONTACT_PATH = str(SCRATCH_DIR / "v3_contact.jpg")
+PREVIEW_MP4 = str(SCRATCH_DIR / "v3_opening_preview.mp4")
+F359_PATH = str(SCRATCH_DIR / "v3_f359.jpg")
 
 W, H = 1280, 720
 TOTAL_FRAMES = 360
