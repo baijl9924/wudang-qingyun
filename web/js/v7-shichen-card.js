@@ -4,15 +4,15 @@
  * 100% Zero AI Images · 100% Copyright-Clean:
  * - Vivid real Wudang Mountain photography (Wikimedia Commons CC BY-SA / CC BY with explicit attribution on back)
  * - 4 Destined Imperial Lacquer & Gold-Brocade Editions automatically matched to visitor's longest 3D dwell scene:
- *     * Act 1 (720m  太子坡) -> 宫墙朱红漆金 · 《九曲丹壁》
- *     * Act 2 (800m  紫霄宫) -> 紫霄孔雀青釉 · 《紫霄福地》
+ *     * Act 1 (600m  太子坡) -> 宫墙朱红漆金 · 《九曲丹壁》
+ *     * Act 2 (780m  紫霄宫) -> 紫霄孔雀青釉 · 《紫霄福地》
  *     * Act 3 (1050m 南岩宫) -> 松石青绿描金 · 《南岩云崖》
  *     * Act 4 (1612m 天柱金顶) -> 玄墨鎏金御笺 · 《天柱金顶》
  * - Front (1440×960, 3:2): Imperial lacquer damask brocade + triple gold-foil chamfered palace window +
- *   embossed metallic gold-foil vertical plaque + oval gold lead seal + carved gold-inlay vermilion seal
+ *   embossed metallic gold-foil vertical plaque + oval gold lead seal + carved vermilion intaglio seal (朱砂白文方印)
  * - Back (1440×960, 3:2): Matching imperial trim + Qinglv mineral-pigment mountain-and-gold landscape +
  *   5-column Zhu-si-lan vertical Kaiti flower-letter + real Wudang postal code (442714) + full-color
- *   real-photo perforated commemorative stamp + rotated circular Wudang Shichen postmark
+ *   real-photo perforated commemorative stamp + rotated circular Wudang Shichen postmark (《黄帝内经》昼夜百刻制 · 1刻=135息)
  * - Exports:
  *     * 'postcard' / 'flatlay' (1200×1600): Dual-sided studio desk flatlay PNG (social sharing hero)
  *     * 'wallpaper'            (1080×1920): 9:16 imperial lacquer & gold lockscreen (clean top 27% clock zone)
@@ -101,7 +101,7 @@ export const LACQUER_PALETTES = {
 export const V7_MOTIFS = [
   {
     id: 'taizipo_redwall',
-    alt: 720,
+    alt: 600,
     paletteId: 'crimson',
     stampId: 'jinding_gold',
     shortTitle: '九曲丹壁',
@@ -114,7 +114,7 @@ export const V7_MOTIFS = [
     place: '太子坡 · 九曲黄河墙',
     placeTag: '太子坡 · 九曲黄河墙',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
-    coords: "32°24'N  111°00'E",
+    coords: "32°26'45\"N  111°03'30\"E",
     img: '/real_v7/photos/taizipo_a.jpg',
     crop: [0.02, 0.06, 0.96, 0.90],
     hexChar: '谦',
@@ -125,27 +125,27 @@ export const V7_MOTIFS = [
   },
   {
     id: 'zixiao_music',
-    alt: 800,
+    alt: 780,
     paletteId: 'peacock',
     stampId: 'zixiao_tiles',
     shortTitle: '紫霄福地',
     title: '紫霄福地 · 皇家道观',
     fullTitle: '紫霄福地 · 皇家道观',
     verticalTitle: '紫霄福地',
-    verticalSub: '展旗峰青瓦古柏',
+    verticalSub: '展旗峰重檐歇山',
     leadSeal: '清韵',
     eraYear: '皇家敕建',
     place: '展旗峰 · 紫霄崇台',
     placeTag: '展旗峰 · 紫霄崇台',
     photoCredit: '实景摄影：Yumeto · CC BY-SA 4.0',
-    coords: "32°25'42\"N  111°01'23\"E",
+    coords: "32°25'36\"N  111°01'21\"E",
     img: '/gallery_real/zixiao_2025_a.jpg',
     crop: [0.06, 0.08, 0.88, 0.84],
     hexChar: '观',
     hexName: '风地观',
-    mountainTitle: '听琴客',
+    mountainTitle: '问道客',
     salutation: '展信如晤',
-    letter: '紫霄崇台闻古琴清磬，孔雀青瓦覆苍松。愿你于喧嚣浮世间，常留一隅清欢。'
+    letter: '展旗峰下紫霄重檐歇山映苍松，孔雀青瓦接流云。愿你于喧嚣浮世间，常留一隅清欢。'
   },
   {
     id: 'nanyan_cliff',
@@ -153,23 +153,23 @@ export const V7_MOTIFS = [
     paletteId: 'emerald',
     stampId: 'sunrise_wudang',
     shortTitle: '南岩云崖',
-    title: '南岩绝壁 · 龙头香',
-    fullTitle: '南岩绝壁 · 龙头香',
+    title: '南岩绝壁 · 元代龙头香',
+    fullTitle: '南岩绝壁 · 元代龙头香',
     verticalTitle: '南岩云崖',
     verticalSub: '三十六岩悬崖绝胜',
     leadSeal: '云崖',
-    eraYear: '三十六岩',
+    eraYear: '元代雕凿',
     place: '独阳岩 · 南岩龙头香',
     placeTag: '独阳岩 · 南岩龙头香',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
-    coords: "32°25'11\"N  111°00'32\"E",
+    coords: "32°25'24\"N  111°00'42\"E",
     img: '/real_v7/photos/nanyan_dragon_hd.jpg',
     crop: [0.02, 0.04, 0.96, 0.90],
     hexChar: '泰',
     hexName: '地天泰',
-    mountainTitle: '寻茶客',
-    salutation: '寄山中茶',
-    letter: '殿依绝壁生，松向云海长，崖间浮起一盏晨雾热茶。心有定力，行至险峰亦坦途。'
+    mountainTitle: '云崖客',
+    salutation: '绝壁寄云',
+    letter: '殿依绝壁生，元代石梁凌云壑，苍松接长风。心有定力，行至险峰亦坦途。'
   },
   {
     id: 'jinding_dawn',
@@ -177,14 +177,14 @@ export const V7_MOTIFS = [
     paletteId: 'obsidian',
     stampId: 'taizipo_wall',
     shortTitle: '天柱金顶',
-    title: '天柱金顶 · 铜铸金殿',
-    fullTitle: '天柱金顶 · 铜铸金殿',
+    title: '天柱金顶 · 太和宫金殿',
+    fullTitle: '天柱金顶 · 太和宫金殿',
     verticalTitle: '天柱金顶',
     verticalSub: '永乐十四年铜殿',
     leadSeal: '问鼎',
     eraYear: '永乐鎏金',
-    place: '天柱峰 · 铜铸金殿',
-    placeTag: '天柱峰 · 铜铸金殿',
+    place: '天柱峰 · 太和宫金殿',
+    placeTag: '天柱峰 · 太和宫金殿',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
     coords: "32°24'03\"N  111°00'14\"E",
     img: '/gallery_real/jinding_classic.jpg',
@@ -252,7 +252,6 @@ const SOLAR_TERMS = [
   { m: 11, d: 7, name: '立冬' }, { m: 11, d: 22, name: '小雪' },
   { m: 12, d: 7, name: '大雪' }, { m: 12, d: 21, name: '冬至' }
 ];
-const KE_LABELS = ['初一刻', '初二刻', '初三刻', '初四刻', '正一刻', '正二刻', '正三刻', '正四刻'];
 const UPPER_DIGITS = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
 
 const FONT_SERIF = '"Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif';
@@ -382,21 +381,25 @@ export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') 
     if (mdKey >= SOLAR_TERMS[i].m * 100 + SOLAR_TERMS[i].d) solarTerm = SOLAR_TERMS[i].name;
   }
 
+  // 《黄帝内经·灵枢·五十营》昼夜百刻制：1 昼夜 = 86,400s = 100 刻（1 刻 = 864s = 14m24s）
+  // 1 刻恰好整除 135 息（1 息 = 6.4s），百刻总计 13,500 息，与明代以前历法及原典完全契合
   const totalSecDay = hour * 3600 + minute * 60 + second + ms * 0.001;
-  const shiftedSec = (totalSecDay + 3600) % 86400;
+  const shiftedSec = (totalSecDay + 3600) % 86400; // 自子初（23:00 CST）起算一日
   const shichenIdx = Math.floor(shiftedSec / 7200) % 12;
   const shichenChar = EARTHLY_BRANCHES[shichenIdx];
-  const secInShichen = shiftedSec - shichenIdx * 7200;
-  const keIdx = Math.min(7, Math.floor(secInShichen / 900));
-  const shichenKe = `${shichenChar}${KE_LABELS[keIdx]}`;
 
-  const secInKe = secInShichen - keIdx * 900;
-  const breathIndex = Math.min(141, Math.max(1, Math.floor(secInKe / 6.4) + 1));
+  const ke100Idx = Math.min(99, Math.floor(shiftedSec / 864));
+  const ke100Num = ke100Idx + 1; // 第 1..100 刻
+  const shichenKe = `${shichenChar}时${toChineseUpperNum(ke100Num)}刻`;
+
+  const secInKe = shiftedSec - ke100Idx * 864;
+  const breathIndex = Math.min(135, Math.max(1, Math.floor(secInKe / 6.4) + 1)); // 每刻 1..135 息
+  const totalBreathDay = ke100Idx * 135 + breathIndex; // 昼夜累计 1..13,500 息
   const breathText = `${toChineseUpperNum(breathIndex)}息`;
 
   const cleanHex = String(hexChar || '丰').trim() || '丰';
   return {
-    ganzhiYear, solarTerm, shichenKe, breathIndex, breathText, hexChar: cleanHex,
+    ganzhiYear, solarTerm, shichenKe, ke100Num, breathIndex, totalBreathDay, breathText, hexChar: cleanHex,
     code: `${ganzhiYear} · ${solarTerm} · ${shichenKe} · ${breathText} · ${cleanHex}`,
     shortBand: `${ganzhiYear}·${solarTerm}`,
     isoDateStr: `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`,
@@ -417,22 +420,22 @@ export function resolveShichenDestiny(behavior = {}, dateInput = new Date(), sto
   let customMemory = null;
 
   if (topStop) {
-    if (topStop.actId === 'act1' || topStop.altitudeM === 720 || topStop.motifId === 'taizipo_redwall') {
+    if (topStop.actId === 'act1' || topStop.altitudeM <= 640 || topStop.motifId === 'taizipo_redwall') {
       editionId = 'taizipo_redwall';
       customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，丹墙翠瓦与此刻武当时辰已为你鎏金封缄。`;
-    } else if (topStop.actId === 'act2' || topStop.altitudeM === 800 || topStop.motifId === 'zixiao_music') {
+    } else if (topStop.actId === 'act2' || (topStop.altitudeM > 640 && topStop.altitudeM <= 860) || topStop.motifId === 'zixiao_music') {
       editionId = 'zixiao_music';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，孔雀青瓦与古琴清韵已为你化入此笺。`;
-    } else if (topStop.actId === 'act3' || topStop.altitudeM === 1050 || topStop.motifId === 'nanyan_cliff' || topStop.motifId === 'nanyan_tea') {
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，展旗峰重檐歇山与孔雀青瓦已为你化入此笺。`;
+    } else if (topStop.actId === 'act3' || (topStop.altitudeM > 860 && topStop.altitudeM <= 1250) || topStop.motifId === 'nanyan_cliff') {
       editionId = 'nanyan_cliff';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前凝望最久，绝壁龙头香与云海松风已为你入笺。`;
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前凝望最久，绝壁元代龙头香与云海松风已为你入笺。`;
     } else {
       editionId = 'jinding_dawn';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前久久驻足，鎏金铜殿与破晓钟韵已为你落印封缄。`;
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前久久驻足，天柱峰太和宫金殿与紫金城云海已为你落印封缄。`;
     }
-  } else if (currentAlt <= 760) {
+  } else if (currentAlt <= 660) {
     editionId = 'taizipo_redwall';
-  } else if (currentAlt <= 920) {
+  } else if (currentAlt <= 860) {
     editionId = 'zixiao_music';
   } else if (currentAlt <= 1250) {
     editionId = 'nanyan_cliff';
@@ -602,6 +605,7 @@ function drawAuspiciousCloud(ctx, cx, cy, w, strokeStyle, lw) {
   ctx.restore();
 }
 
+// 朱砂白文方印（阴文：朱红印底 + 浅色/留白文字，符合传统篆刻白文规制）
 function drawImperialSeal(ctx, x, y, size, ch, pal, seed = 42, onDark = false) {
   const charClean = String(ch || '道').trim().slice(0, 1) || '道';
   const rnd = makeRng((seed >>> 0) ^ charClean.charCodeAt(0) * 9973);
@@ -855,9 +859,9 @@ function drawCircularPostmark(ctx, cx, cy, radius, config, pal, seed) {
     octx.restore();
   });
 
-  octx.font = `700 ${Math.round(radius * 0.146)}px ${FONT_SERIF}`;
+  octx.font = `700 ${Math.round(radius * 0.128)}px ${FONT_SERIF}`;
   octx.fillText(`${daoist.shortBand}·${daoist.shichenKe}`, ox, oy - radius * 0.058);
-  octx.font = `500 ${Math.round(radius * 0.116)}px ${FONT_SANS}`;
+  octx.font = `500 ${Math.round(radius * 0.112)}px ${FONT_SANS}`;
   octx.fillText(`${daoist.isoDateStr}·${daoist.breathText}`, ox, oy + radius * 0.115);
 
   octx.lineWidth = Math.max(1.3, radius * 0.023);
@@ -1415,7 +1419,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
 
   const postalLines = [
     { label: '此行驻足', text: `${ed.placeTag} · ALT ${ed.alt}M`, font: `700 ${Math.round(23 * sc)}px ${FONT_SERIF}`, color: '#1A2029' },
-    { label: '四重纪时', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenKe} · ${daoist.breathText}`, font: `400 ${Math.round(20.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
+    { label: '四重纪时（《内经》百刻制 · 1刻=135息 · 日计13,500息）', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenKe} · ${daoist.breathText}`, font: `400 ${Math.round(19.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
     { label: '山赐雅号', text: `${ed.mountainTitle}  ｜  本卦 · ${ed.hexName}`, font: `400 ${Math.round(20.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' }
   ];
 

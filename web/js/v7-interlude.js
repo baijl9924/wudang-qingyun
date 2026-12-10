@@ -20,10 +20,10 @@ const CHAPTERS = [
     idx: 1,
     tag: '贰 · 太极',
     kicker: '祈福胜地 · 太极武当 · 海拔递升',
-    fromVal: 720,
+    fromVal: 600,
     toVal: 1050,
     suffix: 'M',
-    text: '循太子坡九曲红墙与紫霄非遗道乐入山，过南岩峭壁与山间清茶，在动静刚柔间感受太极武当的当代康养气韵。'
+    text: '循太子坡九曲红墙与紫霄宫观雅韵入山，过南岩绝壁与七十二峰云岚，在动静刚柔间感受太极武当的当代康养气韵。'
   },
   {
     idx: 2,
@@ -43,8 +43,7 @@ const AUDIO_CORE_SOURCES = {
 };
 
 const AUDIO_DEFERRED_SOURCES = {
-  wind: '/opening_candidates/audio_lite/wind_lite.mp3',
-  chime: '/opening_candidates/audio_lite/chime_lite.mp3'
+  wind: '/opening_candidates/audio_lite/wind_lite.mp3'
 };
 
 const MAX_POS = 3.45;
@@ -405,8 +404,8 @@ function injectInterludeStyles() {
 /**
  * Dedicated 3-Chapter Minimalist Neo-Classical Web Audio Soundscape for WudangInterlude
  * Plan A Master: 03 Misty Mountain Stillness (solo cello + sparse guqin + Eastern bowed strings)
- * Stage 1 (immediate): theme (728 KB) + stream + bell (~960 KB total, zero frame contention!)
- * Stage 2 (+2.6s deferred): pine wind + bronze singing bowl chime
+ * Stage 1 (immediate): theme (728 KB) + stream + traditional bell (~960 KB total, zero frame contention!)
+ * Stage 2 (+2.6s deferred): pine wind ambience
  */
 function createInterludeAudio() {
   let ctx = null;
@@ -538,7 +537,7 @@ function createInterludeAudio() {
         playOneShot('bell', 0.13, 1.12);
       }
 
-      // Stage 2: Defer pine wind + singing bowl chime by 2.6s so HTTP/1.1 slots never block opening frames!
+      // Stage 2: Defer pine wind ambience by 2.6s so HTTP/1.1 slots never block opening frames!
       if (!deferredLoadPromise) {
         deferredTimer = setTimeout(() => {
           deferredTimer = 0;
@@ -595,10 +594,10 @@ function createInterludeAudio() {
     if (loops.stream) loops.stream.gain.gain.setTargetAtTime(Math.max(0.0001, wStream), now, 0.35);
     if (loops.wind) loops.wind.gain.gain.setTargetAtTime(Math.max(0.0001, wWind), now, 0.35);
 
-    // Ultra-delicate bright crystal chimes on chapter shifts (never heavy!)
+    // Ultra-delicate traditional bronze bell accents on chapter shifts (never heavy!)
     if (lastChIdx !== -1 && chIdx !== lastChIdx) {
       if (chIdx === 1) {
-        playOneShot('chime', 0.14, 1.08);
+        playOneShot('bell', 0.11, 1.24);
       } else if (chIdx === 2 && !ch2BellPlayed) {
         ch2BellPlayed = true;
         playOneShot('bell', 0.16, 1.05);

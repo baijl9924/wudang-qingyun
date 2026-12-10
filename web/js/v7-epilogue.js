@@ -15,43 +15,41 @@ import {
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=9';
+} from './v7-shichen-card.js?v=10';
 
-// Built-in stop catalog mirroring all 13 non-AI 3D windows so behavior memory resolves cleanly
+// Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
-  { id: 'taizipo_wall',     title: '九曲黄河墙 · 丹壁随山', altitudeM: 720,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'taizipo_steps',    title: '太子坡 · 青阶云门',     altitudeM: 720,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'fuzhen_gate',      title: '复真观 · 云岩初步',     altitudeM: 720,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'zixiao_hall',      title: '紫霄福地 · 崇台丹墙',   altitudeM: 800,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_tiles',     title: '紫霄青瓦 · 孔雀天釉',   altitudeM: 800,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_axis',      title: '紫霄御道 · 青阶向云',   altitudeM: 800,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'nanyan_dragon',    title: '南岩绝壁 · 龙头香',     altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'nanyan_overview',  title: '南岩云崖 · 绝壁飞檐',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'nanyan_complex',   title: '南岩古建 · 悬崖琼楼',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'warm_tea_alcove',  title: '崖间晨茶 · 山雾浮烟',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_tea' },
-  { id: 'jindian_2025',     title: '天柱金殿 · 铜铸飞檐',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
-  { id: 'jinding_classic',  title: '金顶太和殿 · 苍穹剪影', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
-  { id: 'xiq_jinding_b',    title: '天柱金顶 · 双鹤迎晨',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
+  { id: 'taizipo_wall',       title: '九曲黄河墙 · 丹壁随山', altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'taizipo_steps',      title: '太子坡 · 青阶云门',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'fuzhen_gate',        title: '复真观 · 云岩初步',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'zixiao_hall',        title: '紫霄福地 · 重檐歇山大殿', altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_tiles',       title: '紫霄青瓦 · 孔雀天釉',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_axis',        title: '紫霄御道 · 青阶向云',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'nanyan_dragon',      title: '南岩绝壁 · 元代龙头香', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'nanyan_overview',    title: '南岩云崖 · 绝壁红墙',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'wulong_zhenwu',      title: '五龙宫 · 真武古殿',     altitudeM: 920,  actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'wudang_mists_cliff', title: '七十二峰 · 墨黛云岚',   altitudeM: 1100, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'jindian_2025',       title: '太和宫金殿 · 铜铸飞檐', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
+  { id: 'jinding_classic',    title: '天柱金殿 · 苍穹龙脊',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
+  { id: 'xiq_jinding_b',      title: '天柱金殿 · 双鹤迎晨',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
 ];
 
 const REALM_CHAPTERS = [
-  { id: 'gate',    label: '启门', altFallback: 240,  rulerLabel: '240M · 启门', shortLabel: '240M' },
-  { id: 'redwall', label: '红墙', altFallback: 720,  rulerLabel: '720M · 红墙', shortLabel: '720M' },
-  { id: 'zixiao',  label: '道乐', altFallback: 800,  rulerLabel: '800M · 紫霄', shortLabel: '800M' },
+  { id: 'gate',    label: '启门', altFallback: 180,  rulerLabel: '180M · 启门', shortLabel: '180M' },
+  { id: 'redwall', label: '红墙', altFallback: 600,  rulerLabel: '600M · 红墙', shortLabel: '600M' },
+  { id: 'zixiao',  label: '紫霄', altFallback: 780,  rulerLabel: '780M · 紫霄', shortLabel: '780M' },
   { id: 'nanyan',  label: '绝壁', altFallback: 1050, rulerLabel: '1050M · 南岩', shortLabel: '1050M' },
-  { id: 'jinding', label: '金顶', altFallback: 1612, rulerLabel: '1612M · 金顶', shortLabel: '1612M' },
-  { id: 'warm',    label: '拾暖', altFallback: 1650, rulerLabel: '山间拾暖',     shortLabel: '拾暖' }
+  { id: 'jinding', label: '金顶', altFallback: 1612, rulerLabel: '1612M · 金顶', shortLabel: '1612M' }
 ];
 
 function mapAtlasItemFilter(item) {
   const cat = String(item.category || '');
   const act = String(item.act || '');
   const id = String(item.id || '').toLowerCase();
-  if (cat.includes('拾暖') || id.startsWith('warm_')) return 'warm';
-  if (cat.includes('金顶') || act.includes('第四境') || id.includes('jindian') || id.includes('jinding') || id.includes('sunrise')) return 'jinding';
-  if (cat.includes('南岩') || act.includes('第三境') || id.includes('nanyan') || id.includes('wulong') || id.includes('qiongtai')) return 'nanyan';
-  if (cat.includes('紫霄') || act.includes('第二境') || id.includes('zixiao')) return 'zixiao';
-  if (cat.includes('红墙') || cat.includes('木构') || act.includes('第一境') || id.includes('taizipo') || id.includes('fuzhen') || id.includes('sanqing') || id.includes('mozhen')) return 'redwall';
+  if (cat.includes('金顶') || act.includes('第四境') || id.includes('jindian') || id.includes('jinding') || id.includes('sunrise') || id.includes('taihe') || id.includes('zijincheng')) return 'jinding';
+  if (cat.includes('南岩') || act.includes('第三境') || id.includes('nanyan') || id.includes('wulong') || id.includes('qiongtai') || id.includes('sanqing')) return 'nanyan';
+  if (cat.includes('紫霄') || act.includes('第二境') || id.includes('zixiao') || id.includes('xiaoyao') || id.includes('zushi')) return 'zixiao';
+  if (cat.includes('红墙') || act.includes('第一境') || id.includes('taizipo') || id.includes('fuzhen') || id.includes('yunyan') || id.includes('mozhen')) return 'redwall';
   return 'gate';
 }
 
@@ -60,7 +58,7 @@ function parseAltitudeM(item, chapterId) {
   const m = src.match(/(\d{3,4})\s*m/i);
   if (m) return Number(m[1]);
   const ch = REALM_CHAPTERS.find((c) => c.id === chapterId);
-  return ch ? ch.altFallback : 720;
+  return ch ? ch.altFallback : 600;
 }
 
 function escapeHtml(str) {
@@ -86,7 +84,7 @@ export function initV7Epilogue({
   getBehaviorStats = () => ({}),
   captureLive3DSnapshot = null
 } = {}) {
-  // Preload the 4 authentic Public Domain Ming/Qing Wudang woodblock/painting plates silently
+  // Preload the 4 genuine Wudang Mountain photography plates & commemorative stamps silently
   preloadShichenArtworks();
   // DOM references
   const triggerEl = document.getElementById('shichenTrigger');
@@ -434,7 +432,7 @@ export function initV7Epilogue({
     modalOpen = true;
     setSummitTriggerVisible(false);
     setCardSide(false, false);
-    if (exportHintEl) exportHintEl.textContent = '轻点卡片翻看正反双面 · 轻点朱印可换一字 · 零 AI 武当实景鎏金典藏';
+    if (exportHintEl) exportHintEl.textContent = '轻点卡片翻看正反双面 · 轻点朱砂白文印可换一字 · 零 AI 武当实景鎏金典藏';
 
     if (modalEl) {
       modalEl.classList.add('open');
@@ -529,7 +527,7 @@ export function initV7Epilogue({
           activeConfig.sealChar = CURATED_SEAL_CHARS[(curIdx + 1) % CURATED_SEAL_CHARS.length];
           playSealStampFoley();
           redrawShichenPreview();
-          if (exportHintEl) exportHintEl.textContent = `已重落朱砂篆印「${activeConfig.sealChar}」`;
+          if (exportHintEl) exportHintEl.textContent = `已重落朱砂白文印「${activeConfig.sealChar}」`;
           return;
         }
       }
@@ -1093,7 +1091,7 @@ export function initV7Epilogue({
           <summary>
             <span class="epi-acc-num">04</span>
             <span class="epi-acc-title">高铁 · 票务 · 四季与官方分时预约</span>
-            <span class="epi-acc-summary">武当山西站 25 分钟直达山门 · 联票 · 四时赏景贴士</span>
+            <span class="epi-acc-summary">武当山西站 301 路约 40 分钟（打车约 20–25 分钟）直达山门 · 联票 · 四时赏景贴士</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
@@ -1122,13 +1120,8 @@ export function initV7Epilogue({
     }
     if (epiFinOfficialEl && Array.isArray(data.practicalCards)) {
       const officialCard = data.practicalCards.find((c) => c.id === 'official');
-      if (officialCard && Array.isArray(officialCard.links)) {
-        const merged = [
-          { label: '武当山官方文旅', href: 'https://www.wdszwd.com/', external: true },
-          { label: '武当文旅平台', href: 'https://www.wudangwenlv.com', external: true },
-          ...officialCard.links
-        ];
-        epiFinOfficialEl.innerHTML = merged.map((lk) => `
+      if (officialCard && Array.isArray(officialCard.links) && officialCard.links.length) {
+        epiFinOfficialEl.innerHTML = officialCard.links.map((lk) => `
           <a href="${escapeHtml(lk.href)}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>
             ${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}
           </a>
@@ -1140,8 +1133,8 @@ export function initV7Epilogue({
   async function loadEpilogueData() {
     try {
       const [atlasRes, routesRes] = await Promise.all([
-        fetch('/real_v7/wudang_atlas.json'),
-        fetch('/data/wudang-routes.json')
+        fetch('/real_v7/wudang_atlas.json?v=2'),
+        fetch('/data/wudang-routes.json?v=2')
       ]);
 
       let rawItems = [];
@@ -1155,14 +1148,12 @@ export function initV7Epilogue({
         .map((it) => {
           let filter = mapAtlasItemFilter(it);
           const altM = parseAltitudeM(it, filter);
-          // Keep monotonic altitude progression along the mountain ascent (warm humanistic shots form closing encore)
-          if (filter !== 'warm') {
-            if (altM <= 300) filter = 'gate';
-            else if (altM <= 790) filter = 'redwall';
-            else if (altM <= 860) filter = 'zixiao';
-            else if (altM <= 1490) filter = 'nanyan';
-            else filter = 'jinding';
-          }
+          // Keep monotonic altitude progression along the genuine Wudang mountain ascent
+          if (altM <= 300) filter = 'gate';
+          else if (altM <= 640) filter = 'redwall';
+          else if (altM <= 860) filter = 'zixiao';
+          else if (altM <= 1520) filter = 'nanyan';
+          else filter = 'jinding';
           return {
             ...it,
             img: sanitizeImagePath(it.img),
@@ -1170,12 +1161,7 @@ export function initV7Epilogue({
             _altM: altM
           };
         })
-        .sort((a, b) => {
-          const aWarm = a._filter === 'warm' ? 1 : 0;
-          const bWarm = b._filter === 'warm' ? 1 : 0;
-          if (aWarm !== bWarm) return aWarm - bWarm;
-          return a._altM - b._altM;
-        });
+        .sort((a, b) => a._altM - b._altM);
 
       if (routesRes.ok) {
         routesData = await routesRes.json();

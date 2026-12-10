@@ -1,16 +1,16 @@
 {
-  "title": "青云问道 · 武当 — 开篇三幕实拍混剪序列帧 V2（零 AI · 360 帧精剪）",
+  "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图混剪序列帧 V3（零 AI · 零异地空镜 · 360 帧）",
   "frameCount": 360,
   "width": 1280,
   "height": 720,
   "format": "webp",
   "quality": "adaptive(42-75)",
   "pattern": "/real_v7/prologue_mix/f{index:03d}.webp",
-  "totalBytes": 8799632,
-  "totalMB": 8.39,
-  "avgKB": 23.9,
+  "totalBytes": 10312150,
+  "totalMB": 9.83,
+  "avgKB": 28.0,
   "minKB": 5.2,
-  "maxKB": 56.0,
+  "maxKB": 87.6,
   "bakedEffects": [
     "peripheral_optical_softness",
     "deterministic_micro_grain",
@@ -35,7 +35,7 @@
       "id": "ch2",
       "num": "贰",
       "title": "贰 · 入山",
-      "era": "720M → 1050M",
+      "era": "600M → 1050M",
       "startFrame": 120,
       "endFrame": 239
     },
@@ -59,28 +59,28 @@
       "grade": "map"
     },
     {
-      "id": "ch1_02_cloud_sea",
+      "id": "ch1_02_wudang_mists",
       "chapter": "ch1",
-      "kind": "vid",
-      "src": "/opening_candidates/videos_nature/nat_cloud_sea.mp4",
+      "kind": "img",
+      "src": "/real_v3/wudang_mists_real.jpg",
       "startFrame": 55,
       "endFrame": 122,
       "grade": "cool_ink"
     },
     {
-      "id": "ch2_01_valley_clouds",
+      "id": "ch2_01_wudang_clouds",
       "chapter": "ch2",
-      "kind": "vid",
-      "src": "/opening_candidates/videos_nature/nat_valley_clouds.mp4",
+      "kind": "img",
+      "src": "/real_v7/photos_extra/toehk_cloud_2.jpg",
       "startFrame": 115,
       "endFrame": 164,
       "grade": "cool_ink"
     },
     {
-      "id": "ch2_02_redwall_cauldron",
+      "id": "ch2_02_zixiao_steps",
       "chapter": "ch2",
-      "kind": "vid",
-      "src": "/opening_candidates/videos_culture/culture_redwall_cauldron.mp4",
+      "kind": "img",
+      "src": "/real_v7/photos/zixiao_panorama.jpg",
       "startFrame": 157,
       "endFrame": 202,
       "grade": "redwall"
@@ -104,10 +104,10 @@
       "grade": "map_gold"
     },
     {
-      "id": "ch3_02_summit_sunrise",
+      "id": "ch3_02_wudang_sunrise",
       "chapter": "ch3",
-      "kind": "vid",
-      "src": "/opening_candidates/videos_nature/nat_summit_sunrise.mp4",
+      "kind": "img",
+      "src": "/real_v7/photos/sunrise_wudang.jpg",
       "startFrame": 271,
       "endFrame": 316,
       "grade": "dawn_gold"
@@ -124,8 +124,8 @@
     {
       "id": "ch3_04_celadon_mirror_handoff",
       "chapter": "ch3",
-      "kind": "vid",
-      "src": "/opening_candidates/videos_nature/nat_ink_mist_water.mp4",
+      "kind": "img",
+      "src": "/real_v7/photos_extra/toehk_cloud_1.jpg",
       "startFrame": 325,
       "endFrame": 359,
       "grade": "mirror_handoff"

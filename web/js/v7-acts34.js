@@ -299,7 +299,7 @@ export function buildActs3And4({
 
   const exitPlaque = new THREE.Mesh(
     new THREE.BoxGeometry(2.15, 0.72, 0.08),
-    makePlaqueMaterial('紫霄出云门', '800M · 登南岩绝壁')
+    makePlaqueMaterial('紫霄出云门', '780M · 赴南岩绝壁')
   );
   exitPlaque.position.set(0, TERRACE2_Y + 5.18, ZIXIAO_EXIT_Z + 0.05);
   root.add(exitPlaque);
@@ -550,7 +550,7 @@ export function buildActs3And4({
      -------------------------------------------------------------------------- */
   for (const vp of [
     {
-      url: '/real_v7/cinema_picks/cinema_laojun_clouds.jpg',
+      url: '/real_v3/wudang_mists_real.jpg',
       pos: [-21.5, TERRACE3_Y + 3.4, -145.0],
       rotY: 0.54,
       w: 42.0,
@@ -942,7 +942,7 @@ export function buildActs3And4({
 
   buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.62, '一 天 门', '1180M · 朝天初境');
   buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1360M · 穿云渐明');
-  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1540M · 破晓问鼎');
+  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1520M · 过太和问鼎');
 
   // Real Photographic Parting Sunlit Cloud Wings around Three-Heaven-Gates
   // Includes smooth uFloorY dissolution above stone stair treads -> ZERO hard mid-stair cutoff line!

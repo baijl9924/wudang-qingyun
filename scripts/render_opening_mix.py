@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
 Render 360-Frame Clean 9-Shot 3-Chapter Mixed-Cut WebP Opening Sequence (f000.webp .. f359.webp)
-for 《青云问道 · 武当》 V7 Opening (/v7-opening.html) — Refinement Sprint V2
+for 《青云问道 · 武当》 V7 Opening (/v7-opening.html) — Genuine Wudang Photography & Ming/Qing Maps Edition
 
 Upgrades:
-- Re-cut from 19 rapid clips -> 9 clean long cinema segments across 360 frames (~34.5s @ 10.4fps, ~11.5s/ch)
+- 9 clean long cinema segments across 360 frames (~34.5s @ 10.4fps, ~11.5s/ch)
+- 100% genuine Wudang Mountain photography (Wikimedia Commons CC) + Ming/Qing Wudang historical maps (PD)
+  (0 AI images, 0 AI videos, 0 overseas / non-Wudang stock footage)
 - Crisp 8-frame cross-dissolves (ZERO 3-way overlaps; 85%+ of every second shows ONE crystal-clear subject!)
 - Baked subtle peripheral optical softness + tiny deterministic film micro-grain (±1.6/255) offline
   so runtime browser needs ZERO backdrop-filter blur or animated SVG grain!
-- Cleanly wipes stale *.webp first, renders 1280x720 WebP targeting ~20-24 KB/frame (~7.5-8.5 MB total),
-  writes manifest.json (frameCount: 360), renders /tmp/prologue_mix_contact.jpg, and stitches
-  /root/.gemini/antigravity/brain/84cf013c-b341-4118-8a8a-27f85fc1aef7/scratch/v2_opening_preview.mp4
-- Iron rule: 0 AI images, 0 AI videos!
+- Cleanly wipes stale *.webp first, renders 1280x720 WebP targeting ~20-26 KB/frame (~7.5-9.0 MB total),
+  and writes manifest.json (frameCount: 360). Optional contact sheet / preview MP4 written only when
+  WUDANG_PREVIEW_DIR is set in the environment.
 """
 
 import concurrent.futures
@@ -24,11 +25,13 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-PUB = "/home/ai-hacks/wudang-shinuang/public"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PUB = os.path.join(REPO_ROOT, "public")
 OUT_DIR = os.path.join(PUB, "real_v7", "prologue_mix")
-CONTACT_PATH = "/root/.gemini/antigravity/brain/d0afd709-1345-4dba-8021-0742513ca350/scratch/v3_contact.jpg"
-PREVIEW_MP4 = "/root/.gemini/antigravity/brain/d0afd709-1345-4dba-8021-0742513ca350/scratch/v3_opening_preview.mp4"
-F359_PATH = "/root/.gemini/antigravity/brain/d0afd709-1345-4dba-8021-0742513ca350/scratch/v3_f359.jpg"
+PREVIEW_DIR = os.environ.get("WUDANG_PREVIEW_DIR", "").strip()
+CONTACT_PATH = os.path.join(PREVIEW_DIR, "prologue_contact.jpg") if PREVIEW_DIR else ""
+PREVIEW_MP4 = os.path.join(PREVIEW_DIR, "prologue_preview.mp4") if PREVIEW_DIR else ""
+F359_PATH = os.path.join(PREVIEW_DIR, "prologue_f359.jpg") if PREVIEW_DIR else ""
 
 W, H = 1280, 720
 TOTAL_FRAMES = 360
@@ -198,10 +201,10 @@ def apply_cinema_grade(rgb_u8: np.ndarray, grade: str, progress_in_shot: float =
 
 
 # ============================================================================
-# CLEAN 9-SHOT 360-FRAME EDIT SHEET (8f CRISP DISSOLVES, ZERO 3-WAY OVERLAPS)
+# CLEAN 9-SHOT 360-FRAME EDIT SHEET (100% GENUINE WUDANG PHOTOS + MING/QING MAPS)
 # ============================================================================
 SHOTS = [
-    # --- Ch1 壹 · 敕建 (f000 - f119, ~11.5s — ONLY 2 grand shots!) ---
+    # --- Ch1 壹 · 敕建 (f000 - f119, ~11.5s — Ming Wudang map + Wudang mountain mist) ---
     {
         "id": "ch1_01_songxu_map", "chapter": "ch1", "kind": "img", "grade": "map",
         "src": "opening_candidates/ancient_maps/map_01_songxu_ming_wudang.jpg",
@@ -209,24 +212,24 @@ SHOTS = [
         "kb0": (0.43, 0.48, 0.60), "kb1": (0.71, 0.45, 0.50),
     },
     {
-        "id": "ch1_02_cloud_sea", "chapter": "ch1", "kind": "vid", "grade": "cool_ink",
-        "src": "opening_candidates/videos_nature/nat_cloud_sea.mp4",
+        "id": "ch1_02_wudang_mists", "chapter": "ch1", "kind": "img", "grade": "cool_ink",
+        "src": "real_v3/wudang_mists_real.jpg",
         "start": 55, "end": 122,
-        "v_range": (0.04, 0.96),
+        "kb0": (0.46, 0.52, 0.94), "kb1": (0.54, 0.44, 0.78),
     },
 
-    # --- Ch2 贰 · 入山 (f120 - f239, ~11.5s — ONLY 3 progressive shots!) ---
+    # --- Ch2 贰 · 入山 (f120 - f239, ~11.5s — Wudang cloud peaks + Zixiao steps + Taizipo red wall) ---
     {
-        "id": "ch2_01_valley_clouds", "chapter": "ch2", "kind": "vid", "grade": "cool_ink",
-        "src": "opening_candidates/videos_nature/nat_valley_clouds.mp4",
+        "id": "ch2_01_wudang_clouds", "chapter": "ch2", "kind": "img", "grade": "cool_ink",
+        "src": "real_v7/photos_extra/toehk_cloud_2.jpg",
         "start": 115, "end": 164,
-        "v_range": (0.05, 0.95),
+        "kb0": (0.45, 0.52, 0.94), "kb1": (0.55, 0.46, 0.78),
     },
     {
-        "id": "ch2_02_redwall_cauldron", "chapter": "ch2", "kind": "vid", "grade": "redwall",
-        "src": "opening_candidates/videos_culture/culture_redwall_cauldron.mp4",
+        "id": "ch2_02_zixiao_steps", "chapter": "ch2", "kind": "img", "grade": "redwall",
+        "src": "real_v7/photos/zixiao_panorama.jpg",
         "start": 157, "end": 202,
-        "v_range": (0.05, 0.95),
+        "kb0": (0.50, 0.54, 0.96), "kb1": (0.50, 0.42, 0.72),
     },
     {
         "id": "ch2_03_taizipo_wall", "chapter": "ch2", "kind": "img", "grade": "redwall",
@@ -235,7 +238,7 @@ SHOTS = [
         "kb0": (0.46, 0.56, 0.95), "kb1": (0.53, 0.49, 0.78),
     },
 
-    # --- Ch3 叁 · 问道 (f240 - f359, ~11.5s — 3 climax shots + mirror handoff) ---
+    # --- Ch3 叁 · 问道 (f240 - f359, ~11.5s — Qing Jinding map + Wudang sunrise + Golden Hall + celadon handoff) ---
     {
         "id": "ch3_01_jinding_map", "chapter": "ch3", "kind": "img", "grade": "map_gold",
         "src": "opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.jpg",
@@ -243,10 +246,10 @@ SHOTS = [
         "kb0": (0.48, 0.52, 0.88), "kb1": (0.37, 0.37, 0.56),
     },
     {
-        "id": "ch3_02_summit_sunrise", "chapter": "ch3", "kind": "vid", "grade": "dawn_gold",
-        "src": "opening_candidates/videos_nature/nat_summit_sunrise.mp4",
+        "id": "ch3_02_wudang_sunrise", "chapter": "ch3", "kind": "img", "grade": "dawn_gold",
+        "src": "real_v7/photos/sunrise_wudang.jpg",
         "start": 271, "end": 316,
-        "v_range": (0.08, 0.96),
+        "kb0": (0.44, 0.46, 0.94), "kb1": (0.52, 0.38, 0.76),
     },
     {
         "id": "ch3_03_jindian_real", "chapter": "ch3", "kind": "img", "grade": "summit_gold",
@@ -256,10 +259,10 @@ SHOTS = [
         "kb0": (0.49, 0.44, 0.88), "kb1": (0.49, 0.39, 0.74),
     },
     {
-        "id": "ch3_04_celadon_mirror_handoff", "chapter": "ch3", "kind": "vid", "grade": "mirror_handoff",
-        "src": "opening_candidates/videos_nature/nat_ink_mist_water.mp4",
+        "id": "ch3_04_celadon_mirror_handoff", "chapter": "ch3", "kind": "img", "grade": "mirror_handoff",
+        "src": "real_v7/photos_extra/toehk_cloud_1.jpg",
         "start": 325, "end": 359,
-        "v_range": (0.05, 0.95),
+        "kb0": (0.48, 0.50, 0.94), "kb1": (0.52, 0.44, 0.80),
     },
 ]
 
@@ -383,24 +386,25 @@ def main():
     min_kb = min(sizes) / 1024.0
     max_kb = max(sizes) / 1024.0
 
-    # 4. Generate 4x3 Contact Sheet (12 frames every 30 frames: 0, 30, ..., 330) + f359
-    sample_indices = [i * 30 for i in range(12)]
-    sheet = Image.new("RGB", (4 * 480, 3 * 270), (20, 25, 32))
-    draw = ImageDraw.Draw(sheet)
-    for idx, f in enumerate(sample_indices):
-        r, c = divmod(idx, 4)
-        tile = Image.open(os.path.join(OUT_DIR, f"f{f:03d}.webp")).convert("RGB").resize((480, 270), Image.Resampling.LANCZOS)
-        sheet.paste(tile, (c * 480, r * 270))
-        draw.rectangle([c * 480 + 8, r * 270 + 8, c * 480 + 114, r * 270 + 32], fill=(20, 25, 32))
-        ch = "Ch1" if f < 120 else ("Ch2" if f < 240 else "Ch3")
-        draw.text((c * 480 + 14, r * 270 + 13), f"f{f:03d} ({ch})", fill=(212, 175, 106))
-    os.makedirs(os.path.dirname(CONTACT_PATH), exist_ok=True)
-    sheet.save(CONTACT_PATH, format="JPEG", quality=88)
-    Image.open(os.path.join(OUT_DIR, "f359.webp")).convert("RGB").save(F359_PATH, quality=88)
+    # 4. Optional 4x3 Contact Sheet + f359 (only when WUDANG_PREVIEW_DIR is set)
+    if CONTACT_PATH and F359_PATH:
+        sample_indices = [i * 30 for i in range(12)]
+        sheet = Image.new("RGB", (4 * 480, 3 * 270), (20, 25, 32))
+        draw = ImageDraw.Draw(sheet)
+        for idx, f in enumerate(sample_indices):
+            r, c = divmod(idx, 4)
+            tile = Image.open(os.path.join(OUT_DIR, f"f{f:03d}.webp")).convert("RGB").resize((480, 270), Image.Resampling.LANCZOS)
+            sheet.paste(tile, (c * 480, r * 270))
+            draw.rectangle([c * 480 + 8, r * 270 + 8, c * 480 + 114, r * 270 + 32], fill=(20, 25, 32))
+            ch = "Ch1" if f < 120 else ("Ch2" if f < 240 else "Ch3")
+            draw.text((c * 480 + 14, r * 270 + 13), f"f{f:03d} ({ch})", fill=(212, 175, 106))
+        os.makedirs(os.path.dirname(CONTACT_PATH), exist_ok=True)
+        sheet.save(CONTACT_PATH, format="JPEG", quality=88)
+        Image.open(os.path.join(OUT_DIR, "f359.webp")).convert("RGB").save(F359_PATH, quality=88)
 
     # 5. Write manifest.json (frameCount: 360)
     manifest = {
-        "title": "青云问道 · 武当 — 开篇三幕实拍混剪序列帧 V2（零 AI · 360 帧精剪）",
+        "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图混剪序列帧 V3（零 AI · 零异地空镜 · 360 帧）",
         "frameCount": TOTAL_FRAMES,
         "width": W,
         "height": H,
@@ -421,7 +425,7 @@ def main():
         },
         "chapters": [
             {"id": "ch1", "num": "壹", "title": "壹 · 敕建", "era": "1412 → 1424 年", "startFrame": 0, "endFrame": 119},
-            {"id": "ch2", "num": "贰", "title": "贰 · 入山", "era": "720M → 1050M", "startFrame": 120, "endFrame": 239},
+            {"id": "ch2", "num": "贰", "title": "贰 · 入山", "era": "600M → 1050M", "startFrame": 120, "endFrame": 239},
             {"id": "ch3", "num": "叁", "title": "叁 · 问道", "era": "1412 → 2026 年", "startFrame": 240, "endFrame": 359}
         ],
         "shots": [
@@ -441,25 +445,27 @@ def main():
     with open(manifest_path, "w", encoding="utf-8") as mf:
         json.dump(manifest, mf, ensure_ascii=False, indent=2)
 
-    # 6. Stitch preview MP4 for coordinator inspection
-    os.makedirs(os.path.dirname(PREVIEW_MP4), exist_ok=True)
-    subprocess.run([
-        "ffmpeg", "-y",
-        "-framerate", "10.4",
-        "-i", os.path.join(OUT_DIR, "f%03d.webp"),
-        "-c:v", "libx264",
-        "-pix_fmt", "yuv420p",
-        "-vf", "scale=960:-2",
-        "-crf", "24",
-        "-movflags", "+faststart",
-        PREVIEW_MP4
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-    mp4_mb = os.path.getsize(PREVIEW_MP4) / (1024.0 * 1024.0)
+    # 6. Optional preview MP4 (only when WUDANG_PREVIEW_DIR is set)
+    mp4_note = ""
+    if PREVIEW_MP4:
+        os.makedirs(os.path.dirname(PREVIEW_MP4), exist_ok=True)
+        subprocess.run([
+            "ffmpeg", "-y",
+            "-framerate", "10.4",
+            "-i", os.path.join(OUT_DIR, "f%03d.webp"),
+            "-c:v", "libx264",
+            "-pix_fmt", "yuv420p",
+            "-vf", "scale=960:-2",
+            "-crf", "24",
+            "-movflags", "+faststart",
+            PREVIEW_MP4
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        mp4_mb = os.path.getsize(PREVIEW_MP4) / (1024.0 * 1024.0)
+        mp4_note = f" | Preview MP4: {mp4_mb:.2f} MB"
 
     print(
         f"DONE! 360 frames in {time.time() - t0:.1f}s | "
-        f"Total: {total_mb:.2f} MB | Avg: {avg_kb:.1f} KB/f (min {min_kb:.1f}, max {max_kb:.1f}) | "
-        f"Preview MP4: {mp4_mb:.2f} MB"
+        f"Total: {total_mb:.2f} MB | Avg: {avg_kb:.1f} KB/f (min {min_kb:.1f}, max {max_kb:.1f}){mp4_note}"
     )
 
 

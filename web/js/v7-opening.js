@@ -7,14 +7,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=7';
-import { buildActs3And4 } from './v7-acts34.js?v=14';
-import { initV7Epilogue } from './v7-epilogue.js?v=8';
+import { createWudangInterlude } from './v7-interlude.js?v=8';
+import { buildActs3And4 } from './v7-acts34.js?v=15';
+import { initV7Epilogue } from './v7-epilogue.js?v=9';
 
 gsap.registerPlugin(ScrollTrigger);
 
 /* ============================================================================
-   1. REAL NON-AI SCENE DATA (Full 5-Act Wudang Journey: 240M -> 1612M)
+   1. REAL NON-AI SCENE DATA (Full 5-Act Wudang Journey: 180M -> 1612M)
    ============================================================================ */
 const TERRACE1_Y = 0.0;
 const TERRACE2_Y = 3.6;
@@ -42,102 +42,102 @@ const WINDOWS = [
     id: 'taizipo_wall',
     actId: 'act1',
     motifId: 'taizipo_redwall',
-    altitudeM: 720,
-    tag: '第一境 · 红墙｜720M',
+    altitudeM: 600,
+    tag: '第一境 · 红墙｜600M',
     title: '九曲黄河墙 · 丹壁随山',
-    sub: '太子坡 · 复真观夹道（ALT 720M）',
-    img: '/real_v7/taizipo_a.jpg',
+    sub: '太子坡 · 复真观夹道（ALT 600M）',
+    img: '/real_v7/photos/taizipo_a.jpg',
     pos: [redWallInnerX(-17.5) - 0.09, 2.25, -17.5],
     rotY: redWallRotY(-17.5),
     w: 3.4, h: 2.15,
     stopP: 0.16,
     quote: '随山势九曲回环的朱红夹墙，绿釉琉璃瓦沿山脊起伏如龙，将尘世喧嚣隔在云墙之外。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '明永乐十年敕建太子坡复真观，以「一里四道门、九曲黄河墙」闻名。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。'
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    meta: '明永乐十年（1412）敕建太子坡复真观，以「一里四道门、九曲黄河墙」闻名。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。'
   },
   {
     id: 'taizipo_steps',
     actId: 'act1',
     motifId: 'taizipo_redwall',
-    altitudeM: 720,
-    tag: '第一境 · 红墙｜720M',
+    altitudeM: 600,
+    tag: '第一境 · 红墙｜600M',
     title: '太子坡 · 青阶云门',
-    sub: '复真观石阶门洞（ALT 720M）',
-    img: '/real_v7/taizipo_b.jpg',
+    sub: '复真观石阶门洞（ALT 600M）',
+    img: '/real_v7/photos/taizipo_b.jpg',
     pos: [redWallInnerX(-29.5) - 0.09, 2.25, -29.5],
     rotY: redWallRotY(-29.5),
     w: 3.1, h: 2.25,
     stopP: 0.21,
     quote: '拾级而上，青石阶与朱红拱门层层递进，每一步都在云雾与树影间慢慢拔高心境。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '太子坡依狮子峰陡坡而建，巧用高台叠落化解地势高差。摄影：Gisling · Wikimedia Commons《武当山太子坡》· CC BY 3.0。'
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    meta: '太子坡依狮子峰 60° 陡坡而建，巧用高台叠落化解地势高差。摄影：Gisling · Wikimedia Commons《武当山太子坡》· CC BY 3.0。'
   },
   {
     id: 'fuzhen_gate',
     actId: 'act1',
     motifId: 'taizipo_redwall',
-    altitudeM: 720,
-    tag: '第一境 · 红墙｜720M',
+    altitudeM: 600,
+    tag: '第一境 · 红墙｜600M',
     title: '复真观 · 云岩初步',
-    sub: '太子坡核心院门（ALT 720M）',
-    img: '/real_v7/fuzhen_guan.jpg',
+    sub: '太子坡核心院门（ALT 600M）',
+    img: '/real_v7/photos/fuzhen_guan.jpg',
     pos: [redWallInnerX(-40.5) - 0.09, 2.25, -40.5],
     rotY: redWallRotY(-40.5),
     w: 3.1, h: 2.25,
     stopP: 0.26,
     quote: '穿过复真观门洞，内院赫然悬着「云岩初步」四字——登武当仙山，自此真正步入云岩。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
     meta: '门洞层层框景构成经典东方空间纵深。摄影：Gisling · Wikimedia Commons《武当山复真观》· CC BY-SA 3.0。'
   },
   {
     id: 'zixiao_hall',
     actId: 'act2',
     motifId: 'zixiao_music',
-    altitudeM: 800,
-    tag: '第二境 · 道乐｜800M',
+    altitudeM: 780,
+    tag: '第二境 · 紫霄｜780M',
     title: '紫霄福地 · 崇台丹墙',
-    sub: '紫霄宫中轴崇台（ALT 800M）',
+    sub: '紫霄宫中轴崇台（ALT 780M）',
     img: '/gallery_real/zixiao_2025_a.jpg',
     pos: [-5.74, TERRACE2_Y + 2.30, -75.6],
     rotY: Math.PI / 2,
     w: 3.5, h: 2.4,
     stopP: 0.43,
-    quote: '登临八百米紫霄崇台，三层青石须弥座托起朱红宫阙，远处道乐古琴与清磬穿雾而来。',
-    metaLabel: '非遗道乐与实拍溯源（100% 真实摄影）',
-    meta: '紫霄宫为武当山保存最完整皇家道观，亦为国家级非遗武当宫观道乐传承重地。摄影：Yumeto（2025 实拍）· CC BY-SA 4.0。'
+    quote: '登临紫霄崇台，三层青石须弥座托起武当现存唯一的重檐歇山式木构大殿，丹墙古柏间清雅意境配乐穿雾而来。',
+    metaLabel: '非遗文化与实拍溯源（武当山实景摄影）',
+    meta: '紫霄宫（1982 年第二批国保）为武当山保存最完整的明代皇家道观及国家级非遗「武当山宫观道乐」核心传承宫观；本展厅以 CC BY 4.0 东方意境开源配乐致敬道乐氛围。摄影：Yumeto（2025 实拍）· CC BY-SA 4.0。'
   },
   {
     id: 'zixiao_tiles',
     actId: 'act2',
     motifId: 'zixiao_music',
-    altitudeM: 800,
-    tag: '第二境 · 道乐｜800M',
+    altitudeM: 780,
+    tag: '第二境 · 紫霄｜780M',
     title: '紫霄青瓦 · 孔雀天釉',
-    sub: '紫霄大殿重檐琉璃（ALT 800M）',
+    sub: '紫霄大殿重檐歇山琉璃（ALT 780M）',
     img: '/gallery_real/zixiao_tiles.jpg',
     pos: [5.74, TERRACE2_Y + 2.30, -84.4],
     rotY: -Math.PI / 2,
     w: 3.5, h: 2.4,
     stopP: 0.47,
-    quote: '武当独有的孔雀蓝釉琉璃瓦，将山间晨岚与苍穹色泽烧进了六百年不褪的釉面。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
+    quote: '紫霄大殿重檐歇山顶覆以武当独有的孔雀蓝釉琉璃瓦，将山间晨岚与苍穹色泽烧进了六百年不褪的釉面。',
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
     meta: '紫霄宫青琉璃瓦与脊兽特写。摄影：Gisling · Wikimedia Commons《武当山紫霄宫青琉璃瓦》· CC BY-SA 3.0。'
   },
   {
     id: 'zixiao_axis',
     actId: 'act2',
     motifId: 'zixiao_music',
-    altitudeM: 800,
-    tag: '第二境 · 道乐｜800M',
+    altitudeM: 780,
+    tag: '第二境 · 紫霄｜780M',
     title: '紫霄御道 · 青阶向云',
-    sub: '紫霄宫仪门石阶（ALT 800M）',
+    sub: '紫霄宫仪门石阶（ALT 780M）',
     img: '/gallery_real/zixiao_2025_b.jpg',
     pos: [-5.74, TERRACE2_Y + 2.30, -92.8],
     rotY: Math.PI / 2,
     w: 3.5, h: 2.4,
     stopP: 0.51,
-    quote: '回望紫霄重檐与古柏云岚，出宫循北向古神道再赴南岩绝壁与天柱金顶——一步一景，尽显世界文化遗产空间序列。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
+    quote: '回望紫霄重檐歇山与古柏云岚，出宫循西南向古神道再赴南岩绝壁与天柱金顶——一步一景，尽显世界文化遗产空间序列。',
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
     meta: '摄影：Yumeto（2025 年 5 月实拍于紫霄宫）· Wikimedia Commons · CC BY-SA 4.0。'
   },
   {
@@ -146,16 +146,16 @@ const WINDOWS = [
     motifId: 'nanyan_cliff',
     altitudeM: 1050,
     tag: '第三境 · 悬崖｜1050M',
-    title: '绝壁悬亭 · 俯瞰七十二峰',
-    sub: '武当绝壁古石殿远眺（ALT 1050M）',
-    img: '/real_v7/photos_extra/liuzr_wd_12.jpg',
+    title: '龙头香远眺 · 俯瞰七十二峰',
+    sub: '南岩宫两仪殿外绝壁（ALT 1050M）',
+    img: '/real_v7/photos/nanyan_dragon_hd.jpg',
     pos: [5.72, TERRACE3_Y + 2.30, -129.0],
     rotY: -Math.PI / 2,
     w: 3.5, h: 2.35,
     stopP: 0.635,
-    quote: '古石殿依悬崖峭壁凌空而立，推窗即是层叠青黛的七十二峰与无边山岚，一步踏入云海之上。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '武当山悬崖古亭与群峰实拍。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。'
+    quote: '元代雕凿的龙首石梁自南岩悬崖凌空探出，远眺即是层叠青黛的七十二峰与无边山岚，一步踏入云壑之上。',
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    meta: '南岩宫龙头香与武当群峰远景实拍。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。'
   },
   {
     id: 'nanyan_overview',
@@ -164,49 +164,49 @@ const WINDOWS = [
     altitudeM: 1050,
     tag: '第三境 · 悬崖｜1050M',
     title: '南岩云崖 · 绝壁飞檐',
-    sub: '南岩宫丹壁陡阶全景（ALT 1050M）',
-    img: '/real_v7/nanyan_overview.jpg',
+    sub: '南岩宫两仪殿陡阶全景（ALT 1050M）',
+    img: '/real_v7/photos/nanyan_palace.jpg',
     pos: [5.72, TERRACE3_Y + 2.30, -139.0],
     rotY: -Math.PI / 2,
     w: 3.5, h: 2.35,
     stopP: 0.665,
-    quote: '峭壁嵌朱墙，石阶挂云端——古人顺应天然岩窟造宫观，使殿宇与整座南岩绝壁合为一体。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '南岩宫为武当三十六岩中最秀美奇险之境。摄影：Gisling · Wikimedia Commons《武当山南岩宫》· CC BY-SA 3.0。'
+    quote: '峭壁嵌朱墙，石阶挂云端——元明工匠顺应天然岩窟造宫观，使殿宇与整座南岩绝壁合为一体。',
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    meta: '南岩宫（1996 年第四批国保）为武当三十六岩中最秀美奇险之境。摄影：Gisling · Wikimedia Commons《武当山南岩宫》· CC BY-SA 3.0。'
   },
   {
-    id: 'nanyan_complex',
+    id: 'wulong_zhenwu',
     actId: 'act3',
     motifId: 'nanyan_cliff',
-    altitudeM: 1050,
-    tag: '第三境 · 悬崖｜1050M',
-    title: '南岩古建 · 悬崖琼楼',
-    sub: '青雾琼楼明代宫观群（ALT 1050M）',
-    img: '/real_v7/photos/ancient_complex.jpg',
+    altitudeM: 920,
+    tag: '第三境 · 古观｜920M',
+    title: '五龙宫 · 真武古殿',
+    sub: '武当古建筑群 · 五龙宫遗址（ALT 920M）',
+    img: '/real_v7/photos/wulong_zhenwu.jpg',
     pos: [5.72, TERRACE3_Y + 2.30, -148.5],
     rotY: -Math.PI / 2,
     w: 3.5, h: 2.35,
     stopP: 0.692,
-    quote: '苍岚浮过层叠飞檐，远看犹如悬在半空的天宫琼楼，明代礼制与山野奇峰在此浑然天成。',
-    metaLabel: '建筑与实拍溯源（100% 真实摄影）',
-    meta: '武当绝壁古建群实拍。摄影：涔水影人 · Wikimedia Commons · CC BY 3.0。'
+    quote: '始建于唐代的五龙宫为武当道教发祥重地之一，丹墙青瓦与苍翠群峰在山岚中静静守望千年。',
+    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    meta: '武当山五龙宫真武殿实拍。摄影：折金扇 · Wikimedia Commons · CC BY 2.5。'
   },
   {
-    id: 'warm_tea_alcove',
+    id: 'wudang_mists_cliff',
     actId: 'act3',
-    motifId: 'nanyan_tea',
-    altitudeM: 1050,
-    tag: '第三境 · 拾暖｜1050M',
-    title: '崖间晨茶 · 山雾浮烟',
-    sub: '南岩道院暖灯茶席（ALT 1050M）',
-    img: '/real_v3/warm_tea_real.jpg',
+    motifId: 'nanyan_cliff',
+    altitudeM: 1100,
+    tag: '第三境 · 云壑｜1100M',
+    title: '七十二峰 · 墨黛云岚',
+    sub: '武当群峰高海拔山岚实景（ALT 1100M）',
+    img: '/real_v3/wudang_mists_real.jpg',
     pos: [5.72, TERRACE3_Y + 2.30, -156.5],
     rotY: -Math.PI / 2,
     w: 3.4, h: 2.28,
     stopP: 0.715,
-    quote: '登临千米绝壁之前，在乌鸦岭与南岩道院歇脚品一盏武当道茶——今日武当正以生态康养与慢游旅居，让远客停下来感受山居烟火。',
-    metaLabel: '人文拾暖与实拍溯源（100% 真实摄影）',
-    meta: '陶壶清茶暗金光影实拍。摄影：Michael.Camilleri · Flickr / Wikimedia · CC BY 2.0。'
+    quote: '过南岩古神道拾级而上，七十二峰在墨黛云岚间层叠起伏，前行过一二三天门与大岳太和宫即抵天柱金顶。',
+    metaLabel: '山景实拍溯源（武当山实景摄影）',
+    meta: '武当山群峰云雾实拍。摄影：kl.fitness · Wikimedia Commons《Wudang mountain mists》· CC BY 2.0。'
   }
 ];
 
@@ -215,12 +215,12 @@ const DRAGON_INFO = {
   actId: 'act3',
   motifId: 'nanyan_cliff',
   altitudeM: 1050,
-  tag: '第三境 · 绝壁实景画境｜1050M',
+  tag: '第三境 · 元代绝壁实景｜1050M',
   title: '南岩绝壁 · 天下第一龙头香',
-  sub: '南岩宫两仪殿悬崖石梁（ALT 1050M）· 悬水通透实景画境',
-  quote: '雕龙青石梁凌空探出万丈云壑，龙头顶托鎏金香炉；清康熙年间立碑禁烧以护香客，化惊险为敬畏，正合武当「祈福胜地」向善护生之道。',
-  metaLabel: '世界文化遗产与实拍溯源（100% 真实摄影）',
-  meta: '明代石匠依南岩绝壁凿刻 2.9 米凌空龙首石梁，因正对天柱峰金殿被誉为「天下第一香」。实拍影像：Gisling · Wikimedia Commons · CC BY-SA 3.0。'
+  sub: '南岩宫两仪殿悬崖石梁（ALT 1050M）· 元代延祐年间雕凿',
+  quote: '元代延祐年间（约 1314 年前后）雕凿的青石龙梁凌空探出万丈云壑，龙头顶托石刻/铜铸香炉；清康熙十二年（1673）川湖总督蔡毓荣立碑禁烧以护香客，化惊险为敬畏，正合武当向善护生之道。',
+  metaLabel: '全国重点文物保护单位与实拍溯源',
+  meta: '南岩宫为第四批全国重点文物保护单位；龙头香系元代雕凿 2.9 米凌空龙首石梁，因正对天柱峰金殿被誉为「天下第一香」。实拍影像：Gisling · Wikimedia Commons · CC BY-SA 3.0。'
 };
 
 const GOLDEN_HALL_INFO = {
@@ -229,58 +229,58 @@ const GOLDEN_HALL_INFO = {
   motifId: 'jinding_dawn',
   altitudeM: 1612,
   tag: '第四境 · 360° 云海实景环幕｜1612M',
-  title: '天柱金顶 · 永乐铜铸太和殿',
-  sub: '武当山天柱峰绝顶（ALT 1612M）· 1994 年列入《世界文化遗产名录》',
-  quote: '永乐十四年敕建，二十吨精铜与三百公斤黄金铸就重檐庑殿，在三百六十度云海天镜环幕之中迎着晨曦熠熠生辉。',
-  metaLabel: '遗产价值与 2025 实拍溯源（100% 真实摄影）',
-  meta: '殿高 5.54 米、面阔三间，为中国现存最大最完整的铜铸鎏金仿木宫殿。正面高精实拍：Yumeto（2025）· CC BY-SA 4.0；双翼云海日出实拍：liuzr99 · CC BY-SA 2.0。'
+  title: '天柱金顶 · 大岳太和宫金殿',
+  sub: '武当山天柱峰紫金城（ALT 1612M）· 第一批国保 · 1994 年世界文化遗产',
+  quote: '明永乐十四年（1416）北京铸造、水运登顶榫卯拼装，通高 5.54 米、面阔进深均三间，主体及铜构件重逾百吨，为中国现存最大、等级最高的铜铸鎏金仿木结构重檐庑殿建筑。',
+  metaLabel: '遗产价值与 2025 实拍溯源（武当山实景摄影）',
+  meta: '1961 年列为第一批全国重点文物保护单位「武当山金殿」（2006 年并入「武当山古建筑群」），1994 年列入 UNESCO《世界遗产名录》（编号 705）。正面实拍：Yumeto（2025）· CC BY-SA 4.0；双翼云海实拍：liuzr99 · CC BY-SA 2.0。'
 };
 
 const TWELVE_BEAMS_INFO = {
-  tag: '第一境 · 3D 榫卯基因拆解',
-  title: '一柱十二梁 · 明代木构智慧',
-  sub: '太子坡五云楼（ALT 720M）· 「数字武当」古建轻量化 3D 构件',
-  quote: '一根八角楠木主柱以穿斗榫卯凌空承托十二根交叉横梁，全无一颗铁钉，顺应山势化解千斤荷载，暗合武当太极「四两拨千斤」的力学哲学。',
-  metaLabel: '数字孪生与交互说明',
-  meta: '点击下方按钮可动态拆解与复位十二道交错榫卯横梁；这一明代穿斗式结构，亦是「数字武当」文化遗产数字资产库重点记录的东方建筑基因。'
+  tag: '第一境 · 3D 榫卯力学示意',
+  title: '一柱十二梁 · 榫卯原理示意',
+  sub: '太子坡五云楼顶层节点（60° 陡坡 · 地上五层高 15.8M）· 概念示意模型',
+  quote: '明永乐十年始建、清康熙重修的五云楼依狮子峰 60° 陡坡而建，地上五层高 15.8 米；顶层局部以单柱错层穿插交叠十二根不同方向梁枋，全木榫卯无钉无铆，暗合武当太极「四两拨千斤」的力学哲学。',
+  metaLabel: '概念示意与交互说明',
+  meta: '本三维构件为「一柱十二梁」穿斗式榫卯力学原理概念示意模型（非五云楼建筑 1:1 激光测绘），全木梁枋配木楔榫头（无金属箍钉）；点击下方按钮可动态拆解与复位十二道交错梁枋。'
 };
 
 /* ============================================================================
-   2. CAMERA ROUTE: FULL 5-ACT IMPERIAL CENTRAL AXIS (240M -> 1612M · 1120vh)
+   2. CAMERA ROUTE: FULL 5-ACT IMPERIAL CENTRAL AXIS (180M -> 1612M · 1120vh)
    ============================================================================ */
 const CAMERA_ROUTE = [
   // Act 0: Prologue behind Xuan-Yue-Men stone paifang — natural eye-level entry (+1.42m -> +1.52m)
-  { p: 0.00,  pos: [0.0,   1.42, 5.4],    look: [0.0,   1.72, -26.0],  alt: 240 },
-  { p: 0.06,  pos: [0.0,   1.46, -2.0],   look: [0.0,   1.74, -29.0],  alt: 490 },
-  { p: 0.09,  pos: [0.0,   1.48, -8.2],   look: [0.0,   1.76, -33.0],  alt: 675 },
-  { p: 0.13,  pos: [-0.15, 1.52, -13.6],  look: [0.15,  1.78, -38.0],  alt: 716 },
+  { p: 0.00,  pos: [0.0,   1.42, 5.4],    look: [0.0,   1.72, -26.0],  alt: 180 },
+  { p: 0.06,  pos: [0.0,   1.46, -2.0],   look: [0.0,   1.74, -29.0],  alt: 390 },
+  { p: 0.09,  pos: [0.0,   1.48, -8.2],   look: [0.0,   1.76, -33.0],  alt: 540 },
+  { p: 0.13,  pos: [-0.15, 1.52, -13.6],  look: [0.15,  1.78, -38.0],  alt: 590 },
   // Act 1: Terrace 1 — Taizipo Nine-Bend Red Wall & Ming Colonnade (+1.54m eye level + gentle gallery weave)
-  { p: 0.16,  pos: [-0.38, 1.54, -16.8],  look: [0.42,  1.80, -42.0],  alt: 720 },
-  { p: 0.21,  pos: [0.22,  1.54, -27.2],  look: [-0.15, 1.82, -52.0],  alt: 720 },
-  { p: 0.26,  pos: [-0.18, 1.56, -38.5],  look: [0.05,  1.95, -60.0],  alt: 720 },
-  { p: 0.29,  pos: [0.0,   1.62, -45.2],  look: [0.0,   2.55, -63.0],  alt: 726 },
+  { p: 0.16,  pos: [-0.38, 1.54, -16.8],  look: [0.42,  1.80, -42.0],  alt: 600 },
+  { p: 0.21,  pos: [0.22,  1.54, -27.2],  look: [-0.15, 1.82, -52.0],  alt: 600 },
+  { p: 0.26,  pos: [-0.18, 1.56, -38.5],  look: [0.05,  1.95, -60.0],  alt: 600 },
+  { p: 0.29,  pos: [0.0,   1.62, -45.2],  look: [0.0,   2.55, -63.0],  alt: 615 },
   // Taiji Cloud Bridge Climb (z = -50.2 -> -66.2, y = 0.0 -> +3.6m; strictly +2.28m clear above every tread)
-  { p: 0.33,  pos: [0.0,   3.25, -54.5],  look: [0.0,   4.75, -72.0],  alt: 758 },
-  { p: 0.37,  pos: [0.0,   4.78, -61.4],  look: [0.0,   5.48, -80.0],  alt: 785 },
+  { p: 0.33,  pos: [0.0,   3.25, -54.5],  look: [0.0,   4.75, -72.0],  alt: 685 },
+  { p: 0.37,  pos: [0.0,   4.78, -61.4],  look: [0.0,   5.48, -80.0],  alt: 745 },
   // Act 2: Terrace 2 — Zixiao Elevated Mirror-Water Terrace (+1.58m..+1.64m eye level + spatial weave)
-  { p: 0.41,  pos: [0.0,   5.18, -69.5],  look: [0.0,   5.42, -92.0],  alt: 800 },
-  { p: 0.44,  pos: [0.32,  5.18, -76.5],  look: [-0.20, 5.44, -98.0],  alt: 800 },
-  { p: 0.49,  pos: [-0.26, 5.20, -86.5],  look: [0.15,  5.50, -104.0], alt: 800 },
-  { p: 0.53,  pos: [0.0,   5.26, -96.5],  look: [0.0,   6.05, -116.0], alt: 810 },
+  { p: 0.41,  pos: [0.0,   5.18, -69.5],  look: [0.0,   5.42, -92.0],  alt: 780 },
+  { p: 0.44,  pos: [0.32,  5.18, -76.5],  look: [-0.20, 5.44, -98.0],  alt: 780 },
+  { p: 0.49,  pos: [-0.26, 5.20, -86.5],  look: [0.15,  5.50, -104.0], alt: 780 },
+  { p: 0.53,  pos: [0.0,   5.26, -96.5],  look: [0.0,   6.05, -116.0], alt: 795 },
   // Zixiao Exit Archway & Open Cliffside Stairway (z = -101.2 -> -121.2, y = +3.6 -> +9.2m; commanding cloud-glider overview!)
-  { p: 0.548, pos: [-0.15, 6.55, -102.2], look: [-0.35, 8.20, -124.0], alt: 845 },
-  { p: 0.568, pos: [-0.48, 9.05, -108.5], look: [-0.85, 10.15, -138.0], alt: 905 },
+  { p: 0.548, pos: [-0.15, 6.55, -102.2], look: [-0.35, 8.20, -124.0], alt: 840 },
+  { p: 0.568, pos: [-0.48, 9.05, -108.5], look: [-0.85, 10.15, -138.0], alt: 910 },
   { p: 0.595, pos: [-0.25, 10.82, -116.8], look: [-0.30, 11.20, -144.0], alt: 995 },
   // Act 3: Terrace 3 — Nanyan Cliff Palace & Dragon-Head Incense (+1.65m eye level, sweeping open cliff vista)
   { p: 0.62,  pos: [-0.15, 10.85, -123.5], look: [0.25, 11.25, -144.0], alt: 1050 },
   { p: 0.66,  pos: [0.45,  10.85, -135.5], look: [-0.65, 11.30, -150.0], alt: 1050 },
   { p: 0.69,  pos: [0.22,  10.85, -145.5], look: [-0.30, 11.35, -162.0], alt: 1050 },
-  { p: 0.72,  pos: [0.0,   10.92, -156.5], look: [0.0,  12.75, -174.0], alt: 1065 },
+  { p: 0.72,  pos: [0.0,   10.92, -156.5], look: [0.0,  12.75, -174.0], alt: 1080 },
   // Three-Heaven-Gates Golden-Mist Ascension (z = -162 -> -184, y = +9.2 -> +16.0m; elevated floating ascent framing Golden Hall!)
-  { p: 0.745, pos: [0.0,   12.88, -165.0], look: [0.0,  15.80, -188.0], alt: 1210 },
-  { p: 0.768, pos: [0.0,   15.38, -173.0], look: [0.0,  18.45, -206.0], alt: 1385 },
-  { p: 0.792, pos: [0.0,   17.65, -180.8], look: [0.0,  19.20, -222.0], alt: 1555 },
-  { p: 0.818, pos: [0.0,   18.05, -187.5], look: [0.0,  19.35, -226.0], alt: 1608 },
+  { p: 0.745, pos: [0.0,   12.88, -165.0], look: [0.0,  15.80, -188.0], alt: 1200 },
+  { p: 0.768, pos: [0.0,   15.38, -173.0], look: [0.0,  18.45, -206.0], alt: 1380 },
+  { p: 0.792, pos: [0.0,   17.65, -180.8], look: [0.0,  19.20, -222.0], alt: 1540 },
+  { p: 0.818, pos: [0.0,   18.05, -187.5], look: [0.0,  19.35, -226.0], alt: 1595 },
   // Act 4: Terrace 4 — Tianzhu Golden Summit 360° Sky-Mirror Sanctuary (sweeping elevated hero arc, +2.45m -> +3.65m!)
   { p: 0.855, pos: [-1.85, 18.45, -195.5], look: [0.35,  19.65, -229.2], alt: 1612 },
   { p: 0.895, pos: [0.0,   18.85, -203.0], look: [0.0,   19.95, -229.2], alt: 1612 },
@@ -289,13 +289,13 @@ const CAMERA_ROUTE = [
 ];
 
 const STAGES = [
-  { maxP: 0.11,  idx: 0, place: '玄岳门 · 卯时',   kicker: '序 · 启门｜治世玄岳 · 240M',       title: '治世玄岳 · 数智启山', desc: '穿过明代「治世玄岳」石牌坊，步入数字武当叠水天镜，开启世界文化遗产五幕云游之旅。' },
-  { maxP: 0.295, idx: 1, place: '太子坡 · 辰时',   kicker: '第一境 · 建筑智慧｜太子坡 · 720M',  title: '九曲朱墙 · 一重天镜', desc: '沿青石御道缓行，感悟「一柱十二梁」暗合太极力学的明代木构智慧，点击画窗或 3D 榫卯即可拆解细赏。' },
-  { maxP: 0.395, idx: 2, place: '太极云桥 · 登高', kicker: '太极和合云桥｜720M → 800M',        title: '太极和合 · 踏云登高', desc: '脚下浮石随太极动静韵律拾级而上，鎏金太极云纹在山岚间缓缓流转，衔通太子坡与紫霄福地。' },
-  { maxP: 0.565, idx: 3, place: '紫霄宫 · 巳时',   kicker: '第二境 · 非遗道乐｜紫霄崇台 · 800M', title: '紫霄崇台 · 二重镜池', desc: '登临皇家道观紫霄宫，国家级非遗武当宫观道乐与孔雀蓝琉璃瓦共映一池，前方古神道直赴南岩绝壁。' },
-  { maxP: 0.785, idx: 4, place: '南岩绝壁 · 午时', kicker: '第三境 · 绝壁康养｜南岩宫 · 1050M',  title: '绝壁生观 · 祈福问道', desc: '天人合一的崖窟丹宫与 3D「龙头香」悬于云壑，一隅暖灯道茶尽显康养慢游温度；穿一二三天门即赴金顶。' },
-  { maxP: 0.965, idx: 5, place: '天柱金顶 · 破晓', kicker: '第四境 · 世界遗产｜天柱金顶 · 1612M', title: '祈福胜地 · 太极武当', desc: '破云登临 1612 米天柱金顶，仰观永乐铜铸太和殿；可点击金殿细赏，或长按太极落印求取明清真迹武当云海时辰帖。' },
-  { maxP: 1.05,  idx: 6, place: '终章 · 全域行旅', kicker: '终 · 落地｜山上山下全域联动',       title: '云端漫游 · 山海可赴', desc: '继续向下滚动展开云宣纸行旅志：查阅武当百景实拍、山下《武当一梦》与“太极之夜”全域攻略及官方预约。' }
+  { maxP: 0.11,  idx: 0, place: '玄岳门 · 寅时',   kicker: '序 · 启门｜治世玄岳 · 180M',       title: '治世玄岳 · 数智启山', desc: '穿过山门外围明代「治世玄岳」石牌坊，步入数字武当叠水天镜，开启世界文化遗产五幕云游之旅。' },
+  { maxP: 0.295, idx: 1, place: '太子坡 · 卯时',   kicker: '第一境 · 建筑智慧｜太子坡 · 600M',  title: '九曲朱墙 · 一重天镜', desc: '沿青石御道缓行，感悟五云楼「一柱十二梁」暗合太极力学的榫卯原理，点击画窗或 3D 示意模型即可拆解细赏。' },
+  { maxP: 0.395, idx: 2, place: '太极云桥 · 登高', kicker: '太极和合云桥｜600M → 780M',        title: '太极和合 · 踏云登高', desc: '脚下浮石随太极动静韵律拾级而上，鎏金太极云纹在山岚间缓缓流转，衔通太子坡与紫霄福地。' },
+  { maxP: 0.565, idx: 3, place: '紫霄宫 · 辰时',   kicker: '第二境 · 皇家道观｜紫霄崇台 · 780M', title: '紫霄崇台 · 二重镜池', desc: '登临皇家道观紫霄宫，远瞻重檐歇山木构大殿与孔雀蓝琉璃瓦共映一池，伴清雅意境配乐致敬武当山宫观道乐非遗。' },
+  { maxP: 0.785, idx: 4, place: '南岩绝壁 · 巳时', kicker: '第三境 · 绝壁古观｜南岩宫 · 1050M',  title: '绝壁生观 · 祈福问道', desc: '天人合一的崖窟丹宫与元代绝壁「龙头香」悬于云壑，远眺七十二峰云岚；穿一二三天门与太和宫即赴金顶。' },
+  { maxP: 0.965, idx: 5, place: '天柱金顶 · 申时', kicker: '第四境 · 世界遗产｜天柱金顶 · 1612M', title: '祈福胜地 · 太极武当', desc: '穿云登临 1612 米天柱峰紫金城，仰观永乐铜铸太和宫金殿；可点击金殿细赏，或长按太极落印求取武当云海时辰笺。' },
+  { maxP: 1.05,  idx: 6, place: '终章 · 全域行旅', kicker: '终 · 落地｜山上山下全域联动',       title: '云端漫游 · 山海可赴', desc: '继续向下滚动展开墨黛暗幕实拍画册与行旅索引：查阅武当实拍长卷、山下《武当一梦》与“太极之夜”攻略及官方指引。' }
 ];
 
 /* ============================================================================
@@ -378,7 +378,7 @@ function completeHeroPreloader() {
   if (odoNumEl) odoNumEl.textContent = '100';
   if (odoFillEl) odoFillEl.style.width = '100%';
   if (odoTagEl) odoTagEl.textContent = '云台已备';
-  if (loadNote) loadNote.textContent = '明清古图实拍序幕与两重水镜云台已就绪';
+  if (loadNote) loadNote.textContent = '武当古图实拍序幕与四重水镜云台已就绪';
   if (enterBtn) enterBtn.disabled = false;
   if (enterMutedBtn) enterMutedBtn.disabled = false;
   if (heroVeilEl) heroVeilEl.classList.add('ready');
@@ -1871,25 +1871,25 @@ const CURTAIN_SPECS = [
     x: 0.0, yBase: 0.36, z: -22.5,
     inFar: 16.5, inNear: 9.2, outFar: 7.0, outNear: 3.1,
     line1: '一轴青云道', line2: '步步见武当',
-    sub: '第一境 · 太子坡九曲红墙 · ALT 720M'
+    sub: '第一境 · 太子坡九曲红墙 · ALT 600M'
   },
   {
     x: 0.0, yBase: 0.52, z: -47.0,
     inFar: 15.0, inNear: 8.8, outFar: 6.8, outNear: 3.1,
-    line1: '一柱凌空十二梁', line2: '六百年无钉自成',
-    sub: '五云楼明代穿斗榫卯 · 720M → 800M'
+    line1: '一柱凌空十二梁', line2: '全木榫卯无钉成',
+    sub: '五云楼顶层穿斗榫卯示意 · 600M → 780M'
   },
   {
     x: 0.0, yBase: 2.75, z: -62.5,
     inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
     line1: '太极和合越清岚', line2: '一步抬升一重天',
-    sub: '太极云桥 · 踏云登高 · 720M → 800M'
+    sub: '太极云桥 · 踏云登高 · 600M → 780M'
   },
   {
     x: 0.0, yBase: TERRACE2_Y + 0.44, z: -84.6,
     inFar: 17.5, inNear: 10.0, outFar: 7.2, outNear: 3.1,
-    line1: '紫霄崇台映晴空', line2: '古琴清磬出云间',
-    sub: '第二境 · 紫霄福地 · ALT 800M'
+    line1: '紫霄崇台映晴空', line2: '重檐歇山出云间',
+    sub: '第二境 · 紫霄福地 · ALT 780M'
   },
   {
     x: 0.0, yBase: TERRACE3_Y + 0.52, z: -134.0,
@@ -2682,9 +2682,9 @@ WINDOWS.forEach((win) => {
 });
 
 /* ============================================================================
-   8. INTERACTIVE 3D 「一柱十二梁」 HIGH-DETAIL BAKED-AO GLB ARTIFACT
-      Upgraded from placeholder sticks to Option 2 chamfered multi-node glTF 2.0
-      (/twelve_beams_baked.glb, 8,256 tris + baked Vertex AO + Poly Haven PBR!)
+   8. INTERACTIVE 3D 「一柱十二梁」 PURE-TIMBER CONCEPTUAL BAKED-AO GLB ARTIFACT
+      Chamfered multi-node glTF 2.0 (/twelve_beams_baked.glb, 7,296 tris +
+      baked Vertex AO + Poly Haven wood PBR; zero metal fasteners!)
    ============================================================================ */
 const artifactGroup = new THREE.Group();
 artifactGroup.position.set(-2.35, 1.55, -43.2);
@@ -2718,7 +2718,7 @@ for (let tier = 0; tier < 3; tier++) {
     const len = 1.15 - tier * 0.10;
     const beam = new THREE.Group();
     const woodBar = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.105, len), timberMat);
-    const tenonCap = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.115, 0.08), bronzeMat);
+    const tenonCap = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.115, 0.08), timberMat);
     tenonCap.position.z = len * 0.45;
     beam.add(woodBar, tenonCap);
     beam.rotation.y = ang;
@@ -2734,11 +2734,11 @@ for (let tier = 0; tier < 3; tier++) {
   }
 }
 
-// High-Detail Baked-AO glTF 2.0 「一柱十二梁」 (Option 2: 覆盆莲花柱础 + 八角收分主柱 + 卯眼雀替 + 一斗三升斗拱)
+// Conceptual Baked-AO glTF 2.0 「一柱十二梁」 Mortise-and-Tenon Model (纯木梁枋 + 硬木楔榫 + 展示托座，无金属箍钉)
 const glbMovables = [];
 let beamsGlbLoaded = false;
 const beamsGltfLoader = new GLTFLoader(loadMgr);
-beamsGltfLoader.load('/twelve_beams_baked.glb?v=2', (gltf) => {
+beamsGltfLoader.load('/twelve_beams_baked.glb?v=3', (gltf) => {
   const glbRoot = gltf.scene;
   glbRoot.scale.setScalar(0.68);
   glbRoot.traverse((obj) => {
@@ -2752,16 +2752,18 @@ beamsGltfLoader.load('/twelve_beams_baked.glb?v=2', (gltf) => {
         roughnessMap: stoneRough,
         color: 0x737e8a,
         roughness: 0.78,
-        metalness: 0.08,
+        metalness: 0.06,
         vertexColors: true
       });
-    } else if (mName.includes('Bronze')) {
+    } else if (mName.includes('Hardwood') || mName.includes('Wedge') || mName.includes('Bronze')) {
       obj.material = new THREE.MeshStandardMaterial({
-        color: 0xdcb872,
-        roughness: 0.24,
-        metalness: 0.86,
-        emissive: 0x2a1d08,
-        emissiveIntensity: 0.28,
+        map: woodDiff,
+        normalMap: woodNor,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: woodRough,
+        color: 0x6b3f24,
+        roughness: 0.62,
+        metalness: 0.02,
         vertexColors: true
       });
     } else if (mName.includes('Mortise')) {
@@ -2916,11 +2918,11 @@ if (!isMobile) {
 }
 
 /* ============================================================================
-   10. WEB AUDIO PLAN-A 5-ACT ADAPTIVE SOUNDTRACK (D Pentatonic Unified!)
-       Act 1 (720m Red Wall)   : 06 Wudang Mist (zero-fatigue museum air) + soft stream
-       Act 2-3 (Zixiao->Nanyan): 05 Misty Canyon Xiao (distant LPF -> open cliff) + pine wind
-       Act 4 (1612m Summit)    : 02 Golden Sea of Clouds (starts cleanly at 0:00 gong on arrival!)
-       Act 5 (2D Epilogue)     : Whisper-soft 06 Wudang Mist reading ambience
+   10. WEB AUDIO 5-ACT ADAPTIVE SOUNDTRACK (Kevin MacLeod CC BY 4.0 + Wikimedia CC0)
+       Act 1 (600m Red Wall)    : Ripples (CC BY 4.0) + soft stream
+       Act 2-3 (780m->1050m)    : Meditation Impromptu 02 (CC BY 4.0) + pine wind
+       Act 4 (1612m Summit)     : Water Lily (CC BY 4.0) + traditional bronze bell
+       Act 5 (Epilogue Gallery) : Soft ambient underscore
    ============================================================================ */
 let audioCtx = null;
 let audioOn = false;
@@ -3239,7 +3241,7 @@ let revealed3DForRun = false;
 // Silent per-window & per-stage dwell tracker for 「武当云海时辰帖」 personal behavior memory
 const dwellByWindow = Object.create(null);
 const dwellByStage = Object.create(null);
-let lastKnownAlt = 240;
+let lastKnownAlt = 180;
 
 const SHICHEN_STOPS = [
   ...WINDOWS.map((w) => ({
@@ -3249,7 +3251,7 @@ const SHICHEN_STOPS = [
     actId: w.actId,
     motifId: w.motifId
   })),
-  { id: 'twelve_beams', title: TWELVE_BEAMS_INFO.title, altitudeM: 720, actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'twelve_beams', title: TWELVE_BEAMS_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
   { id: DRAGON_INFO.id, title: DRAGON_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
   { id: GOLDEN_HALL_INFO.id, title: GOLDEN_HALL_INFO.title, altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
 ];
@@ -3655,7 +3657,7 @@ function reveal3DTerrace1({ glide = true } = {}) {
 
 interlude = createWudangInterlude({
   frameCount: 360,
-  frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=3`,
+  frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=4`,
   onReveal3D: () => {
     reveal3DTerrace1({ glide: true });
     // Advance 3D soundscape fade-in by 1.6s right as the interlude starts its 1.8s celadon dissolve (seamless audio crossfade!)
@@ -3864,21 +3866,21 @@ function populateInspectStage(info, { kind, winIdx = -1 }) {
   const parts = info.title.split('·').map(s => s.trim());
   const sealMap = { artifact: '构', dragon: '香', golden_hall: '鼎', window: '赏' };
   const idxLabelMap = {
-    artifact: '明代木构细赏',
-    dragon: '绝壁石雕圣迹',
-    golden_hall: '铜铸鎏金太和殿',
+    artifact: '榫卯力学原理示意',
+    dragon: '元代绝壁石雕圣迹',
+    golden_hall: '大岳太和宫金殿',
     window: '武当实景鉴赏'
   };
   const idxNumMap = {
-    artifact: '3D · 榫卯',
+    artifact: '3D · 全木榫卯',
     dragon: '实景 · 龙头香',
     golden_hall: '环幕 · 天柱金殿',
     window: `${String(winIdx + 1).padStart(2, '0')} / ${String(WINDOWS.length).padStart(2, '0')}`
   };
   const hintMap = {
-    artifact: '点击下方可动态拆解十二道交错榫卯<br />轻滚滚轮或按 ESC 返回云道',
-    dragon: '已为你引燃绝壁青烟，近赏明代悬崖雕龙石梁<br />轻滚滚轮或按 ESC 返回云道',
-    golden_hall: '近观永乐铜铸鎏金重檐庑殿与破晓云海<br />轻滚滚轮或按 ESC 返回云道',
+    artifact: '点击下方可动态拆解十二道全木交错梁枋<br />轻滚滚轮或按 ESC 返回云道',
+    dragon: '已为你引燃绝壁青烟，近赏元代悬崖雕龙石梁<br />轻滚滚轮或按 ESC 返回云道',
+    golden_hall: '近观永乐铜铸鎏金重檐庑殿金殿与金顶云海<br />轻滚滚轮或按 ESC 返回云道',
     window: '移动八卦光标可微倾画框并流光细察<br />左右键切换画窗 · 轻滚或 ESC 返回'
   };
 
@@ -4086,13 +4088,13 @@ window.addEventListener('pointermove', (e) => {
     renderer.domElement.style.cursor = 'pointer';
     const k = hoveredObj.userData.kind;
     if (k === 'artifact') {
-      hoverTitle.textContent = '一柱十二梁 · 3D 榫卯构件';
-      hoverSub.textContent = '点击近观并拆解十二道榫卯横梁';
+      hoverTitle.textContent = '一柱十二梁 · 榫卯原理示意';
+      hoverSub.textContent = '点击近观并拆解十二道全木榫卯梁枋';
     } else if (k === 'dragon') {
       hoverTitle.textContent = '南岩绝壁 · 天下第一龙头香';
-      hoverSub.textContent = '点击引香细赏明代实景画境';
+      hoverSub.textContent = '点击引香细赏元代实景画境';
     } else if (k === 'golden_hall') {
-      hoverTitle.textContent = '天柱金顶 · 永乐铜铸太和殿';
+      hoverTitle.textContent = '天柱金顶 · 永乐铜铸金殿';
       hoverSub.textContent = '点击细赏 360° 曲面实景环幕';
     } else if (hoveredObj.userData.win) {
       hoverTitle.textContent = hoveredObj.userData.win.title;
@@ -4293,7 +4295,7 @@ if (floatLabelsEl) {
   const dragonEl = document.createElement('button');
   dragonEl.type = 'button';
   dragonEl.className = 'fl-tag';
-  dragonEl.innerHTML = `<em>南岩龙头香</em><small><i class="fl-dot"></i>点击细赏明代绝壁实景 · 1050M</small>`;
+  dragonEl.innerHTML = `<em>南岩龙头香</em><small><i class="fl-dot"></i>点击细赏元代绝壁实景 · 1050M</small>`;
   dragonEl.addEventListener('click', (e) => {
     e.stopPropagation();
     if (entered && !interludeActive && !portalZooming && !inspecting && !inEpilogue) {

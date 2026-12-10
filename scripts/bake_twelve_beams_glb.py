@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
 """
-Generate a high-detail, chamfered, multi-node binary glTF 2.0 (.glb) model of
-Wudang Taizipo Wuyunlou's 「一柱十二梁」(One Pillar, Twelve Beams) with
-real baked Vertex Ambient Occlusion (COLOR_0) for Option 2 of twelve-beams-lab.html.
+Generate a chamfered, multi-node binary glTF 2.0 (.glb) conceptual demonstration
+model of Wudang Taizipo Wuyunlou's 「一柱十二梁」(One Pillar, Twelve Beams)
+mortise-and-tenon mechanics with baked Vertex Ambient Occlusion (COLOR_0).
+
+Historical & Architectural Note:
+- Wuyunlou (五云楼, Taizipo / Fuzhen Guan, built 1412, rebuilt Kangxi era) stands
+  on a 60° steep slope of Lion Peak (狮子峰), 5 stories above ground, 15.8 m tall.
+- 「一柱十二梁」 is a top-story local timber joinery node where 12 beams intersect
+  one column across staggered tiers using pure wooden mortise-and-tenon joints
+  (no iron nails or metal ferrules). This model is a conceptual structural-mechanics
+  demonstration mounted on a neutral exhibition stone plinth, NOT a 1:1 laser scan
+  of the full pavilion.
 
 Zero external 3D dependencies — pure NumPy + standard library glTF 2.0 binary writer.
-Outputs: /home/ai-hacks/wudang-shinuang/public/twelve_beams_baked.glb
+Outputs: <repo>/public/twelve_beams_baked.glb
 """
 
 import json
 import math
 import os
 import struct
+from pathlib import Path
 import numpy as np
 
-OUT_PATH = "/home/ai-hacks/wudang-shinuang/public/twelve_beams_baked.glb"
+OUT_PATH = str(Path(__file__).resolve().parent.parent / "public" / "twelve_beams_baked.glb")
 
 
 class MeshBuilder:
@@ -278,15 +288,17 @@ def make_lathe(profile_ry, segs=32, smooth_y=True, uv_v_scale=1.0, lotus_lobes=0
     return P_flat, N.astype(np.float32), UV_flat, I
 
 
-def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
+def make_extruded_profile(poly_yz, width_x, uv_scale=1.2, bevel=0.0075):
     """
-    Extrude a 2D closed polygon in (y, z) plane symmetrically along X in [-width_x/2, +width_x/2].
-    Ideal for authentic Ming arched beams (月梁), scrolling queti brackets (雀替), and dougong arms (华拱)!
+    Extrude a 2D closed polygon in (y, z) plane symmetrically along X in [-width_x/2, +width_x/2]
+    with TRUE 3D 45-degree chamfered bevel strips along both +X and -X rims so HDRI specular
+    highlights catch every Ming timber arris cleanly (zero razor-sharp 90-deg CG edges!).
     """
     pts = np.asarray(poly_yz, dtype=np.float32)  # (K, 2) -> (y, z)
     K = len(pts)
     hx = width_x * 0.5
-    # Ensure CCW order in (z, y) so side normals face outward
+    bev = min(float(bevel), hx * 0.28)
+
     area = 0.0
     for k in range(K):
         kn = (k + 1) % K
@@ -294,43 +306,103 @@ def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
     if area < 0:
         pts = pts[::-1].copy()
 
+    cy_s, cz_s = pts.mean(axis=0)
+    edge_dirs = []
+    for k in range(K):
+        kn = (k + 1) % K
+        dy = float(pts[kn, 0] - pts[k, 0])
+        dz = float(pts[kn, 1] - pts[k, 1])
+        el = math.hypot(dy, dz)
+        if el < 1e-7:
+            edge_dirs.append((0.0, 1.0))
+        else:
+            ny, nz = dz / el, -dy / el
+            mid_y = (pts[k, 0] + pts[kn, 0]) * 0.5 - cy_s
+            mid_z = (pts[k, 1] + pts[kn, 1]) * 0.5 - cz_s
+            if ny * mid_y + nz * mid_z < 0:
+                ny, nz = -ny, -nz
+            edge_dirs.append((ny, nz))
+
+    inset_pts = np.zeros_like(pts)
+    for k in range(K):
+        kp = (k - 1) % K
+        ny = edge_dirs[kp][0] + edge_dirs[k][0]
+        nz = edge_dirs[kp][1] + edge_dirs[k][1]
+        nl = math.hypot(ny, nz)
+        if nl < 1e-6:
+            vy = pts[k, 0] - cy_s
+            vz = pts[k, 1] - cz_s
+            vl = max(math.hypot(vy, vz), 1e-6)
+            ny, nz = vy / vl, vz / vl
+        else:
+            ny, nz = ny / nl, nz / nl
+        dist_c = math.hypot(pts[k, 0] - cy_s, pts[k, 1] - cz_s)
+        step = min(bev, dist_c * 0.28)
+        inset_pts[k, 0] = pts[k, 0] - ny * step
+        inset_pts[k, 1] = pts[k, 1] - nz * step
+
     P_list, N_list, UV_list, I_list = [], [], [], []
     vc = 0
 
-    # Side walls around perimeter — verify outward normal away from (cy, cz) centroid!
-    cy_s, cz_s = pts.mean(axis=0)
-    for k in range(K):
-        kn = (k + 1) % K
-        y0, z0 = pts[k]
-        y1, z1 = pts[kn]
-        v0 = np.array([-hx, y0, z0], dtype=np.float32)
-        v1 = np.array([ hx, y0, z0], dtype=np.float32)
-        v2 = np.array([ hx, y1, z1], dtype=np.float32)
-        v3 = np.array([-hx, y1, z1], dtype=np.float32)
+    def add_oriented_quad(v0, v1, v2, v3, ref_out, u0, u1, v_len):
+        nonlocal vc
         n = np.cross(v1 - v0, v2 - v0)
         nl = np.linalg.norm(n)
         if nl < 1e-8:
-            continue
-        n /= nl
-        mid_vec = np.array([0.0, (y0 + y1) * 0.5 - cy_s, (z0 + z1) * 0.5 - cz_s], dtype=np.float32)
-        if np.dot(n, mid_vec) < 0:
+            return
+        n = n / nl
+        if np.dot(n, ref_out) < 0:
             v1, v3 = v3, v1
             n = -n
-        quad = np.stack([v0, v1, v2, v3], axis=0)
-        P_list.append(quad)
+        P_list.append(np.stack([v0, v1, v2, v3], axis=0))
         N_list.append(np.tile(n, (4, 1)))
-        seg_l = math.hypot(y1 - y0, z1 - z0)
         UV_list.append(np.array([
-            [0.0, 0.0],
-            [width_x * uv_scale, 0.0],
-            [width_x * uv_scale, seg_l * uv_scale],
-            [0.0, seg_l * uv_scale]
+            [u0, 0.0],
+            [u1, 0.0],
+            [u1, v_len],
+            [u0, v_len]
         ], dtype=np.float32))
         I_list.append(np.array([vc, vc + 1, vc + 2, vc, vc + 2, vc + 3], dtype=np.uint32))
         vc += 4
 
-    # Front (+X) and Back (-X) fan caps with guaranteed outward CCW winding!
-    cy, cz = cy_s, cz_s
+    hx_in = hx - bev
+    for k in range(K):
+        kn = (k + 1) % K
+        y0, z0 = float(pts[k, 0]), float(pts[k, 1])
+        y1, z1 = float(pts[kn, 0]), float(pts[kn, 1])
+        iy0, iz0 = float(inset_pts[k, 0]), float(inset_pts[k, 1])
+        iy1, iz1 = float(inset_pts[kn, 0]), float(inset_pts[kn, 1])
+        seg_l = math.hypot(y1 - y0, z1 - z0)
+        if seg_l < 1e-7:
+            continue
+        out_y, out_z = edge_dirs[k]
+
+        add_oriented_quad(
+            np.array([-hx_in, y0, z0], dtype=np.float32),
+            np.array([ hx_in, y0, z0], dtype=np.float32),
+            np.array([ hx_in, y1, z1], dtype=np.float32),
+            np.array([-hx_in, y1, z1], dtype=np.float32),
+            np.array([0.0, out_y, out_z], dtype=np.float32),
+            0.0, (hx_in * 2.0) * uv_scale, seg_l * uv_scale
+        )
+        add_oriented_quad(
+            np.array([hx_in, y0,  z0],  dtype=np.float32),
+            np.array([hx,    iy0, iz0], dtype=np.float32),
+            np.array([hx,    iy1, iz1], dtype=np.float32),
+            np.array([hx_in, y1,  z1],  dtype=np.float32),
+            np.array([0.707, out_y * 0.707, out_z * 0.707], dtype=np.float32),
+            0.0, bev * 1.414 * uv_scale, seg_l * uv_scale
+        )
+        add_oriented_quad(
+            np.array([-hx,    iy0, iz0], dtype=np.float32),
+            np.array([-hx_in, y0,  z0],  dtype=np.float32),
+            np.array([-hx_in, y1,  z1],  dtype=np.float32),
+            np.array([-hx,    iy1, iz1], dtype=np.float32),
+            np.array([-0.707, out_y * 0.707, out_z * 0.707], dtype=np.float32),
+            0.0, bev * 1.414 * uv_scale, seg_l * uv_scale
+        )
+
+    cy, cz = float(inset_pts[:, 0].mean()), float(inset_pts[:, 1].mean())
     for sign in [-1.0, 1.0]:
         x = sign * hx
         n = np.array([sign, 0.0, 0.0], dtype=np.float32)
@@ -340,13 +412,12 @@ def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
         UV_list.append(np.array([[cz * uv_scale + 0.5, cy * uv_scale + 0.5]], dtype=np.float32))
         vc += 1
         base = vc
-        cap_pts = np.column_stack([np.full(K, x, dtype=np.float32), pts[:, 0], pts[:, 1]])
+        cap_pts = np.column_stack([np.full(K, x, dtype=np.float32), inset_pts[:, 0], inset_pts[:, 1]])
         P_list.append(cap_pts)
         N_list.append(np.tile(n, (K, 1)))
-        UV_list.append(np.column_stack([pts[:, 1] * uv_scale + 0.5, pts[:, 0] * uv_scale + 0.5]))
+        UV_list.append(np.column_stack([inset_pts[:, 1] * uv_scale + 0.5, inset_pts[:, 0] * uv_scale + 0.5]))
         vc += K
         tris = []
-        # Check orientation of first triangle against desired outward normal (+sign, 0, 0)
         eA = cap_pts[0] - np.array([x, cy, cz], dtype=np.float32)
         eB = cap_pts[1] - np.array([x, cy, cz], dtype=np.float32)
         flip_cap = (np.cross(eA, eB)[0] * sign) < 0
@@ -366,49 +437,44 @@ def make_extruded_profile(poly_yz, width_x, uv_scale=1.2):
     )
 
 
-def bake_architectural_ao(world_pos, world_nor, occluder_boxes, floor_y=0.0):
+def bake_architectural_ao(world_pos, world_nor, occluder_boxes, floor_y=0.0, is_movable=False):
     """
-    Analytical + Multi-Occluder Cavity Ambient Occlusion Baker (simulates Blender Cycles AO):
-    Darkens floor contact, under-faces, pillar-beam mortise joints, and tight architectural crevices!
+    Clean Architectural Cavity AO Baker:
+    - Static pillar/base parts receive full floor contact + mortise cavity AO.
+    - Movable beams & dougong crown receive ONLY local form hemisphere shading (zero stale
+      pillar-contact stains baked into COLOR_0 so exploded beams look crisp & luminous under
+      real-time Three.js PCFSoftShadowMap + HDRI IBL!).
     """
     P = world_pos
     N = world_nor
     ao = np.ones(len(P), dtype=np.float32)
 
-    # 1. Sky hemisphere bounce (downward-facing undersides naturally sit deeper in shadow)
-    hemi = 0.62 + 0.38 * np.clip(N[:, 1] * 0.5 + 0.5, 0.0, 1.0)
+    if is_movable:
+        hemi = 0.84 + 0.16 * np.clip(N[:, 1] * 0.5 + 0.5, 0.0, 1.0)
+        return np.clip(ao * hemi, 0.72, 1.0).astype(np.float32)
+
+    hemi = 0.68 + 0.32 * np.clip(N[:, 1] * 0.5 + 0.5, 0.0, 1.0)
     ao *= hemi
 
-    # 2. Ground/plinth contact shadow
     h_floor = np.maximum(0.0, P[:, 1] - floor_y)
-    ao *= (0.48 + 0.52 * np.clip(h_floor / 0.28, 0.0, 1.0))
+    ao *= (0.54 + 0.46 * np.clip(h_floor / 0.28, 0.0, 1.0))
 
-    # 3. Pillar-core radial mortise cavity occlusion (deepens creases right where beams enter the pillar!)
-    rad_xz = np.sqrt(P[:, 0] ** 2 + P[:, 2] ** 2)
-    for joint_y in [0.95, 1.56, 2.15]:
-        dy = np.abs(P[:, 1] - joint_y)
-        near_joint = np.exp(-((dy / 0.22) ** 2)) * np.exp(-((np.maximum(0.0, rad_xz - 0.14) / 0.20) ** 2))
-        ao *= (1.0 - 0.38 * near_joint)
-
-    # 4. Signed-distance proximity occlusion against key architectural volumes (beams, brackets, roof crown)
     for (cx, cy, cz, hx, hy, hz, weight) in occluder_boxes:
         dx = np.maximum(0.0, np.abs(P[:, 0] - cx) - hx)
         dy = np.maximum(0.0, np.abs(P[:, 1] - cy) - hy)
         dz = np.maximum(0.0, np.abs(P[:, 2] - cz) - hz)
         d = np.sqrt(dx * dx + dy * dy + dz * dz)
-        # Only occlude surfaces slightly outside or kissing the box (not its own outward face far away)
         inside = (d < 1e-4)
         occ = np.where(inside, 0.0, np.exp(-d / 0.13) * weight)
-        ao *= (1.0 - np.clip(occ, 0.0, 0.45))
+        ao *= (1.0 - np.clip(occ, 0.0, 0.36))
 
-    return np.clip(ao, 0.24, 1.0).astype(np.float32)
+    return np.clip(ao, 0.38, 1.0).astype(np.float32)
 
 
-def add_transformed(builder, geom, mat4, occ_boxes, floor_y=0.0, ao_tint=(1.0, 0.98, 0.95)):
+def add_transformed(builder, geom, mat4, occ_boxes, floor_y=0.0, ao_tint=(1.0, 0.98, 0.95), is_movable=False):
     P, N, UV, I = geom
     Pw, Nw = transform_pts(P, N, mat4)
-    ao = bake_architectural_ao(Pw, Nw, occ_boxes, floor_y)
-    # Keep mesh in local node space OR world space (for nodes that translate/explode, transform into node-local)
+    ao = bake_architectural_ao(Pw, Nw, occ_boxes, floor_y, is_movable=is_movable)
     C = np.stack([ao * ao_tint[0], ao * ao_tint[1], ao * ao_tint[2]], axis=1).astype(np.float32)
     builder.add_mesh(Pw, Nw, UV, I, C)
 
@@ -418,21 +484,21 @@ def build_scene_nodes():
     Returns dict of named nodes -> { 'mat': material_idx, 'builder': MeshBuilder, 'extras': dict }
     Materials:
       0 = aged_nanmu_wood (main pillar & 12 beams)
-      1 = carved_bluestone (lotus drum base & stepped octagonal plinth)
-      2 = ming_bronze_gold (gilded collar rings, tenon ferrules, pins)
+      1 = carved_bluestone (neutral exhibition stone pedestal for display)
+      2 = aged_hardwood_wedge (pure timber mortise wedges & dowels — ZERO metal nails/ferrules!)
       3 = mortise_ebony (deep recessed mortise cavities inside pillar)
-      4 = vermilion_dougong (imperial cinnabar & jade-gold painted brackets)
+      4 = vermilion_dougong (cinnabar painted timber brackets)
     """
     nodes = {}
 
     # Shared architectural occluders for realistic joint AO baking
     occ_pillar = [
         (0.0, 1.45, 0.0, 0.165, 1.30, 0.165, 0.34),  # central octagonal pillar
-        (0.0, 0.28, 0.0, 0.44,  0.24, 0.44,  0.32),  # stone lotus drum base
+        (0.0, 0.28, 0.0, 0.44,  0.24, 0.44,  0.32),  # exhibition pedestal
         (0.0, 2.48, 0.0, 0.52,  0.24, 0.52,  0.34),  # upper dougong capital crown
     ]
 
-    # 1. Carved Stone Drum Base + Octagonal Sumeru Pedestal (覆盆莲花石柱础)
+    # 1. Neutral Exhibition Stone Pedestal (概念展陈青石托座，非五云楼地面基岩柱础)
     b_stone = MeshBuilder()
     drum_profile = [
         (0.001, 0.00), (0.64, 0.00), (0.64, 0.09), (0.58, 0.13),
@@ -443,18 +509,16 @@ def build_scene_nodes():
     g_drum = make_lathe(drum_profile, segs=48, uv_v_scale=1.5, lotus_lobes=16, lotus_amp=0.022, lotus_y_range=(0.28, 0.50))
     add_transformed(b_stone, g_drum, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
 
-    # Octagonal sub-plinth (磉墩) with crisp beveled stone sides
+    # Octagonal sub-plinth with crisp beveled stone sides
     g_oct = make_lathe([(0.001, 0.00), (0.68, 0.00), (0.68, 0.10), (0.62, 0.13), (0.001, 0.13)], segs=8, uv_v_scale=1.0)
     add_transformed(b_stone, g_oct, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
-    nodes["Base_LotusDrum"] = {"mat": 1, "builder": b_stone, "meta": {"kind": "base"}}
+    nodes["Base_ExhibitionPedestal"] = {"mat": 1, "builder": b_stone, "meta": {"kind": "base"}}
 
-    # Bronze drip collar & base rim ring
-    b_base_gold = MeshBuilder()
+    # Carved hardwood seat collar (纯木榫座箍，移除金属箍环)
+    b_base_wood = MeshBuilder()
     g_collar = make_lathe([(0.195, 0.54), (0.215, 0.555), (0.215, 0.59), (0.185, 0.605)], segs=32)
-    add_transformed(b_base_gold, g_collar, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
-    g_rim = make_lathe([(0.51, 0.24), (0.53, 0.255), (0.51, 0.27)], segs=48)
-    add_transformed(b_base_gold, g_rim, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
-    nodes["Base_BronzeCollar"] = {"mat": 2, "builder": b_base_gold, "meta": {"kind": "base"}}
+    add_transformed(b_base_wood, g_collar, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
+    nodes["Base_HardwoodCollar"] = {"mat": 2, "builder": b_base_wood, "meta": {"kind": "base"}}
 
     # 2. Central Tapered Octagonal Nanmu Master Pillar (八角收分楠木主柱)
     b_pillar = MeshBuilder()
@@ -546,13 +610,13 @@ def build_scene_nodes():
                     (-hh * 0.70, z_in),
                 ]
 
-            g_body = make_extruded_profile(poly, bw, uv_scale=1.6)
+            g_body = make_extruded_profile(poly, bw, uv_scale=1.6, bevel=0.008)
             M_beam = mat_rot_y(ang) @ mat_translate(0.0, yh, 0.0)
-            add_transformed(b_beam, g_body, M_beam, occ_pillar, floor_y=0.0)
+            add_transformed(b_beam, g_body, M_beam, occ_pillar, floor_y=0.0, is_movable=True)
 
             # B. Stepped Dovetail Tenon Shoulder Collar & Recessed Groove (燕尾榫头强化)
             g_tenon = make_beveled_box(bw * 0.62, bh * 0.52, 0.14, bevel=0.008)
-            add_transformed(b_beam, g_tenon, M_beam @ mat_translate(0.0, 0.0, 0.08), occ_pillar, floor_y=0.0, ao_tint=(0.82, 0.78, 0.72))
+            add_transformed(b_beam, g_tenon, M_beam @ mat_translate(0.0, 0.0, 0.08), occ_pillar, floor_y=0.0, ao_tint=(0.88, 0.84, 0.78), is_movable=True)
 
             # C. Carved Scrolling Queti Bracket (雀替) tucked under beam-column corner!
             if style in ("main_tie", "diagonal_moon"):
@@ -565,20 +629,16 @@ def build_scene_nodes():
                     (-0.21, 0.195),
                     (-0.23, 0.165),
                 ]
-                g_queti = make_extruded_profile(q_poly, bw * 0.72, uv_scale=2.0)
-                add_transformed(b_beam, g_queti, M_beam @ mat_translate(0.0, -hh * 0.92, 0.0), occ_pillar, floor_y=0.0)
+                g_queti = make_extruded_profile(q_poly, bw * 0.72, uv_scale=2.0, bevel=0.006)
+                add_transformed(b_beam, g_queti, M_beam @ mat_translate(0.0, -hh * 0.92, 0.0), occ_pillar, floor_y=0.0, is_movable=True)
 
-            # D. Outer Purlin Saddle Block (托木 / 斗垫) & Bronze Reinforcing Band (铜箍)
+            # D. Outer Purlin Saddle Block (托木 / 斗垫) + Pure Wooden Mortise Locking Wedge (木楔，无金属箍钉)
             g_pad = make_beveled_box(bw * 1.48, 0.045, 0.12, bevel=0.008)
-            add_transformed(b_beam, g_pad, M_beam @ mat_translate(0.0, hh + 0.022, z_out - 0.14), occ_pillar, floor_y=0.0)
+            add_transformed(b_beam, g_pad, M_beam @ mat_translate(0.0, hh + 0.022, z_out - 0.14), occ_pillar, floor_y=0.0, is_movable=True)
 
-            # Subtle antique bronze structural ferrule collar near outer tip + wooden locking pin
-            g_ferrule = make_beveled_box(bw + 0.016, bh * 0.92, 0.036, bevel=0.006)
-            add_transformed(b_gold, g_ferrule, M_beam @ mat_translate(0.0, 0.0, z_out - 0.14), occ_pillar, floor_y=0.0)
-
-            # Locking wooden/bronze mortise wedge pin sitting right at column collar
-            g_pin = make_beveled_box(0.028, bh * 1.42, 0.028, bevel=0.005)
-            add_transformed(b_gold, g_pin, M_beam @ mat_translate(0.0, 0.02, 0.21), occ_pillar, floor_y=0.0)
+            # Pure hardwood mortise locking wedge (穿榫木楔) sitting cleanly at the column joint — ZERO metal!
+            g_pin = make_beveled_box(0.026, bh * 1.38, 0.026, bevel=0.005)
+            add_transformed(b_gold, g_pin, M_beam @ mat_translate(0.0, 0.02, 0.21), occ_pillar, floor_y=0.0, is_movable=True)
 
             node_name = f"Beam_T{tier_idx}_{k}"
             nodes[node_name] = {
@@ -586,7 +646,7 @@ def build_scene_nodes():
                 "builder": b_beam,
                 "meta": {"kind": "beam", "tier": tier_idx, "dir": [round(dx, 4), round(dz, 4)]}
             }
-            nodes[f"{node_name}_Bronze"] = {
+            nodes[f"{node_name}_Wedge"] = {
                 "mat": 2,
                 "builder": b_gold,
                 "meta": {"kind": "beam", "tier": tier_idx, "dir": [round(dx, 4), round(dz, 4)]}
@@ -618,27 +678,27 @@ def build_scene_nodes():
                 (-arm_h * 0.5, -hspan + 0.08),
                 (-arm_h * 0.05,-hspan),
             ]
-            g_arm = make_extruded_profile(g_arm_poly, arm_w, uv_scale=1.8)
+            g_arm = make_extruded_profile(g_arm_poly, arm_w, uv_scale=1.8, bevel=0.006)
             M_arm = mat_rot_y(ang) @ mat_translate(0.0, DG_Y + dy, 0.0)
-            add_transformed(b_dougong, g_arm, M_arm, occ_pillar, floor_y=0.0)
+            add_transformed(b_dougong, g_arm, M_arm, occ_pillar, floor_y=0.0, is_movable=True)
             # Small bearing blocks (散斗) perched at both ends and center of each bracket arm
             for z_blk in [-hspan + 0.05, 0.0, hspan - 0.05]:
                 g_sb = make_beveled_box(0.095, 0.062, 0.095, bevel=0.010)
-                add_transformed(b_dg_gold if z_blk != 0 else b_dougong, g_sb, M_arm @ mat_translate(0.0, arm_h * 0.78, z_blk), occ_pillar, floor_y=0.0)
+                add_transformed(b_dg_gold if z_blk != 0 else b_dougong, g_sb, M_arm @ mat_translate(0.0, arm_h * 0.78, z_blk), occ_pillar, floor_y=0.0, is_movable=True)
 
     # Top Eave Framing Ring (承檐方框 — clearly shows how the pillar + 12 beams carry Wuyunlou's upper story!)
     ring_y = DG_Y + 0.55
     for ang in [0.0, math.pi / 2.0, math.pi, 1.5 * math.pi]:
         g_eave = make_beveled_box(1.36, 0.085, 0.085, bevel=0.010)
         M_e = mat_rot_y(ang) @ mat_translate(0.0, ring_y, 0.64)
-        add_transformed(b_dougong, g_eave, M_e, occ_pillar, floor_y=0.0)
+        add_transformed(b_dougong, g_eave, M_e, occ_pillar, floor_y=0.0, is_movable=True)
         # Upturned corner rafter stub (角翘飞椽)
         g_raf = make_beveled_box(0.065, 0.058, 0.44, bevel=0.008)
         M_r = mat_rot_y(ang + math.pi / 4.0) @ mat_translate(0.0, ring_y + 0.09, 0.92) @ mat_rot_x(-0.24)
-        add_transformed(b_dg_gold, g_raf, M_r, occ_pillar, floor_y=0.0)
+        add_transformed(b_dg_gold, g_raf, M_r, occ_pillar, floor_y=0.0, is_movable=True)
 
     nodes["Dougong_Crown"] = {"mat": 4, "builder": b_dougong, "meta": {"kind": "crown"}}
-    nodes["Dougong_GoldTrim"] = {"mat": 2, "builder": b_dg_gold, "meta": {"kind": "crown"}}
+    nodes["Dougong_HardwoodAccent"] = {"mat": 2, "builder": b_dg_gold, "meta": {"kind": "crown"}}
 
     return nodes
 
@@ -665,10 +725,10 @@ def export_glb(nodes, out_path):
 
     materials = [
         {"name": "Aged_Nanmu_Timber", "pbrMetallicRoughness": {"baseColorFactor": [0.46, 0.25, 0.14, 1.0], "metallicFactor": 0.04, "roughnessFactor": 0.54}},
-        {"name": "Carved_Bluestone",  "pbrMetallicRoughness": {"baseColorFactor": [0.36, 0.40, 0.45, 1.0], "metallicFactor": 0.08, "roughnessFactor": 0.78}},
-        {"name": "Ming_Gilded_Bronze","pbrMetallicRoughness": {"baseColorFactor": [0.83, 0.68, 0.40, 1.0], "metallicFactor": 0.78, "roughnessFactor": 0.28}},
+        {"name": "Carved_Bluestone",  "pbrMetallicRoughness": {"baseColorFactor": [0.36, 0.40, 0.45, 1.0], "metallicFactor": 0.06, "roughnessFactor": 0.78}},
+        {"name": "Aged_Hardwood_Wedge","pbrMetallicRoughness": {"baseColorFactor": [0.30, 0.16, 0.09, 1.0], "metallicFactor": 0.02, "roughnessFactor": 0.62}},
         {"name": "Mortise_Cavity",    "pbrMetallicRoughness": {"baseColorFactor": [0.10, 0.06, 0.04, 1.0], "metallicFactor": 0.02, "roughnessFactor": 0.92}},
-        {"name": "Vermilion_Dougong", "pbrMetallicRoughness": {"baseColorFactor": [0.55, 0.18, 0.14, 1.0], "metallicFactor": 0.06, "roughnessFactor": 0.48}},
+        {"name": "Vermilion_Dougong", "pbrMetallicRoughness": {"baseColorFactor": [0.55, 0.18, 0.14, 1.0], "metallicFactor": 0.04, "roughnessFactor": 0.48}},
     ]
 
     total_tris = 0
