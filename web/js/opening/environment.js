@@ -623,6 +623,39 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
   archPortalMesh.visible = archOpen < 0.996 && archDist > -2.0;
 }
 
+function updateFloatingLeaves({ t, dt, activeTIdx, cursorWorld, camera, vel }) {
+  for (const lf of floatingLeaves) {
+    const p = lf.mesh.position;
+    if ((lf.isUpper && activeTIdx === 2) || (!lf.isUpper && activeTIdx === 1)) {
+      const dx = p.x - cursorWorld.x;
+      const dz = p.z - cursorWorld.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.02 && d < 2.3) {
+        const push = (1.0 - d / 2.3) * 1.65 * dt;
+        lf.vx += (dx / d) * push;
+        lf.vz += (dz / d) * push;
+      }
+      const cdx = p.x - camera.position.x;
+      const cdz = p.z - (camera.position.z - 2.0);
+      const cd = Math.hypot(cdx, cdz);
+      if (vel > 0.01 && cd > 0.05 && cd < 2.2) {
+        const wp = (1.0 - cd / 2.2) * vel * 3.8 * dt;
+        lf.vx += (cdx / cd) * wp;
+        lf.vz += (cdz / cd) * wp;
+      }
+    }
+    const tx = lf.homeX + Math.sin(t * 0.28 + lf.ph) * 0.24;
+    const tz = lf.homeZ + Math.cos(t * 0.22 + lf.ph) * 0.20;
+    lf.vx += (tx - p.x) * 0.35 * dt;
+    lf.vz += (tz - p.z) * 0.35 * dt;
+    lf.vx *= Math.exp(-dt * 2.4);
+    lf.vz *= Math.exp(-dt * 2.4);
+    p.x += lf.vx * dt;
+    p.z += lf.vz * dt;
+    lf.mesh.rotation.z += lf.angV * dt + (lf.vx - lf.vz) * 0.35 * dt;
+  }
+}
+
   return {
     curtainEntries,
     mountainRingEntries,
@@ -632,6 +665,7 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     moteMat,
     mistMotes,
     cloudSheets,
-    update3DLightCurtains
+    update3DLightCurtains,
+    updateFloatingLeaves
   };
 }

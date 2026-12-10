@@ -4,7 +4,7 @@ import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=1';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
   const {
-    slateWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat
+    slateWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat, MAX_SPOTS, spotLiftArr
   } = materials;
 
 /* ============================================================================
@@ -464,6 +464,97 @@ artifactHit.userData = { kind: 'artifact' };
 artifactGroup.add(artifactHit);
 interactables.push(artifactHit);
 
+const tmpEuler = new THREE.Euler();
+const tmpQuat = new THREE.Quaternion();
+const tmpTargetQuat = new THREE.Quaternion();
+
+function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, state }) {
+  if (state.inspecting && state.inspecting.kind === 'window') {
+    raycaster.setFromCamera(state.mouseNdc, camera);
+  }
+  for (const we of windowEntries) {
+    const isFocused = Boolean(state.inspecting && state.inspecting.kind === 'window' && state.inspecting.win === we.win);
+    const targetH = (state.hoveredObj === we.plane || isFocused) ? 1.0 : 0.0;
+    we.hoverVal += (targetH - we.hoverVal) * Math.min(1, dt * 5.0);
+    we.inspectMix = THREE.MathUtils.damp(we.inspectMix, isFocused ? 1.0 : 0.0, 5.2, dt);
+
+    if (isFocused) {
+      we.animVal = Math.min(1.0, we.animVal + dt / 2.85);
+    } else if (we.inspectMix < 0.02) {
+      we.animVal = 1.0;
+    }
+
+    const lift = we.inspectMix * 0.36;
+    if (typeof we.winIdx === 'number' && we.winIdx < MAX_SPOTS) {
+      spotLiftArr[we.winIdx] = we.inspectMix;
+    }
+    we.group.position.copy(we.basePos).addScaledVector(we.normal, lift);
+    const targetTX = isFocused ? state.mouseSmooth.x * 0.062 : 0.0;
+    const targetTY = isFocused ? -state.mouseSmooth.y * 0.042 : 0.0;
+    we.tiltX = THREE.MathUtils.damp(we.tiltX, targetTX, 5.5, dt);
+    we.tiltY = THREE.MathUtils.damp(we.tiltY, targetTY, 5.5, dt);
+    tmpEuler.set(we.tiltY, we.tiltX, 0);
+    tmpQuat.setFromEuler(tmpEuler);
+    tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
+    we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
+
+    const distW = Math.hypot(camera.position.x - we.win.pos[0], camera.position.z - we.win.pos[2]);
+    const nearBeacon = (1.0 - THREE.MathUtils.smoothstep(distW, 12.0, 25.0)) * (1.0 - we.inspectMix);
+    const frameBreath = 0.5 + 0.5 * Math.sin(t * 2.1 + we.win.pos[2] * 0.4);
+    const glowAmt = Math.max(nearBeacon * (0.36 + 0.34 * frameBreath), we.hoverVal * 0.95, we.inspectMix * 0.72);
+    we.frameMat.emissive.setHex(0xe2b155);
+    we.frameMat.emissiveIntensity = glowAmt * 0.56;
+    we.spotConeMat.uniforms.uTime.value = t;
+    we.spotConeMat.uniforms.uIntensity.value = (nearBeacon * 0.24 + we.hoverVal * 0.16) * (1.0 - we.inspectMix);
+
+    const cv = we.mat.uniforms.uCurUv.value;
+    if (isFocused) {
+      const pHit = raycaster.intersectObject(we.plane, false)[0];
+      if (pHit && pHit.uv) {
+        cv.x = THREE.MathUtils.damp(cv.x, pHit.uv.x, 8.5, dt);
+        cv.y = THREE.MathUtils.damp(cv.y, pHit.uv.y, 8.5, dt);
+        cv.z = THREE.MathUtils.damp(cv.z, 1.0, 5.0, dt);
+      } else {
+        cv.z = THREE.MathUtils.damp(cv.z, 0.0, 3.5, dt);
+      }
+    } else {
+      cv.z = THREE.MathUtils.damp(cv.z, 0.0, 5.0, dt);
+    }
+
+    const otherDim = (state.inspecting && !isFocused) ? 0.35 : 1.0;
+    const targetLit = (1.0 - THREE.MathUtils.smoothstep(distW, 8.0, 26.0)) * otherDim;
+    we.litVal += (targetLit - we.litVal) * Math.min(1, dt * 3.5);
+    we.mat.uniforms.uTime.value = t;
+    we.mat.uniforms.uHover.value = we.hoverVal;
+    we.mat.uniforms.uLit.value = isFocused ? 1.0 : Math.max(we.litVal, we.hoverVal);
+    we.mat.uniforms.uInspect.value = we.inspectMix;
+    we.mat.uniforms.uAnim.value = we.animVal;
+    we.mat.uniforms.uParallax.value.set(state.mouseSmooth.x, state.mouseSmooth.y);
+    we.mat.uniforms.uFogColor.value.copy(curFog);
+  }
+
+  beamsCore.rotation.y = t * 0.24;
+  state.beamsExplodeVal += ((state.beamsExploded ? 1.0 : 0.0) - state.beamsExplodeVal) * Math.min(1, dt * 4.5);
+  if (beamsGlbLoaded && glbMovables.length > 0) {
+    const beamE = THREE.MathUtils.smoothstep(state.beamsExplodeVal, 0.08, 1.0);
+    for (const m of glbMovables) {
+      if (m.kind === 'beam') {
+        m.obj.position.x = m.basePos.x + m.dirX * beamE * 0.44;
+        m.obj.position.z = m.basePos.z + m.dirZ * beamE * 0.44;
+        m.obj.position.y = m.basePos.y + (m.tier - 1) * beamE * 0.14;
+      } else if (m.kind === 'crown') {
+        m.obj.position.y = m.basePos.y + beamE * 0.36;
+      }
+    }
+  } else {
+    for (const b of twelveBeams) {
+      b.mesh.position.x = b.dirX * state.beamsExplodeVal * 0.42;
+      b.mesh.position.z = b.dirZ * state.beamsExplodeVal * 0.42;
+      b.mesh.position.y = b.baseY + (b.tier - 1) * state.beamsExplodeVal * 0.26;
+    }
+  }
+}
+
   return {
     interactables,
     windowEntries,
@@ -474,6 +565,7 @@ interactables.push(artifactHit);
     twelveBeams,
     glbMovables,
     isBeamsGlbLoaded: () => beamsGlbLoaded,
-    artifactHit
+    artifactHit,
+    updateWindowsAndBeams
   };
 }

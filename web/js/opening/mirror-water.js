@@ -538,6 +538,25 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
   playWaterDropChime(wx, wz);
 }
 
+function updateWaterClickRings(t, camera, curDpr) {
+  for (const wr of waterClickRings) {
+    if (!wr.mesh.visible) continue;
+    const age = (t - wr.startTime) / WATER_RING_DUR;
+    if (age >= 1.0) {
+      wr.mesh.visible = false;
+      wr.spire.visible = false;
+    } else {
+      wr.mat.uniforms.uAge.value = age;
+      wr.mat.uniforms.uTime.value = t;
+      wr.spireMat.uniforms.uAge.value = age;
+      wr.spireMat.uniforms.uTime.value = t;
+      wr.spire.rotation.y = Math.atan2(camera.position.x - wr.spire.position.x, camera.position.z - wr.spire.position.z);
+    }
+  }
+  waterSplashMat.uniforms.uTime.value = t;
+  waterSplashMat.uniforms.uPixelRatio.value = curDpr;
+}
+
   return {
     waterNormalTex,
     MAX_RIPPLES,
@@ -547,6 +566,7 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
     getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
     triggerRipple,
     WATER_RING_DUR, waterClickRings, waterSplashMat,
-    spawnWaterClickFX
+    spawnWaterClickFX,
+    updateWaterClickRings
   };
 }

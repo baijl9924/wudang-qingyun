@@ -1,0 +1,608 @@
+import {
+  TERRACE3_Y, TERRACE4_Y,
+  WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO, STAGES
+} from './scene-data.js?v=1';
+
+/**
+ * Museum-Cinema Inspection Stage, Raycaster Hover/Click, Keyboard Navigation,
+ * 3D Floating Artwork Labels, Auto-Fade Altitude Ruler, Stage Caption & Bagua Cursor.
+ */
+export function createOpeningHudAndInspect({
+  THREE,
+  camera,
+  renderer,
+  acts34,
+  artifactGroup,
+  windowEntries,
+  interactables,
+  raycaster,
+  mirrorWater,
+  wudangAudio,
+  state,
+  getScrollCtrl
+}) {
+  const { getActiveTerraceIdx, getActiveMirrorByIdx, hitPlanes, triggerRipple, spawnWaterClickFX } = mirrorWater;
+
+  const hoverPill = document.getElementById('hoverPill');
+  const hoverTitle = document.getElementById('hoverTitle');
+  const hoverSub = document.getElementById('hoverSub');
+  const inspectStage = document.getElementById('inspectStage');
+  const insPrevBtn = document.getElementById('insPrevBtn');
+  const insNextBtn = document.getElementById('insNextBtn');
+  const insRepaintBtn = document.getElementById('insRepaintBtn');
+  const insExplodeBtn = document.getElementById('insExplodeBtn');
+
+  const gateLayer = document.getElementById('gateLayer');
+  const gateArchWrap = document.getElementById('gateArchWrap');
+  const gatePeaks = document.getElementById('gatePeaks');
+  const gateCloudBand = document.getElementById('gateCloudBand');
+  const altRulerEl = document.getElementById('altRuler');
+  const altReadoutNum = document.getElementById('altReadoutNum');
+  const altReadoutPlace = document.getElementById('altReadoutPlace');
+  const altFill = document.getElementById('altFill');
+  const altStops = Array.from(document.querySelectorAll('.alt-stop[data-p]'));
+  const stageCaption = document.getElementById('stageCaption');
+  const scrollCue = document.getElementById('scrollCue');
+  const floatLabelsEl = document.getElementById('floatLabels');
+
+  let pointerDown = { x: 0, y: 0 };
+  let lastRippleTs = -10;
+  let altWakeTimer = 0;
+  let capRestTimer = 0;
+  let activeStageIdx = -1;
+
+  function clear3DHoverChrome() {
+    state.hoveredObj = null;
+    if (hoverPill) hoverPill.classList.remove('show');
+    if (renderer && renderer.domElement) renderer.domElement.style.cursor = 'default';
+    const cur = document.getElementById('baguaCursor');
+    if (cur) cur.classList.remove('is-hot', 'visible');
+  }
+
+  function wakeAltRuler() {
+    if (!altRulerEl) return;
+    altRulerEl.classList.add('awake');
+    clearTimeout(altWakeTimer);
+    altWakeTimer = setTimeout(() => {
+      if (altRulerEl) altRulerEl.classList.remove('awake');
+    }, 1900);
+  }
+
+  function wakeStageCaption() {
+    if (!stageCaption) return;
+    stageCaption.classList.remove('resting');
+    clearTimeout(capRestTimer);
+    capRestTimer = setTimeout(() => {
+      if (stageCaption) stageCaption.classList.add('resting');
+    }, 4200);
+  }
+
+  function populateInspectStage(info, { kind, winIdx = -1 }) {
+    const parts = info.title.split('·').map((s) => s.trim());
+    const sealMap = { artifact: '构', dragon: '香', golden_hall: '鼎', window: '赏' };
+    const idxLabelMap = {
+      artifact: '榫卯力学原理示意',
+      dragon: '元代绝壁石雕圣迹',
+      golden_hall: '大岳太和宫金殿',
+      window: '武当实景鉴赏'
+    };
+    const idxNumMap = {
+      artifact: '3D · 全木榫卯',
+      dragon: '实景 · 龙头香',
+      golden_hall: '环幕 · 天柱金殿',
+      window: `${String(winIdx + 1).padStart(2, '0')} / ${String(WINDOWS.length).padStart(2, '0')}`
+    };
+    const hintMap = {
+      artifact: '点击下方可动态拆解十二道全木交错梁枋<br />轻滚滚轮或按 ESC 返回云道',
+      dragon: '已为你引燃绝壁青烟，近赏元代悬崖雕龙石梁<br />轻滚滚轮或按 ESC 返回云道',
+      golden_hall: '近观永乐铜铸鎏金重檐庑殿金殿与金顶云海<br />轻滚滚轮或按 ESC 返回云道',
+      window: '移动八卦光标可微倾画框并流光细察<br />左右键切换画窗 · 轻滚或 ESC 返回'
+    };
+
+    document.getElementById('insSeal').textContent = sealMap[kind] || '赏';
+    document.getElementById('insTag').textContent = info.tag;
+    document.getElementById('insTitle').textContent = parts.length > 1 ? `${parts[0]}\n${parts[1]}` : info.title;
+    document.getElementById('insSub').textContent = info.sub;
+    document.getElementById('insQuote').textContent = `“${info.quote}”`;
+    document.getElementById('insMeta').textContent = info.meta;
+    document.getElementById('insIndexLabel').textContent = idxLabelMap[kind] || '武当实景鉴赏';
+    document.getElementById('insIndexNum').textContent = idxNumMap[kind] || `${String(winIdx + 1).padStart(2, '0')} / ${String(WINDOWS.length).padStart(2, '0')}`;
+    document.getElementById('insHint').innerHTML = hintMap[kind] || hintMap.window;
+
+    insPrevBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
+    insNextBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
+    insRepaintBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
+    insExplodeBtn.style.display = kind === 'artifact' ? 'inline-flex' : 'none';
+
+    document.body.classList.add('inspecting');
+    inspectStage.classList.add('open');
+    inspectStage.setAttribute('aria-hidden', 'false');
+  }
+
+  function syncCorridorToStop(stopP) {
+    const sc = getScrollCtrl();
+    if (!sc) return;
+    sc.cancelEntryGlide();
+    sc.cancelScrollTween();
+    state.targetP = stopP;
+    state.currentP = stopP;
+    sc.syncWindowScroll(state.targetP * sc.getTrackMaxScroll(), 200);
+  }
+
+  function inspectWindow(win, { replayInk = true } = {}) {
+    const winIdx = windowEntries.findIndex((e) => e.win.id === win.id);
+    if (winIdx === -1) return;
+    const entry = windowEntries[winIdx];
+
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(38.0 * 0.5));
+    const isWide = window.innerWidth > 820;
+    const wFrac = isWide ? 0.39 : 0.78;
+    const hFrac = isWide ? 0.54 : 0.42;
+    const maxCorridorDist = Math.abs(entry.normal.z) > 0.7 ? 9.4 : 7.35;
+    const dist = Math.min(
+      maxCorridorDist,
+      Math.max(win.h / (2 * tanHalf * hFrac), win.w / (2 * tanHalf * camera.aspect * wFrac))
+    );
+    const focusCenter = entry.basePos.clone().addScaledVector(entry.normal, 0.36);
+
+    if (typeof win.stopP === 'number') {
+      syncCorridorToStop(win.stopP);
+    }
+    if (replayInk) {
+      entry.animVal = 0.0;
+    }
+    state.wheelExitGuard = performance.now();
+    state.inspecting = {
+      kind: 'window',
+      win,
+      entry,
+      winIdx,
+      camPos: focusCenter.clone().addScaledVector(entry.normal, dist),
+      lookPos: focusCenter.clone()
+    };
+    populateInspectStage(win, { kind: 'window', winIdx });
+    hoverPill.classList.remove('show');
+    wudangAudio.playDaoistQing({
+      gain: 0.28,
+      rate: 1.02,
+      pan: wudangAudio.computePanFrom3D(entry.basePos.x, entry.basePos.z, camera)
+    });
+  }
+
+  function inspectArtifact() {
+    const c = artifactGroup.position.clone();
+    state.wheelExitGuard = performance.now();
+    state.inspecting = {
+      kind: 'artifact',
+      camPos: new THREE.Vector3(c.x + 2.55, c.y + 1.05, c.z + 2.95),
+      lookPos: new THREE.Vector3(c.x, c.y + 0.72, c.z)
+    };
+    populateInspectStage(TWELVE_BEAMS_INFO, { kind: 'artifact' });
+    hoverPill.classList.remove('show');
+    wudangAudio.playWoodMortise({
+      exploded: false,
+      gain: 0.50,
+      pan: wudangAudio.computePanFrom3D(c.x, c.z, camera)
+    });
+  }
+
+  function inspectDragon() {
+    const grp = acts34 && acts34.dragonArtifactGroup;
+    const c = grp ? grp.position.clone() : new THREE.Vector3(-3.35, TERRACE3_Y + 2.22, -144.5);
+    const fwd = grp
+      ? new THREE.Vector3(0, 0, 1).applyQuaternion(grp.quaternion).normalize()
+      : new THREE.Vector3(0.53, 0, 0.85);
+    state.wheelExitGuard = performance.now();
+    syncCorridorToStop(0.685);
+    state.inspecting = {
+      kind: 'dragon',
+      camPos: c.clone().addScaledVector(fwd, 4.6).add(new THREE.Vector3(0, 0.12, 0)),
+      lookPos: c.clone()
+    };
+    if (acts34 && typeof acts34.triggerDragonIncense === 'function') {
+      acts34.triggerDragonIncense();
+    }
+    populateInspectStage(DRAGON_INFO, { kind: 'dragon' });
+    hoverPill.classList.remove('show');
+    wudangAudio.playTempleBell({
+      gain: 0.44,
+      rate: 0.94,
+      pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
+      duckDb: -2.6
+    });
+  }
+
+  function inspectGoldenHall() {
+    const grp = acts34 && acts34.goldenHallGroup;
+    const c = grp ? grp.position.clone() : new THREE.Vector3(0, TERRACE4_Y, -229.2);
+    state.wheelExitGuard = performance.now();
+    syncCorridorToStop(0.90);
+    state.inspecting = {
+      kind: 'golden_hall',
+      camPos: new THREE.Vector3(c.x, c.y + 4.55, c.z + 19.5),
+      lookPos: new THREE.Vector3(c.x, c.y + 4.65, c.z)
+    };
+    populateInspectStage(GOLDEN_HALL_INFO, { kind: 'golden_hall' });
+    hoverPill.classList.remove('show');
+    wudangAudio.playTempleBell({
+      gain: 0.62,
+      rate: 0.88,
+      pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
+      duckDb: -3.4
+    });
+  }
+
+  function closeDrawer() {
+    state.inspecting = null;
+    state.beamsExploded = false;
+    document.body.classList.remove('inspecting');
+    inspectStage.classList.remove('open');
+    inspectStage.setAttribute('aria-hidden', 'true');
+  }
+
+  document.getElementById('insCloseBtn').addEventListener('click', closeDrawer);
+  insPrevBtn.addEventListener('click', () => {
+    if (!state.inspecting || state.inspecting.kind !== 'window') return;
+    const nextIdx = (state.inspecting.winIdx - 1 + WINDOWS.length) % WINDOWS.length;
+    inspectWindow(WINDOWS[nextIdx], { replayInk: true });
+  });
+  insNextBtn.addEventListener('click', () => {
+    if (!state.inspecting || state.inspecting.kind !== 'window') return;
+    const nextIdx = (state.inspecting.winIdx + 1) % WINDOWS.length;
+    inspectWindow(WINDOWS[nextIdx], { replayInk: true });
+  });
+  insRepaintBtn.addEventListener('click', () => {
+    if (!state.inspecting || state.inspecting.kind !== 'window' || !state.inspecting.entry) return;
+    state.inspecting.entry.animVal = 0.0;
+    wudangAudio.playDaoistQing({ gain: 0.24, rate: 1.12, pan: 0 });
+  });
+  insExplodeBtn.addEventListener('click', () => {
+    state.beamsExploded = !state.beamsExploded;
+    wudangAudio.playWoodMortise({ exploded: state.beamsExploded, gain: 0.52, pan: 0 });
+  });
+  document.getElementById('routeBtn').addEventListener('click', () => {
+    const sc = getScrollCtrl();
+    if (sc && sc.epilogueSectionEl) sc.scrollToEpilogue(false);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (state.interludeActive) return;
+    const sc = getScrollCtrl();
+    const epilogue = sc ? sc.epilogue : null;
+    if (e.key === 'Escape') {
+      closeDrawer();
+      if (epilogue && typeof epilogue.closeShichenModal === 'function') epilogue.closeShichenModal();
+      return;
+    }
+    if (epilogue && epilogue.getState().modalOpen) return;
+    if (state.inspecting && state.inspecting.kind === 'window') {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        inspectWindow(WINDOWS[(state.inspecting.winIdx + 1) % WINDOWS.length], { replayInk: true });
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        inspectWindow(WINDOWS[(state.inspecting.winIdx - 1 + WINDOWS.length) % WINDOWS.length], { replayInk: true });
+        return;
+      }
+    }
+    if (!state.entered || state.portalZooming || state.inspecting || state.inEpilogue || !sc) return;
+    if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+      e.preventDefault();
+      sc.cancelEntryGlide();
+      sc.cancelScrollTween();
+      state.targetP = THREE.MathUtils.clamp(state.targetP + (e.key === 'PageDown' ? 0.08 : 0.035), 0, 1);
+      sc.syncWindowScroll(state.targetP * sc.getTrackMaxScroll(), 160);
+      wakeAltRuler();
+    } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+      e.preventDefault();
+      sc.cancelEntryGlide();
+      sc.cancelScrollTween();
+      state.targetP = THREE.MathUtils.clamp(state.targetP - (e.key === 'PageUp' ? 0.08 : 0.035), 0, 1);
+      sc.syncWindowScroll(state.targetP * sc.getTrackMaxScroll(), 160);
+      wakeAltRuler();
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    state.mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+    state.mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    if (!state.entered || state.interludeActive || state.portalZooming || state.inEpilogue) return;
+    const sc = getScrollCtrl();
+    if (sc && sc.epilogue && sc.epilogue.getState().modalOpen) return;
+
+    raycaster.setFromCamera(state.mouseNdc, camera);
+    const tIdx = getActiveTerraceIdx(camera.position.z);
+    const activeMirror = getActiveMirrorByIdx(tIdx);
+    const activeHit = hitPlanes[tIdx - 1];
+    const wh = raycaster.intersectObject(activeHit);
+    if (wh.length > 0) {
+      state.cursorWorld.copy(wh[0].point);
+      if (state.simTime - lastRippleTs > 0.18) {
+        triggerRipple(activeMirror, state.cursorWorld.x, state.cursorWorld.z, 0.55, state.simTime);
+        lastRippleTs = state.simTime;
+      }
+    }
+
+    if (state.inspecting) {
+      hoverPill.classList.remove('show');
+      return;
+    }
+    const hits = raycaster.intersectObjects(interactables, false);
+    if (hits.length > 0 && hits[0].distance < 48) {
+      state.hoveredObj = hits[0].object;
+      renderer.domElement.style.cursor = 'pointer';
+      const k = state.hoveredObj.userData.kind;
+      if (k === 'artifact') {
+        hoverTitle.textContent = '一柱十二梁 · 榫卯原理示意';
+        hoverSub.textContent = '点击近观并拆解十二道全木榫卯梁枋';
+      } else if (k === 'dragon') {
+        hoverTitle.textContent = '南岩绝壁 · 天下第一龙头香';
+        hoverSub.textContent = '点击引香细赏元代实景画境';
+      } else if (k === 'golden_hall') {
+        hoverTitle.textContent = '天柱金顶 · 永乐铜铸金殿';
+        hoverSub.textContent = '点击细赏 360° 曲面实景环幕';
+      } else if (state.hoveredObj.userData.win) {
+        hoverTitle.textContent = state.hoveredObj.userData.win.title;
+        hoverSub.textContent = '点击水墨细赏实拍与建筑解读';
+      }
+      hoverPill.style.left = `${e.clientX}px`;
+      hoverPill.style.top = `${e.clientY}px`;
+      hoverPill.classList.add('show');
+    } else {
+      state.hoveredObj = null;
+      renderer.domElement.style.cursor = 'default';
+      hoverPill.classList.remove('show');
+    }
+  });
+
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    pointerDown = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (!state.entered || state.interludeActive || state.portalZooming || state.inEpilogue) return;
+    const sc = getScrollCtrl();
+    if (sc && sc.epilogue && sc.epilogue.getState().modalOpen) return;
+    if (Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y) > 6) return;
+    state.mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+    state.mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(state.mouseNdc, camera);
+
+    if (!state.inspecting) {
+      const hits = raycaster.intersectObjects(interactables, false);
+      if (hits.length > 0 && hits[0].distance < 52) {
+        const obj = hits[0].object;
+        const k = obj.userData.kind;
+        if (k === 'artifact') inspectArtifact();
+        else if (k === 'dragon') inspectDragon();
+        else if (k === 'golden_hall') inspectGoldenHall();
+        else if (obj.userData.win) inspectWindow(obj.userData.win);
+        return;
+      }
+
+      const tIdx = getActiveTerraceIdx(camera.position.z);
+      const activeMirror = getActiveMirrorByIdx(tIdx);
+      const activeHit = hitPlanes[tIdx - 1];
+      const wh = raycaster.intersectObject(activeHit);
+      if (wh.length > 0 && wh[0].distance < 65) {
+        const pt = wh[0].point;
+        let inWater = false;
+        if (tIdx === 1) inWater = (pt.x > -4.2 && pt.x < 5.4 && pt.z < 5.5 && pt.z > -50.0);
+        else if (tIdx === 2) inWater = (pt.x > -4.2 && pt.x < 4.2 && pt.z < -66.5 && pt.z > -100.8);
+        else if (tIdx === 3) inWater = (pt.x > -4.6 && pt.x < 4.8 && pt.z < -121.2 && pt.z > -162.0);
+        else inWater = (pt.x > -12.4 && pt.x < 12.4 && pt.z < -184.5 && pt.z > -237.0);
+        if (inWater) {
+          spawnWaterClickFX(pt.x, activeMirror.yPos, pt.z, activeMirror, state.simTime);
+        }
+      }
+    } else {
+      closeDrawer();
+    }
+  });
+
+  // 3D-Projected Clickable Floating Artwork Cues
+  const floatLabelNodes = windowEntries.map((we) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'fl-tag';
+    const shortTitle = we.win.title.split('·')[0].trim();
+    const altMatch = we.win.tag.match(/(\d+M)/);
+    const altStr = altMatch ? altMatch[1] : `${we.win.altitudeM || 720}M`;
+    el.innerHTML = `<em>${shortTitle}</em><small><i class="fl-dot"></i>点击入画细赏 · ${altStr}</small>`;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectWindow(we.win);
+      }
+    });
+    if (floatLabelsEl) floatLabelsEl.appendChild(el);
+    return { el, kind: 'window', we };
+  });
+
+  if (floatLabelsEl) {
+    const artEl = document.createElement('button');
+    artEl.type = 'button';
+    artEl.className = 'fl-tag';
+    artEl.innerHTML = `<em>一柱十二梁</em><small><i class="fl-dot"></i>点击拆解 3D 榫卯</small>`;
+    artEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectArtifact();
+      }
+    });
+    floatLabelsEl.appendChild(artEl);
+    floatLabelNodes.push({ el: artEl, kind: 'artifact' });
+
+    const dragonEl = document.createElement('button');
+    dragonEl.type = 'button';
+    dragonEl.className = 'fl-tag';
+    dragonEl.innerHTML = `<em>南岩龙头香</em><small><i class="fl-dot"></i>点击细赏元代绝壁实景 · 1050M</small>`;
+    dragonEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectDragon();
+      }
+    });
+    floatLabelsEl.appendChild(dragonEl);
+    floatLabelNodes.push({ el: dragonEl, kind: 'dragon' });
+
+    const hallEl = document.createElement('button');
+    hallEl.type = 'button';
+    hallEl.className = 'fl-tag';
+    hallEl.innerHTML = `<em>天柱金殿</em><small><i class="fl-dot"></i>点击细赏曲面实景环幕 · 1612M</small>`;
+    hallEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectGoldenHall();
+      }
+    });
+    floatLabelsEl.appendChild(hallEl);
+    floatLabelNodes.push({ el: hallEl, kind: 'golden_hall' });
+  }
+
+  const projVec = new THREE.Vector3();
+  function updateFloatingArtworkLabels() {
+    if (!floatLabelsEl) return;
+    const sc = getScrollCtrl();
+    const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
+    const show = state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
+    for (const item of floatLabelNodes) {
+      if (!show) {
+        item.el.style.opacity = '0';
+        item.el.classList.remove('is-live');
+        continue;
+      }
+      let maxDist = 23.5;
+      if (item.kind === 'artifact') {
+        projVec.set(artifactGroup.position.x, artifactGroup.position.y + 1.82, artifactGroup.position.z);
+      } else if (item.kind === 'dragon') {
+        const dp = acts34 && acts34.dragonArtifactGroup ? acts34.dragonArtifactGroup.position : new THREE.Vector3(-3.52, TERRACE3_Y + 2.02, -144.8);
+        projVec.set(dp.x, dp.y + 1.82, dp.z);
+        maxDist = 24.5;
+      } else if (item.kind === 'golden_hall') {
+        const hp = acts34 && acts34.goldenHallGroup ? acts34.goldenHallGroup.position : new THREE.Vector3(0, TERRACE4_Y, -229.2);
+        projVec.set(hp.x, hp.y + 7.15, hp.z);
+        maxDist = 38.0;
+      } else {
+        const w = item.we.win;
+        projVec.set(w.pos[0], w.pos[1] + w.h * 0.5 + 0.56, w.pos[2]);
+      }
+      const dist = projVec.distanceTo(camera.position);
+      projVec.project(camera);
+      if (projVec.z >= 1 || dist > maxDist || dist < 4.2) {
+        item.el.style.opacity = '0';
+        item.el.classList.remove('is-live');
+        continue;
+      }
+      const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+      if (sx < 60 || sx > window.innerWidth - 110 || sy < 65 || sy > window.innerHeight - 95) {
+        item.el.style.opacity = '0';
+        item.el.classList.remove('is-live');
+        continue;
+      }
+      const fadeStart = maxDist - 6.0;
+      const op = THREE.MathUtils.smoothstep(dist, 4.2, 7.6) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * 0.94;
+      const scVal = THREE.MathUtils.clamp(1.06 - dist * 0.014, 0.80, 1.0);
+      item.el.style.opacity = op.toFixed(3);
+      item.el.classList.toggle('is-live', op > 0.25);
+      item.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scVal.toFixed(3)})`;
+    }
+  }
+
+  // Custom Daoist Taiji-Bagua SVG Cursor Controller
+  const baguaCursorEl = document.getElementById('baguaCursor');
+  const bgCoreEl = document.getElementById('bgCore');
+  const bgRingEl = document.getElementById('bgRing');
+  const bgPulseEl = document.getElementById('bgPulse');
+  const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  let bgX = -100;
+  let bgY = -100;
+  let bgRingX = -100;
+  let bgRingY = -100;
+
+  if (finePointer && baguaCursorEl) {
+    document.body.classList.add('bagua-on');
+    window.addEventListener('pointermove', (e) => {
+      if (state.inEpilogue) {
+        if (state.bgVisible) {
+          state.bgVisible = false;
+          baguaCursorEl.classList.remove('visible', 'is-hot');
+        }
+        return;
+      }
+      bgX = e.clientX;
+      bgY = e.clientY;
+      if (!state.bgVisible) {
+        state.bgVisible = true;
+        bgRingX = bgX;
+        bgRingY = bgY;
+        baguaCursorEl.classList.add('visible');
+      }
+      const hotEl = e.target && e.target.closest && e.target.closest('button, a, .alt-stop');
+      const sc = getScrollCtrl();
+      const shichenOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
+      baguaCursorEl.classList.toggle('is-hot', Boolean(state.hoveredObj || hotEl));
+      baguaCursorEl.classList.toggle('is-dark-bg', Boolean(state.interludeActive || !state.entered || state.inspecting || shichenOpen));
+    }, { passive: true });
+    document.addEventListener('mouseleave', () => {
+      state.bgVisible = false;
+      baguaCursorEl.classList.remove('visible');
+    });
+    window.addEventListener('pointerdown', (e) => {
+      if (!bgPulseEl || state.inEpilogue) return;
+      bgPulseEl.style.setProperty('--px', `${e.clientX}px`);
+      bgPulseEl.style.setProperty('--py', `${e.clientY}px`);
+      bgPulseEl.classList.remove('fire');
+      void bgPulseEl.offsetWidth;
+      bgPulseEl.classList.add('fire');
+    }, { passive: true });
+  }
+
+  function updateBaguaCursor(dt) {
+    if (state.bgVisible && bgCoreEl && bgRingEl) {
+      bgCoreEl.style.transform = `translate3d(${bgX}px, ${bgY}px, 0)`;
+      bgRingX += (bgX - bgRingX) * Math.min(1, dt * 11.5);
+      bgRingY += (bgY - bgRingY) * Math.min(1, dt * 11.5);
+      bgRingEl.style.transform = `translate3d(${bgRingX.toFixed(1)}px, ${bgRingY.toFixed(1)}px, 0)`;
+    }
+  }
+
+  function updateStageUI(p, alt) {
+    state.lastKnownAlt = alt;
+    altReadoutNum.textContent = `ALT ${alt}M`;
+    altFill.style.height = `${Math.round(THREE.MathUtils.clamp(p, 0, 1) * 100)}%`;
+    if (p > 0.16 && scrollCue) scrollCue.classList.remove('show');
+
+    const st = STAGES.find((s) => p <= s.maxP) || STAGES[STAGES.length - 1];
+    if (st.idx !== activeStageIdx) {
+      activeStageIdx = st.idx;
+      altReadoutPlace.textContent = st.place;
+      altStops.forEach((b, i) => b.classList.toggle('active', i === st.idx));
+      wakeAltRuler();
+      wakeStageCaption();
+      stageCaption.classList.add('morphing');
+      setTimeout(() => {
+        document.getElementById('capKicker').textContent = st.kicker;
+        document.getElementById('capTitle').textContent = st.title;
+        document.getElementById('capDesc').textContent = st.desc;
+        stageCaption.classList.remove('morphing');
+      }, 220);
+    }
+  }
+
+  return {
+    hoverPill, hoverTitle, hoverSub, inspectStage,
+    insPrevBtn, insNextBtn, insRepaintBtn, insExplodeBtn,
+    gateLayer, gateArchWrap, gatePeaks, gateCloudBand,
+    altRulerEl, stageCaption, scrollCue, floatLabelsEl,
+    wakeAltRuler, wakeStageCaption,
+    populateInspectStage,
+    inspectWindow, inspectArtifact, inspectDragon, inspectGoldenHall,
+    closeDrawer, clear3DHoverChrome,
+    updateFloatingArtworkLabels, updateBaguaCursor,
+    getActiveStageIdx: () => activeStageIdx,
+    updateStageUI
+  };
+}

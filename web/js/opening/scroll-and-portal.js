@@ -1,0 +1,628 @@
+import {
+  WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
+  sampleRoute as sampleRoutePure
+} from './scene-data.js?v=1';
+
+/**
+ * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
+ * Portal Zoom -> WudangInterlude Orchestration, Act 5 Epilogue Handoff,
+ * and Silent Personal Dwell Memory for 「武当云海时辰笺」.
+ */
+export function createScrollAndPortalController({
+  THREE,
+  gsap,
+  ScrollTrigger,
+  camera,
+  renderer,
+  stageEl,
+  prefersReduced,
+  heroVeilEl,
+  entryMistVeilEl,
+  portalFlashVeilEl,
+  enterBtn,
+  enterMutedBtn,
+  replayIntroBtn,
+  hud,
+  mirrorWater,
+  wudangAudio,
+  audioHooks,
+  renderOne3DFrame,
+  getHeroReady,
+  completeHeroPreloader,
+  getAssetsReady,
+  triggerSilentPreloadAndCompile,
+  setPass1Preloaded,
+  setPreloaderInterlude,
+  createWudangInterlude,
+  initV7Epilogue,
+  state,
+  getTimerElapsed
+}) {
+  const {
+    gateLayer, gateArchWrap, gatePeaks, gateCloudBand,
+    altRulerEl, stageCaption, scrollCue, floatLabelsEl,
+    wakeAltRuler, closeDrawer, clear3DHoverChrome, updateStageUI
+  } = hud;
+  const {
+    mirrorTerrace1, getActiveTerraceIdx, setActiveTerrace, triggerRipple
+  } = mirrorWater;
+
+  const sampleRoute = (p) => sampleRoutePure(p, THREE);
+
+  const SHICHEN_STOPS = [
+    ...WINDOWS.map((w) => ({
+      id: w.id,
+      title: w.title,
+      altitudeM: w.altitudeM,
+      actId: w.actId,
+      motifId: w.motifId
+    })),
+    { id: 'twelve_beams', title: TWELVE_BEAMS_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
+    { id: DRAGON_INFO.id, title: DRAGON_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+    { id: GOLDEN_HALL_INFO.id, title: GOLDEN_HALL_INFO.title, altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
+  ];
+
+  function getBehaviorStats() {
+    let topArtworkId = null;
+    let topSec = 0;
+    for (const [wid, sec] of Object.entries(state.dwellByWindow)) {
+      if (sec > topSec) {
+        topSec = sec;
+        topArtworkId = wid;
+      }
+    }
+    return {
+      topArtworkId: topSec > 0.6 ? topArtworkId : null,
+      topStopId: topSec > 0.6 ? topArtworkId : null,
+      dwellByWindow: { ...state.dwellByWindow },
+      dwellByStage: { ...state.dwellByStage },
+      currentAlt: state.lastKnownAlt,
+      stops: SHICHEN_STOPS
+    };
+  }
+
+  const trackEl = document.getElementById('openingTrack');
+  const epilogueSectionEl = document.getElementById('epilogueSection');
+  let isVirtualScrollSync = false;
+  let virtualSyncUntil = 0;
+  let lastSyncedScrollY = -9999;
+  let activeScrollTween = null;
+  let portalTween = null;
+  let entryGlideTween = null;
+  let entryRippleTimer = 0;
+
+  function cancelScrollTween() {
+    if (activeScrollTween) {
+      activeScrollTween.kill();
+      activeScrollTween = null;
+    }
+  }
+
+  function cancelEntryGlide() {
+    if (entryGlideTween) {
+      entryGlideTween.kill();
+      entryGlideTween = null;
+    }
+    if (entryRippleTimer) {
+      clearTimeout(entryRippleTimer);
+      entryRippleTimer = 0;
+    }
+  }
+
+  function syncWindowScroll(y, guardMs = 360) {
+    isVirtualScrollSync = true;
+    lastSyncedScrollY = Math.round(y);
+    virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + guardMs);
+    window.scrollTo(0, y);
+    requestAnimationFrame(() => { isVirtualScrollSync = false; });
+  }
+
+  function getTrackMaxScroll() {
+    return Math.max(1, trackEl.offsetHeight - window.innerHeight);
+  }
+
+  let epilogue = null;
+
+  function syncEpilogueScrollState() {
+    if (!state.entered || state.interludeActive || state.portalZooming) return;
+    const maxS = getTrackMaxScroll();
+    const sy = window.scrollY || window.pageYOffset || 0;
+    const over = sy - maxS;
+    if (over > 4) {
+      const frac = THREE.MathUtils.clamp(over / Math.max(1, window.innerHeight * 0.64), 0, 1);
+      const nextInEpi = frac > 0.08;
+      state.inEpilogue = nextInEpi;
+      state.epiloguePaused = frac >= 0.94;
+      if (nextInEpi) {
+        document.body.classList.add('in-epilogue');
+        clear3DHoverChrome();
+        state.bgVisible = false;
+      } else {
+        document.body.classList.remove('in-epilogue');
+      }
+      stageEl.style.opacity = (1.0 - frac).toFixed(3);
+      stageEl.style.pointerEvents = frac > 0.08 ? 'none' : '';
+      const hideHud = frac > 0.08;
+      if (altRulerEl) altRulerEl.style.opacity = hideHud ? '0' : '';
+      if (stageCaption) stageCaption.style.opacity = hideHud ? '0' : '';
+      if (floatLabelsEl) floatLabelsEl.style.opacity = hideHud ? '0' : '';
+      if (scrollCue && hideHud) scrollCue.classList.remove('show');
+      if (epilogue) epilogue.setSummitTriggerVisible(false);
+      audioHooks.updateEpilogueAudio(frac);
+    } else if (state.inEpilogue || state.epiloguePaused || stageEl.style.opacity !== '' || document.body.classList.contains('in-epilogue')) {
+      state.inEpilogue = false;
+      state.epiloguePaused = false;
+      audioHooks.updateEpilogueAudio(0);
+      document.body.classList.remove('in-epilogue');
+      stageEl.style.opacity = '';
+      stageEl.style.pointerEvents = '';
+      if (altRulerEl) altRulerEl.style.opacity = '';
+      if (stageCaption) stageCaption.style.opacity = '';
+      if (floatLabelsEl) floatLabelsEl.style.opacity = '';
+    }
+  }
+
+  window.addEventListener('scroll', syncEpilogueScrollState, { passive: true });
+
+  ScrollTrigger.create({
+    trigger: trackEl,
+    start: 'top top',
+    end: 'bottom bottom',
+    onUpdate: (self) => {
+      const sy = window.scrollY || window.pageYOffset || 0;
+      if (!state.entered || isVirtualScrollSync || performance.now() < virtualSyncUntil) return;
+      if (Math.abs(sy - lastSyncedScrollY) <= 10) return;
+      cancelEntryGlide();
+      cancelScrollTween();
+      state.targetP = self.progress;
+      wakeAltRuler();
+      syncEpilogueScrollState();
+    }
+  });
+
+  // Single-source-of-truth wheel & native-touch scroll engine
+  window.addEventListener('wheel', (e) => {
+    if (!state.entered || state.interludeActive || state.portalZooming) return;
+    if (e.target && e.target.closest && e.target.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) return;
+    if (epilogue && epilogue.getState().modalOpen) return;
+    const maxS = getTrackMaxScroll();
+    const sy = window.scrollY || window.pageYOffset || 0;
+    if (sy > maxS + 4) return;
+    cancelEntryGlide();
+    cancelScrollTween();
+    if (state.inspecting) {
+      e.preventDefault();
+      if (performance.now() - state.wheelExitGuard > 450 && Math.abs(e.deltaY) > 12) {
+        closeDrawer();
+      }
+      return;
+    }
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 34;
+    else if (e.deltaMode === 2) dy *= 480;
+    if (state.targetP >= 0.996 && dy > 0 && epilogueSectionEl) return;
+    e.preventDefault();
+    dy = THREE.MathUtils.clamp(dy, -360, 360);
+    state.targetP = THREE.MathUtils.clamp(state.targetP + dy * 0.00046, 0, 1);
+    syncWindowScroll(state.targetP * maxS, 140);
+    wakeAltRuler();
+  }, { passive: false });
+
+  window.addEventListener('touchstart', (e) => {
+    if (!state.entered || state.interludeActive || state.portalZooming || state.inspecting || e.touches.length !== 1) return;
+    if (e.target && e.target.closest && e.target.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) return;
+    if (epilogue && epilogue.getState().modalOpen) return;
+    if ((window.scrollY || window.pageYOffset || 0) > getTrackMaxScroll() + 4) return;
+    cancelEntryGlide();
+    cancelScrollTween();
+  }, { passive: true });
+
+  function captureLive3DSnapshot() {
+    try {
+      renderOne3DFrame();
+      const glCanvas = renderer.domElement;
+      if (!glCanvas || !glCanvas.width || !glCanvas.height) return null;
+      const snap = document.createElement('canvas');
+      snap.width = glCanvas.width;
+      snap.height = glCanvas.height;
+      const sctx = snap.getContext('2d');
+      sctx.drawImage(glCanvas, 0, 0);
+      return snap;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function restore3DFromEpilogue(p = 0.88) {
+    if (!state.entered) enterExperience(false);
+    cancelEntryGlide();
+    cancelScrollTween();
+    const clamped = THREE.MathUtils.clamp(p, 0, 1);
+    state.inEpilogue = false;
+    state.epiloguePaused = false;
+    document.body.classList.remove('in-epilogue');
+    clear3DHoverChrome();
+    stageEl.style.opacity = '';
+    stageEl.style.pointerEvents = '';
+    if (altRulerEl) altRulerEl.style.opacity = '';
+    if (stageCaption) stageCaption.style.opacity = '';
+    if (floatLabelsEl) floatLabelsEl.style.opacity = '';
+    const maxS = getTrackMaxScroll();
+    isVirtualScrollSync = true;
+    virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + 720);
+    window.scrollTo({ top: clamped * maxS, behavior: prefersReduced ? 'auto' : 'smooth' });
+    setTimeout(() => { isVirtualScrollSync = false; }, 680);
+    state.targetP = clamped;
+    state.currentP = clamped;
+    const s = sampleRoute(clamped);
+    state.camCurPos.copy(s.pos);
+    state.camCurLook.copy(s.look);
+    camera.position.copy(state.camCurPos);
+    camera.lookAt(state.camCurLook);
+    setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
+    updateStageUI(clamped, s.alt);
+    wakeAltRuler();
+  }
+
+  epilogue = initV7Epilogue({
+    onReturnTo3D: () => restore3DFromEpilogue(0.88),
+    onReturnToGate: () => restore3DFromEpilogue(0.13),
+    onToggleAudio: () => audioHooks.toggleAudio(),
+    onPlayBell: () => wudangAudio.playTempleBell({ gain: 0.54, rate: 0.96, pan: 0, duckDb: -3.0 }),
+    getBehaviorStats,
+    captureLive3DSnapshot
+  });
+
+  function scrollToProgress(p, dur = 1.45) {
+    if (!state.entered) enterExperience(false);
+    cancelEntryGlide();
+    cancelScrollTween();
+    if (state.inEpilogue || state.epiloguePaused || (window.scrollY || 0) > getTrackMaxScroll() + 4 || document.body.classList.contains('in-epilogue')) {
+      state.inEpilogue = false;
+      state.epiloguePaused = false;
+      document.body.classList.remove('in-epilogue');
+      clear3DHoverChrome();
+      stageEl.style.opacity = '';
+      stageEl.style.pointerEvents = '';
+      if (altRulerEl) altRulerEl.style.opacity = '';
+      if (stageCaption) stageCaption.style.opacity = '';
+      if (floatLabelsEl) floatLabelsEl.style.opacity = '';
+      syncWindowScroll(THREE.MathUtils.clamp(p, 0, 1) * getTrackMaxScroll(), 260);
+    }
+    const clamped = THREE.MathUtils.clamp(p, 0, 1);
+    wakeAltRuler();
+    if (prefersReduced) {
+      state.targetP = clamped;
+      state.currentP = clamped;
+      syncWindowScroll(clamped * getTrackMaxScroll(), 260);
+      return;
+    }
+    virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + dur * 1000 + 280);
+    const obj = { v: state.targetP };
+    activeScrollTween = gsap.to(obj, {
+      v: clamped,
+      duration: dur,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        state.targetP = obj.v;
+        syncWindowScroll(state.targetP * getTrackMaxScroll(), 180);
+      },
+      onComplete: () => {
+        activeScrollTween = null;
+        state.targetP = clamped;
+        syncWindowScroll(clamped * getTrackMaxScroll(), 240);
+      }
+    });
+  }
+
+  function reveal3DTerrace1({ glide = true } = {}) {
+    if (state.revealed3DForRun) return;
+    state.revealed3DForRun = true;
+    cancelEntryGlide();
+    cancelScrollTween();
+    state.glPaused = false;
+    state.entered = true;
+    document.body.classList.remove('locked');
+    if (heroVeilEl) heroVeilEl.classList.add('entered');
+    if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
+    if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+    gateLayer.style.opacity = '0';
+
+    ScrollTrigger.refresh();
+    const maxScroll = Math.max(1, trackEl.offsetHeight - window.innerHeight);
+    const useGlide = glide && !prefersReduced;
+    const pStart = useGlide ? 0.09 : 0.13;
+    const pEnd = 0.13;
+
+    syncWindowScroll(pStart * maxScroll, 240);
+
+    state.targetP = pStart;
+    state.currentP = pStart;
+    state.prevP = pStart;
+
+    const s0 = sampleRoute(pStart);
+    state.camCurPos.copy(s0.pos);
+    state.camCurLook.copy(s0.look);
+    camera.position.copy(state.camCurPos);
+    camera.lookAt(state.camCurLook);
+
+    setActiveTerrace(1, camera.position.z);
+    triggerRipple(mirrorTerrace1, 0.0, -9.5, 0.72, getTimerElapsed());
+    updateStageUI(pStart, s0.alt);
+    renderOne3DFrame();
+
+    if (useGlide) {
+      const glideObj = { p: pStart };
+      entryGlideTween = gsap.to(glideObj, {
+        p: pEnd,
+        duration: 2.6,
+        ease: 'power2.out',
+        onUpdate: () => {
+          state.targetP = glideObj.p;
+          syncWindowScroll(state.targetP * getTrackMaxScroll(), 180);
+        },
+        onComplete: () => {
+          entryGlideTween = null;
+          state.targetP = pEnd;
+          syncWindowScroll(pEnd * getTrackMaxScroll(), 220);
+        }
+      });
+      entryRippleTimer = setTimeout(() => {
+        entryRippleTimer = 0;
+        if (!state.interludeActive && !state.glPaused) {
+          triggerRipple(mirrorTerrace1, -0.35, -13.2, 0.54, getTimerElapsed());
+        }
+      }, 680);
+    }
+  }
+
+  const interlude = createWudangInterlude({
+    frameCount: 360,
+    frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=4`,
+    onReveal3D: () => {
+      reveal3DTerrace1({ glide: true });
+      if (state.preferredSound) {
+        audioHooks.initAudio({ fadeSec: 1.6, playEntryBell: false });
+      }
+    },
+    onComplete: () => {
+      reveal3DTerrace1({ glide: false });
+      state.interludeActive = false;
+      state.portalZooming = false;
+      state.glPaused = false;
+      document.body.classList.remove('interlude-active');
+      document.getElementById('altRuler').classList.add('visible');
+      document.getElementById('stageCaption').classList.add('visible');
+      document.getElementById('scrollCue').classList.add('show');
+      if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
+      if (state.preferredSound) {
+        audioHooks.initAudio({ fadeSec: 1.2, playEntryBell: false });
+      } else {
+        state.audioOn = false;
+        wudangAudio.setSoundEnabled(false, 0.30);
+        audioHooks.syncAudioUI();
+      }
+    },
+    onSoundChange: (on) => {
+      state.preferredSound = !!on;
+      state.audioOn = !!on;
+      audioHooks.syncAudioUI();
+    }
+  });
+
+  setPreloaderInterlude(interlude);
+  setPass1Preloaded(true);
+  interlude.preloadPass1();
+  if (getAssetsReady()) {
+    triggerSilentPreloadAndCompile();
+  }
+
+  function skipInterludeImmediate() {
+    if (portalTween) {
+      portalTween.kill();
+      portalTween = null;
+      state.portalZooming = false;
+    }
+    if (state.interludeActive) {
+      interlude.skip();
+    } else {
+      reveal3DTerrace1({ glide: false });
+      document.body.classList.remove('interlude-active');
+      document.getElementById('altRuler').classList.add('visible');
+      document.getElementById('stageCaption').classList.add('visible');
+      document.getElementById('scrollCue').classList.add('show');
+      if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
+    }
+  }
+
+  function scrollToEpilogue(instant = false) {
+    if (state.portalZooming || state.interludeActive) {
+      skipInterludeImmediate();
+    }
+    if (!state.entered) enterExperience(false);
+    cancelEntryGlide();
+    cancelScrollTween();
+    closeDrawer();
+    clear3DHoverChrome();
+    state.bgVisible = false;
+    state.targetP = 1.0;
+    state.currentP = 1.0;
+    ScrollTrigger.refresh();
+    const maxS = getTrackMaxScroll();
+    if (epilogueSectionEl) {
+      const destY = epilogueSectionEl.offsetTop;
+      if (instant || prefersReduced) {
+        syncWindowScroll(destY, 220);
+        syncEpilogueScrollState();
+      } else {
+        if ((window.scrollY || 0) < maxS - 180) {
+          syncWindowScroll(maxS, 220);
+        }
+        if (epilogue && typeof epilogue.scrollToEpilogue === 'function') {
+          epilogue.scrollToEpilogue();
+        } else {
+          epilogueSectionEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    } else if (epilogue && typeof epilogue.scrollToEpilogue === 'function') {
+      epilogue.scrollToEpilogue();
+    }
+  }
+
+  function startPortalToInterlude({ withSound = true, instant = false } = {}) {
+    if (state.interludeActive) return;
+    if (state.portalZooming && !instant) return;
+    if (portalTween) {
+      portalTween.kill();
+      portalTween = null;
+    }
+    cancelEntryGlide();
+    if (!getHeroReady()) completeHeroPreloader();
+    closeDrawer();
+
+    state.preferredSound = !!withSound;
+    wudangAudio.unlockFromGesture();
+    state.revealed3DForRun = false;
+    state.glPaused = true;
+    if (heroVeilEl) heroVeilEl.classList.add('entered');
+    if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
+
+    if (instant) {
+      state.portalZooming = false;
+      state.portalProgress = 1.0;
+      gateLayer.style.opacity = '0';
+      if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+      state.interludeActive = true;
+      document.body.classList.add('interlude-active');
+      interlude.play({ withSound: state.preferredSound });
+      return;
+    }
+
+    state.portalZooming = true;
+    state.portalProgress = 0.0;
+    let kickedInterlude = false;
+    const dur = prefersReduced ? 0.20 : 1.45;
+    const zoomState = { t: 0 };
+    gateArchWrap.style.transformOrigin = '50% 62%';
+
+    portalTween = gsap.to(zoomState, {
+      t: 1,
+      duration: dur,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        const u = zoomState.t;
+        state.portalProgress = u;
+        const archScale = 1.0 + u * 1.35;
+        const archY = u * 44;
+        gateArchWrap.style.transform = `translate3d(0px, ${archY.toFixed(1)}px, 0) scale(${archScale.toFixed(4)})`;
+        gatePeaks.style.transform = `translate3d(0px, ${(u * 12).toFixed(1)}px, 0) scale(${(1.0 + u * 0.42).toFixed(4)})`;
+        gateCloudBand.style.transform = `translate3d(0px, ${(u * 68).toFixed(1)}px, 0) scale(${(1.0 + u * 0.28).toFixed(4)})`;
+        gateLayer.style.opacity = (1.0 - THREE.MathUtils.smoothstep(u, 0.46, 0.92)).toFixed(3);
+
+        if (portalFlashVeilEl) {
+          const swell = THREE.MathUtils.smoothstep(u, 0.24, 0.60) * (1.0 - THREE.MathUtils.smoothstep(u, 0.72, 1.0));
+          portalFlashVeilEl.style.opacity = (swell * 0.86).toFixed(3);
+        }
+
+        if (!kickedInterlude && u >= 0.55) {
+          kickedInterlude = true;
+          state.interludeActive = true;
+          document.body.classList.add('interlude-active');
+          interlude.play({ withSound: state.preferredSound });
+        }
+      },
+      onComplete: () => {
+        state.portalZooming = false;
+        portalTween = null;
+        gateLayer.style.opacity = '0';
+        if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+        if (!kickedInterlude) {
+          state.interludeActive = true;
+          document.body.classList.add('interlude-active');
+          interlude.play({ withSound: state.preferredSound });
+        }
+        if (state.interludeActive) state.glPaused = true;
+      }
+    });
+  }
+
+  function replayInterlude() {
+    if (state.interludeActive || state.portalZooming) return;
+    closeDrawer();
+    state.revealed3DForRun = false;
+    state.interludeActive = true;
+    state.glPaused = true;
+    document.body.classList.add('interlude-active');
+    interlude.play({ withSound: state.preferredSound });
+  }
+
+  function enterExperience(autoGlide = true) {
+    if (!getHeroReady()) completeHeroPreloader();
+    if (portalTween) {
+      portalTween.kill();
+      portalTween = null;
+    }
+    cancelEntryGlide();
+    state.portalZooming = false;
+    if (state.interludeActive) {
+      interlude.skip();
+      return;
+    }
+    if (state.entered) return;
+    state.entered = true;
+    state.glPaused = false;
+    document.body.classList.remove('locked');
+    document.body.classList.remove('interlude-active');
+    if (heroVeilEl) heroVeilEl.classList.add('entered');
+    if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
+    if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+    document.getElementById('altRuler').classList.add('visible');
+    document.getElementById('stageCaption').classList.add('visible');
+    document.getElementById('scrollCue').classList.add('show');
+    if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
+    if (state.preferredSound) audioHooks.initAudio();
+    ScrollTrigger.refresh();
+    if (autoGlide) {
+      scrollToProgress(0.16, 2.2);
+    }
+  }
+
+  enterBtn.addEventListener('click', () => startPortalToInterlude({ withSound: true }));
+  if (enterMutedBtn) {
+    enterMutedBtn.addEventListener('click', () => startPortalToInterlude({ withSound: false }));
+  }
+  if (replayIntroBtn) {
+    replayIntroBtn.addEventListener('click', () => replayInterlude());
+  }
+
+  document.querySelectorAll('.alt-stop[data-p]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.inspecting) closeDrawer();
+      const p = parseFloat(btn.dataset.p || '0');
+      if (p >= 0.995 && epilogueSectionEl) {
+        scrollToEpilogue(false);
+      } else {
+        scrollToProgress(p, 1.8);
+      }
+    });
+  });
+
+  return {
+    epilogue,
+    interlude,
+    epilogueSectionEl,
+    cancelEntryGlide,
+    cancelScrollTween,
+    syncWindowScroll,
+    getTrackMaxScroll,
+    syncEpilogueScrollState,
+    scrollToProgress,
+    scrollToEpilogue,
+    restore3DFromEpilogue,
+    reveal3DTerrace1,
+    startPortalToInterlude,
+    replayInterlude,
+    enterExperience,
+    getBehaviorStats
+  };
+}
