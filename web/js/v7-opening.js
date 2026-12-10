@@ -7,9 +7,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=8';
+import { createWudangInterlude } from './v7-interlude.js?v=9';
 import { buildActs3And4 } from './v7-acts34.js?v=15';
-import { initV7Epilogue } from './v7-epilogue.js?v=9';
+import { initV7Epilogue } from './v7-epilogue.js?v=10';
+import { wudangAudio } from './v7-audio-engine.js?v=1';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -1554,7 +1555,7 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
     }
   }
 
-  // 5. Crisp Pentatonic Daoist Water-Drop Harmonic Chime (水镜抚琴)
+  // 5. Spatial Pentatonic Daoist Water-Drop & Guqin Silk-String Harmonic (水镜抚琴)
   playWaterDropChime(wx, wz);
 }
 
@@ -2918,276 +2919,63 @@ if (!isMobile) {
 }
 
 /* ============================================================================
-   10. WEB AUDIO 5-ACT ADAPTIVE SOUNDTRACK (Kevin MacLeod CC BY 4.0 + Wikimedia CC0)
-       Act 1 (600m Red Wall)    : Ripples (CC BY 4.0) + soft stream
-       Act 2-3 (780m->1050m)    : Meditation Impromptu 02 (CC BY 4.0) + pine wind
-       Act 4 (1612m Summit)     : Water Lily (CC BY 4.0) + traditional bronze bell
-       Act 5 (Epilogue Gallery) : Soft ambient underscore
+   10. UNIFIED SPATIAL WEB AUDIO 5-ACT ENGINE (v7-audio-engine.js)
+       Single AudioContext · 3.2s Altitude-Adaptive Mountain/Hall Convolver IR
+       Master Soft Limiter · Equal-Power Crossfades · Diatonic C/Am/Dm Mastering
+       Act 1 (600m Red Wall)    : Ripples (-16 LUFS, C/Am) + Stereo Brook
+       Act 2-3 (780m->1050m)    : Meditation Impromptu 02 (-16 LUFS, C/Am) + Pine Wind
+       Act 4 (1612m Summit)     : Water Lily (-16 LUFS, Dm) + Ming Bronze Bell (C3)
+       Act 5 (Epilogue Gallery) : Museum Underscore + Stone Seal & Xuan-Paper Foley
    ============================================================================ */
-let audioCtx = null;
 let audioOn = false;
-let masterGain = null;
-let streamGain = null;
-let mistGain = null;
-let xiaoGain = null;
-let xiaoLPF = null;
-let windGain = null;
-let summitGain = null;
-let summitBuf = null;
-let summitSrc = null;
-let bellBuf = null;
+let scene3DAudioStarted = false;
 let lastChimeTerrace = 0;
-let midTracksRequested = false;
-let summitTrackRequested = false;
 let midDeferTimer = 0;
 let summitDeferTimer = 0;
 let lastEpilogueAudioFrac = 0;
 
-function maybeStartSummitTrack() {
-  if (!audioCtx || !summitBuf || !summitGain || summitSrc) return;
-  try {
-    const s = audioCtx.createBufferSource();
-    s.buffer = summitBuf;
-    s.loop = true;
-    s.connect(summitGain);
-    s.start(0);
-    summitSrc = s;
-  } catch (_) {}
-}
-
-function stopSummitTrack() {
-  if (!summitSrc) return;
-  const old = summitSrc;
-  summitSrc = null;
-  setTimeout(() => {
-    try { old.stop(); } catch (_) {}
-    try { old.disconnect(); } catch (_) {}
-  }, 950);
-}
-
-function ensureMidTracks() {
-  if (!audioCtx || !masterGain || midTracksRequested) return;
-  midTracksRequested = true;
-  if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
-
-  // Act 2 Zixiao -> Act 3 Nanyan & Act 5 Epilogue: Meditation Impromptu 02 (Kevin MacLeod, CC BY 4.0)
-  fetch('/soundtrack/oss_act23_meditation02.mp3?v=1')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || xiaoGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      xiaoLPF = audioCtx.createBiquadFilter();
-      xiaoLPF.type = 'lowpass';
-      xiaoLPF.frequency.value = 9500;
-      xiaoGain = audioCtx.createGain();
-      xiaoGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-      s.connect(xiaoLPF);
-      xiaoLPF.connect(xiaoGain);
-      xiaoGain.connect(masterGain);
-      s.start(0);
-      if (inEpilogue) updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
-    })
-    .catch(() => {});
-
-  // Act 3 Nanyan & Three-Heaven-Gates real pine wind
-  fetch('/opening_candidates/audio_lite/wind_lite.mp3')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || windGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      windGain = audioCtx.createGain();
-      windGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-      s.connect(windGain);
-      windGain.connect(masterGain);
-      s.start(0);
-    })
-    .catch(() => {});
-}
-
-function ensureSummitTrack() {
-  if (!audioCtx || !masterGain || summitTrackRequested) return;
-  summitTrackRequested = true;
-  if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
-
-  // Act 4 1612m Golden Summit: Water Lily (Kevin MacLeod, CC BY 4.0 — poetic warm piano & soft strings!)
-  fetch('/soundtrack/oss_act4_waterlily.mp3?v=1')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain) return;
-      summitBuf = b;
-      if (!summitGain) {
-        summitGain = audioCtx.createGain();
-        summitGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-        summitGain.connect(masterGain);
-      }
-      if (currentP >= 0.75 && !inEpilogue) {
-        maybeStartSummitTrack();
-      }
-    })
-    .catch(() => {});
-}
-
 function updateEpilogueAudio(frac) {
   lastEpilogueAudioFrac = frac;
-  if (!audioCtx || !audioOn) return;
-  const now = audioCtx.currentTime;
-  if (frac > 0.02) {
-    // Whisper-light museum reading lounge (Meditation Impromptu 02, or gentle Ripples fallback while loading)
-    ensureMidTracks();
-    const epiVol = 0.28 * Math.min(1, frac * 1.15);
-    if (xiaoGain) {
-      xiaoGain.gain.setTargetAtTime(epiVol, now, 0.55);
-      if (mistGain) mistGain.gain.setTargetAtTime(0.0005, now, 0.50);
-    } else if (mistGain) {
-      mistGain.gain.setTargetAtTime(epiVol * 0.85, now, 0.55);
-    }
-    if (summitGain) summitGain.gain.setTargetAtTime(0.0005, now, 0.55);
-    if (windGain) windGain.gain.setTargetAtTime(0.0005, now, 0.45);
-    if (streamGain) streamGain.gain.setTargetAtTime(0.0005, now, 0.45);
-  }
+  if (!audioOn) return;
+  wudangAudio.updateEpilogueMix(frac);
 }
 
 async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
-  if (audioCtx) {
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-    audioOn = true;
-    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
-    masterGain.gain.setTargetAtTime(0.62, audioCtx.currentTime, Math.max(0.25, fadeSec * 0.35));
-    syncAudioUI();
-    if (currentP >= 0.28) ensureMidTracks();
-    if (currentP >= 0.62) ensureSummitTrack();
-    if (inEpilogue) updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
-    return;
-  }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  audioCtx = new AC();
-  masterGain = audioCtx.createGain();
-  masterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-  masterGain.gain.exponentialRampToValueAtTime(0.62, audioCtx.currentTime + Math.max(0.4, fadeSec));
-  masterGain.connect(audioCtx.destination);
   audioOn = true;
+  scene3DAudioStarted = true;
   syncAudioUI();
-
-  // Priority 1A: Ripples (Kevin MacLeod, CC BY 4.0) — sparse Eastern koto/guzheng for Act 1 Mirror Pool!
-  fetch('/soundtrack/oss_act1_ripples.mp3?v=1')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || mistGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      mistGain = audioCtx.createGain();
-      const initMist = inEpilogue ? 0.22 : (currentP < 0.45 ? 0.56 : 0.001);
-      mistGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-      mistGain.gain.setTargetAtTime(initMist, audioCtx.currentTime, 0.65);
-      s.connect(mistGain);
-      mistGain.connect(masterGain);
-      s.start(0);
-    })
-    .catch(() => {});
-
-  // Priority 1B: Real mountain stream (already browser-cached from prologue, whisper-soft)
-  fetch('/opening_candidates/audio_lite/stream_lite.mp3')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b || !audioCtx || !masterGain || streamGain) return;
-      const s = audioCtx.createBufferSource();
-      s.buffer = b;
-      s.loop = true;
-      const lpf = audioCtx.createBiquadFilter();
-      lpf.type = 'lowpass';
-      lpf.frequency.value = 2400;
-      streamGain = audioCtx.createGain();
-      streamGain.gain.setValueAtTime(inEpilogue ? 0.0005 : 0.08, audioCtx.currentTime);
-      s.connect(lpf);
-      lpf.connect(streamGain);
-      streamGain.connect(masterGain);
-      s.start(0);
-    })
-    .catch(() => {});
-
-  // Priority 1C: Delicate crystal chime accent
-  fetch('/opening_candidates/audio_lite/bell_lite.mp3')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((arr) => (arr && audioCtx ? audioCtx.decodeAudioData(arr) : null))
-    .then((b) => {
-      if (!b) return;
-      bellBuf = b;
-      if (playEntryBell) playChime(0.14, 1.12);
-    })
-    .catch(() => {});
-
-  // Staged deferred preloading for Acts 2–4 (zero network contention on Act 1 reveal!)
-  if (currentP >= 0.28) {
-    ensureMidTracks();
-  } else {
-    midDeferTimer = setTimeout(() => { midDeferTimer = 0; ensureMidTracks(); }, 1500);
+  await wudangAudio.startScene3D({
+    fadeSec,
+    playEntryBell,
+    currentP,
+    inEpilogue
+  });
+  if (inEpilogue) {
+    updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
   }
-  if (currentP >= 0.62) {
-    ensureSummitTrack();
-  } else {
-    summitDeferTimer = setTimeout(() => { summitDeferTimer = 0; ensureSummitTrack(); }, 3200);
+
+  // Staged deferred preloading for Acts 2-4 (zero network contention on Act 1 reveal)
+  if (currentP >= 0.24) {
+    wudangAudio.ensureMidTracks({ inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+  } else if (!midDeferTimer) {
+    midDeferTimer = setTimeout(() => {
+      midDeferTimer = 0;
+      wudangAudio.ensureMidTracks({ inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+    }, 1500);
+  }
+  if (currentP >= 0.56) {
+    wudangAudio.ensureSummitTrack();
+  } else if (!summitDeferTimer) {
+    summitDeferTimer = setTimeout(() => {
+      summitDeferTimer = 0;
+      wudangAudio.ensureSummitTrack();
+    }, 3200);
   }
 }
 
-function playChime(vol = 0.22, rate = 1.08) {
-  if (!audioCtx || !audioOn || !bellBuf) return;
-  try {
-    const s = audioCtx.createBufferSource();
-    s.buffer = bellBuf;
-    s.playbackRate.value = Math.max(0.95, rate);
-    const g = audioCtx.createGain(); g.gain.value = vol * 0.68;
-    s.connect(g); g.connect(masterGain);
-    s.start(0);
-  } catch (_) {}
-}
-
-// Pure procedural Web Audio D-Pentatonic Daoist Water-Drop & Guqin Harmonic (D-E-G-A-B · 与全站配乐同调!)
-const PENTATONIC_HZ = [587.33, 659.25, 783.99, 880.00, 987.77, 1174.66];
 function playWaterDropChime(wx, wz) {
-  if (!audioCtx || !audioOn) return;
-  try {
-    const now = audioCtx.currentTime;
-    const idx = Math.abs(Math.floor((wx + wz) * 0.75)) % PENTATONIC_HZ.length;
-    const baseHz = PENTATONIC_HZ[idx];
-
-    // 1. Liquid water-droplet upward pitch-blip (48ms, soft museum blend)
-    const dropOsc = audioCtx.createOscillator();
-    const dropGain = audioCtx.createGain();
-    dropOsc.type = 'sine';
-    dropOsc.frequency.setValueAtTime(baseHz * 0.74, now);
-    dropOsc.frequency.exponentialRampToValueAtTime(baseHz * 1.22, now + 0.048);
-    dropGain.gain.setValueAtTime(0.0001, now);
-    dropGain.gain.exponentialRampToValueAtTime(0.095, now + 0.008);
-    dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-    dropOsc.connect(dropGain);
-    dropGain.connect(masterGain);
-    dropOsc.start(now);
-    dropOsc.stop(now + 0.16);
-
-    // 2. Shimmering Guqin-harmonic overtone resonance (1.65s warm tail)
-    const bellOsc = audioCtx.createOscillator();
-    const bellGain = audioCtx.createGain();
-    bellOsc.type = 'triangle';
-    bellOsc.frequency.setValueAtTime(baseHz, now + 0.015);
-    bellGain.gain.setValueAtTime(0.0001, now + 0.015);
-    bellGain.gain.exponentialRampToValueAtTime(0.055, now + 0.048);
-    bellGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.65);
-    bellOsc.connect(bellGain);
-    bellGain.connect(masterGain);
-    bellOsc.start(now + 0.015);
-    bellOsc.stop(now + 1.70);
-  } catch (_) {}
+  if (!audioOn) return;
+  wudangAudio.playWaterDropChime(wx, wz, camera);
 }
 
 const audioBtn = document.getElementById('audioBtn');
@@ -3207,14 +2995,14 @@ audioBtn.addEventListener('click', () => {
     interlude.setSound(preferredSound);
     return;
   }
-  if (!audioCtx) {
+  if (!wudangAudio.hasContext() || !scene3DAudioStarted) {
     preferredSound = true;
-    initAudio();
+    initAudio({ fadeSec: 0.9, playEntryBell: false });
     return;
   }
   audioOn = !audioOn;
   preferredSound = audioOn;
-  masterGain.gain.setTargetAtTime(audioOn ? 0.62 : 0.0001, audioCtx.currentTime, 0.25);
+  wudangAudio.setSoundEnabled(audioOn, 0.35);
   syncAudioUI();
 });
 
@@ -3547,7 +3335,7 @@ const epilogue = initV7Epilogue({
   onReturnTo3D: () => restore3DFromEpilogue(0.88),
   onReturnToGate: () => restore3DFromEpilogue(0.13),
   onToggleAudio: () => { audioBtn.click(); return audioOn; },
-  onPlayBell: () => playChime(0.48, 0.78),
+  onPlayBell: () => wudangAudio.playTempleBell({ gain: 0.54, rate: 0.96, pan: 0, duckDb: -3.0 }),
   getBehaviorStats,
   captureLive3DSnapshot
 });
@@ -3680,9 +3468,7 @@ interlude = createWudangInterlude({
       initAudio({ fadeSec: 1.2, playEntryBell: false });
     } else {
       audioOn = false;
-      if (audioCtx && masterGain) {
-        masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
-      }
+      wudangAudio.setSoundEnabled(false, 0.30);
       syncAudioUI();
     }
   },
@@ -3712,6 +3498,8 @@ function startPortalToInterlude({ withSound = true, instant = false } = {}) {
   closeDrawer();
 
   preferredSound = !!withSound;
+  // Synchronously unlock the single shared AudioContext while browser user-gesture token is active!
+  wudangAudio.unlockFromGesture();
   revealed3DForRun = false;
   // Immediately pause 3D WebGL BEFORE portal zoom so the 1.45s CSS zoom & interlude launch have 100% GPU headroom!
   glPaused = true;
@@ -3784,10 +3572,7 @@ function replayInterlude() {
   if (interludeActive || portalZooming) return;
   closeDrawer();
   revealed3DForRun = false;
-  // Quietly fade out 3D scene audio so WudangInterlude's 6-track soundscape plays cleanly
-  if (audioCtx && masterGain) {
-    masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.22);
-  }
+  // WudangInterlude shares the unified AudioContext and smoothly crossfades 3D stems out
   interludeActive = true;
   glPaused = true;
   document.body.classList.add('interlude-active');
@@ -3941,7 +3726,11 @@ function inspectWindow(win, { replayInk = true } = {}) {
   };
   populateInspectStage(win, { kind: 'window', winIdx });
   hoverPill.classList.remove('show');
-  playChime(0.28, 1.15);
+  wudangAudio.playDaoistQing({
+    gain: 0.28,
+    rate: 1.02,
+    pan: wudangAudio.computePanFrom3D(entry.basePos.x, entry.basePos.z, camera)
+  });
 }
 
 function inspectArtifact() {
@@ -3954,7 +3743,11 @@ function inspectArtifact() {
   };
   populateInspectStage(TWELVE_BEAMS_INFO, { kind: 'artifact' });
   hoverPill.classList.remove('show');
-  playChime(0.32, 1.28);
+  wudangAudio.playWoodMortise({
+    exploded: false,
+    gain: 0.50,
+    pan: wudangAudio.computePanFrom3D(c.x, c.z, camera)
+  });
 }
 
 function inspectDragon() {
@@ -3976,7 +3769,12 @@ function inspectDragon() {
   }
   populateInspectStage(DRAGON_INFO, { kind: 'dragon' });
   hoverPill.classList.remove('show');
-  playChime(0.38, 0.92);
+  wudangAudio.playTempleBell({
+    gain: 0.44,
+    rate: 0.94,
+    pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
+    duckDb: -2.6
+  });
 }
 
 function inspectGoldenHall() {
@@ -3992,7 +3790,12 @@ function inspectGoldenHall() {
   };
   populateInspectStage(GOLDEN_HALL_INFO, { kind: 'golden_hall' });
   hoverPill.classList.remove('show');
-  playChime(0.46, 0.74);
+  wudangAudio.playTempleBell({
+    gain: 0.62,
+    rate: 0.88,
+    pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
+    duckDb: -3.4
+  });
 }
 
 function closeDrawer() {
@@ -4017,11 +3820,11 @@ insNextBtn.addEventListener('click', () => {
 insRepaintBtn.addEventListener('click', () => {
   if (!inspecting || inspecting.kind !== 'window' || !inspecting.entry) return;
   inspecting.entry.animVal = 0.0;
-  playChime(0.24, 1.24);
+  wudangAudio.playDaoistQing({ gain: 0.24, rate: 1.12, pan: 0 });
 });
 insExplodeBtn.addEventListener('click', () => {
   beamsExploded = !beamsExploded;
-  playChime(0.24, beamsExploded ? 1.35 : 0.98);
+  wudangAudio.playWoodMortise({ exploded: beamsExploded, gain: 0.52, pan: 0 });
 });
 document.getElementById('routeBtn').addEventListener('click', () => {
   if (epilogueSectionEl) scrollToEpilogue(false);
@@ -4847,42 +4650,23 @@ renderer.setAnimationLoop(() => {
     );
   }
 
-  // Weightless Celadon 5-Act Crossfade (L1 Sunlit Mirror Pool -> L2 Celadon Morning Mist -> L3 Sea of Clouds Sunrise!)
-  if (audioCtx && audioOn && !inEpilogue) {
-    const nowA = audioCtx.currentTime;
-    if (currentP >= 0.26) ensureMidTracks();
-    if (currentP >= 0.60) ensureSummitTrack();
+  // Unified Spatial Equal-Power 5-Act Crossfade (throttled ~20Hz AudioParam updates, zero 60fps spam)
+  if (audioOn && !inEpilogue) {
+    wudangAudio.updateScene3DMix({
+      currentP,
+      altitudeM: sample.alt,
+      morningMix,
+      nanyanEnter,
+      nanyanMix,
+      mistGateMix,
+      summitMix,
+      elapsedSec: t
+    });
 
-    // Start L3 Sea of Clouds Sunrise cleanly from 0:00 shimmering harp sparkles on Summit approach
-    if (currentP >= 0.75) {
-      maybeStartSummitTrack();
-    } else if (currentP < 0.54 && summitSrc) {
-      stopSummitTrack();
-    }
-
-    const act1Mist = THREE.MathUtils.lerp(0.56, 0.05, morningMix) * (1.0 - nanyanEnter * 0.90) * (1.0 - summitMix);
-    const act1Stream = THREE.MathUtils.lerp(0.08, 0.015, morningMix) * (1.0 - nanyanEnter * 0.85);
-    const act23Xiao = THREE.MathUtils.lerp(0.001, 0.56, morningMix)
-      * (1.0 - mistGateMix * 0.52)
-      * (1.0 - summitMix);
-    const act3Wind = 0.003 + nanyanMix * 0.14 + mistGateMix * 0.16 + summitMix * 0.04;
-    const act4Summit = THREE.MathUtils.smoothstep(currentP, 0.75, 0.83) * 0.66;
-
-    if (mistGain) mistGain.gain.setTargetAtTime(Math.max(0.0005, act1Mist), nowA, 0.55);
-    if (streamGain) streamGain.gain.setTargetAtTime(Math.max(0.0005, act1Stream), nowA, 0.45);
-    if (xiaoGain) xiaoGain.gain.setTargetAtTime(Math.max(0.0005, act23Xiao), nowA, 0.50);
-    if (xiaoLPF) {
-      // Bright luminous celadon clarity (never dark or muddy!)
-      const targetCutoff = THREE.MathUtils.lerp(9500, 14500, nanyanEnter);
-      xiaoLPF.frequency.setTargetAtTime(targetCutoff, nowA, 0.55);
-    }
-    if (windGain) windGain.gain.setTargetAtTime(Math.max(0.0005, act3Wind), nowA, 0.45);
-    if (summitGain) summitGain.gain.setTargetAtTime(Math.max(0.0005, act4Summit), nowA, 0.55);
-
-    // Whisper-light chime only on Act 2 Zixiao entry
+    // Crisp Daoist qing accent upon arriving at Act 2 Zixiao Palace
     if (morningMix > 0.65 && lastChimeTerrace < 1) {
       lastChimeTerrace = 1;
-      playChime(0.14, 1.12);
+      wudangAudio.playDaoistQing({ gain: 0.26, rate: 0.98, pan: 0.12 });
     } else if (currentP < 0.20) {
       lastChimeTerrace = 0;
     }
