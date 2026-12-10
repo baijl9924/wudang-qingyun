@@ -6,6 +6,8 @@
  *   墨黛 #141920 | 云宣 #F6F1E7 | 朱墙 #8C2D23 | 鎏金 #D4AF6A
  */
 
+import { wudangAudio } from './v7-audio-engine.js?v=1';
+
 const CHAPTERS = [
   {
     idx: 0,
@@ -35,16 +37,6 @@ const CHAPTERS = [
     text: '从六百年破晓金顶到「神武峡」文旅主轴与山下《武当一梦》新场景——此刻，自太子坡启步，云游真山真水。'
   }
 ];
-
-const AUDIO_CORE_SOURCES = {
-  theme: '/soundtrack/oss_prologue_meditation01_62s.mp3?v=1',
-  stream: '/opening_candidates/audio_lite/stream_lite.mp3',
-  bell: '/opening_candidates/audio_lite/bell_lite.mp3'
-};
-
-const AUDIO_DEFERRED_SOURCES = {
-  wind: '/opening_candidates/audio_lite/wind_lite.mp3'
-};
 
 const MAX_POS = 3.45;
 const DISSOLVE_START = 3.0;
@@ -402,205 +394,75 @@ function injectInterludeStyles() {
 }
 
 /**
- * Dedicated 3-Chapter Minimalist Neo-Classical Web Audio Soundscape for WudangInterlude
- * Plan A Master: 03 Misty Mountain Stillness (solo cello + sparse guqin + Eastern bowed strings)
- * Stage 1 (immediate): theme (728 KB) + stream + traditional bell (~960 KB total, zero frame contention!)
- * Stage 2 (+2.6s deferred): pine wind ambience
+ * Unified Spatial Web Audio Adapter for WudangInterlude
+ * Shares the single global AudioContext, 3.2s Mountain/Hall IR reverb, and
+ * continuous mountain stream with v7-opening.js & v7-epilogue.js so the
+ * Prologue -> Act 1 dissolve never drops a single audio frame.
  */
 function createInterludeAudio() {
-  let ctx = null;
-  let masterGain = null;
   let soundOn = true;
   let running = false;
-  let buffers = {};
-  let coreLoadPromise = null;
-  let deferredLoadPromise = null;
+  let windRequested = false;
   let deferredTimer = 0;
-  let loops = {};
   let lastChIdx = -1;
   let lastPos = 0;
-  let ch0BellPlayed = false;
   let ch2BellPlayed = false;
 
-  function loadGroup(sourceMap) {
-    if (!ctx) return Promise.resolve();
-    return Promise.all(
-      Object.entries(sourceMap).map(async ([key, url]) => {
-        if (buffers[key]) return;
-        try {
-          const resp = await fetch(url);
-          if (!resp.ok) return;
-          const arr = await resp.arrayBuffer();
-          buffers[key] = await ctx.decodeAudioData(arr);
-        } catch (_) {
-          // Graceful silence if a track fails to decode
-        }
-      })
-    );
-  }
-
-  function ensureCoreBuffers() {
-    if (!ctx) return Promise.resolve();
-    if (!coreLoadPromise) coreLoadPromise = loadGroup(AUDIO_CORE_SOURCES);
-    return coreLoadPromise;
-  }
-
-  function ensureDeferredBuffers() {
-    if (!ctx) return Promise.resolve();
-    if (!deferredLoadPromise) {
-      deferredLoadPromise = loadGroup(AUDIO_DEFERRED_SOURCES).then(() => {
-        if (!running) return;
-        startLoop('wind', 0.0001);
-        updateMix(lastPos);
-      });
-    }
-    return deferredLoadPromise;
-  }
-
-  function startLoop(key, initGain = 0.0001) {
-    if (!ctx || !masterGain || !buffers[key] || loops[key]) return;
-    try {
-      const src = ctx.createBufferSource();
-      src.buffer = buffers[key];
-      src.loop = true;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(initGain, ctx.currentTime);
-      if (key === 'stream') {
-        const lpf = ctx.createBiquadFilter();
-        lpf.type = 'lowpass';
-        lpf.frequency.value = 2200;
-        src.connect(lpf);
-        lpf.connect(g);
-      } else {
-        src.connect(g);
-      }
-      g.connect(masterGain);
-      src.start(0);
-      loops[key] = { src, gain: g };
-    } catch (_) {}
-  }
-
-  function playOneShot(key, vol = 0.35, playbackRate = 1.0) {
-    if (!ctx || !masterGain || !soundOn || !running || !buffers[key]) return;
-    try {
-      const src = ctx.createBufferSource();
-      src.buffer = buffers[key];
-      src.playbackRate.value = playbackRate;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(vol, ctx.currentTime);
-      src.connect(g);
-      g.connect(masterGain);
-      src.start(0);
-    } catch (_) {}
+  function ensureDeferredWind() {
+    if (windRequested) return;
+    windRequested = true;
+    wudangAudio.ensurePrologueWind().then(() => {
+      if (running) wudangAudio.updatePrologueMix(lastPos, DISSOLVE_START, MAX_POS);
+    });
   }
 
   async function start(withSound = true) {
     soundOn = !!withSound;
     running = true;
+    windRequested = false;
     lastChIdx = -1;
     lastPos = 0;
-    ch0BellPlayed = false;
     ch2BellPlayed = false;
     if (deferredTimer) {
       clearTimeout(deferredTimer);
       deferredTimer = 0;
     }
 
-    if (typeof window === 'undefined') return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-
     try {
-      if (!ctx) {
-        ctx = new AC();
-        masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-        masterGain.connect(ctx.destination);
-      }
-      if (ctx.state === 'suspended') {
-        await ctx.resume().catch(() => {});
-      }
-      const targetMaster = soundOn ? 0.62 : 0.0001;
-      masterGain.gain.cancelScheduledValues(ctx.currentTime);
-      masterGain.gain.setTargetAtTime(targetMaster, ctx.currentTime, 0.45);
-
-      // Stage 1: Feather-light L1 Sunlit Mirror Pool + whisper stream + delicate crystal chime
-      await ensureCoreBuffers();
+      await wudangAudio.startPrologue({ withSound: soundOn });
       if (!running) return;
+      wudangAudio.updatePrologueMix(lastPos, DISSOLVE_START, MAX_POS);
 
-      startLoop('theme', 0.64);
-      startLoop('stream', 0.08);
-      if (buffers.wind) startLoop('wind', 0.03);
-
-      if (!ch0BellPlayed) {
-        ch0BellPlayed = true;
-        playOneShot('bell', 0.13, 1.12);
-      }
-
-      // Stage 2: Defer pine wind ambience by 2.6s so HTTP/1.1 slots never block opening frames!
-      if (!deferredLoadPromise) {
-        deferredTimer = setTimeout(() => {
-          deferredTimer = 0;
-          if (running) ensureDeferredBuffers();
-        }, 2600);
-      }
+      // Defer pine wind ambience by 2.4s so HTTP/1.1 slots never block opening frames
+      deferredTimer = setTimeout(() => {
+        deferredTimer = 0;
+        if (running) ensureDeferredWind();
+      }, 2400);
     } catch (_) {}
   }
 
   function updateMix(pos) {
     lastPos = pos;
-    if (!ctx || !masterGain || !running) return;
-    const now = ctx.currentTime;
+    if (!running) return;
     const chIdx = pos < 1.0 ? 0 : (pos < 2.0 ? 1 : 2);
 
-    // If user jumps ahead into Ch2/Ch3 before the 2.6s defer window, pull Stage 2 tracks immediately
-    if (pos >= 0.85 && !deferredLoadPromise) {
+    if (pos >= 0.85 && !windRequested) {
       if (deferredTimer) {
         clearTimeout(deferredTimer);
         deferredTimer = 0;
       }
-      ensureDeferredBuffers();
+      ensureDeferredWind();
     }
 
-    // Weightless Monet-100 airy crossfade weights (zero heaviness, zero fatigue!)
-    const p = Math.max(0, Math.min(MAX_POS, pos));
-    let wTheme = 0.64;
-    let wStream = 0.02;
-    let wWind = 0.04;
+    wudangAudio.updatePrologueMix(pos, DISSOLVE_START, MAX_POS);
 
-    if (p < 1.0) {
-      // Ch1 壹·敕建: Crystalline sunlit water-droplet harmonics + whisper stream
-      wTheme = 0.64;
-      wStream = 0.08 * (1.0 - p * 0.50);
-      wWind = 0.03 + p * 0.03;
-    } else if (p < 2.0) {
-      // Ch2 贰·太极: Airy floating mist + gentle mountain breeze
-      const f = p - 1.0;
-      wTheme = 0.66;
-      wStream = 0.04 * (1.0 - f * 0.75);
-      wWind = 0.06 + f * 0.06;
-    } else {
-      // Ch3 叁·启程: Seamless crystalline handoff into Act 1 Sunlit Mirror Pool
-      const f = Math.min(1.0, p - 2.0);
-      const handoffFade = p > DISSOLVE_START
-        ? Math.max(0.0001, 1.0 - (p - DISSOLVE_START) / (MAX_POS - DISSOLVE_START))
-        : 1.0;
-      wTheme = (0.64 - f * 0.04) * handoffFade;
-      wStream = 0.01 * handoffFade;
-      wWind = (0.12 - f * 0.05) * handoffFade;
-    }
-
-    if (loops.theme) loops.theme.gain.gain.setTargetAtTime(Math.max(0.0001, wTheme), now, 0.35);
-    if (loops.stream) loops.stream.gain.gain.setTargetAtTime(Math.max(0.0001, wStream), now, 0.35);
-    if (loops.wind) loops.wind.gain.gain.setTargetAtTime(Math.max(0.0001, wWind), now, 0.35);
-
-    // Ultra-delicate traditional bronze bell accents on chapter shifts (never heavy!)
+    // Chapter accents: delicate Daoist qing on Ch2, warm Ming bronze bell on Ch3 departure
     if (lastChIdx !== -1 && chIdx !== lastChIdx) {
       if (chIdx === 1) {
-        playOneShot('bell', 0.11, 1.24);
+        wudangAudio.playDaoistQing({ gain: 0.25, rate: 1.06, pan: -0.10 });
       } else if (chIdx === 2 && !ch2BellPlayed) {
         ch2BellPlayed = true;
-        playOneShot('bell', 0.16, 1.05);
+        wudangAudio.playTempleBell({ gain: 0.40, rate: 1.02, pan: 0.0, duckDb: -2.4 });
       }
     }
     lastChIdx = chIdx;
@@ -608,36 +470,17 @@ function createInterludeAudio() {
 
   function setSound(on) {
     soundOn = !!on;
-    if (!ctx || !masterGain) return;
-    if (soundOn && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    masterGain.gain.cancelScheduledValues(ctx.currentTime);
-    masterGain.gain.setTargetAtTime(soundOn && running ? 0.62 : 0.0001, ctx.currentTime, 0.25);
+    wudangAudio.setSoundEnabled(soundOn, 0.32);
   }
 
-  function stop(fadeSec = 0.45) {
+  function stop(fadeSec = 0.65) {
     running = false;
     if (deferredTimer) {
       clearTimeout(deferredTimer);
       deferredTimer = 0;
     }
-    if (!ctx || !masterGain) return;
-    const now = ctx.currentTime;
-    try {
-      masterGain.gain.cancelScheduledValues(now);
-      masterGain.gain.setTargetAtTime(0.0001, now, Math.max(0.06, fadeSec * 0.35));
-    } catch (_) {}
-
-    const activeLoops = loops;
-    loops = {};
-    setTimeout(() => {
-      for (const item of Object.values(activeLoops)) {
-        try { item.src.stop(); } catch (_) {}
-        try { item.src.disconnect(); } catch (_) {}
-        try { item.gain.disconnect(); } catch (_) {}
-      }
-    }, Math.round(fadeSec * 1000) + 120);
+    // Fade prologue stem out cleanly while keeping mountain brook alive for Act 1 handoff
+    wudangAudio.endPrologue({ fadeSec, keepStream: true });
   }
 
   return {

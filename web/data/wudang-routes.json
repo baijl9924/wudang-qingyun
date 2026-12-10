@@ -282,7 +282,7 @@
       },
       {
         "layer": "五幕开源意境声景",
-        "source": "Kevin MacLeod（incompetech.com，CC BY 4.0）开源作品（Meditation Impromptu 01 / Ripples / Meditation Impromptu 02 / Water Lily，致敬国家级非遗武当山宫观道乐意境）+ Wikimedia CC0 山涧清溪 / 高山松涛 / 道宫铜钟 Web Audio 动态空间交叉淡化",
+        "source": "Kevin MacLeod（incompetech.com，CC BY 4.0）开源作品统一调性与 -16 LUFS 母带重制（Meditation Impromptu 01 / Ripples / Meditation Impromptu 02 / Water Lily）+ Wikimedia CC0 无缝山涧清溪 / 高山松涛 + 原创物理建模明代铜钟 / 道家铜磬 / 榫卯木构 / 石章宣纸拟音，经统一单 AudioContext 空间混响引擎等功率交叉淡化",
         "aiStatus": "CC BY 4.0 + CC0 透明署名"
       },
       {

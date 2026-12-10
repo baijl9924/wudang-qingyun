@@ -25,11 +25,11 @@ wudang-shinuang/
 │   │   └── xuanyue_arch_cutout.webp             # 明代「治世玄岳」石牌坊四层视差前景抠图
 │   ├── opening_candidates/
 │   │   ├── ancient_maps/                        # 明宋旭《武当山图》、清乾隆《大岳太和山纪略》五幅公版武当舆图
-│   │   └── audio_lite/                          # 轻量自然与传统钟声采样（stream_lite / wind_lite / bell_lite）
+│   │   └── audio_lite/                          # 无缝立体声自然环境音（stream_lite / wind_lite）与原创物理建模武当器物拟音（bell_lite / chime_lite / wood_mortise / seal_stamp / paper_flip）
 │   ├── gallery_real/                            # Wikimedia Commons 武当金殿、紫霄宫、三清殿、太和宫高清实拍
 │   ├── real_v3/                                 # 武当山云岚实拍 (wudang_mists_real.jpg)、《千里江山图》环幕与 FFT 水波法线
 │   ├── pbr/                                     # Poly Haven 100% CC0 建筑 PBR 贴图（painted_plaster_wall / coast_sand_rocks_02 / wood_table_worn）
-│   ├── soundtrack/                              # 四幕开源空间主题配乐（Kevin MacLeod CC BY 4.0）
+│   ├── soundtrack/                              # 四幕统一调性（C/Am/Dm）与 -16 LUFS 母带重制开源主题配乐（Kevin MacLeod CC BY 4.0）
 │   └── vendor/                                  # 本地化零外链 Three.js + GSAP / ScrollTrigger ESM
 ├── web/
 │   ├── v7-opening.html                          # 生产主入口 HTML 与极简东方四色样式体系
@@ -37,12 +37,14 @@ wudang-shinuang/
 │   │   └── wudang-routes.json                   # 双经典游线、全域生态、票务/交通/四季、三站官方职能与五层版权声明
 │   └── js/
 │       ├── v7-opening.js                        # 主 3D 引擎：四重叠水天镜、单 Reflector 切换、GLB 拆解与检视舞台
+│       ├── v7-audio-engine.js                   # 统一单 AudioContext 空间声景引擎（3.2s 山谷混响 IR、母线限幅、等功率交叉淡化与 3D 声像）
 │       ├── v7-interlude.js                      # 360 帧开篇穿云混剪播放器（严格 <=16 ImageBitmap LRU）
 │       ├── v7-acts34.js                         # 第三境南岩绝壁 & 第四境天柱金顶 136° 曲面圣坛
 │       ├── v7-epilogue.js                       # 终幕墨黛暗幕 34 景 3D 透视画廊、1px 细线行旅索引与时辰帖编排
 │       └── v7-shichen-card.js                   # 「武当云海时辰笺」百刻制 13,500 息 × 朱砂白文印双面明信片引擎
 ├── scripts/
 │   ├── bake_twelve_beams_glb.py                 # 「一柱十二梁」纯木榫卯顶点 AO 烘焙 GLB 构建脚本
+│   ├── remaster_audio.py                        # 四幕配乐统一调性/-16 LUFS 母带重制、无缝循环环境音与物理建模拟音构建脚本
 │   └── render_opening_mix.py                    # 360 帧纯武当实拍与古图开篇序列离线调色渲染脚本
 ├── README.md                                    # 项目概览与本地运行指南
 └── docs/
@@ -101,7 +103,7 @@ wudang-shinuang/
 | **Layer 1 · 武当古建实拍** | 34 景画廊与 3D 展窗（`public/gallery_real/`、`public/real_v7/photos/`、`public/real_v7/photos_extra/`、`public/real_v3/wudang_mists_real.jpg`） | Wikimedia Commons 武当山实拍：Yumeto、Gisling、liuzr99、xiq、kl.fitness、toehk、折金扇等 | CC BY 2.0 / 2.5 / 3.0 · CC BY-SA 2.0 / 3.0 / 4.0（`wudang_atlas.json` 逐幅保留作者与协议） |
 | **Layer 2 · 公版明清舆图与古画** | 开篇混剪古图（`public/opening_candidates/ancient_maps/`）与金顶远山环幕（`public/real_v3/rotunda_ancient_scroll_360.jpg`） | 明宋旭《武当山图》、清乾隆九年《大岳太和山纪略》刻本（早稻田大学藏）、北宋王希孟《千里江山图》（故宫博物院藏） | **Public Domain (PD-Old-100)** |
 | **Layer 3 · 建筑 PBR 与天空球** | 灰泥红墙、石阶岩壁、老杉木 PBR（`public/pbr/`）与实拍天空云海（`public/real_v7/skies/`） | Poly Haven（`painted_plaster_wall`、`coast_sand_rocks_02`、`wood_table_worn`）与 CC0 天空/云雾贴图 | **CC0 1.0 Public Domain** |
-| **Layer 4 · 四幕空间配乐与自然音效** | 主题配乐（`public/soundtrack/oss_*.mp3`）与自然/铜钟音效（`public/opening_candidates/audio_lite/`） | Kevin MacLeod（incompetech.com：`Meditation Impromptu 01`、`Ripples`、`Meditation Impromptu 02`、`Water Lily`）及 Wikimedia Commons 自然溪水/松风/铜钟采样（零藏传颂钵） | **CC BY 4.0**（署名 Kevin MacLeod）& **CC0 1.0** |
+| **Layer 4 · 四幕空间配乐与自然音效** | 主题配乐（`public/soundtrack/oss_*.mp3`）、无缝自然循环音与物理建模器物拟音（`public/opening_candidates/audio_lite/`） | Kevin MacLeod（incompetech.com：`Meditation Impromptu 01`、`Ripples`、`Meditation Impromptu 02`、`Water Lily`，经 `scripts/remaster_audio.py` 统一自然大/小调与 `-16 LUFS` 响度校准）、Wikimedia Commons CC0 溪水/松风无缝重剪，以及原创物理建模明代铜钟/道家铜磬/榫卯木构/石章/宣纸拟音（零藏传颂钵） | **CC BY 4.0**（署名 Kevin MacLeod）、**CC0 1.0** & 原创物理建模 DSP |
 | **Layer 5 · 原创代码与算法绘制** | WebGL 着色器、FFT 水波法线、「一柱十二梁」纯木 GLB 与「武当云海时辰笺」Canvas 2D 导出引擎 | 本项目自主原创源码（`web/js/*.js`、`scripts/*.py`） | 原创开源代码 · 零 AI 生成图像 |
 
 ---
