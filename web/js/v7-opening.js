@@ -25,7 +25,7 @@ import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=5';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=7';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=9';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=7';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=8';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -620,7 +620,7 @@ renderer.setAnimationLoop(() => {
     const onStair1 = THREE.MathUtils.smoothstep(state.currentP, 0.29, 0.34) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.37, 0.41));
     const onStair2 = THREE.MathUtils.smoothstep(state.currentP, 0.53, 0.57) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.60, 0.63));
     const onStair3 = THREE.MathUtils.smoothstep(state.currentP, 0.72, 0.76) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.83));
-    const dampRate = THREE.MathUtils.lerp(4.4, 3.2, Math.max(onStair1, onStair2, onStair3));
+    const dampRate = THREE.MathUtils.lerp(2.8, 2.1, Math.max(onStair1, onStair2, onStair3));
     state.currentP += (state.targetP - state.currentP) * (1.0 - Math.exp(-dampRate * dt));
   }
   const vel = prefersReduced ? 0 : Math.abs(state.currentP - state.prevP) / Math.max(dt, 0.001);
@@ -645,7 +645,7 @@ renderer.setAnimationLoop(() => {
     state.camCurPos.copy(desiredPos);
     state.camCurLook.copy(desiredLook);
   } else {
-    const camTight = state.inspecting ? 5.0 : 7.5;
+    const camTight = state.inspecting ? 5.0 : 5.6;
     state.camCurPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
     state.camCurLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
   }

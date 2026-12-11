@@ -73,7 +73,7 @@ wudang-qingyun/
 │           ├── cloud-ip-apparitions.js          # 三尊武当文化 IP（宗师、小飞鼠、玄武）云海奇遇与明信片印记解锁
 │           ├── ip-shaders.js                    # 3 尊武当 IP 定制 GLSL 着色器（绒毛、水墨云气、太极气带、玄武鎏金与晨岚）
 │           ├── hud-and-inspect.js               # 阶段 HUD、海拔标尺、3D 投影悬浮标签与博物馆检视舞台
-│           └── scroll-and-portal.js             # 1680vh 原生慢阻尼滚动、入山门户推进与终幕过渡控制器
+│           └── scroll-and-portal.js             # 2600vh 原生慢阻尼滚动、入山门户推进与终幕过渡控制器
 ├── scripts/
 │   ├── dev_server.mjs                           # 跨平台零依赖本地开发服务器（直接映射 web/ 与 public/，无需 POSIX 软链）
 │   ├── build_cf_pages.mjs                       # 无软链 ./dist 静态产物打包脚本（含 Cloudflare 25 MiB 单文件校验与软链环路保护）
@@ -96,7 +96,7 @@ wudang-qingyun/
 
 ### 1. 东方四色视觉与五幕真实登高空间（`web/js/v7-opening.js`、`web/js/opening/*`、`web/js/v7-acts34.js`）
 - **东方四色规范**：墨黛 `#141920`、云宣 `#F6F1E7`、朱墙 `#8C2D23`、鎏金 `#D4AF6A`；物理光照采用 Poly Haven CC0 1K HDRI（`kiara_1_dawn_1k.hdr` 与 `spruit_sunrise_1k.hdr`）经 PMREM 预滤波驱动真实金属/琉璃环境反射。
-- **五幕真实海拔与两日顺时问道叙事（`1680vh` 原生滚动 + GSAP ScrollTrigger 慢阻尼）**：
+- **五幕真实海拔与两日顺时问道叙事（`2600vh` 原生滚动 + GSAP ScrollTrigger 慢阻尼）**：
   - **序 · 启门（玄岳门 · `180M` · 寅时）**：4 层深度视差明代「治世玄岳」石牌坊入口，进入后播放三章纯武当实拍与明清舆图穿云序幕，以青黛云雾无缝过渡入实时 WebGL。
   - **第一境 · 红墙（太子坡 · 复真观 · `600M` · 卯时）**：九曲黄河墙、复真观实拍窗景、可交互 3D「一柱十二梁」纯木榫卯概念示意模型，及左侧云海游廊「云深见势 · 武当太极宗师」写意虚影。
   - **第二境 · 紫霄（紫霄宫崇台 · `780M` · 辰时）**：沿太极云桥抬升，轻划拱门云幕体验「张三丰 · 太极拨云手」，呈现重檐歇山式紫霄大殿、孔雀蓝琉璃瓦与御道实景，经「紫霄出云门」循西南向古神道前往南岩。

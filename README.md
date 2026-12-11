@@ -6,7 +6,7 @@
 
 ---
 
-## 一、 五幕体验动线（1680vh · 模块化原生 ESM + Three.js + GSAP）
+## 一、 五幕体验动线（2600vh · 模块化原生 ESM + Three.js + GSAP）
 
 全站遵循真实的**两日武当问道时序**（首日寅时启山 → 卯时太子坡 → 辰时紫霄宫 → 巳时南岩绝壁 → **次日卯时破晓登临天柱金顶**）：
 
@@ -86,7 +86,7 @@ wudang-qingyun/
 │           ├── cloud-ip-apparitions.js     # 三尊武当文化 IP（宗师、小飞鼠、玄武）云海奇遇与解锁联动
 │           ├── ip-shaders.js               # 3 尊武当 IP 定制 GLSL 着色器（绒毛、水墨云气、鎏金玄武与晨岚）
 │           ├── hud-and-inspect.js          # HUD 状态、海拔标尺、3D 悬浮标签与检视舞台控制器
-│           └── scroll-and-portal.js        # 1680vh 慢阻尼滚动、入山推进门户与终幕切换控制器
+│           └── scroll-and-portal.js        # 2600vh 慢阻尼滚动、入山推进门户与终幕切换控制器
 ├── scripts/
 │   ├── dev_server.mjs                      # 跨平台零依赖本地开发服务器（不依赖 POSIX 软链，默认端口 4173）
 │   ├── build_cf_pages.mjs                  # 无软链 ./dist 静态产物打包脚本（校验 Cloudflare 25 MiB 单文件上限）
