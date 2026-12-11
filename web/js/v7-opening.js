@@ -20,10 +20,10 @@ import { createOpeningMaterials } from './opening/materials.js?v=6';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=7';
 import { buildMountainEnvironment } from './opening/environment.js?v=8';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=7';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=1';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=4';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=6';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=12';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=15';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=17';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=11';
 
 gsap.registerPlugin(ScrollTrigger);

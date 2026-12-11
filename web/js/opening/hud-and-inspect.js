@@ -336,11 +336,11 @@ export function createOpeningHudAndInspect({
   }
 
   function inspectZixiaoCenser() {
-    const c = zixiaoDiorama?.censerPos ? zixiaoDiorama.censerPos.clone() : new THREE.Vector3(0, TERRACE2_Y + 0.08, -84.2);
+    const c = zixiaoDiorama?.censerPos ? zixiaoDiorama.censerPos.clone() : new THREE.Vector3(0, TERRACE2_Y + 0.06, -84.35);
     openStaticInspect({
       kind: 'zixiao_censer', viewP: 0.46, info: ZIXIAO_CENSER_INFO,
-      camPos: new THREE.Vector3(c.x - 1.6, c.y + 2.15, c.z + 6.4),
-      lookPos: new THREE.Vector3(c.x, c.y + 2.35, c.z),
+      camPos: new THREE.Vector3(c.x - 0.85, c.y + 1.55, c.z + 4.35),
+      lookPos: new THREE.Vector3(c.x, c.y + 1.50, c.z),
       onEnter: () => zixiaoDiorama?.triggerCenserPlume?.(),
       playSound: () => wudangAudio.playTempleBell({ gain: 0.42, rate: PENTATONIC_RATES.BELL_A2, pan: 0, duckDb: -2.4 })
     });
@@ -723,8 +723,9 @@ export function createOpeningHudAndInspect({
       } else if (item.kind === 'zixiao_hotspot') {
         if (camera.position.z > -66.2 || camera.position.z < -91.5) { hideTag(item.el); continue; }
         const wp = item.he.worldPos;
-        projVec.set(wp.x, wp.y - 0.15, wp.z);
-        maxDist = 38.0;
+        const yOff = item.he.spot.id === 'zixiao_plaque' ? -2.35 : 0.10;
+        projVec.set(wp.x, wp.y + yOff, wp.z);
+        maxDist = 42.0;
         minDist = 4.5;
       } else {
         const w = item.we.win;
