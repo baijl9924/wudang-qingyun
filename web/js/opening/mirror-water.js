@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=2';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=3';
 
 export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime }) {
 /* ============================================================================

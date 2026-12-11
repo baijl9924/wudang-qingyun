@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import {
   TERRACE1_Y, TERRACE2_Y, STAIR_Z0, STAIR_Z1, redWallCenterX, WINDOWS
-} from './scene-data.js?v=2';
+} from './scene-data.js?v=3';
 
 export function buildTerrace12Architecture({ scene, fogAct1, materials }) {
   const {
     redWallMat, slateWallMat, stoneMat, copingMat,
-    glazedTileMat, eaveSoffitMat, glazedEaveMats,
+    glazedTileMat, emeraldTileMat, eaveSoffitMat, glazedEaveMats, emeraldEaveMats,
     bronzeMat, timberMat, redPillarMat, lampGlowMat,
     cloudSeaRealTex, taijiArrayTex,
     makeMingCurvedEaveGeo, addCurvedArchRoof
   } = materials;
+  const taizipoTileMat = emeraldTileMat || glazedTileMat;
+  const taizipoEaveMats = emeraldEaveMats || glazedEaveMats;
 
 // --- A. TERRACE 1: SEAMLESS MITERED NINE-BEND RED WALL + 3 REAL PUNCHED MOON WINDOWS + CURVED GLAZED EAVE! ---
 const WALL_H = 4.65;
@@ -150,7 +152,7 @@ for (const az of MOON_WIN_ZS) {
   scene.add(winGrp);
 }
 
-// Single Continuous Seamless Curved Peacock-Blue Glazed Tile Roof Ribbon capping the entire 55m Nine-Bend Red Wall!
+// Single Continuous Seamless Curved Emerald-Green Glazed Tile Roof Ribbon capping the entire 55m Nine-Bend Red Wall!
 (function buildCurvedNineBendRoof() {
   const segsZ = 48;
   const profPts = [
@@ -229,8 +231,8 @@ for (const az of MOON_WIN_ZS) {
   roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   roofGeo.setIndex(idx);
   roofGeo.computeVertexNormals();
-  // Top glazed barrel-tile surface (FrontSide +Y normal)
-  const roofMesh = new THREE.Mesh(roofGeo, glazedTileMat);
+  // Top glazed barrel-tile surface (FrontSide +Y normal — Taizipo authentic emerald-green glaze)
+  const roofMesh = new THREE.Mesh(roofGeo, taizipoTileMat);
   roofMesh.castShadow = true;
   roofMesh.receiveShadow = true;
   scene.add(roofMesh);
@@ -342,13 +344,13 @@ scene.add(colBeam);
 const colGoldRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 51.0), bronzeMat);
 colGoldRail.position.set(-5.88, 4.02, -23.0);
 scene.add(colGoldRail);
-// True Concave Curved Peacock-Blue Ming Glazed Colonnade Eaves (glazed tiles on top, warm cedar soffit underneath!)
-const colEaveIn = new THREE.Mesh(makeMingCurvedEaveGeo(51.8, 1.55, 0.58, 0.065, 0.085, 1), glazedEaveMats);
+// True Concave Curved Emerald-Green Ming Glazed Colonnade Eaves (Taizipo Fuzhen Guan palette: emerald tiles on top, warm cedar soffit underneath!)
+const colEaveIn = new THREE.Mesh(makeMingCurvedEaveGeo(51.8, 1.55, 0.58, 0.065, 0.085, 1), taizipoEaveMats);
 colEaveIn.position.set(-6.22, 4.44, -23.0);
 colEaveIn.castShadow = true;
 colEaveIn.receiveShadow = true;
 scene.add(colEaveIn);
-const colEaveOut = new THREE.Mesh(makeMingCurvedEaveGeo(51.8, 0.92, 0.58, 0.055, 0.085, -1), glazedEaveMats);
+const colEaveOut = new THREE.Mesh(makeMingCurvedEaveGeo(51.8, 0.92, 0.58, 0.055, 0.085, -1), taizipoEaveMats);
 colEaveOut.position.set(-6.22, 4.44, -23.0);
 colEaveOut.castShadow = true;
 scene.add(colEaveOut);

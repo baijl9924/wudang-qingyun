@@ -1050,9 +1050,9 @@ export function buildActs3And4({
     return g;
   }
 
-  buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.62, '一 天 门', '1180M · 朝天初境');
-  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1360M · 穿云渐明');
-  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1520M · 过太和问鼎');
+  buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.62, '一 天 门', '1334M · 过朝天宫入天门');
+  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1420M · 穿云渐明');
+  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1500M · 过太和问鼎');
 
   // Real Photographic Parting Sunlit Cloud Wings around Three-Heaven-Gates
   // Includes smooth uFloorY dissolution above stone stair treads -> ZERO hard mid-stair cutoff line!

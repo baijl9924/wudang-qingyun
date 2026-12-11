@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WINDOWS } from './scene-data.js?v=2';
+import { WINDOWS } from './scene-data.js?v=3';
 
 export function createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso, isMobile }) {
 /* ============================================================================
@@ -110,8 +110,9 @@ function makeBluestoneMaps() {
   return { diff: mk(diffCv, true), nor: mk(norCv, false), rough: mk(rghCv, false) };
 }
 
-// Procedural Authentic Ming Peacock-Blue Glazed Cylindrical Barrel Tile PBR Maps (孔雀蓝筒瓦/板瓦瓦垄!)
-function makeGlazedTileMaps() {
+// Procedural Authentic Ming Glazed Cylindrical Barrel Tile PBR Maps
+// palette: 'peacock' (紫霄孔雀蓝筒瓦/板瓦) | 'emerald' (太子坡九曲红墙翠绿琉璃瓦)
+function makeGlazedTileMaps(palette = 'peacock') {
   const S = 512;
   const hBuf = new Float32Array(S * S);
   const diffCv = document.createElement('canvas');
@@ -128,6 +129,7 @@ function makeGlazedTileMaps() {
 
   const flutes = 10;  // 10 semicircular barrel-tile flutes across UV.x
   const courses = 6;  // 6 stepped tile overlap joints along UV.y
+  const isEmerald = palette === 'emerald';
   for (let y = 0; y < S; y++) {
     const v = y / S;
     const cIdx = Math.floor(v * courses);
@@ -156,12 +158,18 @@ function makeGlazedTileMaps() {
       const h = barrelH * 0.82 + lapHeight + glazeMicro;
       hBuf[y * S + x] = h;
 
-      // Authentic kiln-fired Ming Wudang peacock-blue glaze (deep jewel jade-indigo valleys -> luminous turquoise crowns)
+      // Authentic kiln-fired Ming Wudang glaze: Taizipo emerald green vs Zixiao peacock blue
       const crownGlow = Math.pow(Math.max(0, barrelH), 1.35);
       const idx = (y * S + x) * 4;
-      const r = Math.min(255, Math.max(0, Math.round((8 + crownGlow * 18 + kilnVar * 7) * lapAO)));
-      const g = Math.min(255, Math.max(0, Math.round((44 + crownGlow * 54 + kilnVar * 14) * lapAO)));
-      const b = Math.min(255, Math.max(0, Math.round((58 + crownGlow * 66 + kilnVar * 12) * lapAO)));
+      const r = isEmerald
+        ? Math.min(255, Math.max(0, Math.round((14 + crownGlow * 24 + kilnVar * 8) * lapAO)))
+        : Math.min(255, Math.max(0, Math.round((8 + crownGlow * 18 + kilnVar * 7) * lapAO)));
+      const g = isEmerald
+        ? Math.min(255, Math.max(0, Math.round((56 + crownGlow * 68 + kilnVar * 16) * lapAO)))
+        : Math.min(255, Math.max(0, Math.round((44 + crownGlow * 54 + kilnVar * 14) * lapAO)));
+      const b = isEmerald
+        ? Math.min(255, Math.max(0, Math.round((30 + crownGlow * 36 + kilnVar * 9) * lapAO)))
+        : Math.min(255, Math.max(0, Math.round((58 + crownGlow * 66 + kilnVar * 12) * lapAO)));
       dImg.data[idx] = r; dImg.data[idx + 1] = g; dImg.data[idx + 2] = b; dImg.data[idx + 3] = 255;
 
       // Vitrified ceramic glaze on convex crowns (roughness ~0.16), rain-patinated troughs (~0.44)
@@ -202,7 +210,8 @@ const bluestoneMaps = makeBluestoneMaps();
 const stoneDiff = bluestoneMaps.diff;
 const stoneNor = bluestoneMaps.nor;
 const stoneRough = bluestoneMaps.rough;
-const tileMaps = makeGlazedTileMaps();
+const tileMaps = makeGlazedTileMaps('peacock');
+const emeraldTileMaps = makeGlazedTileMaps('emerald');
 
 const woodDiff = loadTex('/pbr/wood_table_worn_diff.jpg', true, 1, 1);
 woodDiff.wrapS = woodDiff.wrapT = THREE.RepeatWrapping;
@@ -468,6 +477,20 @@ const eaveSoffitMat = new THREE.MeshStandardMaterial({
   envMapIntensity: 0.45
 });
 const glazedEaveMats = [glazedTileMat, eaveSoffitMat];
+// Authentic Taizipo (Fuzhen Guan) emerald-green glazed barrel tiles (九曲黄河墙翠绿琉璃瓦)
+const emeraldTileMat = new THREE.MeshPhysicalMaterial({
+  map: emeraldTileMaps.diff,
+  normalMap: emeraldTileMaps.nor,
+  normalScale: new THREE.Vector2(1.45, 1.45),
+  roughnessMap: emeraldTileMaps.rough,
+  color: 0xffffff,
+  roughness: 0.28,
+  metalness: 0.06,
+  clearcoat: 0.78,
+  clearcoatRoughness: 0.16,
+  envMapIntensity: 1.05
+});
+const emeraldEaveMats = [emeraldTileMat, eaveSoffitMat];
 const bronzeMat = new THREE.MeshStandardMaterial({
   color: 0xd4ae62,
   roughness: 0.27,
@@ -755,9 +778,17 @@ function makeTaijiArrayTexture() {
   ctx.beginPath(); ctx.arc(0, 0, 178, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.stroke();
 
+  // Authentic Xian-Tian Bagua (先天八卦), clockwise from Top (乾南 -> 巽西南 -> 坎西 -> 艮西北 -> 坤北 -> 震东北 -> 离东 -> 兑东南)
+  // row = 0 draws on inner ring (初爻/bottom line), row = 2 draws on outer ring (上爻/top line), matching the SVG cursor
   const trigrams = [
-    [1,1,1], [1,1,0], [0,1,0], [1,0,0],
-    [0,0,0], [0,0,1], [1,0,1], [0,1,1]
+    [1,1,1], // 0°   乾 ☰
+    [0,1,1], // 45°  巽 ☴ (初阴中上阳)
+    [0,1,0], // 90°  坎 ☵
+    [0,0,1], // 135° 艮 ☶ (初二阴上阳)
+    [0,0,0], // 180° 坤 ☷
+    [1,0,0], // 225° 震 ☳ (初阳二上阴)
+    [1,0,1], // 270° 离 ☲
+    [1,1,0]  // 315° 兑 ☱ (初二阳上阴)
   ];
   ctx.strokeStyle = 'rgba(165, 118, 52, 0.85)';
   ctx.lineCap = 'round';
@@ -803,7 +834,7 @@ const taijiArrayTex = makeTaijiArrayTexture();
     curSunDir, curSunColor,
     makeArchitecturalMat,
     redWallMat, slateWallMat, basaltWallMat, stoneMat, archMats,
-    copingMat, glazedTileMat, eaveSoffitMat, glazedEaveMats,
+    copingMat, glazedTileMat, emeraldTileMat, eaveSoffitMat, glazedEaveMats, emeraldEaveMats,
     bronzeMat, timberMat, redPillarMat, lampGlowMat,
     hemiLight, dirLight, artifactSpot,
     skyMorningTex, skyDawnTex, cloudPuffTexs, cloudSeaRealTex,

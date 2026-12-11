@@ -2,7 +2,7 @@ import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1,
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
-} from './scene-data.js?v=2';
+} from './scene-data.js?v=3';
 
 /**
  * Museum-Cinema Inspection Stage, Raycaster Hover/Click, Keyboard Navigation,
