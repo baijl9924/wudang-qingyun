@@ -4,7 +4,7 @@ import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=2';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
   const {
-    slateWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat, MAX_SPOTS, spotLiftArr,
+    slateWallMat, basaltWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat, MAX_SPOTS, spotLiftArr,
     stoneDiff, stoneNor, stoneRough, woodDiff, woodNor, woodRough
   } = materials;
 
@@ -301,45 +301,188 @@ WINDOWS.forEach((win, winIdx) => {
 });
 
 /* ============================================================================
-   8. INTERACTIVE 3D 「一柱十二梁」 PURE-TIMBER TRUE-CHAMFERED GLB ARTIFACT
-      True 45° chamfered multi-node glTF 2.0 (/twelve_beams_baked.glb?v=4,
-      8,192 tris + split static/movable AO + real HDRI IBL + soft shadows!)
+   8. INTERACTIVE 3D 「一柱十二梁」 MUSEUM ARCHITECTURAL CUTAWAY STAGE (方案 A)
+      Low octagonal Sumeru lotus plinth + gilded architectural survey halo +
+      pure-timber chamfered GLB (/twelve_beams_baked.glb?v=5) + translucent
+      Wuyunlou wireframe eaves + staggered 3-tier explode & dashed mortise guides!
    ============================================================================ */
 const artifactGroup = new THREE.Group();
 artifactGroup.position.set(-2.35, 1.55, -43.2);
 scene.add(artifactGroup);
 
-// Dark stone museum plinth rising out of the mirror pool
-const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.76, 1.25, 24), stoneMat);
-plinth.position.y = -1.0;
-plinth.castShadow = true;
-plinth.receiveShadow = true;
-artifactGroup.add(plinth);
-const plinthRing = new THREE.Mesh(new THREE.TorusGeometry(0.67, 0.026, 12, 36), bronzeMat);
+// 8A. Sleek Water-Hugging Octagonal Bluestone Sumeru Lotus Plinth (贴水八角青石须弥莲台, only 0.29m above water!)
+const plinthBasalt = basaltWallMat || slateWallMat || stoneMat;
+const plinthBase = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.94, 0.12, 8), plinthBasalt);
+plinthBase.rotation.y = Math.PI / 8;
+plinthBase.position.y = -1.52;
+plinthBase.castShadow = true;
+plinthBase.receiveShadow = true;
+
+const plinthWaist = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.74, 0.08, 8), slateWallMat || stoneMat);
+plinthWaist.rotation.y = Math.PI / 8;
+plinthWaist.position.y = -1.42;
+plinthWaist.castShadow = true;
+plinthWaist.receiveShadow = true;
+
+const plinthWaistGold = new THREE.Mesh(new THREE.CylinderGeometry(0.752, 0.752, 0.016, 8, 1, true), bronzeMat);
+plinthWaistGold.rotation.y = Math.PI / 8;
+plinthWaistGold.position.y = -1.42;
+
+const plinthDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.84, 0.11, 8), stoneMat);
+plinthDeck.rotation.y = Math.PI / 8;
+plinthDeck.position.y = -1.325;
+plinthDeck.castShadow = true;
+plinthDeck.receiveShadow = true;
+
+const plinthRing = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.014, 10, 36), bronzeMat);
 plinthRing.rotation.x = Math.PI / 2;
-plinthRing.position.y = -0.37;
-artifactGroup.add(plinthRing);
+plinthRing.position.y = -1.268;
+artifactGroup.add(plinthBase, plinthWaist, plinthWaistGold, plinthDeck, plinthRing);
+
+// 8B. Gilded Architectural Survey & Azimuth Measurement Halo floating gently above mirror water!
+const surveyHaloMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  toneMapped: false,
+  side: THREE.DoubleSide,
+  uniforms: {
+    uTime: { value: 0 },
+    uFocus: { value: 0 },
+    uExplode: { value: 0 }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform float uTime;
+    uniform float uFocus;
+    uniform float uExplode;
+    varying vec2 vUv;
+    void main() {
+      vec2 p = (vUv - 0.5) * 2.0;
+      float r = length(p);
+      if (r < 0.52 || r > 1.0) discard;
+      float ang = atan(p.y, p.x);
+
+      // Ultra-crisp concentric museum survey hairlines
+      float ringIn  = exp(-pow((r - 0.62) / 0.0045, 2.0)) * 0.72;
+      float ringMid = exp(-pow((r - 0.78) / 0.0038, 2.0)) * 0.56;
+      float ringOut = exp(-pow((r - 0.94) / 0.0042, 2.0)) * 0.48;
+
+      // 12 primary radial beam-axis marks + 36 fine degree graduation ticks
+      float tick12 = smoothstep(0.985, 0.998, abs(cos((ang - uTime * 0.04) * 6.0)))
+                   * smoothstep(0.62, 0.64, r) * (1.0 - smoothstep(0.93, 0.95, r)) * 0.62;
+      float tick36 = smoothstep(0.96, 0.995, abs(cos((ang + uTime * 0.025) * 18.0)))
+                   * smoothstep(0.78, 0.79, r) * (1.0 - smoothstep(0.845, 0.855, r)) * 0.45;
+
+      // Subtle slow vernier measurement arc sweeping around outer ring
+      float arcA = smoothstep(0.45, 0.96, cos(ang - uTime * 0.22)) * exp(-pow((r - 0.94) / 0.0075, 2.0)) * 0.65;
+
+      float mask = ringIn + ringMid + ringOut + tick12 + tick36 + arcA;
+      float boost = 0.44 + 0.34 * uFocus + 0.28 * uExplode;
+      float alpha = clamp(mask * boost, 0.0, 0.82);
+      if (alpha < 0.006) discard;
+      vec3 col = mix(vec3(0.84, 0.69, 0.40), vec3(1.00, 0.91, 0.66), clamp(uFocus * 0.55 + uExplode * 0.45 + arcA * 0.4, 0.0, 1.0));
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+});
+const surveyHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 3.25), surveyHaloMat);
+surveyHaloMesh.rotation.x = -Math.PI / 2;
+surveyHaloMesh.position.y = -1.505;
+surveyHaloMesh.renderOrder = 3;
+artifactGroup.add(surveyHaloMesh);
 
 const beamsCore = new THREE.Group();
-beamsCore.position.y = -0.37;
+beamsCore.position.y = -1.265;
 artifactGroup.add(beamsCore);
+
+// 8C. Translucent Gilded Wireframe Projection of Wuyunlou's Curved Overhanging Eave Frame (五云楼局部飞檐线框投影)
+const wireframeEaveMat = new THREE.LineBasicMaterial({
+  color: 0xe6c178,
+  transparent: true,
+  opacity: 0.26,
+  depthWrite: false
+});
+const wireframeEaveGroup = new THREE.Group();
+(function buildWuyunlouWireframeEaves() {
+  const segs = [];
+  const pushSeg = (a, b) => { segs.push(a[0], a[1], a[2], b[0], b[1], b[2]); };
+
+  const yCollar = 2.48;
+  const yEaveMid = 2.06;
+  const yEaveTip = 2.18; // authentic Ming concave flying-eave corner upkick (反宇起翘)
+  const rIn = 0.44;
+  const rOut = 1.18;
+  const rTip = 1.34;
+
+  // Inner upper roof collar square + outer curved eave fascia profile
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let i = 0; i < 4; i++) {
+    const [cx0, cz0] = corners[i];
+    const [cx1, cz1] = corners[(i + 1) % 4];
+    // Upper roof collar square
+    pushSeg([cx0 * rIn, yCollar, cz0 * rIn], [cx1 * rIn, yCollar, cz1 * rIn]);
+    // Mid purlin frame square
+    pushSeg([cx0 * 0.84, 2.22, cz0 * 0.84], [cx1 * 0.84, 2.22, cz1 * 0.84]);
+    // Concave flying-eave curve along each roof face (6 segments per side)
+    const steps = 6;
+    for (let s = 0; s < steps; s++) {
+      const u0 = s / steps, u1 = (s + 1) / steps;
+      const evalEdge = (u) => {
+        const t = u * 2 - 1; // -1..+1
+        const px = THREE.MathUtils.lerp(cx0, cx1, u);
+        const pz = THREE.MathUtils.lerp(cz0, cz1, u);
+        const kick = t * t;
+        const rad = THREE.MathUtils.lerp(rOut, rTip, kick);
+        const py = THREE.MathUtils.lerp(yEaveMid, yEaveTip, kick);
+        return [px * rad, py, pz * rad];
+      };
+      pushSeg(evalEdge(u0), evalEdge(u1));
+    }
+    // Sweeping diagonal hip ridges (戗脊) from collar to upturned flying corners
+    const hipSteps = 5;
+    for (let s = 0; s < hipSteps; s++) {
+      const u0 = s / hipSteps, u1 = (s + 1) / hipSteps;
+      const evalHip = (u) => {
+        const rad = THREE.MathUtils.lerp(rIn, rTip, u);
+        const sag = Math.sin(u * Math.PI) * 0.14;
+        const py = THREE.MathUtils.lerp(yCollar, yEaveTip, u) - sag;
+        return [cx0 * rad, py, cz0 * rad];
+      };
+      pushSeg(evalHip(u0), evalHip(u1));
+    }
+    // Delicate vertical corner architectural reference hairlines framing the top-story cutaway volume
+    pushSeg([cx0 * 0.96, 0.72, cz0 * 0.96], [cx0 * 0.96, 2.08, cz0 * 0.96]);
+  }
+
+  const wfGeo = new THREE.BufferGeometry();
+  wfGeo.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
+  const wfLines = new THREE.LineSegments(wfGeo, wireframeEaveMat);
+  wireframeEaveGroup.add(wfLines);
+})();
+beamsCore.add(wireframeEaveGroup);
 
 // Lightweight fallback silhouette (hidden the instant /twelve_beams_baked.glb loads)
 const fallbackBeamsGroup = new THREE.Group();
-fallbackBeamsGroup.position.y = 1.02;
+fallbackBeamsGroup.position.y = 1.05;
 beamsCore.add(fallbackBeamsGroup);
-const masterCol = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 1.95, 8), timberMat);
+const masterCol = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 2.08, 8), timberMat);
 fallbackBeamsGroup.add(masterCol);
 
 const twelveBeams = [];
-const tierHeights = [-0.42, 0.06, 0.54];
+const tierHeights = [-0.46, 0.04, 0.54];
 for (let tier = 0; tier < 3; tier++) {
   for (let b = 0; b < 4; b++) {
     const ang = (b * Math.PI) / 2 + tier * (Math.PI / 6);
-    const len = 1.15 - tier * 0.10;
+    const len = 1.24 - tier * 0.08;
     const beam = new THREE.Group();
-    const woodBar = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.105, len), timberMat);
-    const tenonCap = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.115, 0.08), timberMat);
+    const woodBar = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.125, len), timberMat);
+    const tenonCap = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.135, 0.09), timberMat);
     tenonCap.position.z = len * 0.45;
     beam.add(woodBar, tenonCap);
     beam.rotation.y = ang;
@@ -355,91 +498,130 @@ for (let tier = 0; tier < 3; tier++) {
   }
 }
 
-// Conceptual True-Chamfered glTF 2.0 「一柱十二梁」 Mortise-and-Tenon Model (纯木梁枋 + 硬木楔榫 + 展示托座，无金属箍钉)
+// Shared 5 PBR material archetypes for the 30 pure-timber GLB nodes (zero duplicate material leaks!)
+const glbSharedMats = {
+  stone: new THREE.MeshStandardMaterial({
+    map: stoneDiff,
+    normalMap: stoneNor,
+    normalScale: new THREE.Vector2(1.0, 1.0),
+    roughnessMap: stoneRough,
+    color: 0x76828e,
+    roughness: 0.72,
+    metalness: 0.06,
+    envMapIntensity: 0.95,
+    vertexColors: true
+  }),
+  wedge: new THREE.MeshPhysicalMaterial({
+    map: woodDiff,
+    normalMap: woodNor,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: woodRough,
+    color: 0x5c341d,
+    roughness: 0.46,
+    metalness: 0.02,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.32,
+    envMapIntensity: 1.05,
+    vertexColors: true
+  }),
+  mortise: new THREE.MeshStandardMaterial({
+    color: 0x100a07,
+    roughness: 0.94,
+    metalness: 0.0,
+    vertexColors: true
+  }),
+  vermilion: new THREE.MeshPhysicalMaterial({
+    map: woodDiff,
+    normalMap: woodNor,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: woodRough,
+    color: 0x992e22,
+    roughness: 0.32,
+    metalness: 0.04,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 1.12,
+    vertexColors: true
+  }),
+  nanmu: new THREE.MeshPhysicalMaterial({
+    map: woodDiff,
+    normalMap: woodNor,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: woodRough,
+    color: 0xb17144,
+    roughness: 0.46,
+    metalness: 0.04,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.36,
+    envMapIntensity: 1.08,
+    vertexColors: true
+  })
+};
+
+// 8D. Fine Gilded Dashed Mortise-and-Tenon Assembly Guide Lines (visible during choreographed explode!)
+const guideLineMat = new THREE.LineDashedMaterial({
+  color: 0xf2cf82,
+  dashSize: 0.048,
+  gapSize: 0.032,
+  transparent: true,
+  opacity: 0.0,
+  depthWrite: false
+});
+let mortiseGuideLines = null;
+
+// Conceptual True-Chamfered glTF 2.0 「一柱十二梁」 Mortise-and-Tenon Model (纯木梁枋 + 硬木楔榫 + 覆盆柱础，无金属箍钉)
 const glbMovables = [];
 let beamsGlbLoaded = false;
 const beamsGltfLoader = new GLTFLoader(loadMgr);
-beamsGltfLoader.load('/twelve_beams_baked.glb?v=4', (gltf) => {
+beamsGltfLoader.load('/twelve_beams_baked.glb?v=5', (gltf) => {
   const glbRoot = gltf.scene;
-  glbRoot.scale.setScalar(0.68);
+  glbRoot.scale.setScalar(0.84);
+  const replacedOrigMats = new Set();
+  const guideVerts = [];
+  const seenGuideKeys = new Set();
+
   glbRoot.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.castShadow = true;
     obj.receiveShadow = true;
-    const mName = obj.material?.name || '';
+    const origMat = obj.material;
+    const mName = origMat?.name || '';
+    if (origMat && typeof origMat.dispose === 'function') replacedOrigMats.add(origMat);
+
     if (mName.includes('Stone')) {
-      obj.material = new THREE.MeshStandardMaterial({
-        map: stoneDiff,
-        normalMap: stoneNor,
-        normalScale: new THREE.Vector2(1.0, 1.0),
-        roughnessMap: stoneRough,
-        color: 0x76828e,
-        roughness: 0.72,
-        metalness: 0.06,
-        envMapIntensity: 0.95,
-        vertexColors: true
-      });
+      obj.material = glbSharedMats.stone;
     } else if (mName.includes('Hardwood') || mName.includes('Wedge') || mName.includes('Bronze')) {
-      obj.material = new THREE.MeshPhysicalMaterial({
-        map: woodDiff,
-        normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughnessMap: woodRough,
-        color: 0x5c341d,
-        roughness: 0.46,
-        metalness: 0.02,
-        clearcoat: 0.35,
-        clearcoatRoughness: 0.32,
-        envMapIntensity: 1.05,
-        vertexColors: true
-      });
+      obj.material = glbSharedMats.wedge;
     } else if (mName.includes('Mortise')) {
-      obj.material = new THREE.MeshStandardMaterial({
-        color: 0x100a07,
-        roughness: 0.94,
-        metalness: 0.0,
-        vertexColors: true
-      });
+      obj.material = glbSharedMats.mortise;
     } else if (mName.includes('Vermilion')) {
-      obj.material = new THREE.MeshPhysicalMaterial({
-        map: woodDiff,
-        normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.55, 0.55),
-        roughnessMap: woodRough,
-        color: 0x992e22,
-        roughness: 0.32,
-        metalness: 0.04,
-        clearcoat: 0.72,
-        clearcoatRoughness: 0.18,
-        envMapIntensity: 1.12,
-        vertexColors: true
-      });
+      obj.material = glbSharedMats.vermilion;
     } else {
-      obj.material = new THREE.MeshPhysicalMaterial({
-        map: woodDiff,
-        normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.95, 0.95),
-        roughnessMap: woodRough,
-        color: 0xb17144,
-        roughness: 0.46,
-        metalness: 0.04,
-        clearcoat: 0.28,
-        clearcoatRoughness: 0.36,
-        envMapIntensity: 1.08,
-        vertexColors: true
-      });
+      obj.material = glbSharedMats.nanmu;
     }
 
     const ex = obj.userData || {};
     if (ex.kind === 'beam' && Array.isArray(ex.dir)) {
+      const tier = ex.tier || 0;
+      const dx = ex.dir[0];
+      const dz = ex.dir[1];
       glbMovables.push({
         obj,
         kind: 'beam',
-        tier: ex.tier || 0,
-        dirX: ex.dir[0],
-        dirZ: ex.dir[1],
+        tier,
+        dirX: dx,
+        dirZ: dz,
         basePos: obj.position.clone()
       });
+      const yRef = typeof ex.y === 'number' ? ex.y : (0.84 + tier * 0.54);
+      const gKey = `${tier}:${dx.toFixed(2)}:${dz.toFixed(2)}`;
+      if (!seenGuideKeys.has(gKey)) {
+        seenGuideKeys.add(gKey);
+        guideVerts.push(
+          dx * 0.145, yRef, dz * 0.145,
+          dx * 0.66,  yRef + (tier - 1) * 0.12, dz * 0.66
+        );
+      }
     } else if (ex.kind === 'crown') {
       glbMovables.push({
         obj,
@@ -448,6 +630,20 @@ beamsGltfLoader.load('/twelve_beams_baked.glb?v=4', (gltf) => {
       });
     }
   });
+
+  for (const m of replacedOrigMats) {
+    try { m.dispose(); } catch (_) {}
+  }
+
+  if (guideVerts.length > 0) {
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.Float32BufferAttribute(guideVerts, 3));
+    mortiseGuideLines = new THREE.LineSegments(gGeo, guideLineMat);
+    mortiseGuideLines.computeLineDistances();
+    mortiseGuideLines.visible = false;
+    glbRoot.add(mortiseGuideLines);
+  }
+
   beamsCore.add(glbRoot);
   fallbackBeamsGroup.visible = false;
   beamsGlbLoaded = true;
@@ -457,13 +653,16 @@ beamsGltfLoader.load('/twelve_beams_baked.glb?v=4', (gltf) => {
 
 // Clickable invisible bounding cylinder for effortless Raycaster selection
 const artifactHit = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.95, 0.95, 2.45, 12),
+  new THREE.CylinderGeometry(1.12, 1.12, 2.75, 12),
   new THREE.MeshBasicMaterial({ visible: false })
 );
-artifactHit.position.y = 0.72;
+artifactHit.position.y = 0.10;
 artifactHit.userData = { kind: 'artifact' };
 artifactGroup.add(artifactHit);
 interactables.push(artifactHit);
+
+let beamsAngle = 0.35;
+let beamsFocusMix = 0.0;
 
 const tmpEuler = new THREE.Euler();
 const tmpQuat = new THREE.Quaternion();
@@ -534,24 +733,53 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, state }) {
     we.mat.uniforms.uFogColor.value.copy(curFog);
   }
 
-  beamsCore.rotation.y = t * 0.24;
-  state.beamsExplodeVal += ((state.beamsExploded ? 1.0 : 0.0) - state.beamsExplodeVal) * Math.min(1, dt * 4.5);
+  // Restrained meditative museum turn (slows even further during close disassembly inspection!)
+  const isInspectArt = Boolean(state.inspecting && state.inspecting.kind === 'artifact');
+  const isHoverArt = state.hoveredObj === artifactHit;
+  beamsFocusMix = THREE.MathUtils.damp(beamsFocusMix, (isInspectArt || isHoverArt) ? 1.0 : 0.0, 4.5, dt);
+  const turnSpeed = isInspectArt ? 0.042 : (isHoverArt ? 0.055 : 0.072);
+  beamsAngle += dt * turnSpeed;
+  beamsCore.rotation.y = beamsAngle;
+
+  state.beamsExplodeVal += ((state.beamsExploded ? 1.0 : 0.0) - state.beamsExplodeVal) * Math.min(1, dt * 3.8);
+  const ev = state.beamsExplodeVal;
+
+  surveyHaloMat.uniforms.uTime.value = t;
+  surveyHaloMat.uniforms.uFocus.value = beamsFocusMix;
+  surveyHaloMat.uniforms.uExplode.value = ev;
+
+  wireframeEaveGroup.position.y = ev * 0.18;
+  wireframeEaveMat.opacity = 0.28 + 0.28 * beamsFocusMix + 0.14 * ev;
+
+  if (mortiseGuideLines) {
+    const gOp = THREE.MathUtils.smoothstep(ev, 0.08, 0.58) * 0.88;
+    guideLineMat.opacity = gOp;
+    mortiseGuideLines.visible = gOp > 0.01;
+  }
+
   if (beamsGlbLoaded && glbMovables.length > 0) {
-    const beamE = THREE.MathUtils.smoothstep(state.beamsExplodeVal, 0.08, 1.0);
+    // Choreographed 3-tier staggered slide-out (lower -> mid -> upper -> dougong crown)
+    const tierEase = [
+      THREE.MathUtils.smoothstep(ev, 0.00, 0.70),
+      THREE.MathUtils.smoothstep(ev, 0.14, 0.84),
+      THREE.MathUtils.smoothstep(ev, 0.26, 0.96)
+    ];
+    const crownE = THREE.MathUtils.smoothstep(ev, 0.34, 1.00);
     for (const m of glbMovables) {
       if (m.kind === 'beam') {
-        m.obj.position.x = m.basePos.x + m.dirX * beamE * 0.44;
-        m.obj.position.z = m.basePos.z + m.dirZ * beamE * 0.44;
-        m.obj.position.y = m.basePos.y + (m.tier - 1) * beamE * 0.14;
+        const te = tierEase[Math.min(2, Math.max(0, m.tier))] || tierEase[0];
+        m.obj.position.x = m.basePos.x + m.dirX * te * 0.46;
+        m.obj.position.z = m.basePos.z + m.dirZ * te * 0.46;
+        m.obj.position.y = m.basePos.y + (m.tier - 1) * te * 0.13;
       } else if (m.kind === 'crown') {
-        m.obj.position.y = m.basePos.y + beamE * 0.36;
+        m.obj.position.y = m.basePos.y + crownE * 0.30;
       }
     }
   } else {
     for (const b of twelveBeams) {
-      b.mesh.position.x = b.dirX * state.beamsExplodeVal * 0.42;
-      b.mesh.position.z = b.dirZ * state.beamsExplodeVal * 0.42;
-      b.mesh.position.y = b.baseY + (b.tier - 1) * state.beamsExplodeVal * 0.26;
+      b.mesh.position.x = b.dirX * ev * 0.44;
+      b.mesh.position.z = b.dirZ * ev * 0.44;
+      b.mesh.position.y = b.baseY + (b.tier - 1) * ev * 0.24;
     }
   }
 }
