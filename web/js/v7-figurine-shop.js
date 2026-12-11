@@ -300,8 +300,8 @@ function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRedrawn) 
 
   const frontLip = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.06, 0.16), walnutMat);
   frontLip.position.set(0, 0.17, 0.20);
-  const backLip = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.09, 0.18), walnutMat);
-  backLip.position.set(0, 0.185, -0.19);
+  const backLip = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.06, 0.16), walnutMat);
+  backLip.position.set(0, 0.17, -0.20);
   const frontBrassBar = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.016, 0.016), brassInlayMat);
   frontBrassBar.position.set(0, 0.07, 0.284);
   group.add(easelBase, frontLip, backLip, frontBrassBar);
@@ -387,7 +387,7 @@ function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRedrawn) 
     [edgeGoldMat, edgeGoldMat, edgeGoldMat, edgeGoldMat, frontMat, backMat]
   );
   cardMesh.position.set(0, 0.94, 0.01);
-  cardMesh.rotation.x = -0.11;
+  cardMesh.rotation.x = -0.055;
   cardMesh.castShadow = true;
   cardMesh.receiveShadow = true;
   group.add(cardMesh);
@@ -447,10 +447,12 @@ export function initWudangFigurineShop({
   let modelStage = null;
   let gltfLoader = null;
   let resizeObserver = null;
+  let resizeListener = null;
   let intersectionObserver = null;
   let rafId = 0;
   let lastFrameTs = 0;
   const glbCache = new Map();
+  const glbPending = new Map();
   let activeModelWrap = null;
   let activeModelItem = null;
   let activeMovables = [];
@@ -459,6 +461,17 @@ export function initWudangFigurineShop({
   let loadSeq = 0;
   let stageInitialized = false;
   let lastRenderedItemId = null;
+  let pendingScrollToShop = false;
+
+  const flipAnim = {
+    active: false,
+    startMs: 0,
+    durationMs: 420,
+    fromY: 0,
+    toY: 0,
+    fromPitch: 0.13,
+    toPitch: 0.13
+  };
 
   const orbit = {
     rotY: -0.22,
@@ -552,6 +565,28 @@ export function initWudangFigurineShop({
     }
   }
 
+  function handlePageShow(e) {
+    if (e && e.persisted && !state.disposed && state.inView) {
+      renderOneFrame();
+      wakeLoop();
+    }
+  }
+
+  function rebuildEnvironment() {
+    if (!renderer || !scene) return;
+    if (pmremRT) {
+      try { pmremRT.dispose(); } catch (_) {}
+      pmremRT = null;
+    }
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    pmremRT = pmremGen.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    pmremGen.dispose();
+    scene.environment = pmremRT.texture;
+    scene.environmentIntensity = 0.88;
+  }
+
   function handlePageHide(e) {
     // Preserve full WebGL state when browser stores page in bfcache
     if (e && e.persisted) {
@@ -562,10 +597,13 @@ export function initWudangFigurineShop({
     stopLoop();
     try {
       if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
+      if (resizeListener) { window.removeEventListener('resize', resizeListener); resizeListener = null; }
       if (intersectionObserver) { intersectionObserver.disconnect(); intersectionObserver = null; }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('pagehide', handlePageHide);
       clearActiveModel();
+      glbPending.clear();
       for (const cachedScene of glbCache.values()) {
         disposeObjectResources(cachedScene, { disposeGeometry: true, onlyShopOwned: false });
       }
@@ -611,22 +649,22 @@ export function initWudangFigurineShop({
     });
     renderer.domElement.addEventListener('webglcontextrestored', () => {
       state.contextLost = false;
+      rebuildEnvironment();
+      if (plinthTopTex) plinthTopTex.needsUpdate = true;
+      if (activeModelWrap?.userData?.isPostcardExhibit && typeof activeModelWrap.userData.repaint === 'function') {
+        activeModelWrap.userData.repaint();
+      }
       hideLoader();
+      renderOneFrame();
       wakeLoop();
     });
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 40);
-    camera.position.set(0, 1.35, 5.15);
-    camera.lookAt(0, 0.72, 0);
+    camera.position.set(0, 1.35, 5.65);
+    camera.lookAt(0, 0.56, 0);
 
-    const pmremGen = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    pmremRT = pmremGen.fromScene(roomEnv, 0.04);
-    roomEnv.dispose();
-    pmremGen.dispose();
-    scene.environment = pmremRT.texture;
-    scene.environmentIntensity = 0.88;
+    rebuildEnvironment();
 
     hemiLight = new THREE.HemisphereLight(0xf5e8d2, 0x1d2634, 0.95);
     scene.add(hemiLight);
@@ -676,23 +714,23 @@ export function initWudangFigurineShop({
     });
 
     const upperDeck = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.24, 1.31, 0.14, 48),
+      new THREE.CylinderGeometry(1.12, 1.18, 0.13, 48),
       [lacquerMat, topDiskMat, lacquerMat]
     );
-    upperDeck.position.y = -0.07;
+    upperDeck.position.y = -0.065;
     upperDeck.receiveShadow = true;
 
-    const lowerBase = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.44, 0.14, 48), lacquerMat);
-    lowerBase.position.y = -0.21;
+    const lowerBase = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.28, 0.13, 48), lacquerMat);
+    lowerBase.position.y = -0.195;
     lowerBase.receiveShadow = true;
 
-    const brassRim = new THREE.Mesh(new THREE.TorusGeometry(1.26, 0.015, 12, 64), brassMat);
+    const brassRim = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.014, 12, 64), brassMat);
     brassRim.rotation.x = Math.PI / 2;
-    brassRim.position.y = -0.003;
+    brassRim.position.y = -0.002;
 
-    const brassBaseRim = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.012, 10, 64), brassMat);
+    const brassBaseRim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.011, 10, 64), brassMat);
     brassBaseRim.rotation.x = Math.PI / 2;
-    brassBaseRim.position.y = -0.14;
+    brassBaseRim.position.y = -0.13;
 
     plinthGroup.add(upperDeck, lowerBase, brassRim, brassBaseRim);
     scene.add(plinthGroup);
@@ -719,6 +757,7 @@ export function initWudangFigurineShop({
     canvasWrap.addEventListener('pointerdown', (e) => {
       if (orbit.dragging || !e.isPrimary) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      flipAnim.active = false;
       orbit.dragging = true;
       orbit.pointerId = e.pointerId;
       orbit.lastX = e.clientX;
@@ -789,10 +828,12 @@ export function initWudangFigurineShop({
       resizeObserver = new ResizeObserver(onResize);
       resizeObserver.observe(canvasWrap);
     } else {
-      window.addEventListener('resize', onResize);
+      resizeListener = onResize;
+      window.addEventListener('resize', resizeListener);
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
     window.addEventListener('pagehide', handlePageHide);
   }
 
@@ -904,10 +945,13 @@ export function initWudangFigurineShop({
           const tier = Number(ex.tier || 0);
           const yCoord = Number(ex.y ?? basePos.y);
           activeMovables.push({ obj, kind: 'beam', tier, dirX: dir[0], dirZ: dir[1], basePos });
-          guideVerts.push(
-            0, yCoord, 0,
-            dir[0] * 0.52, yCoord + (tier - 1) * 0.14, dir[1] * 0.52
-          );
+          // Emit one dashed guide line per beam (skip wedge child duplicates)
+          if (!String(obj.name || '').includes('Wedge')) {
+            guideVerts.push(
+              0, yCoord, 0,
+              dir[0] * 0.52, yCoord + (tier - 1) * 0.14, dir[1] * 0.52
+            );
+          }
         } else if (ex.kind === 'crown') {
           activeMovables.push({ obj, kind: 'crown', basePos: obj.position.clone() });
         }
@@ -977,22 +1021,48 @@ export function initWudangFigurineShop({
     }
 
     // Clear previous exhibit cleanly before async load so stale meshes cannot be mutated mid-flight
+    flipAnim.active = false;
     clearActiveModel();
     if (flightStandGroup) flightStandGroup.visible = false;
     renderOneFrame();
     setLoaderState(`正在入柜《${item.title.split('·')[0].trim()}》3D 原模…`, { spinner: true, retry: false });
 
-    gltfLoader.load(
-      url,
-      (gltf) => {
-        if (state.disposed || !gltf || !gltf.scene) return;
-        glbCache.set(url, gltf.scene);
-        if (seq !== loadSeq) return;
-        mountParsedModel(item, gltf.scene);
+    let pendingPromise = glbPending.get(url);
+    if (!pendingPromise) {
+      pendingPromise = new Promise((resolve, reject) => {
+        gltfLoader.load(
+          url,
+          (gltf) => {
+            glbPending.delete(url);
+            if (!gltf || !gltf.scene) {
+              reject(new Error('Empty GLTF scene'));
+              return;
+            }
+            if (state.disposed) {
+              disposeObjectResources(gltf.scene, { disposeGeometry: true, onlyShopOwned: false });
+              reject(new Error('Disposed'));
+              return;
+            }
+            glbCache.set(url, gltf.scene);
+            resolve(gltf.scene);
+          },
+          undefined,
+          (err) => {
+            glbPending.delete(url);
+            reject(err || new Error('GLB load failed'));
+          }
+        );
+      });
+      glbPending.set(url, pendingPromise);
+    }
+
+    pendingPromise.then(
+      (sceneObj) => {
+        if (state.disposed || seq !== loadSeq) return;
+        mountParsedModel(item, sceneObj);
       },
-      undefined,
       () => {
-        if (seq === loadSeq) {
+        if (!state.disposed && seq === loadSeq) {
           setLoaderState('三维展品加载受阻，可点击重试或先浏览右侧工艺说明', { spinner: false, retry: true });
         }
       }
@@ -1029,14 +1099,35 @@ export function initWudangFigurineShop({
     const dt = lastFrameTs ? Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000)) : 0.016;
     lastFrameTs = now;
 
-    if (!orbit.dragging && state.autoRotate) {
-      orbit.targetRotY += dt * 0.30;
+    if (flipAnim.active) {
+      const u = Math.min(1, Math.max(0, (now - flipAnim.startMs) / flipAnim.durationMs));
+      const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      orbit.rotY = flipAnim.fromY + (flipAnim.toY - flipAnim.fromY) * ease;
+      orbit.targetRotY = orbit.rotY;
+      orbit.pitch = flipAnim.fromPitch + (flipAnim.toPitch - flipAnim.fromPitch) * ease;
+      orbit.targetPitch = orbit.pitch;
+      if (u >= 1) {
+        orbit.rotY = orbit.targetRotY = flipAnim.toY;
+        orbit.pitch = orbit.targetPitch = flipAnim.toPitch;
+        flipAnim.active = false;
+      }
+    } else {
+      if (!orbit.dragging && state.autoRotate) {
+        orbit.targetRotY += dt * 0.30;
+      }
+      orbit.rotY += (orbit.targetRotY - orbit.rotY) * (1 - Math.exp(-7.5 * dt));
+      orbit.pitch += (orbit.targetPitch - orbit.pitch) * (1 - Math.exp(-7.5 * dt));
     }
-    orbit.rotY += (orbit.targetRotY - orbit.rotY) * (1 - Math.exp(-7.5 * dt));
-    orbit.pitch += (orbit.targetPitch - orbit.pitch) * (1 - Math.exp(-7.5 * dt));
     orbit.zoom += (orbit.targetZoom - orbit.zoom) * (1 - Math.exp(-8.0 * dt));
 
     const mounted = activeModelItem || getActiveItem();
+    if (mounted?.kind === 'postcard' && !flipAnim.active) {
+      const facingBack = Math.cos(orbit.rotY) < 0;
+      if (facingBack !== state.postcardBack) {
+        state.postcardBack = facingBack;
+        syncFlipButtonInPlace();
+      }
+    }
     const bobbing = Boolean(activeModelWrap && mounted?.camera?.flightStand && !isReducedMotion());
     if (bobbing) {
       activeModelWrap.position.y = Math.sin(now * 0.0022) * 0.030;
@@ -1047,34 +1138,14 @@ export function initWudangFigurineShop({
     const targetEv = state.exploded ? 1.0 : 0.0;
     if (activeMovables.length > 0) {
       state.explodeVal += (targetEv - state.explodeVal) * (1 - Math.exp(-4.6 * dt));
-      const ev = state.explodeVal;
-      const tierEase = [
-        THREE.MathUtils.smoothstep(ev, 0.00, 0.70),
-        THREE.MathUtils.smoothstep(ev, 0.14, 0.84),
-        THREE.MathUtils.smoothstep(ev, 0.26, 0.96)
-      ];
-      const crownE = THREE.MathUtils.smoothstep(ev, 0.34, 1.00);
-      for (const m of activeMovables) {
-        if (m.kind === 'beam') {
-          const te = tierEase[Math.min(2, Math.max(0, m.tier))] || tierEase[0];
-          m.obj.position.x = m.basePos.x + m.dirX * te * 0.48;
-          m.obj.position.z = m.basePos.z + m.dirZ * te * 0.48;
-          m.obj.position.y = m.basePos.y + (m.tier - 1) * te * 0.14;
-        } else if (m.kind === 'crown') {
-          m.obj.position.y = m.basePos.y + crownE * 0.34;
-        }
-      }
-      if (activeGuideLines && activeGuideMat) {
-        const op = THREE.MathUtils.smoothstep(ev, 0.08, 0.55) * 0.88;
-        activeGuideMat.opacity = op;
-        activeGuideLines.visible = op > 0.01;
-      }
+      applyExplodePositions(state.explodeVal);
     }
 
     renderOneFrame();
 
     // Sleep when settled & idle (saves battery/GPU when autoRotate is paused or reduced-motion is enabled)
-    const settled = !state.autoRotate
+    const settled = !flipAnim.active
+      && !state.autoRotate
       && !orbit.dragging
       && !bobbing
       && Math.abs(orbit.targetRotY - orbit.rotY) < 0.0005
@@ -1108,12 +1179,27 @@ export function initWudangFigurineShop({
     }
   }
 
+  function syncExplodeButtonInPlace() {
+    const btn = dom.contextActions?.querySelector('button[data-ctx="explode"]');
+    if (!btn) return;
+    btn.classList.toggle('is-explode', state.exploded);
+    btn.setAttribute('aria-pressed', state.exploded ? 'true' : 'false');
+    btn.textContent = state.exploded ? '复位十二梁榫卯' : '拆解十二梁榫卯结构';
+  }
+
+  function syncFlipButtonInPlace() {
+    const btn = dom.contextActions?.querySelector('button[data-ctx="flip"]');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', state.postcardBack ? 'true' : 'false');
+    btn.textContent = state.postcardBack ? '翻回花笺正面 ↻' : '翻看花笺背面 ↻';
+  }
+
   function renderContextualActions(item) {
     if (!dom.contextActions) return;
     if (item.kind === 'postcard') {
       dom.contextActions.innerHTML = `
         <button type="button" class="fig-cta-primary" data-ctx="shichen">落印定制此刻《武当云海时辰笺》 ↗</button>
-        <button type="button" class="fig-cta-secondary" data-ctx="flip">${state.postcardBack ? '翻回花笺正面 ↻' : '翻看花笺背面 ↻'}</button>
+        <button type="button" class="fig-cta-secondary" data-ctx="flip" aria-pressed="${state.postcardBack ? 'true' : 'false'}">${state.postcardBack ? '翻回花笺正面 ↻' : '翻看花笺背面 ↻'}</button>
       `;
     } else if (item.camera?.explodable) {
       dom.contextActions.innerHTML = `
@@ -1126,10 +1212,19 @@ export function initWudangFigurineShop({
     }
   }
 
+  function resolveItemAltitude(item, finish) {
+    if (item.kind === 'postcard' && finish?.id) {
+      const m = V7_MOTIFS.find((it) => it.id === finish.id);
+      if (m?.alt) return m.alt;
+    }
+    return item.altitudeM;
+  }
+
   function renderActiveItemUI({ finishOnly = false } = {}) {
     const item = getActiveItem();
     if (!item) return;
     const finish = getSelectedFinish(item);
+    const activeAltM = resolveItemAltitude(item, finish);
     const unlockedList = getUnlockedWonders() || [];
     const wonderUnlocked = Boolean(item.wonderId && unlockedList.includes(item.wonderId));
 
@@ -1137,6 +1232,8 @@ export function initWudangFigurineShop({
     if (finishOnly && lastRenderedItemId === item.id) {
       dom.finishName.textContent = finish.name;
       dom.finishDesc.textContent = finish.desc;
+      dom.stageRealm.textContent = `${item.realm} · ALT ${activeAltM}M`;
+      dom.altTag.textContent = `ALT ${activeAltM}M`;
       dom.finishGrid.querySelectorAll('button[data-finish]').forEach((btn) => {
         const selected = btn.dataset.finish === finish.id;
         btn.classList.toggle('is-selected', selected);
@@ -1147,7 +1244,7 @@ export function initWudangFigurineShop({
 
     lastRenderedItemId = item.id;
     dom.sealBadge.textContent = item.sealChar;
-    dom.stageRealm.textContent = `${item.realm} · ALT ${item.altitudeM}M`;
+    dom.stageRealm.textContent = `${item.realm} · ALT ${activeAltM}M`;
     dom.stageNo.textContent = `EXHIBIT NO. ${item.no} / ${String(state.catalog.items.length).padStart(2, '0')}`;
 
     dom.wonderBadge.classList.toggle('is-unlocked', Boolean(wonderUnlocked && item.wonderGift));
@@ -1156,7 +1253,7 @@ export function initWudangFigurineShop({
     }
 
     dom.badgeTag.textContent = item.badge;
-    dom.altTag.textContent = `ALT ${item.altitudeM}M`;
+    dom.altTag.textContent = `ALT ${activeAltM}M`;
     dom.title.textContent = item.title;
     dom.subtitle.textContent = item.subtitle;
     dom.quote.textContent = item.quote;
@@ -1218,39 +1315,96 @@ export function initWudangFigurineShop({
     state.exploded = false;
     state.explodeVal = 0;
     state.postcardBack = false;
+    flipAnim.active = false;
     playUiFoley('qing');
     renderActiveItemUI();
-    if (focusTab && dom.shelfTabs[nextIdx]) {
-      dom.shelfTabs[nextIdx].focus();
+    const tabEl = dom.shelfTabs[nextIdx];
+    if (tabEl) {
+      if (focusTab) tabEl.focus();
+      try {
+        tabEl.scrollIntoView({ behavior: isReducedMotion() ? 'auto' : 'smooth', inline: 'nearest', block: 'nearest' });
+      } catch (_) {}
     }
     if (!stageInitialized) ensureStageReady();
     else loadModelForActiveItem();
+  }
+
+  function applyExplodePositions(ev) {
+    const tierEase = [
+      THREE.MathUtils.smoothstep(ev, 0.00, 0.70),
+      THREE.MathUtils.smoothstep(ev, 0.14, 0.84),
+      THREE.MathUtils.smoothstep(ev, 0.26, 0.96)
+    ];
+    const crownE = THREE.MathUtils.smoothstep(ev, 0.34, 1.00);
+    for (const m of activeMovables) {
+      if (m.kind === 'beam') {
+        const te = tierEase[Math.min(2, Math.max(0, m.tier))] || tierEase[0];
+        m.obj.position.x = m.basePos.x + m.dirX * te * 0.48;
+        m.obj.position.z = m.basePos.z + m.dirZ * te * 0.48;
+        m.obj.position.y = m.basePos.y + (m.tier - 1) * te * 0.14;
+      } else if (m.kind === 'crown') {
+        m.obj.position.y = m.basePos.y + crownE * 0.34;
+      }
+    }
+    if (activeGuideLines && activeGuideMat) {
+      const op = THREE.MathUtils.smoothstep(ev, 0.08, 0.55) * 0.88;
+      activeGuideMat.opacity = op;
+      activeGuideLines.visible = op > 0.01;
+    }
   }
 
   function toggleTwelveBeamsExplode() {
     const item = getActiveItem();
     if (!item?.camera?.explodable) return;
     state.exploded = !state.exploded;
-    renderContextualActions(item);
+    syncExplodeButtonInPlace();
     playUiFoley('wood');
+    if (isReducedMotion()) {
+      state.explodeVal = state.exploded ? 1.0 : 0.0;
+      applyExplodePositions(state.explodeVal);
+      renderOneFrame();
+      return;
+    }
     wakeLoop();
   }
 
   function togglePostcardFlip() {
     const item = getActiveItem();
     if (item?.kind !== 'postcard') return;
-    state.postcardBack = !state.postcardBack;
     // Pause auto-rotation when inspecting front/back face so the card stays readable
     if (state.autoRotate) {
       state.autoRotate = false;
       syncAutoRotateUI();
     }
-    const baseFront = item.camera?.initRotY ?? 0.28;
-    const targetAngle = state.postcardBack ? (Math.PI + 0.14) : baseFront;
-    const currentCycles = Math.round((orbit.rotY - targetAngle) / (Math.PI * 2));
-    orbit.targetRotY = targetAngle + currentCycles * Math.PI * 2;
-    renderContextualActions(item);
+    const currentlyBack = Math.cos(orbit.rotY) < 0;
+    const nextBack = !currentlyBack;
+    state.postcardBack = nextBack;
+    syncFlipButtonInPlace();
+
+    const baseFront = item.camera?.initRotY ?? 0.26;
+    const targetBase = nextBack ? (Math.PI - 0.16) : baseFront;
+    let delta = ((targetBase - orbit.rotY) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    if (delta > Math.PI * 1.5) delta -= Math.PI * 2;
+    if (Math.abs(delta) < 0.2) delta = Math.PI;
+    const toY = orbit.rotY + delta;
+    const toPitch = nextBack ? 0.08 : (item.camera?.initPitch ?? 0.13);
+
     playUiFoley('qing');
+    if (isReducedMotion()) {
+      flipAnim.active = false;
+      orbit.rotY = orbit.targetRotY = toY;
+      orbit.pitch = orbit.targetPitch = toPitch;
+      renderOneFrame();
+      return;
+    }
+
+    flipAnim.active = true;
+    flipAnim.startMs = performance.now();
+    flipAnim.durationMs = 420;
+    flipAnim.fromY = orbit.rotY;
+    flipAnim.toY = toY;
+    flipAnim.fromPitch = orbit.pitch;
+    flipAnim.toPitch = toPitch;
     wakeLoop();
   }
 
@@ -1461,12 +1615,22 @@ export function initWudangFigurineShop({
     });
     dom.resetBtn.addEventListener('click', () => {
       const item = getActiveItem();
-      orbit.targetRotY = item?.camera?.initRotY ?? 0.35;
-      orbit.targetPitch = item?.camera?.initPitch ?? 0.22;
+      flipAnim.active = false;
+      const baseRot = item?.camera?.initRotY ?? 0.35;
+      const normalizedTarget = baseRot + Math.round((orbit.rotY - baseRot) / (Math.PI * 2)) * Math.PI * 2;
+      orbit.targetRotY = normalizedTarget;
+      orbit.targetPitch = item?.camera?.initPitch ?? 0.20;
       orbit.targetZoom = 1.0;
       if (state.postcardBack) {
         state.postcardBack = false;
-        if (item) renderContextualActions(item);
+        syncFlipButtonInPlace();
+      }
+      if (isReducedMotion()) {
+        orbit.rotY = orbit.targetRotY;
+        orbit.pitch = orbit.targetPitch;
+        orbit.zoom = orbit.targetZoom;
+        renderOneFrame();
+        return;
       }
       wakeLoop();
     });
@@ -1525,7 +1689,7 @@ export function initWudangFigurineShop({
 
   async function bootCatalog() {
     try {
-      const res = await fetch('/data/wudang-figurines.json?v=2');
+      const res = await fetch('/data/wudang-figurines.json?v=3');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!data || !Array.isArray(data.items) || !data.items.length) {
@@ -1534,6 +1698,10 @@ export function initWudangFigurineShop({
       state.catalog = data;
       state.loaded = true;
       buildShellDOM(data);
+      if (pendingScrollToShop) {
+        pendingScrollToShop = false;
+        scrollToShop();
+      }
     } catch (_) {
       state.loaded = false;
       renderCatalogFallback();
@@ -1560,6 +1728,10 @@ export function initWudangFigurineShop({
   }
 
   function scrollToShop() {
+    if (!state.loaded) {
+      pendingScrollToShop = true;
+      return;
+    }
     ensureStageReady();
     mountEl.scrollIntoView({ behavior: isReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   }

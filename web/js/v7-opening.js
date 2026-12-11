@@ -9,7 +9,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=16';
 import { buildActs3And4 } from './v7-acts34.js?v=23';
-import { initV7Epilogue } from './v7-epilogue.js?v=17';
+import { initV7Epilogue } from './v7-epilogue.js?v=18';
 import { wudangAudio } from './v7-audio-engine.js?v=1';
 
 import {

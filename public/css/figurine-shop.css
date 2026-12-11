@@ -54,7 +54,7 @@
   font-size: 12.5px;
   line-height: 1.7;
   letter-spacing: 1px;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.52));
+  color: rgba(246, 241, 231, 0.62);
 }
 
 .fig-head-colophon {
@@ -78,7 +78,7 @@
 .fig-head-colophon span {
   font-size: 11px;
   letter-spacing: 1px;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.52));
+  color: rgba(246, 241, 231, 0.58);
 }
 
 /* ----- TOP 5-EXHIBIT CURATORIAL INDEX STRIP (IMMEDIATELY VISIBLE ABOVE VITRINE) ----- */
@@ -321,7 +321,7 @@
 .fig-stage-hint {
   font-size: 10.5px;
   letter-spacing: 1.4px;
-  color: rgba(246, 241, 231, 0.42);
+  color: rgba(246, 241, 231, 0.60);
   text-align: right;
 }
 
@@ -606,7 +606,7 @@
 .fig-finish-desc {
   font-size: 11.5px;
   line-height: 1.55;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.56));
+  color: rgba(246, 241, 231, 0.64);
   min-height: 18px;
 }
 
@@ -651,7 +651,7 @@
 .fig-ed-desc {
   font-size: 11px;
   line-height: 1.5;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.54));
+  color: rgba(246, 241, 231, 0.62);
 }
 
 /* Craft Specs 2x2 Grid */
@@ -743,7 +743,7 @@
   font-size: 11px;
   line-height: 1.6;
   letter-spacing: 0.6px;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.48));
+  color: rgba(246, 241, 231, 0.58);
 }
 
 .fig-catalog-fallback {
@@ -776,6 +776,12 @@
 }
 
 /* ----- RESPONSIVE BREAKPOINTS ----- */
+@media (max-width: 1380px) {
+  .fig-finish-grid.is-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1080px) {
   .fig-head-colophon {
     align-items: flex-start;
@@ -788,18 +794,21 @@
   .fig-stage-viewport {
     min-height: 380px;
   }
-  .fig-finish-grid.is-four {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 640px) {
+  .epi-topstrip-nav {
+    justify-content: flex-start;
+  }
   .fig-shelf-rail {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+    padding-right: 26px;
   }
   .fig-shelf-rail::-webkit-scrollbar {
     display: none;
@@ -824,6 +833,11 @@
     top: 16px;
     left: 16px;
     right: 16px;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .fig-stage-top-right {
+    align-items: flex-start;
   }
   .fig-stage-hint {
     display: none;
@@ -838,9 +852,13 @@
     gap: 5px;
   }
   .fig-ctrl-btn {
-    padding: 5px 8px;
-    font-size: 10.5px;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 11px;
     letter-spacing: 0.8px;
+  }
+  .fig-ctrl-icon {
+    min-width: 36px;
   }
   .fig-finish-grid,
   .fig-finish-grid.is-four {
@@ -857,6 +875,7 @@
   .fig-cta-secondary {
     width: 100%;
     text-align: center;
+    padding: 11px 16px;
   }
 }
 

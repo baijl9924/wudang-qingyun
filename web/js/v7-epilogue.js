@@ -8,7 +8,7 @@
  */
 
 import { wudangAudio } from './v7-audio-engine.js?v=1';
-import { initWudangFigurineShop } from './v7-figurine-shop.js?v=3';
+import { initWudangFigurineShop } from './v7-figurine-shop.js?v=4';
 import {
   V7_MOTIFS,
   CURATED_SEAL_CHARS,
