@@ -369,16 +369,6 @@ function injectInterludeStyles() {
       border-color: #D4AF6A;
       background: rgba(140, 45, 35, 0.42);
     }
-    .wdi-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #D4AF6A;
-      transition: opacity 0.3s ease, background 0.3s ease;
-    }
-    .wdi-btn.wdi-muted .wdi-dot {
-      background: rgba(246, 241, 231, 0.35);
-    }
 
     @media (max-width: 760px) {
       .wdi-story-block { max-width: 88vw; }
@@ -727,8 +717,6 @@ export function createWudangInterlude({
   let storyTagEl = null;
   let subtitleEl = null;
   let hintEl = null;
-  let soundBtnEl = null;
-  let soundLabelEl = null;
   let barItems = [];
   let barFills = [];
   let charSpans = [];
@@ -784,10 +772,6 @@ export function createWudangInterlude({
           </div>
           <div class="wdi-hint">滚轮可自主控制进度</div>
           <div class="wdi-controls">
-            <button type="button" class="wdi-btn wdi-btn-sound">
-              <span class="wdi-dot"></span>
-              <span class="wdi-sound-label">声景 · 开</span>
-            </button>
             <button type="button" class="wdi-btn wdi-btn-skip">跳过序幕 (Skip)</button>
           </div>
         </div>
@@ -809,8 +793,6 @@ export function createWudangInterlude({
     storyTagEl = rootEl.querySelector('.wdi-story-tag');
     subtitleEl = rootEl.querySelector('.wdi-subtitle');
     hintEl = rootEl.querySelector('.wdi-hint');
-    soundBtnEl = rootEl.querySelector('.wdi-btn-sound');
-    soundLabelEl = rootEl.querySelector('.wdi-sound-label');
     barItems = Array.from(rootEl.querySelectorAll('.wdi-bar-item'));
     barFills = Array.from(rootEl.querySelectorAll('.wdi-bar-fill'));
 
@@ -820,11 +802,6 @@ export function createWudangInterlude({
         const ch = Number(btn.dataset.ch) || 0;
         seek(ch + 0.06);
       });
-    });
-
-    soundBtnEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setSound(!audio.isSoundOn());
     });
 
     rootEl.querySelector('.wdi-btn-skip').addEventListener('click', (e) => {
@@ -999,13 +976,6 @@ export function createWudangInterlude({
   let completeFired = false;
   let touchY = 0;
 
-  function syncSoundButton() {
-    if (!soundBtnEl || !soundLabelEl) return;
-    const on = audio.isSoundOn();
-    soundBtnEl.classList.toggle('wdi-muted', !on);
-    soundLabelEl.textContent = on ? '声景 · 开' : '声景 · 静';
-  }
-
   function handleWheel(e) {
     if (!active) return;
     e.preventDefault();
@@ -1174,7 +1144,6 @@ export function createWudangInterlude({
 
     attachListeners();
     audio.start(withSound);
-    syncSoundButton();
     try { onSoundChange(audio.isSoundOn()); } catch (_) {}
 
     renderFrameAt(0);
@@ -1229,7 +1198,6 @@ export function createWudangInterlude({
 
   function setSound(on) {
     audio.setSound(!!on);
-    syncSoundButton();
     try { onSoundChange(audio.isSoundOn()); } catch (_) {}
   }
 

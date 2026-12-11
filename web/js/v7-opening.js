@@ -7,7 +7,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=13';
+import { createWudangInterlude } from './v7-interlude.js?v=14';
 import { buildActs3And4 } from './v7-acts34.js?v=21';
 import { initV7Epilogue } from './v7-epilogue.js?v=15';
 import { wudangAudio } from './v7-audio-engine.js?v=1';
