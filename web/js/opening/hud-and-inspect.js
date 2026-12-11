@@ -498,6 +498,7 @@ export function createOpeningHudAndInspect({
       const k = h.object.userData && h.object.userData.kind;
       if (k === 'golden_hall' && camera.position.z > -165.0) continue;
       if (k === 'xuanwu' && camera.position.z > -168.0) continue;
+      if ((k === 'zixiao_censer' || k === 'zixiao_hotspot') && (camera.position.z > -66.0 || camera.position.z < -94.5)) continue;
       return h;
     }
     return null;
@@ -638,7 +639,8 @@ export function createOpeningHudAndInspect({
       ['taiji_master', '云深见势 · 宗师一招半式', '远观云崖太极云手 · 600M', inspectTaijiMaster],
       ['taiji_cloud', '张三丰 · 太极拨云', '轻划云幕推手或点击细赏 · 720M', inspectTaijiCloud],
       ['feishu', '南岩小飞鼠 · 灵蝠掠云', '轻点引动红白鼯鼠滑翔 · 解锁福印', inspectFeishu],
-      ['xuanwu', '玄武龟蛇 · 水火既济', '点击细赏破晓云穹显象 · 1612M', inspectXuanwu]
+      ['xuanwu', '玄武龟蛇 · 水火既济', '点击细赏破晓云穹显象 · 1612M', inspectXuanwu],
+      ['zixiao_censer', '紫霄宝鼎 · 崇台檀香', '轻点引香细赏 · 780M', inspectZixiaoCenser]
     ];
     for (const [kind, title, sub, onClick] of landmarkLabelSpecs) {
       const el = document.createElement('button');
@@ -720,10 +722,16 @@ export function createOpeningHudAndInspect({
         if (!cloudIp || !cloudIp.xuanwuMesh || !cloudIp.xuanwuMesh.visible || camera.position.z > -166.0) { hideTag(item.el); continue; }
         projVec.set(6.2, TERRACE4_Y + 11.4, -241.0);
         maxDist = 56.0;
+      } else if (item.kind === 'zixiao_censer') {
+        if (!zixiaoDiorama || !zixiaoDiorama.censerPos || camera.position.z > -66.2 || camera.position.z < -83.2) { hideTag(item.el); continue; }
+        const cp = zixiaoDiorama.censerPos;
+        projVec.set(cp.x + 1.38, cp.y + 2.15, cp.z);
+        maxDist = 24.0;
+        minDist = 3.5;
       } else if (item.kind === 'zixiao_hotspot') {
         if (camera.position.z > -66.2 || camera.position.z < -91.5) { hideTag(item.el); continue; }
         const wp = item.he.worldPos;
-        const yOff = item.he.spot.id === 'zixiao_plaque' ? -2.35 : 0.10;
+        const yOff = item.he.spot.id === 'zixiao_plaque' ? 0.15 : 0.10;
         projVec.set(wp.x, wp.y + yOff, wp.z);
         maxDist = 42.0;
         minDist = 4.5;

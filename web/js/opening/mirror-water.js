@@ -101,7 +101,12 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
           float rr = sqrt((fk + 0.5) / 8.0) * blurR;
           vec4 suv = baseUv;
           suv.xy += vec2(cos(ang), sin(ang)) * rr;
-          refl += texture2DProj(tDiffuse, suv).rgb;
+          vec3 tap = texture2DProj(tDiffuse, suv).rgb;
+          // IEEE-754 finite guard: prevent any HalfFloat NaN/Inf from poisoning all 8 Vogel taps into black blobs!
+          if (!(tap.r >= 0.0 && tap.r < 32.0 && tap.g >= 0.0 && tap.g < 32.0 && tap.b >= 0.0 && tap.b < 32.0)) {
+            tap = uWaterTint;
+          }
+          refl += tap;
         }
         refl *= 0.125;
 

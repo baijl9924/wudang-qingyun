@@ -233,8 +233,29 @@ def make_mat_pbr(name, base_rgba, metallic=0.0, roughness=0.8,
     return mat
 
 
+def ensure_non_degenerate_uvs(bm, scale=1.0):
+    """Guarantee EVERY face has non-zero UV gradients so Three.js normal-map dFdx/dFdy NEVER produces NaN!"""
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        uvs = [lp[uv_layer].uv for lp in f.loops]
+        du = max(u.x for u in uvs) - min(u.x for u in uvs)
+        dv = max(u.y for u in uvs) - min(u.y for u in uvs)
+        if du < 1e-4 or dv < 1e-4:
+            n = f.normal
+            an = (abs(n.x), abs(n.y), abs(n.z))
+            for lp in f.loops:
+                co = lp.vert.co
+                if an[2] >= an[0] and an[2] >= an[1]:
+                    lp[uv_layer].uv = (co.x * scale, co.y * scale)
+                elif an[0] >= an[1]:
+                    lp[uv_layer].uv = (co.y * scale, co.z * scale)
+                else:
+                    lp[uv_layer].uv = (co.x * scale, co.z * scale)
+
+
 def create_mesh_obj(name, bm, mat=None, smooth=True, auto_smooth_deg=38.0):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ensure_non_degenerate_uvs(bm, scale=1.2)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -392,7 +413,7 @@ def build_bronze_body(mat_bronze_inscribed, mat_bronze_plain, mat_gold, mat_embe
     # 2A. Main Revolved Cauldron Belly (Z = 1.02 -> 2.02m) with exact cylindrical UV for 「紫 霄 宮」
     bm_belly = bmesh.new()
     belly_profile = [
-        (0.01, 1.02),
+        (0.06, 1.02),
         (0.32, 1.03),
         (0.49, 1.12),
         (0.57, 1.28),

@@ -119,7 +119,7 @@ export function attachZixiaoBlenderAssets({
   /* --------------------------------------------------------------------------
      2. P0 HERO: SCULPTED MING BRONZE CENSER (zixiao_censer.glb)
      -------------------------------------------------------------------------- */
-  loader.load('/models/zixiao_censer.glb?v=1', (gltf) => {
+  loader.load('/models/zixiao_censer.glb?v=2', (gltf) => {
     const model = gltf.scene;
     let validCenser = false;
     model.traverse((obj) => {

@@ -7,7 +7,7 @@ import {
   buildMingCloisterWings
 } from './zixiao-craft.js?v=5';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
-import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=3';
+import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=4';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
