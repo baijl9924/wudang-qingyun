@@ -769,8 +769,8 @@ export function buildMingCloisterWings({
     const sideDeck = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.36, wingLen + 0.7), stoneMat);
     sideDeck.position.set(sd * 11.30, TERRACE2_Y - 0.14, wingMidZ);
     sideDeck.receiveShadow = true;
-    const retain = new THREE.Mesh(new THREE.BoxGeometry(8.5, 3.6, wingLen + 0.7), basaltMat);
-    retain.position.set(sd * 11.40, TERRACE2_Y - 2.10, wingMidZ);
+    const retain = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.2, wingLen + 0.7), basaltMat);
+    retain.position.set(sd * 11.40, TERRACE2_Y - 2.90, wingMidZ);
     plazaGroup.add(sideDeck, retain);
 
     const curb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, wingLen + 0.25), basaltMat);

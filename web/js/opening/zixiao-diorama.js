@@ -5,10 +5,10 @@ import {
   makeCarvedBalustradeMaps,
   buildMingBronzeCenser,
   buildMingCloisterWings
-} from './zixiao-craft.js?v=5';
+} from './zixiao-craft.js?v=6';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
 import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=4';
-import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=1';
+import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=2';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
@@ -106,8 +106,8 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     basaltMat, darkBronzeMat, amberLanternMat, carvedBalMat
   });
 
-  buildZixiaoMountainGateFacade({
-    plazaGroup, TERRACE2_Y, STAIR_Z1, materials,
+  const gateFacade = buildZixiaoMountainGateFacade({
+    plazaGroup, TERRACE2_Y, STAIR_Z1, materials, fogAct1,
     basaltMat, darkBronzeMat, amberLanternMat, carvedBalMat
   });
 
@@ -836,6 +836,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     for (const cm of cypressMeshes) cm.visible = showRearBackdrop;
     for (const vp of valleyPuffs) vp.mesh.visible = showRearBackdrop;
     vestibule.update(t, showVestibule);
+    gateFacade.update(t, curFog, camZ);
     blenderAssets.update({ t, camZ });
 
     // Rear mountain backdrop & valley mist dissolve smoothly right as you cross into the hall (-93.5 -> -98.8)

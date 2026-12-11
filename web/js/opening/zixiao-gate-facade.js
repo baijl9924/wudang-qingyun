@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildMingCourtyardLantern } from './zixiao-craft.js?v=5';
+import { buildMingCourtyardLantern } from './zixiao-craft.js?v=6';
 
 /**
  * Make crisp antique-gold & black-lacquer Ming Mountain Gate plaque texture (「紫 霄 福 地」)
@@ -68,6 +68,7 @@ export function buildZixiaoMountainGateFacade({
   TERRACE2_Y,
   STAIR_Z1,
   materials,
+  fogAct1,
   basaltMat,
   darkBronzeMat,
   amberLanternMat,
@@ -75,7 +76,7 @@ export function buildZixiaoMountainGateFacade({
 }) {
   const {
     redWallMat, slateWallMat, stoneMat, bronzeMat, timberMat,
-    glazedTileMat, glazedEaveMats, makeMingCurvedEaveGeo
+    glazedTileMat, glazedEaveMats, cloudPuffTexs, cloudSeaRealTex, makeMingCurvedEaveGeo
   } = materials;
 
   const grp = new THREE.Group();
@@ -219,11 +220,11 @@ export function buildZixiaoMountainGateFacade({
     topGold.position.set(wallMidX, TERRACE2_Y + 0.08, RETAIN_FRONT_Z + 0.08);
     grp.add(basePlinth, midBand, midGold, topCornice, topGold);
 
-    // Projecting carved Ming stone fortress buttress piers (扶壁石垛) breaking up the long face!
+    // Extend fortress retaining piers deep into the rolling cloud sea (never floating bottom cut!)
     for (let k = 0; k <= 3; k++) {
       const bx = sd * (7.15 + k * 2.75);
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.44, TERRACE2_Y + 0.04, 0.28), slateWallMat);
-      pier.position.set(bx, TERRACE2_Y * 0.5, RETAIN_FRONT_Z + 0.06);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.44, TERRACE2_Y + 1.40, 0.28), slateWallMat);
+      pier.position.set(bx, TERRACE2_Y * 0.5 - 0.68, RETAIN_FRONT_Z + 0.06);
       const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.38), basaltMat);
       pCap.position.set(bx, TERRACE2_Y + 0.04, RETAIN_FRONT_Z + 0.08);
       grp.add(pier, pCap);
@@ -310,5 +311,145 @@ export function buildZixiaoMountainGateFacade({
     grp.add(clGable, clGableDado, clGableBeam);
   }
 
-  return grp;
+  /* --------------------------------------------------------------------------
+     4. BILLOWING SONG CLOUD-SEA FOUNDATION CRADLING FORTRESS BASE & TAIJI BRIDGE
+        (崇台托底云海: completely wraps the lower fortress edge & chasm under the
+         levitating cloud steps so ZERO floating concrete bottom ever shows!)
+     -------------------------------------------------------------------------- */
+  const fogCol = fogAct1 ? fogAct1.clone() : new THREE.Color(0xc4d4de);
+  const animatedCloudMats = [];
+  const animatedPuffs = [];
+
+  // 4A. Continuous Horizontal Rolling Cloud-Sea Floor Bed filling the entire chasm (z = -50.2 -> -70.0)
+  if (cloudSeaRealTex) {
+    const seaFloorMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uMap: { value: cloudSeaRealTex },
+        uTime: { value: 0 },
+        uFogColor: { value: fogCol.clone() }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform float uTime;
+        uniform vec3 uFogColor;
+        varying vec2 vUv;
+        void main() {
+          vec2 uv1 = vUv * vec2(2.6, 1.4) + vec2(uTime * 0.012, -uTime * 0.004);
+          vec2 uv2 = vUv * vec2(4.2, 2.2) - vec2(uTime * 0.008,  uTime * 0.005);
+          float c = texture2D(uMap, uv1).r * 0.62 + texture2D(uMap, uv2).r * 0.38;
+          float billow = smoothstep(0.18, 0.82, c);
+          float edgeX = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
+          // Feather smoothly into Terrace 1 water lip at front (vUv.y=0 -> z=-49.5) and deep behind wall (vUv.y=1 -> z=-70.5)
+          float edgeY = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
+          vec3 col = mix(uFogColor * 0.94, vec3(0.95, 0.97, 0.99), 0.38 + 0.46 * billow);
+          float a = (0.48 + 0.44 * billow) * edgeX * edgeY;
+          if (a < 0.006) discard;
+          gl_FragColor = vec4(col, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+    const seaFloor = new THREE.Mesh(new THREE.PlaneGeometry(58.0, 21.5), seaFloorMat);
+    seaFloor.rotation.x = -Math.PI / 2;
+    seaFloor.position.set(0, -0.32, -60.2);
+    seaFloor.renderOrder = 1;
+    grp.add(seaFloor);
+    animatedCloudMats.push(seaFloorMat);
+  }
+
+  // 4B. Multi-Layered Real Photographic Billowing Cloud Puffs hugging the ENTIRE fortress base & beneath steps!
+  if (Array.isArray(cloudPuffTexs) && cloudPuffTexs.length > 0) {
+    const basePuffSpecs = [
+      // Dense billowing cloud banks wrapping the entire bottom edge of left & right fortress walls (z = -63.4..-65.7)
+      { x: -16.8, y: 0.65, z: -65.4, w: 14.5, h: 5.4, op: 0.88, spd:  0.34, ti: 0 },
+      { x: -10.8, y: 0.42, z: -65.1, w: 13.0, h: 5.0, op: 0.92, spd: -0.26, ti: 1 },
+      { x:  -5.6, y: 0.35, z: -64.7, w: 10.2, h: 4.4, op: 0.84, spd:  0.22, ti: 2 },
+      { x:   5.6, y: 0.35, z: -64.7, w: 10.2, h: 4.4, op: 0.84, spd: -0.22, ti: 3 },
+      { x:  10.8, y: 0.42, z: -65.1, w: 13.0, h: 5.0, op: 0.92, spd:  0.26, ti: 0 },
+      { x:  16.8, y: 0.65, z: -65.4, w: 14.5, h: 5.4, op: 0.88, spd: -0.34, ti: 1 },
+      // Mid-chasm cloud billows wrapping Taiji Bridge flank pillars & outer cliff drop-off (z = -57..-62)
+      { x: -12.5, y: 0.20, z: -61.2, w: 15.0, h: 4.6, op: 0.78, spd:  0.30, ti: 2 },
+      { x:  12.5, y: 0.20, z: -61.2, w: 15.0, h: 4.6, op: 0.78, spd: -0.30, ti: 3 },
+      { x:  -7.8, y: -0.10, z: -56.5, w: 13.5, h: 3.8, op: 0.70, spd: -0.24, ti: 1 },
+      { x:   7.8, y: -0.10, z: -56.5, w: 13.5, h: 3.8, op: 0.70, spd:  0.24, ti: 0 },
+      // Soft under-stairway cloud cushions cradling the floating stone steps cleanly from underneath!
+      { x:   0.0, y: 0.85, z: -64.5, w: 12.5, h: 3.8, op: 0.76, spd:  0.18, ti: 2 },
+      { x:   0.0, y: 0.10, z: -60.0, w: 11.5, h: 3.2, op: 0.68, spd: -0.20, ti: 3 },
+      { x:   0.0, y: -0.45, z: -55.0, w: 10.5, h: 2.6, op: 0.58, spd:  0.16, ti: 0 },
+      // Outer far-flank cloud swells wrapping the extreme left/right fortress corners (|x| = 19m)
+      { x: -20.5, y: 1.55, z: -66.0, w: 14.0, h: 6.2, op: 0.82, spd:  0.28, ti: 3 },
+      { x:  20.5, y: 1.55, z: -66.0, w: 14.0, h: 6.2, op: 0.82, spd: -0.28, ti: 2 }
+    ];
+
+    for (const ps of basePuffSpecs) {
+      const pMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uMap: { value: cloudPuffTexs[ps.ti % cloudPuffTexs.length] },
+          uOpacity: { value: ps.op },
+          uFogColor: { value: fogCol.clone() }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap;
+          uniform float uOpacity;
+          uniform vec3 uFogColor;
+          varying vec2 vUv;
+          void main() {
+            vec4 s = texture2D(uMap, vUv);
+            if (s.a < 0.015) discard;
+            float edge = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x))
+                       * smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
+            // Sunlit Xuan-white cloud crowns -> cool celadon-slate cloud belly
+            vec3 belly = mix(uFogColor * 0.90, vec3(0.76, 0.84, 0.90), 0.35);
+            vec3 crown = vec3(0.96, 0.97, 0.99);
+            vec3 col = mix(belly, crown, smoothstep(0.18, 0.82, vUv.y));
+            float a = s.a * edge * uOpacity;
+            if (a < 0.006) discard;
+            gl_FragColor = vec4(col, a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `
+      });
+      const pm = new THREE.Mesh(new THREE.PlaneGeometry(ps.w, ps.h), pMat);
+      pm.position.set(ps.x, ps.y, ps.z);
+      pm.renderOrder = 2;
+      grp.add(pm);
+      animatedPuffs.push({ mesh: pm, mat: pMat, baseX: ps.x, baseOp: ps.op, spd: ps.spd });
+    }
+  }
+
+  return {
+    group: grp,
+    update(t, curFog, camZ) {
+      // Gently drift cloud sea & fade bridge-front clouds once camera enters Act 2 plaza (z < -66.5)
+      const bridgeVis = THREE.MathUtils.smoothstep(camZ, -71.0, -65.2);
+      for (const m of animatedCloudMats) {
+        m.uniforms.uTime.value = t;
+        if (curFog) m.uniforms.uFogColor.value.copy(curFog);
+      }
+      for (const ap of animatedPuffs) {
+        ap.mesh.visible = bridgeVis > 0.01;
+        if (ap.mesh.visible) {
+          ap.mesh.position.x = ap.baseX + Math.sin(t * 0.095 + ap.baseX * 0.17) * 1.45 * Math.sign(ap.spd);
+          ap.mat.uniforms.uOpacity.value = ap.baseOp * bridgeVis;
+          if (curFog) ap.mat.uniforms.uFogColor.value.copy(curFog);
+        }
+      }
+    }
+  };
 }
