@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=1';
+import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=2';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
   const {

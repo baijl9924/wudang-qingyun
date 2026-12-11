@@ -84,16 +84,16 @@ export const WINDOWS = [
     motifId: 'zixiao_music',
     altitudeM: 780,
     tag: '第二境 · 紫霄｜780M',
-    title: '紫霄福地 · 崇台丹墙',
-    sub: '紫霄宫中轴崇台（ALT 780M）',
-    img: '/gallery_real/zixiao_2025_a.jpg',
+    title: '紫霄福地 · 重檐歇山大殿',
+    sub: '紫霄宫中轴崇台 · 云外清都（ALT 780M）',
+    img: '/real_v7/photos/zixiao_lattice.jpg',
     pos: [-5.74, TERRACE2_Y + 2.30, -75.6],
     rotY: Math.PI / 2,
     w: 3.5, h: 2.4,
     stopP: 0.43,
-    quote: '登临紫霄崇台，三层青石须弥座托起武当现存唯一的重檐歇山式木构大殿，丹墙古柏间清雅意境配乐穿雾而来。',
+    quote: '登临紫霄三层青石须弥座崇台，仰望武当现存唯一重檐歇山式木构大殿与「云外清都」御匾，孔雀蓝瓦间清雅意境配乐穿雾而来。',
     metaLabel: '非遗文化与实拍溯源（武当山实景摄影）',
-    meta: '紫霄宫（1982 年第二批国保）为武当山保存最完整的明代皇家道观及国家级非遗「武当山宫观道乐」核心传承宫观；本展厅以 CC BY 4.0 东方意境开源配乐致敬道乐氛围。摄影：Yumeto（2025 实拍）· CC BY-SA 4.0。'
+    meta: '紫霄宫（1982 年第二批国保）为武当山保存最完整的明代皇家道观及国家级非遗「武当山宫观道乐」核心传承宫观；本展厅以 CC BY 4.0 东方意境开源配乐致敬道乐氛围。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。'
   },
   {
     id: 'zixiao_tiles',
@@ -118,16 +118,16 @@ export const WINDOWS = [
     motifId: 'zixiao_music',
     altitudeM: 780,
     tag: '第二境 · 紫霄｜780M',
-    title: '紫霄御道 · 青阶向云',
-    sub: '紫霄宫仪门石阶（ALT 780M）',
-    img: '/gallery_real/zixiao_2025_b.jpg',
+    title: '紫霄御道 · 拱门苍柏',
+    sub: '紫霄宫朝拜殿古道（ALT 780M）',
+    img: '/real_v7/photos/zixiao_panorama.jpg',
     pos: [-5.74, TERRACE2_Y + 2.30, -92.8],
     rotY: Math.PI / 2,
     w: 3.5, h: 2.4,
     stopP: 0.51,
-    quote: '回望紫霄重檐歇山与古柏云岚，出宫循西南向古神道再赴南岩绝壁与天柱金顶——一步一景，尽显世界文化遗产空间序列。',
+    quote: '透过石拱门洞远望苍柏夹道的青石御阶，出紫霄循西南向古神道再赴南岩绝壁与天柱金顶——一步一景，尽显世界文化遗产空间序列。',
     metaLabel: '建筑与实拍溯源（武当山实景摄影）',
-    meta: '摄影：Yumeto（2025 年 5 月实拍于紫霄宫）· Wikimedia Commons · CC BY-SA 4.0。'
+    meta: '石拱门洞框景紫霄御道与朝拜殿。摄影：liuzr99 · Wikimedia Commons《武当山紫霄宫》· CC BY-SA 2.0。'
   },
   {
     id: 'nanyan_dragon',
@@ -164,38 +164,38 @@ export const WINDOWS = [
     meta: '南岩宫（1996 年第四批国保）为武当三十六岩中最秀美奇险之境。摄影：Gisling · Wikimedia Commons《武当山南岩宫》· CC BY-SA 3.0。'
   },
   {
-    id: 'wulong_zhenwu',
+    id: 'qiongtai_sanqing',
     actId: 'act3',
     motifId: 'nanyan_cliff',
-    altitudeM: 920,
-    tag: '第三境 · 古观｜920M',
-    title: '五龙宫 · 真武古殿',
-    sub: '武当古建筑群 · 五龙宫遗址（ALT 920M）',
-    img: '/real_v7/photos/wulong_zhenwu.jpg',
+    altitudeM: 967,
+    tag: '第三境 · 东线古观｜967M',
+    title: '琼台中观 · 三清古殿',
+    sub: '武当古建筑群 · 琼台中观（ALT 967M）',
+    img: '/gallery_real/sanqing_hall.jpg',
     pos: [5.72, TERRACE3_Y + 2.30, -148.5],
     rotY: -Math.PI / 2,
     w: 3.5, h: 2.35,
     stopP: 0.692,
-    quote: '始建于唐代的五龙宫为武当道教发祥重地之一，丹墙青瓦与苍翠群峰在山岚中静静守望千年。',
+    quote: '琼台中观居武当东线赴顶咽喉，层层青石御阶托起三清殿飞檐斗拱与青铜香炉，自此既可踏古道寻仙，亦可乘索道凌云问鼎。',
     metaLabel: '建筑与实拍溯源（武当山实景摄影）',
-    meta: '武当山五龙宫真武殿实拍。摄影：折金扇 · Wikimedia Commons · CC BY 2.5。'
+    meta: '武当山琼台中观三清殿实拍。摄影：Gisling · Wikimedia Commons《武当山三清殿》· CC BY 3.0。'
   },
   {
     id: 'wudang_mists_cliff',
     actId: 'act3',
     motifId: 'nanyan_cliff',
-    altitudeM: 1100,
-    tag: '第三境 · 云壑｜1100M',
-    title: '七十二峰 · 墨黛云岚',
-    sub: '武当群峰高海拔山岚实景（ALT 1100M）',
-    img: '/real_v3/wudang_mists_real.jpg',
+    altitudeM: 1420,
+    tag: '第三境 · 云壑远眺｜1420M',
+    title: '大岳太和 · 云海天柱',
+    sub: '天柱峰紫金城与太和宫云岚实景（ALT 1420M）',
+    img: '/real_v7/official/dayue_taihe_cloudsea.jpg',
     pos: [5.72, TERRACE3_Y + 2.30, -156.5],
     rotY: -Math.PI / 2,
     w: 3.4, h: 2.28,
     stopP: 0.715,
-    quote: '过南岩古神道拾级而上，七十二峰在墨黛云岚间层叠起伏，前行过一二三天门与大岳太和宫即抵天柱金顶。',
-    metaLabel: '山景实拍溯源（武当山实景摄影）',
-    meta: '武当山群峰云雾实拍。摄影：kl.fitness · Wikimedia Commons《Wudang mountain mists》· CC BY 2.0。'
+    quote: '过南岩古神道拾级而上，七十二峰在墨黛云海间层叠起伏，远眺太和宫丹墙与天柱峰金顶破云而出，穿一二三天门即抵绝顶。',
+    metaLabel: '山景实拍溯源（武当山官方宣传图库）',
+    meta: '大岳太和云海全景实拍。摄影：卢家亮 · 武当山官方宣传图库（2026「数字武当杯」赛事授权使用）。'
   }
 ];
 

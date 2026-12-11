@@ -5,7 +5,7 @@ for 《青云问道 · 武当》 V7 Opening (/v7-opening.html) — Genuine Wudan
 
 Upgrades:
 - 9 clean long cinema segments across 360 frames (~34.5s @ 10.4fps, ~11.5s/ch)
-- 100% genuine Wudang Mountain photography (Wikimedia Commons CC) + Ming/Qing Wudang historical maps (PD)
+- 100% genuine Wudang Mountain photography (Wikimedia Commons CC + Wudang Official Publicity) + Ming/Qing maps (PD)
   (0 AI images, 0 AI videos, 0 overseas / non-Wudang stock footage)
 - Crisp 8-frame cross-dissolves (ZERO 3-way overlaps; 85%+ of every second shows ONE crystal-clear subject!)
 - Baked subtle peripheral optical softness + tiny deterministic film micro-grain (±1.6/255) offline
@@ -75,9 +75,12 @@ def kb_ease(t: float) -> float:
 
 def load_rgb_image(rel_path: str) -> np.ndarray:
     full = os.path.join(PUB, rel_path)
-    bgr = cv2.imread(full, cv2.IMREAD_COLOR)
-    if bgr is None:
+    if not os.path.isfile(full):
         raise FileNotFoundError(f"Cannot read image: {full}")
+    raw = np.fromfile(full, dtype=np.uint8)
+    bgr = cv2.imdecode(raw, cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise FileNotFoundError(f"Cannot decode image: {full}")
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
 
@@ -212,24 +215,24 @@ SHOTS = [
         "kb0": (0.43, 0.48, 0.60), "kb1": (0.71, 0.45, 0.50),
     },
     {
-        "id": "ch1_02_wudang_mists", "chapter": "ch1", "kind": "img", "grade": "cool_ink",
-        "src": "real_v3/wudang_mists_real.jpg",
+        "id": "ch1_02_dayue_taihe_cloudsea", "chapter": "ch1", "kind": "img", "grade": "cool_ink",
+        "src": "real_v7/official/dayue_taihe_cloudsea.jpg",
         "start": 55, "end": 122,
-        "kb0": (0.46, 0.52, 0.94), "kb1": (0.54, 0.44, 0.78),
+        "kb0": (0.48, 0.54, 0.94), "kb1": (0.50, 0.44, 0.74),
     },
 
-    # --- Ch2 贰 · 入山 (f120 - f239, ~11.5s — Wudang cloud peaks + Zixiao steps + Taizipo red wall) ---
+    # --- Ch2 贰 · 太极 (f120 - f239, ~11.5s — Zixiao Taiji dawn + Wudang Kungfu incense + Taizipo red wall) ---
     {
-        "id": "ch2_01_wudang_clouds", "chapter": "ch2", "kind": "img", "grade": "cool_ink",
-        "src": "real_v7/photos_extra/toehk_cloud_2.jpg",
+        "id": "ch2_01_zixiao_taichi", "chapter": "ch2", "kind": "img", "grade": "cool_ink",
+        "src": "real_v7/official/zixiao_taichi_dawn.jpg",
         "start": 115, "end": 164,
-        "kb0": (0.45, 0.52, 0.94), "kb1": (0.55, 0.46, 0.78),
+        "kb0": (0.50, 0.54, 0.96), "kb1": (0.50, 0.47, 0.78),
     },
     {
-        "id": "ch2_02_zixiao_steps", "chapter": "ch2", "kind": "img", "grade": "redwall",
-        "src": "real_v7/photos/zixiao_panorama.jpg",
+        "id": "ch2_02_wudang_kungfu", "chapter": "ch2", "kind": "img", "grade": "cool_ink",
+        "src": "real_v7/official/wudang_kungfu_fuchen.jpg",
         "start": 157, "end": 202,
-        "kb0": (0.50, 0.54, 0.96), "kb1": (0.50, 0.42, 0.72),
+        "kb0": (0.52, 0.52, 0.95), "kb1": (0.48, 0.48, 0.76),
     },
     {
         "id": "ch2_03_taizipo_wall", "chapter": "ch2", "kind": "img", "grade": "redwall",
@@ -238,7 +241,7 @@ SHOTS = [
         "kb0": (0.46, 0.56, 0.95), "kb1": (0.53, 0.49, 0.78),
     },
 
-    # --- Ch3 叁 · 问道 (f240 - f359, ~11.5s — Qing Jinding map + Wudang sunrise + Golden Hall + celadon handoff) ---
+    # --- Ch3 叁 · 启程 (f240 - f359, ~11.5s — Qing Jinding map + Wudang sunrise + Golden Hall + celadon handoff) ---
     {
         "id": "ch3_01_jinding_map", "chapter": "ch3", "kind": "img", "grade": "map_gold",
         "src": "opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.jpg",
@@ -260,9 +263,9 @@ SHOTS = [
     },
     {
         "id": "ch3_04_celadon_mirror_handoff", "chapter": "ch3", "kind": "img", "grade": "mirror_handoff",
-        "src": "real_v7/photos_extra/toehk_cloud_1.jpg",
+        "src": "real_v7/official/dayue_taihe_cloudsea.jpg",
         "start": 325, "end": 359,
-        "kb0": (0.48, 0.50, 0.94), "kb1": (0.52, 0.44, 0.80),
+        "kb0": (0.56, 0.48, 0.90), "kb1": (0.64, 0.42, 0.72),
     },
 ]
 
@@ -404,7 +407,7 @@ def main():
 
     # 5. Write manifest.json (frameCount: 360)
     manifest = {
-        "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图混剪序列帧 V3（零 AI · 零异地空镜 · 360 帧）",
+        "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图混剪序列帧 V4（零 AI · 零异地空镜 · 360 帧）",
         "frameCount": TOTAL_FRAMES,
         "width": W,
         "height": H,
@@ -425,8 +428,8 @@ def main():
         },
         "chapters": [
             {"id": "ch1", "num": "壹", "title": "壹 · 敕建", "era": "1412 → 1424 年", "startFrame": 0, "endFrame": 119},
-            {"id": "ch2", "num": "贰", "title": "贰 · 入山", "era": "600M → 1050M", "startFrame": 120, "endFrame": 239},
-            {"id": "ch3", "num": "叁", "title": "叁 · 问道", "era": "1412 → 2026 年", "startFrame": 240, "endFrame": 359}
+            {"id": "ch2", "num": "贰", "title": "贰 · 太极", "era": "600M → 1050M", "startFrame": 120, "endFrame": 239},
+            {"id": "ch3", "num": "叁", "title": "叁 · 启程", "era": "1412 → 2026 年", "startFrame": 240, "endFrame": 359}
         ],
         "shots": [
             {
