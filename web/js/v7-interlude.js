@@ -126,7 +126,7 @@ function injectInterludeStyles() {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      padding: clamp(22px, 3.4vw, 44px);
+      padding: 22px clamp(20px, 3.2vw, 44px) clamp(22px, 3.2vh, 36px);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -141,37 +141,66 @@ function injectInterludeStyles() {
     .wdi-brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
     }
     .wdi-seal {
-      width: 30px;
-      height: 30px;
-      border-radius: 4px;
-      background: #8C2D23;
-      border: 1px solid rgba(246, 241, 231, 0.78);
+      position: relative;
+      width: 26px;
+      height: 26px;
+      border-radius: 2px;
+      background: linear-gradient(145deg, #9a2f24 0%, #7a2118 100%);
+      border: 1px solid rgba(212, 175, 106, 0.34);
       display: grid;
       place-items: center;
+      font-family: "WudangKai", "Kaiti SC", "STKaiti", "KaiTi", "WudangSerif", serif;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 400;
+      line-height: 1;
       color: #F6F1E7;
-      box-shadow: 0 4px 16px rgba(140, 45, 35, 0.42);
+      box-shadow: 0 3px 14px rgba(10, 14, 19, 0.45), inset 0 0 0 1px rgba(12, 16, 22, 0.24);
+      flex-shrink: 0;
+    }
+    .wdi-seal::after {
+      content: "";
+      position: absolute;
+      inset: 2.5px;
+      border: 0.75px solid rgba(246, 241, 231, 0.34);
+      border-radius: 1px;
+      pointer-events: none;
     }
     .wdi-brand-text {
       display: flex;
-      flex-direction: column;
-      gap: 3px;
+      align-items: center;
+      gap: 11px;
     }
     .wdi-brand-title {
-      font-size: 14px;
-      letter-spacing: 3.5px;
-      color: #F6F1E7;
-      text-shadow: 0 2px 12px rgba(10, 14, 19, 0.85);
+      font-family: "WudangSerif", "Noto Serif SC", "Source Han Serif SC", serif;
+      font-size: 14.5px;
+      font-weight: 500;
+      letter-spacing: 3.8px;
+      color: rgba(246, 241, 231, 0.94);
+      text-shadow: 0 2px 14px rgba(10, 14, 19, 0.82);
+      white-space: nowrap;
     }
     .wdi-ch-pill {
+      position: relative;
+      padding-left: 11px;
+      font-family: "WudangSerif", "Noto Serif SC", serif;
       font-size: 11.5px;
       letter-spacing: 3px;
-      color: #D4AF6A;
-      font-family: "Noto Sans SC", system-ui, sans-serif;
+      color: rgba(212, 175, 106, 0.86);
+      text-shadow: 0 1px 10px rgba(10, 14, 19, 0.80);
+      white-space: nowrap;
+    }
+    .wdi-ch-pill::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 1px;
+      height: 11px;
+      transform: translateY(-50%);
+      background: linear-gradient(180deg, transparent, rgba(212, 175, 106, 0.56), transparent);
     }
 
     /* Top-Right Large Italic Tabular Era / Altitude Readout */
@@ -339,35 +368,39 @@ function injectInterludeStyles() {
       display: flex;
       justify-content: flex-end;
       align-items: center;
-      gap: 10px;
+      padding-bottom: 4px;
       pointer-events: auto;
     }
-    .wdi-btn {
-      background: rgba(20, 25, 32, 0.78);
-      border: 1px solid rgba(246, 241, 231, 0.28);
-      color: #F6F1E7;
+    .wdi-btn-skip {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(246, 241, 231, 0.20);
+      border-radius: 0;
+      color: rgba(246, 241, 231, 0.46);
       font-family: "Noto Sans SC", system-ui, sans-serif;
-      font-size: 12px;
-      letter-spacing: 2px;
-      padding: 8px 15px;
-      border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 2.8px;
+      padding: 3px 2px 4px 5px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      transition: border-color 0.35s ease, background 0.35s ease, color 0.35s ease;
+      gap: 6px;
+      text-shadow: 0 1px 10px rgba(8, 12, 18, 0.72);
+      transition: color 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
     }
-    .wdi-btn:hover {
-      border-color: #D4AF6A;
-      background: rgba(20, 25, 32, 0.82);
-    }
-    .wdi-btn-skip {
-      border-color: rgba(212, 175, 106, 0.45);
-      color: #F6F1E7;
+    .wdi-skip-arrow {
+      display: inline-block;
+      font-size: 11px;
+      opacity: 0.72;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
     }
     .wdi-btn-skip:hover {
-      border-color: #D4AF6A;
-      background: rgba(140, 45, 35, 0.42);
+      color: rgba(246, 241, 231, 0.92);
+      border-bottom-color: rgba(212, 175, 106, 0.72);
+    }
+    .wdi-btn-skip:hover .wdi-skip-arrow {
+      transform: translateX(3px);
+      opacity: 1;
     }
 
     @media (max-width: 760px) {
@@ -772,7 +805,7 @@ export function createWudangInterlude({
           </div>
           <div class="wdi-hint">滚轮可自主控制进度</div>
           <div class="wdi-controls">
-            <button type="button" class="wdi-btn wdi-btn-skip">跳过序幕 (Skip)</button>
+            <button type="button" class="wdi-btn-skip" aria-label="跳过序幕">跳过序幕<span class="wdi-skip-arrow" aria-hidden="true">→</span></button>
           </div>
         </div>
       </div>
