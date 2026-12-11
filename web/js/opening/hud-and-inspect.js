@@ -710,7 +710,7 @@ export function createOpeningHudAndInspect({
         maxDist = 25.5;
       } else if (item.kind === 'golden_hall') {
         const hp = acts34 && acts34.goldenHallGroup ? acts34.goldenHallGroup.position : new THREE.Vector3(0, TERRACE4_Y, -229.2);
-        projVec.set(hp.x, hp.y + 7.15, hp.z);
+        projVec.set(hp.x - 3.2, hp.y + 4.45, hp.z);
         maxDist = 38.0;
       } else if (item.kind === 'taiji_master') {
         if (!cloudIp || !cloudIp.masterVignette || !cloudIp.masterVignette.visible) {
@@ -740,7 +740,7 @@ export function createOpeningHudAndInspect({
           item.el.classList.remove('is-live');
           continue;
         }
-        projVec.set(0.0, TERRACE4_Y + 12.6, -241.0);
+        projVec.set(4.2, TERRACE4_Y + 14.4, -241.0);
         maxDist = 56.0;
       } else {
         const w = item.we.win;

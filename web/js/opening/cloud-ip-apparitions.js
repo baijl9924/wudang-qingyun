@@ -7,7 +7,7 @@ import {
   createTaijiQiRibbonMaterial,
   createXuanwuMonumentMaterial,
   createXuanwuMistVeilMaterial
-} from './ip-shaders.js?v=3';
+} from './ip-shaders.js?v=4';
 
 /**
  * V4 Sculpted 3D Wudang IP & Celestial Apparitions Module
@@ -477,11 +477,11 @@ export function buildCloudIpApparitions({
     cloud: createXuanwuMonumentMaterial({ partKind: 3, fogColor: fogAct1 })
   };
 
-  // Two restrained lower-horizon dawn mist veils cradling the cloud throne without obscuring the sculpted carapace or facing heads
+  // Two soft dawn-mist veils gently cradling the cloud throne & lower flank for ethereal cloud-born depth
   const mistVeilSpecs = [
     // [lx, ly, lz, w, h, baseOp, seed, driftAmp]
-    [0.0, 0.15, 2.35, 16.0, 3.0, 0.42, 0.4, 0.55], // Low horizon dawn-mist bank softly cradling base & roof join
-    [1.2, 0.65, 2.55, 13.0, 2.4, 0.28, 2.3, 0.72]  // Restrained lower-flank drift keeping carapace & heads crystal-clear
+    [0.0, 0.25, 2.35, 16.5, 3.4, 0.50, 0.4, 0.55], // Low horizon dawn-mist bank melting base & roof join into clouds
+    [1.4, 1.05, 2.55, 13.8, 2.8, 0.38, 2.3, 0.72]  // Soft lower-flank drift brushing across carapace while heads stay clear
   ];
   const xuanwuVeils = mistVeilSpecs.map(([lx, ly, lz, w, h, baseOp, seed, driftAmp], i) => {
     const mat = createXuanwuMistVeilMaterial({ fogColor: fogAct1, seed });
@@ -625,13 +625,13 @@ export function buildCloudIpApparitions({
       xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / 1.15);
       if (xuanwuReveal >= 0.65) markUnlocked('xuanwu_summit');
       if (xuanwuReveal >= 0.98) xuanwuHoldClock += dt;
-      // Monumental cloud-born presence: unmistakably legible on vista, crystal-clear sculptural bronze on inspect
-      const breath = 0.95 + 0.05 * Math.sin(t * 0.45);
+      // Ethereal cloud-born presence: clearly sculpted yet sky-permeable mirage on vista, refined bronze-mist on inspect
+      const breath = 0.94 + 0.06 * Math.sin(t * 0.45);
       const holdPhase = isInspecting
-        ? 0.97 + 0.03 * Math.sin(t * 0.45)
+        ? 0.92 + 0.03 * Math.sin(t * 0.45)
         : (xuanwuHoldClock < 5.5
-          ? 0.94 * breath
-          : THREE.MathUtils.lerp(0.94, 0.88, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
+          ? 0.88 * breath
+          : THREE.MathUtils.lerp(0.88, 0.82, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
       const summitRamp = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(summitMix, 0.04, 0.38);
       const targetStr = holdPhase * summitRamp;
       xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, 4.8, dt);

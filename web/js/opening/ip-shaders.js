@@ -467,17 +467,17 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
         float revealKeep = smoothstep(riseField - 0.34, riseField + 0.18, riseFront) * smoothstep(0.0, 0.16, uReveal);
         if (revealKeep < 0.01) discard;
 
-        // Restrained base-only cloud-sea submersion: dissolves only lower paws/throne join while keeping
-        // the entire hexagonal carapace, dragon-tortoise head & coiling serpent unmistakably sculpted!
-        float subLo = mix(-0.62, -0.88, uInspectMix);
-        float subHi = mix(0.42, 0.06, uInspectMix);
+        // Ethereal cloud-sea submersion: melts lower paws & roof join softly into 1612m dawn mist
+        // while keeping the sculpted carapace, dragon-tortoise head & coiling serpent gracefully readable!
+        float subLo = mix(-0.42, -0.78, uInspectMix);
+        float subHi = mix(0.95, 0.30, uInspectMix);
         float submergeY = uPartKind > 2.5
-          ? smoothstep(-1.15, 0.12, vLocalPos.y + (cloudWisp - 0.5) * 0.55)
-          : smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.56, 0.26, uInspectMix));
+          ? smoothstep(-1.10, 0.22, vLocalPos.y + (cloudWisp - 0.5) * 0.62)
+          : smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.78, 0.34, uInspectMix));
 
         // Emphasize BOTH facing heads (Tortoise head near x=-3.3, y=2.2 & Serpent crest near x=-1.0, y=3.2)
         float headBeacon = smoothstep(1.45, 2.55, vLocalPos.y) * (1.0 - smoothstep(1.8, 3.8, vLocalPos.x));
-        float cloudCutBase = mix(0.68, 0.88, uInspectMix);
+        float cloudCutBase = mix(0.42, 0.68, uInspectMix);
         float cloudCut = cloudCutBase + (1.0 - cloudCutBase) * smoothstep(0.18, 0.78, cloudWisp + headBeacon * 0.28 + ridge * 0.22);
 
         // Sculptural Xuan-Indigo Ink-Bronze & 1612m Dawn-Gold Monument Palette
@@ -490,7 +490,7 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
         float topDiff = clamp(dot(N, L_top) * 0.5 + 0.5, 0.0, 1.0);
         float keyDiff = clamp(dot(N, normalize(vec3(-0.35, 0.72, 0.60))) * 0.5 + 0.5, 0.0, 1.0);
         float backGlow = pow(clamp(dot(N, L_back) * 0.5 + 0.5, 0.0, 1.0), 1.5);
-        float maxAlpha = mix(0.88, 0.94, uInspectMix);
+        float maxAlpha = mix(0.70, 0.82, uInspectMix);
 
         vec3 col;
         float alpha;
@@ -505,19 +505,19 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
           spiritCore = mix(spiritCore, vColor * (0.72 + 0.40 * keyDiff), (0.50 + 0.16 * uInspectMix) * (0.30 + 0.70 * ao));
           // Deepen carved scute sutures & coil undersides for bold sculptural separation against the bright dawn sky
           spiritCore *= mix(0.46, 1.06, ao);
-          // Restrained atmospheric haze (0.14 on vista, 0.04 on close inspect) so Xuanwu reads unmistakably above Golden Hall!
-          float hazeMix = mix(0.14, 0.04, uInspectMix) * (1.0 - 0.50 * headBeacon) * (1.0 - 0.40 * ridge);
+          // Atmospheric dawn-sky infusion (0.26 on vista, 0.12 on inspect) so Xuanwu reads as a true cloud-woven spirit!
+          float hazeMix = mix(0.26, 0.12, uInspectMix) * (1.0 - 0.48 * headBeacon) * (1.0 - 0.36 * ridge);
           col = mix(spiritCore, skyMist, hazeMix);
 
-          // Crisp sunrise gold kissing ONLY raised hexagonal scute bevels, dorsal serpent spines & grazing silhouette edges
+          // Restrained sunrise gold kissing ONLY raised hexagonal scute bevels, dorsal serpent spines & grazing silhouette edges
           float crispRidge = pow(ridge, 1.8);
-          float goldMask = clamp(fresnel * (0.24 + 0.66 * crispRidge) + rimSharp * 0.58 + backGlow * crispRidge * 0.38 + crispRidge * 0.28, 0.0, 1.0);
-          col = mix(col, dawnGold, goldMask * (0.66 + 0.12 * uInspectMix));
-          col += palePeach * rimSharp * (0.34 + 0.24 * crispRidge);
+          float goldMask = clamp(fresnel * (0.28 + 0.62 * crispRidge) + rimSharp * 0.54 + backGlow * crispRidge * 0.34 + crispRidge * 0.24, 0.0, 1.0);
+          col = mix(col, dawnGold, goldMask * (0.58 + 0.12 * uInspectMix));
+          col += palePeach * rimSharp * (0.28 + 0.20 * crispRidge);
 
-          // Monumental cloud-born silhouette alpha (~0.88 on vista, ~0.94 on close inspection)
-          float interiorA = mix(0.72, 0.84, uInspectMix) * cloudCut;
-          float edgeA = (fresnel * 0.26 + crispRidge * 0.20 + headBeacon * 0.16) * (0.78 + 0.22 * cloudCut);
+          // Ethereal semi-translucent cloud-spirit alpha (~0.42..0.70 on vista, ~0.60..0.82 on close inspection)
+          float interiorA = mix(0.42, 0.60, uInspectMix) * cloudCut;
+          float edgeA = (fresnel * 0.34 + crispRidge * 0.22 + headBeacon * 0.18) * (0.72 + 0.28 * cloudCut);
           alpha = clamp(interiorA + edgeA, 0.0, maxAlpha) * submergeY;
         }
 

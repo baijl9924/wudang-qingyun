@@ -1797,7 +1797,9 @@ export function buildActs3And4({
     shadowLift = 0.0,
     fogScale = 0.24,
     renderOrder = 2,
-    clickableKind = null
+    clickableKind = null,
+    hitHeight = null,
+    hitYCenter = null
   }) {
     const tex = loadPhotoTex(texUrl);
     const mat = makePanoramicPhotoMat(tex, {
@@ -1824,11 +1826,13 @@ export function buildActs3And4({
     sanctuaryArcRoot.add(mesh);
 
     if (clickableKind) {
+      const hUse = typeof hitHeight === 'number' ? hitHeight : height;
+      const yUse = typeof hitYCenter === 'number' ? hitYCenter : yCenter;
       const hitMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(rUse - 0.10, rUse - 0.10, height, 20, 1, true, thetaStart, arcRad),
+        new THREE.CylinderGeometry(rUse - 0.10, rUse - 0.10, hUse, 20, 1, true, thetaStart, arcRad),
         new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
       );
-      hitMesh.position.y = yCenter;
+      hitMesh.position.y = yUse;
       hitMesh.userData = { kind: clickableKind };
       sanctuaryArcRoot.add(hitMesh);
       interactables.push(hitMesh);
@@ -1892,7 +1896,9 @@ export function buildActs3And4({
     dawnGrade: 0.74,
     fogScale: 0.26,
     renderOrder: 2,
-    clickableKind: 'golden_hall'
+    clickableKind: 'golden_hall',
+    hitHeight: 4.8,
+    hitYCenter: 2.45
   });
   const summitPanels = [leftWingPanel, rightWingPanel, centerHeroPanel];
   goldenHallGroup.visible = false;
