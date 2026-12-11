@@ -442,6 +442,7 @@ async function testCfPhase() {
     'js/opening/environment.js',
     'js/opening/windows-and-beams.js',
     'js/opening/cloud-ip-apparitions.js',
+    'js/opening/ip-shaders.js',
     'js/opening/hud-and-inspect.js',
     'js/opening/scroll-and-portal.js',
     'data/wudang-routes.json',
@@ -449,7 +450,10 @@ async function testCfPhase() {
     'fonts/wudang-serif-regular.woff2',
     'fonts/wudang-kai.woff2',
     'soundtrack/oss_act1_ripples.mp3',
-    'twelve_beams_baked.glb'
+    'twelve_beams_baked.glb',
+    'models/wudang_feishu.glb',
+    'models/wudang_taiji_master.glb',
+    'models/wudang_xuanwu.glb'
   ];
   for (const rel of mustExistRegular) {
     const p = path.join(distDir, rel);

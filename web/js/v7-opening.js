@@ -23,8 +23,8 @@ import { createMirrorWaterSystem } from './opening/mirror-water.js?v=4';
 import { buildMountainEnvironment } from './opening/environment.js?v=5';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=5';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=4';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=3';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=5';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=4';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=6';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=4';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -326,6 +326,7 @@ const cloudIp = buildCloudIpApparitions({
   archPortalMesh,
   interactables,
   fogAct1: FOG_ACT1,
+  loadMgr,
   maxAniso,
   isMobile,
   onUnlockWonder: (id) => {
@@ -793,7 +794,8 @@ renderer.setAnimationLoop(() => {
     mouseNdc: state.mouseNdc,
     currentP: state.currentP,
     summitMix,
-    curFog
+    curFog,
+    inspectKind: state.inspecting ? state.inspecting.kind : null
   });
 
   updateFloatingLeaves({ t, dt, activeTIdx, cursorWorld: state.cursorWorld, camera, vel });
