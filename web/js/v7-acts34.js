@@ -18,6 +18,7 @@ export function buildActs3And4({
   THREE,
   scene,
   materials = {},
+  helpers = {},
   loadTex,
   skyAssets = {},
   TERRACE2_Y = 3.6,
@@ -33,38 +34,43 @@ export function buildActs3And4({
   const {
     redWallMat,
     slateWallMat,
+    basaltWallMat,
     stoneMat,
     copingMat,
     bronzeMat,
+    timberMat,
+    glazedEaveMats,
+    bluestoneMaps,
     fogColor
   } = materials;
+  const { makeMingCurvedEaveGeo, addCurvedArchRoof } = helpers;
 
   const baseFogColor = fogColor && fogColor.isColor
     ? fogColor.clone()
     : new THREE.Color(fogColor || 0xb6c8d6);
 
-  const glazedTileMat = materials.glazedTileMat || new THREE.MeshStandardMaterial({
+  const glazedTileMat = materials.glazedTileMat || new THREE.MeshPhysicalMaterial({
     color: 0x1e6b7c,
     roughness: 0.24,
-    metalness: 0.22,
-    emissive: 0x0a2931,
-    emissiveIntensity: 0.20
+    metalness: 0.08,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 1.4
   });
 
+  // Real HDRI IBL metallic bronze & gilded gold — ZERO fake constant emissive!
   const gildedHairlineMat = new THREE.MeshStandardMaterial({
-    color: 0xd9b56c,
+    color: 0xdcb86c,
     roughness: 0.24,
-    metalness: 0.86,
-    emissive: 0x4f350d,
-    emissiveIntensity: 0.34
+    metalness: 0.90,
+    envMapIntensity: 1.55
   });
 
   const darkBronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x3b3124,
-    roughness: 0.42,
-    metalness: 0.72,
-    emissive: 0x140e06,
-    emissiveIntensity: 0.14
+    color: 0x473a2b,
+    roughness: 0.38,
+    metalness: 0.80,
+    envMapIntensity: 1.25
   });
 
   const amberLanternMat = new THREE.MeshBasicMaterial({
@@ -112,7 +118,7 @@ export function buildActs3And4({
       ctx.fillStyle = fg;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `600 ${text.length > 4 ? 50 : 62}px "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif`;
+      ctx.font = `600 ${text.length > 4 ? 50 : 62}px "WudangSerif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif`;
       ctx.fillText(text, W * 0.5, subText ? H * 0.44 : H * 0.52);
 
       if (subText) {
@@ -176,7 +182,10 @@ export function buildActs3And4({
     warmTint = [1.03, 0.99, 0.94],
     fogScale = 0.32,
     opacity = 0.98,
-    depthWrite = false
+    depthWrite = false,
+    skyKeyStrength = 0.0,
+    skyKeyMinY = 0.46,
+    dawnGrade = 0.0
   } = {}) {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -193,7 +202,10 @@ export function buildActs3And4({
         uEdgeSoft: { value: new THREE.Vector2(edgeSoftX, edgeSoftY) },
         uTopAlphaSoft: { value: topAlphaSoft },
         uOpacity: { value: opacity },
-        uFlipX: { value: flipX ? 1.0 : 0.0 }
+        uFlipX: { value: flipX ? 1.0 : 0.0 },
+        uSkyKeyStrength: { value: skyKeyStrength },
+        uSkyKeyMinY: { value: skyKeyMinY },
+        uDawnGrade: { value: dawnGrade }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -217,6 +229,9 @@ export function buildActs3And4({
         uniform float uTopAlphaSoft;
         uniform float uOpacity;
         uniform float uFlipX;
+        uniform float uSkyKeyStrength;
+        uniform float uSkyKeyMinY;
+        uniform float uDawnGrade;
         varying vec2 vUv;
         varying vec3 vW;
 
@@ -228,6 +243,17 @@ export function buildActs3And4({
           float sweep = sin(uv.x * 3.14159 - uTime * 0.24 + uv.y * 1.1) * 0.5 + 0.5;
           vec3 col = tex * uWarmTint * (0.94 + 0.06 * sweep + uPulse * 0.10);
 
+          // Film-grade Golden-Hour Dawn Color Harmonization (unifies overcast Golden Hall with twilight wings!)
+          float lum = dot(tex, vec3(0.299, 0.587, 0.114));
+          if (uDawnGrade > 0.01) {
+            // Deepen cool shadows to rich twilight slate-bronze and kiss highlights with warm sunrise gold!
+            vec3 dawnShadow = vec3(0.68, 0.62, 0.64);
+            vec3 dawnLit = vec3(1.18, 0.94, 0.68);
+            vec3 graded = col * mix(dawnShadow, dawnLit, smoothstep(0.14, 0.72, lum));
+            // Enrich golden copper hall glow in mid-upper center while preserving crisp architectural contrast
+            col = mix(col, pow(max(graded, vec3(0.001)), vec3(1.06)), uDawnGrade);
+          }
+
           // Pure smooth ALPHA feathering into sky/atmosphere (ZERO opaque white rectangular halo!)
           float ex = smoothstep(0.0, max(uEdgeSoft.x, 0.001), vUv.x)
                    * smoothstep(0.0, max(uEdgeSoft.x, 0.001), 1.0 - vUv.x);
@@ -235,16 +261,30 @@ export function buildActs3And4({
           float eyTop = smoothstep(0.0, max(uTopAlphaSoft, 0.001), 1.0 - vUv.y);
           float alpha = ex * eyBot * eyTop * uOpacity;
 
+          // Optical Sky-Luminance Keying: melts pale overcast sky above eaves cleanly into the real 3D dawn sky dome!
+          if (uSkyKeyStrength > 0.01 && vUv.y > uSkyKeyMinY) {
+            float maxC = max(tex.r, max(tex.g, tex.b));
+            float minC = min(tex.r, min(tex.g, tex.b));
+            float sat = (maxC - minC) / max(maxC, 0.001);
+            float skyBright = smoothstep(0.50, 0.80, lum);
+            float lowSat = 1.0 - smoothstep(0.10, 0.30, sat);
+            float heightRamp = smoothstep(uSkyKeyMinY, min(0.95, uSkyKeyMinY + 0.24), vUv.y);
+            float skyMask = skyBright * lowSat * heightRamp;
+            alpha *= (1.0 - skyMask * uSkyKeyStrength);
+            // Warm halo rim right along the eave-sky silhouette transition
+            col = mix(col, vec3(1.04, 0.86, 0.58), skyMask * 0.35);
+          }
+
           // Restrained aerial distance fog (keeps focal architecture vivid while blending naturally)
           float dist = length(cameraPosition - vW);
           float fd = uFogDensity * uFogScale * dist;
-          float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.48);
+          float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.44);
           col = mix(col, uFogColor, fogF);
 
           // Gentle golden glow lift during interactive inspection / blessing pulse
           col += vec3(0.18, 0.13, 0.06) * uPulse * (0.4 + 0.6 * vUv.y);
 
-          if (alpha < 0.006) discard;
+          if (alpha < 0.008) discard;
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -289,13 +329,26 @@ export function buildActs3And4({
     redWallMat
   );
   zixiaoExitArch.position.set(0, TERRACE2_Y, ZIXIAO_EXIT_Z - 0.72);
+  zixiaoExitArch.castShadow = true;
+  zixiaoExitArch.receiveShadow = true;
   root.add(zixiaoExitArch);
 
-  const exitCap = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.24, 1.08), glazedTileMat);
-  exitCap.position.set(0, TERRACE2_Y + 5.98, ZIXIAO_EXIT_Z - 0.36);
-  const exitGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(13.3, 0.05, 0.14), gildedHairlineMat);
-  exitGoldTrim.position.set(0, TERRACE2_Y + 6.13, ZIXIAO_EXIT_Z - 0.36);
-  root.add(exitCap, exitGoldTrim);
+  if (typeof addCurvedArchRoof === 'function') {
+    addCurvedArchRoof(root, {
+      width: 14.2,
+      halfSpanZ: 1.08,
+      rise: 0.74,
+      yBase: TERRACE2_Y + 5.92,
+      zCenter: ZIXIAO_EXIT_Z - 0.36,
+      castShadow: true
+    });
+  } else {
+    const exitCap = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.24, 1.08), glazedTileMat);
+    exitCap.position.set(0, TERRACE2_Y + 5.98, ZIXIAO_EXIT_Z - 0.36);
+    const exitGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(13.3, 0.05, 0.14), gildedHairlineMat);
+    exitGoldTrim.position.set(0, TERRACE2_Y + 6.13, ZIXIAO_EXIT_Z - 0.36);
+    root.add(exitCap, exitGoldTrim);
+  }
 
   const exitPlaque = new THREE.Mesh(
     new THREE.BoxGeometry(2.15, 0.72, 0.08),
@@ -363,17 +416,38 @@ export function buildActs3And4({
   // Right quiet sculpted Cinnabar Gallery Wall (x = +6.1, inner face +5.76 matching x = +5.72 WINDOWS[6..9])
   const nanyanWall = new THREE.Mesh(new THREE.BoxGeometry(0.68, 5.25, ACT3_LEN), redWallMat);
   nanyanWall.position.set(6.10, TERRACE3_Y + 2.62, ACT3_ZMID);
+  nanyanWall.castShadow = true;
+  nanyanWall.receiveShadow = true;
   root.add(nanyanWall);
 
   const nanyanPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.62, ACT3_LEN + 0.1), slateWallMat);
   nanyanPlinth.position.set(6.08, TERRACE3_Y + 0.30, ACT3_ZMID);
+  nanyanPlinth.receiveShadow = true;
   root.add(nanyanPlinth);
 
-  const nanyanCornice = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.22, ACT3_LEN + 0.3), glazedTileMat);
-  nanyanCornice.position.set(6.02, TERRACE3_Y + 5.34, ACT3_ZMID);
+  if (typeof makeMingCurvedEaveGeo === 'function') {
+    if (timberMat) {
+      const nyTimber = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, ACT3_LEN + 0.1), timberMat);
+      nyTimber.position.set(6.04, TERRACE3_Y + 5.22, ACT3_ZMID);
+      root.add(nyTimber);
+    }
+    const nyEaveIn = new THREE.Mesh(makeMingCurvedEaveGeo(ACT3_LEN + 0.5, 1.15, 0.54, 0.06, 0.085, -1), glazedEaveMats || glazedTileMat);
+    nyEaveIn.position.set(6.10, TERRACE3_Y + 5.26, ACT3_ZMID);
+    nyEaveIn.castShadow = true;
+    nyEaveIn.receiveShadow = true;
+    const nyEaveOut = new THREE.Mesh(makeMingCurvedEaveGeo(ACT3_LEN + 0.5, 0.80, 0.54, 0.05, 0.085, 1), glazedEaveMats || glazedTileMat);
+    nyEaveOut.position.set(6.10, TERRACE3_Y + 5.26, ACT3_ZMID);
+    const nyRidge = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, ACT3_LEN + 0.5), gildedHairlineMat);
+    nyRidge.position.set(6.10, TERRACE3_Y + 5.84, ACT3_ZMID);
+    root.add(nyEaveIn, nyEaveOut, nyRidge);
+  } else {
+    const nanyanCornice = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.22, ACT3_LEN + 0.3), glazedTileMat);
+    nanyanCornice.position.set(6.02, TERRACE3_Y + 5.34, ACT3_ZMID);
+    root.add(nanyanCornice);
+  }
   const nanyanGoldBand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, ACT3_LEN), gildedHairlineMat);
   nanyanGoldBand.position.set(5.74, TERRACE3_Y + 4.96, ACT3_ZMID);
-  root.add(nanyanCornice, nanyanGoldBand);
+  root.add(nanyanGoldBand);
 
   // Architectural bay pilasters cleanly framing WINDOWS[6..9] at z = -129, -139, -148.5, -156.5
   for (const pz of [-124.2, -134.0, -143.8, -152.6, -160.6]) {
@@ -389,11 +463,11 @@ export function buildActs3And4({
   nanyanWalkL.position.set(-4.88, TERRACE3_Y + 0.02, ACT3_ZMID);
   root.add(nanyanWalkR, nanyanWalkL);
 
-  // Monumental Ming Cliffside Masonry Retaining Podium anchoring Terrace 3 & Nanyan Red Wall (ZERO floating ledges!)
-  const nanyanBasaltMat = new THREE.MeshStandardMaterial({
-    color: 0x333f4c,
-    roughness: 0.78,
-    metalness: 0.12
+  // Monumental Ming Cliffside Masonry Retaining Podium anchoring Terrace 3 & Nanyan Red Wall (triplanar chiseled basalt — ZERO UV stretching!)
+  const nanyanBasaltMat = basaltWallMat || new THREE.MeshStandardMaterial({
+    color: 0x45525f,
+    roughness: 0.72,
+    metalness: 0.08
   });
   const podiumUnderSlab = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.72, ACT3_LEN + 1.0), nanyanBasaltMat);
   podiumUnderSlab.position.set(0.35, TERRACE3_Y - 0.48, ACT3_ZMID);
@@ -576,13 +650,15 @@ export function buildActs3And4({
   ]) {
     const vMat = makePanoramicPhotoMat(loadPhotoTex(vp.url), {
       flipX: false,
-      edgeSoftX: 0.24,
-      edgeSoftY: 0.22,
-      topAlphaSoft: 0.32,
+      edgeSoftX: 0.26,
+      edgeSoftY: 0.24,
+      topAlphaSoft: 0.34,
       warmTint: [0.95, 0.98, 1.03],
       fogScale: 0.18,
       opacity: vp.op,
-      depthWrite: false
+      depthWrite: false,
+      skyKeyStrength: 0.65,
+      skyKeyMinY: 0.56
     });
     const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vp.w, vp.h), vMat);
     vMesh.position.set(vp.pos[0], vp.pos[1], vp.pos[2]);
@@ -616,10 +692,12 @@ export function buildActs3And4({
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         varying vec3 vW;
+        varying vec3 vN;
         void main() {
           vUv = uv;
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vW = wp.xyz;
+          vN = normalize(mat3(modelMatrix) * normal);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -632,11 +710,14 @@ export function buildActs3And4({
         uniform float uFloorY;
         varying vec2 vUv;
         varying vec3 vW;
+        varying vec3 vN;
         void main() {
           vec4 s = texture2D(uMap, vUv);
           if (s.a < 0.015) discard;
-          float camDist = length(cameraPosition - vW);
+          vec3 toCam = cameraPosition - vW;
+          float camDist = length(toCam);
           float nearFade = smoothstep(4.5, 13.5, camDist);
+          float faceFade = pow(abs(dot(normalize(vN), toCam / max(camDist, 0.001))), 0.62);
           float uvEdge = smoothstep(0.0, 0.14, vUv.x) * smoothstep(0.0, 0.14, 1.0 - vUv.x)
                        * smoothstep(0.0, 0.18, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
           float floorFade = smoothstep(uFloorY - 0.15, uFloorY + 1.45, vW.y);
@@ -645,7 +726,7 @@ export function buildActs3And4({
           vec3 belly = mix(vec3(0.42, 0.54, 0.66), vec3(0.64, 0.50, 0.44), uWarm);
           vec3 litTop = mix(vec3(1.04, 1.02, 0.98), vec3(1.10, 0.92, 0.66), uWarm);
           vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, litTop, crown);
-          float alpha = clamp(s.a * uStrength * nearFade * uvEdge * floorFade, 0.0, 0.84);
+          float alpha = clamp(s.a * uStrength * nearFade * faceFade * uvEdge * floorFade, 0.0, 0.84);
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
@@ -680,7 +761,7 @@ export function buildActs3And4({
     cliffMistRibbons.push({ mesh: m, mat, baseX: mx, baseOp: op, phase: mz * 0.11 });
   }
 
-  // Deep valley real cloud-sea drifting FAR below the Nanyan 1050M cliff chasm (FrontSide only -> zero upward ceiling!)
+  // Deep valley TRUE 3D vertex-displaced cloud-sea drifting below the Nanyan 1050M cliff chasm!
   const nanyanCloudSeaMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -691,11 +772,21 @@ export function buildActs3And4({
       uNanyanMix: { value: 0.0 }
     },
     vertexShader: /* glsl */ `
+      uniform float uTime;
       varying vec2 vUv;
       varying vec3 vW;
+      varying float vWaveH;
       void main() {
         vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vec3 p = position;
+        float r = length((uv - 0.5) * 2.0);
+        float env = 1.0 - smoothstep(0.45, 1.0, r);
+        float w1 = sin(p.x * 0.085 + uTime * 0.26) * cos(p.y * 0.075 - uTime * 0.20);
+        float w2 = sin((p.x + p.y) * 0.14 - uTime * 0.34) * 0.5;
+        float disp = (w1 * 0.65 + w2 * 0.35) * 2.4 * env;
+        p.z += disp; // plane rotated -PI/2 around X -> local +Z is world +Y!
+        vWaveH = disp * 0.42;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
         vW = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
@@ -706,6 +797,7 @@ export function buildActs3And4({
       uniform float uNanyanMix;
       varying vec2 vUv;
       varying vec3 vW;
+      varying float vWaveH;
       void main() {
         vec2 c = (vUv - 0.5) * 2.0;
         float r = length(c);
@@ -713,10 +805,10 @@ export function buildActs3And4({
         vec2 uv1 = vW.xz * 0.015 + vec2(uTime * 0.005, -uTime * 0.003);
         vec2 uv2 = vW.xz * 0.028 - vec2(uTime * 0.003, uTime * 0.004);
         float lum = texture2D(uMap, uv1).r * 0.65 + texture2D(uMap, uv2).r * 0.35;
-        float billows = smoothstep(0.32, 0.86, lum);
-        vec3 col = mix(vec3(0.24, 0.36, 0.48), vec3(0.92, 0.95, 0.98), billows);
+        float billows = clamp(smoothstep(0.28, 0.84, lum) + vWaveH * 0.26, 0.0, 1.0);
+        vec3 col = mix(vec3(0.22, 0.34, 0.46), vec3(0.94, 0.96, 0.99), billows);
         float edge = 1.0 - smoothstep(0.45, 0.98, r);
-        float a = edge * (0.35 + 0.55 * billows) * (0.25 + 0.75 * uNanyanMix);
+        float a = edge * (0.36 + 0.56 * billows) * (0.25 + 0.75 * uNanyanMix);
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
@@ -724,7 +816,7 @@ export function buildActs3And4({
       }
     `
   });
-  const nanyanCloudSea = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), nanyanCloudSeaMat);
+  const nanyanCloudSea = new THREE.Mesh(new THREE.PlaneGeometry(148, 148, 56, 56), nanyanCloudSeaMat);
   nanyanCloudSea.rotation.x = -Math.PI / 2;
   nanyanCloudSea.position.set(-28.0, TERRACE3_Y - 4.8, -142.0);
   root.add(nanyanCloudSea);
@@ -888,10 +980,10 @@ export function buildActs3And4({
      3C. ULTRA-CLEAN MONOLITHIC HEAVEN GATES WITH GROUNDED STONE PEDESTALS
          (一二三天门 — every pier anchors into solid bluestone bases below!)
      -------------------------------------------------------------------------- */
-  const heavenGateStoneMat = new THREE.MeshStandardMaterial({
-    color: 0x2c3744,
-    roughness: 0.72,
-    metalness: 0.14
+  const heavenGateStoneMat = basaltWallMat || new THREE.MeshStandardMaterial({
+    color: 0x45525f,
+    roughness: 0.68,
+    metalness: 0.08
   });
   function buildMinimalHeavenGate(zPos, yBase, title, subTitle) {
     const g = new THREE.Group();
@@ -905,6 +997,8 @@ export function buildActs3And4({
     for (const sd of [-1, 1]) {
       const pier = new THREE.Mesh(new THREE.BoxGeometry(0.68, pierH, 0.78), heavenGateStoneMat);
       pier.position.set(sd * span, pierH * 0.5, 0);
+      pier.castShadow = true;
+      pier.receiveShadow = true;
       const cinnabarStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, pierH - 0.45, 0.24), redWallMat);
       cinnabarStrip.position.set(sd * (span - 0.34), pierH * 0.5, 0);
 
@@ -923,11 +1017,26 @@ export function buildActs3And4({
 
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 1.15, 0.68, 0.88), heavenGateStoneMat);
     lintel.position.set(0, pierH + 0.24, 0);
+    lintel.castShadow = true;
+    lintel.receiveShadow = true;
     const goldLine = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 1.24, 0.05, 0.94), gildedHairlineMat);
     goldLine.position.set(0, pierH - 0.11, 0);
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 1.56, 0.16, 1.08), glazedTileMat);
-    crown.position.set(0, pierH + 0.65, 0);
-    g.add(lintel, goldLine, crown);
+    g.add(lintel, goldLine);
+
+    if (typeof addCurvedArchRoof === 'function') {
+      addCurvedArchRoof(g, {
+        width: span * 2 + 2.35,
+        halfSpanZ: 0.96,
+        rise: 0.64,
+        yBase: pierH + 0.62,
+        zCenter: 0,
+        castShadow: true
+      });
+    } else {
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(span * 2 + 1.56, 0.16, 1.08), glazedTileMat);
+      crown.position.set(0, pierH + 0.65, 0);
+      g.add(crown);
+    }
 
     const plaque = new THREE.Mesh(
       new THREE.BoxGeometry(2.15, 0.68, 0.06),
@@ -961,10 +1070,12 @@ export function buildActs3And4({
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         varying vec3 vW;
+        varying vec3 vN;
         void main() {
           vUv = uv;
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vW = wp.xyz;
+          vN = normalize(mat3(modelMatrix) * normal);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -976,11 +1087,14 @@ export function buildActs3And4({
         uniform float uFloorY;
         varying vec2 vUv;
         varying vec3 vW;
+        varying vec3 vN;
         void main() {
           vec4 s = texture2D(uMap, vUv);
           if (s.a < 0.015) discard;
-          float camDist = length(cameraPosition - vW);
+          vec3 toCam = cameraPosition - vW;
+          float camDist = length(toCam);
           float nearFade = smoothstep(3.4, 11.2, camDist);
+          float faceFade = pow(abs(dot(normalize(vN), toCam / max(camDist, 0.001))), 0.62);
           float uvEdge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(0.0, 0.18, 1.0 - vUv.x)
                        * smoothstep(0.0, 0.24, vUv.y) * smoothstep(0.0, 0.16, 1.0 - vUv.y);
           // Dissolve gently before meeting stone treads so ZERO harsh Z-buffer cut line appears across stairs!
@@ -990,7 +1104,7 @@ export function buildActs3And4({
           vec3 belly = vec3(0.46, 0.55, 0.64);
           vec3 goldRim = vec3(1.08, 0.92, 0.68);
           vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, goldRim, topSun * (0.48 + 0.48 * uOpen));
-          float alpha = s.a * uDensity * (1.0 - uOpen * 0.78) * nearFade * uvEdge * stairClear;
+          float alpha = s.a * uDensity * (1.0 - uOpen * 0.78) * nearFade * faceFade * uvEdge * stairClear;
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.74));
           #include <tonemapping_fragment>
@@ -1093,28 +1207,34 @@ export function buildActs3And4({
   root.add(summitRimGroup);
 
   const rimSegs = 40;
+  const rimAngles = [];
   for (let i = 0; i < rimSegs; i++) {
     const a0 = (i / rimSegs) * Math.PI * 2;
     const a1 = ((i + 1) / rimSegs) * Math.PI * 2;
     const aMid = (a0 + a1) * 0.5;
     // Leave clean 7.6m entry opening on south side (+Z) connecting from Three-Heaven-Gates steps
     if (Math.cos(aMid) > 0.945 && Math.abs(Math.sin(aMid)) < 0.24) continue;
-
-    const segLen = 2 * RIM_RADIUS * Math.sin(Math.PI / rimSegs) + 0.08;
+    rimAngles.push(aMid);
+  }
+  // Exact non-overlapping chord length + InstancedMesh batching (114 boxes -> 3 draw calls, ZERO seam Z-fighting!)
+  const rimSegLen = 2 * RIM_RADIUS * Math.sin(Math.PI / rimSegs) - 0.006;
+  const instRimBlock = new THREE.InstancedMesh(new THREE.BoxGeometry(rimSegLen, 0.56, 0.36), slateWallMat, rimAngles.length);
+  const instRimSkirt = new THREE.InstancedMesh(new THREE.BoxGeometry(rimSegLen - 0.004, 0.78, 0.46), nanyanBasaltMat, rimAngles.length);
+  const instRimGold = new THREE.InstancedMesh(new THREE.BoxGeometry(rimSegLen, 0.035, 0.40), gildedHairlineMat, rimAngles.length);
+  const _rimDummy = new THREE.Object3D();
+  rimAngles.forEach((aMid, idx) => {
     const px = Math.sin(aMid) * RIM_RADIUS;
     const pz = SUMMIT_CENTER_Z + Math.cos(aMid) * RIM_RADIUS;
-
-    const rimBlock = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.56, 0.36), slateWallMat);
-    rimBlock.position.set(px, TERRACE4_Y + 0.26, pz);
-    rimBlock.rotation.y = aMid;
-    const rimSkirt = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.04, 0.78, 0.46), nanyanBasaltMat);
-    rimSkirt.position.set(px, TERRACE4_Y - 0.38, pz);
-    rimSkirt.rotation.y = aMid;
-    const rimGold = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.035, 0.40), gildedHairlineMat);
-    rimGold.position.set(px, TERRACE4_Y + 0.56, pz);
-    rimGold.rotation.y = aMid;
-    summitRimGroup.add(rimBlock, rimSkirt, rimGold);
-  }
+    _rimDummy.rotation.set(0, aMid, 0);
+    _rimDummy.scale.set(1, 1, 1);
+    _rimDummy.position.set(px, TERRACE4_Y + 0.26, pz); _rimDummy.updateMatrix(); instRimBlock.setMatrixAt(idx, _rimDummy.matrix);
+    _rimDummy.position.set(px, TERRACE4_Y - 0.38, pz); _rimDummy.updateMatrix(); instRimSkirt.setMatrixAt(idx, _rimDummy.matrix);
+    _rimDummy.position.set(px, TERRACE4_Y + 0.56, pz); _rimDummy.updateMatrix(); instRimGold.setMatrixAt(idx, _rimDummy.matrix);
+  });
+  instRimBlock.instanceMatrix.needsUpdate = true;
+  instRimSkirt.instanceMatrix.needsUpdate = true;
+  instRimGold.instanceMatrix.needsUpdate = true;
+  summitRimGroup.add(instRimBlock, instRimSkirt, instRimGold);
 
   // Ceremonial Flared Summit Entry Wings seamlessly connecting Stairway 3 top newels (±2.92, z=-184.0)
   // straight into the cut ends of the circular Golden Summit rim (±5.78, z=-181.9) -> ZERO floating rim gaps!
@@ -1171,8 +1291,7 @@ export function buildActs3And4({
     summitRimGroup.add(lan);
   }
 
-  // 360° REAL Photographic Swirling Golden-Dawn Cloud-Sea Plane surrounding the 1612m summit!
-  // FrontSide + summitMix fade so it NEVER slices through Act 3 / Three Gates from below!
+  // TRUE 360° 3D Vertex-Displaced Swirling Golden-Dawn Cloud-Sea (96x96 sculpted billowing cloud swells!)
   const cloudSeaMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1184,11 +1303,39 @@ export function buildActs3And4({
       uFogColor: { value: baseFogColor.clone() }
     },
     vertexShader: /* glsl */ `
+      uniform float uTime;
       varying vec2 vUv;
       varying vec3 vW;
+      varying vec3 vBillowN;
+      varying float vCrest;
+
+      float waveHeight(vec2 q, float t) {
+        float w1 = sin(q.x * 0.052 + t * 0.28) * cos(q.y * 0.048 - t * 0.22);
+        float w2 = sin((q.x * 0.092 - q.y * 0.074) + t * 0.36) * 0.55;
+        float w3 = cos((q.x * 0.145 + q.y * 0.125) - t * 0.44) * 0.28;
+        return (w1 + w2 + w3);
+      }
+
       void main() {
         vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vec3 p = position;
+        float r = length((uv - 0.5) * 2.0);
+        // Keep cloud swells smoothly flat right inside the sanctuary rim (r < 0.18) and outer fade (r > 0.95)
+        float ampMask = smoothstep(0.14, 0.32, r) * (1.0 - smoothstep(0.76, 1.0, r));
+        float h0 = waveHeight(p.xy, uTime);
+        float eps = 1.6;
+        float hx = waveHeight(p.xy + vec2(eps, 0.0), uTime);
+        float hy = waveHeight(p.xy + vec2(0.0, eps), uTime);
+        float amp = 3.6 * ampMask;
+        p.z += h0 * amp; // plane rotated -PI/2 around X -> local +Z displaces world +Y!
+
+        // Analytical displaced cloud-billow normal in world space
+        float dX = ((hx - h0) / eps) * amp;
+        float dZ = -((hy - h0) / eps) * amp;
+        vBillowN = normalize(vec3(-dX, 1.0, -dZ));
+        vCrest = clamp(h0 * 0.42 + 0.5, 0.0, 1.0);
+
+        vec4 wp = modelMatrix * vec4(p, 1.0);
         vW = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
@@ -1200,30 +1347,36 @@ export function buildActs3And4({
       uniform vec3 uFogColor;
       varying vec2 vUv;
       varying vec3 vW;
+      varying vec3 vBillowN;
+      varying float vCrest;
 
       void main() {
         vec2 centered = (vUv - 0.5) * 2.0;
         float r = length(centered);
         if (r > 1.0) discard;
 
-        // Dual-layer real photographic billowing cloud-sea scroll with true linear pillow contrast!
+        // Dual-layer real photographic billowing cloud-sea combined with true 3D vertex wave relief!
         vec2 uv1 = vW.xz * 0.013 + vec2(uTime * 0.006, -uTime * 0.004);
         vec2 uv2 = vW.xz * 0.025 - vec2(uTime * 0.004, uTime * 0.005);
         float c1 = texture2D(uMap, uv1).r;
         float c2 = texture2D(uMap, uv2).r;
-        float billows = smoothstep(0.30, 0.85, c1 * 0.65 + c2 * 0.35);
+        float texBillow = smoothstep(0.28, 0.85, c1 * 0.65 + c2 * 0.35);
+        float billows = clamp(mix(texBillow, vCrest, 0.38), 0.0, 1.0);
 
-        float sunAngle = clamp((-centered.y + 0.55) * 0.72, 0.0, 1.0);
-        vec3 troughCol = mix(vec3(0.20, 0.30, 0.42), vec3(0.36, 0.25, 0.19), uSummitMix);
-        vec3 pillowCol = mix(vec3(0.88, 0.92, 0.96), vec3(1.00, 0.86, 0.64), uSummitMix);
-        vec3 col = mix(troughCol, pillowCol, billows);
-        // Radiant sunlit golden rim grazing the tops of the cloud billows toward dawn (-Z)
-        col += vec3(0.28, 0.16, 0.05) * sunAngle * billows * billows * uSummitMix;
+        // Directional golden dawn sun scattering across the 3D displaced cloud ridges!
+        vec3 sunDir = normalize(vec3(-0.22, 0.44, -0.87));
+        float sunFace = clamp(dot(normalize(vBillowN), sunDir) * 0.5 + 0.5, 0.0, 1.0);
+        float sunAngle = clamp((-centered.y + 0.58) * 0.72, 0.0, 1.0);
+        vec3 troughCol = mix(vec3(0.20, 0.30, 0.42), vec3(0.32, 0.23, 0.22), uSummitMix);
+        vec3 pillowCol = mix(vec3(0.88, 0.92, 0.96), vec3(1.02, 0.88, 0.66), uSummitMix);
+        vec3 col = mix(troughCol, pillowCol, clamp(billows * (0.72 + 0.42 * sunFace), 0.0, 1.0));
+        // Radiant sunlit golden rim grazing the 3D wave crests toward dawn (-Z)
+        col += vec3(0.34, 0.19, 0.06) * sunAngle * billows * sunFace * uSummitMix;
 
         float innerFade = smoothstep(0.14, 0.28, r);
         float outerFade = 1.0 - smoothstep(0.56, 0.98, r);
         float reveal = smoothstep(0.10, 0.70, uSummitMix);
-        float a = innerFade * outerFade * (0.44 + 0.48 * billows) * reveal;
+        float a = innerFade * outerFade * (0.46 + 0.48 * billows) * reveal;
         if (a < 0.005) discard;
         col = mix(col, uFogColor, smoothstep(0.62, 0.98, r) * 0.40);
         gl_FragColor = vec4(col, a);
@@ -1234,7 +1387,7 @@ export function buildActs3And4({
   });
   fogAwareMats.push(cloudSeaMat);
 
-  const cloudSeaMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 340), cloudSeaMat);
+  const cloudSeaMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 340, 96, 96), cloudSeaMat);
   cloudSeaMesh.rotation.x = -Math.PI / 2;
   cloudSeaMesh.position.set(0, TERRACE4_Y - 3.6, SUMMIT_CENTER_Z);
   root.add(cloudSeaMesh);
@@ -1406,6 +1559,9 @@ export function buildActs3And4({
     edgeSoftY = 0.05,
     topAlphaSoft = 0.26,
     warmTint = [1.05, 1.00, 0.92],
+    skyKeyStrength = 0.0,
+    skyKeyMinY = 0.48,
+    dawnGrade = 0.0,
     renderOrder = 2,
     clickableKind = null
   }) {
@@ -1418,7 +1574,10 @@ export function buildActs3And4({
       warmTint,
       fogScale: 0.24,
       opacity: 0.98,
-      depthWrite: false
+      depthWrite: false,
+      skyKeyStrength,
+      skyKeyMinY,
+      dawnGrade
     });
 
     const rUse = ARC_R + radiusOffset;
@@ -1443,36 +1602,41 @@ export function buildActs3And4({
     return { mesh, mat };
   }
 
-  // Left & Right Overlapping Dawn Mountain Wings (render behind center Hero Hall with smooth alpha fusion — ZERO vertical gaps!)
+  // Left & Right Overlapping Dawn Mountain Wings (seamless soft horizontal & sky horizon fusion — ZERO vertical seams!)
   const leftWingPanel = addCurvedPanoramicPanel({
     texUrl: '/real_v7/photos/sunrise_wudang.jpg',
-    centerTheta: Math.PI + 0.66,
-    arcRad: 0.84,
-    height: 8.4,
+    centerTheta: Math.PI + 0.68,
+    arcRad: 0.98,
+    height: 8.6,
     yCenter: 4.35,
     radiusOffset: 0.35,
-    edgeSoftX: 0.24,
+    edgeSoftX: 0.32,
     edgeSoftY: 0.06,
-    topAlphaSoft: 0.32,
+    topAlphaSoft: 0.38,
     warmTint: [1.06, 0.99, 0.90],
+    skyKeyStrength: 0.38,
+    skyKeyMinY: 0.56,
     renderOrder: 1
   });
 
   const rightWingPanel = addCurvedPanoramicPanel({
     texUrl: '/real_v7/photos/sunset_wudang_a.jpg',
-    centerTheta: Math.PI - 0.66,
-    arcRad: 0.84,
-    height: 8.4,
+    centerTheta: Math.PI - 0.68,
+    arcRad: 0.98,
+    height: 8.6,
     yCenter: 4.35,
     radiusOffset: 0.35,
-    edgeSoftX: 0.24,
+    edgeSoftX: 0.32,
     edgeSoftY: 0.06,
-    topAlphaSoft: 0.32,
+    topAlphaSoft: 0.38,
     warmTint: [1.06, 0.99, 0.90],
+    skyKeyStrength: 0.38,
+    skyKeyMinY: 0.56,
     renderOrder: 1
   });
 
-  // Center Hero Curved Panoramic Canvas: 4K 2025 Real Ming Copper-Gilded Golden Hall (soft sky melt, ZERO white border!)
+  // Center Hero Curved Panoramic Canvas: 4K 2025 Real Ming Copper-Gilded Golden Hall
+  // Film-grade optical sky-luminance keying + dawn harmonization melts overcast white sky cleanly into the real 3D sunrise dome!
   const centerHeroPanel = addCurvedPanoramicPanel({
     texUrl: '/gallery_real/jindian_2025_b.jpg',
     centerTheta: Math.PI,
@@ -1480,10 +1644,13 @@ export function buildActs3And4({
     height: 9.0,
     yCenter: 4.55,
     radiusOffset: 0.0,
-    edgeSoftX: 0.18,
+    edgeSoftX: 0.22,
     edgeSoftY: 0.04,
-    topAlphaSoft: 0.26,
-    warmTint: [1.06, 1.00, 0.92],
+    topAlphaSoft: 0.30,
+    warmTint: [1.08, 0.98, 0.86],
+    skyKeyStrength: 0.92,
+    skyKeyMinY: 0.44,
+    dawnGrade: 0.58,
     renderOrder: 2,
     clickableKind: 'golden_hall'
   });
@@ -1875,12 +2042,13 @@ export function buildActs3And4({
       cur.mesh.visible = openVal < 0.995 && camZ < -130.0;
     }
 
-    // 4. Act 4 Golden Summit: Real 360° Cloud-Sea, Summit Cloud Billows, Dawn Halo & Celestial Taiji
-    // Gate Act 4 sanctuary cleanly behind Three-Heaven-Gates so it NEVER peeks prematurely behind Act 3!
-    const inSummitZone = camZ < -158.0;
-    const arcFade = THREE.MathUtils.smoothstep(-camZ, 160.0, 178.0);
-    summitRimGroup.visible = inSummitZone;
-    goldenHallGroup.visible = inSummitZone;
+    // 4. Act 4 Golden Summit: Real 360° 3D Cloud-Sea, Summit Cloud Billows, Dawn Halo & Celestial Taiji
+    // Enable summitRimGroup early while completely occluded below Three-Heaven-Gates so ZERO pop-in occurs!
+    const inSummitRimRange = camZ < -134.0;
+    const inSummitZone = camZ < -154.0;
+    const arcFade = THREE.MathUtils.smoothstep(-camZ, 156.0, 178.0);
+    summitRimGroup.visible = inSummitRimRange;
+    goldenHallGroup.visible = arcFade > 0.004;
     for (const sp of summitPanels) {
       sp.mat.uniforms.uTime.value = t;
       sp.mat.uniforms.uOpacity.value = 0.98 * arcFade;

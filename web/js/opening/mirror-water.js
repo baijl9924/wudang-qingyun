@@ -1,0 +1,572 @@
+import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=1';
+
+export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime }) {
+/* ============================================================================
+   4. DUAL-SCROLL FFT NORMAL + 8-TAP VOGEL DISK MIRROR WATER (1 ACTIVE AT A TIME!)
+   ============================================================================ */
+const waterNormalTex = loadTex('/real_v3/water_normal_wudang.png', false, 1, 1);
+waterNormalTex.wrapS = THREE.RepeatWrapping;
+waterNormalTex.wrapT = THREE.RepeatWrapping;
+
+const MAX_RIPPLES = 12;
+let rippleCursor = 0;
+
+function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius = 0) {
+  const ripples = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -99, 0));
+  const shader = {
+    name: 'V7SteppedMirrorWater',
+    uniforms: {
+      color: { value: null },
+      tDiffuse: { value: null },
+      textureMatrix: { value: null },
+      uNormalMap: { value: null },
+      uTime: { value: 0 },
+      uRipples: { value: ripples },
+      uCursorWorld: { value: new THREE.Vector3(999, yPos, 999) },
+      uFogColor: { value: fogAct1.clone() },
+      uFogDensity: { value: 0.0108 },
+      uWaterTint: { value: new THREE.Color(0x5c798c) },
+      uMorningMix: { value: 0.0 }
+    },
+    vertexShader: /* glsl */ `
+      uniform mat4 textureMatrix;
+      varying vec4 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vUv = textureMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 color;
+      uniform sampler2D tDiffuse;
+      uniform sampler2D uNormalMap;
+      uniform float uTime;
+      uniform vec4 uRipples[12];
+      uniform vec3 uCursorWorld;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform vec3 uWaterTint;
+      uniform float uMorningMix;
+      varying vec4 vUv;
+      varying vec3 vWorldPos;
+
+      void main() {
+        float t = uTime;
+        vec2 p = vWorldPos.xz;
+        float camDist = length(cameraPosition - vWorldPos);
+        float detailFade = 1.0 - smoothstep(5.0, 28.0, camDist);
+
+        // Dual-scroll periodic FFT water normal map
+        vec2 n1 = texture2D(uNormalMap, p * 0.14 + vec2(t * 0.011, t * 0.016)).rg * 2.0 - 1.0;
+        vec2 n2 = texture2D(uNormalMap, p * 0.25 - vec2(t * 0.009, t * 0.013)).rg * 2.0 - 1.0;
+        vec2 nMix = n1 * 0.65 + n2 * (0.35 * detailFade);
+        vec2 distort = nMix * 0.0085;
+
+        // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe!)
+        float glint = 0.0;
+        float inkTrough = 0.0;
+        for (int i = 0; i < 12; i++) {
+          vec4 rp = uRipples[i];
+          float age = t - rp.z;
+          if (age > 0.0 && age < 3.6 && rp.w > 0.01) {
+            vec2 dv = p - rp.xy;
+            float d = length(dv);
+            float rad = age * 2.75;
+            float dr = (d - rad) * 1.85;
+            float env = exp(-(dr * dr));
+            float fade = exp(-age * 0.78) * rp.w;
+            float waveSin = sin((d - rad) * 13.5);
+            distort += (dv / (d + 0.001)) * env * waveSin * fade * 0.044;
+            float drg = (d - rad) * 2.8;
+            glint += exp(-(drg * drg)) * fade * 0.24;
+            float drt = (d - (rad - 0.18)) * 3.2;
+            inkTrough += exp(-(drt * drt)) * fade * 0.14;
+          }
+        }
+
+        // 8-tap Golden-Angle Vogel Disk softened reflection (painterly Monet-100 silk!)
+        vec4 baseUv = vUv;
+        float wSafe = max(baseUv.w, 0.001);
+        baseUv.xy += distort * wSafe;
+        vec3 refl = vec3(0.0);
+        float blurR = (0.0022 + 0.0018 * (1.0 - detailFade)) * wSafe;
+        for (int k = 0; k < 8; k++) {
+          float fk = float(k);
+          float ang = fk * 2.3999632;
+          float rr = sqrt((fk + 0.5) / 8.0) * blurR;
+          vec4 suv = baseUv;
+          suv.xy += vec2(cos(ang), sin(ang)) * rr;
+          refl += texture2DProj(tDiffuse, suv).rgb;
+        }
+        refl *= 0.125;
+
+        // Schlick Fresnel grazing mirror boost
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndv = clamp(V.y, 0.0, 1.0);
+        float oneMinus = max(1.0 - ndv, 0.0001);
+        float fres = oneMinus * oneMinus * oneMinus;
+        vec3 waterCol = mix(uWaterTint, refl * color * 1.02, 0.78 + 0.18 * fres);
+
+        // Localized sunlit cursor micro-caustics + crisp dual-tone click wave crests (gold highlight + ink trough!)
+        float cd = length(p - uCursorWorld.xz);
+        float csMask = exp(-(cd * cd) * 0.95) * detailFade;
+        float csLine = smoothstep(0.18, 0.45, length(n1 - n2));
+        waterCol = mix(waterCol, waterCol * vec3(0.76, 0.84, 0.90), clamp(inkTrough, 0.0, 0.32));
+        waterCol += vec3(1.0, 0.91, 0.66) * (glint * 0.95 + csMask * csLine * 0.16);
+
+        // Exponential Song-painting morning mist fog
+        float fd = uFogDensity * camDist;
+        float fogF = 1.0 - exp(-(fd * fd));
+        vec3 finalCol = mix(waterCol, uFogColor, clamp(fogF, 0.0, 1.0));
+        gl_FragColor = vec4(finalCol, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  };
+
+  const geo = circleRadius > 0
+    ? new THREE.CircleGeometry(circleRadius, 64)
+    : new THREE.PlaneGeometry(width, length);
+  const refl = new Reflector(geo, {
+    clipBias: 0.004,
+    textureWidth: isMobile ? 512 : 1024,
+    textureHeight: isMobile ? 512 : 1024,
+    color: 0xeef5fa,
+    multisample: isMobile ? 0 : 2,
+    shader
+  });
+  // Assign shared waterNormalTex AFTER UniformsUtils.clone inside Reflector (prevents cloning unloaded Texture!)
+  refl.material.uniforms.uNormalMap.value = waterNormalTex;
+  refl.rotation.x = -Math.PI / 2;
+  refl.position.set(xCenter, yPos, zCenter);
+  scene.add(refl);
+
+  // High-gloss HDRI-reflecting celadon water plane shown ONLY when far away from this terrace
+  const dormantGeo = circleRadius > 0
+    ? new THREE.CircleGeometry(circleRadius, 64)
+    : new THREE.PlaneGeometry(width, length);
+  const dormant = new THREE.Mesh(
+    dormantGeo,
+    new THREE.MeshPhysicalMaterial({
+      color: 0x3b586c,
+      roughness: 0.08,
+      metalness: 0.34,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.45
+    })
+  );
+  dormant.rotation.x = -Math.PI / 2;
+  dormant.position.set(xCenter, yPos - 0.015, zCenter);
+  dormant.visible = false;
+  scene.add(dormant);
+
+  return { refl, dormant, yPos };
+}
+
+const mirrorTerrace1 = makeMirrorWater(10.5, 56.8, TERRACE1_Y, -21.8, 0.85);
+const mirrorTerrace2 = makeMirrorWater(11.6, 44.0, TERRACE2_Y, -88.2, 0.0);
+const mirrorTerrace3 = makeMirrorWater(10.8, 42.0, TERRACE3_Y, -141.6, 0.0);
+const mirrorTerrace4 = makeMirrorWater(50.0, 50.0, TERRACE4_Y, -206.0, 0.0, 24.75);
+const mirrorTerraces = [mirrorTerrace1, mirrorTerrace2, mirrorTerrace3, mirrorTerrace4];
+
+function getActiveTerraceIdx(z) {
+  return z > -58.5 ? 1 : (z > -112.0 ? 2 : (z > -173.0 ? 3 : 4));
+}
+function getActiveMirrorByIdx(idx) {
+  return mirrorTerraces[Math.max(0, Math.min(3, idx - 1))];
+}
+function setActiveTerrace(idx, camZ = null) {
+  // Visual-perfection handoff: keep BOTH adjacent Reflectors active simultaneously across every stair transition
+  // so no mirror pool ever snaps from dormant to mirror while visible in the frustum!
+  const onFlags = [false, false, false, false];
+  if (typeof camZ === 'number') {
+    onFlags[0] = camZ > -76.0;
+    onFlags[1] = camZ < -42.0 && camZ > -130.0;
+    onFlags[2] = camZ < -92.0 && camZ > -192.0;
+    onFlags[3] = camZ < -150.0;
+  } else {
+    onFlags[Math.max(0, Math.min(3, idx - 1))] = true;
+  }
+  for (let i = 0; i < mirrorTerraces.length; i++) {
+    mirrorTerraces[i].refl.visible = onFlags[i];
+    mirrorTerraces[i].dormant.visible = !onFlags[i];
+  }
+}
+setActiveTerrace(1, 5.4);
+
+function triggerRipple(targetMirror, wx, wz, strength, nowSec) {
+  const arr = targetMirror.refl.material.uniforms.uRipples.value;
+  arr[rippleCursor].set(wx, wz, nowSec, strength);
+  rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
+}
+
+// Invisible hit planes for raycasting cursor ripples on active terrace (Terraces 1..4)
+const hitPlane1 = new THREE.Mesh(new THREE.PlaneGeometry(14, 60), new THREE.MeshBasicMaterial({ visible: false }));
+hitPlane1.rotation.x = -Math.PI / 2; hitPlane1.position.set(0.5, TERRACE1_Y + 0.01, -22); scene.add(hitPlane1);
+const hitPlane2 = new THREE.Mesh(new THREE.PlaneGeometry(14, 48), new THREE.MeshBasicMaterial({ visible: false }));
+hitPlane2.rotation.x = -Math.PI / 2; hitPlane2.position.set(0, TERRACE2_Y + 0.01, -88); scene.add(hitPlane2);
+const hitPlane3 = new THREE.Mesh(new THREE.PlaneGeometry(14, 46), new THREE.MeshBasicMaterial({ visible: false }));
+hitPlane3.rotation.x = -Math.PI / 2; hitPlane3.position.set(0, TERRACE3_Y + 0.01, -141.6); scene.add(hitPlane3);
+const hitPlane4 = new THREE.Mesh(new THREE.CircleGeometry(24.9, 48), new THREE.MeshBasicMaterial({ visible: false }));
+hitPlane4.rotation.x = -Math.PI / 2; hitPlane4.position.set(0, TERRACE4_Y + 0.01, -206.0); scene.add(hitPlane4);
+const hitPlanes = [hitPlane1, hitPlane2, hitPlane3, hitPlane4];
+
+/* ============================================================================
+   5B. RESTRAINED ZEN WATER-CLICK CEREMONY (清逸点水 · 宋画微澜 + 晨露轻珠!)
+   Subtle Song-painting understatement: delicate ink-ivory concentric ripples,
+   fleeting Taiji watermark whisper, tiny spring-mist crown & 14 morning dewdrops!
+   ============================================================================ */
+const WATER_RING_POOL = 6;
+const WATER_RING_DUR = 2.15;
+const waterRingGeo = new THREE.PlaneGeometry(4.6, 4.6);
+const waterSpireGeo = new THREE.PlaneGeometry(1.15, 0.72);
+
+const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
+  const ringMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTaiji: { value: taijiArrayTex },
+      uAge: { value: 9.0 },
+      uTime: { value: 0.0 },
+      uPoolBounds: { value: new THREE.Vector4(-4.1, 5.3, -50.0, 5.4) },
+      uPoolCircle: { value: new THREE.Vector3(0.0, -206.0, 0.0) }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uTaiji;
+      uniform float uAge;
+      uniform float uTime;
+      uniform vec4 uPoolBounds;
+      uniform vec3 uPoolCircle;
+      varying vec2 vUv;
+      varying vec3 vW;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+
+      void main() {
+        if (uAge >= 1.0 || uAge < 0.0) discard;
+        // Strictly clip water-click ripple inside active terrace mirror pool (NEVER slices into walls/steps/plinths!)
+        float poolMask = 1.0;
+        if (uPoolCircle.z > 0.5) {
+          float drC = length(vW.xz - uPoolCircle.xy);
+          poolMask = 1.0 - smoothstep(uPoolCircle.z - 0.55, uPoolCircle.z - 0.05, drC);
+        } else {
+          float mx0 = smoothstep(uPoolBounds.x, uPoolBounds.x + 0.35, vW.x);
+          float mx1 = 1.0 - smoothstep(uPoolBounds.y - 0.35, uPoolBounds.y, vW.x);
+          float mz0 = smoothstep(uPoolBounds.z, uPoolBounds.z + 0.35, vW.z);
+          float mz1 = 1.0 - smoothstep(uPoolBounds.w - 0.35, uPoolBounds.w, vW.z);
+          poolMask = mx0 * mx1 * mz0 * mz1;
+        }
+        if (poolMask < 0.01) discard;
+        vec2 c = vUv - 0.5;
+        float r = length(c) * 2.0;
+        if (r > 1.0) discard;
+        float ang = atan(c.y, c.x);
+
+        float ease = 1.0 - pow(1.0 - uAge, 2.35);
+        float lifeFade = (1.0 - smoothstep(0.45, 1.0, uAge)) * smoothstep(0.0, 0.03, uAge);
+        float nBreak = 0.74 + 0.26 * vnoise(vec2(ang * 4.0 + uTime * 0.4, r * 10.0));
+
+        // 1. Fleeting whisper-light Taiji-Bagua watermark (brief poetic glimpse, never loud!)
+        float sealScale = mix(0.24, 0.52, ease);
+        float rot = uAge * 1.1;
+        mat2 R = mat2(cos(rot), -sin(rot), sin(rot), cos(rot));
+        vec2 suv = (R * c) / max(sealScale, 0.001) + 0.5;
+        float sealIn = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
+        float sealA = texture2D(uTaiji, clamp(suv, 0.0, 1.0)).a * sealIn * (1.0 - smoothstep(0.10, 0.48, uAge)) * smoothstep(0.0, 0.03, uAge);
+
+        // 2. Three ultra-refined Song-ivory & pine-ink hairline ripple rings
+        float r1 = 0.06 + ease * 0.88;
+        float r2 = 0.02 + max(0.0, ease - 0.11) * 0.78;
+        float r3 = 0.00 + max(0.0, ease - 0.22) * 0.68;
+
+        float ring1Hi  = exp(-pow((r - r1) / 0.017, 2.0)) * 0.78;
+        float ring1Ink = exp(-pow((r - (r1 - 0.025)) / 0.020, 2.0)) * 0.52;
+        float ring2Hi  = exp(-pow((r - r2) / 0.015, 2.0)) * 0.56 * step(0.09, ease);
+        float ring2Ink = exp(-pow((r - (r2 - 0.022)) / 0.018, 2.0)) * 0.36 * step(0.09, ease);
+        float ring3Hi  = exp(-pow((r - r3) / 0.013, 2.0)) * 0.34 * step(0.20, ease);
+
+        float coreDrop = exp(-r * r * 52.0) * (1.0 - smoothstep(0.0, 0.24, uAge)) * 0.55;
+
+        float hiAmt  = (ring1Hi + ring2Hi + ring3Hi) * nBreak * lifeFade + sealA * 0.42 + coreDrop;
+        float inkAmt = (ring1Ink + ring2Ink) * nBreak * lifeFade + sealA * 0.26;
+        float edgeGuard = 1.0 - smoothstep(0.84, 1.0, r);
+        float totalA = clamp((hiAmt + inkAmt) * edgeGuard * poolMask * 0.64, 0.0, 0.48);
+        if (totalA < 0.004) discard;
+
+        // Restrained Song-painting palette: pale champagne-ivory water glint + muted celadon-ink trough
+        vec3 hiCol  = vec3(0.92, 0.87, 0.74);
+        vec3 inkCol = vec3(0.06, 0.14, 0.21);
+        vec3 col = mix(inkCol, hiCol, clamp(hiAmt / max(hiAmt + inkAmt, 0.001), 0.0, 1.0));
+        gl_FragColor = vec4(col, totalA);
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(waterRingGeo, ringMat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 5;
+  mesh.visible = false;
+  scene.add(mesh);
+
+  // Delicate low spring-water mist splash crown (tiny 0.45m celadon-ivory splash, fades within 0.6s!)
+  const spireMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uAge: { value: 9.0 },
+      uTime: { value: 0.0 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uAge;
+      uniform float uTime;
+      varying vec2 vUv;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+
+      void main() {
+        if (uAge >= 0.45 || uAge < 0.0) discard;
+        float u = uAge / 0.45;
+        float x = (vUv.x - 0.5) * 2.0;
+        float y = vUv.y;
+        float ease = 1.0 - pow(1.0 - u, 2.0);
+        float life = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.32, 1.0, u));
+
+        // Tiny sculpted water-drop crown & delicate mist puff right at waterline
+        float arch = exp(-pow((abs(x) - (0.12 + ease * 0.36)) / 0.12, 2.0))
+                   * exp(-pow((y - (0.28 + ease * 0.22)) / 0.28, 2.0));
+        float stem = exp(-x * x * 48.0) * (1.0 - smoothstep(0.10, 0.72 * ease + 0.15, y));
+        float n = 0.65 + 0.35 * vnoise(vec2(x * 7.0, y * 6.0 - u * 5.0));
+
+        float a = (arch * 0.55 + stem * 0.62) * n * life * smoothstep(0.0, 0.08, y);
+        if (a < 0.006) discard;
+        vec3 col = mix(vec3(0.80, 0.89, 0.94), vec3(0.96, 0.93, 0.84), clamp(stem, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(a * 0.38, 0.0, 0.38));
+      }
+    `
+  });
+  const spire = new THREE.Mesh(waterSpireGeo, spireMat);
+  spire.renderOrder = 6;
+  spire.visible = false;
+  scene.add(spire);
+
+  return { mesh, mat: ringMat, spire, spireMat, startTime: -99 };
+});
+let waterRingCursor = 0;
+
+// GPU Restrained Morning Dewdrop Pearls (6 bursts x 14 fine water dewdrops — crisp, subtle & Zen!)
+const SPLASH_BURSTS = 6;
+const SPLASH_PER_BURST = 14;
+const SPLASH_TOTAL = SPLASH_BURSTS * SPLASH_PER_BURST;
+const splashGeo = new THREE.BufferGeometry();
+const spPos = new Float32Array(SPLASH_TOTAL * 3);
+const spVel = new Float32Array(SPLASH_TOTAL * 3);
+const spStart = new Float32Array(SPLASH_TOTAL);
+const spSeed = new Float32Array(SPLASH_TOTAL);
+spStart.fill(-99);
+for (let i = 0; i < SPLASH_TOTAL; i++) {
+  spSeed[i] = Math.random();
+}
+splashGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+splashGeo.setAttribute('aVel', new THREE.BufferAttribute(spVel, 3));
+splashGeo.setAttribute('aStart', new THREE.BufferAttribute(spStart, 1));
+splashGeo.setAttribute('aSeed', new THREE.BufferAttribute(spSeed, 1));
+
+const waterSplashMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  toneMapped: false,
+  uniforms: {
+    uTime: { value: 0 },
+    uPixelRatio: { value: curDpr }
+  },
+  vertexShader: /* glsl */ `
+    attribute vec3 aVel;
+    attribute float aStart;
+    attribute float aSeed;
+    uniform float uTime;
+    uniform float uPixelRatio;
+    varying float vLife;
+    varying float vSeed;
+    void main() {
+      float age = uTime - aStart;
+      float dur = 0.95 + aSeed * 0.45;
+      if (age <= 0.0 || age >= dur) {
+        vLife = 0.0;
+        gl_PointSize = 0.0;
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+      }
+      float u = age / dur;
+      vLife = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.40, 1.0, u));
+      vSeed = aSeed;
+      float grav = mix(2.8, 0.9, step(0.76, aSeed));
+      vec3 p = position + aVel * age + vec3(0.0, -0.5 * grav * age * age, 0.0);
+      p.y = max(position.y, p.y);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      float sz = (36.0 + aSeed * 42.0) * uPixelRatio * (1.0 - u * 0.45) / max(-mv.z, 1.2);
+      gl_PointSize = clamp(sz, 2.4, 10.5);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    varying float vLife;
+    varying float vSeed;
+    void main() {
+      if (vLife <= 0.004) discard;
+      vec2 d = gl_PointCoord - 0.5;
+      float r = length(d) * 2.0;
+      if (r > 1.0) discard;
+      float core = smoothstep(0.65, 0.08, r);
+      // Translucent spring-water dewdrop with subtle champagne-gold glint on the lightest sparks
+      vec3 col = mix(vec3(0.86, 0.93, 0.97), vec3(1.05, 0.90, 0.56), smoothstep(0.65, 0.92, vSeed));
+      gl_FragColor = vec4(col, core * vLife * 0.72);
+    }
+  `
+});
+const waterSplashPoints = new THREE.Points(splashGeo, waterSplashMat);
+waterSplashPoints.frustumCulled = false;
+waterSplashPoints.renderOrder = 7;
+scene.add(waterSplashPoints);
+let splashBurstCursor = 0;
+
+function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
+  // 1. Clean natural mirror-water refraction ripple + subtle delayed harmonic
+  triggerRipple(targetMirror, wx, wz, 1.35, nowSec);
+  setTimeout(() => {
+    if (!state.glPaused) triggerRipple(targetMirror, wx, wz, 0.75, state.simTime);
+  }, 210);
+
+  // 2. Restrained 4.6m Ink-Ivory Concentric Ripple (clipped cleanly to active terrace mirror pool!)
+  const ring = waterClickRings[waterRingCursor];
+  waterRingCursor = (waterRingCursor + 1) % WATER_RING_POOL;
+  ring.mesh.position.set(wx, wy + 0.024, wz);
+  ring.spire.position.set(wx, wy + 0.36, wz);
+  ring.startTime = nowSec;
+  if (wy < 1.5) {
+    ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
+    ring.mat.uniforms.uPoolBounds.value.set(-4.05, 5.25, -49.8, 5.4);
+  } else if (wy < 6.0) {
+    ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
+    ring.mat.uniforms.uPoolBounds.value.set(-4.20, 4.20, -100.6, -66.6);
+  } else if (wy < 12.0) {
+    ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
+    ring.mat.uniforms.uPoolBounds.value.set(-4.12, 4.28, -161.5, -121.6);
+  } else {
+    ring.mat.uniforms.uPoolCircle.value.set(0.0, -206.0, 24.4);
+  }
+  ring.mat.uniforms.uAge.value = 0.01;
+  ring.spireMat.uniforms.uAge.value = 0.01;
+  ring.mesh.visible = true;
+  ring.spire.visible = true;
+
+  // 3. 14 Fine Morning Dewdrop Pearls arcing gently ~0.5m above the water
+  const baseIdx = splashBurstCursor * SPLASH_PER_BURST;
+  splashBurstCursor = (splashBurstCursor + 1) % SPLASH_BURSTS;
+  for (let i = 0; i < SPLASH_PER_BURST; i++) {
+    const idx = baseIdx + i;
+    const ang = (i / SPLASH_PER_BURST) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+    const spd = 0.18 + Math.random() * 0.68;
+    const isMist = spSeed[idx] >= 0.76;
+    spPos[idx * 3 + 0] = wx + Math.cos(ang) * 0.07;
+    spPos[idx * 3 + 1] = wy + 0.03;
+    spPos[idx * 3 + 2] = wz + Math.sin(ang) * 0.07;
+    spVel[idx * 3 + 0] = Math.cos(ang) * spd;
+    spVel[idx * 3 + 1] = isMist ? (0.36 + Math.random() * 0.36) : (0.68 + Math.random() * 0.68);
+    spVel[idx * 3 + 2] = Math.sin(ang) * spd;
+    spStart[idx] = nowSec + Math.random() * 0.03;
+  }
+  splashGeo.attributes.position.needsUpdate = true;
+  splashGeo.attributes.aVel.needsUpdate = true;
+  splashGeo.attributes.aStart.needsUpdate = true;
+
+  // 4. Gentle radial ripple push on nearby floating golden ginkgo leaves
+  const isUpperClick = wy > 1.5;
+  for (const lf of getFloatingLeaves()) {
+    if (lf.isUpper !== isUpperClick) continue;
+    const dx = lf.mesh.position.x - wx;
+    const dz = lf.mesh.position.z - wz;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.05 && dist < 3.8) {
+      const imp = (1.0 - dist / 3.8) * 1.85;
+      lf.vx += (dx / dist) * imp;
+      lf.vz += (dz / dist) * imp;
+      lf.angV += (Math.random() - 0.5) * imp * 1.1;
+    }
+  }
+
+  // 5. Spatial Pentatonic Daoist Water-Drop & Guqin Silk-String Harmonic (水镜抚琴)
+  playWaterDropChime(wx, wz);
+}
+
+function updateWaterClickRings(t, camera, curDpr) {
+  for (const wr of waterClickRings) {
+    if (!wr.mesh.visible) continue;
+    const age = (t - wr.startTime) / WATER_RING_DUR;
+    if (age >= 1.0) {
+      wr.mesh.visible = false;
+      wr.spire.visible = false;
+    } else {
+      wr.mat.uniforms.uAge.value = age;
+      wr.mat.uniforms.uTime.value = t;
+      wr.spireMat.uniforms.uAge.value = age;
+      wr.spireMat.uniforms.uTime.value = t;
+      wr.spire.rotation.y = Math.atan2(camera.position.x - wr.spire.position.x, camera.position.z - wr.spire.position.z);
+    }
+  }
+  waterSplashMat.uniforms.uTime.value = t;
+  waterSplashMat.uniforms.uPixelRatio.value = curDpr;
+}
+
+  return {
+    waterNormalTex,
+    MAX_RIPPLES,
+    mirrorTerrace1, mirrorTerrace2, mirrorTerrace3, mirrorTerrace4,
+    mirrorTerraces,
+    hitPlanes,
+    getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
+    triggerRipple,
+    WATER_RING_DUR, waterClickRings, waterSplashMat,
+    spawnWaterClickFX,
+    updateWaterClickRings
+  };
+}

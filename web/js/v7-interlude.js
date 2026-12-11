@@ -1091,9 +1091,18 @@ export function createWudangInterlude({
       if (vignetteEl) vignetteEl.style.opacity = '1';
     }
 
-    // Release ImageBitmaps from GPU/RAM once overlay is dismissed
+    // Release ImageBitmaps & compressed WebP Blobs from GPU/RAM once overlay is dismissed
+    // (reset preload flags so "重温序幕" replays cleanly from browser HTTP cache)
     setTimeout(() => {
-      if (!active) clearBitmapCache();
+      if (!active) {
+        clearBitmapCache();
+        blobPool.clear();
+        fetchingMap.clear();
+        pass1Promise = null;
+        headPromise = null;
+        pass2Started = false;
+        headWarmed = false;
+      }
     }, 700);
 
     try { onComplete(); } catch (_) {}

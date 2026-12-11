@@ -16,7 +16,7 @@ import {
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=10';
+} from './v7-shichen-card.js?v=11';
 
 // Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
@@ -388,6 +388,15 @@ export function initV7Epilogue({
     document.body.classList.add('shichen-open');
 
     redrawShichenPreview();
+    if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
+      Promise.allSettled([
+        document.fonts.load('400 32px "WudangSerif"'),
+        document.fonts.load('600 32px "WudangSerif"'),
+        document.fonts.load('400 32px "WudangKai"')
+      ]).then(() => {
+        if (modalOpen && activeConfig) redrawShichenPreview();
+      });
+    }
     if (modalClockTimer) clearInterval(modalClockTimer);
     modalClockTimer = setInterval(() => {
       if (!modalOpen || !activeConfig) return;
