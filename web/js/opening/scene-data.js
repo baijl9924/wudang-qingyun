@@ -79,57 +79,6 @@ export const WINDOWS = [
     meta: '门洞层层框景构成经典东方空间纵深。摄影：Gisling · Wikimedia Commons《武当山复真观》· CC BY-SA 3.0。'
   },
   {
-    id: 'zixiao_hall',
-    actId: 'act2',
-    motifId: 'zixiao_music',
-    altitudeM: 780,
-    tag: '第二境 · 紫霄｜780M',
-    title: '紫霄大殿 · 云外清都古匾',
-    sub: '紫霄宫中轴崇台 · 明成化十四年古匾（ALT 780M）',
-    img: '/real_v7/photos/zixiao_lattice.jpg',
-    pos: [-5.74, TERRACE2_Y + 2.30, -75.6],
-    rotY: Math.PI / 2,
-    w: 3.5, h: 2.4,
-    stopP: 0.43,
-    quote: '登临紫霄三层青石须弥座崇台，步入武当现存唯一明代原构重檐歇山式木构大殿，仰望明成化十四年（1478）「云外清都」古匾与木构菱花格门，清雅意境配乐穿雾而来。',
-    metaLabel: '非遗文化与影像志',
-    meta: '紫霄宫（1982 年第二批国保）为武当山保存最完整的明代皇家道观，亦为国家级非遗「武当山宫观道乐」核心传承宫观。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。'
-  },
-  {
-    id: 'zixiao_tiles',
-    actId: 'act2',
-    motifId: 'zixiao_music',
-    altitudeM: 780,
-    tag: '第二境 · 紫霄｜780M',
-    title: '紫霄青瓦 · 孔雀天釉',
-    sub: '紫霄大殿重檐歇山琉璃（ALT 780M）',
-    img: '/gallery_real/zixiao_tiles.jpg',
-    pos: [5.74, TERRACE2_Y + 2.30, -84.4],
-    rotY: -Math.PI / 2,
-    w: 3.5, h: 2.4,
-    stopP: 0.47,
-    quote: '紫霄大殿重檐歇山顶覆以武当独有的孔雀蓝釉琉璃瓦，将山间晨岚与苍穹色泽烧进了六百年不褪的釉面。',
-    metaLabel: '建筑与影像志',
-    meta: '紫霄宫青琉璃瓦与脊兽特写。摄影：Gisling · Wikimedia Commons《武当山紫霄宫青琉璃瓦》· CC BY-SA 3.0。'
-  },
-  {
-    id: 'zixiao_axis',
-    actId: 'act2',
-    motifId: 'zixiao_music',
-    altitudeM: 780,
-    tag: '第二境 · 紫霄｜780M',
-    title: '紫霄御道 · 拱门苍柏',
-    sub: '紫霄宫朝拜殿古道（ALT 780M）',
-    img: '/real_v7/photos/zixiao_panorama.jpg',
-    pos: [-5.74, TERRACE2_Y + 2.30, -92.8],
-    rotY: Math.PI / 2,
-    w: 3.5, h: 2.4,
-    stopP: 0.51,
-    quote: '透过石拱门洞远望苍柏夹道的青石御阶，出紫霄循西南向古神道再赴南岩绝壁与天柱金顶——一步一景，尽显世界文化遗产空间序列。',
-    metaLabel: '建筑与影像志',
-    meta: '石拱门洞框景紫霄御道与朝拜殿。摄影：liuzr99 · Wikimedia Commons《武当山紫霄宫》· CC BY-SA 2.0。'
-  },
-  {
     id: 'nanyan_dragon',
     actId: 'act3',
     motifId: 'nanyan_cliff',
@@ -200,6 +149,77 @@ export const WINDOWS = [
     meta: '大岳太和云海全景实拍。摄影：卢家亮 · 武当山宣传图库。'
   }
 ];
+
+export const ZIXIAO_HOTSPOTS = [
+  {
+    id: 'zixiao_plaque',
+    actId: 'act2',
+    motifId: 'zixiao_music',
+    altitudeM: 780,
+    uv: [0.50, 0.495],
+    hitW: 4.4,
+    hitH: 2.3,
+    shortLabel: '云外清都 · 古匾格门',
+    tag: '第二境 · 紫霄大殿局部｜780M',
+    title: '紫霄大殿 · 云外清都古匾',
+    sub: '紫霄宫中轴崇台 · 明成化十四年古匾与木构格门（ALT 780M）',
+    detailImg: '/real_v7/photos/zixiao_lattice.jpg',
+    directZoom: true,
+    stopP: 0.46,
+    quote: '登临紫霄三层青石须弥座崇台，仰望明成化十四年（1478）「云外清都」黑漆鎏金古匾与朱漆菱花格门，松风与宫观道乐意境自敞开广场穿雾而来。',
+    metaLabel: '非遗文化与建筑志',
+    meta: '紫霄宫（1982 年第二批国保）为武当山保存最完整的明代皇家道观，亦为国家级非遗「武当山宫观道乐」核心传承宫观。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。'
+  },
+  {
+    id: 'zixiao_dougong',
+    actId: 'act2',
+    motifId: 'zixiao_music',
+    altitudeM: 780,
+    uv: [0.50, 0.70],
+    hitW: 4.2,
+    hitH: 2.1,
+    shortLabel: '紫霄殿 · 蓝匾彩绘斗拱',
+    tag: '第二境 · 紫霄大殿局部｜780M',
+    title: '紫霄殿 · 蓝匾彩绘斗拱',
+    sub: '明代原构重檐歇山木构斗拱（ALT 780M）',
+    detailImg: '/real_v7/photos/zixiao_dougong.jpg',
+    stopP: 0.47,
+    quote: '重檐之间高悬蓝底白字「紫霄殿」竖匾，左右一字排开的青绿彩绘斗拱如云翼托檐，见证武当现存唯一明代原构重檐歇山木构大殿的皇家气度。',
+    metaLabel: '木构建筑与影像志',
+    meta: '紫霄大殿上檐「紫霄殿」竖匾、彩绘斗拱与镂空琉璃饰板近景实拍。摄影：Gisling · Wikimedia Commons《紫霄殿的斗栱》· CC BY 3.0。'
+  },
+  {
+    id: 'zixiao_tiles',
+    actId: 'act2',
+    motifId: 'zixiao_music',
+    altitudeM: 780,
+    uv: [0.22, 0.77],
+    hitW: 4.6,
+    hitH: 2.2,
+    shortLabel: '孔雀蓝釉 · 琉璃飞脊',
+    tag: '第二境 · 紫霄大殿局部｜780M',
+    title: '紫霄青瓦 · 孔雀天釉',
+    sub: '紫霄大殿重檐歇山琉璃瓦与脊兽（ALT 780M）',
+    detailImg: '/gallery_real/zixiao_tiles.jpg',
+    stopP: 0.45,
+    quote: '紫霄大殿重檐歇山顶覆以武当独有的孔雀蓝釉琉璃瓦，日光掠过筒瓦与仙人脊兽，将山间晨岚与苍穹色泽烧进六百年不褪的釉面。',
+    metaLabel: '琉璃工艺与影像志',
+    meta: '紫霄宫孔雀蓝釉筒瓦与屋脊立像特写实拍。摄影：Gisling · Wikimedia Commons《武当山紫霄宫青琉璃瓦》· CC BY-SA 3.0。'
+  }
+];
+
+export const ZIXIAO_CENSER_INFO = {
+  id: 'zixiao_censer',
+  actId: 'act2',
+  motifId: 'zixiao_music',
+  altitudeM: 780,
+  tag: '第二境 · 紫霄丹墀广场｜780M',
+  title: '紫霄宝鼎 · 崇台檀香',
+  sub: '紫霄宫中轴青铜香炉（ALT 780M）',
+  quote: '紫霄崇台丹墀正中立青铜亭阁宝鼎，一缕清烟沿御阶袅袅升向重檐大殿与展旗峰云雾，步入敞阔广场便觉天地豁然。',
+  metaLabel: '皇家道观礼制',
+  meta: '明代皇家道观讲求前水、中炉、高台、靠山的空间礼序：背倚展旗峰、前临宝鼎与镜池，尽显天人合一气韵。'
+};
 
 export const DRAGON_INFO = {
   id: 'dragon_incense',
@@ -305,11 +325,11 @@ export const CAMERA_ROUTE = [
   // Taiji Cloud Bridge Climb (z = -50.2 -> -66.2, y = 0.0 -> +3.6m; strictly +2.28m clear above every tread)
   { p: 0.33,  pos: [0.0,   3.25, -54.5],  look: [0.0,   4.75, -72.0],  alt: 685 },
   { p: 0.37,  pos: [0.0,   4.78, -61.4],  look: [0.0,   5.48, -80.0],  alt: 745 },
-  // Act 2: Terrace 2 — Zixiao Elevated Mirror-Water Terrace (+1.58m..+1.64m eye level + spatial weave)
-  { p: 0.41,  pos: [0.0,   5.18, -69.5],  look: [0.0,   5.42, -92.0],  alt: 780 },
-  { p: 0.44,  pos: [0.32,  5.18, -76.5],  look: [-0.20, 5.44, -98.0],  alt: 780 },
-  { p: 0.49,  pos: [-0.26, 5.20, -86.5],  look: [0.15,  5.50, -104.0], alt: 780 },
-  { p: 0.53,  pos: [0.0,   5.26, -96.5],  look: [0.0,   6.05, -116.0], alt: 795 },
+  // Act 2: Terrace 2 — Open Zixiao Royal Terrace Plaza & 2.5D Ascending Hero Push-In (「展」· 拾级仰推!)
+  { p: 0.405, pos: [0.0,   5.18, -68.8],  look: [0.0,   7.85, -95.4], alt: 780 },
+  { p: 0.445, pos: [-2.10, 5.45, -75.2],  look: [0.25,  8.55, -95.4], alt: 780 },
+  { p: 0.485, pos: [2.15,  6.28, -81.2],  look: [-0.20, 9.25, -95.4], alt: 780 },
+  { p: 0.522, pos: [0.0,   6.82, -89.2],  look: [0.0,   8.45, -99.5], alt: 795 },
   // Zixiao Exit Archway & Open Cliffside Stairway (z = -101.2 -> -121.2, y = +3.6 -> +9.2m; commanding cloud-glider overview!)
   { p: 0.548, pos: [-0.15, 6.55, -102.2], look: [-0.35, 8.20, -124.0], alt: 840 },
   { p: 0.568, pos: [-0.48, 9.05, -108.5], look: [-0.85, 10.15, -138.0], alt: 910 },
@@ -335,7 +355,7 @@ export const STAGES = [
   { maxP: 0.085, idx: 0, place: '玄岳门 · 寅时',   kicker: '序 · 启门｜治世玄岳 · 180M',       title: '治世玄岳 · 数智启山', desc: '穿过山门外围明代「治世玄岳」石牌坊，步入数字武当叠水天镜，开启世界文化遗产五幕云游之旅。' },
   { maxP: 0.295, idx: 1, place: '太子坡 · 卯时',   kicker: '第一境 · 磨针砺志｜太子坡 · 600M',  title: '九曲朱墙 · 一重天镜', desc: '循真武少年「铁杵磨针」回心处沿青石御道缓行，感悟五云楼「一柱十二梁」纯木榫卯，点击画窗或 3D 模型即可细赏。' },
   { maxP: 0.395, idx: 2, place: '太极云桥 · 登高', kicker: '太极和合云桥｜张三丰太极拨云 · 600M → 780M', title: '太极拨云 · 踏阶登高', desc: '悬空浮石凌波抬升，轻划前方紫霄拱门云雾光幕即可体验「太极拨云手」，推雾见宫步入紫霄福地。' },
-  { maxP: 0.565, idx: 3, place: '紫霄宫 · 辰时',   kicker: '第二境 · 皇家道观｜紫霄崇台 · 780M', title: '紫霄崇台 · 二重镜池', desc: '登临皇家道观紫霄宫，远瞻重檐歇山木构大殿与孔雀蓝琉璃瓦共映一池，伴清雅意境配乐致敬武当山宫观道乐非遗。' },
+  { maxP: 0.565, idx: 3, place: '紫霄宫 · 辰时',   kicker: '第二境 · 皇家崇台｜紫霄广场 · 780M', title: '紫霄崇台 · 展旗仰观', desc: '穿拱门而出，两侧豁然敞开为紫霄丹墀广场；拾级仰望重檐大殿与展旗峰叠翠，轻点殿顶琉璃瓦、斗拱或「云外清都」古匾即可局部放大细赏。' },
   { maxP: 0.785, idx: 4, place: '南岩绝壁 · 巳时', kicker: '第三境 · 绝壁古观｜南岩宫 · 1050M',  title: '绝壁生观 · 祈福问道', desc: '天人合一的崖窟丹宫与元代绝壁「龙头香」悬于云壑，远眺七十二峰云岚；穿一二三天门与太和宫即赴金顶。' },
   { maxP: 0.965, idx: 5, place: '天柱金顶 · 次日卯时', kicker: '第四境 · 世界遗产｜天柱金顶 · 1612M', title: '祈福胜地 · 太极武当', desc: '次日卯时破晓登临 1612 米天柱峰紫金城，仰观永乐铜铸太和宫金殿；可点击金殿细赏，或长按太极落印求取武当云海时辰笺。' },
   { maxP: 1.05,  idx: 6, place: '终章 · 全域行旅', kicker: '终 · 落地｜山上山下全域联动',       title: '云端漫游 · 山海可赴', desc: '继续向下滚动展开墨黛暗幕实拍画册与行旅索引：查阅武当实拍长卷、山下《武当一梦》与“太极之夜”攻略及官方指引。' }

@@ -171,7 +171,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
 }
 
 const mirrorTerrace1 = makeMirrorWater(10.5, 56.8, TERRACE1_Y, -21.8, 0.85);
-const mirrorTerrace2 = makeMirrorWater(11.6, 34.8, TERRACE2_Y, -84.0, 0.0);
+const mirrorTerrace2 = makeMirrorWater(14.2, 18.2, TERRACE2_Y, -76.4, 0.0);
 const mirrorTerrace3 = makeMirrorWater(10.8, 42.0, TERRACE3_Y, -141.6, 0.0);
 const mirrorTerrace4 = makeMirrorWater(44.0, 44.0, TERRACE4_Y, -206.2, 0.0, 21.95);
 const mirrorTerraces = [mirrorTerrace1, mirrorTerrace2, mirrorTerrace3, mirrorTerrace4];
@@ -209,8 +209,8 @@ function triggerRipple(targetMirror, wx, wz, strength, nowSec) {
 // Invisible hit planes for raycasting cursor ripples on active terrace (Terraces 1..4)
 const hitPlane1 = new THREE.Mesh(new THREE.PlaneGeometry(14, 60), new THREE.MeshBasicMaterial({ visible: false }));
 hitPlane1.rotation.x = -Math.PI / 2; hitPlane1.position.set(0.5, TERRACE1_Y + 0.01, -22); scene.add(hitPlane1);
-const hitPlane2 = new THREE.Mesh(new THREE.PlaneGeometry(14, 36), new THREE.MeshBasicMaterial({ visible: false }));
-hitPlane2.rotation.x = -Math.PI / 2; hitPlane2.position.set(0, TERRACE2_Y + 0.01, -84.0); scene.add(hitPlane2);
+const hitPlane2 = new THREE.Mesh(new THREE.PlaneGeometry(16, 20), new THREE.MeshBasicMaterial({ visible: false }));
+hitPlane2.rotation.x = -Math.PI / 2; hitPlane2.position.set(0, TERRACE2_Y + 0.01, -76.4); scene.add(hitPlane2);
 const hitPlane3 = new THREE.Mesh(new THREE.PlaneGeometry(14, 46), new THREE.MeshBasicMaterial({ visible: false }));
 hitPlane3.rotation.x = -Math.PI / 2; hitPlane3.position.set(0, TERRACE3_Y + 0.01, -141.6); scene.add(hitPlane3);
 const hitPlane4 = new THREE.Mesh(new THREE.CircleGeometry(22.0, 48), new THREE.MeshBasicMaterial({ visible: false }));
@@ -486,7 +486,7 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
     ring.mat.uniforms.uPoolBounds.value.set(-4.05, 5.25, -49.8, 5.4);
   } else if (wy < 6.0) {
     ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
-    ring.mat.uniforms.uPoolBounds.value.set(-4.20, 4.20, -100.6, -66.6);
+    ring.mat.uniforms.uPoolBounds.value.set(-6.95, 6.95, -85.2, -67.6);
   } else if (wy < 12.0) {
     ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
     ring.mat.uniforms.uPoolBounds.value.set(-4.12, 4.28, -161.5, -121.6);

@@ -1,5 +1,5 @@
 import {
-  WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
+  WINDOWS, ZIXIAO_HOTSPOTS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=6';
@@ -58,6 +58,13 @@ export function createScrollAndPortalController({
       altitudeM: w.altitudeM,
       actId: w.actId,
       motifId: w.motifId
+    })),
+    ...ZIXIAO_HOTSPOTS.map((sp) => ({
+      id: sp.id,
+      title: sp.title,
+      altitudeM: sp.altitudeM,
+      actId: sp.actId,
+      motifId: sp.motifId
     })),
     { id: 'twelve_beams', title: TWELVE_BEAMS_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
     { id: TAIJI_MASTER_INFO.id, title: TAIJI_MASTER_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },

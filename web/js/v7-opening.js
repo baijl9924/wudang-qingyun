@@ -20,6 +20,7 @@ import { createOpeningMaterials } from './opening/materials.js?v=6';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=7';
 import { buildMountainEnvironment } from './opening/environment.js?v=8';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=7';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=1';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=6';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=12';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=15';
@@ -317,6 +318,10 @@ const {
   interactables, windowEntries, artifactGroup, updateWindowsAndBeams
 } = winBeams;
 
+const zixiaoDiorama = buildZixiaoRoyalPlaza({
+  scene, loadTex, fogAct1: FOG_ACT1, materials, interactables
+});
+
 const acts34 = buildActs3And4({
   THREE,
   scene,
@@ -520,7 +525,7 @@ audioBtn.addEventListener('click', toggleAudio);
    ============================================================================ */
 let scrollCtrl = null;
 const hud = createOpeningHudAndInspect({
-  THREE, camera, renderer, acts34, cloudIp, artifactGroup, windowEntries,
+  THREE, camera, renderer, acts34, zixiaoDiorama, cloudIp, artifactGroup, windowEntries,
   interactables, raycaster, mirrorWater, wudangAudio, state,
   getScrollCtrl: () => scrollCtrl
 });
@@ -694,7 +699,7 @@ renderer.setAnimationLoop(() => {
 
   const onMirrorPool =
     (activeTIdx === 1 && camera.position.z > -49) ||
-    (activeTIdx === 2 && camera.position.z < -67 && camera.position.z > -100.5) ||
+    (activeTIdx === 2 && camera.position.z < -67.5 && camera.position.z > -85.2) ||
     (activeTIdx === 3 && camera.position.z < -122 && camera.position.z > -161.5) ||
     (activeTIdx === 4 && camera.position.z < -185);
   if (vel > 0.010 && t - lastWakeTs > 0.42 && onMirrorPool) {
@@ -819,6 +824,11 @@ renderer.setAnimationLoop(() => {
     if (typeof acts34.setFog === 'function') {
       acts34.setFog(curFog, finalDensity);
     }
+  }
+  if (zixiaoDiorama) {
+    zixiaoDiorama.update({
+      t, dt, camera, curFog, curFogDensity: finalDensity, state
+    });
   }
   cloudIp.update({
     t, dt,

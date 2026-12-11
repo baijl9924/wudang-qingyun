@@ -206,8 +206,8 @@ const CURTAIN_SPECS = [
     sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
   {
-    x: 0.0, yBase: TERRACE2_Y + 2.35, z: -79.0, warmBack: true,
-    inFar: 16.5, inNear: 9.4, outFar: 7.0, outNear: 3.2,
+    x: 0.0, yBase: TERRACE2_Y + 4.35, z: -73.8, warmBack: true,
+    inFar: 10.2, inNear: 6.2, outFar: 5.2, outNear: 2.5,
     line1: '紫霄崇台映晴空', line2: '重檐歇山出云间',
     sub: '第二境 · 紫霄福地 · ALT 780M'
   },

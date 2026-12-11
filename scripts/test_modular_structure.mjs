@@ -120,7 +120,8 @@ async function testDataMatPhase() {
   checkSyntax('web/js/v7-opening.js');
 
   const dataMod = await import(pathToFileURL(path.join(ROOT, dataRel)).href);
-  assert.equal(dataMod.WINDOWS.length, 10, 'WINDOWS must have 10 Terrace 1-2 palace entries');
+  assert.equal(dataMod.WINDOWS.length, 7, 'WINDOWS must have 7 corridor entries (Act 1 & Act 3)');
+  assert.equal(dataMod.ZIXIAO_HOTSPOTS.length, 3, 'ZIXIAO_HOTSPOTS must have 3 Act 2 on-hall architectural hotspots');
   assert.equal(dataMod.STAGES[0].maxP, 0.085, 'STAGES[0].maxP must remain 0.085');
   assert.equal(dataMod.redWallInnerX(0), dataMod.redWallCenterX(0) - 0.33, 'redWallInnerX offset mismatch');
   assert.equal(dataMod.TAIJI_MASTER_INFO.id, 'taiji_master', 'TAIJI_MASTER_INFO.id must be distinct from taiji_cloud');
@@ -160,6 +161,7 @@ async function testWaterEnvPhase() {
 async function testArchWinPhase() {
   for (const [rel, exp] of [
     ['web/js/opening/terrace-architecture.js', 'export function buildTerrace12Architecture'],
+    ['web/js/opening/zixiao-diorama.js', 'export function buildZixiaoRoyalPlaza'],
     ['web/js/opening/windows-and-beams.js', 'export function buildWindowsAndBeams']
   ]) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing ${rel}`);
@@ -357,6 +359,7 @@ async function testOpeningFactoriesRuntime() {
     const { createOpeningMaterials } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/materials.js')).href);
     const { createMirrorWaterSystem } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/mirror-water.js')).href);
     const { buildTerrace12Architecture } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/terrace-architecture.js')).href);
+    const { buildZixiaoRoyalPlaza } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/zixiao-diorama.js')).href);
     const { buildMountainEnvironment } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/environment.js')).href);
     const { buildWindowsAndBeams } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/windows-and-beams.js')).href);
     const { buildCloudIpApparitions } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/cloud-ip-apparitions.js')).href);
@@ -405,6 +408,12 @@ async function testOpeningFactoriesRuntime() {
     const winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials });
     assert.equal(winBeams.isBeamsGlbLoaded(), true, 'GLB loader callback must complete cleanly without ReferenceError');
 
+    const zixiaoDiorama = buildZixiaoRoyalPlaza({
+      scene, loadTex, fogAct1, materials, interactables: winBeams.interactables
+    });
+    assert.equal(zixiaoDiorama.hotspotEntries.length, 3, 'Zixiao diorama must expose 3 direct on-hall architectural hotspots');
+    zixiaoDiorama.update({ t: 2.0, dt: 0.016, camera, curFog: fogAct1, curFogDensity: 0.004, state });
+
     const cloudIp = buildCloudIpApparitions({
       scene,
       archPortalMat: archSystem.archPortalMat,
@@ -452,7 +461,7 @@ async function testOpeningFactoriesRuntime() {
     const mockRenderer = { domElement: makeEl('canvas') };
     let scrollCtrl = null;
     const hud = createOpeningHudAndInspect({
-      THREE, camera, renderer: mockRenderer, acts34: {}, cloudIp, artifactGroup: winBeams.artifactGroup,
+      THREE, camera, renderer: mockRenderer, acts34: {}, zixiaoDiorama, cloudIp, artifactGroup: winBeams.artifactGroup,
       windowEntries: winBeams.windowEntries, interactables: winBeams.interactables,
       raycaster, mirrorWater, wudangAudio: mockAudio, state, getScrollCtrl: () => scrollCtrl
     });
@@ -504,7 +513,10 @@ async function testCfPhase() {
     'js/opening/materials.js',
     'js/opening/mirror-water.js',
     'js/opening/terrace-architecture.js',
+    'js/opening/zixiao-diorama.js',
     'js/opening/environment.js',
+    'real_v7/zixiao_diorama/zixiao_hall_cutout.webp',
+    'real_v7/zixiao_diorama/zixiao_zhanqi_peak.webp',
     'js/opening/windows-and-beams.js',
     'js/opening/cloud-ip-apparitions.js',
     'js/opening/ip-shaders.js',
