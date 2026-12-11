@@ -672,10 +672,10 @@
 }
 .wcat-alt-num {
   font-family: var(--serif);
-  font-style: italic;
+  font-style: normal;
   font-weight: 400;
   font-size: clamp(54px, 7.6vw, 122px);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--epi-ink);
   min-width: 3.1ch;
@@ -950,9 +950,10 @@
   left: 8px;
   top: 2px;
   font-family: var(--serif);
-  font-style: italic;
-  font-weight: 400;
+  font-style: normal;
+  font-weight: 500;
   font-size: 13px;
+  letter-spacing: 0.5px;
   color: var(--gold);
   white-space: nowrap;
 }
@@ -1049,11 +1050,12 @@
 }
 .epi-acc-num {
   font-family: var(--serif);
-  font-style: italic;
+  font-style: normal;
   font-size: 13px;
-  letter-spacing: 2px;
+  letter-spacing: 2.2px;
+  font-variant-numeric: tabular-nums;
   color: var(--gold);
-  opacity: 0.85;
+  opacity: 0.88;
 }
 .epi-acc-title {
   font-family: var(--serif);
@@ -1141,8 +1143,9 @@
 }
 .epi-stop-m {
   font-family: var(--serif);
-  font-style: italic;
+  font-style: normal;
   font-size: 12.5px;
+  letter-spacing: 0.5px;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }

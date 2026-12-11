@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WINDOWS } from './scene-data.js?v=1';
+import { WINDOWS } from './scene-data.js?v=2';
 
 export function createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso, isMobile }) {
 /* ============================================================================
@@ -156,16 +156,16 @@ function makeGlazedTileMaps() {
       const h = barrelH * 0.82 + lapHeight + glazeMicro;
       hBuf[y * S + x] = h;
 
-      // Authentic kiln-fired Ming Wudang peacock-blue glaze (deep jewel jade-indigo valleys -> luminous turquoise crowns)
-      const crownGlow = Math.pow(Math.max(0, barrelH), 1.35);
+      // Authentic kiln-fired Ming Wudang peacock-blue glaze (restrained mineral jade-indigo valleys -> rich turquoise crowns)
+      const crownGlow = Math.pow(Math.max(0, barrelH), 1.40);
       const idx = (y * S + x) * 4;
-      const r = Math.min(255, Math.max(0, Math.round((8 + crownGlow * 18 + kilnVar * 7) * lapAO)));
-      const g = Math.min(255, Math.max(0, Math.round((44 + crownGlow * 54 + kilnVar * 14) * lapAO)));
-      const b = Math.min(255, Math.max(0, Math.round((58 + crownGlow * 66 + kilnVar * 12) * lapAO)));
+      const r = Math.min(255, Math.max(0, Math.round((10 + crownGlow * 14 + kilnVar * 6) * lapAO)));
+      const g = Math.min(255, Math.max(0, Math.round((40 + crownGlow * 44 + kilnVar * 12) * lapAO)));
+      const b = Math.min(255, Math.max(0, Math.round((50 + crownGlow * 52 + kilnVar * 10) * lapAO)));
       dImg.data[idx] = r; dImg.data[idx + 1] = g; dImg.data[idx + 2] = b; dImg.data[idx + 3] = 255;
 
-      // Vitrified ceramic glaze on convex crowns (roughness ~0.16), rain-patinated troughs (~0.44)
-      const rgh = Math.min(255, Math.max(34, Math.round((0.46 - crownGlow * 0.28 + (1 - lapAO) * 0.16) * 255)));
+      // Vitrified ceramic glaze on convex crowns (roughness ~0.22), rain-patinated troughs (~0.50)
+      const rgh = Math.min(255, Math.max(44, Math.round((0.50 - crownGlow * 0.26 + (1 - lapAO) * 0.16) * 255)));
       rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rgh; rImg.data[idx + 3] = 255;
     }
   }
@@ -232,7 +232,9 @@ const curSunColor = new THREE.Color(1.06, 0.94, 0.78);
 
 function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale = 0.24, bumpGain = 0.42, isWall = 1.0, spotGain = 1.0 }) {
   return new THREE.ShaderMaterial({
+    lights: true,
     uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       uMap: { value: texMap },
       uNorMap: { value: norMap },
       uRoughMap: { value: roughMap },
@@ -252,6 +254,8 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       uDawnMix: { value: 0.0 }
     },
     vertexShader: /* glsl */ `
+      #include <common>
+      #include <shadowmap_pars_vertex>
       varying vec3 vW;
       varying vec3 vN;
       void main() {
@@ -262,10 +266,20 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         vec4 wp = wm * vec4(position, 1.0);
         vW = wp.xyz;
         vN = normalize(transpose(inverse(mat3(wm))) * normal);
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+          #pragma unroll_loop_start
+          for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
+            vDirectionalShadowCoord[ i ] = directionalShadowMatrix[ i ] * ( wp + vec4( vN * directionalLightShadows[ i ].shadowNormalBias, 0.0 ) );
+          }
+          #pragma unroll_loop_end
+        #endif
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: /* glsl */ `
+      #include <common>
+      #include <packing>
+      #include <shadowmap_pars_fragment>
       uniform sampler2D uMap;
       uniform sampler2D uNorMap;
       uniform sampler2D uRoughMap;
@@ -304,6 +318,9 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         vec3 txFar = texture2D(uMap, uvX * 0.27 + vec2(0.31, 0.17)).rgb * tw.x
                    + texture2D(uMap, uvY * 0.27 + vec2(0.31, 0.17)).rgb * tw.y
                    + texture2D(uMap, uvZ * 0.27 + vec2(0.31, 0.17)).rgb * tw.z;
+        vec3 txUltra = texture2D(uMap, uvX * 0.085 + vec2(0.61, 0.43)).rgb * tw.x
+                     + texture2D(uMap, uvY * 0.085 + vec2(0.61, 0.43)).rgb * tw.y
+                     + texture2D(uMap, uvZ * 0.085 + vec2(0.61, 0.43)).rgb * tw.z;
         vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
         vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
         vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
@@ -311,7 +328,7 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
           texture2D(uRoughMap, uvX).r * tw.x +
           texture2D(uRoughMap, uvY).r * tw.y +
           texture2D(uRoughMap, uvZ).r * tw.z,
-          0.22, 0.96
+          0.26, 0.96
         );
 
         // Smooth triplanar world-space normal perturbation
@@ -320,23 +337,28 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
                           + vec3(nZ.x, nZ.y, 0.0) * tw.z;
         vec3 N = normalize(N0 + worldPerturb * uBumpGain);
 
-        // Color-preserving mineral & lime-plaster patina modulation (NO grayscale crush!)
+        // 600-year weathered mineral & aged lime-plaster patina (breaks sterile flat wall uniformity!)
         float lumaFine = dot(tx, vec3(0.299, 0.587, 0.114));
         float lumaMacro = dot(txFar, vec3(0.299, 0.587, 0.114));
-        vec3 txChroma = clamp(tx / max(lumaFine, 0.14), vec3(0.78), vec3(1.24));
-        vec3 texTint = mix(vec3(1.0), txChroma, 0.55) * (0.68 + 0.52 * lumaFine) * (0.88 + 0.24 * lumaMacro);
+        float lumaUltra = dot(txUltra, vec3(0.299, 0.587, 0.114));
+        vec3 txChroma = clamp(tx / max(lumaFine, 0.14), vec3(0.76), vec3(1.22));
+        vec3 texTint = mix(vec3(1.0), txChroma, 0.52)
+                     * (0.64 + 0.54 * lumaFine)
+                     * (0.84 + 0.28 * lumaMacro)
+                     * (0.90 + 0.20 * lumaUltra);
 
-        // Chiseled stone slab joints & Ming imperial plaster course lines
+        // Chiseled stone slab joints & subtle aged Ming plaster seams (broken up by weathering!)
         float joint = 1.0;
         if (an.y > 0.72) {
-          float jz = smoothstep(0.010, 0.036, abs(fract(vW.z * 0.55) - 0.5));
-          float jx = smoothstep(0.010, 0.036, abs(fract(vW.x * 0.55) - 0.5));
-          joint = mix(0.74, 1.0, jz * jx);
+          float jz = smoothstep(0.010, 0.038, abs(fract(vW.z * 0.55) - 0.5));
+          float jx = smoothstep(0.010, 0.038, abs(fract(vW.x * 0.55) - 0.5));
+          joint = mix(0.68, 1.0, jz * jx);
         } else if (uIsWall > 0.5) {
           float along = an.x > an.z ? vW.z : vW.x;
-          float seamV = smoothstep(0.007, 0.022, abs(fract(along / 3.25) - 0.5));
+          float seamV = smoothstep(0.006, 0.022, abs(fract(along / 3.25) - 0.5));
           float courseH = smoothstep(0.006, 0.024, abs(fract(vW.y * 0.78) - 0.5));
-          joint = mix(0.84, 1.0, seamV) * mix(0.92, 1.0, courseH);
+          float seamFade = 0.52 + 0.48 * lumaMacro;
+          joint = mix(1.0 - 0.12 * seamFade, 1.0, seamV) * mix(1.0 - 0.06 * seamFade, 1.0, courseH);
         }
 
         // Continuous slope-interpolated floorY across ALL 3 stairways (eliminates floating mid-stair dark waterline!)
@@ -353,10 +375,28 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         );
         float relY = max(vW.y - floorY, 0.0);
         float poolWetMask = 1.0 - onStair * 0.85;
-        float aoBase = mix(mix(0.62, 0.86, onStair), 1.0, smoothstep(0.0, 0.82, relY));
-        float wetBand = (1.0 - smoothstep(0.0, 0.52, relY)) * poolWetMask;
+        float aoBase = mix(mix(0.54, 0.84, onStair), 1.0, smoothstep(0.0, 0.92, relY));
+        float wetBand = (1.0 - smoothstep(0.0, 0.62, relY)) * poolWetMask;
         float eaveH = nz > 173.0 ? 6.20 : (nz > 112.0 ? 5.60 : (nz > 62.0 ? 5.45 : 4.65));
-        float aoTop = uIsWall > 0.5 ? mix(0.56, 1.0, smoothstep(0.0, 0.78, max(eaveH - relY, 0.0))) : 1.0;
+        float eaveDist = max(eaveH - relY, 0.0);
+        float aoTop = uIsWall > 0.5 ? mix(0.46, 1.0, smoothstep(0.0, 0.96, eaveDist)) : 1.0;
+        // Subtle organic rain-drip patina staining under Ming eaves + damp mineral moss whisper near pool base
+        float dripMask = uIsWall > 0.5 ? (1.0 - smoothstep(0.0, 1.35, eaveDist)) * smoothstep(0.42, 0.78, lumaMacro) : 0.0;
+        float mossMask = uIsWall > 0.5 ? wetBand * smoothstep(0.36, 0.74, lumaUltra) : 0.0;
+
+        // Real Three.js PCF directional shadow sampling (unlocks authentic colonnade pillar & eave shadows on red walls!)
+        float dirShadow = 1.0;
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+          dirShadow = getShadow(
+            directionalShadowMap[ 0 ],
+            directionalLightShadows[ 0 ].shadowMapSize,
+            directionalLightShadows[ 0 ].shadowIntensity,
+            directionalLightShadows[ 0 ].shadowBias,
+            directionalLightShadows[ 0 ].shadowRadius,
+            vDirectionalShadowCoord[ 0 ]
+          );
+        #endif
+        float shadowFactor = mix(0.30, 1.0, dirShadow);
 
         // Energy-conserving GGX PBR specular + dynamic 5-act sun direction synced with dirLight!
         vec3 L = normalize(uSunDir);
@@ -367,27 +407,32 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         float ndh = max(dot(N, H), 0.0);
         float vdh = max(dot(V, H), 0.0);
 
-        float effRough = clamp(rough * (1.0 - wetBand * 0.42), 0.14, 0.96);
+        float effRough = clamp(rough * (1.0 - wetBand * 0.36) + (1.0 - uIsWall) * 0.06, 0.18, 0.96);
         float a2 = effRough * effRough * effRough * effRough;
         float denom = (ndh * ndh) * (a2 - 1.0) + 1.0;
         float D = a2 / max(3.14159265 * denom * denom, 0.0005);
         float k = ((effRough + 1.0) * (effRough + 1.0)) * 0.125;
         float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
-        float F0 = mix(0.04, 0.08, wetBand);
+        float F0 = mix(0.035, 0.075, wetBand);
         float F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
-        vec3 specBRDF = uSunColor * ((D * G * F) / max(4.0 * ndv * ndl + 0.001, 0.001)) * ndl * 0.85;
+        vec3 specBRDF = uSunColor * ((D * G * F) / max(4.0 * ndv * ndl + 0.001, 0.001)) * ndl * 0.72 * shadowFactor;
 
-        float skyWash = mix(0.46, 0.58, uMorningMix) * (0.48 + 0.52 * max(N.y, 0.0));
-        float sunDiff = ndl * mix(0.76, 0.94, max(uMorningMix, uDawnMix));
-        float bounceFill = (1.0 - smoothstep(0.0, 2.8, relY)) * (1.0 - an.y) * 0.24 * poolWetMask;
+        float skyWash = mix(0.40, 0.50, uMorningMix) * (0.48 + 0.52 * max(N.y, 0.0));
+        float sunDiff = ndl * mix(0.84, 1.02, max(uMorningMix, uDawnMix)) * shadowFactor;
+        float bounceFill = (1.0 - smoothstep(0.0, 2.8, relY)) * (1.0 - an.y) * 0.20 * poolWetMask;
 
         vec3 albedo = uBaseColor * texTint * joint * aoBase * aoTop;
-        albedo = mix(albedo, albedo * vec3(0.78, 0.84, 0.86), wetBand * 0.48);
+        albedo = mix(albedo, albedo * vec3(0.80, 0.83, 0.85), dripMask * 0.32);
+        albedo = mix(albedo, albedo * vec3(0.66, 0.78, 0.72), mossMask * 0.38);
+        albedo = mix(albedo, albedo * vec3(0.76, 0.82, 0.85), wetBand * 0.44);
 
-        vec3 skyCol = mix(vec3(0.74, 0.84, 0.94), vec3(0.95, 0.86, 0.72), uDawnMix * 0.68);
+        vec3 skyCol = mix(vec3(0.70, 0.81, 0.92), vec3(0.95, 0.84, 0.68), uDawnMix * 0.70);
+        // Subtle cool celadon sky-fill inside cast shadows keeps Song-painting atmospheric richness
+        vec3 shadowFill = skyCol * 0.075 * (1.0 - dirShadow);
         vec3 lightAcc = skyCol * skyWash
                       + uSunColor * sunDiff
-                      + vec3(0.74, 0.86, 0.95) * bounceFill;
+                      + vec3(0.72, 0.84, 0.93) * bounceFill
+                      + shadowFill;
 
         // Warm museum picture-lamp highlight + rotY-aligned & lift-softened 2D Box SDF contact shadows!
         float fShadow = 1.0;
@@ -421,7 +466,7 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         vec3 col = albedo * lightAcc * fShadow + specBRDF;
         if (an.y > 0.65) {
           float rf = max(1.0 - clamp(V.y, 0.0, 1.0), 0.0001);
-          col += mix(vec3(0.76, 0.86, 0.94), vec3(0.98, 0.86, 0.68), uDawnMix * 0.6) * (rf * rf * rf) * (0.24 + wetBand * 0.24);
+          col += mix(vec3(0.70, 0.80, 0.88), vec3(0.96, 0.84, 0.66), uDawnMix * 0.6) * (rf * rf * rf) * (0.14 + wetBand * 0.18);
         }
 
         float dist = length(cameraPosition - vW);
@@ -437,10 +482,10 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
   });
 }
 
-const redWallMat = makeArchitecturalMat({ baseColorHex: 0x943225, texMap: plasterDiff, norMap: plasterNor, roughMap: plasterRough, uvScale: 0.28, bumpGain: 0.44, isWall: 1.0, spotGain: 1.0 });
-const slateWallMat = makeArchitecturalMat({ baseColorHex: 0x7b8894, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.32, bumpGain: 0.48, isWall: 1.0, spotGain: 0.95 });
-const basaltWallMat = makeArchitecturalMat({ baseColorHex: 0x45525f, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.34, bumpGain: 0.54, isWall: 1.0, spotGain: 0.35 });
-const stoneMat = makeArchitecturalMat({ baseColorHex: 0x6b7884, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.42, bumpGain: 0.55, isWall: 0.0, spotGain: 0.85 });
+const redWallMat = makeArchitecturalMat({ baseColorHex: 0x822c23, texMap: plasterDiff, norMap: plasterNor, roughMap: plasterRough, uvScale: 0.28, bumpGain: 0.48, isWall: 1.0, spotGain: 1.0 });
+const slateWallMat = makeArchitecturalMat({ baseColorHex: 0x707e8a, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.32, bumpGain: 0.50, isWall: 1.0, spotGain: 0.95 });
+const basaltWallMat = makeArchitecturalMat({ baseColorHex: 0x3e4b57, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.34, bumpGain: 0.56, isWall: 1.0, spotGain: 0.35 });
+const stoneMat = makeArchitecturalMat({ baseColorHex: 0x5c6975, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.42, bumpGain: 0.58, isWall: 0.0, spotGain: 0.82 });
 const archMats = [redWallMat, slateWallMat, basaltWallMat, stoneMat];
 
 const copingMat = new THREE.MeshStandardMaterial({ map: stoneDiff, normalMap: stoneNor, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: stoneRough, color: 0x677582, roughness: 0.66, metalness: 0.06, envMapIntensity: 0.9 });
@@ -487,21 +532,21 @@ const timberMat = new THREE.MeshStandardMaterial({
 const redPillarMat = new THREE.MeshPhysicalMaterial({
   map: woodDiff,
   normalMap: woodNor,
-  normalScale: new THREE.Vector2(0.45, 0.45),
+  normalScale: new THREE.Vector2(0.58, 0.58),
   roughnessMap: woodRough,
-  color: 0x8e271c,
-  roughness: 0.34,
-  metalness: 0.04,
-  clearcoat: 0.68,
-  clearcoatRoughness: 0.20,
-  envMapIntensity: 1.05
+  color: 0x7a231a,
+  roughness: 0.44,
+  metalness: 0.02,
+  clearcoat: 0.36,
+  clearcoatRoughness: 0.34,
+  envMapIntensity: 0.78
 });
 const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3d8 });
 
 // Fresh Song-painting morning hemisphere + dynamic soft-shadow directional sunlight!
-const hemiLight = new THREE.HemisphereLight(0xedf5fc, 0x8a98a6, 1.25);
+const hemiLight = new THREE.HemisphereLight(0xeaf3fb, 0x7a8998, 1.08);
 scene.add(hemiLight);
-const dirLight = new THREE.DirectionalLight(0xfff1d6, 2.05);
+const dirLight = new THREE.DirectionalLight(0xffefd0, 2.25);
 dirLight.position.set(-18, 24, 10);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
@@ -512,7 +557,8 @@ dirLight.shadow.camera.right = 26;
 dirLight.shadow.camera.top = 26;
 dirLight.shadow.camera.bottom = -26;
 dirLight.shadow.bias = -0.0005;
-dirLight.shadow.normalBias = 0.032;
+dirLight.shadow.normalBias = 0.036;
+dirLight.shadow.radius = 2.6;
 scene.add(dirLight);
 scene.add(dirLight.target);
 const artifactSpot = new THREE.PointLight(0xffe9c2, 16, 16, 1.4);

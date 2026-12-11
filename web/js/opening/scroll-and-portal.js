@@ -1,7 +1,7 @@
 import {
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   sampleRoute as sampleRoutePure
-} from './scene-data.js?v=1';
+} from './scene-data.js?v=2';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -347,7 +347,7 @@ export function createScrollAndPortalController({
     camera.lookAt(state.camCurLook);
 
     setActiveTerrace(1, camera.position.z);
-    triggerRipple(mirrorTerrace1, 0.0, -9.5, 0.72, getTimerElapsed());
+    triggerRipple(mirrorTerrace1, 0.0, -9.5, 0.72, state.simTime);
     updateStageUI(pStart, s0.alt);
     renderOne3DFrame();
 
@@ -370,7 +370,7 @@ export function createScrollAndPortalController({
       entryRippleTimer = setTimeout(() => {
         entryRippleTimer = 0;
         if (!state.interludeActive && !state.glPaused) {
-          triggerRipple(mirrorTerrace1, -0.35, -13.2, 0.54, getTimerElapsed());
+          triggerRipple(mirrorTerrace1, -0.35, -13.2, 0.54, state.simTime);
         }
       }, 680);
     }

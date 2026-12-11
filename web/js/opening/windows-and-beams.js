@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=1';
+import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=2';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
   const {
@@ -13,6 +13,12 @@ export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materia
    ============================================================================ */
 const interactables = [];
 const windowEntries = [];
+const lampHardwareMat = new THREE.MeshStandardMaterial({
+  color: 0x4f4030,
+  roughness: 0.44,
+  metalness: 0.78,
+  envMapIntensity: 0.95
+});
 
 WINDOWS.forEach((win, winIdx) => {
   const grp = new THREE.Group();
@@ -43,19 +49,19 @@ WINDOWS.forEach((win, winIdx) => {
   mountGrp.position.set(win.pos[0], win.pos[1], win.pos[2]);
   mountGrp.rotation.y = win.rotY;
 
-  const lampW = win.w * 0.54;
-  const lampY = win.h * 0.5 + 0.34;
-  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(lampW, 0.045, 0.075), bronzeMat);
-  lampBar.position.set(0, lampY, 0.36);
+  const lampW = win.w * 0.46;
+  const lampY = win.h * 0.5 + 0.30;
+  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(lampW, 0.032, 0.056), lampHardwareMat);
+  lampBar.position.set(0, lampY, 0.30);
   lampBar.castShadow = true;
-  const lampFilament = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.88, 0.016, 0.036), lampGlowMat);
-  lampFilament.position.set(0, lampY - 0.025, 0.36);
+  const lampFilament = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.86, 0.012, 0.028), lampGlowMat);
+  lampFilament.position.set(0, lampY - 0.018, 0.30);
   for (const ax of [-lampW * 0.34, lampW * 0.34]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.028, 0.36), bronzeMat);
-    arm.position.set(ax, lampY + 0.01, 0.18);
-    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.024, 10), bronzeMat);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.020, 0.30), lampHardwareMat);
+    arm.position.set(ax, lampY + 0.006, 0.15);
+    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.020, 10), lampHardwareMat);
     rosette.rotation.x = Math.PI / 2;
-    rosette.position.set(ax, lampY + 0.01, 0.01);
+    rosette.position.set(ax, lampY + 0.006, 0.01);
     mountGrp.add(arm, rosette);
   }
   // Soft overhead warm-gold gallery spotlight wash cone (signals clickable artwork from afar!)
@@ -362,73 +368,75 @@ const beamsGltfLoader = new GLTFLoader(loadMgr);
 beamsGltfLoader.load('/twelve_beams_baked.glb?v=4', (gltf) => {
   const glbRoot = gltf.scene;
   glbRoot.scale.setScalar(0.68);
+  // Share 5 calibrated PBR material archetypes across all 30 GLB meshes and dispose overwritten GLTF materials
+  const glbMatStone = new THREE.MeshStandardMaterial({
+    map: stoneDiff,
+    normalMap: stoneNor,
+    normalScale: new THREE.Vector2(1.0, 1.0),
+    roughnessMap: stoneRough,
+    color: 0x76828e,
+    roughness: 0.72,
+    metalness: 0.06,
+    envMapIntensity: 0.95,
+    vertexColors: true
+  });
+  const glbMatHardwood = new THREE.MeshPhysicalMaterial({
+    map: woodDiff,
+    normalMap: woodNor,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: woodRough,
+    color: 0x5c341d,
+    roughness: 0.46,
+    metalness: 0.02,
+    clearcoat: 0.30,
+    clearcoatRoughness: 0.34,
+    envMapIntensity: 1.0,
+    vertexColors: true
+  });
+  const glbMatMortise = new THREE.MeshStandardMaterial({
+    color: 0x100a07,
+    roughness: 0.94,
+    metalness: 0.0,
+    vertexColors: true
+  });
+  const glbMatVermilion = new THREE.MeshPhysicalMaterial({
+    map: woodDiff,
+    normalMap: woodNor,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: woodRough,
+    color: 0x8a2a20,
+    roughness: 0.38,
+    metalness: 0.03,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 0.96,
+    vertexColors: true
+  });
+  const glbMatNanmu = new THREE.MeshPhysicalMaterial({
+    map: woodDiff,
+    normalMap: woodNor,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: woodRough,
+    color: 0xb17144,
+    roughness: 0.46,
+    metalness: 0.04,
+    clearcoat: 0.26,
+    clearcoatRoughness: 0.36,
+    envMapIntensity: 1.05,
+    vertexColors: true
+  });
+  const oldMats = new Set();
   glbRoot.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.castShadow = true;
     obj.receiveShadow = true;
+    if (obj.material) oldMats.add(obj.material);
     const mName = obj.material?.name || '';
-    if (mName.includes('Stone')) {
-      obj.material = new THREE.MeshStandardMaterial({
-        map: stoneDiff,
-        normalMap: stoneNor,
-        normalScale: new THREE.Vector2(1.0, 1.0),
-        roughnessMap: stoneRough,
-        color: 0x76828e,
-        roughness: 0.72,
-        metalness: 0.06,
-        envMapIntensity: 0.95,
-        vertexColors: true
-      });
-    } else if (mName.includes('Hardwood') || mName.includes('Wedge') || mName.includes('Bronze')) {
-      obj.material = new THREE.MeshPhysicalMaterial({
-        map: woodDiff,
-        normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughnessMap: woodRough,
-        color: 0x5c341d,
-        roughness: 0.46,
-        metalness: 0.02,
-        clearcoat: 0.35,
-        clearcoatRoughness: 0.32,
-        envMapIntensity: 1.05,
-        vertexColors: true
-      });
-    } else if (mName.includes('Mortise')) {
-      obj.material = new THREE.MeshStandardMaterial({
-        color: 0x100a07,
-        roughness: 0.94,
-        metalness: 0.0,
-        vertexColors: true
-      });
-    } else if (mName.includes('Vermilion')) {
-      obj.material = new THREE.MeshPhysicalMaterial({
-        map: woodDiff,
-        normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.55, 0.55),
-        roughnessMap: woodRough,
-        color: 0x992e22,
-        roughness: 0.32,
-        metalness: 0.04,
-        clearcoat: 0.72,
-        clearcoatRoughness: 0.18,
-        envMapIntensity: 1.12,
-        vertexColors: true
-      });
-    } else {
-      obj.material = new THREE.MeshPhysicalMaterial({
-        map: woodDiff,
-        normalMap: woodNor,
-        normalScale: new THREE.Vector2(0.95, 0.95),
-        roughnessMap: woodRough,
-        color: 0xb17144,
-        roughness: 0.46,
-        metalness: 0.04,
-        clearcoat: 0.28,
-        clearcoatRoughness: 0.36,
-        envMapIntensity: 1.08,
-        vertexColors: true
-      });
-    }
+    if (mName.includes('Stone')) obj.material = glbMatStone;
+    else if (mName.includes('Hardwood') || mName.includes('Wedge') || mName.includes('Bronze')) obj.material = glbMatHardwood;
+    else if (mName.includes('Mortise')) obj.material = glbMatMortise;
+    else if (mName.includes('Vermilion')) obj.material = glbMatVermilion;
+    else obj.material = glbMatNanmu;
 
     const ex = obj.userData || {};
     if (ex.kind === 'beam' && Array.isArray(ex.dir)) {
@@ -448,6 +456,9 @@ beamsGltfLoader.load('/twelve_beams_baked.glb?v=4', (gltf) => {
       });
     }
   });
+  for (const om of oldMats) {
+    if (om && typeof om.dispose === 'function') om.dispose();
+  }
   beamsCore.add(glbRoot);
   fallbackBeamsGroup.visible = false;
   beamsGlbLoaded = true;

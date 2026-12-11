@@ -260,10 +260,10 @@ export const CAMERA_ROUTE = [
   { p: 0.548, pos: [-0.15, 6.55, -102.2], look: [-0.35, 8.20, -124.0], alt: 840 },
   { p: 0.568, pos: [-0.48, 9.05, -108.5], look: [-0.85, 10.15, -138.0], alt: 910 },
   { p: 0.595, pos: [-0.25, 10.82, -116.8], look: [-0.30, 11.20, -144.0], alt: 995 },
-  // Act 3: Terrace 3 — Nanyan Cliff Palace & Dragon-Head Incense (+1.65m eye level, sweeping open cliff vista)
-  { p: 0.62,  pos: [-0.15, 10.85, -123.5], look: [0.25, 11.25, -144.0], alt: 1050 },
-  { p: 0.66,  pos: [0.45,  10.85, -135.5], look: [-0.65, 11.30, -150.0], alt: 1050 },
-  { p: 0.69,  pos: [0.22,  10.85, -145.5], look: [-0.30, 11.35, -162.0], alt: 1050 },
+  // Act 3: Terrace 3 — Nanyan Cliff Palace & Dragon-Head Incense (+1.65m eye level, gentle leftward chasm vista sweep)
+  { p: 0.62,  pos: [-0.15, 10.85, -123.5], look: [0.10,  11.25, -144.0], alt: 1050 },
+  { p: 0.66,  pos: [0.45,  10.85, -135.5], look: [-1.15, 11.30, -150.0], alt: 1050 },
+  { p: 0.69,  pos: [0.22,  10.85, -145.5], look: [-0.65, 11.35, -162.0], alt: 1050 },
   { p: 0.72,  pos: [0.0,   10.92, -156.5], look: [0.0,  12.75, -174.0], alt: 1080 },
   // Three-Heaven-Gates Golden-Mist Ascension (z = -162 -> -184, y = +9.2 -> +16.0m; elevated floating ascent framing Golden Hall!)
   { p: 0.745, pos: [0.0,   12.88, -165.0], look: [0.0,  15.80, -188.0], alt: 1200 },

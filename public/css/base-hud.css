@@ -91,20 +91,21 @@ body.locked {
 .gate-far-mist {
   position: absolute;
   inset: -4%;
+  /* Keep ONLY the central Ming archway portal translucent into live 3D mirror water; veil outer sky corners in misty Song celadon-slate so 3D corridor eaves never bleed behind the stone roof! */
   background:
-    radial-gradient(ellipse 38% 44% at 50% 62%, rgba(212, 224, 232, 0.0) 0%, rgba(180, 198, 212, 0.22) 56%, rgba(126, 152, 174, 0.56) 100%),
-    linear-gradient(180deg, rgba(118, 145, 168, 0.42) 0%, rgba(196, 212, 223, 0.08) 44%, rgba(24, 34, 46, 0.24) 76%, rgba(18, 26, 36, 0.72) 100%);
+    radial-gradient(ellipse 20% 34% at 50% 68%, rgba(206, 220, 230, 0.04) 0%, rgba(168, 188, 202, 0.34) 48%, rgba(84, 106, 124, 0.90) 76%, rgba(24, 34, 46, 0.98) 100%),
+    linear-gradient(180deg, rgba(86, 108, 128, 0.96) 0%, rgba(132, 154, 172, 0.72) 28%, rgba(34, 46, 58, 0.28) 64%, rgba(16, 23, 32, 0.88) 100%);
   transition: opacity 0.9s ease;
 }
 .gate-peaks {
   position: absolute;
   inset: -5%;
-  background: url('/real_v3/wudang_mists_real.jpg') center 38% / cover no-repeat;
-  opacity: 0.34;
-  mix-blend-mode: screen;
-  filter: saturate(0.35) contrast(1.06) brightness(0.76);
-  -webkit-mask-image: radial-gradient(ellipse 22% 32% at 50% 68%, transparent 0%, rgba(0,0,0,0.45) 55%, #000 95%);
-  mask-image: radial-gradient(ellipse 22% 32% at 50% 68%, transparent 0%, rgba(0,0,0,0.45) 55%, #000 95%);
+  background: url('/real_v3/wudang_mists_real.jpg') center 34% / cover no-repeat;
+  opacity: 0.56;
+  mix-blend-mode: normal;
+  filter: saturate(0.42) contrast(1.04) brightness(0.68);
+  -webkit-mask-image: radial-gradient(ellipse 18% 31% at 50% 69%, transparent 0%, rgba(0,0,0,0.40) 56%, #000 92%);
+  mask-image: radial-gradient(ellipse 18% 31% at 50% 69%, transparent 0%, rgba(0,0,0,0.40) 56%, #000 92%);
   will-change: transform, opacity;
 }
 .gate-arch-wrap {
@@ -216,8 +217,8 @@ body.locked {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 152px;
+  justify-content: flex-start;
+  min-height: 204px;
   width: min(340px, 84vw);
 }
 .hero-cta-cluster {
@@ -334,7 +335,9 @@ body.locked {
 /* Restrained Odometer Preloader (00 -> 100) with gold hairline track */
 .hero-preloader {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -343,11 +346,10 @@ body.locked {
   transition: opacity 0.65s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .hero-veil.ready .hero-preloader {
-  position: relative;
-  inset: auto;
-  margin-top: 14px;
-  gap: 6px;
-  opacity: 0.88;
+  transform: translateY(112px);
+  gap: 5px;
+  opacity: 0.76;
+  pointer-events: none;
 }
 .odo-row {
   display: flex;
@@ -362,12 +364,12 @@ body.locked {
 }
 .odo-num {
   font-family: var(--serif);
-  font-style: italic;
+  font-style: normal;
   font-variant-numeric: tabular-nums;
   font-size: 30px;
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 2px;
+  letter-spacing: 2.5px;
   color: var(--gold);
   min-width: 2.2em;
   text-align: right;
@@ -453,7 +455,32 @@ body.in-epilogue {
   align-items: center;
   padding: 20px clamp(20px, 3.2vw, 44px);
   pointer-events: none;
-  transition: opacity 0.45s ease;
+  background: linear-gradient(180deg, rgba(226, 236, 243, 0.42) 0%, rgba(226, 236, 243, 0.10) 58%, rgba(226, 236, 243, 0) 100%);
+  transition: opacity 0.45s ease, background 0.55s ease;
+}
+body.locked .top-bar {
+  background: linear-gradient(180deg, rgba(16, 23, 32, 0.62) 0%, rgba(16, 23, 32, 0.18) 62%, rgba(16, 23, 32, 0) 100%);
+}
+body.locked .brand-mark,
+body.locked .hair-btn {
+  color: var(--paper);
+  border-bottom-color: rgba(246, 241, 231, 0.34);
+  text-shadow: 0 2px 14px rgba(10, 14, 20, 0.88);
+}
+body.locked .brand-name {
+  text-shadow: 0 2px 14px rgba(10, 14, 20, 0.90);
+}
+body.locked .brand-tag {
+  color: rgba(246, 241, 231, 0.72);
+  border-left-color: rgba(246, 241, 231, 0.28);
+  text-shadow: 0 1px 10px rgba(10, 14, 20, 0.85);
+}
+body.locked .hair-btn.gold-outline {
+  border-color: rgba(212, 175, 106, 0.68);
+  color: var(--paper);
+}
+body.locked .audio-led {
+  background: rgba(246, 241, 231, 0.45);
 }
 .brand-mark {
   display: flex;
@@ -550,8 +577,8 @@ body.in-epilogue {
   flex-direction: column;
   align-items: flex-end;
   gap: 14px;
-  padding: 16px 4px 16px 42px;
-  background: none;
+  padding: 22px 6px 22px 54px;
+  background: radial-gradient(ellipse 96% 86% at 100% 50%, rgba(14, 20, 28, 0.44) 0%, rgba(14, 20, 28, 0.18) 54%, rgba(14, 20, 28, 0) 84%);
   border: none;
   box-shadow: none;
   opacity: 0;
@@ -692,6 +719,17 @@ body.in-epilogue {
   opacity: 0;
   transform: translateY(10px);
   transition: opacity 0.8s ease, transform 0.8s ease, filter 0.6s ease;
+}
+.stage-caption::before {
+  content: "";
+  position: absolute;
+  left: -48px;
+  right: -56px;
+  top: -32px;
+  bottom: -36px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 86% 82% at 28% 66%, rgba(232, 240, 246, 0.56) 0%, rgba(226, 236, 244, 0.28) 48%, rgba(226, 236, 244, 0) 80%);
 }
 .stage-caption.visible {
   opacity: 1;

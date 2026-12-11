@@ -1,7 +1,7 @@
 import {
   TERRACE3_Y, TERRACE4_Y,
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO, STAGES
-} from './scene-data.js?v=1';
+} from './scene-data.js?v=2';
 
 /**
  * Museum-Cinema Inspection Stage, Raycaster Hover/Click, Keyboard Navigation,
@@ -467,6 +467,7 @@ export function createOpeningHudAndInspect({
     const sc = getScrollCtrl();
     const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
     const show = state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
+    floatLabelsEl.setAttribute('aria-hidden', show ? 'false' : 'true');
     for (const item of floatLabelNodes) {
       if (!show) {
         item.el.style.opacity = '0';
