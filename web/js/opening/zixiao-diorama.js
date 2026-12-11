@@ -5,10 +5,10 @@ import {
   makeCarvedBalustradeMaps,
   buildMingBronzeCenser,
   buildMingCloisterWings
-} from './zixiao-craft.js?v=6';
+} from './zixiao-craft.js?v=7';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
-import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=4';
-import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=2';
+import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=6';
+import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=4';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）

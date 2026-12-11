@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildMingCourtyardLantern } from './zixiao-craft.js?v=6';
+import { buildMingCourtyardLantern } from './zixiao-craft.js?v=7';
 
 /**
  * Make crisp antique-gold & black-lacquer Ming Mountain Gate plaque texture (「紫 霄 福 地」)
@@ -200,34 +200,31 @@ export function buildZixiaoMountainGateFacade({
   grp.add(plaqueBody, plaqueFrame);
 
   /* --------------------------------------------------------------------------
-     2. SCULPTED MING IMPERIAL FORTRESS TERRACE MASONRY & FRONT BALUSTRADES
-        Replaces bare dark retaining blocks flanking zixiaoArch (x = ±6.7..±15.6)!
+     2. CLIFF-PERCHED MING TERRACE CORNICE, CORBELS & CARVED FRONT BALUSTRADES
+        Seats the Ming courtyard terrace organically atop the sculpted Blender
+        floating mountain cliff island (ZERO flat rectangular retaining walls!)
      -------------------------------------------------------------------------- */
   for (const sd of [-1, 1]) {
     const wallW = 8.95;
     const wallMidX = sd * (6.70 + wallW * 0.5); // ±11.175
 
-    // Stepped Sumeru masonry waist & top stone cornice dressing the fortress retaining face
-    const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.25, 0.52, 0.28), slateWallMat);
-    basePlinth.position.set(wallMidX, 0.26, RETAIN_FRONT_Z + 0.06);
-    const midBand = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.18, 0.22, 0.20), slateWallMat);
-    midBand.position.set(wallMidX, TERRACE2_Y * 0.52, RETAIN_FRONT_Z + 0.04);
-    const midGold = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.14, 0.036, 0.22), bronzeMat);
-    midGold.position.set(wallMidX, TERRACE2_Y * 0.52 + 0.12, RETAIN_FRONT_Z + 0.05);
-    const topCornice = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.34, 0.22, 0.36), stoneMat);
+    // Crisp upper Ming bluestone cornice & antique-gold drip molding crowning the natural mountain cliff rim
+    const topCornice = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.34, 0.24, 0.40), stoneMat);
     topCornice.position.set(wallMidX, TERRACE2_Y - 0.04, RETAIN_FRONT_Z + 0.08);
-    const topGold = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.30, 0.038, 0.38), bronzeMat);
-    topGold.position.set(wallMidX, TERRACE2_Y + 0.08, RETAIN_FRONT_Z + 0.08);
-    grp.add(basePlinth, midBand, midGold, topCornice, topGold);
+    const subFrieze = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.16, 0.24, 0.30), slateWallMat);
+    subFrieze.position.set(wallMidX, TERRACE2_Y - 0.26, RETAIN_FRONT_Z + 0.04);
+    const topGold = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.30, 0.038, 0.42), bronzeMat);
+    topGold.position.set(wallMidX, TERRACE2_Y + 0.09, RETAIN_FRONT_Z + 0.08);
+    grp.add(topCornice, subFrieze, topGold);
 
-    // Extend fortress retaining piers deep into the rolling cloud sea (never floating bottom cut!)
+    // Compact carved Ming stone corbel brackets anchoring the overhanging terrace cornice directly onto cliff rock
     for (let k = 0; k <= 3; k++) {
       const bx = sd * (7.15 + k * 2.75);
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.44, TERRACE2_Y + 1.40, 0.28), slateWallMat);
-      pier.position.set(bx, TERRACE2_Y * 0.5 - 0.68, RETAIN_FRONT_Z + 0.06);
-      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.38), basaltMat);
+      const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.34), slateWallMat);
+      corbel.position.set(bx, TERRACE2_Y - 0.32, RETAIN_FRONT_Z + 0.06);
+      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.42), basaltMat);
       pCap.position.set(bx, TERRACE2_Y + 0.04, RETAIN_FRONT_Z + 0.08);
-      grp.add(pier, pCap);
+      grp.add(corbel, pCap);
     }
 
     // Carved Ming Bluestone Balustrade running cleanly along the front edge of the elevated terrace!
@@ -357,36 +354,42 @@ export function buildZixiaoMountainGateFacade({
         }
       `
     });
-    const seaFloor = new THREE.Mesh(new THREE.PlaneGeometry(58.0, 21.5), seaFloorMat);
+    const seaFloor = new THREE.Mesh(new THREE.PlaneGeometry(74.0, 34.0), seaFloorMat);
     seaFloor.rotation.x = -Math.PI / 2;
-    seaFloor.position.set(0, -0.32, -60.2);
+    seaFloor.position.set(0, -1.25, -66.5);
     seaFloor.renderOrder = 1;
     grp.add(seaFloor);
     animatedCloudMats.push(seaFloorMat);
   }
 
-  // 4B. Multi-Layered Real Photographic Billowing Cloud Puffs hugging the ENTIRE fortress base & beneath steps!
+  // 4B. Two-Tier Photographic Cloud Sea Wrapping the Floating Cliff-Island Roots & Satellite Boulders:
+  //     - Lower Dense Cloud Sea Skirt (y = -1.45 .. -0.35m): swallows tapered karst island roots completely!
+  //     - Mid-Cliff Wispy Mist Tendrils (y = +0.50 .. +1.50m): curls gracefully around crags WITHOUT hiding shoulders!
   if (Array.isArray(cloudPuffTexs) && cloudPuffTexs.length > 0) {
     const basePuffSpecs = [
-      // Dense billowing cloud banks wrapping the entire bottom edge of left & right fortress walls (z = -63.4..-65.7)
-      { x: -16.8, y: 0.65, z: -65.4, w: 14.5, h: 5.4, op: 0.88, spd:  0.34, ti: 0 },
-      { x: -10.8, y: 0.42, z: -65.1, w: 13.0, h: 5.0, op: 0.92, spd: -0.26, ti: 1 },
-      { x:  -5.6, y: 0.35, z: -64.7, w: 10.2, h: 4.4, op: 0.84, spd:  0.22, ti: 2 },
-      { x:   5.6, y: 0.35, z: -64.7, w: 10.2, h: 4.4, op: 0.84, spd: -0.22, ti: 3 },
-      { x:  10.8, y: 0.42, z: -65.1, w: 13.0, h: 5.0, op: 0.92, spd:  0.26, ti: 0 },
-      { x:  16.8, y: 0.65, z: -65.4, w: 14.5, h: 5.4, op: 0.88, spd: -0.34, ti: 1 },
-      // Mid-chasm cloud billows wrapping Taiji Bridge flank pillars & outer cliff drop-off (z = -57..-62)
-      { x: -12.5, y: 0.20, z: -61.2, w: 15.0, h: 4.6, op: 0.78, spd:  0.30, ti: 2 },
-      { x:  12.5, y: 0.20, z: -61.2, w: 15.0, h: 4.6, op: 0.78, spd: -0.30, ti: 3 },
-      { x:  -7.8, y: -0.10, z: -56.5, w: 13.5, h: 3.8, op: 0.70, spd: -0.24, ti: 1 },
-      { x:   7.8, y: -0.10, z: -56.5, w: 13.5, h: 3.8, op: 0.70, spd:  0.24, ti: 0 },
-      // Soft under-stairway cloud cushions cradling the floating stone steps cleanly from underneath!
-      { x:   0.0, y: 0.85, z: -64.5, w: 12.5, h: 3.8, op: 0.76, spd:  0.18, ti: 2 },
-      { x:   0.0, y: 0.10, z: -60.0, w: 11.5, h: 3.2, op: 0.68, spd: -0.20, ti: 3 },
-      { x:   0.0, y: -0.45, z: -55.0, w: 10.5, h: 2.6, op: 0.58, spd:  0.16, ti: 0 },
-      // Outer far-flank cloud swells wrapping the extreme left/right fortress corners (|x| = 19m)
-      { x: -20.5, y: 1.55, z: -66.0, w: 14.0, h: 6.2, op: 0.82, spd:  0.28, ti: 3 },
-      { x:  20.5, y: 1.55, z: -66.0, w: 14.0, h: 6.2, op: 0.82, spd: -0.28, ti: 2 }
+      // Tier 1: Rich multi-layered billowing cloud sea cradling the tapered floating-island roots (岛隐入云海!)
+      { x: -19.0, y: -0.20, z: -64.6, w: 17.0, h: 5.2, op: 0.94, spd:  0.34, ti: 0 },
+      { x: -12.0, y: -0.35, z: -63.6, w: 16.5, h: 4.8, op: 0.96, spd: -0.26, ti: 1 },
+      { x:  -5.8, y: -0.45, z: -63.2, w: 12.2, h: 4.2, op: 0.92, spd:  0.22, ti: 2 },
+      { x:   5.8, y: -0.45, z: -63.2, w: 12.2, h: 4.2, op: 0.92, spd: -0.22, ti: 3 },
+      { x:  12.0, y: -0.35, z: -63.6, w: 16.5, h: 4.8, op: 0.96, spd:  0.26, ti: 0 },
+      { x:  19.0, y: -0.20, z: -64.6, w: 17.0, h: 5.2, op: 0.94, spd: -0.34, ti: 1 },
+      // Deep lower cloud-bank blanket enveloping the pointed island tips & chasm floor!
+      { x: -13.5, y: -1.10, z: -67.8, w: 22.0, h: 5.8, op: 0.95, spd:  0.20, ti: 2 },
+      { x:  13.5, y: -1.10, z: -67.8, w: 22.0, h: 5.8, op: 0.95, spd: -0.20, ti: 3 },
+      // Foreground chasm cloud waves rolling softly around bridge flanks & beneath levitating steps
+      { x: -11.4, y: -0.40, z: -58.8, w: 15.5, h: 3.9, op: 0.84, spd:  0.28, ti: 2 },
+      { x:  11.4, y: -0.40, z: -58.8, w: 15.5, h: 3.9, op: 0.84, spd: -0.28, ti: 3 },
+      { x:   0.0, y:  0.25, z: -64.4, w: 12.4, h: 3.4, op: 0.82, spd:  0.18, ti: 2 },
+      { x:   0.0, y: -0.35, z: -59.6, w: 11.8, h: 3.0, op: 0.72, spd: -0.20, ti: 3 },
+      { x:   0.0, y: -0.80, z: -54.8, w: 10.5, h: 2.5, op: 0.58, spd:  0.16, ti: 0 },
+      // Tier 2: Sculptural translucent mountain cloud ribbons weaving across the rock waist & floating boulders!
+      { x: -15.4, y:  0.70, z: -61.0, w: 12.0, h: 3.4, op: 0.54, spd:  0.32, ti: 1 },
+      { x:  15.6, y:  0.75, z: -61.2, w: 12.2, h: 3.4, op: 0.54, spd: -0.32, ti: 0 },
+      { x:  -9.8, y:  0.65, z: -63.0, w: 11.0, h: 3.2, op: 0.48, spd: -0.24, ti: 3 },
+      { x:   9.8, y:  0.65, z: -63.0, w: 11.0, h: 3.2, op: 0.48, spd:  0.24, ti: 2 },
+      { x: -22.0, y:  1.10, z: -66.0, w: 15.0, h: 5.4, op: 0.84, spd:  0.26, ti: 3 },
+      { x:  22.0, y:  1.10, z: -66.0, w: 15.0, h: 5.4, op: 0.84, spd: -0.26, ti: 2 }
     ];
 
     for (const ps of basePuffSpecs) {
@@ -413,10 +416,11 @@ export function buildZixiaoMountainGateFacade({
             if (s.a < 0.015) discard;
             float edge = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x))
                        * smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
-            // Sunlit Xuan-white cloud crowns -> cool celadon-slate cloud belly
-            vec3 belly = mix(uFogColor * 0.90, vec3(0.76, 0.84, 0.90), 0.35);
-            vec3 crown = vec3(0.96, 0.97, 0.99);
-            vec3 col = mix(belly, crown, smoothstep(0.18, 0.82, vUv.y));
+            // Sculptural sunlit Xuan-white cloud crests vs soft celadon-slate cloud belly for unmistakable 3D volume!
+            vec3 belly = mix(uFogColor * 0.84, vec3(0.68, 0.77, 0.84), 0.42);
+            vec3 crown = vec3(0.99, 0.99, 1.00);
+            float vol = smoothstep(0.14, 0.80, vUv.y) * (0.65 + 0.35 * s.r);
+            vec3 col = mix(belly, crown, clamp(vol, 0.0, 1.0));
             float a = s.a * edge * uOpacity;
             if (a < 0.006) discard;
             gl_FragColor = vec4(col, a);

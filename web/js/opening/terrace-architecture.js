@@ -460,14 +460,14 @@ const underCloudMat = new THREE.ShaderMaterial({
       float f = n(p) * 0.62 + n(p * 2.2 + 3.0) * 0.38;
       vec2 c = (vUv - 0.5) * 2.0;
       float mask = (1.0 - smoothstep(0.15, 0.98, dot(c, c))) * smoothstep(0.24, 0.78, f);
-      gl_FragColor = vec4(vec3(0.87, 0.91, 0.94), mask * 0.86);
+      gl_FragColor = vec4(vec3(0.87, 0.91, 0.94), mask * 0.44);
     }
   `
 });
 const underClouds = [
-  [0, TERRACE2_Y - 0.45, STAIR_Z1 + 0.8, 17.5, 4.2],
-  [-4.6, TERRACE2_Y - 0.6, STAIR_Z1 - 1.2, 11.5, 3.8],
-  [4.6,  TERRACE2_Y - 0.6, STAIR_Z1 - 1.2, 11.5, 3.8]
+  [0, TERRACE2_Y - 1.15, STAIR_Z1 + 0.8, 12.5, 3.0],
+  [-4.2, TERRACE2_Y - 1.35, STAIR_Z1 - 0.8, 8.2, 2.8],
+  [4.2,  TERRACE2_Y - 1.35, STAIR_Z1 - 0.8, 8.2, 2.8]
 ];
 for (const [ux, uy, uz, uw, uh] of underClouds) {
   const um = new THREE.Mesh(new THREE.PlaneGeometry(uw, uh), underCloudMat);
@@ -512,15 +512,15 @@ const cascadeMat = new THREE.ShaderMaterial({
       float edgeFade = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
       float vertFade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));
       vec3 col = mix(vec3(0.84, 0.90, 0.94), vec3(0.98, 0.97, 0.94), threads * 0.7);
-      float alpha = (0.06 + threads * 0.16) * edgeFade * vertFade;
+      float alpha = (0.015 + threads * 0.045) * edgeFade * vertFade;
       gl_FragColor = vec4(col, alpha);
     }
   `
 });
-// Soft thin floating cloud-veil curtains flanking the levitating cloud steps (zero solid weir cubes!)
+// Whisper-subtle cloud wisps flanking the levitating cloud steps (never streaking over sculpted cliff rock!)
 for (const sd of [-1, 1]) {
-  const spill = new THREE.Mesh(new THREE.PlaneGeometry(4.6, TERRACE2_Y + 0.6), cascadeMat);
-  spill.position.set(sd * 5.2, TERRACE2_Y * 0.5, STAIR_Z1 + 1.8);
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(3.4, TERRACE2_Y * 0.65), cascadeMat);
+  spill.position.set(sd * 4.5, TERRACE2_Y * 0.42, STAIR_Z1 + 1.8);
   scene.add(spill);
 }
 
@@ -654,11 +654,11 @@ const T2_Z_END = -101.24;           // tucked inside front face of zixiaoExitArc
 const T2_LEN = T2_Z_START - T2_Z_END; // 34.36m
 const T2_Z_MID = (T2_Z_START + T2_Z_END) * 0.5; // -84.06
 
-// Solid carved Sumeru bluestone bastion piers grounded cleanly in front of z = -66.88 (zero intrusion into Terrace 2 pool!)
+// Compact carved Sumeru bluestone corbel sills under zixiaoArch flanks (sculpted floating cliff island carries the rock mass below!)
 const BASTION_Z = T2_Z_START + 0.52; // -66.36 -> bCap back face sits exactly at -66.88
 for (const sd of [-1, 1]) {
-  const bastion = new THREE.Mesh(new THREE.BoxGeometry(3.2, TERRACE2_Y + 0.12, 0.92), slateWallMat);
-  bastion.position.set(sd * 5.05, TERRACE2_Y * 0.5 - 0.04, BASTION_Z);
+  const bastion = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.58, 0.92), slateWallMat);
+  bastion.position.set(sd * 5.05, TERRACE2_Y - 0.28, BASTION_Z);
   bastion.castShadow = true;
   bastion.receiveShadow = true;
   const bCap = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.16, 1.04), copingMat);

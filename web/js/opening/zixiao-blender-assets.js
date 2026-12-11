@@ -3,13 +3,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * Deferred 60fps Blender GLB Asset Manager for Act 2 (紫霄崇台 · 780M):
- *   1. /models/zixiao_main_hall.glb — True 3D Double-Eave Ming Imperial Palace Hall (15.7k tris, 9 meshes, 1.16 MB)
- *   2. /models/zixiao_censer.glb    — Sculpted Ming Cast-Bronze Hexagonal Censer (6.5k tris, 3 meshes, 0.61 MB)
+ *   1. /models/zixiao_main_hall.glb    — True 3D Double-Eave Ming Imperial Palace Hall (15.7k tris, 9 meshes, 1.16 MB)
+ *   2. /models/zixiao_censer.glb       — Sculpted Ming Cast-Bronze Hexagonal Censer (6.5k tris, 3 meshes, 0.54 MB)
+ *   3. /models/zixiao_cliff_island.glb — Song Shanshui Floating Mountain Cliff-Island Base (4.7k tris, 1 mesh, 0.30 MB)
  *
  * Trees & Zhanqi Peak mountain backdrop intentionally use our seam-free real photographic Wudang
  * cypress cutouts & 110° panoramic ridge arc with continuous smoothstep atmospheric approach fades
  * (ZERO sudden pop-in while crossing Taiji Cloud Bridge!).
- * Total Act 2 Blender payload: 1.78 MB, 12 draw calls, ~22.2k tris.
+ * Total Act 2 Blender payload: ~2.0 MB, 13 draw calls, ~26.9k tris.
  */
 export function attachZixiaoBlenderAssets({
   root,
@@ -26,8 +27,10 @@ export function attachZixiaoBlenderAssets({
   const state = {
     hasHall: false,
     hasCenser: false,
+    hasCliffIsland: false,
     hallGroup: null,
     censerModel: null,
+    cliffIsland: null,
     haloMat: null
   };
 
@@ -153,15 +156,47 @@ export function attachZixiaoBlenderAssets({
     state.hasCenser = true;
   });
 
+  /* --------------------------------------------------------------------------
+     3. FLOATING MOUNTAIN CLIFF-ISLAND BASE (zixiao_cliff_island.glb)
+        Song Shanshui ax-cut karst floating peak cradling Act 2 Terrace above clouds!
+     -------------------------------------------------------------------------- */
+  loader.load('/models/zixiao_cliff_island.glb?v=2', (gltf) => {
+    const model = gltf.scene;
+    let validIsland = false;
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (obj.name === 'Zixiao_Floating_Cliff_Island') validIsland = true;
+      obj.castShadow = false;
+      obj.receiveShadow = true;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!m || !m.isMeshStandardMaterial) continue;
+        m.envMapIntensity = 0.08;
+        m.roughness = 0.94;
+        m.metalness = 0.01;
+        m.needsUpdate = true;
+      }
+    });
+    if (!validIsland) return;
+
+    model.name = 'ZixiaoCliffIslandBlender3D';
+    model.position.set(0.0, TERRACE2_Y, -66.52);
+    root.add(model);
+    state.cliffIsland = model;
+    state.hasCliffIsland = true;
+  });
+
   return {
     state,
     update({ t, camZ }) {
-      // Keep 3D Hall continuously mounted from the start (camZ > -118.0) so it emerges naturally
-      // through distance fog & the Taiji Cloud Portal with ZERO pop-in at any distance, and culls
-      // strictly behind the camera once ascending into Act 3!
+      // Keep 3D Hall & Floating Cliff Island continuously mounted from the start so they emerge
+      // naturally through distance fog with ZERO pop-in, culling strictly behind camera in Act 3!
       if (state.hallGroup) {
         state.hallGroup.visible = camZ > -118.0;
         if (state.haloMat) state.haloMat.uniforms.uTime.value = t;
+      }
+      if (state.cliffIsland) {
+        state.cliffIsland.visible = camZ > -108.0;
       }
     }
   };
