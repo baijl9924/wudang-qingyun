@@ -7,6 +7,7 @@ import {
   buildMingCloisterWings
 } from './zixiao-craft.js?v=5';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
+import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=2';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
@@ -485,6 +486,18 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     return m;
   });
 
+  // Attach deferred 60fps Blender 3D Hero Assets (Main Hall, Bronze Censer & Instanced Ancient Cypresses)
+  const blenderAssets = attachZixiaoBlenderAssets({
+    root,
+    TERRACE2_Y,
+    STEP_RISE_TOTAL,
+    HALL_Z,
+    censer,
+    hallMesh,
+    vestibule,
+    cypressMeshes
+  });
+
   // Layered Drifting Mountain Cloud-Mist Ribbon + Real Photographic Cloud Puffs separating Hall & Zhanqi Peak!
   const midMistMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -799,16 +812,19 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   function update({ t, dt, camera, curFog, curFogDensity, state }) {
     const camZ = camera.position.z;
     const inRange = camZ < -42.0 && camZ > -114.0;
-    // Hall facade stays solidly visible until camera glides cleanly through the open doorway threshold (z = -95.32)!
-    const showHall = camZ < -44.0 && camZ > -95.32;
+    const usingBlenderHall = blenderAssets.state.hasHall;
+    const usingBlenderCypress = blenderAssets.state.hasCypress;
+    // Legacy 2.5D hall & vestibule serve as instant fallback until zixiao_main_hall.glb finishes loading!
+    const showHall = !usingBlenderHall && camZ < -44.0 && camZ > -95.32;
     const showRearBackdrop = camZ < -44.0 && camZ > -99.2;
-    const showVestibule = camZ < -44.0 && camZ > -116.0;
+    const showVestibule = !usingBlenderHall && camZ < -44.0 && camZ > -116.0;
     hallMesh.visible = showHall;
     midMistMesh.visible = showRearBackdrop;
     peakMesh.visible = showRearBackdrop;
-    for (const cm of cypressMeshes) cm.visible = showRearBackdrop;
+    for (const cm of cypressMeshes) cm.visible = !usingBlenderCypress && showRearBackdrop;
     for (const vp of valleyPuffs) vp.mesh.visible = showRearBackdrop;
     vestibule.update(t, showVestibule);
+    blenderAssets.update({ t, camZ });
 
     // Rear mountain backdrop & valley mist dissolve smoothly right as you cross into the hall (-93.5 -> -98.8)
     // so looking out the open rear portico reveals crystal-clear 3D sunlit mountain sky & rear courtyard!
