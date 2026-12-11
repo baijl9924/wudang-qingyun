@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WINDOWS } from './scene-data.js?v=6';
+import { WINDOWS } from './scene-data.js?v=7';
 
 export function createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso, isMobile }) {
 /* ============================================================================
@@ -370,15 +370,17 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
           joint = mix(1.0 - 0.12 * seamFade, 1.0, seamV) * mix(1.0 - 0.06 * seamFade, 1.0, courseH);
         }
 
-        // Continuous slope-interpolated floorY across ALL 3 stairways (eliminates floating mid-stair dark waterline!)
+        // Continuous monotonic slope-interpolated floorY across ALL stairways & flat Zixiao sanctuary hall!
         float nz = -vW.z;
         float floorY = 0.0;
         floorY = mix(floorY, 3.6,  clamp((nz - 50.2) / 16.0, 0.0, 1.0));
-        floorY = mix(floorY, 9.2,  clamp((nz - 101.2) / 20.0, 0.0, 1.0));
+        floorY = mix(floorY, 5.32, clamp((nz - 85.2) / 9.65, 0.0, 1.0));
+        floorY = mix(floorY, 9.2,  clamp((nz - 106.0) / 15.2, 0.0, 1.0));
         floorY = mix(floorY, 16.0, clamp((nz - 162.0) / 22.0, 0.0, 1.0));
         float onStair = clamp(
           step(50.0, nz) * step(nz, 66.5) +
-          step(101.0, nz) * step(nz, 121.5) +
+          step(85.0, nz) * step(nz, 95.0) +
+          step(105.8, nz) * step(nz, 121.5) +
           step(161.8, nz) * step(nz, 184.5),
           0.0, 1.0
         );

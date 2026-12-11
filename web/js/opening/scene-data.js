@@ -325,16 +325,16 @@ export const CAMERA_ROUTE = [
   // Taiji Cloud Bridge Climb (z = -50.2 -> -66.2, y = 0.0 -> +3.6m; strictly +2.28m clear above every tread)
   { p: 0.33,  pos: [0.0,   3.25, -54.5],  look: [0.0,   4.75, -72.0],  alt: 685 },
   { p: 0.37,  pos: [0.0,   4.78, -61.4],  look: [0.0,   5.48, -80.0],  alt: 745 },
-  // Act 2: Terrace 2 — Open Zixiao Royal Courtyard Plaza & True 3D Walk-Through Sanctuary Portal!
+  // Act 2: Terrace 2 — Open Zixiao Royal Courtyard Plaza & Level 3D Walk-Through Sanctuary Hall!
   { p: 0.405, pos: [0.0,   5.28, -68.8],  look: [0.0,   8.20, -95.1],  alt: 780 },
   { p: 0.448, pos: [-1.75, 5.58, -74.6],  look: [0.25,  8.75, -95.1],  alt: 780 },
   { p: 0.486, pos: [1.75,  6.45, -80.2],  look: [-0.15, 9.45, -95.1],  alt: 780 },
-  { p: 0.518, pos: [0.05,  7.12, -88.8],  look: [0.05,  7.65, -100.2], alt: 788 },
-  { p: 0.538, pos: [0.05,  7.05, -95.4],  look: [0.0,   6.85, -106.0], alt: 802 },
-  // Zixiao Exit Archway & Open Cliffside Stairway (z = -101.2 -> -121.2, y = +3.6 -> +9.2m; commanding cloud-glider overview!)
-  { p: 0.556, pos: [-0.05, 6.45, -101.8], look: [-0.30, 8.20, -124.0], alt: 840 },
-  { p: 0.568, pos: [-0.48, 9.05, -108.5], look: [-0.85, 10.15, -138.0], alt: 910 },
-  { p: 0.595, pos: [-0.25, 10.82, -116.8], look: [-0.30, 11.20, -144.0], alt: 995 },
+  { p: 0.518, pos: [0.05,  7.12, -89.2],  look: [0.05,  7.62, -99.5],  alt: 788 },
+  { p: 0.536, pos: [0.04,  7.10, -96.2],  look: [0.0,   7.28, -104.5], alt: 798 },
+  // Zixiao Rear Portico Overlook Terrace (y = 5.32m) & Monotonic 16-Step Mountain Ascent (z = -106.0 -> -121.2, y = +5.32 -> +9.2m)
+  { p: 0.556, pos: [0.0,   7.18, -103.8], look: [-0.20, 8.35, -121.0], alt: 830 },
+  { p: 0.576, pos: [-0.38, 9.10, -111.5], look: [-0.65, 10.20, -138.0], alt: 915 },
+  { p: 0.598, pos: [-0.22, 10.82, -118.4], look: [-0.30, 11.20, -144.0], alt: 998 },
   // Act 3: Terrace 3 — Nanyan Cliff Palace & Dragon-Head Incense (+1.65m eye level, gentle leftward chasm vista sweep)
   { p: 0.62,  pos: [-0.15, 10.85, -123.5], look: [0.10,  11.25, -144.0], alt: 1050 },
   { p: 0.66,  pos: [0.45,  10.85, -135.5], look: [-1.15, 11.30, -150.0], alt: 1050 },

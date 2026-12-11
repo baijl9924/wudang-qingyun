@@ -762,7 +762,8 @@ export function buildMingCloisterWings({
   carvedBalMat
 }) {
   const { redWallMat, slateWallMat, stoneMat, bronzeMat, timberMat, redPillarMat, glazedTileMat, glazedEaveMats, makeMingCurvedEaveGeo } = materials;
-  const cloisterZList = [-70.5, -76.2, -81.9, -87.6, -93.3];
+  // Terminate cloister wings cleanly at z = -84.3, flush in front of the 3-tier Sumeru terrace (z = -85.45)!
+  const cloisterZList = [-69.6, -74.5, -79.4, -84.3];
 
   for (const sd of [-1, 1]) {
     const sideDeck = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.36, wingLen + 0.7), stoneMat);
@@ -786,8 +787,8 @@ export function buildMingCloisterWings({
     }
 
     const clX = sd * 13.55;
-    const clLen = 25.0;
-    const clMidZ = -81.9;
+    const clLen = 15.8;
+    const clMidZ = -76.95;
     const stylobate = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.26, clLen + 0.6), slateWallMat);
     stylobate.position.set(sd * 14.35, TERRACE2_Y + 0.12, clMidZ);
     stylobate.receiveShadow = true;
@@ -821,13 +822,13 @@ export function buildMingCloisterWings({
     plazaGroup.add(clBeam, clGold);
 
     if (typeof makeMingCurvedEaveGeo === 'function') {
-      const eaveIn = new THREE.Mesh(makeMingCurvedEaveGeo(clLen + 1.2, 1.88, 0.66, 0.08, 0.095, -sd), glazedEaveMats || glazedTileMat);
+      const eaveIn = new THREE.Mesh(makeMingCurvedEaveGeo(clLen + 0.96, 1.88, 0.66, 0.08, 0.095, -sd), glazedEaveMats || glazedTileMat);
       eaveIn.position.set(clX + sd * 0.18, TERRACE2_Y + 4.56, clMidZ);
       eaveIn.castShadow = true;
       eaveIn.receiveShadow = true;
-      const eaveOut = new THREE.Mesh(makeMingCurvedEaveGeo(clLen + 1.2, 1.15, 0.66, 0.06, 0.095, sd), glazedEaveMats || glazedTileMat);
+      const eaveOut = new THREE.Mesh(makeMingCurvedEaveGeo(clLen + 0.96, 1.15, 0.66, 0.06, 0.095, sd), glazedEaveMats || glazedTileMat);
       eaveOut.position.set(clX + sd * 0.18, TERRACE2_Y + 4.56, clMidZ);
-      const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, clLen + 1.3), bronzeMat);
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, clLen + 1.04), bronzeMat);
       ridge.position.set(clX + sd * 0.18, TERRACE2_Y + 5.26, clMidZ);
       plazaGroup.add(eaveIn, eaveOut, ridge);
     }

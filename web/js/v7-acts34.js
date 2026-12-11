@@ -328,78 +328,54 @@ export function buildActs3And4({
   }
 
   /* ==========================================================================
-     1. ZIXIAO EXIT ARCHWAY (紫霄出云门, z = -101.2, y = TERRACE2_Y)
-        + 22-STEP MINIMALIST CLOUD STAIRWAY (y = +3.6m -> +9.2m)
+     1. ZIXIAO REAR CLOUD-OVERLOOK TERRACE (紫霄后轩云台, z = -103.5 -> -106.0, y = 5.32m)
+        + MONOTONIC 16-STEP CLOUD STAIRWAY (z = -106.0 -> -121.2, y = +5.32m -> +9.20m)
+        Eliminates redundant door-in-door exit arch & connects seamlessly out the
+        flat rear portico of Zixiao Main Hall straight up to Nanyan Cliff!
      ========================================================================== */
-  const ZIXIAO_EXIT_Z = -101.2;
-  const STAIR2_Z0 = -101.2;
+  const ZIXIAO_REAR_Y = TERRACE2_Y + 1.72; // 5.32m — flush with Zixiao Main Hall sanctuary floor!
+  const REAR_DECK_Z0 = -103.40;
+  const STAIR2_Z0 = -106.0;
   const STAIR2_Z1 = -121.2;
 
-  const exitShape = new THREE.Shape();
-  exitShape.moveTo(-6.6, 0);
-  exitShape.lineTo(6.6, 0);
-  exitShape.lineTo(6.6, 5.85);
-  exitShape.lineTo(-6.6, 5.85);
-  exitShape.closePath();
+  // Open-air sunlit Rear Mountain Overlook Terrace (after stepping out Zixiao Rear Portico)
+  const rearDeckLen = REAR_DECK_Z0 - STAIR2_Z0; // 2.60m breathing overlook platform
+  const rearDeckMidZ = (REAR_DECK_Z0 + STAIR2_Z0) * 0.5;
+  const rearDeckTop = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.34, rearDeckLen + 0.3), stoneMat);
+  rearDeckTop.position.set(0, ZIXIAO_REAR_Y - 0.17, rearDeckMidZ);
+  rearDeckTop.receiveShadow = true;
+  const rearDeckPodium = new THREE.Mesh(new THREE.BoxGeometry(10.6, 3.6, rearDeckLen + 0.2), basaltWallMat || slateWallMat);
+  rearDeckPodium.position.set(0, ZIXIAO_REAR_Y - 2.12, rearDeckMidZ);
+  const rearDeckTrim = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.028, 0.042), gildedHairlineMat);
+  rearDeckTrim.position.set(0, ZIXIAO_REAR_Y + 0.012, STAIR2_Z0 + 0.04);
+  root.add(rearDeckTop, rearDeckPodium, rearDeckTrim);
 
-  const exitHole = new THREE.Path();
-  exitHole.moveTo(-2.9, 0);
-  exitHole.lineTo(-2.9, 3.05);
-  exitHole.absarc(0, 3.05, 2.9, Math.PI, 0, true);
-  exitHole.lineTo(2.9, 0);
-  exitHole.closePath();
-  exitShape.holes.push(exitHole);
-
-  const zixiaoExitArch = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(exitShape, {
-      depth: 0.72,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.035,
-      bevelSegments: 2
-    }),
-    redWallMat
-  );
-  zixiaoExitArch.position.set(0, TERRACE2_Y, ZIXIAO_EXIT_Z - 0.72);
-  zixiaoExitArch.castShadow = true;
-  zixiaoExitArch.receiveShadow = true;
-  root.add(zixiaoExitArch);
-
-  if (typeof addCurvedArchRoof === 'function') {
-    addCurvedArchRoof(root, {
-      width: 14.2,
-      halfSpanZ: 1.08,
-      rise: 0.74,
-      yBase: TERRACE2_Y + 5.92,
-      zCenter: ZIXIAO_EXIT_Z - 0.36,
-      castShadow: true
-    });
-  } else {
-    const exitCap = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.24, 1.08), glazedTileMat);
-    exitCap.position.set(0, TERRACE2_Y + 5.98, ZIXIAO_EXIT_Z - 0.36);
-    const exitGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(13.3, 0.05, 0.14), gildedHairlineMat);
-    exitGoldTrim.position.set(0, TERRACE2_Y + 6.13, ZIXIAO_EXIT_Z - 0.36);
-    root.add(exitCap, exitGoldTrim);
+  // Clean minimalist slate side parapets & twin bronze lanterns framing the mountain stairway reveal
+  for (const sd of [-1, 1]) {
+    const rParapet = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, rearDeckLen + 0.1), slateWallMat);
+    rParapet.position.set(sd * 5.15, ZIXIAO_REAR_Y + 0.31, rearDeckMidZ);
+    const rCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, rearDeckLen + 0.14), gildedHairlineMat);
+    rCap.position.set(sd * 5.15, ZIXIAO_REAR_Y + 0.64, rearDeckMidZ);
+    const rReturn = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.62, 0.26), slateWallMat);
+    rReturn.position.set(sd * 4.10, ZIXIAO_REAR_Y + 0.31, STAIR2_Z0 + 0.12);
+    const rReturnCap = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.04, 0.32), gildedHairlineMat);
+    rReturnCap.position.set(sd * 4.10, ZIXIAO_REAR_Y + 0.64, STAIR2_Z0 + 0.12);
+    root.add(rParapet, rCap, rReturn, rReturnCap);
+    buildMinimalLantern(sd * 3.12, ZIXIAO_REAR_Y + 0.02, STAIR2_Z0 + 0.32, 0.82, true);
   }
 
-  const exitPlaque = new THREE.Mesh(
-    new THREE.BoxGeometry(2.15, 0.72, 0.08),
-    makePlaqueMaterial('紫霄出云门', '780M · 赴南岩绝壁')
-  );
-  exitPlaque.position.set(0, TERRACE2_Y + 5.18, ZIXIAO_EXIT_Z + 0.05);
-  root.add(exitPlaque);
-
-  // 22 Broad Minimalist Bluestone Cloud Steps (z = -101.2 -> -121.2, y = +3.6 -> +9.2m)
-  const STEP2_COUNT = 22;
+  // 16 Broad Monotonic Bluestone Cloud Steps (z = -106.0 -> -121.2, y = +5.32m -> +9.20m)
+  const STEP2_COUNT = 16;
   const step2Run = (STAIR2_Z0 - STAIR2_Z1) / STEP2_COUNT;
-  const step2Rise = (TERRACE3_Y - TERRACE2_Y) / STEP2_COUNT;
+  const step2Rise = (TERRACE3_Y - ZIXIAO_REAR_Y) / STEP2_COUNT;
 
   for (let i = 0; i < STEP2_COUNT; i++) {
-    const yTop = TERRACE2_Y + (i + 1) * step2Rise;
+    const yTop = ZIXIAO_REAR_Y + (i + 1) * step2Rise;
     const zMid = STAIR2_Z0 - (i + 0.5) * step2Run;
-    const stepH = step2Rise + 0.42;
+    const stepH = step2Rise + 0.44;
     const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, stepH, step2Run + 0.06), stoneMat);
     stepMesh.position.set(0, yTop - stepH * 0.5, zMid);
+    stepMesh.receiveShadow = true;
     root.add(stepMesh);
 
     if (i % 4 === 0 || i === STEP2_COUNT - 1) {
@@ -408,8 +384,8 @@ export function buildActs3And4({
       root.add(riser);
     }
 
-    // Slender bronze handrail stanchions along open left cliff & right ascent (zero chunky trench walls!)
-    if (i % 5 === 0 || i === STEP2_COUNT - 1) {
+    // Slender bronze handrail stanchions along open left cliff & right ascent
+    if (i % 4 === 0 || i === STEP2_COUNT - 1) {
       for (const sd of [-1, 1]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), darkBronzeMat);
         post.position.set(sd * 2.94, yTop + 0.39, zMid);
@@ -421,15 +397,15 @@ export function buildActs3And4({
   }
 
   // Sleek continuous inclined low stone curbs + gilded bronze handrails (leaves entire left cliff vista wide open!)
-  const s2Len = Math.hypot(STAIR2_Z0 - STAIR2_Z1, TERRACE3_Y - TERRACE2_Y);
-  const s2Ang = Math.atan2(TERRACE3_Y - TERRACE2_Y, STAIR2_Z0 - STAIR2_Z1);
-  const s2YMid = (TERRACE2_Y + TERRACE3_Y) * 0.5;
+  const s2Len = Math.hypot(STAIR2_Z0 - STAIR2_Z1, TERRACE3_Y - ZIXIAO_REAR_Y);
+  const s2Ang = Math.atan2(TERRACE3_Y - ZIXIAO_REAR_Y, STAIR2_Z0 - STAIR2_Z1);
+  const s2YMid = (ZIXIAO_REAR_Y + TERRACE3_Y) * 0.5;
   const s2ZMid = (STAIR2_Z0 + STAIR2_Z1) * 0.5;
   for (const sd of [-1, 1]) {
-    const lowCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, s2Len + 0.6), slateWallMat);
+    const lowCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, s2Len + 0.5), slateWallMat);
     lowCurb.position.set(sd * 2.94, s2YMid + 0.06, s2ZMid);
     lowCurb.rotation.x = s2Ang;
-    const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, s2Len + 0.6), gildedHairlineMat);
+    const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, s2Len + 0.5), gildedHairlineMat);
     handrail.position.set(sd * 2.94, s2YMid + 0.82, s2ZMid);
     handrail.rotation.x = s2Ang;
     root.add(lowCurb, handrail);

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=6';
+import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=7';
 import {
   makeDanbiDragonReliefMaps,
   makeCarvedBalustradeMaps,
   buildMingBronzeCenser,
   buildMingCloisterWings
-} from './zixiao-craft.js?v=4';
-import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=2';
+} from './zixiao-craft.js?v=5';
+import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=4';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
@@ -441,10 +441,10 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
             float drift = sin(uv.x * 4.6 + uTime * 0.14) * 0.5 + 0.5;
             col *= (0.94 + 0.08 * drift * ridgeLight);
             col *= mix(1.0, 0.50, uInspectMix);
-            alpha *= (1.0 - smoothstep(0.45, 0.95, uPassThrough));
+            alpha *= (1.0 - smoothstep(0.18, 0.78, uPassThrough));
           } else {
             col *= mix(1.0, 0.52, uInspectMix);
-            alpha *= (1.0 - smoothstep(0.55, 0.98, uPassThrough));
+            alpha *= (1.0 - smoothstep(0.28, 0.88, uPassThrough));
           }
 
           float dist = length(cameraPosition - vW);
@@ -461,17 +461,20 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     });
   }
 
-  // Distinct left & right ancient Wudang cypress clusters tucked organically behind outer Ming cloister eaves
-  const cypTexL = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_l.webp?v=2', true);
-  const cypTexR = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_r.webp?v=2', true);
+  // Distinct left & right ancient Wudang cypress clusters positioned strictly OUTSIDE cloisters (|x| > 16m)
+  // and strictly BEHIND Zixiao Hall (z < -98m) — ZERO geometric intersection with roofs, balustrades, or each other!
+  const cypTexL = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_l.webp?v=3', true);
+  const cypTexR = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_r.webp?v=3', true);
   const cypMatL = makeFoliageOrPeakMat(cypTexL, { fogScale: 0.24, swayAmp: 0.12 });
   const cypMatR = makeFoliageOrPeakMat(cypTexR, { fogScale: 0.24, swayAmp: 0.12 });
 
   const cypressSpecs = [
-    { mat: cypMatL, pos: [-15.2, TERRACE2_Y + 7.6, -88.5], rotY: 0.24, w: 8.6, h: 14.2 },
-    { mat: cypMatR, pos: [15.4,  TERRACE2_Y + 7.8, -88.5], rotY: -0.24, w: 8.8, h: 14.4 },
-    { mat: cypMatL, pos: [-16.6, TERRACE2_Y + 8.8, -98.8], rotY: 0.14, w: 10.6, h: 17.2 },
-    { mat: cypMatR, pos: [16.8,  TERRACE2_Y + 9.0, -98.8], rotY: -0.14, w: 10.6, h: 17.4 }
+    { mat: cypMatL, pos: [-21.6, TERRACE2_Y + 7.6, -77.5], rotY: 0.46, w: 8.8, h: 13.8 },
+    { mat: cypMatR, pos: [21.8,  TERRACE2_Y + 7.8, -77.5], rotY: -0.46, w: 8.8, h: 13.8 },
+    { mat: cypMatL, pos: [-20.5, TERRACE2_Y + 8.2, -86.6], rotY: 0.34, w: 9.2, h: 14.8 },
+    { mat: cypMatR, pos: [20.7,  TERRACE2_Y + 8.4, -86.6], rotY: -0.34, w: 9.2, h: 14.8 },
+    { mat: cypMatL, pos: [-17.2, TERRACE2_Y + 9.4, -99.2], rotY: 0.14, w: 11.6, h: 18.0 },
+    { mat: cypMatR, pos: [17.4,  TERRACE2_Y + 9.6, -99.2], rotY: -0.14, w: 11.6, h: 18.0 }
   ];
   const cypressMeshes = cypressSpecs.map((cs) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(cs.w, cs.h, 2, 6), cs.mat);
@@ -795,20 +798,20 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
   function update({ t, dt, camera, curFog, curFogDensity, state }) {
     const camZ = camera.position.z;
-    const inRange = camZ < -42.0 && camZ > -106.5;
-    // Hall facade stays solidly visible until camera physically glides past the open doorway threshold (z = -95.28)!
-    const showHall = camZ < -44.0 && camZ > -95.28;
-    const showRearBackdrop = camZ < -44.0 && camZ > -99.8;
-    const showVestibule = camZ < -44.0 && camZ > -106.5;
+    const inRange = camZ < -42.0 && camZ > -114.0;
+    // Hall facade stays solidly visible until camera glides cleanly through the open doorway threshold (z = -95.32)!
+    const showHall = camZ < -44.0 && camZ > -95.32;
+    const showRearBackdrop = camZ < -44.0 && camZ > -103.4;
+    const showVestibule = camZ < -44.0 && camZ > -114.0;
     hallMesh.visible = showHall;
     midMistMesh.visible = showRearBackdrop;
     peakMesh.visible = showRearBackdrop;
     for (const cm of cypressMeshes) cm.visible = showRearBackdrop;
     for (const vp of valleyPuffs) vp.mesh.visible = showRearBackdrop;
-    vestibule.update(t, showVestibule);
+    vestibule.update(t, showVestibule, camZ);
 
-    // Rear mountain backdrop & valley mist gently fade ONLY AFTER walking inside the 3D vestibule (z < -95.2 -> -99.5)
-    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -99.5, -95.2);
+    // Rear mountain backdrop & valley mist gently dissolve ONLY AFTER entering the 3D level hall (z = -95.6 -> -103.0)
+    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -103.0, -95.6);
     const inspectingZixiao = Boolean(state.inspecting && state.inspecting.kind === 'zixiao_hotspot');
     const effPass = inspectingZixiao ? 0.0 : passThrough;
 

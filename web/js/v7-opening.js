@@ -8,23 +8,23 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=17';
-import { buildActs3And4 } from './v7-acts34.js?v=25';
+import { buildActs3And4 } from './v7-acts34.js?v=26';
 import { initV7Epilogue } from './v7-epilogue.js?v=18';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=6';
-import { createOpeningMaterials } from './opening/materials.js?v=6';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=7';
-import { buildMountainEnvironment } from './opening/environment.js?v=8';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=7';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=6';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=6';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=12';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=18';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=11';
+} from './opening/scene-data.js?v=7';
+import { createOpeningMaterials } from './opening/materials.js?v=7';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=8';
+import { buildMountainEnvironment } from './opening/environment.js?v=9';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=8';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=8';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=7';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=13';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=19';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=12';
 
 gsap.registerPlugin(ScrollTrigger);
 

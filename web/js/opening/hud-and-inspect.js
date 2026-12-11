@@ -2,7 +2,7 @@ import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1,
   WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
-} from './scene-data.js?v=6';
+} from './scene-data.js?v=7';
 import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=3';
 
 /**
@@ -693,7 +693,7 @@ export function createOpeningHudAndInspect({
       if (item.kind === 'artifact') {
         projVec.set(artifactGroup.position.x, artifactGroup.position.y + 1.54, artifactGroup.position.z);
       } else if (item.kind === 'dragon') {
-        if (camera.position.z > -102.0 || camera.position.z < -172.0) { hideTag(item.el); continue; }
+        if (camera.position.z > -104.2 || camera.position.z < -172.0) { hideTag(item.el); continue; }
         const dp = acts34 && acts34.dragonArtifactGroup ? acts34.dragonArtifactGroup.position : new THREE.Vector3(-5.48, TERRACE3_Y + 2.00, -144.6);
         projVec.set(dp.x, dp.y + 2.82, dp.z);
         maxDist = 25.5;
@@ -712,7 +712,7 @@ export function createOpeningHudAndInspect({
         maxDist = 28.0;
         minDist = 3.0;
       } else if (item.kind === 'feishu') {
-        if (camera.position.z > -102.0 || camera.position.z < -172.0) { hideTag(item.el); continue; }
+        if (camera.position.z > -104.2 || camera.position.z < -172.0) { hideTag(item.el); continue; }
         projVec.set(-9.4, TERRACE3_Y + 3.65, -136.5);
         maxDist = 34.0;
         minDist = 6.0;
@@ -729,7 +729,7 @@ export function createOpeningHudAndInspect({
         minDist = 4.5;
       } else {
         const w = item.we.win;
-        if ((w.actId === 'act2' && camera.position.z > -65.5) || (w.actId === 'act3' && camera.position.z > -102.0) || (w.actId === 'act4' && camera.position.z > -164.0)) {
+        if ((w.actId === 'act2' && camera.position.z > -65.5) || (w.actId === 'act3' && camera.position.z > -104.2) || (w.actId === 'act4' && camera.position.z > -164.0)) {
           hideTag(item.el);
           continue;
         }

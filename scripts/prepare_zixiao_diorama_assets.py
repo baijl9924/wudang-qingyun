@@ -416,5 +416,94 @@ def build_hall_cutout_and_depth():
     return img, depth_img
 
 
+def _extract_organic_cypress(bgr_crop, side="right", seed=7):
+    """Extract 100% pure organic ancient Wudang cypress foliage with ZERO rectangular seams or holes."""
+    ch, cw = bgr_crop.shape[:2]
+    hsv = cv2.cvtColor(bgr_crop, cv2.COLOR_BGR2HSV)
+    _, S, _ = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    B = bgr_crop[:, :, 0].astype(np.float32)
+    G = bgr_crop[:, :, 1].astype(np.float32)
+    R = bgr_crop[:, :, 2].astype(np.float32)
+    lum = 0.114 * B + 0.587 * G + 0.299 * R
+
+    # Soft continuous sky probability (smoothly removes bright sky gaps through branches without harsh holes!)
+    sky_bright = smoothstep_np(156.0, 206.0, lum) * smoothstep_np(56.0, 22.0, S.astype(np.float32))
+    sky_blue = smoothstep_np(12.0, 32.0, B - R) * smoothstep_np(122.0, 168.0, lum)
+    sky_prob = np.clip(np.maximum(sky_bright, sky_blue), 0.0, 1.0)
+    raw_fg = 1.0 - sky_prob
+    raw_fg = cv2.GaussianBlur(raw_fg.astype(np.float32), (3, 3), 0.75)
+
+    # Multi-frequency organic noise to break up ALL outer vignette edges (ZERO straight vertical/horizontal seams!)
+    rng = np.random.default_rng(seed)
+    n1 = cv2.resize(rng.random((14, 10), dtype=np.float32), (cw, ch), interpolation=cv2.INTER_CUBIC)
+    n2 = cv2.resize(rng.random((34, 24), dtype=np.float32), (cw, ch), interpolation=cv2.INTER_CUBIC)
+    org_noise = (n1 * 0.65 + n2 * 0.35 - 0.5) * 0.14
+
+    yy = np.linspace(0.0, 1.0, ch, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 1.0, cw, dtype=np.float32)[None, :]
+
+    # Smooth organic oval canopy envelope (generous feathered edges, NEVER touches image border!)
+    if side == "left":
+        cx = 0.44
+        inner_fade = smoothstep_np(0.96, 0.56, xx + org_noise)
+        outer_fade = smoothstep_np(0.04, 0.26, xx + org_noise)
+    else:
+        cx = 0.56
+        inner_fade = smoothstep_np(0.04, 0.44, xx + org_noise)
+        outer_fade = smoothstep_np(0.96, 0.74, xx + org_noise)
+
+    top_arch = 0.06 + 0.22 * np.power(np.abs(xx - cx), 1.35) + org_noise * 0.65
+    top_fade = smoothstep_np(top_arch, top_arch + 0.22, yy)
+    bot_fade = smoothstep_np(0.97, 0.72, yy + org_noise * 0.7)
+
+    envelope = np.clip(inner_fade * outer_fade * top_fade * bot_fade, 0.0, 1.0)
+    alpha = np.clip(raw_fg * envelope, 0.0, 1.0)
+
+    rgb = cv2.cvtColor(bgr_crop, cv2.COLOR_BGR2RGB).astype(np.float32)
+    # Defringe ONLY actual sky-adjacent foliage pixels smoothly (NEVER hard-step the vignette envelope!)
+    sky_fringe = np.clip((1.0 - raw_fg) * 2.2, 0.0, 1.0) * (raw_fg > 0.02)
+    rgb *= (1.0 - 0.22 * sky_fringe)[..., None]
+
+    # Harmonize to Song-Celadon morning mountain evergreen tone
+    lum3 = (rgb[:, :, 0] * 0.299 + rgb[:, :, 1] * 0.587 + rgb[:, :, 2] * 0.114)[..., None]
+    rgb = rgb * 0.86 + lum3 * 0.14
+    rgb[:, :, 0] *= 0.80
+    rgb[:, :, 1] *= 0.91
+    rgb[:, :, 2] *= 0.88
+    rgb = np.clip(rgb, 0, 255)
+
+    rgba = np.dstack([rgb.astype(np.uint8), np.round(alpha * 255.0).astype(np.uint8)])
+    return Image.fromarray(rgba, mode="RGBA").resize((560, 820), Image.Resampling.LANCZOS)
+
+
+def build_cypress_cutouts():
+    """Rebuild distinct, 100% pure organic Wudang cypress cutouts (zero seams, zero stone holes)."""
+    src_b = ROOT / "public" / "gallery_real" / "zixiao_2025_b.jpg"
+    bgr_b = cv2.imread(str(src_b), cv2.IMREAD_COLOR)
+    assert bgr_b is not None, f"Missing {src_b}"
+
+    # Pure evergreen canopy & trunks cleanly clear of red hall eaves (x<315), stone lions (y>590), and stairs!
+    crop_l = bgr_b[0:565, 325:715].copy()
+    crop_r = bgr_b[0:570, 965:1455].copy()
+
+    img_l = _extract_organic_cypress(crop_l, side="left", seed=17)
+    img_r = _extract_organic_cypress(crop_r, side="right", seed=31)
+
+    out_l = OUT_DIR / "zixiao_cypress_l.webp"
+    out_r = OUT_DIR / "zixiao_cypress_r.webp"
+    img_l.save(out_l, format="WEBP", quality=88, method=6)
+    img_r.save(out_r, format="WEBP", quality=88, method=6)
+    print(f"Wrote {out_l} ({out_l.stat().st_size // 1024} KB) & {out_r} ({out_r.stat().st_size // 1024} KB)")
+
+    scratch = Path("/root/.gemini/antigravity/brain/d50d3be7-04dc-46e8-a2b3-e7a4a8222942/scratch")
+    scratch.mkdir(parents=True, exist_ok=True)
+    sheet = Image.new("RGBA", (1160, 840), (146, 174, 190, 255))
+    sheet.alpha_composite(img_l, (10, 10))
+    sheet.alpha_composite(img_r, (590, 10))
+    sheet.convert("RGB").save(scratch / "v4_cypress_check.jpg", quality=92)
+    return img_l, img_r
+
+
 if __name__ == "__main__":
     build_hall_cutout_and_depth()
+    build_cypress_cutouts()
