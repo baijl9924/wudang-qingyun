@@ -465,25 +465,11 @@ for (const [ux, uy, uz, uw, uh] of underClouds) {
   scene.add(um);
 }
 
-// Rotating Ethereal Song-Gold Taiji-Bagua Cloud Array (凌空鎏金太极八卦云阵) using shared taijiArrayTex from materials.js
-const taijiArrayMat = new THREE.MeshBasicMaterial({
-  map: taijiArrayTex,
-  transparent: true,
-  opacity: 0.62,
-  depthWrite: false,
-  side: THREE.DoubleSide
-});
-// Ground cloud-gorge Taiji array floating gracefully beneath the levitating stepping stones!
-const taijiBridgeArray = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 11.5), taijiArrayMat);
-taijiBridgeArray.rotation.x = -Math.PI / 2 + 0.14;
-taijiBridgeArray.position.set(0, 1.35, (STAIR_Z0 + STAIR_Z1) * 0.5);
-scene.add(taijiBridgeArray);
-
-// Ethereal Floating Gold Filigree Archway Halo framing the Zixiao Archway opening!
-const archHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.8), taijiArrayMat.clone());
-archHaloMesh.material.opacity = 0.34;
-archHaloMesh.position.set(0, TERRACE2_Y + 3.1, STAIR_Z1 + 0.25);
-scene.add(archHaloMesh);
+// Flat golden Taiji floor/wall stickers removed per art-direction polish:
+// Taiji imagery lives organically inside the volumetric mist portal (archPortalMat) instead!
+const taijiArrayMat = null;
+const taijiBridgeArray = null;
+const archHaloMesh = null;
 
 
 // Whisper-delicate Zen Water-Mist Curtain (薄雾水帘) veiling the elevation jump!
@@ -550,7 +536,7 @@ const zixiaoArch = new THREE.Mesh(
 zixiaoArch.position.set(0, TERRACE2_Y, STAIR_Z1 - 0.72);
 scene.add(zixiaoArch);
 
-// Arched Cloud-Light Portal Curtain (紫霄拱门光幕: radial mist parting with sunlit gold ring on ascent!)
+// Arched Cloud-Light Portal Curtain (紫霄拱门光幕: radial mist parting + interactive Zhang Sanfeng Taiji swirl!)
 const archPortalMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
@@ -558,7 +544,10 @@ const archPortalMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {
     uTime: { value: 0 },
-    uOpen: { value: 0 }
+    uOpen: { value: 0 },
+    uCursorUv: { value: new THREE.Vector3(0.5, 0.5, 0.0) },
+    uVortexVel: { value: 0.0 },
+    uTaijiTex: { value: taijiArrayTex }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -567,6 +556,9 @@ const archPortalMat = new THREE.ShaderMaterial({
   fragmentShader: /* glsl */ `
     uniform float uTime;
     uniform float uOpen;
+    uniform vec3 uCursorUv;
+    uniform float uVortexVel;
+    uniform sampler2D uTaijiTex;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vnoise(vec2 p) {
@@ -587,26 +579,49 @@ const archPortalMat = new THREE.ShaderMaterial({
       float ad = ly < 3.1 ? abs(lx) - 2.86 : length(vec2(lx, ly - 3.1)) - 2.86;
       if (ad > 0.0) discard;
 
-      vec2 cc = vec2(lx, ly - 2.75);
+      // Interactive Bagua-cursor Taiji cloud-parting vortex (以柔克刚 · 太极拨云手!)
+      vec2 dc = (vUv - uCursorUv.xy) * vec2(1.0, 1.02);
+      float cDist2 = dot(dc, dc);
+      float cMask = exp(-cDist2 * 13.5) * uCursorUv.z;
+      float swirlAng = cMask * (1.25 + 1.65 * uVortexVel);
+      mat2 cRot = mat2(cos(swirlAng), -sin(swirlAng), sin(swirlAng), cos(swirlAng));
+      vec2 warpedUv = uCursorUv.xy + cRot * dc;
+
+      vec2 cc = vec2((warpedUv.x - 0.5) * 6.0, warpedUv.y * 6.1 - 2.75);
       float r = length(cc / vec2(2.7, 3.0));
-      float f = fbm(vec2(lx, ly) * 0.52 + vec2(uTime * 0.07, -uTime * 0.05));
-      float ang = r * 2.1 - uTime * 0.16;
+      float f = fbm(vec2(cc.x, cc.y + 2.75) * 0.52 + vec2(uTime * 0.07, -uTime * 0.05));
+      float ang = r * 2.1 - uTime * 0.16 + cMask * (0.8 + uVortexVel);
       vec2 rc = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * cc;
       float sw = fbm(rc * 0.48 + f * 1.3 + vec2(0.0, -uTime * 0.06));
 
-      // Luminous Song-celadon mist silk + soft warm gold arch-rim aura (linear space!)
-      vec3 mistCol = mix(vec3(0.58, 0.69, 0.78), vec3(0.86, 0.89, 0.90), smoothstep(0.25, 0.82, sw));
-      mistCol += vec3(0.95, 0.82, 0.54) * exp(-r * r * 5.0) * (0.10 + 0.12 * f);
-      mistCol += vec3(0.96, 0.86, 0.62) * exp(ad * 5.0) * 0.18;
+      // Half-veiled burnished-gold & Xuan-indigo Taiji-Bagua emblem woven into the swirling mist!
+      float tSpin = uTime * 0.14 + uVortexVel * 0.42;
+      vec2 tc = (vUv - vec2(0.5, 0.48)) * vec2(1.32, 1.36) + (vec2(f, sw) - 0.5) * 0.06;
+      vec2 tuv = mat2(cos(tSpin), -sin(tSpin), sin(tSpin), cos(tSpin)) * tc + 0.5;
+      float tIn = step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
+      float taijiA = texture2D(uTaijiTex, clamp(tuv, 0.0, 1.0)).a * tIn
+                   * (0.42 + 0.46 * clamp(uVortexVel, 0.0, 1.2) + 0.26 * cMask)
+                   * (1.0 - smoothstep(0.45, 0.92, uOpen));
+
+      // Yin-Yang Song-celadon mist silk (slate-indigo Yin troughs <-> Xuan-cream Yang billows) + antique bronze-gold Taiji flow
+      vec3 mistCol = mix(vec3(0.32, 0.44, 0.56), vec3(0.86, 0.89, 0.91), smoothstep(0.22, 0.80, sw));
+      mistCol += vec3(0.92, 0.78, 0.48) * exp(-r * r * 4.5) * (0.08 + 0.10 * f);
+      mistCol += vec3(0.94, 0.82, 0.56) * exp(ad * 5.0) * 0.16;
+      mistCol = mix(mistCol, vec3(0.76, 0.56, 0.22), clamp(taijiA * 0.95, 0.0, 0.90));
+
+      // Silky Taiji cursor swirl gently parts a soft wide cloud eddy (no harsh small bright oval!)
+      float cursorPart = exp(-cDist2 * 10.5) * uCursorUv.z * (0.46 + 0.34 * clamp(uVortexVel, 0.0, 1.2));
+      float cursorGlow = exp(-abs(sqrt(cDist2) - 0.24) * 14.0) * uCursorUv.z * (0.18 + 0.34 * clamp(uVortexVel, 0.0, 1.2));
 
       // Radial parting opening as viewer climbs the Taiji Cloud Bridge into Zixiao Terrace 2
       float openRad = uOpen * 1.65;
       float rr = r + (f - 0.5) * 0.34;
-      float baseAlpha = smoothstep(openRad - 0.07, openRad + 0.04, rr) * (0.46 + 0.24 * sw);
-      if (uOpen < 0.001) baseAlpha = 0.46 + 0.24 * sw;
+      float baseAlpha = smoothstep(openRad - 0.07, openRad + 0.04, rr) * (0.50 + 0.24 * sw);
+      if (uOpen < 0.001) baseAlpha = 0.50 + 0.24 * sw;
+      baseAlpha *= (1.0 - clamp(cursorPart, 0.0, 0.76));
       float ring = exp(-abs(rr - openRad) * 18.0) * step(0.002, uOpen) * (1.0 - uOpen);
-      mistCol += vec3(1.25, 0.92, 0.36) * ring * 1.1;
-      float alpha = max(baseAlpha, ring * 0.85) * smoothstep(0.0, 0.12, -ad);
+      mistCol += vec3(0.96, 0.74, 0.32) * (ring * 0.9 + cursorGlow * 0.55);
+      float alpha = max(max(baseAlpha, ring * 0.82), max(taijiA * 0.86, cursorGlow * 0.42)) * smoothstep(0.0, 0.12, -ad);
       if (alpha < 0.004) discard;
       gl_FragColor = vec4(mistCol, alpha);
     }

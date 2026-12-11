@@ -1,6 +1,7 @@
 import {
-  TERRACE3_Y, TERRACE4_Y,
-  WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO, STAGES
+  TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1,
+  WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
+  TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
 } from './scene-data.js?v=3';
 
 /**
@@ -12,6 +13,7 @@ export function createOpeningHudAndInspect({
   camera,
   renderer,
   acts34,
+  cloudIp = null,
   artifactGroup,
   windowEntries,
   interactables,
@@ -44,12 +46,32 @@ export function createOpeningHudAndInspect({
   const stageCaption = document.getElementById('stageCaption');
   const scrollCue = document.getElementById('scrollCue');
   const floatLabelsEl = document.getElementById('floatLabels');
+  const wonderToastEl = document.getElementById('wonderToast');
 
   let pointerDown = { x: 0, y: 0 };
   let lastRippleTs = -10;
   let altWakeTimer = 0;
   let capRestTimer = 0;
+  let wonderToastTimer = 0;
   let activeStageIdx = -1;
+
+  const WONDER_TOAST_MAP = {
+    taiji_cloud: '云海奇观 · 「太极拨云」印记已入时辰笺',
+    feishu_nanyan: '云海奇观 · 「蝠临南岩」朱砂小印已入时辰笺',
+    xuanwu_summit: '云海奇观 · 「玄武既济」鎏金暗纹已入时辰笺'
+  };
+
+  function showWonderToast(id) {
+    if (!wonderToastEl) return;
+    const msg = WONDER_TOAST_MAP[id];
+    if (!msg) return;
+    wonderToastEl.textContent = msg;
+    wonderToastEl.classList.add('show');
+    clearTimeout(wonderToastTimer);
+    wonderToastTimer = setTimeout(() => {
+      if (wonderToastEl) wonderToastEl.classList.remove('show');
+    }, 3400);
+  }
 
   function clear3DHoverChrome() {
     state.hoveredObj = null;
@@ -79,24 +101,43 @@ export function createOpeningHudAndInspect({
 
   function populateInspectStage(info, { kind, winIdx = -1 }) {
     const parts = info.title.split('·').map((s) => s.trim());
-    const sealMap = { artifact: '构', dragon: '香', golden_hall: '鼎', window: '赏' };
+    const sealMap = { artifact: '构', dragon: '香', golden_hall: '鼎', taiji_master: '势', taiji_cloud: '极', feishu: '福', xuanwu: '玄', window: '赏' };
     const idxLabelMap = {
       artifact: '榫卯力学原理示意',
       dragon: '元代绝壁石雕圣迹',
       golden_hall: '大岳太和宫金殿',
+      taiji_master: '云海借景 · 武当宗师一招半式',
+      taiji_cloud: '张三丰 · 国家级非遗太极',
+      feishu: '红白鼯鼠 · 南岩三蝠掠云',
+      xuanwu: '真武护山 · 玄墨云海龟蛇',
       window: '武当实景鉴赏'
     };
     const idxNumMap = {
       artifact: '3D · 全木榫卯',
       dragon: '实景 · 龙头香',
       golden_hall: '环幕 · 天柱金殿',
+      taiji_master: '云海 · 云深见势',
+      taiji_cloud: '云幕 · 太极拨云',
+      feishu: '生灵 · 蝠临南岩',
+      xuanwu: '云穹 · 玄武既济',
       window: `${String(winIdx + 1).padStart(2, '0')} / ${String(WINDOWS.length).padStart(2, '0')}`
     };
     const hintMap = {
       artifact: '点击下方可动态拆解十二道全木交错梁枋<br />轻滚滚轮或按 ESC 返回云道',
       dragon: '已为你引燃绝壁青烟，近赏元代悬崖雕龙石梁<br />轻滚滚轮或按 ESC 返回云道',
       golden_hall: '近观永乐铜铸鎏金重檐庑殿金殿与金顶云海<br />轻滚滚轮或按 ESC 返回云道',
+      taiji_master: '回望游廊左侧云崖墨松间宗师一招半式，点击下方可再引云手山岚<br />轻滚滚轮或按 ESC 返回云道',
+      taiji_cloud: '移动八卦光标可旋开拱门云幕、感悟以柔克刚<br />轻滚滚轮或按 ESC 返回云道',
+      feishu: '三只红白鼯鼠正凌空掠过南岩云壑，点击下方可再观三蝠掠云<br />轻滚滚轮或按 ESC 返回云道',
+      xuanwu: '仰观浓淡玄墨云塑龟蛇与天镜倒影水火既济<br />轻滚滚轮或按 ESC 返回云道',
       window: '移动八卦光标可微倾画框并流光细察<br />左右键切换画窗 · 轻滚或 ESC 返回'
+    };
+    const actionLabelMap = {
+      window: '重绘丹青',
+      taiji_master: '再观宗师云手',
+      taiji_cloud: '轻拨太极云幕',
+      feishu: '再观三蝠掠云',
+      xuanwu: '再观玄武云显'
     };
 
     document.getElementById('insSeal').textContent = sealMap[kind] || '赏';
@@ -111,7 +152,9 @@ export function createOpeningHudAndInspect({
 
     insPrevBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
     insNextBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
-    insRepaintBtn.style.display = kind === 'window' ? 'inline-flex' : 'none';
+    const hasAction = Boolean(actionLabelMap[kind]);
+    insRepaintBtn.style.display = hasAction ? 'inline-flex' : 'none';
+    if (hasAction) insRepaintBtn.textContent = actionLabelMap[kind];
     insExplodeBtn.style.display = kind === 'artifact' ? 'inline-flex' : 'none';
 
     document.body.classList.add('inspecting');
@@ -232,6 +275,74 @@ export function createOpeningHudAndInspect({
     });
   }
 
+  function inspectTaijiMaster() {
+    state.wheelExitGuard = performance.now();
+    syncCorridorToStop(0.14);
+    state.inspecting = {
+      kind: 'taiji_master',
+      camPos: new THREE.Vector3(-1.8, 2.25, -24.5),
+      lookPos: new THREE.Vector3(-13.8, 3.85, -45.5)
+    };
+    if (cloudIp && typeof cloudIp.triggerTaijiMasterPulse === 'function') {
+      cloudIp.triggerTaijiMasterPulse();
+    }
+    populateInspectStage(TAIJI_MASTER_INFO, { kind: 'taiji_master' });
+    hoverPill.classList.remove('show');
+    wudangAudio.playDaoistQing({ gain: 0.30, rate: 0.94, pan: -0.45 });
+  }
+
+  function inspectTaijiCloud() {
+    state.wheelExitGuard = performance.now();
+    syncCorridorToStop(0.305);
+    state.inspecting = {
+      kind: 'taiji_cloud',
+      camPos: new THREE.Vector3(0.0, TERRACE2_Y + 2.30, STAIR_Z1 + 9.4),
+      lookPos: new THREE.Vector3(0.0, TERRACE2_Y + 3.05, STAIR_Z1 - 0.36)
+    };
+    if (cloudIp && typeof cloudIp.triggerTaijiCloudPulse === 'function') {
+      cloudIp.triggerTaijiCloudPulse();
+    }
+    populateInspectStage(TAIJI_CLOUD_INFO, { kind: 'taiji_cloud' });
+    hoverPill.classList.remove('show');
+    wudangAudio.playDaoistQing({ gain: 0.32, rate: 0.96, pan: 0 });
+  }
+
+  function inspectFeishu() {
+    state.wheelExitGuard = performance.now();
+    syncCorridorToStop(0.645);
+    state.inspecting = {
+      kind: 'feishu',
+      camPos: new THREE.Vector3(1.6, TERRACE3_Y + 3.85, -127.8),
+      lookPos: new THREE.Vector3(-11.4, TERRACE3_Y + 2.35, -140.2)
+    };
+    if (cloudIp && typeof cloudIp.triggerFeishuGlide === 'function') {
+      cloudIp.triggerFeishuGlide();
+    }
+    populateInspectStage(FEISHU_INFO, { kind: 'feishu' });
+    hoverPill.classList.remove('show');
+    wudangAudio.playDaoistQing({
+      gain: 0.34,
+      rate: 1.18,
+      pan: wudangAudio.computePanFrom3D(-10.2, -138.0, camera)
+    });
+  }
+
+  function inspectXuanwu() {
+    state.wheelExitGuard = performance.now();
+    syncCorridorToStop(0.895);
+    state.inspecting = {
+      kind: 'xuanwu',
+      camPos: new THREE.Vector3(0.0, TERRACE4_Y + 3.10, -198.5),
+      lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 8.65, -231.5)
+    };
+    if (cloudIp && typeof cloudIp.replayXuanwuApparition === 'function') {
+      cloudIp.replayXuanwuApparition();
+    }
+    populateInspectStage(XUANWU_INFO, { kind: 'xuanwu' });
+    hoverPill.classList.remove('show');
+    wudangAudio.playTempleBell({ gain: 0.56, rate: 0.86, pan: 0, duckDb: -3.2 });
+  }
+
   function closeDrawer() {
     state.inspecting = null;
     state.beamsExploded = false;
@@ -252,9 +363,23 @@ export function createOpeningHudAndInspect({
     inspectWindow(WINDOWS[nextIdx], { replayInk: true });
   });
   insRepaintBtn.addEventListener('click', () => {
-    if (!state.inspecting || state.inspecting.kind !== 'window' || !state.inspecting.entry) return;
-    state.inspecting.entry.animVal = 0.0;
-    wudangAudio.playDaoistQing({ gain: 0.24, rate: 1.12, pan: 0 });
+    if (!state.inspecting) return;
+    if (state.inspecting.kind === 'window' && state.inspecting.entry) {
+      state.inspecting.entry.animVal = 0.0;
+      wudangAudio.playDaoistQing({ gain: 0.24, rate: 1.12, pan: 0 });
+    } else if (state.inspecting.kind === 'feishu' && cloudIp) {
+      cloudIp.triggerFeishuGlide();
+      wudangAudio.playDaoistQing({ gain: 0.30, rate: 1.18, pan: -0.25 });
+    } else if (state.inspecting.kind === 'xuanwu' && cloudIp) {
+      cloudIp.replayXuanwuApparition();
+      wudangAudio.playTempleBell({ gain: 0.52, rate: 0.86, pan: 0, duckDb: -3.0 });
+    } else if (state.inspecting.kind === 'taiji_master' && cloudIp) {
+      cloudIp.triggerTaijiMasterPulse();
+      wudangAudio.playDaoistQing({ gain: 0.28, rate: 0.94, pan: -0.45 });
+    } else if (state.inspecting.kind === 'taiji_cloud' && cloudIp) {
+      cloudIp.triggerTaijiCloudPulse();
+      wudangAudio.playDaoistQing({ gain: 0.28, rate: 0.98, pan: 0 });
+    }
   });
   insExplodeBtn.addEventListener('click', () => {
     state.beamsExploded = !state.beamsExploded;
@@ -305,6 +430,28 @@ export function createOpeningHudAndInspect({
     }
   });
 
+  // Ensure hidden ancestor groups (e.g., Act 4 goldenHallGroup while still in Act 3!) can NEVER intercept raycasts!
+  function isObjectWorldVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.visible === false) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  function findFirstVisibleHit(hits, maxDist) {
+    for (const h of hits) {
+      if (h.distance >= maxDist) break;
+      if (!isObjectWorldVisible(h.object)) continue;
+      const k = h.object.userData && h.object.userData.kind;
+      if (k === 'golden_hall' && camera.position.z > -165.0) continue;
+      if (k === 'xuanwu' && camera.position.z > -168.0) continue;
+      return h;
+    }
+    return null;
+  }
+
   window.addEventListener('pointermove', (e) => {
     state.mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
     state.mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -329,9 +476,9 @@ export function createOpeningHudAndInspect({
       hoverPill.classList.remove('show');
       return;
     }
-    const hits = raycaster.intersectObjects(interactables, false);
-    if (hits.length > 0 && hits[0].distance < 48) {
-      state.hoveredObj = hits[0].object;
+    const firstHit = findFirstVisibleHit(raycaster.intersectObjects(interactables, false), 48);
+    if (firstHit) {
+      state.hoveredObj = firstHit.object;
       renderer.domElement.style.cursor = 'pointer';
       const k = state.hoveredObj.userData.kind;
       if (k === 'artifact') {
@@ -343,6 +490,15 @@ export function createOpeningHudAndInspect({
       } else if (k === 'golden_hall') {
         hoverTitle.textContent = '天柱金顶 · 永乐铜铸金殿';
         hoverSub.textContent = '点击细赏 360° 曲面实景环幕';
+      } else if (k === 'taiji_master') {
+        hoverTitle.textContent = '云深见势 · 宗师一招半式';
+        hoverSub.textContent = '点击远观云崖墨松间太极云手气韵';
+      } else if (k === 'feishu') {
+        hoverTitle.textContent = '南岩小飞鼠 · 三蝠惊鸿掠云';
+        hoverSub.textContent = '点击引动三只红白鼯鼠掠云 · 解锁福印';
+      } else if (k === 'xuanwu') {
+        hoverTitle.textContent = '玄武龟蛇 · 玄墨云海双映';
+        hoverSub.textContent = '点击细赏北方七宿玄武水火既济云象';
       } else if (state.hoveredObj.userData.win) {
         hoverTitle.textContent = state.hoveredObj.userData.win.title;
         hoverSub.textContent = '点击水墨细赏实拍与建筑解读';
@@ -370,13 +526,16 @@ export function createOpeningHudAndInspect({
     raycaster.setFromCamera(state.mouseNdc, camera);
 
     if (!state.inspecting) {
-      const hits = raycaster.intersectObjects(interactables, false);
-      if (hits.length > 0 && hits[0].distance < 52) {
-        const obj = hits[0].object;
+      const hit = findFirstVisibleHit(raycaster.intersectObjects(interactables, false), 52);
+      if (hit) {
+        const obj = hit.object;
         const k = obj.userData.kind;
         if (k === 'artifact') inspectArtifact();
         else if (k === 'dragon') inspectDragon();
         else if (k === 'golden_hall') inspectGoldenHall();
+        else if (k === 'taiji_master') inspectTaijiMaster();
+        else if (k === 'feishu') inspectFeishu();
+        else if (k === 'xuanwu') inspectXuanwu();
         else if (obj.userData.win) inspectWindow(obj.userData.win);
         return;
       }
@@ -459,6 +618,58 @@ export function createOpeningHudAndInspect({
     });
     floatLabelsEl.appendChild(hallEl);
     floatLabelNodes.push({ el: hallEl, kind: 'golden_hall' });
+
+    const masterEl = document.createElement('button');
+    masterEl.type = 'button';
+    masterEl.className = 'fl-tag';
+    masterEl.innerHTML = `<em>云深见势 · 宗师一招半式</em><small><i class="fl-dot"></i>远观云崖太极云手 · 600M</small>`;
+    masterEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectTaijiMaster();
+      }
+    });
+    floatLabelsEl.appendChild(masterEl);
+    floatLabelNodes.push({ el: masterEl, kind: 'taiji_master' });
+
+    const taijiEl = document.createElement('button');
+    taijiEl.type = 'button';
+    taijiEl.className = 'fl-tag';
+    taijiEl.innerHTML = `<em>张三丰 · 太极拨云</em><small><i class="fl-dot"></i>轻划云幕推手或点击细赏 · 720M</small>`;
+    taijiEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectTaijiCloud();
+      }
+    });
+    floatLabelsEl.appendChild(taijiEl);
+    floatLabelNodes.push({ el: taijiEl, kind: 'taiji_cloud' });
+
+    const feishuEl = document.createElement('button');
+    feishuEl.type = 'button';
+    feishuEl.className = 'fl-tag';
+    feishuEl.innerHTML = `<em>南岩小飞鼠 · 三蝠掠云</em><small><i class="fl-dot"></i>轻点引动三蝠掠云 · 解锁福印</small>`;
+    feishuEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectFeishu();
+      }
+    });
+    floatLabelsEl.appendChild(feishuEl);
+    floatLabelNodes.push({ el: feishuEl, kind: 'feishu' });
+
+    const xuanwuEl = document.createElement('button');
+    xuanwuEl.type = 'button';
+    xuanwuEl.className = 'fl-tag';
+    xuanwuEl.innerHTML = `<em>玄武龟蛇 · 水火既济</em><small><i class="fl-dot"></i>点击细赏破晓云穹显象 · 1612M</small>`;
+    xuanwuEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue) {
+        inspectXuanwu();
+      }
+    });
+    floatLabelsEl.appendChild(xuanwuEl);
+    floatLabelNodes.push({ el: xuanwuEl, kind: 'xuanwu' });
   }
 
   const projVec = new THREE.Vector3();
@@ -474,6 +685,7 @@ export function createOpeningHudAndInspect({
         continue;
       }
       let maxDist = 23.5;
+      let minDist = 4.2;
       if (item.kind === 'artifact') {
         projVec.set(artifactGroup.position.x, artifactGroup.position.y + 1.82, artifactGroup.position.z);
       } else if (item.kind === 'dragon') {
@@ -484,13 +696,43 @@ export function createOpeningHudAndInspect({
         const hp = acts34 && acts34.goldenHallGroup ? acts34.goldenHallGroup.position : new THREE.Vector3(0, TERRACE4_Y, -229.2);
         projVec.set(hp.x, hp.y + 7.15, hp.z);
         maxDist = 38.0;
+      } else if (item.kind === 'taiji_master') {
+        if (!cloudIp || !cloudIp.masterVignette || !cloudIp.masterVignette.visible) {
+          item.el.style.opacity = '0';
+          item.el.classList.remove('is-live');
+          continue;
+        }
+        projVec.set(-13.8, 6.2, -45.5);
+        maxDist = 44.0;
+        minDist = 14.0;
+      } else if (item.kind === 'taiji_cloud') {
+        projVec.set(0.0, TERRACE2_Y + 5.72, STAIR_Z1 + 0.15);
+        maxDist = 28.0;
+        minDist = 3.0;
+      } else if (item.kind === 'feishu') {
+        if (camera.position.z > -108.0 || camera.position.z < -166.0) {
+          item.el.style.opacity = '0';
+          item.el.classList.remove('is-live');
+          continue;
+        }
+        projVec.set(-9.6, TERRACE3_Y + 3.45, -138.0);
+        maxDist = 32.0;
+        minDist = 6.0;
+      } else if (item.kind === 'xuanwu') {
+        if (!cloudIp || !cloudIp.xuanwuMesh || !cloudIp.xuanwuMesh.visible) {
+          item.el.style.opacity = '0';
+          item.el.classList.remove('is-live');
+          continue;
+        }
+        projVec.set(0.0, TERRACE4_Y + 12.6, -231.5);
+        maxDist = 48.0;
       } else {
         const w = item.we.win;
         projVec.set(w.pos[0], w.pos[1] + w.h * 0.5 + 0.56, w.pos[2]);
       }
       const dist = projVec.distanceTo(camera.position);
       projVec.project(camera);
-      if (projVec.z >= 1 || dist > maxDist || dist < 4.2) {
+      if (projVec.z >= 1 || dist > maxDist || dist < minDist) {
         item.el.style.opacity = '0';
         item.el.classList.remove('is-live');
         continue;
@@ -503,7 +745,7 @@ export function createOpeningHudAndInspect({
         continue;
       }
       const fadeStart = maxDist - 6.0;
-      const op = THREE.MathUtils.smoothstep(dist, 4.2, 7.6) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * 0.94;
+      const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * 0.94;
       const scVal = THREE.MathUtils.clamp(1.06 - dist * 0.014, 0.80, 1.0);
       item.el.style.opacity = op.toFixed(3);
       item.el.classList.toggle('is-live', op > 0.25);
@@ -524,7 +766,29 @@ export function createOpeningHudAndInspect({
 
   if (finePointer && baguaCursorEl) {
     document.body.classList.add('bagua-on');
-    window.addEventListener('pointermove', (e) => {
+    // Ensure hidden ancestor groups (e.g., Act 4 goldenHallGroup while still in Act 3!) can NEVER intercept raycasts!
+  function isObjectWorldVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (cur.visible === false) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  function findFirstVisibleHit(hits, maxDist) {
+    for (const h of hits) {
+      if (h.distance >= maxDist) break;
+      if (!isObjectWorldVisible(h.object)) continue;
+      const k = h.object.userData && h.object.userData.kind;
+      if (k === 'golden_hall' && camera.position.z > -165.0) continue;
+      if (k === 'xuanwu' && camera.position.z > -168.0) continue;
+      return h;
+    }
+    return null;
+  }
+
+  window.addEventListener('pointermove', (e) => {
       if (state.inEpilogue) {
         if (state.bgVisible) {
           state.bgVisible = false;
@@ -600,6 +864,8 @@ export function createOpeningHudAndInspect({
     wakeAltRuler, wakeStageCaption,
     populateInspectStage,
     inspectWindow, inspectArtifact, inspectDragon, inspectGoldenHall,
+    inspectTaijiMaster, inspectTaijiCloud, inspectFeishu, inspectXuanwu,
+    showWonderToast,
     closeDrawer, clear3DHoverChrome,
     updateFloatingArtworkLabels, updateBaguaCursor,
     getActiveStageIdx: () => activeStageIdx,
