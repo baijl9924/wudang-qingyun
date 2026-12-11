@@ -294,11 +294,11 @@
   "provenance": {
     "competition": "2026“数字武当杯”AI应用创新大赛 · 赛道四（数字文创）",
     "workTitle": "《青云问道 · 武当》数字文旅空间站",
-    "declaration": "本作品严格执行「零 AI 生成图像」与「版权清晰分层」准则：全站武当实景影像源自 Wikimedia Commons 合规署名实拍与明清武当公版舆图；3D 材质与天空球采自 Poly Haven CC0；配乐采自 Kevin MacLeod（incompetech.com，CC BY 4.0）开源意境配乐与 Wikimedia CC0 自然声景；《武当云海时辰笺》正面采用 Wikimedia Commons 武当实拍并保留完整 CC 署名，背面采用原创 Canvas 2D 算法青绿山水与花笺装裱。",
+    "declaration": "本作品严格执行「零 AI 生成图像」与「版权清晰分层」准则：全站武当实景影像源自 Wikimedia Commons 合规署名实拍、2026「数字武当杯」武当山官方宣传图库精选实拍（保留摄影师署名）与明清武当公版舆图；3D 材质与天空球采自 Poly Haven CC0；配乐采自 Kevin MacLeod（incompetech.com，CC BY 4.0）开源意境配乐与 Wikimedia CC0 自然声景；《武当云海时辰笺》正面采用 Wikimedia Commons 武当实拍并保留完整 CC 署名，背面采用原创 Canvas 2D 算法青绿山水与花笺装裱。",
     "layers": [
       {
         "layer": "武当实景摄影与明清古图",
-        "source": "Wikimedia Commons 武当山合规署名实拍（CC BY / CC BY-SA）+ 明·宋旭《武当山图》与清乾隆九年（1744）《大岳太和山纪略》公版舆图（PD）",
+        "source": "Wikimedia Commons 武当山合规署名实拍（CC BY / CC BY-SA）+ 武当山官方宣传图库精选 3 幅赛事授权实拍（卢家亮《大岳太和》、杨晓宁《武当功夫》、邓丽芬《晨练》）+ 明·宋旭《武当山图》与清乾隆九年（1744）《大岳太和山纪略》公版舆图（PD）",
         "aiStatus": "零 AI 图像 · 全武当实景"
       },
       {

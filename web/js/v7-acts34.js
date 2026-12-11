@@ -624,28 +624,28 @@ export function buildActs3And4({
      -------------------------------------------------------------------------- */
   for (const vp of [
     {
-      url: '/real_v3/wudang_mists_real.jpg',
+      url: '/real_v7/official/dayue_taihe_cloudsea.jpg',
       pos: [-21.5, TERRACE3_Y + 3.4, -145.0],
       rotY: 0.54,
       w: 42.0,
       h: 22.0,
-      op: 0.86
+      op: 0.88
     },
     {
-      url: '/real_v7/photos_extra/toehk_cloud_2.jpg',
+      url: '/real_v7/photos_extra/liuzr_wd_12.jpg',
       pos: [-24.5, TERRACE3_Y + 7.2, -176.0],
       rotY: 0.36,
       w: 48.0,
       h: 25.0,
-      op: 0.80
+      op: 0.82
     },
     {
-      url: '/real_v7/photos_extra/toehk_cloud_1.jpg',
+      url: '/real_v7/official/dayue_taihe_cloudsea.jpg',
       pos: [24.0, TERRACE3_Y + 6.8, -177.0],
       rotY: -0.38,
       w: 46.0,
       h: 24.0,
-      op: 0.76
+      op: 0.78
     }
   ]) {
     const vMat = makePanoramicPhotoMat(loadPhotoTex(vp.url), {
