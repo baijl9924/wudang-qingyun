@@ -1,5 +1,5 @@
 /**
- * Wudang V7 Epilogue & 「武当云海时辰帖」 Controller
+ * Wudang V7 Epilogue & 「武当云海时辰笺」 Controller
  *
  * Strictly Zero-AI Assets · Editorial Xuan-Paper (#F6F1E7) + Ink (#141920) + Cinnabar (#8C2D23) + Gold (#D4AF6A)
  * Exported API Contract:
@@ -7,7 +7,7 @@
  *   -> { setSummitTriggerVisible(v), openShichenModal(opts), closeShichenModal(), scrollToEpilogue(), exportShichen(format), getState() }
  */
 
-import { wudangAudio } from './v7-audio-engine.js?v=1';
+import { wudangAudio } from './v7-audio-engine.js?v=3';
 import {
   CURATED_SEAL_CHARS,
   CLOUD_WONDER_META,
@@ -17,7 +17,7 @@ import {
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=13';
+} from './v7-shichen-card.js?v=14';
 
 // Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
@@ -78,6 +78,12 @@ function sanitizeImagePath(url) {
   return s;
 }
 
+function sanitizeExternalUrl(url) {
+  const s = String(url || '').trim();
+  if (!/^https?:\/\//i.test(s)) return '#';
+  return s;
+}
+
 export function initV7Epilogue({
   onReturnTo3D = () => {},
   onReturnToGate = null,
@@ -127,7 +133,7 @@ export function initV7Epilogue({
   const epiFinShichenBtn = document.getElementById('epiFinShichenBtn');
   const epiFinGateBtn = document.getElementById('epiFinGateBtn');
 
-  // Monet-100-style 3D Perspective Gallery & Altitude Comb Ruler DOM
+  // 3D Perspective Gallery & Altitude Comb Ruler DOM
   const wcatAltNumEl = document.getElementById('wcatAltNum');
   const wcatAltUnitEl = document.getElementById('wcatAltUnit');
   const wcatTitleEl = document.getElementById('wcatTitle');
@@ -191,10 +197,16 @@ export function initV7Epilogue({
   let holdPressX = 0.5;
   let holdPressY = 0.5;
 
+  let modalReturnFocusEl = null;
+  let lbReturnFocusEl = null;
+
   if (holdArc) {
     holdArc.style.strokeDasharray = `${ARC_CIRCUMFERENCE.toFixed(2)}`;
     holdArc.style.strokeDashoffset = `${ARC_CIRCUMFERENCE.toFixed(2)}`;
   }
+  if (triggerEl) triggerEl.inert = true;
+  if (modalEl) modalEl.inert = true;
+  if (lightboxEl) lightboxEl.inert = true;
 
   /* ==========================================================================
      1. ACT 4 FLOATING 1-SECOND PRESS-AND-HOLD TAIJI TRIGGER
@@ -206,6 +218,7 @@ export function initV7Epilogue({
     triggerVisible = next;
     if (triggerEl) {
       triggerEl.classList.toggle('visible', triggerVisible);
+      triggerEl.inert = !triggerVisible;
       triggerEl.setAttribute('aria-hidden', triggerVisible ? 'false' : 'true');
     }
     if (!triggerVisible && holdActive) cancelHold();
@@ -229,7 +242,7 @@ export function initV7Epilogue({
     }
     if (holdBtn) holdBtn.classList.remove('is-holding');
     setHoldProgress(0);
-    if (holdStatusEl) holdStatusEl.textContent = '长按太极 1 秒 · 落印求取云海时辰帖';
+    if (holdStatusEl) holdStatusEl.textContent = '长按太极 1 秒 · 落印求取云海时辰笺';
   }
 
   function tickHold(now) {
@@ -238,7 +251,7 @@ export function initV7Epilogue({
     const u = Math.min(1, elapsed / HOLD_DURATION_MS);
     setHoldProgress(u);
     if (holdStatusEl) {
-      holdStatusEl.textContent = u < 0.99 ? `凝息落印中 · ${Math.round(u * 100)}%` : '太极印成 · 启帖';
+      holdStatusEl.textContent = u < 0.99 ? `凝息落印中 · ${Math.round(u * 100)}%` : '太极印成 · 启笺';
     }
     if (u >= 1) {
       holdActive = false;
@@ -254,7 +267,7 @@ export function initV7Epilogue({
       try { onPlayBell(); } catch (_) {}
       setTimeout(() => {
         setHoldProgress(0);
-        if (holdStatusEl) holdStatusEl.textContent = '长按太极 1 秒 · 落印求取云海时辰帖';
+        if (holdStatusEl) holdStatusEl.textContent = '长按太极 1 秒 · 落印求取云海时辰笺';
         openShichenModal({ pressX: holdPressX, pressY: holdPressY });
       }, 140);
       return;
@@ -694,14 +707,9 @@ export function initV7Epilogue({
     const currentAlt = Number(opts.altitude || mergedBehavior.currentAlt || 1612);
     const destiny = resolveShichenDestiny(mergedBehavior, now, catalog, currentAlt);
 
-    let liveSnapshot = null;
-    if (typeof captureLive3DSnapshot === 'function') {
-      try { liveSnapshot = captureLive3DSnapshot(); } catch (_) {}
-    }
-
     return {
       ...destiny,
-      liveSnapshot,
+      liveSnapshot: null,
       pressX: opts.pressX ?? 0.5,
       pressY: opts.pressY ?? 0.48,
       sealTimestampMs: now.getTime()
@@ -729,10 +737,10 @@ export function initV7Epilogue({
     if (memoryLineEl) memoryLineEl.textContent = activeConfig.memoryLine;
   }
 
-  function redrawShichenPreview() {
+  function redrawShichenPreview({ backOnly = false } = {}) {
     if (!activeConfig) return null;
     const onReady = () => { if (modalOpen && activeConfig) redrawShichenPreview(); };
-    if (frontCanvasEl) frontMeta = renderPostcardFront(frontCanvasEl, activeConfig, onReady);
+    if (!backOnly && frontCanvasEl) frontMeta = renderPostcardFront(frontCanvasEl, activeConfig, onReady);
     if (backCanvasEl) backMeta = renderPostcardBack(backCanvasEl, activeConfig, onReady);
     lastRenderMeta = isCardBack ? backMeta : frontMeta;
     syncShichenHeader();
@@ -741,6 +749,7 @@ export function initV7Epilogue({
 
   function openShichenModal(opts = {}) {
     ensureEpiloguePreloaded();
+    if (!modalOpen) modalReturnFocusEl = document.activeElement;
     activeConfig = buildResolvedConfig(opts);
     modalOpen = true;
     setSummitTriggerVisible(false);
@@ -787,9 +796,11 @@ export function initV7Epilogue({
 
     if (modalEl) {
       modalEl.classList.add('open');
+      modalEl.inert = false;
       modalEl.setAttribute('aria-hidden', 'false');
     }
     document.body.classList.add('shichen-open');
+    if (closeBtn) requestAnimationFrame(() => { if (modalOpen) closeBtn.focus({ preventScroll: true }); });
 
     redrawShichenPreview();
     if (!isReducedMotion()) startCard3DLoop();
@@ -806,13 +817,66 @@ export function initV7Epilogue({
     modalClockTimer = setInterval(() => {
       if (!modalOpen || !activeConfig) return;
       activeConfig.daoist = computeDaoistTimestamp(new Date(), activeConfig.hexChar || activeConfig.motif?.hexChar || '丰');
-      redrawShichenPreview();
+      redrawShichenPreview({ backOnly: true });
     }, 6400);
     return getState();
   }
 
+  let saveSheetEl = null;
+  let saveSheetBlobUrl = null;
+  function closeSavePreview() {
+    if (saveSheetEl) {
+      saveSheetEl.classList.remove('open');
+      saveSheetEl.inert = true;
+      saveSheetEl.setAttribute('aria-hidden', 'true');
+    }
+    if (saveSheetBlobUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+      try { URL.revokeObjectURL(saveSheetBlobUrl); } catch (_) {}
+      saveSheetBlobUrl = null;
+    }
+  }
+  function openSavePreview(imgUrl, label, fingerprintHex, isObjectUrl = false) {
+    if (!modalEl) return;
+    if (saveSheetBlobUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+      try { URL.revokeObjectURL(saveSheetBlobUrl); } catch (_) {}
+    }
+    saveSheetBlobUrl = isObjectUrl ? imgUrl : null;
+    if (!saveSheetEl) {
+      saveSheetEl = document.createElement('div');
+      saveSheetEl.className = 'sh-save-sheet';
+      saveSheetEl.setAttribute('role', 'dialog');
+      saveSheetEl.setAttribute('aria-modal', 'true');
+      saveSheetEl.innerHTML = `
+        <div class="sh-save-card">
+          <div class="sh-save-head sans">
+            <span class="sh-save-tip">长按下方图片即可保存至手机相册</span>
+            <button class="sh-save-close" type="button">关闭</button>
+          </div>
+          <img class="sh-save-img" alt="武当云海时辰笺成图" />
+          <p class="sh-save-sub sans"></p>
+        </div>
+      `;
+      saveSheetEl.addEventListener('click', (e) => {
+        if (e.target === saveSheetEl || (e.target.closest && e.target.closest('.sh-save-close'))) {
+          closeSavePreview();
+        }
+      });
+      modalEl.appendChild(saveSheetEl);
+    }
+    const imgEl = saveSheetEl.querySelector('.sh-save-img');
+    const subEl = saveSheetEl.querySelector('.sh-save-sub');
+    if (imgEl) imgEl.src = imgUrl;
+    if (subEl) subEl.textContent = `${label} · 唯一时辰印记 #${fingerprintHex}`;
+    saveSheetEl.classList.add('open');
+    saveSheetEl.inert = false;
+    saveSheetEl.setAttribute('aria-hidden', 'false');
+    const scBtn = saveSheetEl.querySelector('.sh-save-close');
+    if (scBtn) requestAnimationFrame(() => scBtn.focus({ preventScroll: true }));
+  }
+
   function closeShichenModal() {
     if (!modalOpen) return;
+    closeSavePreview();
     modalOpen = false;
     stopCard3DLoop();
     card3D.pointerDown = false;
@@ -829,36 +893,77 @@ export function initV7Epilogue({
     }
     if (modalEl) {
       modalEl.classList.remove('open');
+      modalEl.inert = true;
       modalEl.setAttribute('aria-hidden', 'true');
     }
     document.body.classList.remove('shichen-open');
+    if (modalReturnFocusEl && modalReturnFocusEl.isConnected && typeof modalReturnFocusEl.focus === 'function') {
+      try { modalReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
+    }
+    modalReturnFocusEl = null;
   }
 
   function exportShichen(format = 'postcard') {
     ensureEpiloguePreloaded();
     if (!activeConfig) activeConfig = buildResolvedConfig();
-    const res = renderShichenExport(activeConfig, format);
+    const res = renderShichenExport(activeConfig, format, { includeDataUrl: false });
+    const label = format === 'wallpaper'
+      ? '9:16 鎏金锁屏壁纸（1080×1920）'
+      : '双面典藏明信片（1200×1600）';
+    const isInAppWebView = typeof navigator !== 'undefined' && /MicroMessenger|MQQBrowser|Weibo/i.test(navigator.userAgent || '');
+
     lastExportMeta = {
       format,
       width: res.width,
       height: res.height,
       filename: res.filename,
       fingerprintHex: res.fingerprintHex,
-      dataUrlLength: res.dataUrl ? res.dataUrl.length : 0
+      dataUrlLength: 0
     };
-    try {
-      const a = document.createElement('a');
-      a.href = res.dataUrl;
-      a.download = res.filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } catch (_) {}
-    if (exportHintEl) {
-      const label = format === 'wallpaper'
-        ? '9:16 鎏金锁屏壁纸（1080×1920）'
-        : '双面典藏明信片（1200×1600）';
-      exportHintEl.textContent = `已保存 ${label} · 唯一时辰印记 #${res.fingerprintHex}`;
+
+    const deliverUrl = (url, isObjectUrl) => {
+      if (isInAppWebView) {
+        openSavePreview(url, label, res.fingerprintHex, isObjectUrl);
+        if (exportHintEl) {
+          exportHintEl.textContent = `请长按弹出成图保存至相册 · 唯一时辰印记 #${res.fingerprintHex}`;
+        }
+        return;
+      }
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = res.filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } catch (_) {
+        openSavePreview(url, label, res.fingerprintHex, isObjectUrl);
+        return;
+      }
+      if (isObjectUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 15000);
+      }
+      if (exportHintEl) {
+        exportHintEl.textContent = `已保存 ${label} · 唯一时辰印记 #${res.fingerprintHex}`;
+      }
+    };
+
+    if (res.canvas && typeof res.canvas.toBlob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      if (exportHintEl) exportHintEl.textContent = `正在封缄高清成图（${label}）……`;
+      res.canvas.toBlob((blob) => {
+        if (blob) {
+          lastExportMeta.blobSize = blob.size;
+          deliverUrl(URL.createObjectURL(blob), true);
+        } else {
+          const fallbackUrl = res.canvas.toDataURL('image/png');
+          lastExportMeta.dataUrlLength = fallbackUrl.length;
+          deliverUrl(fallbackUrl, false);
+        }
+      }, 'image/png');
+    } else if (res.canvas) {
+      const dataUrl = res.canvas.toDataURL('image/png');
+      lastExportMeta.dataUrlLength = dataUrl.length;
+      deliverUrl(dataUrl, false);
     }
     return lastExportMeta;
   }
@@ -1062,6 +1167,7 @@ export function initV7Epilogue({
      ========================================================================== */
   function openLightbox(idx) {
     if (!lightboxEl || !atlasItems.length) return;
+    if (!lightboxEl.classList.contains('open')) lbReturnFocusEl = document.activeElement;
     lightboxIdx = ((idx % atlasItems.length) + atlasItems.length) % atlasItems.length;
     const item = atlasItems[lightboxIdx];
     if (lbImgEl) {
@@ -1072,16 +1178,23 @@ export function initV7Epilogue({
     if (lbMetaEl) lbMetaEl.textContent = `${item.act || ''} · ${item.place || item.category || '武当山实景'}`;
     if (lbCreditEl) lbCreditEl.textContent = `实拍署名：${item.credit || `${item.artist || 'Wikimedia'} · ${item.license || 'CC'}`}`;
     lightboxEl.classList.add('open');
+    lightboxEl.inert = false;
     lightboxEl.setAttribute('aria-hidden', 'false');
     document.body.classList.add('lightbox-open');
+    if (lbCloseBtn) requestAnimationFrame(() => lbCloseBtn.focus({ preventScroll: true }));
   }
 
   function closeLightbox() {
     if (!lightboxEl) return;
     lightboxEl.classList.remove('open');
+    lightboxEl.inert = true;
     lightboxEl.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('lightbox-open');
     lightboxIdx = -1;
+    if (lbReturnFocusEl && lbReturnFocusEl.isConnected && typeof lbReturnFocusEl.focus === 'function') {
+      try { lbReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
+    }
+    lbReturnFocusEl = null;
   }
 
   if (lbCloseBtn) lbCloseBtn.addEventListener('click', closeLightbox);
@@ -1093,23 +1206,45 @@ export function initV7Epilogue({
     });
   }
 
+  function trapDialogFocus(dialogEl, e) {
+    if (!dialogEl) return false;
+    const focusables = Array.from(dialogEl.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => !el.closest('[inert]') && el.offsetParent !== null);
+    if (!focusables.length) return false;
+    const idx = focusables.indexOf(document.activeElement);
+    e.preventDefault();
+    focusables[(idx + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length].focus();
+    return true;
+  }
+
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      if (saveSheetEl && saveSheetEl.classList.contains('open')) { trapDialogFocus(saveSheetEl, e); return; }
+      if (lightboxEl && lightboxEl.classList.contains('open')) { trapDialogFocus(lightboxEl, e); return; }
+      if (modalOpen && modalEl) { trapDialogFocus(modalEl, e); return; }
+    }
     if (e.key === 'Escape') {
-      if (lightboxEl && lightboxEl.classList.contains('open')) {
+      if (saveSheetEl && saveSheetEl.classList.contains('open')) {
+        closeSavePreview();
+      } else if (lightboxEl && lightboxEl.classList.contains('open')) {
         closeLightbox();
       } else if (modalOpen) {
         closeShichenModal();
       }
     } else if (modalOpen && e.code === 'Space') {
-      e.preventDefault();
-      flipCardByStep(1, true);
+      const ae = typeof document !== 'undefined' ? document.activeElement : null;
+      const onInteractive = ae && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(ae.tagName);
+      if (!onInteractive) {
+        e.preventDefault();
+        flipCardByStep(1, true);
+      }
     } else if (modalOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       flipCardByStep(e.key === 'ArrowRight' ? 1 : -1, true);
     } else if (lightboxEl && lightboxEl.classList.contains('open')) {
       if (e.key === 'ArrowLeft') openLightbox(lightboxIdx - 1);
       else if (e.key === 'ArrowRight') openLightbox(lightboxIdx + 1);
-    } else if (document.body.classList.contains('in-epilogue') && !modalOpen && atlasItems.length) {
+    } else if (document.body.classList.contains('in-epilogue') && !modalOpen && atlasItems.length && e.target !== wcatRulerEl) {
       if (e.key === 'ArrowLeft') stepGallery(-1);
       else if (e.key === 'ArrowRight') stepGallery(1);
     }
@@ -1139,22 +1274,29 @@ export function initV7Epilogue({
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '-1');
     card.setAttribute('aria-label', `${it.title} · 点击细赏`);
+    const isNearCenter = Math.abs(idx - Math.round(catCur)) <= 2;
     card.innerHTML = `
       <div class="wcat-plate" style="width:${w}px;height:${h}px">
-        <img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.title)}" loading="${idx < 2 ? 'eager' : 'lazy'}" decoding="async" />
+        <img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.title)}" loading="${isNearCenter ? 'eager' : 'lazy'}" decoding="async" />
       </div>
       <div class="wcat-card-cap">
         <span>${escapeHtml(it.place || it.act || '武当实拍')}</span>
         <strong>点击全屏细赏 ↗</strong>
       </div>
     `;
-    const imgEl = card.querySelector('img');
-    if (imgEl) {
-      if (imgEl.complete && imgEl.naturalWidth > 0) imgEl.classList.add('loaded');
-      else imgEl.addEventListener('load', () => imgEl.classList.add('loaded'), { once: true });
-    }
     card._w = w;
     if (wcatRowEl) wcatRowEl.appendChild(card);
+    const imgEl = card.querySelector('img');
+    if (imgEl) {
+      const markLoaded = () => imgEl.classList.add('loaded');
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        markLoaded();
+      } else {
+        imgEl.addEventListener('load', markLoaded, { once: true });
+        imgEl.addEventListener('error', markLoaded, { once: true });
+        if (typeof imgEl.decode === 'function') imgEl.decode().then(markLoaded).catch(() => {});
+      }
+    }
     return { el: card, w };
   }
 
@@ -1320,7 +1462,7 @@ export function initV7Epilogue({
     const milestones = REALM_CHAPTERS.filter((ch) =>
       chapterStarts[ch.id] !== undefined && !(compact && ch.id === 'redwall')
     );
-    const minGap = compact ? 18 : 12;
+    const minGap = compact ? 25 : 13;
     let lastPct = -99;
     wcatRulerLabelsEl.innerHTML = milestones.map((ch, mIdx) => {
       const idx = chapterStarts[ch.id];
@@ -1360,7 +1502,7 @@ export function initV7Epilogue({
       });
     }
 
-    // Build Monet-100-style comb ruler teeth & chapter milestone labels
+    // Build altitude comb ruler teeth & chapter milestone labels
     const total = atlasItems.length;
     const denom = Math.max(1, total - 1);
     const majorIndices = new Set(Object.values(chapterStarts));
@@ -1455,7 +1597,7 @@ export function initV7Epilogue({
   if (wcatPrevBtn) wcatPrevBtn.addEventListener('click', () => stepGallery(-1));
   if (wcatNextBtn) wcatNextBtn.addEventListener('click', () => stepGallery(1));
 
-  // Bind Monet-100-style altitude comb ruler scrubbing
+  // Bind altitude comb ruler scrubbing
   if (wcatRulerEl) {
     let rulerDrag = false;
     const scrubFromClientX = (clientX, commit = true) => {
@@ -1499,8 +1641,10 @@ export function initV7Epilogue({
     wcatRulerEl.addEventListener('pointerup', endRuler);
     wcatRulerEl.addEventListener('pointercancel', endRuler);
     wcatRulerEl.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); stepGallery(-1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); stepGallery(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); stepGallery(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); stepGallery(1); }
+      else if (e.key === 'Home') { e.preventDefault(); e.stopPropagation(); jumpGalleryTo(0); }
+      else if (e.key === 'End' && atlasItems.length) { e.preventDefault(); e.stopPropagation(); jumpGalleryTo(atlasItems.length - 1); }
     });
   }
 
@@ -1666,7 +1810,7 @@ export function initV7Epilogue({
       const officialCard = data.practicalCards.find((c) => c.id === 'official');
       if (officialCard && Array.isArray(officialCard.links) && officialCard.links.length) {
         epiFinOfficialEl.innerHTML = officialCard.links.map((lk) => `
-          <a href="${escapeHtml(lk.href)}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>
+          <a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>
             ${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}
           </a>
         `).join('');

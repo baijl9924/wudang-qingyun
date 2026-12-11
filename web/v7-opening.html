@@ -3,26 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#141920" />
   <title>青云问道 · 武当 — 数字文旅空间站</title>
   <meta name="description" content="一轴青云道，步步见武当：玄岳启门、太子坡九曲红墙、紫霄重檐歇山崇台、南岩绝壁元代龙头香、天柱峰太和宫金殿云海，落印求取武当云海时辰笺并展开行旅实用志。" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="青云问道 · 武当 — 数字文旅空间站" />
   <meta property="og:description" content="一轴青云道，步步见武当：玄岳启门、太子坡九曲红墙、紫霄崇台、南岩绝壁龙头香、天柱金顶云海与实拍行旅志。" />
-  <meta property="og:image" content="/gallery_real/jinding_classic.jpg" />
+  <meta property="og:image" content="https://wudang-qingyun.svsjavj.workers.dev/gallery_real/jinding_classic.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%238C2D23'/%3E%3Crect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%23F6F1E7' stroke-width='2.5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23F6F1E7'%3E道%3C/text%3E%3C/svg%3E" />
   <script type="importmap">
   {
     "imports": {
-      "three": "/vendor/three/three.module.js",
+      "three": "/vendor/three/three.module.min.js",
       "three/addons/": "/vendor/three/jsm/",
       "gsap": "/vendor/gsap/index.js",
       "gsap/ScrollTrigger": "/vendor/gsap/ScrollTrigger.js"
     }
   }
   </script>
-  <link rel="stylesheet" href="/css/base-hud.css?v=7" />
-  <link rel="stylesheet" href="/css/inspect-stage.css?v=5" />
-  <link rel="stylesheet" href="/css/epilogue-shichen.css?v=5" />
+  <link rel="stylesheet" href="/css/base-hud.css?v=8" />
+  <link rel="stylesheet" href="/css/inspect-stage.css?v=6" />
+  <link rel="stylesheet" href="/css/epilogue-shichen.css?v=7" />
 </head>
 <body class="locked">
   <div id="gl-stage"></div>
@@ -38,7 +40,7 @@
       </div>
       <div class="epi-topstrip-nav">
         <button class="epi-link-btn" id="epiAudioBtn" type="button">声景 · 静</button>
-        <button class="epi-link-btn" id="epiTopShichenBtn" type="button">云海时辰帖</button>
+        <button class="epi-link-btn" id="epiTopShichenBtn" type="button">云海时辰笺</button>
         <button class="epi-link-btn" id="epiTopReturnBtn" type="button">重返云端 ↑</button>
       </div>
     </div>
@@ -49,7 +51,7 @@
       <h2 class="epi-poem-quote">「云开见太和，步步皆武当。」</h2>
       <p class="epi-poem-sub">六百年明代仙山古建实拍典藏 · 零 AI 图片 · 一轴青云道</p>
       <div class="epi-poem-actions">
-        <button class="epi-hair-action" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰帖</button>
+        <button class="epi-hair-action" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰笺</button>
         <button class="epi-hair-action subtle" id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
       </div>
       <div class="epi-poem-nudge sans" aria-hidden="true">向下阅览三十四幅武当实拍长卷 ↓</div>
@@ -132,7 +134,7 @@
         <b>青云问道 · 武当</b>
         <span>© 2026 “数字武当杯”赛道四（数字文创）参赛作品</span>
         <div class="epi-fin-links">
-          <button class="epi-fin-btn" id="epiFinShichenBtn" type="button">落印取时辰帖</button>
+          <button class="epi-fin-btn" id="epiFinShichenBtn" type="button">落印取时辰笺</button>
           <button class="epi-fin-btn" id="epiFinGateBtn" type="button">重返玄岳山门 ↑</button>
         </div>
       </div>
@@ -200,7 +202,7 @@
       <button class="hair-btn" id="replayIntroBtn" type="button" style="display:none;">重温序幕</button>
       <button class="hair-btn" id="audioBtn" type="button">
         <span class="audio-led"></span>
-        <span id="audioTxt">山涧声景</span>
+        <span id="audioTxt">开启山涧声景</span>
       </button>
       <button class="hair-btn gold-outline" id="routeBtn" type="button">路线与预约</button>
     </div>
@@ -238,8 +240,8 @@
   </div>
 
   <!-- ACT 4 FLOATING 1-SECOND PRESS-AND-HOLD TAIJI TRIGGER -->
-  <div class="shichen-trigger" id="shichenTrigger" aria-hidden="true">
-    <button class="sh-hold-btn" id="shichenHoldBtn" type="button" aria-label="长按太极1秒，落印求取武当云海时辰帖">
+  <div class="shichen-trigger" id="shichenTrigger" aria-hidden="true" inert>
+    <button class="sh-hold-btn" id="shichenHoldBtn" type="button" aria-label="长按太极1秒，落印求取武当云海时辰笺">
       <svg class="sh-hold-ring" viewBox="0 0 100 100" aria-hidden="true">
         <circle class="sh-hold-track" cx="50" cy="50" r="44" />
         <circle class="sh-hold-arc" id="shichenHoldArc" cx="50" cy="50" r="44" />
@@ -253,12 +255,16 @@
         </svg>
       </span>
     </button>
-    <div class="sh-hold-status sans" id="shichenHoldStatus">长按太极 1 秒 · 落印求取云海时辰帖</div>
-    <button class="sh-quick-btn sans" id="shichenQuickBtn" type="button">轻点直览时辰帖</button>
+    <div class="sh-hold-status sans" id="shichenHoldStatus">长按太极 1 秒 · 落印求取云海时辰笺</div>
+    <div class="sh-quick-row sans">
+      <button class="sh-quick-btn" id="shichenQuickBtn" type="button">轻点直览时辰笺</button>
+      <span class="sh-quick-sep" aria-hidden="true">·</span>
+      <button class="sh-quick-btn sh-epilogue-btn" id="shichenEpilogueBtn" type="button">步入终章画册与行旅志 ↓</button>
+    </div>
   </div>
 
   <!-- V9 ZERO-CONFIG CENTERED 3D DUAL-SIDED 「武当云海时辰笺」 MODAL -->
-  <section class="shichen-modal" id="shichenModal" role="dialog" aria-modal="true" aria-labelledby="shichenModalTitle" aria-hidden="true">
+  <section class="shichen-modal" id="shichenModal" role="dialog" aria-modal="true" aria-labelledby="shichenModalTitle" aria-hidden="true" inert>
     <div class="sh-backdrop" id="shichenBackdrop"></div>
     <button class="sh-close-corner sans" id="shichenCloseBtn" type="button">ESC · 关闭</button>
 
@@ -306,7 +312,7 @@
   </section>
 
   <!-- FULLSCREEN ATLAS LIGHTBOX -->
-  <div class="epi-lightbox" id="epiLightbox" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="epi-lightbox" id="epiLightbox" role="dialog" aria-modal="true" aria-hidden="true" inert>
     <div class="epi-lb-inner">
       <img id="epiLbImg" src="" alt="" />
       <div class="epi-lb-caption">
@@ -331,7 +337,7 @@
   </div>
 
   <!-- MUSEUM-CINEMA PAINTING & ARTIFACT INSPECTION STAGE (ZERO White Box!) -->
-  <section class="inspect-stage" id="inspectStage" aria-hidden="true">
+  <section class="inspect-stage" id="inspectStage" role="dialog" aria-modal="true" aria-labelledby="insTitle" aria-hidden="true" inert>
     <div class="inspect-scrim"></div>
     <div class="inspect-left">
       <div class="ins-eyebrow sans">
@@ -347,7 +353,7 @@
     <div class="inspect-right">
       <div class="ins-index-head sans">
         <span id="insIndexLabel">武当实景鉴赏</span>
-        <strong id="insIndexNum">01 / 06</strong>
+        <strong id="insIndexNum">01 / 10</strong>
       </div>
       <div class="ins-note-row">
         <b class="sans">01</b>
@@ -441,6 +447,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/v7-opening.js?v=68"></script>
+  <script type="module" src="/js/v7-opening.js?v=73"></script>
 </body>
 </html>

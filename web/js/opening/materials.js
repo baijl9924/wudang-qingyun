@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WINDOWS } from './scene-data.js?v=4';
+import { WINDOWS } from './scene-data.js?v=6';
 
 export function createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso, isMobile }) {
 /* ============================================================================
@@ -584,12 +584,13 @@ dirLight.shadow.normalBias = 0.036;
 dirLight.shadow.radius = 2.6;
 scene.add(dirLight);
 scene.add(dirLight.target);
-const artifactSpot = new THREE.PointLight(0xffe9c2, 16, 16, 1.4);
-artifactSpot.position.set(-1.5, 3.6, -42.2);
+const artifactSpot = new THREE.SpotLight(0xffe9c2, 24, 18, Math.PI / 4, 0.65, 1.4);
+artifactSpot.position.set(-1.5, 3.8, -41.6);
+artifactSpot.target.position.set(-2.35, 1.45, -43.2);
 artifactSpot.castShadow = true;
 artifactSpot.shadow.mapSize.set(512, 512);
 artifactSpot.shadow.bias = -0.0012;
-scene.add(artifactSpot);
+scene.add(artifactSpot, artifactSpot.target);
 
 // Real CC0 Poly Haven Pure Skies 360° Photographic Cloud Domes (Morning Cerulean Clouds <-> Golden Summit Dawn Clouds!)
 const skyMorningTex = loadTex('/real_v7/skies/sky_morning_clouds.webp', true);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=4';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=6';
 
 export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime }) {
 /* ============================================================================
@@ -171,9 +171,9 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
 }
 
 const mirrorTerrace1 = makeMirrorWater(10.5, 56.8, TERRACE1_Y, -21.8, 0.85);
-const mirrorTerrace2 = makeMirrorWater(11.6, 44.0, TERRACE2_Y, -88.2, 0.0);
+const mirrorTerrace2 = makeMirrorWater(11.6, 34.8, TERRACE2_Y, -84.0, 0.0);
 const mirrorTerrace3 = makeMirrorWater(10.8, 42.0, TERRACE3_Y, -141.6, 0.0);
-const mirrorTerrace4 = makeMirrorWater(50.0, 50.0, TERRACE4_Y, -206.0, 0.0, 24.75);
+const mirrorTerrace4 = makeMirrorWater(44.0, 44.0, TERRACE4_Y, -206.2, 0.0, 21.95);
 const mirrorTerraces = [mirrorTerrace1, mirrorTerrace2, mirrorTerrace3, mirrorTerrace4];
 
 function getActiveTerraceIdx(z) {
@@ -183,14 +183,13 @@ function getActiveMirrorByIdx(idx) {
   return mirrorTerraces[Math.max(0, Math.min(3, idx - 1))];
 }
 function setActiveTerrace(idx, camZ = null) {
-  // Visual-perfection handoff: keep BOTH adjacent Reflectors active simultaneously across every stair transition
-  // so no mirror pool ever snaps from dormant to mirror while visible in the frustum!
+  // Narrow dual-Reflector handoff strictly at stair transitions (minimizes redundant 1024^2 passes)
   const onFlags = [false, false, false, false];
   if (typeof camZ === 'number') {
-    onFlags[0] = camZ > -76.0;
-    onFlags[1] = camZ < -42.0 && camZ > -130.0;
-    onFlags[2] = camZ < -92.0 && camZ > -192.0;
-    onFlags[3] = camZ < -150.0;
+    onFlags[0] = camZ > -68.0;
+    onFlags[1] = camZ < -48.0 && camZ > -106.0;
+    onFlags[2] = camZ < -98.0 && camZ > -170.0;
+    onFlags[3] = camZ < -162.5;
   } else {
     onFlags[Math.max(0, Math.min(3, idx - 1))] = true;
   }
@@ -210,12 +209,12 @@ function triggerRipple(targetMirror, wx, wz, strength, nowSec) {
 // Invisible hit planes for raycasting cursor ripples on active terrace (Terraces 1..4)
 const hitPlane1 = new THREE.Mesh(new THREE.PlaneGeometry(14, 60), new THREE.MeshBasicMaterial({ visible: false }));
 hitPlane1.rotation.x = -Math.PI / 2; hitPlane1.position.set(0.5, TERRACE1_Y + 0.01, -22); scene.add(hitPlane1);
-const hitPlane2 = new THREE.Mesh(new THREE.PlaneGeometry(14, 48), new THREE.MeshBasicMaterial({ visible: false }));
-hitPlane2.rotation.x = -Math.PI / 2; hitPlane2.position.set(0, TERRACE2_Y + 0.01, -88); scene.add(hitPlane2);
+const hitPlane2 = new THREE.Mesh(new THREE.PlaneGeometry(14, 36), new THREE.MeshBasicMaterial({ visible: false }));
+hitPlane2.rotation.x = -Math.PI / 2; hitPlane2.position.set(0, TERRACE2_Y + 0.01, -84.0); scene.add(hitPlane2);
 const hitPlane3 = new THREE.Mesh(new THREE.PlaneGeometry(14, 46), new THREE.MeshBasicMaterial({ visible: false }));
 hitPlane3.rotation.x = -Math.PI / 2; hitPlane3.position.set(0, TERRACE3_Y + 0.01, -141.6); scene.add(hitPlane3);
-const hitPlane4 = new THREE.Mesh(new THREE.CircleGeometry(24.9, 48), new THREE.MeshBasicMaterial({ visible: false }));
-hitPlane4.rotation.x = -Math.PI / 2; hitPlane4.position.set(0, TERRACE4_Y + 0.01, -206.0); scene.add(hitPlane4);
+const hitPlane4 = new THREE.Mesh(new THREE.CircleGeometry(22.0, 48), new THREE.MeshBasicMaterial({ visible: false }));
+hitPlane4.rotation.x = -Math.PI / 2; hitPlane4.position.set(0, TERRACE4_Y + 0.01, -206.2); scene.add(hitPlane4);
 const hitPlanes = [hitPlane1, hitPlane2, hitPlane3, hitPlane4];
 
 /* ============================================================================
@@ -239,7 +238,7 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
       uAge: { value: 9.0 },
       uTime: { value: 0.0 },
       uPoolBounds: { value: new THREE.Vector4(-4.1, 5.3, -50.0, 5.4) },
-      uPoolCircle: { value: new THREE.Vector3(0.0, -206.0, 0.0) }
+      uPoolCircle: { value: new THREE.Vector3(0.0, -206.2, 0.0) }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -456,7 +455,7 @@ const waterSplashMat = new THREE.ShaderMaterial({
       vec2 d = gl_PointCoord - 0.5;
       float r = length(d) * 2.0;
       if (r > 1.0) discard;
-      float core = smoothstep(0.65, 0.08, r);
+      float core = 1.0 - smoothstep(0.08, 0.65, r);
       // Translucent spring-water dewdrop with subtle champagne-gold glint on the lightest sparks
       vec3 col = mix(vec3(0.86, 0.93, 0.97), vec3(1.05, 0.90, 0.56), smoothstep(0.65, 0.92, vSeed));
       gl_FragColor = vec4(col, core * vLife * 0.72);
@@ -492,7 +491,7 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
     ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
     ring.mat.uniforms.uPoolBounds.value.set(-4.12, 4.28, -161.5, -121.6);
   } else {
-    ring.mat.uniforms.uPoolCircle.value.set(0.0, -206.0, 24.4);
+    ring.mat.uniforms.uPoolCircle.value.set(0.0, -206.2, 21.6);
   }
   ring.mat.uniforms.uAge.value = 0.01;
   ring.spireMat.uniforms.uAge.value = 0.01;
@@ -557,6 +556,30 @@ function updateWaterClickRings(t, camera, curDpr) {
   waterSplashMat.uniforms.uPixelRatio.value = curDpr;
 }
 
+function dispose() {
+  for (const m of mirrorTerraces) {
+    try { m.refl.getRenderTarget?.()?.dispose(); } catch (_) {}
+    try { m.refl.dispose?.(); } catch (_) {}
+    try { m.refl.geometry?.dispose(); } catch (_) {}
+    try { m.refl.material?.dispose(); } catch (_) {}
+    try { m.dormant.geometry?.dispose(); } catch (_) {}
+    try { m.dormant.material?.dispose(); } catch (_) {}
+  }
+  try { waterRingGeo.dispose(); } catch (_) {}
+  try { waterSpireGeo.dispose(); } catch (_) {}
+  try { splashGeo.dispose(); } catch (_) {}
+  try { waterSplashMat.dispose(); } catch (_) {}
+  for (const wr of waterClickRings) {
+    try { wr.mat.dispose(); } catch (_) {}
+    try { wr.spireMat.dispose(); } catch (_) {}
+  }
+  for (const hp of hitPlanes) {
+    try { hp.geometry?.dispose(); } catch (_) {}
+    try { hp.material?.dispose(); } catch (_) {}
+  }
+  try { waterNormalTex?.dispose(); } catch (_) {}
+}
+
   return {
     waterNormalTex,
     MAX_RIPPLES,
@@ -567,6 +590,7 @@ function updateWaterClickRings(t, camera, curDpr) {
     triggerRipple,
     WATER_RING_DUR, waterClickRings, waterSplashMat,
     spawnWaterClickFX,
-    updateWaterClickRings
+    updateWaterClickRings,
+    dispose
   };
 }

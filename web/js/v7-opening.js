@@ -7,25 +7,23 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=16';
-import { buildActs3And4 } from './v7-acts34.js?v=23';
-import { initV7Epilogue } from './v7-epilogue.js?v=16';
-import { wudangAudio } from './v7-audio-engine.js?v=1';
+import { createWudangInterlude } from './v7-interlude.js?v=17';
+import { buildActs3And4 } from './v7-acts34.js?v=25';
+import { initV7Epilogue } from './v7-epilogue.js?v=18';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
 
 import {
-  TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0,
-  WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO,
-  TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
+  TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=4';
-import { createOpeningMaterials } from './opening/materials.js?v=5';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=5';
-import { buildMountainEnvironment } from './opening/environment.js?v=6';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=6';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=5';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=9';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=11';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=8';
+} from './opening/scene-data.js?v=6';
+import { createOpeningMaterials } from './opening/materials.js?v=6';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=7';
+import { buildMountainEnvironment } from './opening/environment.js?v=8';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=7';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=6';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=12';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=15';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=11';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -36,10 +34,16 @@ const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window
 const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stageEl = document.getElementById('gl-stage');
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: 'high-performance'
-});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (_) {
+  document.body.classList.remove('locked');
+  document.body.classList.add('in-epilogue');
+  ['heroVeil', 'entryMistVeil', 'gateLayer', 'openingTrack'].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  initV7Epilogue({ onReturnTo3D: () => {}, onReturnToGate: () => {} });
+  throw new Error('WebGL unavailable: degraded gracefully to Act 5 Epilogue');
+}
 const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 let curDpr = maxDpr;
 renderer.setPixelRatio(curDpr);
@@ -50,6 +54,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 stageEl.appendChild(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; }, false);
+renderer.domElement.addEventListener('webglcontextrestored', () => { state.glPaused = false; }, false);
 
 const scene = new THREE.Scene();
 const FOG_ACT1 = new THREE.Color(0xc4d4e0);      // 卯时晓雾 · 微暖天青岚
@@ -265,7 +271,7 @@ const {
   bluestoneMaps, tileMaps, taijiArrayTex,
   curSunDir, curSunColor, redWallMat, slateWallMat, basaltWallMat, stoneMat, archMats,
   copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat,
-  hemiLight, dirLight, cloudPuffTexs, cloudSeaRealTex,
+  hemiLight, dirLight, artifactSpot, cloudPuffTexs, cloudSeaRealTex,
   skyDomeMat, skyDome, makeMingCurvedEaveGeo, addCurvedArchRoof
 } = materials;
 
@@ -344,8 +350,18 @@ const cloudIp = buildCloudIpApparitions({
         hudRef.showWonderToast(id);
       }
       if (state.audioOn) {
-        wudangAudio.playDaoistQing({ gain: 0.24, rate: id === 'feishu_nanyan' ? 1.18 : 1.0, pan: 0 });
+        wudangAudio.playDaoistQing({ gain: 0.24, rate: id === 'feishu_nanyan' ? PENTATONIC_RATES.QING_C5 : PENTATONIC_RATES.QING_G4, pan: 0 });
+        if (id === 'taiji_cloud' || id === 'feishu_nanyan') wudangAudio.playSilkWindSwish?.(0, 0.55);
+        else if (id === 'xuanwu_summit') wudangAudio.playCelestialSubBreath?.();
       }
+    }
+  },
+  onPlayFoley: (type, opts = {}) => {
+    if (!state.audioOn) return;
+    if (type === 'silk_wind' || type === 'feishu_whoosh') {
+      wudangAudio.playSilkWindSwish(opts);
+    } else if (type === 'xuanwu_breath') {
+      wudangAudio.playCelestialSubBreath(opts);
     }
   }
 });
@@ -511,7 +527,7 @@ const hud = createOpeningHudAndInspect({
 hudRef = hud;
 const {
   gateLayer, gateArchWrap, gatePeaks, gateCloudBand,
-  updateStageUI, updateFloatingArtworkLabels, updateBaguaCursor, getActiveStageIdx
+  updateStageUI, updateFloatingArtworkLabels, updateBaguaCursor, trackDwell
 } = hud;
 
 scrollCtrl = createScrollAndPortalController({
@@ -539,6 +555,8 @@ let lastCascadeRipple = 0;
 let focusMixGlobal = 0.0;
 const curFog = new THREE.Color();
 const curWaterTint = new THREE.Color();
+const desiredPosTmp = new THREE.Vector3();
+const desiredLookTmp = new THREE.Vector3();
 const tintAct1 = new THREE.Color(0x5c798c);
 const tintAct2 = new THREE.Color(0x6e8fa3);
 const tintAct3 = new THREE.Color(0x4b6374);
@@ -630,8 +648,8 @@ renderer.setAnimationLoop(() => {
   const sample = sampleRoute(state.currentP);
   updateStageUI(state.currentP, sample.alt);
 
-  const desiredPos = state.inspecting ? state.inspecting.camPos : sample.pos.clone();
-  const desiredLook = state.inspecting ? state.inspecting.lookPos : sample.look.clone();
+  const desiredPos = state.inspecting ? desiredPosTmp.copy(state.inspecting.camPos) : desiredPosTmp.copy(sample.pos);
+  const desiredLook = state.inspecting ? desiredLookTmp.copy(state.inspecting.lookPos) : desiredLookTmp.copy(sample.look);
   if (state.portalZooming) {
     desiredPos.set(0, 1.42 + state.portalProgress * 0.06, 5.4 - state.portalProgress * 7.2);
     desiredLook.set(0.0, 1.74, -26.0);
@@ -742,6 +760,8 @@ renderer.setAnimationLoop(() => {
   );
   dirLight.intensity = THREE.MathUtils.lerp(2.22, 2.42, Math.max(morningMix * 0.45, summitMix));
   hemiLight.intensity = THREE.MathUtils.lerp(1.06, 1.28, Math.max(morningMix * 0.55, summitMix));
+  if (artifactSpot) artifactSpot.visible = camera.position.z > -64.0;
+  envSystem.setTaijiInspectFade?.((state.inspecting?.kind || state.inspecting) === 'taiji_master' ? 1 : 0, dt);
 
   const sSnap = 0.25;
   const stx = Math.round(camera.position.x / sSnap) * sSnap;
@@ -750,9 +770,8 @@ renderer.setAnimationLoop(() => {
   dirLight.target.position.set(stx, sty, stz);
   dirLight.position.set(stx + curSunDir.x * 36.0, sty + curSunDir.y * 36.0, stz + curSunDir.z * 36.0);
 
-  if (!sunriseHdriRequested && heroReady && state.entered) {
-    if (state.currentP > 0.45 || state.targetP > 0.45 || state.atmoP > 0.45) ensureSunriseHdri();
-    else if (!sunriseHdriTimer) sunriseHdriTimer = setTimeout(ensureSunriseHdri, 2000);
+  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.48 || state.targetP >= 0.48 || state.atmoP >= 0.48)) {
+    ensureSunriseHdri();
   }
   if (summitMix >= 0.48 && envSunriseTex && activeEnvKey !== 'sunrise') {
     scene.environment = envSunriseTex;
@@ -821,44 +840,15 @@ renderer.setAnimationLoop(() => {
   updateWaterClickRings(t, camera, curDpr);
 
   focusMixGlobal = THREE.MathUtils.damp(focusMixGlobal, state.inspecting ? 1.0 : 0.0, 4.5, dt);
-  updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, state });
+  updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity: finalDensity, state });
 
-  // Silent personal dwell tracker for 「武当云海时辰笺」
-  if (state.entered && !state.interludeActive && !state.portalZooming && !state.inEpilogue) {
-    const stageIdx = getActiveStageIdx();
-    if (stageIdx >= 0) {
-      state.dwellByStage[stageIdx] = (state.dwellByStage[stageIdx] || 0) + dt;
-    }
-    if (state.inspecting) {
-      const kindIdMap = {
-        dragon: DRAGON_INFO.id,
-        golden_hall: GOLDEN_HALL_INFO.id,
-        taiji_master: TAIJI_CLOUD_INFO.id,
-        taiji_cloud: TAIJI_CLOUD_INFO.id,
-        feishu: FEISHU_INFO.id,
-        xuanwu: XUANWU_INFO.id
-      };
-      const k = state.inspecting.kind === 'window' && state.inspecting.win
-        ? state.inspecting.win.id
-        : (kindIdMap[state.inspecting.kind] || 'twelve_beams');
-      state.dwellByWindow[k] = (state.dwellByWindow[k] || 0) + dt * 3.0;
-    } else if (vel < 0.045) {
-      let nearestId = null;
-      let nearestD = 11.5;
-      for (const we of windowEntries) {
-        const d = Math.hypot(camera.position.x - we.win.pos[0], camera.position.z - we.win.pos[2]);
-        if (d < nearestD) {
-          nearestD = d;
-          nearestId = we.win.id;
-        }
-      }
-      if (nearestId) state.dwellByWindow[nearestId] = (state.dwellByWindow[nearestId] || 0) + dt;
-    }
-  }
+  // Silent personal dwell tracker across all windows + 6 3D architectural/IP landmarks
+  trackDwell(dt, vel);
 
   if (epilogue) {
+    const over = (window.scrollY || window.pageYOffset || 0) - scrollCtrl.getTrackMaxScroll();
     epilogue.setSummitTriggerVisible(
-      state.entered && state.currentP >= 0.84 && state.currentP < 0.96 && !state.inspecting && !state.interludeActive && !state.inEpilogue
+      over <= 0 && state.entered && state.currentP >= 0.84 && state.currentP < 0.992 && !state.inspecting && !state.interludeActive && !state.inEpilogue
     );
   }
 
@@ -876,7 +866,7 @@ renderer.setAnimationLoop(() => {
 
     if (morningMix > 0.65 && lastChimeTerrace < 1) {
       lastChimeTerrace = 1;
-      wudangAudio.playDaoistQing({ gain: 0.26, rate: 0.98, pan: 0.12 });
+      wudangAudio.playDaoistQing({ gain: 0.26, rate: PENTATONIC_RATES.QING_G4, pan: 0.12 });
     } else if (state.currentP < 0.20) {
       lastChimeTerrace = 0;
     }
@@ -909,6 +899,9 @@ window.addEventListener('pagehide', () => {
     if (envSunriseTex) envSunriseTex.dispose();
     if (composerTarget) composerTarget.dispose();
     if (composer) composer.dispose();
+    mirrorWater.dispose?.();
+    cloudIp.dispose?.();
+    wudangAudio.dispose?.();
     const disposedTex = new Set();
     const disposeTex = (tx) => {
       if (tx && tx.isTexture && !disposedTex.has(tx)) {

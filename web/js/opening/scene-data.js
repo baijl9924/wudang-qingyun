@@ -168,7 +168,8 @@ export const WINDOWS = [
     actId: 'act3',
     motifId: 'nanyan_cliff',
     altitudeM: 1180,
-    tag: '第三境 · 古神道｜1180M',
+    tag: '第三境 · 远望古神道｜1180M',
+    shortLabel: '南岩古神道 · 远望 1180M',
     title: '南岩古神道 · 悬崖暮岚',
     sub: '乌鸦岭至朝天宫古神道段（ALT 1180M）',
     img: '/real_v7/photos/sunset_wudang_a.jpg',
@@ -185,7 +186,8 @@ export const WINDOWS = [
     actId: 'act3',
     motifId: 'nanyan_cliff',
     altitudeM: 1310,
-    tag: '第三境 · 朝天远眺｜1310M',
+    tag: '第三境 · 远眺朝天宫｜1310M',
+    shortLabel: '大岳太和 · 远望 1310M',
     title: '大岳太和 · 云海天柱',
     sub: '朝天宫段远眺天柱峰与太和宫云岚（ALT 1310M）',
     img: '/real_v7/official/dayue_taihe_cloudsea.jpg',
@@ -235,7 +237,7 @@ export const TWELVE_BEAMS_INFO = {
 };
 
 export const TAIJI_MASTER_INFO = {
-  id: 'taiji_cloud',
+  id: 'taiji_master',
   actId: 'act1',
   motifId: 'taizipo_redwall',
   altitudeM: 600,
@@ -266,11 +268,11 @@ export const FEISHU_INFO = {
   motifId: 'nanyan_cliff',
   altitudeM: 1050,
   tag: '第三境 · 武当生态萌宠 IP｜1050M',
-  title: '南岩小飞鼠 · 三蝠惊鸿掠云',
+  title: '南岩小飞鼠 · 灵蝠掠云',
   sub: '红白鼯鼠（国家二级保护动物）· 南岩绝壁云壑滑翔剪影（ALT 1050M）',
-  quote: '栖居于南岩峭壁与苍松间的红白鼯鼠，身披栗红斗篷、胸腹如云宣洁白；晨昏之际常三两凌空展膜滑翔于万丈云壑，被旅人亲切唤作武当“翼装精灵”，亦谐音「蝠（福）」而成为武当官方人气生态文创原型。',
+  quote: '栖居于南岩峭壁与苍松间的红白鼯鼠，身披栗红斗篷、胸腹如云宣洁白；晨昏之际或栖松望崖，或三两凌空展膜滑翔于万丈云壑，被旅人亲切唤作武当“翼装精灵”，亦谐音「蝠（福）」而成为武当官方人气生态文创原型。',
   metaLabel: '生态保护与文创彩蛋说明',
-  meta: '红白鼯鼠（Petaurista alborufus）为国家二级重点保护野生动物，实景游览南岩绝壁与山林晨昏时偶有邂逅，请远观勿投喂。触发三蝠掠云已为你解锁终章明信片隐藏款「蝠临南岩」朱砂小印。'
+  meta: '红白鼯鼠（Petaurista alborufus）为国家二级重点保护野生动物，实景游览南岩绝壁与山林晨昏时偶有邂逅，请远观勿投喂。触发灵蝠掠云已为你解锁终章明信片隐藏款「蝠临南岩」朱砂小印。'
 };
 
 export const XUANWU_INFO = {

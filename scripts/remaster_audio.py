@@ -12,8 +12,9 @@ What this script solves:
        - Act 1    (Ripples: C major / A minor)      ->  0 semitone -> C / Am
        - Act 2-3  (Meditation Impromptu 02: Db/Bbm) -> -1 semitone -> C / Am
        - Act 4    (Water Lily: C minor)             -> +2 semitones -> D minor
-     Every act now lives inside the exact same natural diatonic scale (C-D-E-F-G-A-B),
-     eliminating every semitone clash across act crossfades and pentatonic water chimes.
+     Acts 1-3 share C/Am natural diatonic tones (C-D-E-F-G-A-B); Act 4 (D minor, D-E-F-G-A-Bb-C)
+     shares 100% of its D-minor pentatonic core (D-F-G-A-C) with C/Am, while keeping Bb strictly
+     separate from B natural across act crossfades and pentatonic water chimes.
   2. Dead-Silence Trimming & Two-Pass Linear EBU R128 Mastering (-16.0 LUFS, <= -1.5 dBTP):
      Removes the 2.2s lead-in + 18.9s trailing dead air on Act 4 Water Lily and
      balances all 4 acts to uniform loudness without dynamic pumping.
@@ -245,13 +246,34 @@ def make_equal_power_loop(audio_lr, crossfade_sec, sr=SR):
 
 
 def decorrelate_mono_to_stereo(mono, sr=SR):
-    """Convert mono brook recording into natural, mono-compatible stereo space."""
-    # Complementary gentle 1st-order allpass + subtle 0.7ms micro-Haas dispersion
-    b1, a1 = signal.iirfilter(2, [450 / (sr / 2), 4200 / (sr / 2)], btype='bandpass', ftype='butter')
-    side_band = signal.lfilter(b1, a1, mono)
-    # 11ms shifted decorrelated side component, attenuated -12 dB so mono sum stays rock-solid
-    shift = int(0.011 * sr)
-    side = np.roll(side_band, shift) * 0.26
+    """Convert mono brook recording into natural, comb-free, mono-compatible stereo space.
+    Uses a 2nd-order all-pass phase shift + 180ms velvet-noise diffusion for the Side channel
+    so L+R sums cleanly to 2*mono with zero 11ms/90.9Hz metallic comb filtering."""
+    # 1. Band-limit side energy to warm water sparkle (320 Hz .. 5200 Hz)
+    b_bp, a_bp = signal.butter(2, [320.0 / (sr / 2), 5200.0 / (sr / 2)], btype='band')
+    side_band = signal.lfilter(b_bp, a_bp, mono)
+
+    # 2. 2nd-order all-pass phase decorrelation (unity magnitude at all frequencies!)
+    r_ap = 0.72
+    w0 = 2.0 * np.pi * 1180.0 / sr
+    a_ap = np.array([1.0, -2.0 * r_ap * np.cos(w0), r_ap * r_ap], dtype=np.float64)
+    b_ap = a_ap[::-1].copy()
+    ap_side = signal.lfilter(b_ap, a_ap, side_band)
+
+    # 3. 180ms deterministic velvet-noise diffuse impulse response (sparse +/-1 pulses, zero tonal comb!)
+    rng = np.random.default_rng(14122026)
+    vn_len = int(0.180 * sr)
+    grid = 36  # ~1225 pulses/sec — lush silk diffusion
+    vn = np.zeros(vn_len, dtype=np.float64)
+    for k in range(vn_len // grid):
+        pos = k * grid + int(rng.integers(0, grid))
+        if pos < vn_len:
+            env = np.exp(-3.4 * (pos / vn_len))
+            vn[pos] = (1.0 if rng.random() > 0.5 else -1.0) * env
+    vn /= (np.sqrt(np.sum(vn ** 2)) + 1e-12)
+    diffused = signal.fftconvolve(ap_side, vn, mode='full')[:len(mono)]
+
+    side = (ap_side * 0.14 + diffused * 0.22)
     left = mono + side
     right = mono - side
     return np.stack([left, right], axis=1)
@@ -682,12 +704,25 @@ def main():
     parser.add_argument('--repo-root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     parser.add_argument('--originals-dir', default='', help='Folder containing untouched source MP3s')
     parser.add_argument('--sfx-only', action='store_true', help='Only regenerate procedural SFX files')
+    parser.add_argument('--stream-src', default='', help='Only rebuild stream_lite.mp3 from the given mono source MP3')
     args = parser.parse_args()
 
     repo = args.repo_root
     orig = args.originals_dir
     st_dir = os.path.join(repo, 'public', 'soundtrack')
     lite_dir = os.path.join(repo, 'public', 'opening_candidates', 'audio_lite')
+
+    if args.stream_src:
+        print('=== Rebuilding Comb-Free Stereo Mountain Brook Loop (All-Pass + 180ms Velvet Noise) ===')
+        remaster_ambience(
+            args.stream_src,
+            os.path.join(lite_dir, 'stream_lite.mp3'),
+            trim_start=0.7, trim_end=0.8, crossfade_sec=3.0, highpass_hz=90,
+            target_lufs=-18.0, target_tp=-2.0, widen_mono=True, bitrate='160k',
+            title='Wudang Mountain Brook (Seamless Stereo Loop)',
+        )
+        print('\nDone! Rebuilt stream_lite.mp3 cleanly.')
+        return
 
     if not args.sfx_only:
         if not orig:

@@ -50,12 +50,16 @@ const GLSL_NOISE_CHUNK = /* glsl */ `
 export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogColor }) {
   return new THREE.ShaderMaterial({
     transparent: true,
-    depthWrite: true,
+    depthWrite: false,
     side: THREE.FrontSide,
     uniforms: {
       uTime: { value: 0 },
       uPhase: { value: phaseOffset },
       uPartKind: { value: partKind }, // 0=body, 1=wing, 2=tail
+      uBank: { value: 0.0 },
+      uPerch: { value: 0.0 },
+      uLift: { value: 0.0 },
+      uSpeed: { value: 0.0 },
       uInspectMix: { value: 0 },
       uOpacity: { value: 1.0 },
       uSunDir: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
@@ -68,6 +72,10 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
       uniform float uTime;
       uniform float uPhase;
       uniform float uPartKind;
+      uniform float uBank;
+      uniform float uPerch;
+      uniform float uLift;
+      uniform float uSpeed;
       varying vec3 vColor;
       varying vec2 vUv;
       varying vec2 vUv1;
@@ -82,23 +90,41 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
         vec3 n = normal;
 
         if (uPartKind > 1.5) {
-          // Volumetric plush S-plume tail undulating gracefully in canyon updraft
+          // Lively buoyant S-plume rudder tail: wind ripple + responsive counter-bank steering + flare lift
           float u = uv.x;
-          float waveX = sin(uTime * 3.8 + uPhase - u * 4.4) * 0.135 * u * u;
-          float waveY = cos(uTime * 2.9 + uPhase - u * 3.6) * 0.075 * u * u;
+          float u2 = u * u;
+          float waveX = sin(uTime * 3.1 + uPhase - u * 4.2) * 0.155 * u2 - uBank * 0.36 * u2;
+          float waveY = cos(uTime * 2.5 + uPhase - u * 3.6) * 0.085 * u2 + uLift * 0.17 * u2 - uSpeed * 0.075 * u2;
           p.x += waveX;
           p.y += waveY;
-        } else if (uPartKind > 0.5) {
-          // Aerodynamic gliding wing camber flex & silky trailing edge flutter
-          float span = uv.x;
-          float chord = uv.y;
-          float camberBeat = sin(uTime * 2.8 + uPhase) * 0.055 * span * span;
-          float airFlutter = sin(uTime * 8.4 + uPhase - chord * 4.2 + span * 2.5) * 0.016 * span * smoothstep(0.25, 1.0, chord);
-          p.y += camberBeat + airFlutter;
         } else {
-          // Subtle soft chest breathing
-          float chest = smoothstep(-0.35, 0.25, p.z) * (1.0 - smoothstep(0.25, 0.55, p.z));
-          p.y += sin(uTime * 2.8 + uPhase) * 0.008 * chest;
+          // Unified spatial wing+limb aero flex field shared identically by Body_Plush (part 0)
+          // and Wing_Patagium (part 1) so arms/paws/legs and gliding membrane move in 100% lockstep (zero tearing/clipping!)
+          float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
+          float armSpan = smoothstep(0.18, 0.62, abs(p.x)) * (1.0 - smoothstep(0.45, 0.56, p.z));
+          float thermalPump = sin(uTime * 2.5 + uPhase) * 0.032 + sin(uTime * 5.2 + uPhase) * 0.008;
+          float glideArch = (0.036 + thermalPump + uLift * 0.062 - uSpeed * 0.024) * armSpan;
+          float bankWarp = uBank * 0.088 * armSpan * sideSign;
+          p.y += glideArch + bankWarp;
+          p.z -= clamp(uSpeed, -0.4, 0.6) * 0.042 * armSpan;
+
+          if (uPartKind > 0.5) {
+            // Soft parachute billow strictly inside the membrane between forearm (uv.y=0) and hind leg (uv.y=1)
+            float midChord = sin(clamp(uv.y, 0.0, 1.0) * 3.14159);
+            float midSpan = sin(clamp(uv.x, 0.0, 1.0) * 3.14159);
+            float billow = (0.034 + max(0.0, uLift) * 0.042 + sin(uTime * 4.4 + uPhase - uv.y * 3.2) * 0.012) * midSpan * midChord;
+            float trailRip = sin(uTime * 7.5 + uPhase - uv.y * 5.0 + uv.x * 2.5) * 0.009 * uv.x * midChord;
+            p.y += billow + trailRip;
+          } else {
+            // Living chest breath + adorable asynchronous ear twitch & dive sweep (zero distortion on eyes/nose!)
+            float chest = smoothstep(-0.32, 0.24, p.z) * (1.0 - smoothstep(0.24, 0.46, p.z)) * (1.0 - armSpan);
+            p.y += sin(uTime * 2.6 + uPhase) * 0.012 * chest;
+            float earMask = smoothstep(0.31, 0.39, p.y) * smoothstep(0.11, 0.16, abs(p.x))
+                          * smoothstep(0.28, 0.35, p.z) * (1.0 - smoothstep(0.47, 0.53, p.z));
+            float twitchPulse = pow(max(0.0, sin(uTime * 1.15 + uPhase * 2.1)), 12.0) * sin(uTime * 22.0 + uPhase);
+            p.x += sideSign * twitchPulse * 0.018 * earMask;
+            p.z -= (0.012 + max(0.0, uSpeed) * 0.028) * earMask;
+          }
         }
 
         vec4 wp = modelMatrix * vec4(p, 1.0);
@@ -180,6 +206,7 @@ export function createSongInkCloudMaterial({ isSash = false, isCliff = false, fo
     side: THREE.FrontSide,
     uniforms: {
       uTime: { value: 0 },
+      uSashPhase: { value: 0 },
       uPulse: { value: 0 },
       uOpacity: { value: 0 },
       uIsSash: { value: isSash ? 1.0 : 0.0 },
@@ -191,6 +218,7 @@ export function createSongInkCloudMaterial({ isSash = false, isCliff = false, fo
       attribute vec3 color;
       attribute vec2 uv1;
       uniform float uTime;
+      uniform float uSashPhase;
       uniform float uPulse;
       uniform float uIsSash;
       uniform float uIsCliff;
@@ -208,11 +236,11 @@ export function createSongInkCloudMaterial({ isSash = false, isCliff = false, fo
         vec3 p = position;
 
         if (uIsSash > 0.5) {
-          // Billowing silken mountain-wind waves traveling cleanly along waist sashes
+          // Monotonic-phase silken mountain breeze along waist sashes (never snaps backward on pulse decay!)
           float flex = uv1.y;
-          float w = uTime * (2.4 + uPulse * 1.4) - uv.x * 5.2;
-          p.y += sin(w) * 0.19 * flex;
-          p.z += cos(w * 0.82 + 0.7) * 0.16 * flex;
+          float w = uSashPhase - uv.x * 4.6;
+          p.y += sin(w) * (0.095 + uPulse * 0.035) * flex;
+          p.z += cos(w * 0.78 + 0.7) * (0.075 + uPulse * 0.025) * flex;
         } else if (uIsCliff < 0.5) {
           // Subtle living Daoist breath + gentle sleeve breeze sway
           float h = clamp(p.y / 3.7, 0.0, 1.0);
@@ -310,6 +338,7 @@ export function createTaijiQiRibbonMaterial({ fogColor }) {
     blending: THREE.NormalBlending,
     uniforms: {
       uTime: { value: 0 },
+      uQiPhase: { value: 0 },
       uPulse: { value: 0 },
       uOpacity: { value: 0 },
       uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xc2d5e4) }
@@ -317,6 +346,7 @@ export function createTaijiQiRibbonMaterial({ fogColor }) {
     vertexShader: /* glsl */ `
       attribute vec2 uv1;
       uniform float uTime;
+      uniform float uQiPhase;
       uniform float uPulse;
       varying vec2 vUv;
       varying vec2 vUv1;
@@ -326,10 +356,11 @@ export function createTaijiQiRibbonMaterial({ fogColor }) {
         vUv = uv;
         vUv1 = uv1;
         vec3 p = position;
-        // Graceful living Taiji breathing expansion along 3D calligraphic arc
-        float wave = sin(uTime * 1.85 - uv.x * 6.2 + uv1.y * 6.0);
-        p += normal * (wave * 0.045 * (1.0 + uPulse * 0.8));
-        p.y += cos(uTime * 1.35 + uv.x * 4.5) * 0.065;
+        // Graceful Taiji breathing expansion tapered cleanly at ribbon tips (zero floating tip speckles!)
+        float tipMask = smoothstep(0.0, 0.18, uv1.x);
+        float wave = sin(uQiPhase - uv.x * 5.2 + uv1.y * 5.0);
+        p += normal * (wave * 0.045 * tipMask * (1.0 + uPulse * 0.5));
+        p.y += cos(uQiPhase * 0.72 + uv.x * 4.2) * 0.038 * tipMask;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorldPos = wp.xyz;
         vWorldNormal = normalize(mat3(modelMatrix) * normal);
@@ -338,6 +369,7 @@ export function createTaijiQiRibbonMaterial({ fogColor }) {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uQiPhase;
       uniform float uPulse;
       uniform float uOpacity;
       uniform vec3 uFogColor;
@@ -352,9 +384,9 @@ export function createTaijiQiRibbonMaterial({ fogColor }) {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float rim = 0.55 + 0.45 * pow(1.0 - abs(dot(N, V)), 1.4);
 
-        // Continuous calligraphic Taiji Qi flow traveling smoothly from left palm -> right Cloud-Hand -> 3D spiral!
-        float stream1 = 0.5 + 0.5 * sin(vUv.x * 11.0 - uTime * 2.15 + vUv1.y * 5.0);
-        float stream2 = 0.5 + 0.5 * sin(vUv.x * 20.0 - uTime * 3.20 - vUv1.y * 3.0);
+        // Serene monotonic Taiji Qi flow traveling smoothly along the 3D cloud-hand arc
+        float stream1 = 0.5 + 0.5 * sin(vUv.x * 10.5 - uQiPhase * 1.25 + vUv1.y * 5.0);
+        float stream2 = 0.5 + 0.5 * sin(vUv.x * 18.0 - uQiPhase * 1.85 - vUv1.y * 3.0);
         float flow = smoothstep(0.14, 0.90, stream1 * 0.72 + stream2 * 0.28);
 
         vec3 mistSilk = vec3(0.54, 0.64, 0.72);
@@ -378,11 +410,17 @@ export function createTaijiQiRibbonMaterial({ fogColor }) {
       1612m sunrise sky-haze while backlit golden Fresnel rims & glimpsed
       hexagonal scutes/serpent coils emerge organically through drifting mist.
    ============================================================================ */
-export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
+export function createXuanwuMonumentMaterial({ partKind = 0, fogColor, depthPrePass = false }) {
   // partKind: 0=carapace, 1=tortoise body/head, 2=coiling serpent, 3=Ruyi cloud throne
+  // Two-pass clean depth sorting in the transparent queue:
+  // depthPrePass stays transparent:true at renderOrder=3 so all background mountains/clouds
+  // (renderOrder <= 2) render first without cutout, while eliminating internal Xuanwu back-face bleed!
+  const isSculpture = partKind < 2.5;
   return new THREE.ShaderMaterial({
     transparent: true,
-    depthWrite: partKind < 2.5,
+    colorWrite: !depthPrePass,
+    depthWrite: depthPrePass,
+    depthFunc: (!depthPrePass && isSculpture) ? THREE.LessEqualDepth : THREE.LessDepth,
     side: THREE.FrontSide,
     uniforms: {
       uTime: { value: 0 },
@@ -390,6 +428,7 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
       uStrength: { value: 0 },
       uInspectMix: { value: 0 },
       uPartKind: { value: partKind },
+      uDepthOnly: { value: depthPrePass ? 1.0 : 0.0 },
       uSunDir: { value: new THREE.Vector3(0.20, 0.52, -0.83).normalize() },
       uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xd7c7b7) }
     },
@@ -438,6 +477,7 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
       uniform float uStrength;
       uniform float uInspectMix;
       uniform float uPartKind;
+      uniform float uDepthOnly;
       uniform vec3 uSunDir;
       uniform vec3 uFogColor;
       varying vec3 vColor;
@@ -473,17 +513,21 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
         float revealKeep = smoothstep(riseField - 0.34, riseField + 0.18, riseFront) * smoothstep(0.0, 0.16, uReveal);
         if (revealKeep < 0.01) discard;
 
-        // Ethereal cloud-sea submersion: melts lower paws & roof join softly into 1612m dawn mist
-        // while keeping the sculpted carapace, dragon-tortoise head & coiling serpent gracefully readable!
-        float subLo = mix(-0.42, -0.78, uInspectMix);
-        float subHi = mix(0.95, 0.30, uInspectMix);
+        // Restrained cloud-throne submersion: cradles lower base in mist while keeping tortoise carapace, head & serpent crisp!
+        float subLo = mix(-0.75, -1.05, uInspectMix);
+        float subHi = mix(0.28, -0.10, uInspectMix);
         float submergeY = uPartKind > 2.5
-          ? smoothstep(-1.10, 0.22, vLocalPos.y + (cloudWisp - 0.5) * 0.62)
-          : smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.78, 0.34, uInspectMix));
+          ? smoothstep(-1.10, 0.22, vLocalPos.y + (cloudWisp - 0.5) * 0.56)
+          : smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.42, 0.22, uInspectMix));
+        if (uDepthOnly > 0.5) {
+          if (submergeY * revealKeep * uStrength < 0.06) discard;
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+          return;
+        }
 
         // Emphasize BOTH facing heads (Tortoise head near x=-3.3, y=2.2 & Serpent crest near x=-1.0, y=3.2)
         float headBeacon = smoothstep(1.45, 2.55, vLocalPos.y) * (1.0 - smoothstep(1.8, 3.8, vLocalPos.x));
-        float cloudCutBase = mix(0.42, 0.68, uInspectMix);
+        float cloudCutBase = mix(0.62, 0.84, uInspectMix);
         float cloudCut = cloudCutBase + (1.0 - cloudCutBase) * smoothstep(0.18, 0.78, cloudWisp + headBeacon * 0.28 + ridge * 0.22);
 
         // Sculptural Xuan-Indigo Ink-Bronze & 1612m Dawn-Gold Monument Palette
@@ -496,7 +540,7 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
         float topDiff = clamp(dot(N, L_top) * 0.5 + 0.5, 0.0, 1.0);
         float keyDiff = clamp(dot(N, normalize(vec3(-0.35, 0.72, 0.60))) * 0.5 + 0.5, 0.0, 1.0);
         float backGlow = pow(clamp(dot(N, L_back) * 0.5 + 0.5, 0.0, 1.0), 1.5);
-        float maxAlpha = mix(0.70, 0.82, uInspectMix);
+        float maxAlpha = mix(0.88, 0.96, uInspectMix);
 
         vec3 col;
         float alpha;
@@ -508,22 +552,22 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
         } else {
           // Sculpted Xuanwu Spirit: deep Xuan-indigo core contrast + clear hexagonal scutes/serpent scales + gilded Fresnel bevels
           vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.16, 0.88, topDiff * 0.42 + keyDiff * 0.34 + ao * 0.30));
-          spiritCore = mix(spiritCore, vColor * (0.72 + 0.40 * keyDiff), (0.50 + 0.16 * uInspectMix) * (0.30 + 0.70 * ao));
+          spiritCore = mix(spiritCore, vColor * (0.72 + 0.40 * keyDiff), (0.52 + 0.16 * uInspectMix) * (0.30 + 0.70 * ao));
           // Deepen carved scute sutures & coil undersides for bold sculptural separation against the bright dawn sky
-          spiritCore *= mix(0.46, 1.06, ao);
-          // Atmospheric dawn-sky infusion (0.26 on vista, 0.12 on inspect) so Xuanwu reads as a true cloud-woven spirit!
-          float hazeMix = mix(0.26, 0.12, uInspectMix) * (1.0 - 0.48 * headBeacon) * (1.0 - 0.36 * ridge);
+          spiritCore *= mix(0.50, 1.08, ao);
+          // Restrained dawn-sky infusion (0.14 on vista, 0.05 on inspect) so Xuanwu reads with monumental contrast!
+          float hazeMix = mix(0.14, 0.05, uInspectMix) * (1.0 - 0.55 * headBeacon) * (1.0 - 0.42 * ridge);
           col = mix(spiritCore, skyMist, hazeMix);
 
           // Restrained sunrise gold kissing ONLY raised hexagonal scute bevels, dorsal serpent spines & grazing silhouette edges
           float crispRidge = pow(ridge, 1.8);
           float goldMask = clamp(fresnel * (0.28 + 0.62 * crispRidge) + rimSharp * 0.54 + backGlow * crispRidge * 0.34 + crispRidge * 0.24, 0.0, 1.0);
-          col = mix(col, dawnGold, goldMask * (0.58 + 0.12 * uInspectMix));
-          col += palePeach * rimSharp * (0.28 + 0.20 * crispRidge);
+          col = mix(col, dawnGold, goldMask * (0.60 + 0.14 * uInspectMix));
+          col += palePeach * rimSharp * (0.26 + 0.20 * crispRidge);
 
-          // Ethereal semi-translucent cloud-spirit alpha (~0.42..0.70 on vista, ~0.60..0.82 on close inspection)
-          float interiorA = mix(0.42, 0.60, uInspectMix) * cloudCut;
-          float edgeA = (fresnel * 0.34 + crispRidge * 0.22 + headBeacon * 0.18) * (0.72 + 0.28 * cloudCut);
+          // Crisp sculptural cloud-monument alpha (0.68..0.88 on vista, 0.86..0.96 on close inspection)
+          float interiorA = mix(0.68, 0.86, uInspectMix) * cloudCut;
+          float edgeA = (fresnel * 0.28 + crispRidge * 0.22 + headBeacon * 0.18) * (0.78 + 0.22 * cloudCut);
           alpha = clamp(interiorA + edgeA, 0.0, maxAlpha) * submergeY;
         }
 
@@ -578,7 +622,7 @@ export function createXuanwuMistVeilMaterial({ fogColor, seed = 0.0 }) {
         // Soft elliptical cloud-bank vignette (zero rectangular card edges!)
         vec2 c = (vUv - 0.5) * 2.0;
         float r2 = dot(c * vec2(1.0, 1.25), c * vec2(1.0, 1.25));
-        float env = smoothstep(1.0, 0.14, r2);
+        float env = 1.0 - smoothstep(0.14, 1.0, r2);
         if (env < 0.008) discard;
 
         // Billowing horizontal mountain wind flow across the Golden Summit (single fast 2-octave FBM + swirl)

@@ -358,8 +358,13 @@ function toChineseUpperNum(n) {
 
 function getWudangClockParts(dateInput = new Date()) {
   const raw = dateInput instanceof Date && !Number.isNaN(dateInput.getTime()) ? dateInput : new Date();
-  // 校正至武当山 111°E 本地太阳时（UTC+07:24 = 北京时间减 36 分钟）
-  const d = new Date(raw.getTime() + WUDANG_SOLAR_OFFSET_MS);
+  // 武当山 111°E 真太阳时：以武当 111°E 本地平太阳时日期求均时差（EoT），再叠加得真太阳时
+  const meanLocal = new Date(raw.getTime() + WUDANG_SOLAR_OFFSET_MS + 8 * 3600 * 1000);
+  const yearStartUtc = Date.UTC(meanLocal.getUTCFullYear(), 0, 1);
+  const dayOfYear = Math.floor((Date.UTC(meanLocal.getUTCFullYear(), meanLocal.getUTCMonth(), meanLocal.getUTCDate()) - yearStartUtc) / 86400000) + 1;
+  const B = (2 * Math.PI * (dayOfYear - 81)) / 365;
+  const eotMin = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const d = new Date(raw.getTime() + WUDANG_SOLAR_OFFSET_MS + Math.round(eotMin * 60 * 1000));
   try {
     const fmt = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Shanghai',
@@ -375,19 +380,21 @@ function getWudangClockParts(dateInput = new Date()) {
       return {
         year: map.year, month: map.month, day: map.day,
         hour: map.hour === 24 ? 0 : map.hour,
-        minute: map.minute || 0, second: map.second || 0, ms: d.getMilliseconds()
+        minute: map.minute || 0, second: map.second || 0, ms: d.getMilliseconds(),
+        eotMin
       };
     }
   } catch (_) {}
   const sh = new Date(d.getTime() + 8 * 3600 * 1000);
   return {
     year: sh.getUTCFullYear(), month: sh.getUTCMonth() + 1, day: sh.getUTCDate(),
-    hour: sh.getUTCHours(), minute: sh.getUTCMinutes(), second: sh.getUTCSeconds(), ms: sh.getUTCMilliseconds()
+    hour: sh.getUTCHours(), minute: sh.getUTCMinutes(), second: sh.getUTCSeconds(), ms: sh.getUTCMilliseconds(),
+    eotMin
   };
 }
 
 export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') {
-  const { year, month, day, hour, minute, second, ms } = getWudangClockParts(dateInput);
+  const { year, month, day, hour, minute, second, ms, eotMin } = getWudangClockParts(dateInput);
   const lichunDay = getSolarTermDay(year, SOLAR_TERM_SPECS[2]);
   const lunarYear = (month < 2 || (month === 2 && day < lichunDay)) ? year - 1 : year;
   const stem = HEAVENLY_STEMS[((lunarYear - 4) % 10 + 10) % 10];
@@ -401,9 +408,9 @@ export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') 
     if (mdKey >= SOLAR_TERM_SPECS[i].m * 100 + tDay) solarTerm = SOLAR_TERM_SPECS[i].name;
   }
 
-  // 明《大统历》昼夜百刻制（自夜半子正 00:00 武当 111°E 本地太阳时起第 1 刻）
-  // 1 昼夜 = 86,400s = 100 刻（1 刻 = 864s = 14m24s）；每刻整除 135 息（1 息 = 6.4s），昼夜总计 13,500 息
-  // 每时辰（7,200s = 8 又 1/3 刻）分初/正两半：各含 1/6 刻初刻（144s）与 4 整刻（3,456s），写作「午正三刻」等
+  // 明《大统历》昼夜百刻制（自夜半子正 00:00 武当 111°E 真太阳时起第 1 刻）
+  // 1 昼夜 = 86,400s = 100 刻（1 刻 = 864s = 14m24s）；每整刻整除 135 息（1 息 = 6.4s），昼夜总计 13,500 息
+  // 每时辰（7,200s = 8 又 1/3 刻）分初/正两半：各含 1/6 刻初刻（144s ≈ 22.5 息）与 4 整刻（3,456s），与 breathIndex 严格同相
   const totalSecDay = hour * 3600 + minute * 60 + second + ms * 0.001;
   const shiftedSec = (totalSecDay + 3600) % 86400; // 十二时辰自子初（23:00）划分
   const shichenIdx = Math.floor(shiftedSec / 7200) % 12;
@@ -418,18 +425,20 @@ export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') 
   const ke100Idx = Math.min(99, Math.floor(totalSecDay / 864));
   const ke100Num = ke100Idx + 1; // 昼夜百刻第 1..100 刻（自夜半子正 00:00 起算）
 
-  const secInKe = totalSecDay - ke100Idx * 864;
-  const breathIndex = Math.min(135, Math.max(1, Math.floor(secInKe / 6.4) + 1)); // 每刻 1..135 息
-  const totalBreathDay = ke100Idx * 135 + breathIndex; // 昼夜累计 1..13,500 息
+  const breathIndex = secInHalf < 144
+    ? Math.min(23, Math.max(1, Math.floor(secInHalf / 6.4) + 1))
+    : Math.min(135, Math.max(1, Math.floor(((secInHalf - 144) % 864) / 6.4) + 1));
+  const totalBreathDay = Math.min(13500, Math.max(1, Math.floor(totalSecDay / 6.4) + 1)); // 昼夜累计 1..13,500 息
   const breathText = `${toChineseUpperNum(breathIndex)}息`;
 
   const cleanHex = String(hexChar || '丰').trim() || '丰';
   return {
     ganzhiYear, solarTerm, shichenKe, ke100Num, breathIndex, totalBreathDay, breathText, hexChar: cleanHex,
+    eotMin: Number(eotMin.toFixed(2)),
     code: `${ganzhiYear} · ${solarTerm} · ${shichenKe} · ${breathText} · ${cleanHex}`,
     shortBand: `${ganzhiYear}·${solarTerm}`,
     isoDateStr: `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`,
-    clockStr: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} 111°E太阳时`,
+    clockStr: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} 111°E真太阳时`,
     hour
   };
 }
@@ -1585,7 +1594,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
 
   const postalLines = [
     { label: '此行驻足', text: `${ed.placeTag} · ALT ${ed.alt}M`, font: `700 ${Math.round(23 * sc)}px ${FONT_SERIF}`, color: '#1A2029' },
-    { label: '四重纪时（武当 111°E 太阳时 · 明百刻制 1刻=135息）', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenKe} · ${daoist.breathText}`, font: `400 ${Math.round(19.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
+    { label: '四重纪时（武当 111°E 真太阳时 · 明百刻制 1刻=135息）', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenKe} · ${daoist.breathText}`, font: `400 ${Math.round(19.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
     { label: '山赐雅号', text: `${ed.mountainTitle}  ｜  本卦 · ${ed.hexName}`, font: `400 ${Math.round(20.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' }
   ];
 
@@ -1633,7 +1642,7 @@ export function renderShichenCanvas(canvas, config, format = 'preview', onAsyncR
 /* ============================================================================
    3. EXPORTS ('postcard'/'flatlay' 1200×1600 dual-sided + 'wallpaper' 1080×1920)
    ============================================================================ */
-export function renderShichenExport(config, format = 'postcard') {
+export function renderShichenExport(config, format = 'postcard', { includeDataUrl = true } = {}) {
   const ed = config.motif || config.edition || V7_MOTIFS[3];
   const pal = LACQUER_PALETTES[config.paletteId || ed.paletteId] || LACQUER_PALETTES.crimson;
   const daoist = config.daoist || computeDaoistTimestamp(new Date(), ed.hexChar);
@@ -1743,9 +1752,10 @@ export function renderShichenExport(config, format = 'postcard') {
     ctx.fillText(`#${fp}`, W - m - 66, fy);
 
     return {
+      canvas,
       width: W, height: H, fingerprintHex: fp,
       filename: `武当鎏金锁屏壁纸_${daoist.ganzhiYear}_${ed.shortTitle}.png`,
-      dataUrl: canvas.toDataURL('image/png')
+      dataUrl: includeDataUrl ? canvas.toDataURL('image/png') : null
     };
   }
 
@@ -1804,8 +1814,9 @@ export function renderShichenExport(config, format = 'postcard') {
   ctx.fillText(`祈福胜地 · 太极武当  ｜  ${pal.name}  ·  武当实景零 AI 典藏`, W * 0.5, H - 40);
 
   return {
+    canvas,
     width: W, height: H, fingerprintHex: fp,
     filename: `武当云海时辰笺_鎏金双面_${daoist.ganzhiYear}_${ed.shortTitle}.png`,
-    dataUrl: canvas.toDataURL('image/png')
+    dataUrl: includeDataUrl ? canvas.toDataURL('image/png') : null
   };
 }

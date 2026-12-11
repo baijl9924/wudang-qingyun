@@ -6,7 +6,7 @@
  *   墨黛 #141920 | 云宣 #F6F1E7 | 朱墙 #8C2D23 | 鎏金 #D4AF6A
  */
 
-import { wudangAudio } from './v7-audio-engine.js?v=1';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
 
 const CHAPTERS = [
   {
@@ -737,10 +737,10 @@ function createInterludeAudio() {
 
     if (lastChIdx !== -1 && chIdx !== lastChIdx) {
       if (chIdx === 1) {
-        wudangAudio.playDaoistQing({ gain: 0.25, rate: 1.06, pan: -0.10 });
+        wudangAudio.playDaoistQing({ gain: 0.25, rate: PENTATONIC_RATES.QING_A4, pan: -0.10 });
       } else if (chIdx === 2 && !ch2BellPlayed) {
         ch2BellPlayed = true;
-        wudangAudio.playTempleBell({ gain: 0.40, rate: 1.02, pan: 0.0, duckDb: -2.4 });
+        wudangAudio.playTempleBell({ gain: 0.40, rate: PENTATONIC_RATES.BELL_C3, pan: 0.0, duckDb: -2.4 });
       }
     }
     lastChIdx = chIdx;
@@ -1055,7 +1055,7 @@ export function createWudangInterlude({
     rootEl.className = 'wdi-root';
     rootEl.id = 'wudangInterlude';
     rootEl.setAttribute('role', 'region');
-    rootEl.setAttribute('aria-label', '武当三章实拍序幕');
+    rootEl.setAttribute('aria-label', '武当古图与实拍三章序幕');
 
     rootEl.innerHTML = `
       <div class="wdi-stage">
@@ -1069,7 +1069,7 @@ export function createWudangInterlude({
             <div class="wdi-seal">道</div>
             <div class="wdi-brand-text">
               <div class="wdi-brand-title">青云问道 · 武当</div>
-              <div class="wdi-ch-pill">序幕 · 三章实拍</div>
+              <div class="wdi-ch-pill">序幕 · 古图与实拍三章</div>
             </div>
           </div>
           <div class="wdi-counter-box">
@@ -1415,7 +1415,7 @@ export function createWudangInterlude({
     // Per-character ink-blur-to-clarity reveal (0.03..0.44) & soft exit dissolve (0.90..0.99)
     const totalChars = charSpans.length;
     const isExitingCh = chFrac > 0.90;
-    const inProg = Math.max(0, Math.min(1, (chFrac - 0.02) / 0.42));
+    const inProg = Math.max(0.06, Math.min(1, (chFrac + 0.02) / 0.40));
     const outProg = Math.max(0, Math.min(1, (chFrac - 0.90) / 0.09));
     for (let i = 0; i < totalChars; i++) {
       const charGate = (i + 0.5) / Math.max(1, totalChars);

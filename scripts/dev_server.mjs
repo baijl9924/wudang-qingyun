@@ -37,27 +37,32 @@ const MIME = {
 };
 
 function resolveAssetPath(rawUrl) {
-  const urlPath = decodeURIComponent((rawUrl || '/').split('?')[0]);
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent((rawUrl || '/').split('?')[0]);
+  } catch {
+    return { status: 400, filePath: null };
+  }
   const clean = path.posix.normalize(urlPath);
-  if (clean.includes('..')) return null;
+  if (clean.includes('..')) return { status: 403, filePath: null };
 
   if (clean === '/' || clean === '/index.html' || clean === '/v7-opening.html') {
-    return path.join(ROOT, 'web', 'v7-opening.html');
+    return { status: 200, filePath: path.join(ROOT, 'web', 'v7-opening.html') };
   }
   if (clean.startsWith('/js/')) {
-    return path.join(ROOT, 'web', clean.slice(1));
+    return { status: 200, filePath: path.join(ROOT, 'web', clean.slice(1)) };
   }
   if (clean.startsWith('/data/')) {
-    return path.join(ROOT, 'web', clean.slice(1));
+    return { status: 200, filePath: path.join(ROOT, 'web', clean.slice(1)) };
   }
-  return path.join(ROOT, 'public', clean.slice(1));
+  return { status: 200, filePath: path.join(ROOT, 'public', clean.slice(1)) };
 }
 
 const server = http.createServer((req, res) => {
-  const filePath = resolveAssetPath(req.url);
+  const { status, filePath } = resolveAssetPath(req.url);
   if (!filePath) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Forbidden');
+    res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(status === 400 ? 'Bad Request' : 'Forbidden');
     return;
   }
 

@@ -100,6 +100,10 @@ async function testCssPhase() {
       assert.equal(res.status, 200, `dev_server ${href} status != 200`);
       assert.ok((res.headers.get('content-type') || '').includes('text/css'), `dev_server ${href} wrong content-type`);
     }
+    const badRes = await fetch(`http://127.0.0.1:${port}/%E0%A4%A`);
+    assert.equal(badRes.status, 400, 'dev_server malformed percent-encoding must return 400');
+    const afterBadRes = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(afterBadRes.status, 200, 'dev_server must stay healthy after malformed URI');
   } finally {
     srv.kill('SIGKILL');
   }
@@ -119,6 +123,9 @@ async function testDataMatPhase() {
   assert.equal(dataMod.WINDOWS.length, 10, 'WINDOWS must have 10 Terrace 1-2 palace entries');
   assert.equal(dataMod.STAGES[0].maxP, 0.085, 'STAGES[0].maxP must remain 0.085');
   assert.equal(dataMod.redWallInnerX(0), dataMod.redWallCenterX(0) - 0.33, 'redWallInnerX offset mismatch');
+  assert.equal(dataMod.TAIJI_MASTER_INFO.id, 'taiji_master', 'TAIJI_MASTER_INFO.id must be distinct from taiji_cloud');
+  assert.equal(dataMod.TAIJI_MASTER_INFO.motifId, 'taizipo_redwall', 'TAIJI_MASTER_INFO must map to Act 1 taizipo_redwall');
+  assert.notEqual(dataMod.TAIJI_MASTER_INFO.id, dataMod.TAIJI_CLOUD_INFO.id, 'TAIJI_MASTER_INFO and TAIJI_CLOUD_INFO IDs must not collide');
 
   const mockThree = {
     MathUtils: { clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp: (a, b, t) => a + (b - a) * t },
@@ -191,6 +198,50 @@ async function testFullPhase() {
   for (const f of fs.readdirSync(path.join(ROOT, 'web/js/opening'))) {
     if (f.endsWith('.js')) checkSyntax(path.posix.join('web/js/opening', f));
   }
+  // Guard against GLSL ES UB inverted smoothstep(high, low, x), mismatched ?v= URLs, and legacy terms (时辰帖 / Monet)
+  const importQsByTarget = new Map();
+  for (const dirRel of ['web/js', 'web/js/opening']) {
+    for (const f of fs.readdirSync(path.join(ROOT, dirRel))) {
+      if (!f.endsWith('.js')) continue;
+      const abs = path.join(ROOT, dirRel, f);
+      const txt = fs.readFileSync(abs, 'utf8');
+      assert.ok(!txt.includes('时辰帖'), `Legacy term "时辰帖" found in ${dirRel}/${f}`);
+      assert.ok(!/\bMonet\b/i.test(txt), `Legacy reference "Monet" found in ${dirRel}/${f}`);
+      txt.split('\n').forEach((ln, idx) => {
+        if (ln.includes('MathUtils.smoothstep') || ln.includes('function smoothstep')) return;
+        const rx = /smoothstep\(\s*([^,]+),\s*([^,]+),/g;
+        let m;
+        while ((m = rx.exec(ln)) !== null) {
+          const a = m[1].trim(), b = m[2].trim();
+          const na = Number(a), nb = Number(b);
+          if (!Number.isNaN(na) && !Number.isNaN(nb)) {
+            assert.ok(na < nb, `Inverted GLSL smoothstep at ${dirRel}/${f}:${idx + 1}: ${ln.trim()}`);
+          }
+          const ma = a.match(/^([a-zA-Z_]\w*)\s*([+-])\s*([\d.]+)$/);
+          const mb = b.match(/^([a-zA-Z_]\w*)\s*([+-])\s*([\d.]+)$/);
+          if (ma && mb && ma[1] === mb[1]) {
+            const va = (ma[2] === '-' ? -1 : 1) * Number(ma[3]);
+            const vb = (mb[2] === '-' ? -1 : 1) * Number(mb[3]);
+            assert.ok(va < vb, `Inverted GLSL smoothstep at ${dirRel}/${f}:${idx + 1}: ${ln.trim()}`);
+          }
+        }
+      });
+      const impRx = /from\s+['"](\.[^'"]+)['"]/g;
+      let im;
+      while ((im = impRx.exec(txt)) !== null) {
+        const [relSpec, qs = ''] = im[1].split('?');
+        const target = path.relative(ROOT, path.resolve(path.dirname(abs), relSpec));
+        if (!importQsByTarget.has(target)) importQsByTarget.set(target, new Set());
+        importQsByTarget.get(target).add(qs);
+      }
+    }
+  }
+  for (const [target, qsSet] of importQsByTarget.entries()) {
+    assert.equal(qsSet.size, 1, `Mismatched ?v= query strings for ${target}: ${[...qsSet].join(', ')}`);
+  }
+  const htmlFull = fs.readFileSync(path.join(ROOT, 'web/v7-opening.html'), 'utf8');
+  assert.ok(!htmlFull.includes('时辰帖'), 'Legacy term "时辰帖" found in web/v7-opening.html');
+  assert.ok(!/\bMonet\b/i.test(htmlFull), 'Legacy reference "Monet" found in web/v7-opening.html');
   assertAcyclic(['web/js/v7-opening.js']);
   await testOpeningFactoriesRuntime();
   console.log(`[PASS] full phase (v7-opening.js=${openingLines} lines, v7-opening.html=${readLines('web/v7-opening.html').length} lines)`);
@@ -198,7 +249,7 @@ async function testFullPhase() {
 
 let runtimeHooksRegistered = false;
 async function testOpeningFactoriesRuntime() {
-  const threeUrl = pathToFileURL(path.join(ROOT, 'public/vendor/three/three.module.js')).href;
+  const threeUrl = pathToFileURL(path.join(ROOT, 'public/vendor/three/three.module.min.js')).href;
   const jsmDir = path.join(ROOT, 'public/vendor/three/jsm');
   if (!runtimeHooksRegistered) {
     runtimeHooksRegistered = true;
@@ -336,6 +387,7 @@ async function testOpeningFactoriesRuntime() {
     const materials = createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso: 4, isMobile: false });
     assert.ok(materials.taijiArrayTex, 'materials must return taijiArrayTex');
     assert.ok(materials.cloudSeaRealTex, 'materials must return cloudSeaRealTex');
+    assert.equal(materials.artifactSpot.isSpotLight, true, 'artifactSpot must use single-frustum SpotLight (not 6-face PointLight)');
 
     let envSystem = null;
     const mirrorWater = createMirrorWaterSystem({
@@ -344,9 +396,14 @@ async function testOpeningFactoriesRuntime() {
       playWaterDropChime: () => {}
     });
     const archSystem = buildTerrace12Architecture({ scene, fogAct1, materials });
+    assert.ok(archSystem.archPortalMat?.uniforms?.uTaijiPhase, 'archPortalMat must expose uTaijiPhase uniform');
+    assert.equal(typeof mirrorWater.dispose, 'function', 'mirrorWater must expose dispose()');
     envSystem = buildMountainEnvironment({
-      scene, fogAct1, cloudPuffTexs: materials.cloudPuffTexs, maxAniso: 4, isMobile: false, curDpr: 1
+      scene, fogAct1, cloudPuffTexs: materials.cloudPuffTexs, maxAniso: 4, isMobile: false, curDpr: 1, loadTex
     });
+    assert.equal(typeof envSystem.setTaijiInspectFade, 'function', 'envSystem must expose setTaijiInspectFade()');
+    envSystem.setTaijiInspectFade(0.5, 0.05);
+    envSystem.setTaijiInspectFade(0, 0.05);
     const winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials });
     assert.equal(winBeams.isBeamsGlbLoaded(), true, 'GLB loader callback must complete cleanly without ReferenceError');
 
@@ -368,9 +425,15 @@ async function testOpeningFactoriesRuntime() {
       t: 2.0, dt: 0.016, gateActive: true, camera, raycaster,
       mouseNdc: state.mouseNdc, currentP: 0.88, summitMix: 0.9, curFog: fogAct1
     });
-    assert.equal(cloudIp.feishuFlock.length, 3, 'Nanyan flying squirrel flock must have 3 distant gliders');
+    assert.equal(cloudIp.feishuFlock.length, 4, 'Nanyan flying squirrel ecological pool must have 4 gliders');
     assert.ok(cloudIp.masterVignette, 'Left cloud-sea ink master vignette must exist');
     assert.equal(cloudIp.getUnlockedWonders().length, 3, 'All 3 cloud-sea IP wonders must unlock cleanly');
+    assert.equal(typeof cloudIp.dispose, 'function', 'cloudIp must expose dispose()');
+
+    const { wudangAudio, PENTATONIC_RATES } = await import(pathToFileURL(path.join(ROOT, 'web/js/v7-audio-engine.js')).href);
+    assert.equal(wudangAudio.PENTATONIC_RATES, PENTATONIC_RATES, 'wudangAudio must expose PENTATONIC_RATES on instance');
+    assert.equal(typeof wudangAudio.dispose, 'function', 'wudangAudio must expose dispose()');
+    assert.equal(wudangAudio.getDiagnostics().pentatonicQuantized, true, 'wudangAudio diagnostics must confirm pentatonic quantization');
 
     // Exercise per-frame updates & delayed water-click ripple callback
     mirrorWater.spawnWaterClickFX(0, 0, -12, mirrorWater.mirrorTerrace1, 1.5);
@@ -382,7 +445,7 @@ async function testOpeningFactoriesRuntime() {
       archPortalMat: archSystem.archPortalMat, archPortalMesh: archSystem.archPortalMesh
     });
     envSystem.updateFloatingLeaves({ t: 2.0, dt: 0.016, activeTIdx: 1, cursorWorld: state.cursorWorld, camera, vel: 0.02 });
-    winBeams.updateWindowsAndBeams({ t: 2.0, dt: 0.016, camera, raycaster, curFog: fogAct1, state });
+    winBeams.updateWindowsAndBeams({ t: 2.0, dt: 0.016, camera, raycaster, curFog: fogAct1, curFogDensity: 0.0046, state });
 
     const mockAudio = {
       unlockFromGesture() {}, setSoundEnabled() {}, playDaoistQing() {}, playWoodMortise() {},
@@ -413,7 +476,11 @@ async function testOpeningFactoriesRuntime() {
     });
     hud.updateStageUI(0.15, 600);
     hud.updateFloatingArtworkLabels();
+    hud.trackDwell(0.5, 0.01);
     scrollCtrl.syncEpilogueScrollState();
+    mirrorWater.dispose();
+    cloudIp.dispose();
+    wudangAudio.dispose();
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
@@ -453,7 +520,9 @@ async function testCfPhase() {
     'twelve_beams_baked.glb',
     'models/wudang_feishu.glb',
     'models/wudang_taiji_master.glb',
-    'models/wudang_xuanwu.glb'
+    'models/wudang_xuanwu.glb',
+    'vendor/three/three.module.min.js',
+    'vendor/three/three.core.min.js'
   ];
   for (const rel of mustExistRegular) {
     const p = path.join(distDir, rel);
@@ -499,7 +568,13 @@ async function testCfPhase() {
   const wranglerCfg = JSON.parse(wranglerRaw);
   assert.equal(wranglerCfg.name, 'wudang-qingyun', 'wrangler.jsonc name must be wudang-qingyun');
   assert.equal(wranglerCfg.assets?.directory, './dist', 'wrangler.jsonc assets.directory must be ./dist');
-  console.log('[PASS] cf phase (dist/ verified symlink-free + byte-parity + valid wrangler.jsonc)');
+  const distHeaders = fs.readFileSync(path.join(distDir, '_headers'), 'utf8');
+  assert.ok(distHeaders.includes('X-Frame-Options: SAMEORIGIN'), 'dist/_headers must set X-Frame-Options');
+  assert.ok(distHeaders.includes("Content-Security-Policy: frame-ancestors 'self'"), 'dist/_headers must set CSP frame-ancestors');
+  assert.ok(distHeaders.includes('/models/*'), 'dist/_headers must cache /models/* GLB assets');
+  assert.ok(!fs.existsSync(path.join(distDir, 'vendor/three/three.core.js')), 'dist/ must not ship unminified three.core.js');
+  assert.ok(!fs.existsSync(path.join(distDir, 'pbr/coast_sand_rocks_02_diff.jpg')), 'dist/ must not ship dead coast_sand_rocks_02 PBR');
+  console.log('[PASS] cf phase (dist/ verified symlink-free + byte-parity + minified vendor + valid wrangler.jsonc)');
 }
 
 (async () => {

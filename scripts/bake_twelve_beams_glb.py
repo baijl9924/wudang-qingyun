@@ -595,13 +595,13 @@ def build_scene_nodes():
     nodes["Pillar_Core"] = {"mat": 0, "builder": b_pillar, "meta": {"kind": "pillar"}}
 
     # 3. Recessed Dark Mortise Pockets (真卯眼槽 — crisp staggered slots visible on all 8 column facets during explode!)
-    # Rich architectural hierarchy: varied lengths, hefty rectangular cross-sections, staggered 0° / 30° / 60° azimuths
+    # Authentic Chinese timber framing hierarchy: orthogonal 0°/90° primary tie-beams + 45° diagonal hip-beams + 0°/90° upper eave cantilevers!
     b_mortise = MeshBuilder()
     tier_specs = [
         # (tier_idx, y_h, count, ang_offset, beam_len, beam_w, beam_h, style)
-        (0, 0.84, 4, 0.0,             1.06, 0.118, 0.176, "main_tie"),
-        (1, 1.38, 4, math.pi / 4.0,   1.18, 0.104, 0.158, "diagonal_moon"),
-        (2, 1.92, 4, math.pi / 12.0,  0.96, 0.094, 0.142, "upper_eave"),
+        (0, 0.84, 4, 0.0,             1.12, 0.120, 0.178, "main_tie"),
+        (1, 1.38, 4, math.pi / 4.0,   1.04, 0.106, 0.158, "diagonal_moon"),
+        (2, 1.92, 4, 0.0,             0.94, 0.094, 0.142, "upper_eave"),
     ]
     for tier_idx, yh, cnt, aoff, blen, bw, bh, _ in tier_specs:
         for k in range(cnt):

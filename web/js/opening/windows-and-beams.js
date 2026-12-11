@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=4';
+import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=6';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
   const {
@@ -479,7 +479,7 @@ const twelveBeams = [];
 const tierHeights = [-0.46, 0.04, 0.54];
 for (let tier = 0; tier < 3; tier++) {
   for (let b = 0; b < 4; b++) {
-    const ang = (b * Math.PI) / 2 + tier * (Math.PI / 6);
+    const ang = (b * Math.PI) / 2 + (tier === 1 ? Math.PI / 4 : 0);
     const len = 1.24 - tier * 0.08;
     const beam = new THREE.Group();
     const woodBar = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.125, len), timberMat);
@@ -574,7 +574,7 @@ let mortiseGuideLines = null;
 const glbMovables = [];
 let beamsGlbLoaded = false;
 const beamsGltfLoader = new GLTFLoader(loadMgr);
-beamsGltfLoader.load('/twelve_beams_baked.glb?v=5', (gltf) => {
+beamsGltfLoader.load('/twelve_beams_baked.glb?v=6', (gltf) => {
   const glbRoot = gltf.scene;
   glbRoot.scale.setScalar(0.84);
   const replacedOrigMats = new Set();
@@ -669,7 +669,7 @@ const tmpEuler = new THREE.Euler();
 const tmpQuat = new THREE.Quaternion();
 const tmpTargetQuat = new THREE.Quaternion();
 
-function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, state }) {
+function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity, state }) {
   if (state.inspecting && state.inspecting.kind === 'window') {
     raycaster.setFromCamera(state.mouseNdc, camera);
   }
@@ -732,6 +732,9 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, state }) {
     we.mat.uniforms.uAnim.value = we.animVal;
     we.mat.uniforms.uParallax.value.set(state.mouseSmooth.x, state.mouseSmooth.y);
     we.mat.uniforms.uFogColor.value.copy(curFog);
+    if (typeof curFogDensity === 'number') {
+      we.mat.uniforms.uFogDensity.value = curFogDensity * 0.85;
+    }
   }
 
   // Restrained meditative museum turn (slows even further during close disassembly inspection!)

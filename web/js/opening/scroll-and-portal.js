@@ -1,8 +1,9 @@
 import {
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
-  TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
+  TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
-} from './scene-data.js?v=4';
+} from './scene-data.js?v=6';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=3';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -59,6 +60,7 @@ export function createScrollAndPortalController({
       motifId: w.motifId
     })),
     { id: 'twelve_beams', title: TWELVE_BEAMS_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
+    { id: TAIJI_MASTER_INFO.id, title: TAIJI_MASTER_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
     { id: TAIJI_CLOUD_INFO.id, title: TAIJI_CLOUD_INFO.title, altitudeM: 720, actId: 'act2', motifId: 'zixiao_music' },
     { id: FEISHU_INFO.id, title: FEISHU_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
     { id: DRAGON_INFO.id, title: DRAGON_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
@@ -95,6 +97,8 @@ export function createScrollAndPortalController({
   let portalTween = null;
   let entryGlideTween = null;
   let entryRippleTimer = 0;
+  let preReplayP = null;
+  let epilogueHandoffUntil = 0;
 
   function cancelScrollTween() {
     if (activeScrollTween) {
@@ -149,8 +153,12 @@ export function createScrollAndPortalController({
       if (epilogue) epilogue.setSummitTriggerVisible(false);
       audioHooks.updateEpilogueAudio(frac);
     } else if (state.inEpilogue || state.epiloguePaused || stageEl.style.opacity !== '' || document.body.classList.contains('in-epilogue')) {
+      const wasInEpilogue = state.inEpilogue;
       state.inEpilogue = false;
       state.epiloguePaused = false;
+      if (wasInEpilogue && state.targetP > 0.92) {
+        state.targetP = 0.91;
+      }
       audioHooks.updateEpilogueAudio(0);
       document.body.classList.remove('in-epilogue');
       stageEl.style.opacity = '';
@@ -182,6 +190,10 @@ export function createScrollAndPortalController({
   // Single-source-of-truth wheel & native-touch scroll engine
   window.addEventListener('wheel', (e) => {
     if (!state.entered || state.interludeActive || state.portalZooming) return;
+    if (performance.now() < epilogueHandoffUntil) {
+      e.preventDefault();
+      return;
+    }
     if (e.target && e.target.closest && e.target.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) return;
     if (epilogue && epilogue.getState().modalOpen) return;
     const maxS = getTrackMaxScroll();
@@ -199,15 +211,23 @@ export function createScrollAndPortalController({
     let dy = e.deltaY;
     if (e.deltaMode === 1) dy *= 26;
     else if (e.deltaMode === 2) dy *= 240;
-    if (state.targetP >= 0.996 && dy > 0 && epilogueSectionEl) return;
+    // Effortless Summit -> Epilogue auto-handoff: 2-3 downward notches on Golden Summit glide directly into Act 5!
+    if ((state.targetP >= 0.945 || state.currentP >= 0.94) && dy > 0 && epilogueSectionEl) {
+      e.preventDefault();
+      epilogueHandoffUntil = performance.now() + 750;
+      scrollToEpilogue(false);
+      return;
+    }
     e.preventDefault();
-    // Serene temple-stroll pacing (~1.7m per wheel notch + ±0.020 lead cap so fast flicks/trackpads never surge)
+    const onSummitTail = state.currentP >= 0.85 && dy > 0;
     dy = THREE.MathUtils.clamp(dy, -90, 90);
-    const nextTarget = THREE.MathUtils.clamp(state.targetP + dy * 0.00009, 0, 1);
+    const stepMul = onSummitTail ? 0.00026 : 0.000125;
+    const leadCap = onSummitTail ? 0.045 : 0.026;
+    const nextTarget = THREE.MathUtils.clamp(state.targetP + dy * stepMul, 0, 1);
     state.targetP = THREE.MathUtils.clamp(
       nextTarget,
-      Math.max(0, state.currentP - 0.020),
-      Math.min(1, state.currentP + 0.020)
+      Math.max(0, state.currentP - leadCap),
+      Math.min(1, state.currentP + leadCap)
     );
     syncWindowScroll(state.targetP * maxS, 200);
     wakeAltRuler();
@@ -221,22 +241,6 @@ export function createScrollAndPortalController({
     cancelEntryGlide();
     cancelScrollTween();
   }, { passive: true });
-
-  function captureLive3DSnapshot() {
-    try {
-      renderOne3DFrame();
-      const glCanvas = renderer.domElement;
-      if (!glCanvas || !glCanvas.width || !glCanvas.height) return null;
-      const snap = document.createElement('canvas');
-      snap.width = glCanvas.width;
-      snap.height = glCanvas.height;
-      const sctx = snap.getContext('2d');
-      sctx.drawImage(glCanvas, 0, 0);
-      return snap;
-    } catch (_) {
-      return null;
-    }
-  }
 
   function restore3DFromEpilogue(p = 0.88) {
     if (!state.entered) enterExperience(false);
@@ -271,11 +275,10 @@ export function createScrollAndPortalController({
 
   epilogue = initV7Epilogue({
     onReturnTo3D: () => restore3DFromEpilogue(0.88),
-    onReturnToGate: () => restore3DFromEpilogue(0.13),
+    onReturnToGate: () => restore3DFromEpilogue(0.0),
     onToggleAudio: () => audioHooks.toggleAudio(),
-    onPlayBell: () => wudangAudio.playTempleBell({ gain: 0.54, rate: 0.96, pan: 0, duckDb: -3.0 }),
-    getBehaviorStats,
-    captureLive3DSnapshot
+    onPlayBell: () => wudangAudio.playTempleBell({ gain: 0.54, rate: PENTATONIC_RATES.BELL_C3, pan: 0, duckDb: -3.0 }),
+    getBehaviorStats
   });
 
   function scrollToProgress(p, dur = 1.45) {
@@ -336,8 +339,9 @@ export function createScrollAndPortalController({
     ScrollTrigger.refresh();
     const maxScroll = Math.max(1, trackEl.offsetHeight - window.innerHeight);
     const useGlide = glide && !prefersReduced;
-    const pStart = useGlide ? 0.09 : 0.13;
-    const pEnd = 0.13;
+    // Land cleanly at 180M Xuanyue Gate entrance (p = 0.00, z = +5.4) so visitors get the full
+    // opening mirror-water runway to familiarize themselves with controls before the first gallery window!
+    const pStart = 0.0;
 
     syncWindowScroll(pStart * maxScroll, 240);
 
@@ -352,46 +356,72 @@ export function createScrollAndPortalController({
     camera.lookAt(state.camCurLook);
 
     setActiveTerrace(1, camera.position.z);
-    triggerRipple(mirrorTerrace1, 0.0, -9.5, 0.72, state.simTime);
+    triggerRipple(mirrorTerrace1, 0.0, -3.5, 0.72, state.simTime);
     updateStageUI(pStart, s0.alt);
+    wakeAltRuler();
     renderOne3DFrame();
 
     if (useGlide) {
-      const glideObj = { p: pStart };
-      entryGlideTween = gsap.to(glideObj, {
-        p: pEnd,
-        duration: 2.6,
-        ease: 'power2.out',
-        onUpdate: () => {
-          state.targetP = glideObj.p;
-          syncWindowScroll(state.targetP * getTrackMaxScroll(), 180);
-        },
-        onComplete: () => {
-          entryGlideTween = null;
-          state.targetP = pEnd;
-          syncWindowScroll(pEnd * getTrackMaxScroll(), 220);
-        }
-      });
       entryRippleTimer = setTimeout(() => {
         entryRippleTimer = 0;
         if (!state.interludeActive && !state.glPaused) {
-          triggerRipple(mirrorTerrace1, -0.35, -13.2, 0.54, state.simTime);
+          triggerRipple(mirrorTerrace1, -0.35, -7.2, 0.54, state.simTime);
         }
       }, 680);
     }
+  }
+
+  function restoreProgressAfterReplay(p) {
+    if (state.revealed3DForRun) return;
+    state.revealed3DForRun = true;
+    cancelEntryGlide();
+    cancelScrollTween();
+    state.glPaused = false;
+    state.entered = true;
+    document.body.classList.remove('locked');
+    if (heroVeilEl) heroVeilEl.classList.add('entered');
+    if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
+    if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+    gateLayer.style.opacity = '0';
+
+    ScrollTrigger.refresh();
+    const maxScroll = Math.max(1, trackEl.offsetHeight - window.innerHeight);
+    const clamped = THREE.MathUtils.clamp(p, 0, 0.99);
+    syncWindowScroll(clamped * maxScroll, 240);
+
+    state.targetP = clamped;
+    state.currentP = clamped;
+    state.prevP = clamped;
+    const s0 = sampleRoute(clamped);
+    state.camCurPos.copy(s0.pos);
+    state.camCurLook.copy(s0.look);
+    camera.position.copy(state.camCurPos);
+    camera.lookAt(state.camCurLook);
+    setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
+    updateStageUI(clamped, s0.alt);
+    renderOne3DFrame();
   }
 
   const interlude = createWudangInterlude({
     frameCount: 360,
     manifestUrl: '/real_v7/prologue_mix/manifest.json?v=5',
     onReveal3D: () => {
-      reveal3DTerrace1({ glide: true });
+      if (preReplayP !== null) {
+        restoreProgressAfterReplay(preReplayP);
+      } else {
+        reveal3DTerrace1({ glide: true });
+      }
       if (state.preferredSound) {
         audioHooks.initAudio({ fadeSec: 1.6, playEntryBell: false });
       }
     },
     onComplete: () => {
-      reveal3DTerrace1({ glide: false });
+      if (preReplayP !== null) {
+        restoreProgressAfterReplay(preReplayP);
+        preReplayP = null;
+      } else {
+        reveal3DTerrace1({ glide: false });
+      }
       state.interludeActive = false;
       state.portalZooming = false;
       state.glPaused = false;
@@ -444,11 +474,12 @@ export function createScrollAndPortalController({
     if (state.portalZooming || state.interludeActive) {
       skipInterludeImmediate();
     }
-    if (!state.entered) enterExperience(false);
+    if (!state.entered) enterExperience(false, { silent: true });
     cancelEntryGlide();
     cancelScrollTween();
     closeDrawer();
     clear3DHoverChrome();
+    gateLayer.style.opacity = '0';
     state.bgVisible = false;
     state.targetP = 1.0;
     state.currentP = 1.0;
@@ -464,8 +495,9 @@ export function createScrollAndPortalController({
         syncWindowScroll(destY, 320);
         syncEpilogueScrollState();
       } else {
+        virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + 800);
         if ((window.scrollY || 0) < thresholdY) {
-          syncWindowScroll(thresholdY, 320);
+          syncWindowScroll(thresholdY, 750);
         }
         syncEpilogueScrollState();
         if (epilogue && typeof epilogue.scrollToEpilogue === 'function') {
@@ -559,6 +591,7 @@ export function createScrollAndPortalController({
   function replayInterlude() {
     if (state.interludeActive || state.portalZooming) return;
     closeDrawer();
+    preReplayP = state.entered ? THREE.MathUtils.clamp(state.currentP, 0, 0.99) : null;
     state.revealed3DForRun = false;
     state.interludeActive = true;
     state.glPaused = true;
@@ -566,7 +599,7 @@ export function createScrollAndPortalController({
     interlude.play({ withSound: state.preferredSound });
   }
 
-  function enterExperience(autoGlide = true) {
+  function enterExperience(autoGlide = true, { silent = false } = {}) {
     if (!getHeroReady()) completeHeroPreloader();
     if (portalTween) {
       portalTween.kill();
@@ -586,14 +619,15 @@ export function createScrollAndPortalController({
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
     if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+    gateLayer.style.opacity = '0';
     document.getElementById('altRuler').classList.add('visible');
     document.getElementById('stageCaption').classList.add('visible');
     document.getElementById('scrollCue').classList.add('show');
     if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
-    if (state.preferredSound) audioHooks.initAudio();
+    if (!silent && state.preferredSound) audioHooks.initAudio();
     ScrollTrigger.refresh();
     if (autoGlide) {
-      scrollToProgress(0.16, 2.2);
+      scrollToProgress(0.0, 0.8);
     }
   }
 
@@ -603,6 +637,24 @@ export function createScrollAndPortalController({
   }
   if (replayIntroBtn) {
     replayIntroBtn.addEventListener('click', () => replayInterlude());
+  }
+
+  document.querySelectorAll('.brand-mark').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (state.interludeActive || state.portalZooming) return;
+      if (state.inspecting) closeDrawer();
+      if (state.inEpilogue) {
+        restore3DFromEpilogue(0.0);
+      } else if (state.entered) {
+        scrollToProgress(0.0, 1.6);
+      }
+    });
+  });
+
+  const shichenEpilogueBtn = document.getElementById('shichenEpilogueBtn');
+  if (shichenEpilogueBtn) {
+    shichenEpilogueBtn.addEventListener('click', () => scrollToEpilogue(false));
   }
 
   document.querySelectorAll('.alt-stop[data-p]').forEach((btn) => {
