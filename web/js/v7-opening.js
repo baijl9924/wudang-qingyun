@@ -25,7 +25,7 @@ import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=5';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=6';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=7';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=5';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=6';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -597,12 +597,12 @@ renderer.setAnimationLoop(() => {
     lowCount = 0;
   }
 
-  // 1. Brisk virtual scroll inertia across all 3 stairways
+  // 1. Measured temple-stroll scroll inertia across terraces & all 3 stairways
   const onStair1 = THREE.MathUtils.smoothstep(state.currentP, 0.29, 0.34) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.37, 0.41));
   const onStair2 = THREE.MathUtils.smoothstep(state.currentP, 0.53, 0.57) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.60, 0.63));
   const onStair3 = THREE.MathUtils.smoothstep(state.currentP, 0.72, 0.76) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.83));
   const onStairs = Math.max(onStair1, onStair2, onStair3);
-  const dampRate = THREE.MathUtils.lerp(7.2, 4.8, onStairs);
+  const dampRate = THREE.MathUtils.lerp(4.4, 3.2, onStairs);
   state.currentP += (state.targetP - state.currentP) * (1.0 - Math.exp(-dampRate * dt));
   const vel = Math.abs(state.currentP - state.prevP) / Math.max(dt, 0.001);
   state.prevP = state.currentP;
@@ -638,7 +638,7 @@ renderer.setAnimationLoop(() => {
     desiredLook.x += state.mouseSmooth.x * 0.36;
     desiredLook.y += state.mouseSmooth.y * 0.28;
   }
-  const camTight = state.inspecting ? 5.0 : 12.0;
+  const camTight = state.inspecting ? 5.0 : 7.5;
   state.camCurPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
   state.camCurLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
   camera.position.copy(state.camCurPos);

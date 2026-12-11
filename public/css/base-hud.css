@@ -71,7 +71,7 @@ body.locked {
 #openingTrack {
   position: relative;
   width: 100%;
-  height: 1120vh;
+  height: 1680vh;
   z-index: 0;
   pointer-events: none;
 }

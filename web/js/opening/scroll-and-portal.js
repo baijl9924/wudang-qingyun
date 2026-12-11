@@ -203,13 +203,14 @@ export function createScrollAndPortalController({
       return;
     }
     let dy = e.deltaY;
-    if (e.deltaMode === 1) dy *= 34;
-    else if (e.deltaMode === 2) dy *= 480;
+    if (e.deltaMode === 1) dy *= 26;
+    else if (e.deltaMode === 2) dy *= 240;
     if (state.targetP >= 0.996 && dy > 0 && epilogueSectionEl) return;
     e.preventDefault();
-    dy = THREE.MathUtils.clamp(dy, -360, 360);
-    state.targetP = THREE.MathUtils.clamp(state.targetP + dy * 0.00046, 0, 1);
-    syncWindowScroll(state.targetP * maxS, 140);
+    // Measured temple-stroll pacing (~3.9m per wheel notch, capped at ~5.5m per rapid flick so exhibits never overshoot)
+    dy = THREE.MathUtils.clamp(dy, -140, 140);
+    state.targetP = THREE.MathUtils.clamp(state.targetP + dy * 0.00018, 0, 1);
+    syncWindowScroll(state.targetP * maxS, 180);
     wakeAltRuler();
   }, { passive: false });
 
