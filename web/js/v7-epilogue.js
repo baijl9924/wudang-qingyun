@@ -8,6 +8,7 @@
  */
 
 import { wudangAudio } from './v7-audio-engine.js?v=1';
+import { initWudangFigurineShop } from './v7-figurine-shop.js?v=2';
 import {
   CURATED_SEAL_CHARS,
   CLOUD_WONDER_META,
@@ -119,6 +120,10 @@ export function initV7Epilogue({
   const exportHintEl = document.getElementById('shichenExportHint');
 
   const epilogueEl = document.getElementById('epilogueSection');
+  const epiShopEl = document.getElementById('epiShopSection');
+  const epiGotoShopBtn = document.getElementById('epiGotoShopBtn');
+  const epiTopShopBtn = document.getElementById('epiTopShopBtn');
+  const epiFinShopBtn = document.getElementById('epiFinShopBtn');
   const epiOpenShichenBtn = document.getElementById('epiOpenShichenBtn');
   const epiReturn3DBtn = document.getElementById('epiReturn3DBtn');
   const epiTopShichenBtn = document.getElementById('epiTopShichenBtn');
@@ -171,6 +176,7 @@ export function initV7Epilogue({
   let lightboxIdx = -1;
   let routesData = null;
   let dataLoaded = false;
+  let figurineShop = null;
 
   // Perspective Gallery physics state
   let catCur = 0;
@@ -1725,6 +1731,7 @@ export function initV7Epilogue({
     ensureEpiloguePreloaded();
     if (!epilogueEl) return;
     closeShichenModal();
+    if (figurineShop) figurineShop.refreshWonders();
     epilogueEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -1735,6 +1742,29 @@ export function initV7Epilogue({
   if (epiOpenShichenBtn) epiOpenShichenBtn.addEventListener('click', triggerOpenShichen);
   if (epiTopShichenBtn) epiTopShichenBtn.addEventListener('click', triggerOpenShichen);
   if (epiFinShichenBtn) epiFinShichenBtn.addEventListener('click', triggerOpenShichen);
+
+  figurineShop = initWudangFigurineShop({
+    mountEl: epiShopEl,
+    getUnlockedWonders: () => {
+      try {
+        const stats = typeof getBehaviorStats === 'function' ? getBehaviorStats() : null;
+        return Array.isArray(stats?.unlockedWonders) ? stats.unlockedWonders : [];
+      } catch (_) {
+        return [];
+      }
+    },
+    onOpenShichenModal: triggerOpenShichen
+  });
+
+  const triggerGotoShop = () => {
+    if (figurineShop) {
+      figurineShop.refreshWonders();
+      figurineShop.scrollToShop();
+    }
+  };
+  if (epiGotoShopBtn) epiGotoShopBtn.addEventListener('click', triggerGotoShop);
+  if (epiTopShopBtn) epiTopShopBtn.addEventListener('click', triggerGotoShop);
+  if (epiFinShopBtn) epiFinShopBtn.addEventListener('click', triggerGotoShop);
 
   const triggerReturn3D = () => {
     try { onReturnTo3D(); } catch (_) {}
@@ -1803,9 +1833,11 @@ export function initV7Epilogue({
   }
 
   function getState() {
+    const shopState = figurineShop ? figurineShop.getState() : null;
     return {
       triggerVisible,
       modalOpen,
+      shopState,
       isCardBack,
       cardRotY: Math.round(card3D.renderRotY * 10) / 10,
       cardRotX: Math.round(card3D.renderRotX * 10) / 10,

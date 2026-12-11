@@ -1,0 +1,839 @@
+/* =====================================================================
+   WUDANG CRAFT ATELIER — 3D CULTURAL-CREATIVE CONCEPT EXHIBIT VITRINE
+   Harmonized with Oriental Four-Color Law (#090c10 / #F6F1E7 / #8C2D23 / #D4AF6A)
+   Zero AI Images · Zero Form Inputs · Pure Museum-Vitrine Aesthetic
+   ===================================================================== */
+
+.fig-shop-section {
+  position: relative;
+  padding: clamp(64px, 9vh, 108px) var(--epi-gutter, clamp(20px, 4.4vw, 68px)) clamp(56px, 8vh, 96px);
+  border-top: 1px solid var(--epi-line, rgba(246, 241, 231, 0.14));
+  background:
+    radial-gradient(ellipse 64% 48% at 32% 46%, rgba(212, 175, 106, 0.075) 0%, rgba(140, 45, 35, 0.03) 42%, rgba(9, 12, 16, 0) 76%),
+    linear-gradient(180deg, #0b0f15 0%, #090c10 100%);
+  color: var(--epi-ink, #F6F1E7);
+}
+
+.fig-shop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 18px 36px;
+  margin-bottom: clamp(26px, 3.8vh, 42px);
+}
+
+.fig-shop-kicker {
+  font-size: 10.5px;
+  letter-spacing: 3.4px;
+  color: var(--gold, #D4AF6A);
+  opacity: 0.88;
+  margin-bottom: 10px;
+}
+
+.fig-shop-head h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(24px, 2.8vw, 40px);
+  letter-spacing: 4px;
+  color: var(--epi-ink, #F6F1E7);
+  line-height: 1.25;
+}
+
+.fig-shop-sub {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  letter-spacing: 1px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.48));
+  max-width: 56ch;
+}
+
+.fig-head-colophon {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-left: 16px;
+  border-left: 1px solid rgba(212, 175, 106, 0.28);
+  text-align: right;
+}
+
+.fig-head-colophon strong {
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 2.2px;
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-head-colophon span {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.52));
+}
+
+/* ----- MAIN ASYMMETRIC MUSEUM VITRINE GRID ----- */
+.fig-vitrine-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: clamp(22px, 3vw, 44px);
+  align-items: stretch;
+}
+
+/* Left: Live 3D Illuminated Studio Plinth Stage */
+.fig-stage-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(246, 241, 231, 0.12);
+  background:
+    radial-gradient(ellipse 72% 62% at 50% 44%, rgba(212, 175, 106, 0.11) 0%, rgba(22, 30, 42, 0.56) 46%, rgba(8, 11, 16, 0.96) 100%);
+  min-height: clamp(420px, 58vh, 620px);
+  overflow: hidden;
+}
+
+.fig-stage-col.light-cool {
+  background:
+    radial-gradient(ellipse 72% 62% at 50% 44%, rgba(132, 176, 198, 0.14) 0%, rgba(18, 28, 38, 0.62) 48%, rgba(8, 11, 16, 0.96) 100%);
+}
+
+/* Architectural brass corner ticks inside vitrine */
+.fig-stage-col::before,
+.fig-stage-col::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  pointer-events: none;
+  z-index: 2;
+  border: 1px solid rgba(212, 175, 106, 0.14);
+}
+
+.fig-stage-col::after {
+  inset: 17px;
+  border-color: rgba(246, 241, 231, 0.05);
+}
+
+.fig-stage-top {
+  position: absolute;
+  top: 24px;
+  left: 26px;
+  right: 26px;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.fig-stage-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fig-seal-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  background: var(--cinnabar, #8C2D23);
+  border: 1px solid rgba(246, 241, 231, 0.76);
+  color: var(--paper, #F6F1E7);
+  font-family: var(--kai);
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(140, 45, 35, 0.45);
+}
+
+.fig-stage-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fig-stage-realm {
+  font-size: 10.5px;
+  letter-spacing: 2.4px;
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-stage-no {
+  font-family: var(--serif);
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--epi-ink-70, rgba(246, 241, 231, 0.70));
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-stage-top-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.fig-wonder-badge {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid rgba(212, 175, 106, 0.48);
+  background: rgba(14, 24, 30, 0.80);
+  backdrop-filter: blur(8px);
+  color: var(--gold, #D4AF6A);
+  font-size: 10.5px;
+  letter-spacing: 1.4px;
+}
+
+.fig-wonder-badge.is-unlocked {
+  display: inline-flex;
+}
+
+.fig-wonder-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold, #D4AF6A);
+  box-shadow: 0 0 8px rgba(212, 175, 106, 0.85);
+}
+
+.fig-canvas-wrap {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 390px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fig-canvas-wrap.is-dragging {
+  cursor: grabbing;
+}
+
+.fig-canvas-wrap canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fig-loader-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(9, 12, 16, 0.62);
+  backdrop-filter: blur(6px);
+  color: var(--gold, #D4AF6A);
+  font-size: 12px;
+  letter-spacing: 2.6px;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.fig-loader-veil.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.fig-loader-ring {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 106, 0.24);
+  border-top-color: var(--gold, #D4AF6A);
+  animation: figSpin 0.9s linear infinite;
+}
+
+@keyframes figSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Bottom Floating Turntable Control Bar */
+.fig-stage-bar {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  z-index: 4;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 18px 10px 8px;
+  background: linear-gradient(180deg, rgba(8, 11, 16, 0) 0%, rgba(8, 11, 16, 0.72) 100%);
+  pointer-events: none;
+}
+
+.fig-stage-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.fig-ctrl-btn {
+  background: rgba(12, 16, 23, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(246, 241, 231, 0.22);
+  color: var(--epi-ink-70, rgba(246, 241, 231, 0.82));
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+  white-space: nowrap;
+}
+
+.fig-ctrl-btn:hover {
+  border-color: var(--gold, #D4AF6A);
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-ctrl-btn.is-active {
+  border-color: rgba(212, 175, 106, 0.76);
+  color: #F2D79B;
+  background: rgba(26, 28, 36, 0.90);
+}
+
+.fig-ctrl-btn.is-explode {
+  border-color: rgba(206, 82, 66, 0.88);
+  color: var(--paper, #F6F1E7);
+  background: rgba(140, 45, 35, 0.88);
+}
+
+.fig-stage-hint {
+  font-size: 10.5px;
+  letter-spacing: 1.6px;
+  color: rgba(246, 241, 231, 0.44);
+  text-align: right;
+}
+
+/* Right: Museum Catalog & Interactive Configurator */
+.fig-info-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 6px 0;
+}
+
+.fig-info-header {
+  border-bottom: 1px solid var(--epi-line, rgba(246, 241, 231, 0.14));
+  padding-bottom: 18px;
+}
+
+.fig-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.fig-badge-tag {
+  font-size: 11px;
+  letter-spacing: 2.2px;
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-alt-tag {
+  font-size: 11px;
+  letter-spacing: 1.8px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.48));
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(24px, 2.3vw, 34px);
+  letter-spacing: 3px;
+  color: var(--epi-ink, #F6F1E7);
+  line-height: 1.28;
+  margin-bottom: 6px;
+}
+
+.fig-subtitle {
+  font-size: 12.5px;
+  letter-spacing: 1.4px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.56));
+  margin-bottom: 16px;
+}
+
+.fig-status-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fig-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border: 1px solid rgba(212, 175, 106, 0.38);
+  background: rgba(212, 175, 106, 0.08);
+  color: var(--gold, #D4AF6A);
+  font-size: 11px;
+  letter-spacing: 1.6px;
+}
+
+.fig-status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold, #D4AF6A);
+}
+
+.fig-status-note {
+  font-size: 11.5px;
+  letter-spacing: 1.2px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.52));
+}
+
+.fig-quote {
+  font-family: var(--serif);
+  font-size: 14px;
+  line-height: 1.85;
+  letter-spacing: 0.7px;
+  color: rgba(246, 241, 231, 0.88);
+  padding-left: 14px;
+  border-left: 1.5px solid rgba(212, 175, 106, 0.48);
+}
+
+.fig-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fig-group-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  letter-spacing: 2.2px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.54));
+}
+
+.fig-group-label em {
+  font-style: normal;
+  color: var(--epi-ink-70, rgba(246, 241, 231, 0.82));
+  letter-spacing: 1.2px;
+}
+
+/* Finish Swatch Strip (3 or 4 options cleanly wrapped) */
+.fig-finish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+.fig-finish-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 11px;
+  background: rgba(17, 22, 30, 0.62);
+  border: 1px solid rgba(246, 241, 231, 0.14);
+  color: var(--epi-ink-70, rgba(246, 241, 231, 0.76));
+  font-family: var(--sans);
+  font-size: 11.5px;
+  letter-spacing: 0.8px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.fig-finish-btn:hover {
+  border-color: rgba(212, 175, 106, 0.52);
+  color: var(--epi-ink, #F6F1E7);
+}
+
+.fig-finish-btn.is-selected {
+  border-color: var(--gold, #D4AF6A);
+  background: rgba(212, 175, 106, 0.11);
+  color: var(--epi-ink, #F6F1E7);
+}
+
+.fig-swatch {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 241, 231, 0.45);
+  box-shadow: inset 0 0 0 2px rgba(9, 12, 16, 0.35);
+}
+
+.fig-finish-desc {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.56));
+}
+
+/* Edition Selector */
+.fig-edition-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fig-edition-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: rgba(17, 22, 30, 0.56);
+  border: 1px solid rgba(246, 241, 231, 0.14);
+  color: var(--epi-ink, #F6F1E7);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.fig-edition-btn:hover {
+  border-color: rgba(212, 175, 106, 0.50);
+}
+
+.fig-edition-btn.is-selected {
+  border-color: var(--gold, #D4AF6A);
+  background: rgba(212, 175, 106, 0.10);
+}
+
+.fig-ed-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.fig-ed-name {
+  font-family: var(--serif);
+  font-size: 14px;
+  letter-spacing: 1.5px;
+}
+
+.fig-ed-tag {
+  font-family: var(--sans);
+  font-size: 10.5px;
+  letter-spacing: 1.2px;
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-ed-desc {
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.52));
+}
+
+/* Hairline Spec Ledger */
+.fig-specs-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  padding: 14px 0;
+  border-top: 1px solid rgba(246, 241, 231, 0.09);
+  border-bottom: 1px solid rgba(246, 241, 231, 0.09);
+}
+
+.fig-spec-cell dt {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--gold, #D4AF6A);
+  opacity: 0.78;
+  margin-bottom: 3px;
+}
+
+.fig-spec-cell dd {
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--epi-ink-70, rgba(246, 241, 231, 0.76));
+}
+
+/* Pure Curatorial Footer & Contextual Exhibit Actions (Zero E-Commerce) */
+.fig-curatorial-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fig-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fig-context-actions:empty {
+  display: none;
+}
+
+.fig-cta-primary,
+.fig-cta-secondary {
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.fig-cta-primary {
+  background: var(--cinnabar, #8C2D23);
+  border: 1px solid rgba(218, 92, 76, 0.65);
+  color: var(--paper, #F6F1E7);
+}
+
+.fig-cta-primary:hover {
+  background: #a43529;
+  border-color: var(--gold, #D4AF6A);
+}
+
+.fig-cta-secondary {
+  background: rgba(17, 22, 30, 0.78);
+  border: 1px solid rgba(212, 175, 106, 0.45);
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-cta-secondary:hover {
+  background: rgba(212, 175, 106, 0.14);
+  border-color: var(--gold, #D4AF6A);
+  color: var(--paper, #F6F1E7);
+}
+
+.fig-colophon-note {
+  padding: 12px 14px;
+  border: 1px solid rgba(212, 175, 106, 0.18);
+  background: rgba(16, 21, 29, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fig-colophon-wonder {
+  display: none;
+  font-size: 11.5px;
+  letter-spacing: 1px;
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-colophon-wonder.is-visible {
+  display: block;
+}
+
+.fig-colophon-official {
+  font-size: 11px;
+  line-height: 1.65;
+  letter-spacing: 0.6px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.54));
+}
+
+/* ----- BOTTOM 5-PIECE CURATORIAL SHELF RAIL ----- */
+.fig-shelf-rail {
+  margin-top: clamp(22px, 3vh, 34px);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--epi-line, rgba(246, 241, 231, 0.14));
+  border-bottom: 1px solid var(--epi-line, rgba(246, 241, 231, 0.14));
+}
+
+.fig-shelf-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 18px 20px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid rgba(246, 241, 231, 0.08);
+  color: var(--epi-ink-70, rgba(246, 241, 231, 0.68));
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.28s ease, color 0.28s ease;
+}
+
+.fig-shelf-tab:last-child {
+  border-right: none;
+}
+
+.fig-shelf-tab::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: transparent;
+  transition: background 0.28s ease;
+}
+
+.fig-shelf-tab:hover {
+  background: rgba(246, 241, 231, 0.03);
+  color: var(--epi-ink, #F6F1E7);
+}
+
+.fig-shelf-tab.is-active {
+  background: rgba(212, 175, 106, 0.07);
+  color: var(--epi-ink, #F6F1E7);
+}
+
+.fig-shelf-tab.is-active::before {
+  background: linear-gradient(90deg, var(--cinnabar, #8C2D23), var(--gold, #D4AF6A));
+}
+
+.fig-shelf-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--gold, #D4AF6A);
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-shelf-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  border: 1px solid rgba(212, 175, 106, 0.36);
+  font-family: var(--kai);
+  font-size: 11px;
+  color: var(--gold, #D4AF6A);
+}
+
+.fig-shelf-tab.is-active .fig-shelf-seal {
+  background: var(--cinnabar, #8C2D23);
+  border-color: rgba(246, 241, 231, 0.72);
+  color: var(--paper, #F6F1E7);
+}
+
+.fig-shelf-name {
+  font-family: var(--serif);
+  font-size: 16px;
+  letter-spacing: 2px;
+  color: inherit;
+}
+
+.fig-shelf-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.48));
+}
+
+.fig-shelf-tag {
+  font-family: var(--sans);
+  font-size: 10.5px;
+  letter-spacing: 1px;
+  color: var(--gold, #D4AF6A);
+  opacity: 0.85;
+}
+
+/* Focus-visible accessibility across all vitrine controls */
+.fig-shop-section button:focus-visible {
+  outline: 2px solid var(--gold, #D4AF6A);
+  outline-offset: 2px;
+}
+
+/* Native grab/grabbing cursors on the 3D turntable stage */
+@media (hover: hover) and (pointer: fine) {
+  body.in-epilogue .fig-canvas-wrap { cursor: grab !important; }
+  body.in-epilogue .fig-canvas-wrap.is-dragging,
+  body.in-epilogue .fig-canvas-wrap.is-dragging * { cursor: grabbing !important; }
+}
+
+/* ----- RESPONSIVE BREAKPOINTS ----- */
+@media (max-width: 1024px) {
+  .fig-head-colophon {
+    align-items: flex-start;
+    text-align: left;
+    padding-left: 12px;
+  }
+  .fig-vitrine-grid {
+    grid-template-columns: 1fr;
+  }
+  .fig-stage-col {
+    min-height: 400px;
+  }
+  .fig-shelf-rail {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .fig-shelf-tab {
+    border-bottom: 1px solid rgba(246, 241, 231, 0.08);
+  }
+}
+
+@media (max-width: 640px) {
+  .fig-stage-col {
+    min-height: 360px;
+    height: 390px;
+  }
+  .fig-canvas-wrap {
+    min-height: 360px;
+  }
+  .fig-stage-top {
+    top: 16px;
+    left: 16px;
+    right: 16px;
+  }
+  .fig-stage-bar {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    padding: 12px 6px 6px;
+  }
+  .fig-ctrl-btn {
+    padding: 5px 10px;
+    font-size: 10.5px;
+  }
+  .fig-stage-hint {
+    display: none;
+  }
+  .fig-finish-grid {
+    grid-template-columns: 1fr;
+  }
+  .fig-edition-grid,
+  .fig-specs-list {
+    grid-template-columns: 1fr;
+  }
+  .fig-context-actions {
+    flex-direction: column;
+  }
+  .fig-shelf-rail {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fig-shelf-tab {
+    padding: 13px 12px 15px;
+  }
+  .fig-shelf-name {
+    font-size: 13.5px;
+    letter-spacing: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fig-loader-ring {
+    animation: none;
+  }
+}
