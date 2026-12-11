@@ -383,7 +383,7 @@ export function createScrollAndPortalController({
 
   const interlude = createWudangInterlude({
     frameCount: 360,
-    frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=5`,
+    frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=6`,
     onReveal3D: () => {
       reveal3DTerrace1({ glide: true });
       if (state.preferredSound) {

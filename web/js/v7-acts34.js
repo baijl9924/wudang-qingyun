@@ -625,27 +625,27 @@ export function buildActs3And4({
   for (const vp of [
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.jpg',
-      pos: [-21.5, TERRACE3_Y + 3.4, -145.0],
-      rotY: 0.54,
-      w: 42.0,
-      h: 22.0,
-      op: 0.88
+      pos: [-34.5, TERRACE3_Y + 5.8, -148.0],
+      rotY: 0.62,
+      w: 54.0,
+      h: 28.0,
+      op: 0.86
     },
     {
       url: '/real_v7/photos_extra/liuzr_wd_12.jpg',
-      pos: [-24.5, TERRACE3_Y + 7.2, -176.0],
-      rotY: 0.36,
-      w: 48.0,
-      h: 25.0,
-      op: 0.82
+      pos: [-36.0, TERRACE3_Y + 8.4, -178.0],
+      rotY: 0.42,
+      w: 56.0,
+      h: 29.0,
+      op: 0.80
     },
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.jpg',
-      pos: [24.0, TERRACE3_Y + 6.8, -177.0],
-      rotY: -0.38,
-      w: 46.0,
-      h: 24.0,
-      op: 0.78
+      pos: [32.0, TERRACE3_Y + 7.2, -178.0],
+      rotY: -0.42,
+      w: 52.0,
+      h: 27.0,
+      op: 0.76
     }
   ]) {
     const vMat = makePanoramicPhotoMat(loadPhotoTex(vp.url), {
@@ -654,15 +654,16 @@ export function buildActs3And4({
       edgeSoftY: 0.24,
       topAlphaSoft: 0.34,
       warmTint: [0.95, 0.98, 1.03],
-      fogScale: 0.18,
+      fogScale: 0.22,
       opacity: vp.op,
       depthWrite: false,
-      skyKeyStrength: 0.65,
-      skyKeyMinY: 0.56
+      skyKeyStrength: 0.72,
+      skyKeyMinY: 0.54
     });
     const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vp.w, vp.h), vMat);
     vMesh.position.set(vp.pos[0], vp.pos[1], vp.pos[2]);
     vMesh.rotation.y = vp.rotY;
+    vMesh.renderOrder = -2;
     root.add(vMesh);
   }
 

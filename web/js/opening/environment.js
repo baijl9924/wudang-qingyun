@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=2';
 
-export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile, curDpr }) {
+export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex = null }) {
 /* ============================================================================
    8B. 3D WORLD-SPACE CALLIGRAPHIC LIGHT-CURTAINS (Monet-100-Grade Spatial Shader!)
    Real 3D ShaderMaterial planes suspended right above the mirror water so the
@@ -327,6 +327,7 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
   });
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 84, 1, true), mat);
   mesh.position.set(0, yPos, -48);
+  mesh.renderOrder = -3;
   scene.add(mesh);
   return { mat, mesh, baseY: yPos, baseZ: -48, parallaxZ };
 }
@@ -404,19 +405,71 @@ function makeCraggyCliffMat({ seed = 0.0, baseColA = '0.16, 0.27, 0.37', baseCol
   });
 }
 
-const nearCliffMat = makeCraggyCliffMat({ seed: 1.4, baseColA: '0.14, 0.24, 0.33', baseColB: '0.20, 0.32, 0.42', fogMix: 0.14, opacity: 0.94 });
-const nearCliffL = new THREE.Mesh(new THREE.PlaneGeometry(110, 38), nearCliffMat);
-nearCliffL.position.set(-29.5, 9.2, -38.0);
+const nearCliffMat = makeCraggyCliffMat({ seed: 1.4, baseColA: '0.14, 0.24, 0.33', baseColB: '0.20, 0.32, 0.42', fogMix: 0.22, opacity: 0.64 });
+const nearCliffL = new THREE.Mesh(new THREE.PlaneGeometry(110, 32), nearCliffMat);
+nearCliffL.position.set(-34.5, 6.4, -38.0);
 nearCliffL.rotation.y = Math.PI / 2 - 0.08;
+nearCliffL.renderOrder = -3;
 scene.add(nearCliffL);
 mountainMats.push(nearCliffMat);
 
-const midCliffMat = makeCraggyCliffMat({ seed: 5.7, baseColA: '0.24, 0.36, 0.47', baseColB: '0.32, 0.44, 0.55', fogMix: 0.28, opacity: 0.88 });
-const midCliffL = new THREE.Mesh(new THREE.PlaneGeometry(148, 52), midCliffMat);
-midCliffL.position.set(-48.0, 15.8, -56.0);
+const midCliffMat = makeCraggyCliffMat({ seed: 5.7, baseColA: '0.24, 0.36, 0.47', baseColB: '0.32, 0.44, 0.55', fogMix: 0.34, opacity: 0.58 });
+const midCliffL = new THREE.Mesh(new THREE.PlaneGeometry(148, 46), midCliffMat);
+midCliffL.position.set(-54.0, 12.2, -56.0);
 midCliffL.rotation.y = Math.PI / 2 - 0.05;
+midCliffL.renderOrder = -3;
 scene.add(midCliffL);
 mountainMats.push(midCliffMat);
+
+// Permanent Real-Photography Distant Wudang Mountain Vistas (常驻远山实景层 · renderOrder = -2，严控远近层级!)
+if (typeof loadTex === 'function') {
+  const makeDistantPeakPhotoMat = (url, opacity = 0.84) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    uniforms: {
+      uMap: { value: loadTex(url, true) },
+      uTime: { value: 0 }, uFogColor: { value: fogAct1.clone() },
+      uMorningMix: { value: 0 }, uDawnMix: { value: 0 }, uOpacity: { value: opacity }
+    },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap; uniform float uTime; uniform vec3 uFogColor;
+      uniform float uMorningMix; uniform float uDawnMix; uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        vec3 tex = texture2D(uMap, vUv).rgb;
+        float ex = smoothstep(0.0, 0.22, vUv.x) * smoothstep(0.0, 0.22, 1.0 - vUv.x);
+        float ey = smoothstep(0.0, 0.26, vUv.y) * smoothstep(0.0, 0.30, 1.0 - vUv.y);
+        float lum = dot(tex, vec3(0.299, 0.587, 0.114));
+        float sat = max(tex.r, max(tex.g, tex.b)) - min(tex.r, min(tex.g, tex.b));
+        // Soft optical sky-keying melts upper photo sky seamlessly into real 3D sky dome
+        float skyKey = smoothstep(0.54, 0.86, lum) * (1.0 - smoothstep(0.08, 0.28, sat)) * smoothstep(0.46, 0.78, vUv.y);
+        float alpha = ex * ey * (1.0 - skyKey * 0.82) * uOpacity;
+        if (alpha < 0.008) discard;
+        // True distant aerial perspective haze so far peaks recede gracefully behind mid clouds & foreground master/gliders!
+        vec3 tinted = tex * mix(vec3(0.86, 0.92, 0.98), vec3(0.95, 0.94, 0.92), uMorningMix);
+        vec3 col = mix(tinted, uFogColor, 0.34 - 0.08 * smoothstep(0.25, 0.72, vUv.y));
+        col = mix(col, col * vec3(1.06, 0.94, 0.82), uDawnMix * 0.45);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+
+  for (const [url, px, py, pz, pw, ph, rotY, op] of [
+    ['/real_v7/official/wudang_xianshan_panorama.jpg', -42.0, 10.6, -42.0, 74, 30, 1.18, 0.78],
+    ['/real_v7/official/dayue_taihe_cloudsea.jpg',     -40.0, TERRACE2_Y + 9.4, -92.0, 64, 30, 1.12, 0.80],
+    ['/real_v7/photos_extra/liuzr_wd_12.jpg',          -44.0, TERRACE2_Y + 8.0, -64.0, 58, 28, 1.24, 0.72]
+  ]) {
+    const pMat = makeDistantPeakPhotoMat(url, op);
+    const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), pMat);
+    pMesh.position.set(px, py, pz);
+    pMesh.rotation.y = rotY;
+    pMesh.renderOrder = -2;
+    scene.add(pMesh);
+    mountainMats.push(pMat);
+  }
+}
 
 // Living Domain-Warped Rolling Left Canyon Cloud-Sea Strata (翻腾的左侧云海浪带，彻底告别空荡假雾!)
 function makeRollingCloudSeaMat({ speed = 0.055, scaleX = 5.2, scaleY = 2.6, seed = 0.0, opacity = 0.78 }) {
@@ -481,6 +534,7 @@ for (const [cx, cy, cz, cw, ch, rotX, rotY, speed, scX, seed, op] of [
   const cMesh = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), cMat);
   cMesh.position.set(cx, cy, cz);
   cMesh.rotation.set(rotX, rotY, 0);
+  cMesh.renderOrder = 1;
   scene.add(cMesh);
   mountainMats.push(cMat);
 }

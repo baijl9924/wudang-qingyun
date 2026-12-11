@@ -280,7 +280,7 @@ const {
   skylightCloudMat, sunbeamMat
 } = archSystem;
 
-envSystem = buildMountainEnvironment({ scene, fogAct1: FOG_ACT1, cloudPuffTexs, maxAniso, isMobile, curDpr });
+envSystem = buildMountainEnvironment({ scene, fogAct1: FOG_ACT1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex });
 const {
   mountainRingEntries, mountainMats, moteMat, cloudSheets,
   update3DLightCurtains: update3DLightCurtainsInner,
