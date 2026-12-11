@@ -44,9 +44,6 @@ function resolveAssetPath(rawUrl) {
   if (clean === '/' || clean === '/index.html' || clean === '/v7-opening.html') {
     return path.join(ROOT, 'web', 'v7-opening.html');
   }
-  if (clean.startsWith('/css/')) {
-    return path.join(ROOT, 'web', clean.slice(1));
-  }
   if (clean.startsWith('/js/')) {
     return path.join(ROOT, 'web', clean.slice(1));
   }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build a symlink-free static deployment bundle in ./dist for Cloudflare Pages / Workers Static Assets.
- * Explicitly materializes index.html, v7-opening.html, css/, js/, data/ from ./web so builds work identically
+ * Explicitly materializes index.html, v7-opening.html, js/, data/ from ./web so builds work identically
  * on Linux, macOS, and Windows checkouts (even when git core.symlinks=false), and copies all other static assets
  * from ./public as regular files while enforcing Cloudflare's 25 MiB per-file limit and guarding against symlink cycles.
  */
@@ -20,7 +20,6 @@ const SKIP_NAMES = new Set(['.DS_Store', 'Thumbs.db']);
 const EXPLICIT_WEB_OVERRIDES = new Map([
   ['index.html', path.join(WEB_DIR, 'v7-opening.html')],
   ['v7-opening.html', path.join(WEB_DIR, 'v7-opening.html')],
-  ['css', path.join(WEB_DIR, 'css')],
   ['js', path.join(WEB_DIR, 'js')],
   ['data', path.join(WEB_DIR, 'data')]
 ]);

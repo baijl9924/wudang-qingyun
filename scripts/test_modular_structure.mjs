@@ -73,15 +73,15 @@ async function testCssPhase() {
     const idx = htmlTxt.indexOf(`href="${href}`);
     assert.ok(idx > lastIdx, `Expected <link> for ${href} in exact cascade order`);
     lastIdx = idx;
-    const diskRel = path.join('web', href.slice(1));
+    const diskRel = path.join('public', href.slice(1));
     assert.ok(fs.existsSync(path.join(ROOT, diskRel)), `Missing ${diskRel}`);
+    assert.ok(!fs.lstatSync(path.join(ROOT, diskRel)).isSymbolicLink(), `${diskRel} should be a regular file`);
     assert.ok(fs.statSync(path.join(ROOT, diskRel)).size > 2000, `${diskRel} unexpectedly small`);
   }
 
-  const symlinkPath = path.join(ROOT, 'public', 'css');
-  const lst = fs.lstatSync(symlinkPath);
-  assert.ok(lst.isSymbolicLink(), 'public/css must be a symlink');
-  assert.equal(fs.readlinkSync(symlinkPath), '../web/css', 'public/css symlink target must be ../web/css');
+  const cssDirPath = path.join(ROOT, 'public', 'css');
+  const lst = fs.lstatSync(cssDirPath);
+  assert.ok(lst.isDirectory() && !lst.isSymbolicLink(), 'public/css must be a real directory');
 
   // Verify dev_server.mjs serves /css/*.css with HTTP 200 and text/css
   checkSyntax('scripts/dev_server.mjs');
@@ -446,8 +446,13 @@ async function testCfPhase() {
   assert.ok(distIndex.toString('utf8').trimStart().startsWith('<!DOCTYPE html>'), 'dist/index.html must contain real HTML');
   assert.ok(distIndex.equals(webHtml), 'dist/index.html must match web/v7-opening.html byte-for-byte');
   assert.ok(fs.readFileSync(path.join(distDir, 'v7-opening.html')).equals(webHtml), 'dist/v7-opening.html must match web/v7-opening.html');
+  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css']) {
+    assert.ok(
+      fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'public', rel))),
+      `dist/${rel} must match public/${rel} byte-for-byte`
+    );
+  }
   for (const rel of [
-    'css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css',
     'js/v7-opening.js', 'js/opening/materials.js', 'js/opening/mirror-water.js',
     'data/wudang-routes.json'
   ]) {
