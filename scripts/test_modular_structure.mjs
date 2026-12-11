@@ -162,6 +162,7 @@ async function testArchWinPhase() {
   for (const [rel, exp] of [
     ['web/js/opening/terrace-architecture.js', 'export function buildTerrace12Architecture'],
     ['web/js/opening/zixiao-craft.js', 'export function buildMingBronzeCenser'],
+    ['web/js/opening/zixiao-vestibule.js', 'export function buildZixiaoPalaceVestibule'],
     ['web/js/opening/zixiao-diorama.js', 'export function buildZixiaoRoyalPlaza'],
     ['web/js/opening/windows-and-beams.js', 'export function buildWindowsAndBeams']
   ]) {
@@ -515,6 +516,7 @@ async function testCfPhase() {
     'js/opening/mirror-water.js',
     'js/opening/terrace-architecture.js',
     'js/opening/zixiao-craft.js',
+    'js/opening/zixiao-vestibule.js',
     'js/opening/zixiao-diorama.js',
     'js/opening/environment.js',
     'real_v7/zixiao_diorama/zixiao_hall_cutout.webp',

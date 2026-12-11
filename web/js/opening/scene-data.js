@@ -175,7 +175,7 @@ export const ZIXIAO_HOTSPOTS = [
     actId: 'act2',
     motifId: 'zixiao_music',
     altitudeM: 780,
-    uv: [0.76, 0.56],
+    uv: [0.74, 0.56],
     hitW: 4.6,
     hitH: 2.3,
     shortLabel: '紫霄殿 · 蓝匾彩绘斗拱',
@@ -193,7 +193,7 @@ export const ZIXIAO_HOTSPOTS = [
     actId: 'act2',
     motifId: 'zixiao_music',
     altitudeM: 780,
-    uv: [0.23, 0.56],
+    uv: [0.255, 0.56],
     hitW: 4.8,
     hitH: 2.3,
     shortLabel: '孔雀蓝釉 · 琉璃飞脊',
@@ -325,13 +325,14 @@ export const CAMERA_ROUTE = [
   // Taiji Cloud Bridge Climb (z = -50.2 -> -66.2, y = 0.0 -> +3.6m; strictly +2.28m clear above every tread)
   { p: 0.33,  pos: [0.0,   3.25, -54.5],  look: [0.0,   4.75, -72.0],  alt: 685 },
   { p: 0.37,  pos: [0.0,   4.78, -61.4],  look: [0.0,   5.48, -80.0],  alt: 745 },
-  // Act 2: Terrace 2 — Open Zixiao Royal Courtyard Plaza & 2.5D POM Ascending Crane Arc (「展」· 拾级仰推!)
-  { p: 0.405, pos: [0.0,   5.28, -68.8],  look: [0.0,   8.20, -95.1], alt: 780 },
-  { p: 0.448, pos: [-1.75, 5.58, -74.6],  look: [0.25,  8.75, -95.1], alt: 780 },
-  { p: 0.488, pos: [1.75,  6.45, -80.2],  look: [-0.15, 9.45, -95.1], alt: 780 },
-  { p: 0.524, pos: [0.0,   7.10, -88.8],  look: [0.0,   8.65, -99.5], alt: 795 },
+  // Act 2: Terrace 2 — Open Zixiao Royal Courtyard Plaza & True 3D Walk-Through Sanctuary Portal!
+  { p: 0.405, pos: [0.0,   5.28, -68.8],  look: [0.0,   8.20, -95.1],  alt: 780 },
+  { p: 0.448, pos: [-1.75, 5.58, -74.6],  look: [0.25,  8.75, -95.1],  alt: 780 },
+  { p: 0.486, pos: [1.75,  6.45, -80.2],  look: [-0.15, 9.45, -95.1],  alt: 780 },
+  { p: 0.518, pos: [0.05,  7.12, -88.8],  look: [0.05,  7.65, -100.2], alt: 788 },
+  { p: 0.538, pos: [0.05,  7.05, -95.4],  look: [0.0,   6.85, -106.0], alt: 802 },
   // Zixiao Exit Archway & Open Cliffside Stairway (z = -101.2 -> -121.2, y = +3.6 -> +9.2m; commanding cloud-glider overview!)
-  { p: 0.548, pos: [-0.15, 6.55, -102.2], look: [-0.35, 8.20, -124.0], alt: 840 },
+  { p: 0.556, pos: [-0.05, 6.45, -101.8], look: [-0.30, 8.20, -124.0], alt: 840 },
   { p: 0.568, pos: [-0.48, 9.05, -108.5], look: [-0.85, 10.15, -138.0], alt: 910 },
   { p: 0.595, pos: [-0.25, 10.82, -116.8], look: [-0.30, 11.20, -144.0], alt: 995 },
   // Act 3: Terrace 3 — Nanyan Cliff Palace & Dragon-Head Incense (+1.65m eye level, gentle leftward chasm vista sweep)

@@ -5,7 +5,8 @@ import {
   makeCarvedBalustradeMaps,
   buildMingBronzeCenser,
   buildMingCloisterWings
-} from './zixiao-craft.js?v=3';
+} from './zixiao-craft.js?v=4';
+import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=2';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
@@ -179,15 +180,16 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     }
   }
 
-  // Upper Sumeru Terrace Landing Platform extending flush from z = -94.8 to zixiaoExitArch (-101.2)
-  const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(27.0, 2.2, 6.6), stoneMat);
-  upperDeck.position.set(0, TERRACE2_Y + STEP_RISE_TOTAL - 1.10, -98.1);
+  // Upper Sumeru Terrace Landing Front Threshold (z = -94.85 .. -95.45; interior vestibule steps down cleanly behind!)
+  const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(27.0, 2.2, 0.92), stoneMat);
+  upperDeck.position.set(0, TERRACE2_Y + STEP_RISE_TOTAL - 1.10, -95.22);
   upperDeck.receiveShadow = true;
-  // Grounded dark-basalt foundation sill strip right beneath 紫霄大殿 for crisp physical contact shadow!
-  const hallSillPlinth = new THREE.Mesh(new THREE.BoxGeometry(23.2, 0.18, 0.65), basaltMat);
-  hallSillPlinth.position.set(0, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
-  hallSillPlinth.receiveShadow = true;
-  plazaGroup.add(upperDeck, hallSillPlinth);
+  // Grounded dark-basalt foundation sill flanking the open central doorway right beneath 紫霄大殿
+  const hallSillPlinthL = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.65), basaltMat);
+  hallSillPlinthL.position.set(-6.05, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
+  const hallSillPlinthR = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.65), basaltMat);
+  hallSillPlinthR.position.set(6.15, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
+  plazaGroup.add(upperDeck, hallSillPlinthL, hallSillPlinthR);
 
   // Carved Ming Imperial Cloud-Dragon Ramp (`云龙丹陛`) centered cleanly up the main steps!
   const rampLen = Math.hypot(STEP_Z0 - STEP_Z1, STEP_RISE_TOTAL);
@@ -249,17 +251,22 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   root.add(censer.group);
 
   /* ==========================================================================
-     4. LAYER 2 HERO: ORTHOGRAPHICALLY RECTIFIED 2.5D 紫霄大殿 WITH 6-STEP GPU POM
-        (透视矫正无石栏冲突 + 实时视差遮挡景深 + 殿内微烛 + 精赏聚光压暗!)
+     4. LAYER 2 HERO: COMPLETE DOUBLE-EAVE 2.5D 紫霄大殿 + REAL OPEN DOORWAY PORTAL
+        & TRUE 3D MING PALACE SANCTUARY VESTIBULE (真·穿殿过堂，零穿模、零切边!)
      ========================================================================== */
   const HALL_Z = -95.12;
-  const HALL_W = 24.4;
-  const HALL_H = HALL_W * (950 / 1600); // exact 1600x950 aspect = 14.4875m
-  const HALL_BASE_Y = TERRACE2_Y + STEP_RISE_TOTAL - 0.04; // sits physically flush into upper Sumeru sill!
+  const HALL_W = 26.8;
+  const HALL_H = HALL_W * (1046 / 1960); // exact 1960x1046 complete flying-eave aspect = 14.303m
+  const HALL_BASE_Y = TERRACE2_Y + STEP_RISE_TOTAL - 0.04;
   const HALL_CENTER_Y = HALL_BASE_Y + HALL_H * 0.5;
 
-  const hallTex = loadTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp?v=4', true);
-  const hallDepthTex = loadTex('/real_v7/zixiao_diorama/zixiao_hall_depth.webp?v=4', false);
+  const vestibule = buildZixiaoPalaceVestibule({
+    root, TERRACE2_Y, STEP_RISE_TOTAL, HALL_Z,
+    materials, basaltMat, darkBronzeMat, amberLanternMat
+  });
+
+  const hallTex = loadTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp?v=5', true);
+  const hallDepthTex = loadTex('/real_v7/zixiao_diorama/zixiao_hall_depth.webp?v=5', false);
 
   const hallMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -342,13 +349,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
         float plaqueBand = smoothstep(0.34, 0.39, curUv.y) * (1.0 - smoothstep(0.47, 0.52, curUv.y));
         col += vec3(0.95, 0.80, 0.44) * plaqueBand * (0.02 + 0.055 * uSunPulse);
 
-        // 3. Jewel-like distant golden temple altar-candle glint deep inside the dark central doorway
-        vec2 doorD = (curUv - vec2(0.50, 0.13)) * vec2(22.0, 15.0);
-        float doorGlow = exp(-dot(doorD, doorD)) * (1.0 - smoothstep(0.04, 0.18, h));
-        float candleFlicker = 0.85 + 0.15 * sin(uTime * 2.4) * cos(uTime * 1.7 + 0.8);
-        col += vec3(0.42, 0.22, 0.06) * doorGlow * candleFlicker * 0.42;
-
-        // 4. Cinema Inspection Focus-Pull Dimming: softens bright flanks behind editorial left/right HUD columns!
+        // 3. Cinema Inspection Focus-Pull Dimming: softens bright flanks behind editorial left/right HUD columns!
         if (uInspectMix > 0.005) {
           vec2 fdUv = (curUv - uInspectFocusUv) * vec2(1.55, 1.85);
           float focusSpot = exp(-dot(fdUv, fdUv) * 2.8);
@@ -357,17 +358,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
           col *= mix(1.0, mult, uInspectMix);
         }
 
-        // 5. Graceful celadon-gold mist doorway parting as viewer walks through toward Act 3!
-        if (uPassThrough > 0.005) {
-          vec2 d = (curUv - vec2(0.50, 0.22)) * vec2(0.95, 1.15);
-          float distDoor = length(d);
-          float openR = uPassThrough * 1.55;
-          float doorMask = smoothstep(openR - 0.16, openR + 0.14, distDoor);
-          float mistHalo = exp(-pow((distDoor - openR) / 0.14, 2.0)) * (1.0 - uPassThrough * 0.65);
-          col = mix(col, uFogColor * 1.04 + vec3(0.06, 0.05, 0.02), mistHalo * 0.65);
-          alpha *= doorMask * (1.0 - smoothstep(0.72, 1.0, uPassThrough));
-        }
-
+        // Real alpha=0 central doorway opens straight into the 3D palace vestibule — zero radial photo dissolve!
         float dist = length(cameraPosition - vW);
         float fd = uFogDensity * 0.20 * dist * (1.0 - uInspectMix * 0.88);
         float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.26);
@@ -804,15 +795,20 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
   function update({ t, dt, camera, curFog, curFogDensity, state }) {
     const camZ = camera.position.z;
-    const inRange = camZ < -42.0 && camZ > -104.5;
-    const showStage = camZ < -44.0 && camZ > -99.8;
-    hallMesh.visible = showStage;
-    midMistMesh.visible = showStage;
-    peakMesh.visible = showStage;
-    for (const cm of cypressMeshes) cm.visible = showStage;
-    for (const vp of valleyPuffs) vp.mesh.visible = showStage;
+    const inRange = camZ < -42.0 && camZ > -106.5;
+    // Hall facade stays solidly visible until camera physically glides past the open doorway threshold (z = -95.28)!
+    const showHall = camZ < -44.0 && camZ > -95.28;
+    const showRearBackdrop = camZ < -44.0 && camZ > -99.8;
+    const showVestibule = camZ < -44.0 && camZ > -106.5;
+    hallMesh.visible = showHall;
+    midMistMesh.visible = showRearBackdrop;
+    peakMesh.visible = showRearBackdrop;
+    for (const cm of cypressMeshes) cm.visible = showRearBackdrop;
+    for (const vp of valleyPuffs) vp.mesh.visible = showRearBackdrop;
+    vestibule.update(t, showVestibule);
 
-    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -97.6, -90.2);
+    // Rear mountain backdrop & valley mist gently fade ONLY AFTER walking inside the 3D vestibule (z < -95.2 -> -99.5)
+    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -99.5, -95.2);
     const inspectingZixiao = Boolean(state.inspecting && state.inspecting.kind === 'zixiao_hotspot');
     const effPass = inspectingZixiao ? 0.0 : passThrough;
 
@@ -829,11 +825,11 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     hallMat.uniforms.uTime.value = t;
     hallMat.uniforms.uFogColor.value.copy(curFog);
     hallMat.uniforms.uFogDensity.value = curFogDensity;
-    hallMat.uniforms.uPassThrough.value = effPass;
+    hallMat.uniforms.uPassThrough.value = 0.0;
     hallMat.uniforms.uSunPulse.value = sunPulseVal;
     hallMat.uniforms.uInspectMix.value = inspectMixVal;
     hallMat.uniforms.uInspectDirect.value = inspectDirectVal;
-    hallMat.uniforms.uOpacity.value = showStage ? 1.0 : 0.0;
+    hallMat.uniforms.uOpacity.value = showHall ? 1.0 : 0.0;
 
     for (const m of [peakMat, cypMatL, cypMatR]) {
       m.uniforms.uTime.value = t;
@@ -841,17 +837,17 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
       m.uniforms.uFogDensity.value = curFogDensity;
       m.uniforms.uPassThrough.value = effPass;
       m.uniforms.uInspectMix.value = inspectMixVal;
-      m.uniforms.uOpacity.value = showStage ? 1.0 : 0.0;
+      m.uniforms.uOpacity.value = showRearBackdrop ? 1.0 : 0.0;
     }
 
     midMistMat.uniforms.uTime.value = t;
     midMistMat.uniforms.uFogColor.value.copy(curFog);
-    midMistMat.uniforms.uOpacity.value = showStage ? (1.0 - effPass * 0.85) * (1.0 - inspectMixVal * 0.45) : 0.0;
+    midMistMat.uniforms.uOpacity.value = showRearBackdrop ? (1.0 - effPass * 0.85) * (1.0 - inspectMixVal * 0.45) : 0.0;
 
     for (const vp of valleyPuffs) {
       vp.mesh.position.x = vp.baseX + Math.sin(t * 0.085 + vp.baseX * 0.2) * 3.2 * Math.sign(vp.speed);
       vp.mat.uniforms.uFogColor.value.copy(curFog);
-      vp.mat.uniforms.uOpacity.value = showStage ? 0.40 * (1.0 - effPass * 0.90) * (1.0 - inspectMixVal * 0.55) : 0.0;
+      vp.mat.uniforms.uOpacity.value = showRearBackdrop ? 0.40 * (1.0 - effPass * 0.90) * (1.0 - inspectMixVal * 0.55) : 0.0;
     }
 
     // Hotspot breathing rings: visible cleanly inside Act 2 plaza, dimmed away during inspection/pass-through

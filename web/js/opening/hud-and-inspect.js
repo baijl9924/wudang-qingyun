@@ -748,7 +748,8 @@ export function createOpeningHudAndInspect({
       const labelH = (rawH > 24 && rawH < 200) ? rawH : 74;
       const labelTopY = sy - labelH * scVal;
       const isFarWonder = item.kind === 'taiji_master' || item.kind === 'feishu' || item.kind === 'xuanwu';
-      if (sy < 96 || labelTopY < topBarSafeY || sy > window.innerHeight - 95) {
+      const safeTop = item.kind === 'zixiao_hotspot' ? (topBarSafeY + 24) : topBarSafeY;
+      if (sy < 96 || labelTopY < safeTop || sy > window.innerHeight - 95) {
         hideTag(item.el);
         continue;
       }

@@ -682,10 +682,10 @@ export function buildMingBronzeCenser({
         float f1 = exp(-pow((vUv.x - 0.38 - s1) / max(w1, 0.008), 2.0));
         float f2 = exp(-pow((vUv.x - 0.42 - s2) / max(w2, 0.008), 2.0)) * 0.65;
         float core = (f1 + f2) * (0.42 + 0.68 * n);
-        float vertFade = smoothstep(0.0, 0.14, y) * (1.0 - smoothstep(0.46, 1.0, y));
-        float alpha = core * vertFade * (0.14 + 0.28 * uBoost) * uOpacity;
+        float vertFade = smoothstep(0.0, 0.18, y) * (1.0 - smoothstep(0.42, 1.0, y));
+        float alpha = core * vertFade * (0.085 + 0.22 * uBoost) * uOpacity;
         if (alpha < 0.004) discard;
-        vec3 col = mix(vec3(0.86, 0.91, 0.95), vec3(0.99, 0.93, 0.78), 0.34 + 0.46 * uBoost);
+        vec3 col = mix(vec3(0.84, 0.89, 0.93), vec3(0.99, 0.92, 0.76), 0.36 + 0.44 * uBoost);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
