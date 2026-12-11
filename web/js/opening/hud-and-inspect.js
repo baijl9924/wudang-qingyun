@@ -162,14 +162,15 @@ export function createOpeningHudAndInspect({
     inspectStage.setAttribute('aria-hidden', 'false');
   }
 
-  function syncCorridorToStop(stopP) {
+  function pauseWalkForInspect() {
+    if (state.inspecting) return;
     const sc = getScrollCtrl();
     if (!sc) return;
     sc.cancelEntryGlide();
     sc.cancelScrollTween();
-    state.targetP = stopP;
-    state.currentP = stopP;
-    sc.syncWindowScroll(state.targetP * sc.getTrackMaxScroll(), 200);
+    // Keep walker anchored at current standing spot so exiting inspect glides gaze right back here!
+    state.targetP = state.currentP;
+    sc.syncWindowScroll(state.currentP * sc.getTrackMaxScroll(), 180);
   }
 
   function inspectWindow(win, { replayInk = true } = {}) {
@@ -188,9 +189,7 @@ export function createOpeningHudAndInspect({
     );
     const focusCenter = entry.basePos.clone().addScaledVector(entry.normal, 0.36);
 
-    if (typeof win.stopP === 'number') {
-      syncCorridorToStop(win.stopP);
-    }
+    pauseWalkForInspect();
     if (replayInk) {
       entry.animVal = 0.0;
     }
@@ -200,6 +199,7 @@ export function createOpeningHudAndInspect({
       win,
       entry,
       winIdx,
+      viewP: typeof win.stopP === 'number' ? win.stopP : state.currentP,
       camPos: focusCenter.clone().addScaledVector(entry.normal, dist),
       lookPos: focusCenter.clone()
     };
@@ -214,9 +214,11 @@ export function createOpeningHudAndInspect({
 
   function inspectArtifact() {
     const c = artifactGroup.position.clone();
+    pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
     state.inspecting = {
       kind: 'artifact',
+      viewP: 0.26,
       camPos: new THREE.Vector3(c.x + 2.88, c.y + 0.62, c.z + 4.12),
       lookPos: new THREE.Vector3(c.x, c.y + 0.08, c.z)
     };
@@ -235,10 +237,11 @@ export function createOpeningHudAndInspect({
     const fwd = grp
       ? new THREE.Vector3(0, 0, 1).applyQuaternion(grp.quaternion).normalize()
       : new THREE.Vector3(0.53, 0, 0.85);
+    pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
-    syncCorridorToStop(0.685);
     state.inspecting = {
       kind: 'dragon',
+      viewP: 0.685,
       camPos: c.clone().addScaledVector(fwd, 6.15).add(new THREE.Vector3(0, 0.54, 0)),
       lookPos: c.clone().add(new THREE.Vector3(0, 0.54, 0))
     };
@@ -258,10 +261,11 @@ export function createOpeningHudAndInspect({
   function inspectGoldenHall() {
     const grp = acts34 && acts34.goldenHallGroup;
     const c = grp ? grp.position.clone() : new THREE.Vector3(0, TERRACE4_Y, -229.2);
+    pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
-    syncCorridorToStop(0.90);
     state.inspecting = {
       kind: 'golden_hall',
+      viewP: 0.90,
       camPos: new THREE.Vector3(c.x, c.y + 4.55, c.z + 19.5),
       lookPos: new THREE.Vector3(c.x, c.y + 4.65, c.z)
     };
@@ -276,10 +280,11 @@ export function createOpeningHudAndInspect({
   }
 
   function inspectTaijiMaster() {
+    pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
-    syncCorridorToStop(0.14);
     state.inspecting = {
       kind: 'taiji_master',
+      viewP: 0.14,
       camPos: new THREE.Vector3(-2.4, 2.30, -25.2),
       lookPos: new THREE.Vector3(-15.2, 4.15, -41.5)
     };
@@ -292,10 +297,11 @@ export function createOpeningHudAndInspect({
   }
 
   function inspectTaijiCloud() {
+    pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
-    syncCorridorToStop(0.305);
     state.inspecting = {
       kind: 'taiji_cloud',
+      viewP: 0.305,
       camPos: new THREE.Vector3(0.0, TERRACE2_Y + 2.30, STAIR_Z1 + 9.4),
       lookPos: new THREE.Vector3(0.0, TERRACE2_Y + 3.05, STAIR_Z1 - 0.36)
     };
@@ -308,10 +314,11 @@ export function createOpeningHudAndInspect({
   }
 
   function inspectFeishu() {
+    pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
-    syncCorridorToStop(0.645);
     state.inspecting = {
       kind: 'feishu',
+      viewP: 0.645,
       camPos: new THREE.Vector3(-1.4, TERRACE3_Y + 3.55, -131.5),
       lookPos: new THREE.Vector3(-5.65, TERRACE3_Y + 2.74, -135.4)
     };
@@ -328,10 +335,11 @@ export function createOpeningHudAndInspect({
   }
 
   function inspectXuanwu() {
+    pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
-    syncCorridorToStop(0.895);
     state.inspecting = {
       kind: 'xuanwu',
+      viewP: 0.895,
       camPos: new THREE.Vector3(0.0, TERRACE4_Y + 3.45, -197.5),
       lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 10.4, -241.0)
     };

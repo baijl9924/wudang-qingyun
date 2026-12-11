@@ -24,7 +24,7 @@ import { buildMountainEnvironment } from './opening/environment.js?v=6';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=6';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=5';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=6';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=7';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=8';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=6';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -682,11 +682,15 @@ renderer.setAnimationLoop(() => {
   }
 
   // 5. 5-Act Atmospheric Progression, Sun, Dynamic Shadow Frustum & Dual HDRI Swap
-  const morningMix = THREE.MathUtils.smoothstep(state.currentP, 0.34, 0.48);
-  const nanyanEnter = THREE.MathUtils.smoothstep(state.currentP, 0.54, 0.64);
-  const summitMix = THREE.MathUtils.smoothstep(state.currentP, 0.78, 0.86);
+  const targetAtmoP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
+  state.atmoP = typeof state.atmoP === 'number'
+    ? state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt))
+    : targetAtmoP;
+  const morningMix = THREE.MathUtils.smoothstep(state.atmoP, 0.34, 0.48);
+  const nanyanEnter = THREE.MathUtils.smoothstep(state.atmoP, 0.54, 0.64);
+  const summitMix = THREE.MathUtils.smoothstep(state.atmoP, 0.78, 0.86);
   const nanyanMix = nanyanEnter * (1.0 - summitMix);
-  const mistGateMix = Math.exp(-Math.pow((state.currentP - 0.765) / 0.042, 2));
+  const mistGateMix = Math.exp(-Math.pow((state.atmoP - 0.765) / 0.042, 2));
 
   curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
   curFog.lerp(FOG_ACT3, nanyanEnter);
@@ -792,7 +796,7 @@ renderer.setAnimationLoop(() => {
     gateActive: Boolean(state.entered && !state.interludeActive && !state.portalZooming && !state.inEpilogue),
     camera, raycaster,
     mouseNdc: state.mouseNdc,
-    currentP: state.currentP,
+    currentP: state.atmoP,
     summitMix,
     curFog,
     inspectKind: state.inspecting ? state.inspecting.kind : null
