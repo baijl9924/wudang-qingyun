@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bake sculpted 3D Wudang Red-and-White Giant Flying Squirrel IP mascot (V2 Art-Director Polish)
+Bake sculpted 3D Wudang Red-and-White Giant Flying Squirrel (武当红白鼯鼠)
 (武当红白鼯鼠 · Petaurista alborufus) -> public/models/wudang_feishu.glb.
 
 100% procedural Python/NumPy SDF Surface Nets + seamless aerodynamic patagium wings

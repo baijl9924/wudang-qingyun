@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bake monumental sculpted 3D Xuanwu Tortoise & Serpent Climax Sculpture (V2 Art-Director Polish)
+Bake monumental sculpted 3D Xuanwu Tortoise & Serpent Climax Sculpture
 (武当护山图腾 · 玄武龟蛇 · 水火既济) -> public/models/wudang_xuanwu.glb.
 
 Ming Yongle Imperial Gilded-Bronze Xuanwu aesthetics:

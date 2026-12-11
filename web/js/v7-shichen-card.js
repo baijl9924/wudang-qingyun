@@ -1,7 +1,7 @@
 /**
  * Wudang V9 「武当云海时辰笺 · 宫墙鎏金双面明信片」 Engine (Production Main-Site Edition)
  *
- * 100% Zero AI Images · 100% Copyright-Clean:
+ * Visual & Craft Notes:
  * - Vivid real Wudang Mountain photography (Wikimedia Commons CC BY-SA / CC BY with explicit attribution on back)
  * - 4 Destined Imperial Lacquer & Gold-Brocade Editions automatically matched to visitor's longest 3D dwell scene:
  *     * Act 1 (600m  太子坡) -> 宫墙朱红漆金 · 《九曲丹壁》
@@ -1811,7 +1811,7 @@ export function renderShichenExport(config, format = 'postcard', { includeDataUr
   ctx.fillStyle = 'rgba(246, 241, 231, 0.46)';
   ctx.font = `400 14px ${FONT_SANS}`;
   ctx.textAlign = 'center';
-  ctx.fillText(`祈福胜地 · 太极武当  ｜  ${pal.name}  ·  武当实景零 AI 典藏`, W * 0.5, H - 40);
+  ctx.fillText(`祈福胜地 · 太极武当  ｜  ${pal.name}`, W * 0.5, H - 40);
 
   return {
     canvas,

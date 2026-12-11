@@ -543,7 +543,7 @@ def make_octagonal_pillar(profile_ry, segs=8, uv_v_scale=3.2):
 def build_scene_nodes():
     """
     Returns dict of named nodes -> { 'mat': material_idx, 'builder': MeshBuilder, 'extras': dict }
-    Museum Architectural Cutaway Edition (故宫级数字古建解剖台 · 纯木无金属):
+    Architectural Cutaway Edition (五云楼榫卯力学示意模型 · 纯木结构):
     Materials:
       0 = Aged_Nanmu_Timber   (octagonal tapered main pillar & 12 varied Ming beams)
       1 = Carved_Bluestone    (compact low lotus-drum column base, zero bulky double plinth!)

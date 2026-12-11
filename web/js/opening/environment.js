@@ -567,7 +567,7 @@ function makeLeafTexture() {
   cv.width = 128; cv.height = 128;
   const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, 128, 128);
-  // Crisp minimalist golden-amber ginkgo fan leaf (zero AI, 100% vector botanical silhouette!)
+  // Crisp minimalist golden-amber ginkgo fan leaf (vector botanical silhouette)
   ctx.save();
   ctx.translate(64, 72);
   ctx.fillStyle = '#c89b4f';

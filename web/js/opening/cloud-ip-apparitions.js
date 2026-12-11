@@ -10,8 +10,8 @@ import {
 } from './ip-shaders.js?v=8';
 
 /**
- * V4 Sculpted 3D Wudang IP & Celestial Apparitions Module
- * (100% Zero-AI · Pure Procedural Python/NumPy SDF Sculpted GLBs + Bespoke GLSL Shaders):
+ * Sculpted 3D Wudang Cultural Figures & Celestial Apparitions Module
+ * (Procedural Python/NumPy SDF Sculpted GLBs + Bespoke GLSL Shaders):
  *   1A. Act 1 Left Cloud-Sea 3D Song-Ink Taiji Grandmaster Sculpture (云深见势 · 武当宗师一招半式)
  *   1B. Archway Taiji Cloud-Parting Vortex (太极云桥 → 紫霄拱门内：张三丰太极拨云手)
  *   2.  Act 3 Nanyan Trio of Sculpted 3D Red-and-White Flying Squirrels (南岩三蝠掠云 · 武当萌宠IP)

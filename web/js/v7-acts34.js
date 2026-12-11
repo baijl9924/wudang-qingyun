@@ -12,7 +12,7 @@
  *   translucent parallax canvases and a monumental 136° curved panoramic Golden Summit sanctuary
  *   reflecting straight into the circular sky-mirror pool.
  *
- * 100% Original Code · Zero AI Assets · Strict GLSL ES NaN-Safe
+ * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
 export function buildActs3And4({
@@ -1990,7 +1990,7 @@ export function buildActs3And4({
   root.add(summitMotes);
 
   // ==========================================================================
-  // 4B. AUSPICIOUS SONG-INK CLOUD CRANES (金顶瑞鹤 · 凌云盘旋, inspired by 《瑞鹤图》)
+  // 4B. AUSPICIOUS SONG-INK CLOUD CRANES (金顶瑞鹤 · 凌云盘旋)
   //     7 sculptural Xuan-white & pine-ink red-crowned cranes gliding serenely
   //     in front of the 136° Golden Summit Sanctuary, with dual-hinge vertex-shader
   //     wingbeats, thermal soaring cadence, and natural mirror-water reflections!

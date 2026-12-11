@@ -1,6 +1,6 @@
 /**
- * WudangInterlude — Standalone 3-Chapter Real-Time 60fps Ken Burns Prologue Engine (V8)
- * 100% Original Code · Zero AI Assets · 9 Source Images Cached Cleanly (Zero 360-Frame WebP Bloat)
+ * WudangInterlude — Standalone 3-Chapter Real-Time 60fps Ken Burns Prologue Engine
+ * 9 Source Images Cached Cleanly for Smooth Real-Time Canvas Grading & Transitions
  *
  * Palette Iron Law:
  *   墨黛 #141920 | 云宣 #F6F1E7 | 朱墙 #8C2D23 | 鎏金 #D4AF6A

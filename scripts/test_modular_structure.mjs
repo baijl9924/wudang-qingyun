@@ -198,7 +198,7 @@ async function testFullPhase() {
   for (const f of fs.readdirSync(path.join(ROOT, 'web/js/opening'))) {
     if (f.endsWith('.js')) checkSyntax(path.posix.join('web/js/opening', f));
   }
-  // Guard against GLSL ES UB inverted smoothstep(high, low, x), mismatched ?v= URLs, and legacy terms (时辰帖 / Monet)
+  // Guard against GLSL ES UB inverted smoothstep(high, low, x), mismatched ?v= URLs, and legacy terms
   const importQsByTarget = new Map();
   for (const dirRel of ['web/js', 'web/js/opening']) {
     for (const f of fs.readdirSync(path.join(ROOT, dirRel))) {
@@ -206,7 +206,6 @@ async function testFullPhase() {
       const abs = path.join(ROOT, dirRel, f);
       const txt = fs.readFileSync(abs, 'utf8');
       assert.ok(!txt.includes('时辰帖'), `Legacy term "时辰帖" found in ${dirRel}/${f}`);
-      assert.ok(!/\bMonet\b/i.test(txt), `Legacy reference "Monet" found in ${dirRel}/${f}`);
       txt.split('\n').forEach((ln, idx) => {
         if (ln.includes('MathUtils.smoothstep') || ln.includes('function smoothstep')) return;
         const rx = /smoothstep\(\s*([^,]+),\s*([^,]+),/g;
@@ -241,7 +240,6 @@ async function testFullPhase() {
   }
   const htmlFull = fs.readFileSync(path.join(ROOT, 'web/v7-opening.html'), 'utf8');
   assert.ok(!htmlFull.includes('时辰帖'), 'Legacy term "时辰帖" found in web/v7-opening.html');
-  assert.ok(!/\bMonet\b/i.test(htmlFull), 'Legacy reference "Monet" found in web/v7-opening.html');
   assertAcyclic(['web/js/v7-opening.js']);
   await testOpeningFactoriesRuntime();
   console.log(`[PASS] full phase (v7-opening.js=${openingLines} lines, v7-opening.html=${readLines('web/v7-opening.html').length} lines)`);

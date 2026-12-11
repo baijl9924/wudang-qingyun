@@ -1,7 +1,7 @@
 /**
  * Wudang V7 Epilogue & 「武当云海时辰笺」 Controller
  *
- * Strictly Zero-AI Assets · Editorial Xuan-Paper (#F6F1E7) + Ink (#141920) + Cinnabar (#8C2D23) + Gold (#D4AF6A)
+ * Editorial Xuan-Paper (#F6F1E7) + Ink (#141920) + Cinnabar (#8C2D23) + Gold (#D4AF6A)
  * Exported API Contract:
  *   export function initV7Epilogue({ onReturnTo3D, onPlayBell, getBehaviorStats } = {})
  *   -> { setSummitTriggerVisible(v), openShichenModal(opts), closeShichenModal(), scrollToEpilogue(), exportShichen(format), getState() }
@@ -321,7 +321,7 @@ export function initV7Epilogue({
           (2) Idle Gilded Breathing Sway (~8s cycle, ±6° Y / ±1.8° X)
           (3) 360° Horizontal Drag-to-Spin + Inertia + Magnetic Snap + 8px Gold Edges
      ========================================================================== */
-  const SHICHEN_DEFAULT_HINT = '左右拖拽 360° 盘玩或轻点翻面 · 轻点朱砂白文印可换一字 · 零 AI 武当实景鎏金典藏';
+  const SHICHEN_DEFAULT_HINT = '左右拖拽 360° 盘玩或轻点翻面 · 轻点朱砂白文印可换一字 · 武当实景鎏金典藏';
   const reducedMotionMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const isReducedMotion = () => Boolean(reducedMotionMq && reducedMotionMq.matches);
 
@@ -1821,8 +1821,8 @@ export function initV7Epilogue({
   async function loadEpilogueData() {
     try {
       const [atlasRes, routesRes] = await Promise.all([
-        fetch('/real_v7/wudang_atlas.json?v=4'),
-        fetch('/data/wudang-routes.json?v=4')
+        fetch('/real_v7/wudang_atlas.json?v=5'),
+        fetch('/data/wudang-routes.json?v=5')
       ]);
 
       let rawItems = [];

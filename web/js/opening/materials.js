@@ -3,7 +3,7 @@ import { WINDOWS } from './scene-data.js?v=6';
 
 export function createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso, isMobile }) {
 /* ============================================================================
-   5. BUILDHALL.JS-INSPIRED SCULPTURAL ARCHITECTURE + REAL PBR BUMP RELIEF & SDF
+   5. SCULPTURAL MING ARCHITECTURE + REAL PBR BUMP RELIEF & SDF
    ============================================================================ */
 const plasterDiff = loadTex('/pbr/painted_plaster_wall_diff.jpg', true, 1, 1);
 plasterDiff.wrapS = plasterDiff.wrapT = THREE.RepeatWrapping;

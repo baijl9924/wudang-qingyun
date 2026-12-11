@@ -3,7 +3,7 @@
  * Zero DOM or WebGL side effects.
  */
 /* ============================================================================
-   1. REAL NON-AI SCENE DATA (Full 5-Act Wudang Journey: 180M -> 1612M)
+   1. FIVE-ACT WUDANG SCENE DATA (180M -> 1612M)
    ============================================================================ */
 export const TERRACE1_Y = 0.0;
 export const TERRACE2_Y = 3.6;
@@ -41,7 +41,7 @@ export const WINDOWS = [
     w: 3.4, h: 2.15,
     stopP: 0.16,
     quote: '随山势九曲回环的朱红夹墙，绿釉琉璃瓦沿山脊起伏如龙，将尘世喧嚣隔在云墙之外。',
-    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    metaLabel: '建筑与影像志',
     meta: '明永乐十年（1412）敕建太子坡复真观，以「一里四道门、九曲黄河墙」闻名。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。'
   },
   {
@@ -58,7 +58,7 @@ export const WINDOWS = [
     w: 3.1, h: 2.25,
     stopP: 0.21,
     quote: '拾级而上，青石阶与朱红拱门层层递进，每一步都在云雾与树影间慢慢拔高心境。',
-    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    metaLabel: '建筑与影像志',
     meta: '太子坡依狮子峰 60° 陡坡而建，巧用高台叠落化解地势高差。摄影：Gisling · Wikimedia Commons《武当山太子坡》· CC BY 3.0。'
   },
   {
@@ -75,7 +75,7 @@ export const WINDOWS = [
     w: 3.1, h: 2.25,
     stopP: 0.26,
     quote: '穿过复真观门洞，内院赫然悬着「云岩初步」四字——登武当仙山，自此真正步入云岩。',
-    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    metaLabel: '建筑与影像志',
     meta: '门洞层层框景构成经典东方空间纵深。摄影：Gisling · Wikimedia Commons《武当山复真观》· CC BY-SA 3.0。'
   },
   {
@@ -92,8 +92,8 @@ export const WINDOWS = [
     w: 3.5, h: 2.4,
     stopP: 0.43,
     quote: '登临紫霄三层青石须弥座崇台，步入武当现存唯一明代原构重檐歇山式木构大殿，仰望明成化十四年（1478）「云外清都」古匾与木构菱花格门，清雅意境配乐穿雾而来。',
-    metaLabel: '非遗文化与实拍溯源（武当山实景摄影）',
-    meta: '紫霄宫（1982 年第二批国保）为武当山保存最完整的明代皇家道观及国家级非遗「武当山宫观道乐」核心传承宫观；本展厅以 CC BY 4.0 东方意境开源配乐致敬道乐氛围。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。'
+    metaLabel: '非遗文化与影像志',
+    meta: '紫霄宫（1982 年第二批国保）为武当山保存最完整的明代皇家道观，亦为国家级非遗「武当山宫观道乐」核心传承宫观。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。'
   },
   {
     id: 'zixiao_tiles',
@@ -109,7 +109,7 @@ export const WINDOWS = [
     w: 3.5, h: 2.4,
     stopP: 0.47,
     quote: '紫霄大殿重檐歇山顶覆以武当独有的孔雀蓝釉琉璃瓦，将山间晨岚与苍穹色泽烧进了六百年不褪的釉面。',
-    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    metaLabel: '建筑与影像志',
     meta: '紫霄宫青琉璃瓦与脊兽特写。摄影：Gisling · Wikimedia Commons《武当山紫霄宫青琉璃瓦》· CC BY-SA 3.0。'
   },
   {
@@ -126,7 +126,7 @@ export const WINDOWS = [
     w: 3.5, h: 2.4,
     stopP: 0.51,
     quote: '透过石拱门洞远望苍柏夹道的青石御阶，出紫霄循西南向古神道再赴南岩绝壁与天柱金顶——一步一景，尽显世界文化遗产空间序列。',
-    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    metaLabel: '建筑与影像志',
     meta: '石拱门洞框景紫霄御道与朝拜殿。摄影：liuzr99 · Wikimedia Commons《武当山紫霄宫》· CC BY-SA 2.0。'
   },
   {
@@ -143,7 +143,7 @@ export const WINDOWS = [
     w: 3.5, h: 2.35,
     stopP: 0.635,
     quote: '元代雕凿的龙首石梁自南岩悬崖凌空探出，远眺即是层叠青黛的七十二峰与无边山岚，一步踏入云壑之上。',
-    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    metaLabel: '建筑与影像志',
     meta: '南岩宫龙头香与武当群峰远景实拍。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。'
   },
   {
@@ -160,7 +160,7 @@ export const WINDOWS = [
     w: 3.5, h: 2.35,
     stopP: 0.665,
     quote: '峭壁嵌朱墙，石阶挂云端——元明工匠顺应天然岩窟造宫观，使殿宇与整座南岩绝壁合为一体。',
-    metaLabel: '建筑与实拍溯源（武当山实景摄影）',
+    metaLabel: '建筑与影像志',
     meta: '南岩宫（1996 年第四批国保）为武当三十六岩中最秀美奇险之境。摄影：Gisling · Wikimedia Commons《武当山南岩宫》· CC BY-SA 3.0。'
   },
   {
@@ -178,7 +178,7 @@ export const WINDOWS = [
     w: 3.5, h: 2.35,
     stopP: 0.692,
     quote: '自南岩乌鸦岭踏明代青石古神道南行，回望峭壁古观隐于松林云岚之间，循榔梅祠、七星树一路拔高，前赴人神分界朝天宫。',
-    metaLabel: '山景与古道实拍溯源（武当山实景摄影）',
+    metaLabel: '山景与古道影像志',
     meta: '南岩悬崖古建与古神道高海拔段云霞实拍。摄影：liuzr99 · Wikimedia Commons《武当山日落》· CC BY-SA 2.0。'
   },
   {
@@ -196,8 +196,8 @@ export const WINDOWS = [
     w: 3.4, h: 2.28,
     stopP: 0.715,
     quote: '抵朝天宫人神分界处极目远眺，七十二峰在墨黛云海间层叠朝拱，太和宫丹墙与天柱峰金顶破云而出，自此即入一二三天门直攀绝顶。',
-    metaLabel: '山景实拍溯源（武当山官方宣传图库）',
-    meta: '大岳太和云海全景实拍。摄影：卢家亮 · 武当山官方宣传图库（2026「数字武当杯」赛事授权使用）。'
+    metaLabel: '山景影像志',
+    meta: '大岳太和云海全景实拍。摄影：卢家亮 · 武当山宣传图库。'
   }
 ];
 
@@ -210,7 +210,7 @@ export const DRAGON_INFO = {
   title: '南岩绝壁 · 天下第一龙头香',
   sub: '南岩宫两仪殿悬崖石梁（ALT 1050M）· 元代延祐年间雕凿',
   quote: '元代延祐年间（约 1314 年前后）雕凿的青石龙梁凌空探出万丈云壑，龙头顶托石刻/铜铸香炉；清康熙十二年（1673）川湖总督蔡毓荣立碑禁烧以护香客，化惊险为敬畏，正合武当向善护生之道。',
-  metaLabel: '全国重点文物保护单位与实拍溯源',
+  metaLabel: '全国重点文物保护单位与影像志',
   meta: '南岩宫为第四批全国重点文物保护单位；龙头香系元代雕凿 2.9 米凌空龙首石梁，因正对天柱峰金殿被誉为「天下第一香」。实拍影像：Gisling · Wikimedia Commons · CC BY-SA 3.0。'
 };
 
@@ -223,7 +223,7 @@ export const GOLDEN_HALL_INFO = {
   title: '天柱金顶 · 大岳太和宫金殿',
   sub: '武当山天柱峰紫金城（ALT 1612M）· 第一批国保 · 1994 年世界文化遗产',
   quote: '明永乐十四年（1416）北京铸造、水陆转运至顶榫卯拼装，通高 5.54 米、面阔进深均三间，主体及铜构件重逾百吨，为中国现存最大、等级最高的铜铸鎏金仿木结构重檐庑殿建筑。',
-  metaLabel: '遗产价值与 2025 实拍溯源（武当山实景摄影）',
+  metaLabel: '世界遗产与影像志',
   meta: '1961 年列为第一批全国重点文物保护单位「武当山金殿」（2006 年并入「武当山古建筑群」），1994 年列入 UNESCO《世界遗产名录》（编号 705）。正面实拍：Yumeto（2025）· CC BY-SA 4.0；双翼云海实拍：liuzr99 · CC BY-SA 2.0。'
 };
 

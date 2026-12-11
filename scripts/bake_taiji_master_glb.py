@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bake sculpted 3D Song-Ink Cloud-Mist Wudang Taiji Grandmaster Apparition (V2 Art-Director Polish)
+Bake sculpted 3D Song-Ink Cloud-Mist Wudang Taiji Grandmaster Apparition
 (武当云雾宗师虚影 · 云深见势一招半式) -> public/models/wudang_taiji_master.glb.
 
 100% procedural Python/NumPy SDF Surface Nets:
