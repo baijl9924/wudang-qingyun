@@ -9,7 +9,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=9';
 import { buildActs3And4 } from './v7-acts34.js?v=15';
-import { initV7Epilogue } from './v7-epilogue.js?v=10';
+import { initV7Epilogue } from './v7-epilogue.js?v=11';
 import { wudangAudio } from './v7-audio-engine.js?v=1';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -4283,8 +4283,8 @@ renderer.setAnimationLoop(() => {
   // Sync 3D -> 2D Epilogue fade & pause state before skipping WebGL work
   syncEpilogueScrollState();
 
-  // Pause 3D WebGL loop while fullscreen WudangInterlude plays OR while reading 2D Epilogue (100% GPU savings!)
-  if (glPaused || epiloguePaused) return;
+  // Pause 3D WebGL loop while fullscreen WudangInterlude, 2D Epilogue, or 3D Shichen Postcard Modal owns the viewport (100% GPU savings!)
+  if (glPaused || epiloguePaused || Boolean(epilogue && epilogue.getState().modalOpen)) return;
 
   // Adaptive DPR check
   emaMs = emaMs * 0.94 + (dt * 1000) * 0.06;
