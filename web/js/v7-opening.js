@@ -275,8 +275,8 @@ const {
 
 const archSystem = buildTerrace12Architecture({ scene, fogAct1: FOG_ACT1, materials });
 const {
-  floatingSteps, underCloudMat, taijiBridgeArray,
-  archHaloMesh, cascadeMat, archPortalMat, archPortalMesh,
+  floatingSteps, underCloudMat,
+  cascadeMat, archPortalMat, archPortalMesh,
   skylightCloudMat, sunbeamMat
 } = archSystem;
 
@@ -801,8 +801,6 @@ renderer.setAnimationLoop(() => {
   for (const fs of floatingSteps) {
     fs.grp.position.y = fs.baseY + Math.sin(t * 1.05 + fs.phase) * 0.028;
   }
-  taijiBridgeArray.rotation.z = t * 0.14;
-  archHaloMesh.rotation.z = -t * 0.10;
 
   updateWaterClickRings(t, camera, curDpr);
 
@@ -819,6 +817,7 @@ renderer.setAnimationLoop(() => {
       const kindIdMap = {
         dragon: DRAGON_INFO.id,
         golden_hall: GOLDEN_HALL_INFO.id,
+        taiji_master: TAIJI_CLOUD_INFO.id,
         taiji_cloud: TAIJI_CLOUD_INFO.id,
         feishu: FEISHU_INFO.id,
         xuanwu: XUANWU_INFO.id

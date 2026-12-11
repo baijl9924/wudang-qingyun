@@ -463,25 +463,11 @@ for (const [ux, uy, uz, uw, uh] of underClouds) {
   scene.add(um);
 }
 
-// Rotating Ethereal Song-Gold Taiji-Bagua Cloud Array (凌空鎏金太极八卦云阵) using shared taijiArrayTex from materials.js
-const taijiArrayMat = new THREE.MeshBasicMaterial({
-  map: taijiArrayTex,
-  transparent: true,
-  opacity: 0.62,
-  depthWrite: false,
-  side: THREE.DoubleSide
-});
-// Ground cloud-gorge Taiji array floating gracefully beneath the levitating stepping stones!
-const taijiBridgeArray = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 11.5), taijiArrayMat);
-taijiBridgeArray.rotation.x = -Math.PI / 2 + 0.14;
-taijiBridgeArray.position.set(0, 1.35, (STAIR_Z0 + STAIR_Z1) * 0.5);
-scene.add(taijiBridgeArray);
-
-// Ethereal Floating Gold Filigree Archway Halo framing the Zixiao Archway opening!
-const archHaloMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.8), taijiArrayMat.clone());
-archHaloMesh.material.opacity = 0.34;
-archHaloMesh.position.set(0, TERRACE2_Y + 3.1, STAIR_Z1 + 0.25);
-scene.add(archHaloMesh);
+// Flat golden Taiji floor/wall stickers removed per art-direction polish:
+// Taiji imagery lives organically inside the volumetric mist portal (archPortalMat) instead!
+const taijiArrayMat = null;
+const taijiBridgeArray = null;
+const archHaloMesh = null;
 
 
 // Whisper-delicate Zen Water-Mist Curtain (薄雾水帘) veiling the elevation jump!

@@ -360,6 +360,7 @@ async function testOpeningFactoriesRuntime() {
       isMobile: false,
       onUnlockWonder: (id) => { if (!state.unlockedWonders.includes(id)) state.unlockedWonders.push(id); }
     });
+    cloudIp.triggerTaijiMasterPulse();
     cloudIp.triggerTaijiCloudPulse();
     cloudIp.triggerFeishuGlide();
     cloudIp.replayXuanwuApparition();
@@ -367,6 +368,8 @@ async function testOpeningFactoriesRuntime() {
       t: 2.0, dt: 0.016, gateActive: true, camera, raycaster,
       mouseNdc: state.mouseNdc, currentP: 0.88, summitMix: 0.9, curFog: fogAct1
     });
+    assert.equal(cloudIp.feishuFlock.length, 3, 'Nanyan flying squirrel flock must have 3 distant gliders');
+    assert.ok(cloudIp.masterVignette, 'Left cloud-sea ink master vignette must exist');
     assert.equal(cloudIp.getUnlockedWonders().length, 3, 'All 3 cloud-sea IP wonders must unlock cleanly');
 
     // Exercise per-frame updates & delayed water-click ripple callback

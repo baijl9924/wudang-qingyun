@@ -1426,11 +1426,10 @@ export function buildActs3And4({
       void main() {
         vec2 c = (vUv - 0.5) * 2.0;
         float r = length(c);
-        float glow = exp(-r * r * 3.8) * 0.52 + exp(-r * r * 14.0) * 0.36;
-        float ring = exp(-pow((r - 0.52) * 22.0, 2.0)) * 0.14;
-        float alpha = (glow + ring) * (0.22 + 0.72 * uSummitMix) * (1.0 - smoothstep(0.75, 1.0, r));
-        vec3 col = mix(vec3(1.00, 0.86, 0.62), vec3(1.00, 0.96, 0.88), exp(-r * r * 8.0));
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+        float glow = exp(-r * r * 2.8) * 0.24 + exp(-r * r * 10.0) * 0.12;
+        float alpha = glow * (0.18 + 0.52 * uSummitMix) * (1.0 - smoothstep(0.72, 1.0, r));
+        vec3 col = mix(vec3(0.82, 0.62, 0.40), vec3(0.92, 0.78, 0.56), exp(-r * r * 6.0));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
       }
     `
   });
@@ -1526,14 +1525,14 @@ export function buildActs3And4({
         float haloGlow = exp(-r * r * 3.2) * 0.16;
         float intensity = (ringOuter + ringInner + ringCore + sector8 * 0.38 + taijiArc + eyeA + eyeB + haloGlow)
                         * (1.0 - smoothstep(0.84, 1.0, r)) * (0.14 + 0.58 * uSummitMix);
-        vec3 col = mix(vec3(0.96, 0.80, 0.48), vec3(1.00, 0.95, 0.82), clamp(ringOuter + taijiArc, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(intensity, 0.0, 0.68));
+        vec3 col = mix(vec3(0.88, 0.72, 0.42), vec3(0.96, 0.86, 0.66), clamp(ringOuter + taijiArc, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(intensity * 0.30, 0.0, 0.20));
       }
     `
   });
   const taijiCanopy = new THREE.Mesh(new THREE.PlaneGeometry(34.0, 34.0), taijiCanopyMat);
   taijiCanopy.rotation.x = Math.PI / 2;
-  taijiCanopy.position.set(0, TERRACE4_Y + 13.8, SUMMIT_CENTER_Z - 3.5);
+  taijiCanopy.position.set(0, TERRACE4_Y + 16.5, SUMMIT_CENTER_Z - 3.5);
   root.add(taijiCanopy);
 
   const ARC_R = 23.2;

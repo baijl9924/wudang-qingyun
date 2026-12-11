@@ -268,40 +268,54 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
       uniform float uMorningMix;
       uniform float uDawnMix;
       varying vec2 vUv;
+      float hash1(float n) { return fract(sin(n) * 43758.5453123); }
+      float noise1(float x) {
+        float i = floor(x), f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(hash1(i), hash1(i + 1.0), f);
+      }
+      float ridged1(float x) {
+        float v = 0.0, a = 0.54, freq = 1.0;
+        for (int i = 0; i < 5; i++) {
+          float n = 1.0 - abs(noise1(x * freq) * 2.0 - 1.0);
+          v += a * n * n;
+          freq *= 2.12;
+          a *= 0.48;
+        }
+        return v;
+      }
       void main() {
         float a = vUv.x * 6.2831853 + ${seed.toFixed(2)};
-        // Layered jagged Wudang 72-peaks craggy silhouette (pure natural peaks, ZERO blocky pixel pavilion!)
-        float h = ${baseH.toFixed(3)}
-          + ${(amp * 0.46).toFixed(3)} * sin(a * 3.0 + 0.5)
-          + ${(amp * 0.28).toFixed(3)} * abs(cos(a * 5.0 - 1.2))
-          + ${(amp * 0.16).toFixed(3)} * sin(a * 11.0 + 2.1)
-          + ${(amp * 0.08).toFixed(3)} * cos(a * 23.0 - 0.7)
-          + ${(amp * 0.04).toFixed(3)} * sin(a * 41.0 + 1.4);
+        // Authentic craggy Wudang 72-peaks ridged silhouette (steep quartzite escarpments, ZERO smooth sine humps!)
+        float ridge = ridged1(a * 2.85 + 1.3);
+        float micro = ridged1(a * 14.5 + 7.2) * 0.055;
+        float h = ${baseH.toFixed(3)} + ${(amp * 0.92).toFixed(3)} * (ridge - 0.35) + micro
+                + ${(amp * 0.16).toFixed(3)} * sin(a * 3.0 + 0.5);
 
-        float mtn = 1.0 - smoothstep(h - 0.010, h + 0.010, vUv.y);
+        float mtn = 1.0 - smoothstep(h - 0.008, h + 0.008, vUv.y);
         if (mtn < 0.01) discard;
 
-        // Song-painting blue-green aerial perspective (《千里江山图》淡青绿叠嶂 + 宣纸白山腰云海!)
-        float valleyMist = smoothstep(0.10, 0.54, vUv.y);
-        float ridgeBand = smoothstep(h - 0.07, h, vUv.y);
+        // Song-painting axe-cut rock-face strata (斧劈皴) + blue-green aerial perspective
+        float cliffCrease = ridged1(a * 11.0 + vUv.y * 2.4);
+        float valleyMist = smoothstep(0.08, 0.58, vUv.y);
+        float ridgeBand = smoothstep(h - 0.065, h, vUv.y);
         vec3 baseCol = mix(vec3(${peakColA}), vec3(${peakColB}), uMorningMix);
-        baseCol = mix(baseCol, baseCol * vec3(1.05, 0.94, 0.82), uDawnMix * 0.55);
-        vec3 mistBase = mix(uFogColor * 0.92, vec3(0.86, 0.90, 0.92), 0.35 + 0.25 * uMorningMix);
-        mistBase = mix(mistBase, vec3(0.94, 0.86, 0.72), uDawnMix * 0.72);
+        baseCol *= (0.78 + 0.32 * cliffCrease);
+        baseCol = mix(baseCol, baseCol * vec3(1.06, 0.92, 0.80), uDawnMix * 0.58);
+        vec3 mistBase = mix(uFogColor * 0.92, vec3(0.84, 0.89, 0.92), 0.35 + 0.25 * uMorningMix);
+        mistBase = mix(mistBase, vec3(0.92, 0.84, 0.70), uDawnMix * 0.72);
         vec3 col = mix(mistBase, baseCol, valleyMist);
-        // Subtle morning sunlight cream-gold kissing the mountain crests (brightening to dawn gold in Act 4!)
-        vec3 rimCol = mix(vec3(0.88, 0.86, 0.78), vec3(0.95, 0.91, 0.80), uMorningMix);
-        rimCol = mix(rimCol, vec3(1.00, 0.85, 0.56), uDawnMix);
-        col = mix(col, rimCol, ridgeBand * (${rimGain.toFixed(2)} + uDawnMix * 0.34));
+        vec3 rimCol = mix(vec3(0.86, 0.85, 0.78), vec3(0.94, 0.90, 0.80), uMorningMix);
+        rimCol = mix(rimCol, vec3(0.96, 0.82, 0.54), uDawnMix);
+        col = mix(col, rimCol, ridgeBand * (${rimGain.toFixed(2)} + uDawnMix * 0.30));
 
-        // Sweeping luminous Xuan-white mountain-waist cloud sea ribbon!
-        float cWave = 0.5 + 0.5 * sin(a * 4.0 + uTime * 0.08 + vUv.y * 12.0);
-        float beltD = (vUv.y - 0.34) / 0.13;
+        // Churning mountain-waist cloud sea ribbon
+        float cWave = 0.5 + 0.5 * sin(a * 5.0 + uTime * 0.09 + vUv.y * 14.0);
+        float beltD = (vUv.y - 0.30) / 0.14;
         float belt = exp(-(beltD * beltD)) * (0.55 + 0.45 * cWave) * ${cloudBelt.toFixed(2)};
-        vec3 cloudCol = mix(uFogColor * 1.02, vec3(0.94, 0.95, 0.94), 0.45 + 0.20 * uMorningMix);
-        cloudCol = mix(cloudCol, vec3(0.97, 0.89, 0.74), uDawnMix * 0.78);
-        col = mix(col, cloudCol, clamp(belt, 0.0, 0.82));
-        // Aerial atmospheric integration with real 5-act uFogColor
+        vec3 cloudCol = mix(uFogColor * 1.02, vec3(0.93, 0.95, 0.95), 0.45 + 0.20 * uMorningMix);
+        cloudCol = mix(cloudCol, vec3(0.95, 0.87, 0.72), uDawnMix * 0.75);
+        col = mix(col, cloudCol, clamp(belt, 0.0, 0.84));
         col = mix(col, uFogColor, ${(fogBlend).toFixed(2)} * (1.0 - ridgeBand * 0.45));
 
         float bottomFade = smoothstep(0.0, 0.08, vUv.y);
@@ -333,40 +347,143 @@ const mountainRingEntries = [
 ];
 const mountainMats = mountainRingEntries.map(e => e.mat);
 
-// Near Left-Valley Song Blue-Green Cliff Shoulder (framed gracefully between the open Ming colonnade pillars!)
-const nearCliffMat = new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  fog: false,
-  side: THREE.DoubleSide,
-  uniforms: { uTime: { value: 0 }, uFogColor: { value: fogAct1.clone() }, uMorningMix: { value: 0 } },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform float uTime; uniform vec3 uFogColor; uniform float uMorningMix;
-    varying vec2 vUv;
-    void main() {
-      float x = vUv.x * 8.5;
-      float h = 0.42 + 0.20 * sin(x * 1.15 + 0.5) + 0.12 * cos(x * 2.6 - 0.3) + 0.06 * sin(x * 6.2);
-      float mask = 1.0 - smoothstep(h - 0.012, h + 0.012, vUv.y);
-      float edgeFade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
-      vec3 rock = mix(vec3(0.18, 0.31, 0.41), vec3(0.25, 0.38, 0.48), uMorningMix);
-      float mist = exp(-pow((vUv.y - 0.18) / 0.15, 2.0)) * (0.58 + 0.28 * sin(x * 2.0 + uTime * 0.14));
-      vec3 mistCol = mix(vec3(0.80, 0.86, 0.90), vec3(0.89, 0.92, 0.94), uMorningMix);
-      vec3 col = mix(rock, mistCol, clamp(mist * 0.78, 0.0, 0.82));
-      gl_FragColor = vec4(col, mask * edgeFade * 0.94);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }
-  `
-});
-const nearCliffL = new THREE.Mesh(new THREE.PlaneGeometry(92, 36), nearCliffMat);
-nearCliffL.position.set(-23.5, 9.5, -34.0);
-nearCliffL.rotation.y = Math.PI / 2 - 0.06;
+// Multi-plane Craggy Song-Ink Wudang Left-Valley Peaks (峻峭皴法叠嶂，告别平滑假圆包山!)
+function makeCraggyCliffMat({ seed = 0.0, baseColA = '0.16, 0.27, 0.37', baseColB = '0.23, 0.35, 0.46', fogMix = 0.18, opacity = 0.94 }) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uFogColor: { value: fogAct1.clone() }, uMorningMix: { value: 0 }, uDawnMix: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime; uniform vec3 uFogColor; uniform float uMorningMix; uniform float uDawnMix;
+      varying vec2 vUv;
+      float h1(float n) { return fract(sin(n) * 43758.5453); }
+      float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
+      float ridge1(float x) {
+        float v = 0.0, a = 0.55, fr = 1.0;
+        for (int i = 0; i < 5; i++) {
+          float n = 1.0 - abs(n1(x * fr) * 2.0 - 1.0);
+          v += a * n * n; fr *= 2.15; a *= 0.46;
+        }
+        return v;
+      }
+      float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        float x = vUv.x * 7.2 + ${seed.toFixed(2)};
+        // Jagged Wudang cliff ridges + serrated pine-crest profile
+        float rMain = ridge1(x * 0.72);
+        float pineTeeth = smoothstep(0.45, 0.95, n1(x * 26.0)) * 0.022 * smoothstep(0.28, 0.65, rMain);
+        float h = 0.24 + 0.44 * rMain + 0.07 * ridge1(x * 2.8 + 4.1) + pineTeeth;
+        float mask = 1.0 - smoothstep(h - 0.008, h + 0.008, vUv.y);
+        if (mask < 0.01) discard;
+        float edgeFade = smoothstep(0.0, 0.10, vUv.x) * (1.0 - smoothstep(0.90, 1.0, vUv.x));
+
+        // Vertical Song axe-cut cliff striations (斧劈皴) + shadowed pine gullies
+        float strata = vn(vec2(x * 5.2, vUv.y * 16.0)) * 0.65 + vn(vec2(x * 14.0, vUv.y * 6.0)) * 0.35;
+        vec3 rock = mix(vec3(${baseColA}), vec3(${baseColB}), uMorningMix) * (0.72 + 0.48 * strata);
+        float crestLight = smoothstep(h - 0.075, h, vUv.y);
+        rock = mix(rock, vec3(0.84, 0.87, 0.88), crestLight * 0.26);
+
+        // Rolling valley mist surging around cliff waist
+        float mNoise = vn(vec2(x * 1.4 - uTime * 0.08, vUv.y * 4.5));
+        float waistMist = smoothstep(0.56, 0.08, vUv.y) * (0.48 + 0.52 * mNoise);
+        vec3 mistCol = mix(uFogColor * 0.96, vec3(0.90, 0.93, 0.95), 0.45 + 0.20 * uMorningMix);
+        vec3 col = mix(rock, mistCol, clamp(waistMist * 0.86, 0.0, 0.92));
+        col = mix(col, uFogColor, ${fogMix.toFixed(2)});
+        gl_FragColor = vec4(col, mask * edgeFade * ${opacity.toFixed(2)});
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+const nearCliffMat = makeCraggyCliffMat({ seed: 1.4, baseColA: '0.14, 0.24, 0.33', baseColB: '0.20, 0.32, 0.42', fogMix: 0.14, opacity: 0.94 });
+const nearCliffL = new THREE.Mesh(new THREE.PlaneGeometry(110, 38), nearCliffMat);
+nearCliffL.position.set(-29.5, 9.2, -38.0);
+nearCliffL.rotation.y = Math.PI / 2 - 0.08;
 scene.add(nearCliffL);
 mountainMats.push(nearCliffMat);
+
+const midCliffMat = makeCraggyCliffMat({ seed: 5.7, baseColA: '0.24, 0.36, 0.47', baseColB: '0.32, 0.44, 0.55', fogMix: 0.28, opacity: 0.88 });
+const midCliffL = new THREE.Mesh(new THREE.PlaneGeometry(148, 52), midCliffMat);
+midCliffL.position.set(-48.0, 15.8, -56.0);
+midCliffL.rotation.y = Math.PI / 2 - 0.05;
+scene.add(midCliffL);
+mountainMats.push(midCliffMat);
+
+// Living Domain-Warped Rolling Left Canyon Cloud-Sea Strata (翻腾的左侧云海浪带，彻底告别空荡假雾!)
+function makeRollingCloudSeaMat({ speed = 0.055, scaleX = 5.2, scaleY = 2.6, seed = 0.0, opacity = 0.78 }) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uFogColor: { value: fogAct1.clone() }, uMorningMix: { value: 0 }, uDawnMix: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime; uniform vec3 uFogColor; uniform float uMorningMix; uniform float uDawnMix;
+      varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.52;
+        for (int i = 0; i < 4; i++) { v += a * vn(p); p = p * 2.04 + vec2(2.3, 5.1); a *= 0.48; }
+        return v;
+      }
+      void main() {
+        vec2 p = vec2(vUv.x * ${scaleX.toFixed(2)} + ${seed.toFixed(2)} - uTime * ${speed.toFixed(4)}, vUv.y * ${scaleY.toFixed(2)});
+        // Domain-warped churning sea-of-clouds billows (real rolling cloud motion!)
+        vec2 q = vec2(fbm(p + vec2(0.0, uTime * 0.015)), fbm(p + vec2(3.7, -uTime * 0.012)));
+        float n = fbm(p + q * 1.45);
+        float billow = smoothstep(0.24, 0.78, n);
+
+        // Undulating upper cloud-wave crest so top silhouette rolls like real alpine clouds
+        float crestLine = 0.62 + 0.24 * sin(vUv.x * 12.0 - uTime * 0.22 + ${seed.toFixed(2)}) + 0.14 * (q.x - 0.5);
+        float vertMask = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(crestLine - 0.16, crestLine + 0.10, vUv.y));
+        float edgeMask = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
+        float alpha = billow * vertMask * edgeMask * ${opacity.toFixed(2)};
+        if (alpha < 0.008) discard;
+
+        // 3D cloud-volume lighting: cool slate-indigo underside trough -> sunlit silver-cream cloud crest
+        float topSun = smoothstep(0.18, 0.85, n * 0.68 + vUv.y * 0.42);
+        vec3 troughCol = mix(vec3(0.42, 0.54, 0.66), vec3(0.52, 0.62, 0.72), uMorningMix);
+        vec3 crestCol  = mix(vec3(0.92, 0.94, 0.95), vec3(0.96, 0.95, 0.92), uMorningMix);
+        crestCol = mix(crestCol, vec3(0.98, 0.88, 0.72), uDawnMix * 0.65);
+        vec3 col = mix(troughCol, crestCol, topSun);
+        col = mix(col, uFogColor, 0.18);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+// 5 staggered rolling volumetric cloud-sea strata across Act 1, Cloud Bridge, Terrace 2 & Act 3 Nanyan chasm!
+for (const [cx, cy, cz, cw, ch, rotX, rotY, speed, scX, seed, op] of [
+  [-15.2, 0.8,  -28.0, 74, 9.5,  -0.22, Math.PI / 2 - 0.06, 0.075, 5.4, 0.4, 0.76],
+  [-22.5, 2.4,  -38.0, 96, 13.5, -0.14, Math.PI / 2 - 0.05, 0.052, 6.2, 2.7, 0.70],
+  [-14.5, 4.4,  -84.0, 62, 10.5, -0.18, Math.PI / 2 - 0.05, 0.068, 4.8, 5.1, 0.72],
+  [-19.5, TERRACE3_Y + 0.4, -142.0, 68, 12.0, -0.20, Math.PI / 2 - 0.04, 0.072, 5.2, 8.3, 0.72],
+  [-28.5, TERRACE3_Y + 3.2, -146.0, 92, 16.0, -0.12, Math.PI / 2 - 0.04, 0.046, 6.0, 11.4, 0.66]
+]) {
+  const cMat = makeRollingCloudSeaMat({ speed, scaleX: scX, scaleY: 2.5, seed, opacity: op });
+  const cMesh = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), cMat);
+  cMesh.position.set(cx, cy, cz);
+  cMesh.rotation.set(rotX, rotY, 0);
+  scene.add(cMesh);
+  mountainMats.push(cMat);
+}
 
 // Interactive Cursor-Pushed Floating Pine Needles & Ginkgo Leaves (Monet-100 physics adapted to Wudang!)
 function makeLeafTexture() {
@@ -543,12 +660,14 @@ function makeCloudSheetMat(tex, opacity = 0.52) {
 const cloudSheets = [];
 // Placed organically along the open left valley cliff & low beneath the Taiji cloud steps (NEVER blocking clear air!)
 const cloudConfigs = [
-  [-15.5, 1.8, -14, 24, 9.5, 0, 0.56],
-  [-19.0, 3.6, -34, 28, 11.5, 2, 0.52],
-  [-14.5, 1.4, -48, 22, 8.2, 1, 0.54],
-  [-8.2,  0.8, -51, 14, 4.6, 3, 0.44],
+  [-12.5, 1.4, -12, 22, 8.5, 0, 0.58],
+  [-16.5, 3.2, -24, 26, 10.5, 1, 0.54],
+  [-19.0, 4.0, -36, 30, 11.8, 2, 0.56],
+  [-13.5, 1.8, -46, 24, 8.8, 3, 0.56],
+  [-8.2,  0.8, -51, 14, 4.6, 3, 0.46],
   [ 8.2,  1.2, -55, 15, 5.0, 0, 0.44],
-  [-14.0, 4.8, -64, 24, 9.0, 2, 0.50]
+  [-14.5, 4.8, -64, 24, 9.2, 2, 0.52],
+  [-16.0, 5.6, -86, 28, 10.8, 0, 0.50]
 ];
 for (const [cx, cy, cz, cw, ch, texIdx, op] of cloudConfigs) {
   const mat = makeCloudSheetMat(cloudPuffTexs[texIdx % cloudPuffTexs.length], op);
