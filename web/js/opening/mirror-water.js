@@ -175,9 +175,12 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
   return { refl, dormant, yPos };
 }
 
-const mirrorTerrace1 = makeMirrorWater(10.5, 56.8, TERRACE1_Y, -21.8, 0.85);
-const mirrorTerrace2 = makeMirrorWater(14.2, 18.2, TERRACE2_Y, -76.4, 0.0);
-const mirrorTerrace3 = makeMirrorWater(10.8, 42.0, TERRACE3_Y, -141.6, 0.0);
+// Strict non-bleeding water bounds:
+//   - mirrorTerrace1: x ∈ [-4.40, +5.44] (stays strictly inside Nine-Bend Red Wall outer face >= 5.82!)
+//   - mirrorTerrace3: z ∈ [-161.75, -121.55] (zero coplanar Z-fighting with Stairway 2 Step 13 & clean dry landing aprons!)
+const mirrorTerrace1 = makeMirrorWater(9.84, 56.4, TERRACE1_Y, -21.8, 0.52);
+const mirrorTerrace2 = makeMirrorWater(14.2, 17.6, TERRACE2_Y, -76.2, 0.0);
+const mirrorTerrace3 = makeMirrorWater(10.6, 40.2, TERRACE3_Y, -141.65, 0.0);
 const mirrorTerrace4 = makeMirrorWater(44.0, 44.0, TERRACE4_Y, -206.2, 0.0, 21.95);
 const mirrorTerraces = [mirrorTerrace1, mirrorTerrace2, mirrorTerrace3, mirrorTerrace4];
 

@@ -672,20 +672,24 @@ export function buildMingBronzeCenser({
       }
       void main() {
         float y = vUv.y;
-        // Two delicate intertwining calligraphic sandalwood smoke filaments drifting softly right (+X)
-        float drift = y * y * 0.24;
-        float s1 = sin(y * 7.8 - uTime * 1.15) * (0.025 + 0.12 * y) + drift;
-        float s2 = cos(y * 6.2 - uTime * 0.92 + 1.4) * (0.020 + 0.14 * y) + drift * 0.82;
-        float w1 = mix(0.015, 0.11, pow(y, 0.9));
-        float w2 = mix(0.018, 0.14, pow(y, 0.85));
-        float n = fbm(vec2(vUv.x * 4.5 + s1 * 2.0, y * 5.2 - uTime * 0.48));
-        float f1 = exp(-pow((vUv.x - 0.38 - s1) / max(w1, 0.008), 2.0));
-        float f2 = exp(-pow((vUv.x - 0.42 - s2) / max(w2, 0.008), 2.0)) * 0.65;
-        float core = (f1 + f2) * (0.42 + 0.68 * n);
-        float vertFade = smoothstep(0.0, 0.18, y) * (1.0 - smoothstep(0.42, 1.0, y));
-        float alpha = core * vertFade * (0.085 + 0.22 * uBoost) * uOpacity;
-        if (alpha < 0.004) discard;
-        vec3 col = mix(vec3(0.84, 0.89, 0.93), vec3(0.99, 0.92, 0.76), 0.36 + 0.44 * uBoost);
+        // Three sinuous curling calligraphic sandalwood smoke tendrils drifting organically across the breeze!
+        float drift = pow(y, 1.45) * 0.34;
+        float s1 = sin(y * 8.4 - uTime * 1.15) * (0.045 + 0.16 * y) + drift;
+        float s2 = cos(y * 6.5 - uTime * 0.92 + 1.5) * (0.038 + 0.18 * y) + drift * 0.78 - 0.06;
+        float s3 = sin(y * 11.2 - uTime * 1.40 + 2.8) * (0.025 + 0.12 * y) + drift * 1.12 + 0.05;
+        float w1 = mix(0.012, 0.095, pow(y, 0.95));
+        float w2 = mix(0.014, 0.115, pow(y, 0.90));
+        float w3 = mix(0.010, 0.075, pow(y, 0.85));
+        float n = fbm(vec2(vUv.x * 5.2 + s1 * 2.4, y * 6.0 - uTime * 0.56));
+        float f1 = exp(-pow((vUv.x - 0.44 - s1) / max(w1, 0.006), 2.0));
+        float f2 = exp(-pow((vUv.x - 0.48 - s2) / max(w2, 0.006), 2.0)) * 0.68;
+        float f3 = exp(-pow((vUv.x - 0.40 - s3) / max(w3, 0.006), 2.0)) * 0.45;
+        float core = (f1 + f2 + f3) * smoothstep(0.18, 0.85, n);
+        float edgeX = smoothstep(0.0, 0.16, vUv.x) * smoothstep(0.0, 0.16, 1.0 - vUv.x);
+        float vertFade = smoothstep(0.0, 0.22, y) * (1.0 - smoothstep(0.45, 1.0, y));
+        float alpha = core * edgeX * vertFade * (0.14 + 0.28 * uBoost) * uOpacity;
+        if (alpha < 0.005) discard;
+        vec3 col = mix(vec3(0.84, 0.89, 0.94), vec3(1.0, 0.92, 0.76), 0.34 + 0.48 * uBoost);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

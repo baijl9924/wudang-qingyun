@@ -34,7 +34,7 @@ const CHAPTERS = [
     fromVal: 1412,
     toVal: 2026,
     suffix: '年',
-    text: '从六百年破晓金顶到「神武峡」文旅主轴与山下《武当一梦》新场景——此刻，自太子坡启步，云游真山真水。'
+    text: '从六百年破晓金顶到「神武峡」文旅主轴与山下《武当一梦》新场景——此刻，自玄岳山门启步，云游真山真水。'
   }
 ];
 
@@ -774,7 +774,7 @@ function createInterludeAudio() {
  */
 export function createWudangInterlude({
   frameCount = 360,
-  manifestUrl = '/real_v7/prologue_mix/manifest.json',
+  manifestUrl = '/real_v7/prologue_mix/manifest.json?v=6',
   shots: initialShots = null,
   onReveal3D = () => {},
   onComplete = () => {},

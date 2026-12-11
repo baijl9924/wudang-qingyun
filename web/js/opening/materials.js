@@ -220,8 +220,8 @@ woodNor.wrapS = woodNor.wrapT = THREE.RepeatWrapping;
 const woodRough = loadTex('/pbr/wood_table_worn_rough.jpg', false, 1, 1);
 woodRough.wrapS = woodRough.wrapT = THREE.RepeatWrapping;
 
-// Pack all 13 real palace windows (padded to 14) for analytical daylight gallery wash + rotated 2D Box SDF contact shadows!
-const MAX_SPOTS = 14;
+// Pack all active real palace windows (padded to 8, eliminating 6 wasted per-fragment loop iterations!)
+const MAX_SPOTS = 8;
 const spotPosArr = [];
 const spotSizeArr = [];
 const spotLiftArr = new Float32Array(MAX_SPOTS);
@@ -297,9 +297,9 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       uniform float uBumpGain;
       uniform float uIsWall;
       uniform float uSpotGain;
-      uniform vec4 uSpotPos[14];
-      uniform vec4 uSpotSize[14];
-      uniform float uSpotLift[14];
+      uniform vec4 uSpotPos[${MAX_SPOTS}];
+      uniform vec4 uSpotSize[${MAX_SPOTS}];
+      uniform float uSpotLift[${MAX_SPOTS}];
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
       uniform vec3 uFogColor;
@@ -378,17 +378,22 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         floorY = mix(floorY, 9.2,  clamp((nz - 108.8) / 12.4, 0.0, 1.0));
         floorY = mix(floorY, 16.0, clamp((nz - 162.0) / 22.0, 0.0, 1.0));
         float onStair = clamp(
-          step(50.0, nz) * step(nz, 66.5) +
-          step(85.0, nz) * step(nz, 95.0) +
-          step(108.6, nz) * step(nz, 121.5) +
-          step(161.8, nz) * step(nz, 184.5),
+          smoothstep(49.6, 50.4, nz) * (1.0 - smoothstep(66.1, 66.9, nz)) +
+          smoothstep(84.8, 85.4, nz) * (1.0 - smoothstep(94.6, 95.3, nz)) +
+          smoothstep(108.4, 109.1, nz) * (1.0 - smoothstep(121.0, 121.8, nz)) +
+          smoothstep(161.4, 162.2, nz) * (1.0 - smoothstep(183.8, 184.8, nz)),
           0.0, 1.0
         );
-        float relY = max(vW.y - floorY, 0.0);
-        float poolWetMask = 1.0 - onStair * 0.85;
-        float aoBase = mix(mix(0.54, 0.84, onStair), 1.0, smoothstep(0.0, 0.92, relY));
+        float signedY = vW.y - floorY;
+        float relY = max(signedY, 0.0);
+        // Retaining masonry strictly below terrace floor (signedY < -0.15) stays crisp dry stone, NOT soaked black!
+        float aboveFloorMask = smoothstep(-0.35, 0.04, signedY);
+        float poolWetMask = (1.0 - onStair * 0.85) * aboveFloorMask;
+        float aoBase = mix(mix(0.56, 0.84, onStair), 1.0, smoothstep(0.0, 0.92, relY));
+        aoBase = mix(0.84, aoBase, aboveFloorMask);
         float wetBand = (1.0 - smoothstep(0.0, 0.62, relY)) * poolWetMask;
-        float eaveH = nz > 173.0 ? 6.20 : (nz > 112.0 ? 5.60 : (nz > 62.0 ? 5.45 : 4.65));
+        float isZixiaoArch = smoothstep(65.4, 65.9, nz) * (1.0 - smoothstep(67.1, 67.6, nz));
+        float eaveH = mix(nz > 173.0 ? 6.20 : (nz > 112.0 ? 5.60 : (nz > 62.0 ? 5.45 : 4.65)), 6.32, isZixiaoArch);
         float eaveDist = max(eaveH - relY, 0.0);
         float aoTop = uIsWall > 0.5 ? mix(0.46, 1.0, smoothstep(0.0, 0.96, eaveDist)) : 1.0;
         // Subtle organic rain-drip patina staining under Ming eaves + damp mineral moss whisper near pool base
@@ -447,7 +452,7 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
 
         // Warm museum picture-lamp highlight + rotY-aligned & lift-softened 2D Box SDF contact shadows!
         float fShadow = 1.0;
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; i < ${MAX_SPOTS}; i++) {
           vec3 sp = uSpotPos[i].xyz;
           float rotY = uSpotPos[i].w;
           vec2 hs = uSpotSize[i].xy;
@@ -641,24 +646,25 @@ const skyDomeMat = new THREE.ShaderMaterial({
 
       // Crisp Song-celadon sky clarity in linear RGB (zero milky additive smog!)
       float h = clamp(vDir.y, 0.0, 1.0);
+      // Warm peach-amber dawn grade matching Act 4 Golden Hall sunrise photo seamlessly
       cMorn = pow(max(cMorn, vec3(0.0001)), vec3(1.12, 1.03, 0.94)) * vec3(0.96, 1.01, 1.07);
-      cDawn = pow(max(cDawn, vec3(0.0001)), vec3(0.96, 1.00, 1.04)) * vec3(1.06, 1.00, 0.93);
+      cDawn = pow(max(cDawn, vec3(0.0001)), vec3(0.92, 0.99, 1.08)) * vec3(1.12, 1.01, 0.87);
       vec3 col = mix(cMorn, cDawn, uDawnMix);
 
       // Eliminate equirectangular zenith-pole pinch & dark concentric bullseye ring in mirror-water reflections!
       float poleFade = smoothstep(0.76, 0.97, abs(vDir.y));
-      vec3 zenithCol = mix(vec3(0.28, 0.44, 0.62), vec3(0.56, 0.52, 0.56), uDawnMix);
+      vec3 zenithCol = mix(vec3(0.28, 0.44, 0.62), vec3(0.54, 0.49, 0.48), uDawnMix);
       col = mix(col, zenithCol, poleFade);
 
-      // Tight low horizon haze (only y < 0.08, linear-calibrated so mid-sky clouds stay crystal clear!)
-      float horBand = exp(-pow(vDir.y / 0.078, 2.0));
-      vec3 horMist = mix(vec3(0.46, 0.58, 0.69), vec3(0.76, 0.56, 0.36), uDawnMix);
-      col = mix(col, horMist, horBand * 0.26);
+      // Tight low horizon haze blended smoothly into Golden Summit warm sunrise rim
+      float horBand = exp(-pow(vDir.y / 0.105, 2.0));
+      vec3 horMist = mix(vec3(0.46, 0.58, 0.69), vec3(0.84, 0.64, 0.42), uDawnMix);
+      col = mix(col, horMist, horBand * mix(0.26, 0.44, uDawnMix));
 
-      // Subtle radiant golden dawn sun-bloom straight ahead behind the Golden Hall at 1612M
+      // Radiant golden dawn sun-bloom straight ahead behind the Golden Hall at 1612M
       float sunAhead = max(-vDir.z, 0.0);
-      float dawnBloom = sunAhead * sunAhead * (1.0 - smoothstep(0.0, 0.45, h)) * uDawnMix;
-      col += vec3(0.24, 0.14, 0.04) * dawnBloom;
+      float dawnBloom = sunAhead * sunAhead * (1.0 - smoothstep(0.0, 0.52, h)) * uDawnMix;
+      col += vec3(0.28, 0.16, 0.05) * dawnBloom;
 
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>

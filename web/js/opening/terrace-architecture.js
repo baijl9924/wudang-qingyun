@@ -371,10 +371,10 @@ for (let i = 0; i < CLOUD_STEP_COUNT; i++) {
   const u = (i + 0.5) / CLOUD_STEP_COUNT;
   const yBase = TERRACE1_Y + (i + 1) * stepRise;
   const zMid = STAIR_Z0 - (i + 0.5) * stepRun;
-  // Subtle graceful Taiji S-curve alignment & rhythmic organic width tapering (feels ethereal, NOT a rigid box staircase!)
-  const sWaveX = Math.sin(u * Math.PI * 2.0) * 0.42;
-  const slabW = 4.35 - Math.sin(u * Math.PI) * 0.85;
-  const slabD = stepRun * 0.72;
+  // Subtle graceful Taiji S-curve alignment & rhythmic organic width tapering aligned cleanly atop structural twin ribs!
+  const sWaveX = Math.sin(u * Math.PI * 2.0) * 0.20;
+  const slabW = 4.28 - Math.sin(u * Math.PI) * 0.56;
+  const slabD = stepRun * 0.74;
 
   const stepGrp = new THREE.Group();
   stepGrp.position.set(sWaveX, yBase, zMid);
@@ -399,45 +399,95 @@ for (let i = 0; i < CLOUD_STEP_COUNT; i++) {
   floatingSteps.push({ grp: stepGrp, baseY: yBase, phase: i * 0.45 });
 }
 
-// Sculptural Ming Ceremonial Bridge Pillars rising straight out of the mirror water (zero awkward floating column stubs!)
+// Grounded Ming Ceremonial Bridge Pillars rising from deep submerged cliffstone piers + matching step incline!
+// Eliminates floating black cone bases in white air AND aligns handrail slope parallel to the floating steps!
 const bridgeRailCollarGeo = new THREE.TorusGeometry(0.152, 0.022, 8, 16);
 const bridgeCapSeatGeo = new THREE.CylinderGeometry(0.145, 0.155, 0.05, 14);
+const bridgePierMat = slateWallMat;
+const bridgeStepSlope = (TERRACE2_Y - TERRACE1_Y) / (STAIR_Z0 - STAIR_Z1); // exact 0.225 step incline!
+
 for (const sd of [-1, 1]) {
+  const railPts = [];
   for (let p = 0; p < 3; p++) {
     const frac = p / 2;
-    const pz = STAIR_Z0 - 1.5 - frac * 13.0;
-    const pyTop = TERRACE1_Y + frac * TERRACE2_Y + 3.45 - frac * 0.15;
-    const colH = pyTop - 0.12;
-    const colBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.42, 12), stoneMat);
-    colBase.position.set(sd * 3.85, 0.12, pz);
+    const pz = STAIR_Z0 - 1.3 - frac * 13.2; // -51.5 -> -58.1 -> -64.7
+    const stepYAtP = TERRACE1_Y + (STAIR_Z0 - pz) * bridgeStepSlope;
+    const railY = stepYAtP + 0.98; // consistent comfortable waist height across entire climb!
+    const pyTop = railY + 1.85;
+    const baseDeckY = stepYAtP - 0.22;
+    const pierDepth = 6.8; // plunges solidly deep below valley mist & cloud apron — ZERO floating bases!
+
+    // Tapered carved Ming stone chasm pier plunging down into clouds beneath each pillar
+    const deepPier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.56, pierDepth, 10), bridgePierMat);
+    deepPier.position.set(sd * 3.85, baseDeckY - pierDepth * 0.5, pz);
+    scene.add(deepPier);
+
+    const colBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.42, 12), stoneMat);
+    colBase.position.set(sd * 3.85, baseDeckY + 0.12, pz);
     scene.add(colBase);
+
+    const colH = pyTop - (baseDeckY + 0.24);
     const colShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.148, colH, 12), redPillarMat);
-    colShaft.position.set(sd * 3.85, 0.22 + colH * 0.5, pz);
+    colShaft.position.set(sd * 3.85, baseDeckY + 0.24 + colH * 0.5, pz);
     scene.add(colShaft);
+
     const capSeat = new THREE.Mesh(bridgeCapSeatGeo, bronzeMat);
-    capSeat.position.set(sd * 3.85, pyTop + 0.10, pz);
+    capSeat.position.set(sd * 3.85, pyTop + 0.08, pz);
     scene.add(capSeat);
     const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 18), bronzeMat);
     capRing.rotation.x = Math.PI / 2;
-    capRing.position.set(sd * 3.85, pyTop + 0.10, pz);
+    capRing.position.set(sd * 3.85, pyTop + 0.08, pz);
     scene.add(capRing);
     const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), bronzeMat);
     lotus.scale.set(1, 1.4, 1);
-    lotus.position.set(sd * 3.85, pyTop + 0.21, pz);
+    lotus.position.set(sd * 3.85, pyTop + 0.19, pz);
     scene.add(lotus);
+
     const railCollar = new THREE.Mesh(bridgeRailCollarGeo, bronzeMat);
     railCollar.rotation.x = Math.PI / 2;
-    railCollar.position.set(sd * 3.85, 1.45 + frac * TERRACE2_Y, pz);
+    railCollar.position.set(sd * 3.85, railY, pz);
     scene.add(railCollar);
+    railPts.push(new THREE.Vector3(sd * 3.85, railY, pz));
   }
-  // Slender inclined antique-gold ceremonial cloud-rail docked cleanly between bridge pillar centers!
-  const railCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(sd * 3.85, 1.45, STAIR_Z0 - 1.5),
-    new THREE.Vector3(sd * 3.85, 1.45 + TERRACE2_Y * 0.5, (STAIR_Z0 + STAIR_Z1) * 0.5),
-    new THREE.Vector3(sd * 3.85, 1.45 + TERRACE2_Y, STAIR_Z0 - 14.5)
-  ]);
-  scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.032, 6, false), bronzeMat));
+  // Gently sagged ceremonial bronze cloud-cable docking SOLIDLY into sculpted bronze wall rosette cleanly ABOVE dadoGold (Y=4.84m, +10cm above dadoGold 4.576m -> ZERO clipping!)
+  const midPt = railPts[1].clone();
+  const s1 = railPts[0].clone().lerp(midPt, 0.5); s1.y -= 0.08;
+  const s2 = midPt.clone().lerp(railPts[2], 0.5); s2.y -= 0.08;
+  const endDock = new THREE.Vector3(sd * 3.88, TERRACE2_Y + 1.24, STAIR_Z1 + 0.03);
+  const railCurve = new THREE.CatmullRomCurve3([railPts[0], s1, midPt, s2, railPts[2], endDock]);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 30, 0.032, 8, false), bronzeMat));
+  const jambRosette = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.155, 0.08, 16), bronzeMat);
+  jambRosette.rotation.x = Math.PI / 2;
+  jambRosette.position.set(sd * 3.88, TERRACE2_Y + 1.24, STAIR_Z1 + 0.04);
+  scene.add(jambRosette);
+
+  // Twin structural bronze-inlaid stone bridge stringer ribs positioned CLEANLY UNDERNEATH every floating step (|x|=1.18m < min half-slab 1.66m!)
+  const archSpan = STAIR_Z0 - STAIR_Z1;
+  const archLen = Math.hypot(archSpan, TERRACE2_Y - TERRACE1_Y);
+  const archAng = Math.atan2(TERRACE2_Y - TERRACE1_Y, archSpan);
+  const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, archLen - 0.35), bridgePierMat);
+  stringer.position.set(sd * 1.18, (TERRACE1_Y + TERRACE2_Y) * 0.5 - 0.30, (STAIR_Z0 + STAIR_Z1) * 0.5);
+  stringer.rotation.x = archAng;
+  const stringerGold = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.032, archLen - 0.45), bronzeMat);
+  stringerGold.position.set(sd * 1.26, (TERRACE1_Y + TERRACE2_Y) * 0.5 - 0.24, (STAIR_Z0 + STAIR_Z1) * 0.5);
+  stringerGold.rotation.x = archAng;
+  scene.add(stringer, stringerGold);
 }
+
+// Sculpted bluestone transverse tie-beams anchoring left/right chasm piers to the twin stair stringers (ZERO floating posts in mist!)
+for (let p = 0; p < 3; p++) {
+  const pz = STAIR_Z0 - 1.3 - (p / 2) * 13.2;
+  const stepYAtP = TERRACE1_Y + (STAIR_Z0 - pz) * bridgeStepSlope;
+  const tieBeam = new THREE.Mesh(new THREE.BoxGeometry(7.72, 0.22, 0.30), bridgePierMat);
+  tieBeam.position.set(0, stepYAtP - 0.38, pz);
+  const tieTrim = new THREE.Mesh(new THREE.BoxGeometry(7.76, 0.032, 0.34), bronzeMat);
+  tieTrim.position.set(0, stepYAtP - 0.27, pz);
+  scene.add(tieBeam, tieTrim);
+}
+// Solid stone threshold riser apron tucked cleanly north of floating Step 13 (z in [-66.55,-66.13], +78mm clear at all bob phases!)
+const bridgeTopSillRiser = new THREE.Mesh(new THREE.BoxGeometry(5.68, 0.36, 0.42), bridgePierMat);
+bridgeTopSillRiser.position.set(0, TERRACE2_Y - 0.18, STAIR_Z1 - 0.14);
+scene.add(bridgeTopSillRiser);
 
 // Soft sculpted cloud-bank apron veiling the underside of the elevated Zixiao sanctuary (so it floats on clouds!)
 const underCloudMat = new THREE.ShaderMaterial({
@@ -459,8 +509,9 @@ const underCloudMat = new THREE.ShaderMaterial({
       vec2 p = vUv * vec2(4.2, 2.0) + vec2(uTime * 0.06, 0.0);
       float f = n(p) * 0.62 + n(p * 2.2 + 3.0) * 0.38;
       vec2 c = (vUv - 0.5) * 2.0;
-      float mask = (1.0 - smoothstep(0.15, 0.98, dot(c, c))) * smoothstep(0.24, 0.78, f);
-      gl_FragColor = vec4(vec3(0.87, 0.91, 0.94), mask * 0.44);
+      float edgeY = smoothstep(0.0, 0.34, vUv.y) * smoothstep(0.0, 0.34, 1.0 - vUv.y);
+      float mask = pow(1.0 - smoothstep(0.08, 0.94, dot(c, c)), 1.6) * edgeY * smoothstep(0.24, 0.80, f);
+      gl_FragColor = vec4(vec3(0.84, 0.88, 0.92), mask * 0.34);
     }
   `
 });

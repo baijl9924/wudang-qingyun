@@ -146,8 +146,8 @@ export function buildZixiaoMountainGateFacade({
     pilCap.position.set(sd * 6.55, TERRACE2_Y + 6.14, ARCH_MID_Z);
     grp.add(dado, dadoCap, dadoGold, pil, pilCap);
 
-    // Twin wall-bracketed Ming Palace Lanterns welcoming visitors up Taiji Cloud Bridge!
-    const bx = sd * 4.55;
+    // Twin wall-bracketed Ming Palace Lanterns shifted cleanly outward (±5.18m) so they never stack visually atop bridge pillars (±3.85m)!
+    const bx = sd * 5.18;
     const by = TERRACE2_Y + 3.85;
     const bz = ARCH_FRONT_Z + 0.42;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.56), darkBronzeMat);
@@ -205,15 +205,15 @@ export function buildZixiaoMountainGateFacade({
         floating mountain cliff island (ZERO flat rectangular retaining walls!)
      -------------------------------------------------------------------------- */
   for (const sd of [-1, 1]) {
-    const wallW = 8.95;
-    const wallMidX = sd * (6.70 + wallW * 0.5); // ±11.175
+    const wallW = 8.75;
+    const wallMidX = sd * (6.84 + wallW * 0.5); // ±11.215 (starts cleanly outside bCap/pil at ±6.76m!)
 
     // Crisp upper Ming bluestone cornice & antique-gold drip molding crowning the natural mountain cliff rim
-    const topCornice = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.34, 0.24, 0.40), stoneMat);
+    const topCornice = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.10, 0.24, 0.40), stoneMat);
     topCornice.position.set(wallMidX, TERRACE2_Y - 0.04, RETAIN_FRONT_Z + 0.08);
-    const subFrieze = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.16, 0.24, 0.30), slateWallMat);
+    const subFrieze = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.04, 0.24, 0.30), slateWallMat);
     subFrieze.position.set(wallMidX, TERRACE2_Y - 0.26, RETAIN_FRONT_Z + 0.04);
-    const topGold = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.30, 0.038, 0.42), bronzeMat);
+    const topGold = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.08, 0.038, 0.42), bronzeMat);
     topGold.position.set(wallMidX, TERRACE2_Y + 0.09, RETAIN_FRONT_Z + 0.08);
     grp.add(topCornice, subFrieze, topGold);
 
@@ -296,16 +296,24 @@ export function buildZixiaoMountainGateFacade({
       grp.add(wEaveFront, wEaveBack, wRidge);
     }
 
-    // Solid Ming Red Cloister Front End-Gable Wall closing the skinny open front end of each cloister!
+    // Solid Ming Red Cloister Front End-Gable Wall + side-return wall sealing the 1.72m gap between wingWall (-67.38) & clGable (-69.10)!
     const gableW = 2.65;
     const gableH = 4.55;
     const clGable = new THREE.Mesh(new THREE.BoxGeometry(gableW, gableH, 0.44), redWallMat);
     clGable.position.set(sd * 13.65, TERRACE2_Y + gableH * 0.5, -69.10);
     const clGableDado = new THREE.Mesh(new THREE.BoxGeometry(gableW + 0.08, 0.84, 0.54), slateWallMat);
     clGableDado.position.set(sd * 13.65, TERRACE2_Y + 0.42, -69.10);
-    const clGableBeam = new THREE.Mesh(new THREE.BoxGeometry(gableW + 0.18, 0.22, 0.56), timberMat);
+    const clGableBeam = new THREE.Mesh(new THREE.BoxGeometry(gableW + 0.06, 0.22, 0.46), timberMat);
     clGableBeam.position.set(sd * 13.65, TERRACE2_Y + gableH - 0.08, -69.10);
-    grp.add(clGable, clGableDado, clGableBeam);
+    const linkZLen = 1.76;
+    const linkZMid = (-67.38 + -69.10) * 0.5;
+    const wingReturn = new THREE.Mesh(new THREE.BoxGeometry(0.48, wwH, linkZLen), redWallMat);
+    wingReturn.position.set(sd * 13.78, TERRACE2_Y + wwH * 0.5, linkZMid);
+    const wingReturnDado = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.78, linkZLen + 0.04), slateWallMat);
+    wingReturnDado.position.set(sd * 13.78, TERRACE2_Y + 0.39, linkZMid);
+    const wingReturnCap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, linkZLen + 0.16), glazedTileMat);
+    wingReturnCap.position.set(sd * 13.78, TERRACE2_Y + wwH + 0.08, linkZMid);
+    grp.add(clGable, clGableDado, clGableBeam, wingReturn, wingReturnDado, wingReturnCap);
   }
 
   /* --------------------------------------------------------------------------

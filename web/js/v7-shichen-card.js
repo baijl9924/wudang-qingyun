@@ -25,8 +25,8 @@ export const CURATED_SEAL_CHARS = [
 
 export const CLOUD_WONDER_META = {
   taiji_cloud: { id: 'taiji_cloud', label: '太极拨云', short: '太极', color: '#1B4B58' },
-  feishu_nanyan: { id: 'feishu_nanyan', label: '蝠临南岩', short: '福鼠', color: '#94281E' },
-  xuanwu_summit: { id: 'xuanwu_summit', label: '玄武既济', short: '玄武', color: '#8A6628' }
+  feishu_nanyan: { id: 'feishu_nanyan', label: '福鼠临崖', short: '福鼠', color: '#94281E' },
+  xuanwu_summit: { id: 'xuanwu_summit', label: '玄武既济', short: '玄武', color: '#6A4B18' }
 };
 
 export const LACQUER_PALETTES = {
@@ -264,7 +264,10 @@ const SUB_KE_LABELS = ['初', '一', '二', '三', '四'];
 const WUDANG_SOLAR_OFFSET_MS = -36 * 60 * 1000;
 
 function getSolarTermDay(year, spec) {
-  const y = year % 100;
+  // Exact Purple Mountain Observatory astronomical exception (2026 雨水 falls on Feb 18 23:52 CST)
+  if (year === 2026 && spec.m === 2 && spec.name === '雨水') return 18;
+  const clampedYear = Math.max(2001, Math.min(2099, Number(year) || 2026));
+  const y = clampedYear % 100;
   const leap = spec.m <= 2 ? Math.floor((y - 1) / 4) : Math.floor(y / 4);
   return Math.floor(y * 0.2422 + spec.c) - leap;
 }
@@ -695,7 +698,7 @@ function drawXuanwuWatermark(ctx, cx, cy, r, pal) {
   ctx.restore();
 }
 
-// Unlocked Cloud-Sea IP Collector Cachets (太极拨云 / 蝠临南岩 / 玄武既济)
+// Unlocked Cloud-Sea IP Collector Cachets (太极拨云 / 福鼠临崖 / 玄武既济)
 function drawCloudWonderCachets(ctx, startX, cy, sc, unlockedIds) {
   if (!Array.isArray(unlockedIds) || !unlockedIds.length) return;
   const r = Math.round(31 * sc);
@@ -1479,7 +1482,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
   ctx.stroke();
   ctx.restore();
 
-  ctx.fillStyle = '#8C7040';
+  ctx.fillStyle = '#6A5126';
   ctx.font = `600 ${Math.round(13 * sc)}px ${FONT_SANS}`;
   ctx.textAlign = 'center';
   ctx.fillText('POSTCARD  ·  武当云海时辰笺', midX, m + Math.round(28 * sc));
@@ -1528,7 +1531,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
   ctx.font = `700 ${Math.round(31 * sc)}px ${FONT_KAI}`;
   drawVerticalText(ctx, ed.salutation, rColX, fTop + Math.round(62 * sc), Math.round(42 * sc));
 
-  ctx.fillStyle = '#9A7434';
+  ctx.fillStyle = '#735520';
   ctx.font = `600 ${Math.round(16.5 * sc)}px ${FONT_SERIF}`;
   drawVerticalText(ctx, `${daoist.ganzhiYear}${daoist.solarTerm}`, rColX, fBot - Math.round(146 * sc), Math.round(24 * sc));
 
@@ -1604,7 +1607,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
     ctx.lineWidth = Math.max(0.9, 1.1 * sc);
     ctx.beginPath(); ctx.moveTo(rLeft, ry); ctx.lineTo(rRight, ry); ctx.stroke();
 
-    ctx.fillStyle = '#7E7262';
+    ctx.fillStyle = '#5C5449';
     ctx.font = `500 ${Math.round(12.5 * sc)}px ${FONT_SANS}`;
     ctx.fillText(row.label, rLeft, ry - Math.round(40 * sc));
 

@@ -335,7 +335,11 @@ const acts34 = buildActs3And4({
   skyAssets: { cloudPuffTexs, cloudSeaRealTex },
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y,
   interactables,
-  windowMeta: WINDOWS
+  windowMeta: WINDOWS,
+  onPlayFoley: (type, opts = {}) => {
+    if (!state.audioOn) return;
+    if (type === 'crane_call') wudangAudio.playCraneCall?.(opts);
+  }
 });
 
 let hudRef = null;
@@ -354,10 +358,9 @@ const cloudIp = buildCloudIpApparitions({
       if (hudRef && typeof hudRef.showWonderToast === 'function') {
         hudRef.showWonderToast(id);
       }
-      if (state.audioOn) {
+      if (state.audioOn && !state.inspecting) {
         wudangAudio.playDaoistQing({ gain: 0.24, rate: id === 'feishu_nanyan' ? PENTATONIC_RATES.QING_C5 : PENTATONIC_RATES.QING_G4, pan: 0 });
-        if (id === 'taiji_cloud' || id === 'feishu_nanyan') wudangAudio.playSilkWindSwish?.(0, 0.55);
-        else if (id === 'xuanwu_summit') wudangAudio.playCelestialSubBreath?.();
+        if (id === 'taiji_cloud' || id === 'feishu_nanyan') wudangAudio.playSilkWindSwish?.({ pan: 0, intensity: 0.55 });
       }
     }
   },
@@ -365,6 +368,8 @@ const cloudIp = buildCloudIpApparitions({
     if (!state.audioOn) return;
     if (type === 'silk_wind' || type === 'feishu_whoosh') {
       wudangAudio.playSilkWindSwish(opts);
+    } else if (type === 'feishu_chirp') {
+      wudangAudio.playFeishuChirp?.(opts);
     } else if (type === 'xuanwu_breath') {
       wudangAudio.playCelestialSubBreath(opts);
     }
@@ -699,7 +704,7 @@ renderer.setAnimationLoop(() => {
 
   const onMirrorPool =
     (activeTIdx === 1 && camera.position.z > -49) ||
-    (activeTIdx === 2 && camera.position.z < -67.5 && camera.position.z > -85.2) ||
+    (activeTIdx === 2 && camera.position.z < -67.5 && camera.position.z > -81.1) ||
     (activeTIdx === 3 && camera.position.z < -122 && camera.position.z > -161.5) ||
     (activeTIdx === 4 && camera.position.z < -185);
   if (vel > 0.010 && t - lastWakeTs > 0.42 && onMirrorPool) {
@@ -707,8 +712,8 @@ renderer.setAnimationLoop(() => {
     lastWakeTs = t;
   }
   if (activeTIdx === 1 && t - lastCascadeRipple > 0.65) {
-    triggerRipple(mirrorTerrace1, -4.4, STAIR_Z0 + 0.6, 0.46, t);
-    triggerRipple(mirrorTerrace1, 4.4, STAIR_Z0 + 0.6, 0.46, t);
+    triggerRipple(mirrorTerrace1, -3.9, STAIR_Z0 + 0.6, 0.46, t);
+    triggerRipple(mirrorTerrace1, 3.9, STAIR_Z0 + 0.6, 0.46, t);
     lastCascadeRipple = t;
   }
 
@@ -863,28 +868,32 @@ renderer.setAnimationLoop(() => {
   }
 
   if (state.audioOn && !state.inEpilogue) {
-    wudangAudio.updateScene3DMix({
-      currentP: state.currentP,
-      altitudeM: sample.alt,
-      morningMix,
-      nanyanEnter,
-      nanyanMix,
-      mistGateMix,
-      summitMix,
-      elapsedSec: t
-    });
+    try {
+      const hallIn = THREE.MathUtils.smoothstep(-camera.position.z, 93.8, 95.8) * (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 102.6, 104.6));
+      wudangAudio.updateScene3DMix({
+        currentP: state.atmoP,
+        altitudeM: sample.alt,
+        morningMix,
+        nanyanEnter,
+        nanyanMix,
+        mistGateMix,
+        summitMix,
+        hallInteriorMix: hallIn,
+        elapsedSec: t
+      });
+    } catch (_) {}
 
     if (morningMix > 0.65 && lastChimeTerrace < 1) {
       lastChimeTerrace = 1;
       wudangAudio.playDaoistQing({ gain: 0.26, rate: PENTATONIC_RATES.QING_G4, pan: 0.12 });
-    } else if (state.currentP < 0.20) {
+    } else if (state.atmoP < 0.20) {
       lastChimeTerrace = 0;
     }
   }
 
   if (cinePass) {
-    const gateMist = Math.exp(-Math.pow((state.currentP - 0.09) / 0.045, 2)) * 0.45;
-    const stairMist = Math.exp(-Math.pow((state.currentP - 0.35) / 0.05, 2)) * 0.30;
+    const gateMist = Math.exp(-Math.pow((state.atmoP - 0.09) / 0.045, 2)) * 0.45;
+    const stairMist = Math.exp(-Math.pow((state.atmoP - 0.35) / 0.05, 2)) * 0.30;
     const heavenMist = mistGateMix * 0.16;
     const focusBreath = Math.sin(Math.PI * THREE.MathUtils.clamp(focusMixGlobal, 0, 1)) * 0.24;
     cinePass.uniforms.uTime.value = t;
@@ -894,53 +903,31 @@ renderer.setAnimationLoop(() => {
   renderOne3DFrame();
 });
 
-// Clean GPU resource disposal on page unload to prevent WebGL context & render-target leaks
-window.addEventListener('pagehide', () => {
+// Clean GPU resource disposal on true unload (bfcache-safe: pause instead of destroying when e.persisted!)
+window.addEventListener('pageshow', (e) => {
+  if (e?.persisted && !pageDisposed) { if (!state.interludeActive) state.glPaused = false; if (state.audioOn) wudangAudio.setSoundEnabled(true, 0.25); }
+});
+window.addEventListener('pagehide', (e) => {
+  if (e?.persisted) { state.glPaused = true; if (state.audioOn) wudangAudio.setSoundEnabled(false, 0.08); return; }
   pageDisposed = true;
   try {
     renderer.setAnimationLoop(null);
-    if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
-    if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
-    if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
-    if (timer && typeof timer.dispose === 'function') timer.dispose();
-    if (pmremGen) pmremGen.dispose();
-    if (envFallbackTex) envFallbackTex.dispose();
-    if (envDawnTex) envDawnTex.dispose();
-    if (envSunriseTex) envSunriseTex.dispose();
-    if (composerTarget) composerTarget.dispose();
-    if (composer) composer.dispose();
-    mirrorWater.dispose?.();
-    cloudIp.dispose?.();
-    wudangAudio.dispose?.();
+    for (const tid of [sunriseHdriTimer, midDeferTimer, summitDeferTimer]) if (tid) clearTimeout(tid);
+    sunriseHdriTimer = midDeferTimer = summitDeferTimer = 0;
+    for (const d of [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, composerTarget, composer, mirrorWater, zixiaoDiorama, cloudIp, wudangAudio]) d?.dispose?.();
     const disposedTex = new Set();
-    const disposeTex = (tx) => {
-      if (tx && tx.isTexture && !disposedTex.has(tx)) {
-        disposedTex.add(tx);
-        tx.dispose();
-      }
-    };
+    const disposeTex = (tx) => { if (tx?.isTexture && !disposedTex.has(tx)) { disposedTex.add(tx); tx.dispose(); } };
     if (bluestoneMaps) { disposeTex(bluestoneMaps.diff); disposeTex(bluestoneMaps.nor); disposeTex(bluestoneMaps.rough); }
     if (tileMaps) { disposeTex(tileMaps.diff); disposeTex(tileMaps.nor); disposeTex(tileMaps.rough); }
     disposeTex(taijiArrayTex);
     scene.traverse((obj) => {
-      if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
-      if (obj.material) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of mats) {
-          if (!m) continue;
-          disposeTex(m.map);
-          disposeTex(m.normalMap);
-          disposeTex(m.roughnessMap);
-          disposeTex(m.metalnessMap);
-          disposeTex(m.emissiveMap);
-          disposeTex(m.alphaMap);
-          if (m.uniforms) {
-            for (const u of Object.values(m.uniforms)) {
-              if (u && u.value) disposeTex(u.value);
-            }
-          }
-          if (typeof m.dispose === 'function') m.dispose();
-        }
+      obj.geometry?.dispose?.();
+      if (!obj.material) return;
+      for (const m of (Array.isArray(obj.material) ? obj.material : [obj.material])) {
+        if (!m) continue;
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) disposeTex(m[k]);
+        if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value) disposeTex(u.value);
+        m.dispose?.();
       }
     });
     renderer.dispose();

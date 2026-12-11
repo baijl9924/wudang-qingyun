@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { wudangAudio } from './v7-audio-engine.js?v=3';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
 import {
   V7_MOTIFS,
   computeDaoistTimestamp,
@@ -120,6 +120,7 @@ function createVitrinePbrMaps() {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
     tex.anisotropy = 4;
+    tex.userData = { sharedVitrineMap: true };
     return tex;
   };
 
@@ -215,7 +216,7 @@ function buildFigurineMaterials(itemId, finishId, pbrMaps = {}) {
       color: 0xf2cb70, roughness: 0.18, metalness: 0.94, clearcoat: 0.30,
       emissive: 0x3b2709, emissiveIntensity: 0.18, bumpMap: bronzeBump, bumpScale: 0.004, envMapIntensity: 1.45
     });
-    const cordMat = mkStd({ color: finishId === 'celadon_glaze' ? 0xc2984b : 0xa32e23, roughness: 0.52, metalness: 0.06 });
+    const cordMat = mkStd({ vertexColors: true, color: finishId === 'celadon_glaze' ? 0xdcc27c : 0xffffff, roughness: 0.52, metalness: 0.06 });
     const robeMat = finishId === 'celadon_glaze'
       ? mkPhys({ vertexColors: true, color: 0x9ad0d8, roughness: 0.14, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.06, bumpMap: celadonCrackleBump, bumpScale: 0.005 })
       : mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.50, metalness: 0.04, sheen: 0.78, sheenRoughness: 0.40, sheenColor: new THREE.Color(0xd2e6fa), envMapIntensity: 1.15 });
@@ -223,9 +224,21 @@ function buildFigurineMaterials(itemId, finishId, pbrMaps = {}) {
     let furMat;
     if (finishId === 'cinnabar_blessing') {
       furMat = mkPhys({
-        vertexColors: true, color: 0xe67c68, roughness: 0.84, metalness: 0.0,
-        sheen: 0.92, sheenRoughness: 0.50, sheenColor: new THREE.Color(0xffcbb8)
+        vertexColors: true, color: 0xffffff, roughness: 0.82, metalness: 0.0,
+        sheen: 0.92, sheenRoughness: 0.48, sheenColor: new THREE.Color(0xffe0c4)
       });
+      // Shift ONLY russet dorsal fur toward imperial Ming cinnabar while preserving pure ivory-jade cream belly!
+      furMat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           float _isRusset = smoothstep(0.08, 0.32, diffuseColor.r - diffuseColor.b);
+           vec3 _cinnabar = vec3(diffuseColor.r * 0.92, diffuseColor.g * 0.36, diffuseColor.b * 0.30);
+           vec3 _warmIvory = mix(diffuseColor.rgb, vec3(0.96, 0.92, 0.84), 0.24);
+           diffuseColor.rgb = mix(_warmIvory, _cinnabar, _isRusset);`
+        );
+      };
+      furMat.customProgramCacheKey = () => 'feishu_cinnabar_blessing_v2';
     } else if (finishId === 'celadon_glaze') {
       furMat = mkPhys({
         vertexColors: false, color: 0x3f8490, roughness: 0.12, metalness: 0.05,
@@ -233,8 +246,8 @@ function buildFigurineMaterials(itemId, finishId, pbrMaps = {}) {
       });
     } else {
       furMat = mkPhys({
-        vertexColors: true, color: 0xffffff, roughness: 0.84, metalness: 0.0,
-        sheen: 0.88, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffe4c6)
+        vertexColors: true, color: 0xffffff, roughness: 0.88, metalness: 0.0,
+        sheen: 0.48, sheenRoughness: 0.68, sheenColor: new THREE.Color(0xffe0bc)
       });
     }
     return (name) => {
@@ -366,9 +379,9 @@ function disposeObjectResources(root, { disposeGeometry = false, onlyShopOwned =
       if (!m || seenMat.has(m)) continue;
       if (onlyShopOwned && !m.userData?.shopOwned) continue;
       seenMat.add(m);
-      for (const texKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) {
+      for (const texKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'bumpMap']) {
         const tx = m[texKey];
-        if (tx && tx.isTexture && !seenTex.has(tx)) {
+        if (tx && tx.isTexture && !tx.userData?.sharedVitrineMap && !seenTex.has(tx)) {
           seenTex.add(tx);
           try { tx.dispose(); } catch (_) {}
         }
@@ -632,7 +645,9 @@ export function initWudangFigurineShop({
     if (!wudangAudio || typeof wudangAudio.isSoundOn !== 'function' || !wudangAudio.isSoundOn()) return;
     try {
       if (kind === 'wood') wudangAudio.playWoodMortise({ exploded: state.exploded, gain: 0.44, pan: 0 });
-      else wudangAudio.playDaoistQing({ gain: 0.24, rate: 1.04, pan: 0 });
+      else if (kind === 'paper') wudangAudio.playPaperFlip?.({ gain: 0.45 });
+      else if (kind === 'finish') wudangAudio.playDaoistQing({ gain: 0.22, rate: PENTATONIC_RATES.QING_A4, pan: 0 });
+      else wudangAudio.playDaoistQing({ gain: 0.24, rate: PENTATONIC_RATES.QING_G4, pan: 0 });
     } catch (_) {}
   }
 
@@ -795,7 +810,7 @@ export function initWudangFigurineShop({
     renderer.toneMappingExposure = 1.14;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     canvasWrap.appendChild(renderer.domElement);
 
     renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -896,16 +911,19 @@ export function initWudangFigurineShop({
     scene.add(plinthGroup);
 
     flightStandGroup = new THREE.Group();
+    // Flush magnetic brass flight stand cupping Feishu's belly cleanly at Y=0.568 (ZERO chest impalement!)
     const standCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, -0.16),
-      new THREE.Vector3(0, 0.34, -0.22),
-      new THREE.Vector3(0, 0.62, -0.07),
-      new THREE.Vector3(0, 0.78, 0.02)
+      new THREE.Vector3(0, 0, -0.18),
+      new THREE.Vector3(0, 0.24, -0.22),
+      new THREE.Vector3(0, 0.45, -0.10),
+      new THREE.Vector3(0, 0.565, 0.00)
     ]);
-    const rodMesh = new THREE.Mesh(new THREE.TubeGeometry(standCurve, 24, 0.020, 10, false), brassMat);
+    const rodMesh = new THREE.Mesh(new THREE.TubeGeometry(standCurve, 24, 0.017, 10, false), brassMat);
     const socketMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 0.04, 24), brassMat);
-    socketMesh.position.set(0, 0.02, -0.16);
-    flightStandGroup.add(rodMesh, socketMesh);
+    socketMesh.position.set(0, 0.02, -0.18);
+    const cradleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.026, 0.022, 16), brassMat);
+    cradleCap.position.set(0, 0.568, 0.00);
+    flightStandGroup.add(rodMesh, socketMesh, cradleCap);
     flightStandGroup.visible = false;
     plinthGroup.add(flightStandGroup);
 
@@ -1083,14 +1101,18 @@ export function initWudangFigurineShop({
     const targetSpan = item.camera?.scaleTarget || 2.15;
     const s = targetSpan / maxDim;
 
+    const cradleY = item.camera?.flightStand ? 0.578 : 0.0;
+    const zOff = Number(item.camera?.zOffset || 0);
     clone.scale.setScalar(s);
     clone.position.set(
       -rawCenter.x * s,
-      -rawBox.min.y * s + (item.camera?.elevY || 0),
-      -rawCenter.z * s
+      -rawBox.min.y * s + (item.camera?.elevY || 0) - cradleY,
+      -rawCenter.z * s + zOff
     );
 
     const wrap = new THREE.Group();
+    wrap.position.set(0, cradleY, 0);
+    wrap.userData.baseY = cradleY;
     wrap.add(clone);
 
     activeMovables = [];
@@ -1289,10 +1311,16 @@ export function initWudangFigurineShop({
       }
     }
     const bobbing = Boolean(activeModelWrap && mounted?.camera?.flightStand && !isReducedMotion());
+    const baseY = activeModelWrap?.userData?.baseY || 0;
     if (bobbing) {
-      activeModelWrap.position.y = Math.sin(now * 0.0022) * 0.030;
+      // Pivot gracefully right around the brass cradle cup at Y=0.578 (ZERO underside sliding or air gap!)
+      activeModelWrap.position.y = baseY;
+      activeModelWrap.rotation.x = Math.sin(now * 0.0020) * 0.036;
+      activeModelWrap.rotation.z = Math.cos(now * 0.0015) * 0.032;
     } else if (activeModelWrap) {
-      activeModelWrap.position.y = 0;
+      activeModelWrap.position.y = baseY;
+      activeModelWrap.rotation.x = 0;
+      activeModelWrap.rotation.z = 0;
     }
 
     const targetEv = state.exploded ? 1.0 : 0.0;
@@ -1549,7 +1577,7 @@ export function initWudangFigurineShop({
     const toY = orbit.rotY + delta;
     const toPitch = nextBack ? 0.08 : (item.camera?.initPitch ?? 0.13);
 
-    playUiFoley('qing');
+    playUiFoley('paper');
     if (isReducedMotion()) {
       flipAnim.active = false;
       orbit.rotY = orbit.targetRotY = toY;
@@ -1749,7 +1777,7 @@ export function initWudangFigurineShop({
       if (!item) return;
       const fid = btn.dataset.finish;
       state.selectedFinishByItem[item.id] = fid;
-      playUiFoley('qing');
+      playUiFoley('finish');
       renderActiveItemUI({ finishOnly: true });
       applyFinishToActiveModel(item, fid);
     });

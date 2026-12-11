@@ -74,6 +74,8 @@ def set_bsdf(bsdf, name, value):
                     inp.default_value = (value,) * len(inp.default_value)
                 elif hasattr(inp.default_value, '__len__') and len(inp.default_value) == 4 and len(value) == 3:
                     inp.default_value = (*value, 1.0)
+                elif not hasattr(inp.default_value, '__len__') and hasattr(value, '__len__'):
+                    inp.default_value = float(sum(value[:3]) / max(1, min(3, len(value))))
                 else:
                     inp.default_value = value
                 return True
@@ -1083,7 +1085,9 @@ def write_vcol_and_uv1(obj, color_fn, uv1_fn=None, ao_arr=None, curv_arr=None, v
         mesh.uv_layers.new(name="UVMap_AO")
     if vcol_name in mesh.color_attributes:
         mesh.color_attributes.remove(mesh.color_attributes[vcol_name])
-    mesh.color_attributes.new(name=vcol_name, type='BYTE_COLOR', domain='CORNER')
+    # Use POINT domain FLOAT_COLOR: 100% immune to Blender 3.4.1 glTF exporter CORNER index bug
+    # and exports exact linear RGBA in both Blender 3.4 and 4.2 LTS!
+    mesh.color_attributes.new(name=vcol_name, type='FLOAT_COLOR', domain='POINT')
 
     # Step 2: Pin UVMap as active/render UV (index 0 -> TEXCOORD_0 in glTF!)
     mesh.uv_layers.active = mesh.uv_layers["UVMap"]
@@ -1103,22 +1107,31 @@ def write_vcol_and_uv1(obj, color_fn, uv1_fn=None, ao_arr=None, curv_arr=None, v
     if curv_arr is None:
         curv_arr = np.full(n_verts, 0.5, dtype=np.float32)
 
+    # Gather representative UV0 per vertex (average across incident loops)
+    vert_uv0 = [None] * n_verts
     for poly in mesh.polygons:
         for li in poly.loop_indices:
             vi = mesh.loops[li].vertex_index
-            v = verts[vi]
             uv0 = uv0_layer[li].uv
             u0_val, v0_val = float(uv0[0]), float(uv0[1])
+            if vert_uv0[vi] is None:
+                vert_uv0[vi] = (u0_val, v0_val)
             ao = float(ao_arr[vi])
             cv = float(curv_arr[vi])
-            rgb_srgb = color_fn(v.co, v.normal, ao, cv, (u0_val, v0_val))
-            lin = srgb_to_linear_rgb(rgb_srgb)
-            col_attr.data[li].color = (lin[0], lin[1], lin[2], 1.0)
             if uv1_fn is not None:
-                u1, v1 = uv1_fn(v.co, v.normal, ao, cv, (u0_val, v0_val))
+                u1, v1 = uv1_fn(verts[vi].co, verts[vi].normal, ao, cv, (u0_val, v0_val))
             else:
                 u1, v1 = ao, cv
             uv1_layer[li].uv = (float(u1), float(v1))
+
+    for vi in range(n_verts):
+        v = verts[vi]
+        uv0_v = vert_uv0[vi] if vert_uv0[vi] is not None else (0.0, 0.0)
+        ao = float(ao_arr[vi])
+        cv = float(curv_arr[vi])
+        rgb_srgb = color_fn(v.co, v.normal, ao, cv, uv0_v)
+        lin = srgb_to_linear_rgb(rgb_srgb)
+        col_attr.data[vi].color = (lin[0], lin[1], lin[2], 1.0)
 
     mesh.update()
 
@@ -1187,10 +1200,13 @@ def export_all_formats(mesh_objs, out_base, export_stl=True, save_blend=True):
     stl_path = None
     if export_stl:
         stl_path = f"{out_base}.stl"
-        if hasattr(bpy.ops.wm, 'stl_export'):
+        try:
             bpy.ops.wm.stl_export(filepath=stl_path, export_selected_objects=True, apply_modifiers=True)
-        elif hasattr(bpy.ops.export_mesh, 'stl'):
-            bpy.ops.export_mesh.stl(filepath=stl_path, use_selection=True, use_mesh_modifiers=True)
+        except Exception:
+            try:
+                bpy.ops.export_mesh.stl(filepath=stl_path, use_selection=True, use_mesh_modifiers=True)
+            except Exception:
+                stl_path = None
 
     blend_path = None
     if save_blend:

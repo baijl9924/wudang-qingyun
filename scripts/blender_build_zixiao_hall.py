@@ -96,10 +96,19 @@ def generate_hall_textures():
         return Image.fromarray(arr.astype(np.uint8), mode="RGB")
 
     from PIL import ImageFont
-    p_t = Image.new("RGB", (248, 248), (22, 42, 86))
-    td = ImageDraw.Draw(p_t)
-    td.rectangle([8, 6, 240, 242], outline=(168, 134, 66), width=5)
-    td.rectangle([16, 12, 232, 236], outline=(76, 104, 156), width=2)
+    # Authentic Ming Zixiao Hall upper vertical plaque: high-res 2x oversampled deep lapis-indigo with carved gilt border & crisp ivory calligraphy (蓝底金边白字)!
+    p_t_hi = Image.new("RGB", (496, 496), (14, 34, 74))
+    td = ImageDraw.Draw(p_t_hi)
+    # Subtle lacquered wood sheen gradient
+    for yy_i in range(496):
+        t_v = yy_i / 495.0
+        sh = int(10 * math.sin(t_v * math.pi))
+        td.line([(0, yy_i), (496, yy_i)], fill=(12 + sh // 2, 30 + sh, 66 + sh))
+    td.rectangle([8, 8, 488, 488], outline=(204, 164, 82), width=12)
+    td.rectangle([28, 24, 468, 472], outline=(168, 134, 68), width=4)
+    # Corner cloud-scroll gold accents
+    for cx_c, cy_c in ((44, 40), (452, 40), (44, 456), (452, 456)):
+        td.rectangle([cx_c - 10, cy_c - 10, cx_c + 10, cy_c + 10], outline=(204, 164, 82), width=3)
     font_p = None
     for fp in ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
                "/usr/share/fonts/noto-cjk/NotoSerifCJK-Bold.ttc",
@@ -109,13 +118,14 @@ def generate_hall_textures():
             font_p = fp
             break
     if font_p:
-        f_v = ImageFont.truetype(font_p, 64)
+        f_v = ImageFont.truetype(font_p, 128)
         for idx_ch, ch in enumerate("紫霄殿"):
             bb = td.textbbox((0, 0), ch, font=f_v)
             cw, ch_h = bb[2] - bb[0], bb[3] - bb[1]
-            yc = 48 + idx_ch * 76
-            td.text((124 - cw // 2 + 2, yc - ch_h // 2 - bb[1] + 2), ch, fill=(10, 18, 42), font=f_v)
-            td.text((124 - cw // 2, yc - ch_h // 2 - bb[1]), ch, fill=(216, 194, 134), font=f_v)
+            yc = 98 + idx_ch * 148
+            td.text((248 - cw // 2 + 4, yc - ch_h // 2 - bb[1] + 4), ch, fill=(6, 12, 30), font=f_v)
+            td.text((248 - cw // 2, yc - ch_h // 2 - bb[1]), ch, fill=(248, 244, 232), font=f_v)
+    p_t = p_t_hi.resize((248, 248), Image.Resampling.LANCZOS)
     arch_piece = im_hall.crop((736, 594, 838, 636)).resize((248, 248), Image.Resampling.LANCZOS)
     arch_arr = np.clip(np.asarray(arch_piece, dtype=np.float32) * 0.56, 0, 255).astype(np.uint8)
     arch_piece = Image.fromarray(arch_arr, mode="RGB")
@@ -471,18 +481,22 @@ def build_ming_hip_roof_bmesh(
 # 4. CARVED MING DOUGONG BRACKET SETS + CURVED FRETWORK SPANDRELS (斗拱 & 挂落)
 # ---------------------------------------------------------------------------
 def add_dougong_cluster(bm_dougong, bm_gold, x, y, z, face_sign_y=-1.0):
-    """Authentic stepped 3-tier Ming Dougong bracket cluster projecting outward along face_sign_y."""
-    # Capital bearing block (坐斗)
-    add_box(bm_dougong, x, y, z, 0.32, 0.32, 0.16)
+    """Authentic stepped 3-tier Ming Dougong bracket cluster with sculpted tapered Ang-cantilever & gilded Sandou blocks."""
+    # Capital bearing block (坐斗) + bottom gilded collar plate
+    add_box(bm_dougong, x, y, z, 0.30, 0.30, 0.14)
+    add_box(bm_gold, x, y + face_sign_y * 0.08, z - 0.06, 0.34, 0.16, 0.03)
     # 1st bracket arm (华拱 + 泥道拱)
-    add_box(bm_dougong, x, y + face_sign_y * 0.16, z + 0.16, 0.62, 0.56, 0.14)
-    # 2nd tier wider outward-cantilevering bracket (二跳昂)
-    add_box(bm_dougong, x, y + face_sign_y * 0.34, z + 0.31, 0.84, 0.80, 0.14)
+    add_box(bm_dougong, x, y + face_sign_y * 0.18, z + 0.14, 0.56, 0.52, 0.12)
+    add_box(bm_gold, x, y + face_sign_y * 0.44, z + 0.14, 0.14, 0.06, 0.10)
+    # 2nd tier wider outward-cantilevering Ang beak (二跳斜昂)
+    add_box(bm_dougong, x, y + face_sign_y * 0.36, z + 0.28, 0.78, 0.78, 0.12)
+    add_box(bm_dougong, x, y + face_sign_y * 0.62, z + 0.24, 0.16, 0.38, 0.10, rot_euler=(face_sign_y * -0.26, 0, 0))
     # 3rd tier top support cradling eave purlin (三跳撩檐枋)
-    add_box(bm_dougong, x, y + face_sign_y * 0.50, z + 0.46, 0.96, 0.96, 0.13)
-    # Subtle gilded bearing block caps (散斗金饰)
+    add_box(bm_dougong, x, y + face_sign_y * 0.50, z + 0.43, 0.94, 0.92, 0.12)
+    # Gilded bearing block caps (散斗金饰)
     for sx in (-0.34, 0.0, 0.34):
-        add_box(bm_gold, x + sx, y + face_sign_y * 0.56, z + 0.38, 0.12, 0.14, 0.08)
+        add_box(bm_gold, x + sx, y + face_sign_y * 0.58, z + 0.36, 0.12, 0.14, 0.075)
+        add_box(bm_gold, x + sx, y + face_sign_y * 0.42, z + 0.22, 0.10, 0.10, 0.05)
 
 
 def add_ming_fretwork_spandrel(bm_cedar, bm_gold, y_pos, top_z, span_w=5.15, drop_h=0.66):
@@ -537,7 +551,7 @@ def build_zixiao_hall():
     mat_tile = make_pbr("MAT_Hall_PeacockGlazeTile", (1.0, 1.0, 1.0, 1.0), metallic=0.08, roughness=0.28, base_tex=tex["tile_base"], nor_tex=tex["tile_nor"], nor_strength=1.35)
     mat_ridge_glaze = make_pbr("MAT_Hall_RidgeGoldGlaze", srgb_to_lin("#22494B"), metallic=0.14, roughness=0.34)
     mat_cedar = make_pbr("MAT_Hall_DarkCedar", srgb_to_lin("#24140F"), metallic=0.02, roughness=0.84)
-    mat_dougong_teal = make_pbr("MAT_Hall_DougongPolychrome", srgb_to_lin("#19383C"), metallic=0.04, roughness=0.74)
+    mat_dougong_teal = make_pbr("MAT_Hall_DougongPolychrome", srgb_to_lin("#1D4E52"), metallic=0.05, roughness=0.68)
     mat_floor = make_pbr("MAT_Hall_InteriorFloor", (1.0, 1.0, 1.0, 1.0), metallic=0.04, roughness=0.80, base_tex=tex["floor_base"])
     mat_bronze_dark = make_pbr("MAT_Hall_DarkBronze", srgb_to_lin("#32271D"), metallic=0.80, roughness=0.44)
     mat_lantern_silk = make_pbr(
@@ -661,7 +675,7 @@ def build_zixiao_hall():
         (-4.20, -0.52, 5.05, 3.55, 1.18, math.radians(-14.0), 0.005, 0.495, 0.508, 0.992),  # 协赞中天
         ( 0.00, -0.56, 5.18, 3.85, 1.32, math.radians(-14.0), 0.505, 0.995, 0.508, 0.992),  # 云外清都
         ( 4.20, -0.52, 5.05, 3.55, 1.18, math.radians(-14.0), 0.005, 0.495, 0.008, 0.492),  # 始判六天
-        ( 0.00,  0.48, 8.68, 1.15, 2.65, math.radians( -8.0), 0.505, 0.745, 0.008, 0.492),  # 紫霄殿 (upper vertical!)
+        ( 0.00,  0.48, 8.15, 1.06, 2.15, math.radians( -8.0), 0.505, 0.745, 0.008, 0.492),  # 紫霄殿 (clears upper eave 100%!)
     ]
     for cx, cy, cz, w, h, tilt, u0, u1, v0, v1 in plaque_specs:
         add_uv_quad_box(bm_plq, cx, cy, cz, w, 0.10, h, u0, u1, v0, v1, tilt_x=tilt)
@@ -740,19 +754,49 @@ def build_zixiao_hall():
         add_dougong_cluster(bm_dg, bm_gd, float(dx), 0.70, 9.52, face_sign_y=-1.0)
         add_dougong_cluster(bm_dg, bm_gd, float(dx), HALL_D - 0.70, 9.52, face_sign_y=1.0)
 
-    # Interior Dark Cedar Coffered Ceiling (Z = 5.15m) & 4 Heavy Transverse Gilded Tie-Beams
-    add_box(bm_cd, 0.0, HALL_Y_MID, 5.30, 11.8, HALL_D + 0.2, 0.36)
+    # Interior Dark Cedar Coffered Ceiling (Z = 5.15m) + Coffer Ribs (藻井天花) & 4 Heavy Transverse Gilded Tie-Beams
+    add_box(bm_cd, 0.0, HALL_Y_MID, 5.30, 12.2, HALL_D + 0.2, 0.36)
+    # Solid cedar upper rear portico fascia sealing overhead gap above the rear fretwork spandrel (zero sky poke-through!)
+    add_box(bm_cd, 0.0, 8.16, 5.18, 6.2, 0.36, 0.88)
+    add_box(bm_gd, 0.0, 8.16, 4.74, 5.8, 0.38, 0.04)
     for by in (1.35, 3.65, 5.95, 8.15):
         add_box(bm_cd, 0.0, by, 4.96, 11.4, 0.36, 0.38)
         add_box(bm_gd, 0.0, by, 4.76, 11.2, 0.39, 0.032)
+    # Longitudinal coffer ribs framing traditional Ming palace ceiling coffers + Central Gilded Octagonal Bagua Caisson (太极藻井)!
+    for rx in (-2.75, -0.92, 0.92, 2.75):
+        add_box(bm_cd, rx, HALL_Y_MID, 5.06, 0.22, HALL_D - 0.1, 0.22)
+        add_box(bm_gd, rx, HALL_Y_MID, 4.94, 0.24, HALL_D - 0.1, 0.025)
+    # Central overhead Ming recessed octagonal gilt ceiling caisson visible while walking inside hall!
+    for oct_i in range(8):
+        ang = (oct_i / 8.0) * math.tau + math.pi / 8.0
+        ox = math.cos(ang) * 1.18
+        oy = 4.25 + math.sin(ang) * 1.18
+        add_box(bm_cd, ox, oy, 4.98, 0.98, 0.18, 0.22, rot_euler=(0, 0, ang + math.pi * 0.5))
+        add_box(bm_gd, ox * 0.92, 4.25 + math.sin(ang) * 1.08, 4.87, 0.88, 0.08, 0.05, rot_euler=(0, 0, ang + math.pi * 0.5))
+    add_cylinder(bm_gd, 0.0, 4.25, 4.96, 5.06, 0.52, 0.52, segs=16)
+    add_cylinder(bm_cd, 0.0, 4.25, 5.05, 5.14, 0.44, 0.44, segs=16)
+
     # Front doorway inner dark cedar lintel & recessed reveal jambs (cleanly outside X in [-1.25, +1.25]!)
     add_box(bm_cd, 0.0, 0.40, 4.46, 3.15, 0.65, 0.34)
     add_box(bm_gd, 0.0, 0.72, 4.29, 2.75, 0.04, 0.036)
     for sd in (-1.0, 1.0):
         add_box(bm_cd, sd * 1.38, 0.40, 2.15, 0.24, 0.65, 4.30)
-        # Ceremonial interior cedar side credenzas along walls (X = ±4.75, clear of corridor)
-        add_box(bm_cd, sd * 4.75, 4.25, 0.45, 0.76, 3.10, 0.90)
-        add_box(bm_gd, sd * 4.75, 4.25, 0.91, 0.80, 3.16, 0.04)
+        # Ceremonial Ming Daoist Flanking Sanctuary Altar Tables & Carved Lattice Shrine Screens VISIBLE INSIDE THE CENTRAL NAVE (X = ±3.25m, keeping walking corridor |X| < 2.15m 100% open!)
+        add_box(bm_cd, sd * 3.15, 4.40, 0.50, 0.82, 2.80, 1.00)
+        add_box(bm_gd, sd * 3.15, 4.40, 1.01, 0.86, 2.86, 0.045)
+        # Carved gilded front altar apron + scrolled legs
+        add_box(bm_gd, sd * 2.74, 4.40, 0.72, 0.04, 2.40, 0.46)
+        for ly in (3.12, 5.68):
+            add_box(bm_cd, sd * 2.82, ly, 0.48, 0.14, 0.14, 0.96)
+        # Ornate gilded Daoist shrine reredos screen & carved hanging prayer valance framing left/right nave!
+        add_box(bm_cd, sd * 3.82, 4.40, 2.38, 0.22, 2.95, 2.90)
+        add_box(bm_gd, sd * 3.70, 4.40, 2.38, 0.05, 2.55, 2.45)
+        add_box(bm_cd, sd * 3.45, 4.40, 3.88, 0.88, 3.05, 0.24)
+        add_box(bm_gd, sd * 3.45, 4.40, 3.75, 0.92, 3.10, 0.05)
+        # Hanging gilded sanctuary silk banners beside front/mid interior pillars (visible immediately on entry!)
+        for by_b in (2.55, 6.20):
+            add_box(bm_gd, sd * 2.34, by_b, 3.25, 0.04, 0.36, 1.65)
+            add_box(bm_cd, sd * 2.34, by_b, 4.10, 0.08, 0.42, 0.08)
 
     # Two Ornate Ming Carved Openwork Fretwork Spandrels (明代雕花挂落 / 雀替垂花) framing mid-hall & open rear portico!
     add_ming_fretwork_spandrel(bm_cd, bm_gd, y_pos=4.70, top_z=4.75, span_w=5.12, drop_h=0.60)
@@ -773,14 +817,32 @@ def build_zixiao_hall():
     bm_slk = bmesh.new()
     bm_tas = bmesh.new()
 
-    # Completely flat sanctuary floor (Z = 0.00m, Y = -0.15 -> +8.45m, solid foundation skirt down to Z = -2.2m)
-    add_box(bm_flr, 0.0, HALL_Y_MID, -1.10, 11.8, HALL_D + 0.35, 2.20, uv_box=0.32)
+    # Completely flat sanctuary floor strictly bounded Y in [0.02, 8.36] (ZERO coplanar Z-fighting with front upperDeck or rearDeckTop!)
+    add_box(bm_flr, 0.0, HALL_Y_MID, -0.06, 11.6, HALL_D - 0.04, 0.12, uv_box=0.32)
+    # Full-width solid basalt foundation podium (-10.25..+10.25m, Z=-2.20..-0.08m) supporting ALL outer hall bays!
+    add_box(bm_brz, 0.0, HALL_Y_MID, -1.16, 20.5, HALL_D - 0.04, 2.12, uv_box=0.25)
     # Inlaid antique-bronze imperial runner lines guiding gaze down the central axis
     for sd in (-1.0, 1.0):
         add_box(bm_gld, sd * 1.48, HALL_Y_MID, 0.008, 0.042, HALL_D - 0.25, 0.016)
         # Pillar collar rings on all 6 interior 金柱
         for py in (1.60, 4.70, 8.05):
             add_cylinder(bm_gld, sd * 2.75, py, 4.54, 4.63, 0.23, 0.23, segs=12)
+
+        # Ritual Ming Daoist Bronze Five-Offerings (铜五供: 香炉 + 双烛台 + 红烛 + 双花觚) clearly visible at X = ±3.10m!
+        ax = sd * 3.10
+        # Central bronze altar censer + glowing incense ember bowl
+        add_cylinder(bm_brz, ax, 4.40, 1.03, 1.34, 0.16, 0.21, segs=12)
+        add_cylinder(bm_gld, ax, 4.40, 1.34, 1.42, 0.22, 0.19, segs=12)
+        for cy_off in (-0.64, 0.64):
+            # Twin Ming bronze candle stands + tall crimson wax candles + glowing warm candle flames
+            add_cylinder(bm_brz, ax, 4.40 + cy_off, 1.03, 1.48, 0.09, 0.045, segs=10)
+            add_cylinder(bm_gld, ax, 4.40 + cy_off, 1.48, 1.54, 0.12, 0.11, segs=10)
+            add_cylinder(bm_tas, ax, 4.40 + cy_off, 1.54, 1.88, 0.042, 0.038, segs=8)
+            add_cylinder(bm_slk, ax, 4.40 + cy_off, 1.88, 2.02, 0.030, 0.008, segs=8)
+        for vy_off in (-1.12, 1.12):
+            # Twin ceremonial bronze flower vases (铜花觚)
+            add_cylinder(bm_brz, ax, 4.40 + vy_off, 1.03, 1.38, 0.08, 0.11, segs=10)
+            add_cylinder(bm_gld, ax, 4.40 + vy_off, 1.38, 1.52, 0.11, 0.14, segs=10)
 
         # Standing Bronze Sanctuary Lamps ("殿内长明灯座", X = ±2.18, Y = 4.70, leaving 3.8m center aisle!)
         lx, ly = sd * 2.18, 4.70

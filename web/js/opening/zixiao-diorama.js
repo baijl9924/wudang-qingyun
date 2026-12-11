@@ -11,19 +11,7 @@ import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=6';
 import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=4';
 
 /**
- * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
- *
- * Architectural & Spatial Craft:
- *   - Expansive 27m open-air Ming bluestone courtyard & sky-mirror reflection basin
- *     embraced on the far flanks (x = ±13.5m) by authentic open-air Ming cinnabar colonnade wings
- *     (concave peacock-blue glazed eaves, dark cedar soffits, basalt plinths & minimalist bronze lanterns).
- *   - 3-Tier Carved Sumeru Bluestone Terrace (三层须弥座崇台) with carved `云龙丹陛` imperial relief ramp
- *     and museum-grade sculpted 3D Ming bronze censer (`紫霄宝鼎`, embossed 「紫霄宫」 + curved 6-sided pagoda roof).
- *   - Orthographically rectified, railing-free 2.5D 紫霄大殿 seated flush on the upper Sumeru terrace sill,
- *     driven by a 6-step tangent-space Parallax Occlusion Mapping (POM) depth shader (`zixiao_hall_depth.webp`)
- *     plus cinema inspection focus-pull dimming & graceful mist doorway parting into Act 3.
- *   - Distinct non-mirrored ancient Wudang cypresses, multi-layer backlit mountain mist puffs, and a
- *     110° curved panoramic 展旗峰 ridge arc wrapping continuously behind the palace & cloister wings.
+ * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Courtyard + 3D Zixiao Hall Diorama + 展旗峰）
  */
 export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, interactables }) {
   const {
@@ -119,65 +107,71 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   const stepRun = (STEP_Z0 - STEP_Z1) / STEP_COUNT;
   const stepRise = STEP_RISE_TOTAL / STEP_COUNT;
 
-  // Central Imperial Flight of 10 Broad Weathered Wudang Bluestone Steps (x ∈ [-4.75, +4.75])
+  // Split Central Imperial Flight of 10 Broad Weathered Wudang Bluestone Steps into clean Left & Right Flights
+  // strictly flanking the carved `云龙丹陛` ramp (|x| ∈ [1.37, 4.65]) -> ZERO step/lip slicing through dragon relief!
+  const flightW = 4.65 - 1.37; // 3.28m per side
+  const flightMidX = (1.37 + 4.65) * 0.5; // 3.01m
   for (let i = 0; i < STEP_COUNT; i++) {
     const yTop = TERRACE2_Y + (i + 1) * stepRise;
     const zMid = STEP_Z0 - (i + 0.5) * stepRun;
     const stepH = (i + 1) * stepRise + 0.52;
-    const tread = new THREE.Mesh(new THREE.BoxGeometry(9.6, stepH, stepRun + 0.08), stoneMat);
-    tread.position.set(0, yTop - stepH * 0.5, zMid);
-    tread.receiveShadow = true;
-    plazaGroup.add(tread);
+    for (const sd of [-1, 1]) {
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(flightW, stepH, stepRun + 0.04), stoneMat);
+      tread.position.set(sd * flightMidX, yTop - stepH * 0.5, zMid);
+      tread.receiveShadow = true;
+      plazaGroup.add(tread);
 
-    // Subtle antique-gold step-tier nosing every 3 steps (3-tier imperial rhythm)
-    if (i === 0 || i === 3 || i === 6 || i === STEP_COUNT - 1) {
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.024, 0.036), bronzeMat);
-      lip.position.set(0, yTop + 0.006, zMid + stepRun * 0.48);
-      plazaGroup.add(lip);
+      // Subtle antique-gold step-tier nosing every 3 steps cleanly flanking the Danbi ramp
+      if (i === 0 || i === 3 || i === 6 || i === STEP_COUNT - 1) {
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(flightW - 0.08, 0.024, 0.036), bronzeMat);
+        lip.position.set(sd * flightMidX, yTop + 0.006, zMid + stepRun * 0.48);
+        plazaGroup.add(lip);
+      }
     }
   }
 
-  // Stepped 3-Tier Sumeru Bluestone Retaining Terrace Wings flanking the Central Flight (x ∈ [±4.8, ±14.8])
-  // Directly evokes real Zixiao Palace's iconic three-tier imperial stone terrace (`zixiao_taichi_dawn.jpg`)!
+  // Stepped 3-Tier Sumeru Bluestone Retaining Terrace Wings strictly starting at |x| = 4.90 (ZERO cheek-wall/post collision!)
   const tierConfigs = [
     { zFront: -85.45, zBack: -88.70, h: 0.62 },
     { zFront: -88.70, zBack: -91.85, h: 1.18 },
-    { zFront: -91.85, zBack: -95.25, h: STEP_RISE_TOTAL }
+    { zFront: -91.85, zBack: -95.08, h: STEP_RISE_TOTAL - 0.004 }
   ];
   for (const sd of [-1, 1]) {
     for (let ti = 0; ti < tierConfigs.length; ti++) {
       const tc = tierConfigs[ti];
       const depth = tc.zFront - tc.zBack;
       const zMid = (tc.zFront + tc.zBack) * 0.5;
-      const wTier = 10.4;
-      const xMid = sd * (4.72 + wTier * 0.5);
+      const wTier = 10.22;
+      const xMid = sd * (4.90 + wTier * 0.5); // strictly [4.90 .. 15.12]
 
       // Solid weathered bluestone Sumeru terrace retaining mass + dark basalt base/coping trims
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(wTier, tc.h + 0.40, depth + 0.06), slateWallMat);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(wTier, tc.h + 0.40, depth), slateWallMat);
       wall.position.set(xMid, TERRACE2_Y + tc.h * 0.5 - 0.20, zMid);
       wall.receiveShadow = true;
-      const topSlab = new THREE.Mesh(new THREE.BoxGeometry(wTier + 0.16, 0.12, depth + 0.14), stoneMat);
+      const topSlab = new THREE.Mesh(new THREE.BoxGeometry(wTier, 0.12, depth + 0.04), stoneMat);
       topSlab.position.set(xMid, TERRACE2_Y + tc.h - 0.04, zMid);
       topSlab.receiveShadow = true;
-      const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(wTier + 0.10, 0.032, 0.04), bronzeMat);
-      frontTrim.position.set(xMid, TERRACE2_Y + tc.h + 0.025, tc.zFront + 0.05);
+      const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(wTier, 0.032, 0.04), bronzeMat);
+      frontTrim.position.set(xMid, TERRACE2_Y + tc.h + 0.025, tc.zFront + 0.04);
       plazaGroup.add(wall, topSlab, frontTrim);
 
-      // Carved Ming Bluestone Balustrade along each Sumeru terrace front edge!
+      // Carved Ming Bluestone Balustrade along each Sumeru terrace front edge (starts cleanly at |x| = 5.04!)
       const balH = 0.56;
       const balY = TERRACE2_Y + tc.h + 0.02;
-      const balPanel = new THREE.Mesh(new THREE.BoxGeometry(wTier - 0.4, balH, 0.12), carvedBalMat);
-      balPanel.position.set(xMid, balY + balH * 0.5, tc.zFront - 0.10);
+      const balW = wTier - 0.42;
+      const balMidX = sd * (5.08 + balW * 0.5);
+      const balPanel = new THREE.Mesh(new THREE.BoxGeometry(balW, balH, 0.12), carvedBalMat);
+      balPanel.position.set(balMidX, balY + balH * 0.5, tc.zFront - 0.10);
       balPanel.castShadow = true;
-      const balTop = new THREE.Mesh(new THREE.BoxGeometry(wTier - 0.3, 0.065, 0.20), basaltMat);
-      balTop.position.set(xMid, balY + balH + 0.03, tc.zFront - 0.10);
-      const balGold = new THREE.Mesh(new THREE.BoxGeometry(wTier - 0.3, 0.020, 0.22), bronzeMat);
-      balGold.position.set(xMid, balY + balH + 0.068, tc.zFront - 0.10);
+      const balTop = new THREE.Mesh(new THREE.BoxGeometry(balW + 0.06, 0.065, 0.20), basaltMat);
+      balTop.position.set(balMidX, balY + balH + 0.03, tc.zFront - 0.10);
+      const balGold = new THREE.Mesh(new THREE.BoxGeometry(balW + 0.06, 0.020, 0.22), bronzeMat);
+      balGold.position.set(balMidX, balY + balH + 0.068, tc.zFront - 0.10);
       plazaGroup.add(balPanel, balTop, balGold);
 
-      // Architectural dark-bronze & stone newel stanchions (clean Ming rectilinear posts, ZERO cartoon balls!)
+      // Architectural dark-bronze & stone newel stanchions (innermost post at |x| = 5.08, 32cm clear of stair cheek-wall!)
       for (let pk = 0; pk <= 3; pk++) {
-        const px = sd * (4.86 + pk * 2.85);
+        const px = sd * (5.08 + pk * 3.16);
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, balH + 0.20, 0.22), basaltMat);
         post.position.set(px, balY + (balH + 0.20) * 0.5, tc.zFront - 0.10);
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.045, 0.26), bronzeMat);
@@ -187,46 +181,53 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     }
   }
 
-  // Upper Sumeru Terrace Landing Front Threshold (z = -94.85 .. -95.45; interior vestibule steps down cleanly behind!)
-  const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(27.0, 2.2, 0.92), stoneMat);
-  upperDeck.position.set(0, TERRACE2_Y + STEP_RISE_TOTAL - 1.10, -95.22);
+  // Upper Sumeru Terrace Landing Front Threshold strictly bounded z ∈ [-95.10, -94.82], yTop = 5.316 (ZERO Z-fighting with Hall floor!)
+  const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(27.0, 2.2, 0.28), stoneMat);
+  upperDeck.position.set(0, TERRACE2_Y + STEP_RISE_TOTAL - 1.104, -94.96);
   upperDeck.receiveShadow = true;
-  // Grounded dark-basalt foundation sill flanking the open central doorway right beneath 紫霄大殿
+  // Fallback grounded dark-basalt foundation sill (hidden automatically once zixiao_main_hall.glb loads!)
   const hallSillPlinthL = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.65), basaltMat);
-  hallSillPlinthL.position.set(-6.05, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
+  hallSillPlinthL.position.set(-6.10, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
   const hallSillPlinthR = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.65), basaltMat);
-  hallSillPlinthR.position.set(6.15, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
+  hallSillPlinthR.position.set(6.10, TERRACE2_Y + STEP_RISE_TOTAL + 0.04, -95.05);
   plazaGroup.add(upperDeck, hallSillPlinthL, hallSillPlinthR);
 
-  // Carved Ming Imperial Cloud-Dragon Ramp (`云龙丹陛`) centered cleanly up the main steps!
+  // Carved Ming Imperial Cloud-Dragon Ramp (`云龙丹陛`) with exact right-triangular masonry under-wedge (ZERO flat box protrusion!)
   const rampLen = Math.hypot(STEP_Z0 - STEP_Z1, STEP_RISE_TOTAL);
   const rampAng = Math.atan2(STEP_RISE_TOTAL, STEP_Z0 - STEP_Z1);
-  const rampMidY = TERRACE2_Y + STEP_RISE_TOTAL * 0.5 + 0.045;
+  const rampMidY = TERRACE2_Y + STEP_RISE_TOTAL * 0.5 + 0.065;
   const rampMidZ = (STEP_Z0 + STEP_Z1) * 0.5;
-  const danbiMesh = new THREE.Mesh(new THREE.BoxGeometry(2.50, 0.14, rampLen), danbiMat);
+  const dbShape = new THREE.Shape([
+    new THREE.Vector2(-STEP_Z0 - 0.02, TERRACE2_Y - 0.14), new THREE.Vector2(-STEP_Z1 + 0.02, TERRACE2_Y - 0.14),
+    new THREE.Vector2(-STEP_Z1 + 0.02, TERRACE2_Y + STEP_RISE_TOTAL - 0.04), new THREE.Vector2(-STEP_Z0 - 0.02, TERRACE2_Y - 0.04)
+  ]);
+  const dbGeo = new THREE.ExtrudeGeometry(dbShape, { depth: 2.68, bevelEnabled: false });
+  dbGeo.rotateY(Math.PI / 2); dbGeo.translate(-1.34, 0, 0);
+  const danbiBacking = new THREE.Mesh(dbGeo, slateWallMat);
+  const danbiMesh = new THREE.Mesh(new THREE.BoxGeometry(2.50, 0.16, rampLen), danbiMat);
   danbiMesh.position.set(0, rampMidY, rampMidZ);
   danbiMesh.rotation.x = rampAng;
   danbiMesh.receiveShadow = true;
-  const danbiSideL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, rampLen), basaltMat);
-  danbiSideL.position.set(-1.31, rampMidY + 0.01, rampMidZ);
+  const danbiSideL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.20, rampLen), basaltMat);
+  danbiSideL.position.set(-1.31, rampMidY + 0.02, rampMidZ);
   danbiSideL.rotation.x = rampAng;
   const danbiSideR = danbiSideL.clone();
   danbiSideR.position.x = 1.31;
   const danbiGoldL = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.026, rampLen), bronzeMat);
-  danbiGoldL.position.set(-1.31, rampMidY + 0.10, rampMidZ);
+  danbiGoldL.position.set(-1.31, rampMidY + 0.125, rampMidZ);
   danbiGoldL.rotation.x = rampAng;
   const danbiGoldR = danbiGoldL.clone();
   danbiGoldR.position.x = 1.31;
-  plazaGroup.add(danbiMesh, danbiSideL, danbiSideR, danbiGoldL, danbiGoldR);
+  plazaGroup.add(danbiBacking, danbiMesh, danbiSideL, danbiSideR, danbiGoldL, danbiGoldR);
 
-  // Sleek Stepped Stairway Cheek-Walls & Bronze Handrails flanking Central Steps (x = ±4.75)
+  // Sleek Stepped Stairway Cheek-Walls & Bronze Handrails flanking Central Steps cleanly at |x| = 4.76 (no overhang, zero collision!)
   for (const sd of [-1, 1]) {
-    const sCurb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.44, rampLen + 0.25), basaltMat);
-    sCurb.position.set(sd * 4.78, rampMidY + 0.14, rampMidZ);
+    const sCurb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.44, rampLen - 0.12), basaltMat);
+    sCurb.position.set(sd * 4.76, rampMidY + 0.12, rampMidZ);
     sCurb.rotation.x = rampAng;
     sCurb.castShadow = true;
-    const sRail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.042, rampLen + 0.2), bronzeMat);
-    sRail.position.set(sd * 4.78, rampMidY + 0.80, rampMidZ);
+    const sRail = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.040, rampLen - 0.10), bronzeMat);
+    sRail.position.set(sd * 4.76, rampMidY + 0.78, rampMidZ);
     sRail.rotation.x = rampAng;
     plazaGroup.add(sCurb, sRail);
 
@@ -234,16 +235,16 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
       const f = k / 3;
       const pz = STEP_Z0 - f * (STEP_Z0 - STEP_Z1);
       const py = TERRACE2_Y + f * STEP_RISE_TOTAL;
-      const stPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.82, 0.18), darkBronzeMat);
-      stPost.position.set(sd * 4.78, py + 0.42, pz);
+      const stPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.84, 0.18), darkBronzeMat);
+      stPost.position.set(sd * 4.76, py + 0.42, pz);
       const stCap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.22), bronzeMat);
-      stCap.position.set(sd * 4.78, py + 0.84, pz);
+      stCap.position.set(sd * 4.76, py + 0.86, pz);
       plazaGroup.add(stPost, stCap);
     }
   }
 
   /* ==========================================================================
-     3. MUSEUM-GRADE SCULPTED 3D MING BRONZE CENSER (`紫霄宝鼎`, z = -84.35)
+     3. MUSEUM-GRADE SCULPTED 3D MING BRONZE CENSER (`紫霄宝鼎`, z = -83.10)
      ========================================================================== */
   const censer = buildMingBronzeCenser({
     bronzeMat,
@@ -254,7 +255,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     interactables,
     maxAniso: 4
   });
-  censer.group.position.set(0.0, TERRACE2_Y + 0.06, -84.35);
+  censer.group.position.set(0.0, TERRACE2_Y + 0.06, -83.10);
   root.add(censer.group);
 
   /* ==========================================================================
@@ -504,7 +505,8 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     HALL_Z,
     censer,
     hallMesh,
-    vestibule
+    vestibule,
+    fallbackSills: [hallSillPlinthL, hallSillPlinthR]
   });
 
   // Layered Drifting Mountain Cloud-Mist Ribbon + Real Photographic Cloud Puffs separating Hall & Zhanqi Peak!
@@ -616,13 +618,18 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
      6. DIRECT ON-HALL ARCHITECTURAL HOTSPOTS + MACRO DETAIL BLOOM STAGE
         (Balanced 3-point triangle on hall facade + unframed Song-ink macro loupe!)
      ========================================================================== */
-  const hotspotRingGeo = new THREE.PlaneGeometry(1.48, 1.48);
+  // Refined Architectural Hotspots anchored directly on the TRUE 3D Zixiao Hall facade surfaces (ZERO occlusion or red bullseyes!)
+  const HALL_3D_HOTSPOT_POS = {
+    zixiao_plaque:  [ 0.00, 10.52, -94.30], // Flush in front of 3D 「紫霄殿 / 云外清都」 plaques!
+    zixiao_dougong: [ 5.85, 11.45, -93.62], // Flush on lower-right 3D Ming Dougong bracket frieze!
+    zixiao_tiles:   [-7.10, 11.88, -93.12]  // Flush on lower-left sweeping peacock-blue glazed flying eave!
+  };
+  const hotspotRingGeo = new THREE.PlaneGeometry(0.86, 0.86);
   const hotspotEntries = ZIXIAO_HOTSPOTS.map((spot, idx) => {
-    // Align central 「云外清都」 hotspot ring cleanly on the horizontal plaque (below the vertical 「紫霄殿」 sign!)
-    const uvY = spot.id === 'zixiao_plaque' ? 0.345 : spot.uv[1];
-    const wx = (spot.uv[0] - 0.5) * HALL_W;
-    const wy = HALL_CENTER_Y + (uvY - 0.5) * HALL_H;
-    const wz = HALL_Z + 0.36;
+    const p3 = HALL_3D_HOTSPOT_POS[spot.id];
+    const wx = p3 ? p3[0] : (spot.uv[0] - 0.5) * HALL_W;
+    const wy = p3 ? p3[1] : HALL_CENTER_Y + (spot.uv[1] - 0.5) * HALL_H;
+    const wz = p3 ? p3[2] : HALL_Z + 0.36;
 
     const ringMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -655,9 +662,9 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
           float outerRing = exp(-pow((r - mix(0.40, 0.50, uHover)) / 0.032, 2.0)) * (0.74 + 0.26 * uHover);
           float coreDot = (1.0 - smoothstep(0.05, 0.14, r)) * (0.88 + 0.12 * uHover);
           float glow = exp(-r * r * 7.0) * (0.26 + 0.32 * uHover);
-          float a = clamp(coreDot + outerRing + ripple + glow, 0.0, 1.0) * uOpacity;
+          float a = clamp(coreDot * 0.85 + outerRing * 0.65 + ripple * 0.52 + glow * 0.45, 0.0, 0.82) * uOpacity;
           if (a < 0.01) discard;
-          vec3 col = mix(vec3(0.95, 0.80, 0.44), vec3(1.0, 0.96, 0.84), coreDot * 0.75 + uHover * 0.25);
+          vec3 col = mix(vec3(0.95, 0.82, 0.50), vec3(1.0, 0.97, 0.88), coreDot * 0.78 + uHover * 0.22);
           gl_FragColor = vec4(col, a);
         }
       `
@@ -812,7 +819,9 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
   function replayDetailInk() {
     detailAnimVal = 0.0;
-    sunPulseVal = 0.85;
+    sunPulseVal = 0.95;
+    censerBoost = Math.max(censerBoost, 0.85);
+    blenderAssets.triggerSunSweep?.();
   }
 
   function triggerCenserPlume() {
@@ -839,7 +848,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     for (const vp of valleyPuffs) vp.mesh.visible = showRearBackdrop;
     vestibule.update(t, showVestibule);
     gateFacade.update(t, curFog, camZ);
-    blenderAssets.update({ t, camZ });
+    blenderAssets.update({ t, dt, camZ, camera, curFog, censerBoost });
 
     // Rear mountain backdrop & valley mist dissolve smoothly right as you cross into the hall (-93.5 -> -98.8)
     // so looking out the open rear portico reveals crystal-clear 3D sunlit mountain sky & rear courtyard!
@@ -919,17 +928,14 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     }
   }
 
+  function dispose() {
+    for (const tex of detailTextures.values()) tex?.dispose?.();
+    detailTextures.clear();
+    blenderAssets.dispose?.();
+  }
   return {
-    root,
-    hallMesh,
-    hallMat,
-    peakMesh,
-    censerGroup: censer.group,
-    censerPos: censer.group.position,
-    hotspotEntries,
-    showDetailForHotspot,
-    replayDetailInk,
-    triggerCenserPlume,
-    update
+    root, hallMesh, hallMat, peakMesh,
+    censerGroup: censer.group, censerPos: censer.group.position,
+    hotspotEntries, showDetailForHotspot, replayDetailInk, triggerCenserPlume, update, dispose
   };
 }

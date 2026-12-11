@@ -488,9 +488,81 @@ async function testOpeningFactoriesRuntime() {
     hud.updateFloatingArtworkLabels();
     hud.trackDwell(0.5, 0.01);
     scrollCtrl.syncEpilogueScrollState();
+
+    // Headless Web Audio engine mix & foley regression test (catches TDZ / AudioParam bugs across Acts 1-5!)
+    const mkParam = (v = 0) => ({
+      value: v,
+      setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+      setTargetAtTime() {}, cancelScheduledValues() {}
+    });
+    let createdSourceCount = 0;
+    const mkNode = () => ({
+      gain: mkParam(1), frequency: mkParam(1000), Q: mkParam(1), pan: mkParam(0),
+      playbackRate: mkParam(1), connect() {}, disconnect() {}, start() {}, stop() {}
+    });
+    wudangAudio.ctx = {
+      state: 'running', currentTime: 10.0, sampleRate: 44100, destination: mkNode(),
+      createGain: mkNode, createBiquadFilter: mkNode, createStereoPanner: mkNode,
+      createOscillator: mkNode, createBufferSource: () => { createdSourceCount += 1; return mkNode(); },
+      createBuffer: (_c, l) => ({ duration: l / 44100, sampleRate: 44100, getChannelData: () => new Float32Array(l) }),
+      suspend: () => Promise.resolve(), resume: () => Promise.resolve(), close: () => Promise.resolve()
+    };
+    wudangAudio.soundOn = true;
+    wudangAudio.musicBus = mkNode(); wudangAudio.ambienceBus = mkNode(); wudangAudio.sfxBus = mkNode();
+    wudangAudio.reverbReturnGain = mkNode(); wudangAudio.sfxReverbSend = mkNode(); wudangAudio.musicReverbSend = mkNode(); wudangAudio.musicDuckBus = mkNode();
+    wudangAudio.buffers = { act1: { duration: 195 }, act23: { duration: 240 }, act4: { duration: 118 }, stream: { duration: 18 }, wind: { duration: 33 } };
+    wudangAudio.ensureLoop('act1', 0.5); wudangAudio.ensureLoop('act23', 0.2); wudangAudio.ensureLoop('act4', 0.1);
+    for (const stepP of [0.05, 0.35, 0.52, 0.68, 0.80, 0.92]) {
+      wudangAudio.updateScene3DMix({
+        currentP: stepP, altitudeM: 180 + stepP * 1432, morningMix: stepP > 0.3 ? 1 : 0,
+        nanyanEnter: stepP > 0.55 ? 1 : 0, nanyanMix: stepP > 0.6 ? 1 : 0,
+        mistGateMix: stepP > 0.72 && stepP < 0.84 ? 1 : 0, summitMix: stepP > 0.82 ? 1 : 0,
+        hallInteriorMix: stepP > 0.50 && stepP < 0.55 ? 1 : 0, elapsedSec: 12.0 + stepP * 10
+      });
+    }
+    // Regression: holding Golden Summit (currentP=0.92) must NEVER thrash/recreate act23 loop!
+    const srcBeforeSummit = createdSourceCount;
+    for (let k = 0; k < 20; k++) {
+      wudangAudio.updateScene3DMix({
+        currentP: 0.92, altitudeM: 1612, morningMix: 1, nanyanEnter: 1, nanyanMix: 0,
+        mistGateMix: 0, summitMix: 1, hallInteriorMix: 0, elapsedSec: 30.0 + k * 0.05
+      });
+    }
+    assert.equal(createdSourceCount, srcBeforeSummit, 'Holding Golden Summit (p=0.92) must not recreate act23 AudioBufferSourceNodes');
+    wudangAudio.updateEpilogueMix(1.0);
+    assert.deepEqual(Object.keys(wudangAudio.loops), ['act4'], 'Epilogue from Act 4 should leave only act4 active');
+    // Regression: Epilogue entered from mid-mountain (preferSummit=false) must NEVER thrash/recreate wind loop!
+    wudangAudio.currentProgress = 0.45;
+    wudangAudio.updateEpilogueMix(1.0);
+    const srcBeforeThrash = createdSourceCount;
+    for (let k = 0; k < 10; k++) wudangAudio.updateEpilogueMix(1.0);
+    assert.equal(createdSourceCount, srcBeforeThrash, 'Repeated Epilogue updates must not recreate wind AudioBufferSourceNodes');
+    assert.deepEqual(Object.keys(wudangAudio.loops), ['act23'], 'Epilogue from Act 2 should leave only act23 active');
+    wudangAudio.playFeishuChirp({ pan: -0.2, intensity: 0.7 });
+    wudangAudio.playCraneCall({ pan: 0.1, intensity: 0.6 });
+    wudangAudio.playIncenseCrackle({ pan: 0, intensity: 0.6 });
+    wudangAudio.playCelestialSubBreath({ intensity: 0.7 });
+
+    // Regression: patchFeishuDetailMaterial must compile cleanly for MeshBasicMaterial even when ShaderLib.basic has #if-wrapped <beginnormal_vertex>!
+    const { patchFeishuDetailMaterial, createFeishuSharedAnimUniforms } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/ip-shaders.js')).href);
+    const basicMat = patchFeishuDetailMaterial(new THREE.MeshBasicMaterial(), createFeishuSharedAnimUniforms(0), 3.5);
+    const mockBasicShader = {
+      uniforms: {},
+      vertexShader: '#include <common>\nvoid main() {\n#if defined(USE_ENVMAP)\n#include <beginnormal_vertex>\n#endif\n#include <begin_vertex>\n}'
+    };
+    basicMat.onBeforeCompile(mockBasicShader);
+    const afterEndif = mockBasicShader.vertexShader.split('#endif')[1] || '';
+    assert.ok(afterEndif.includes('vec3 _fPosSync = position;'), 'MeshBasicMaterial patch must declare _fPosSync unconditionally inside <begin_vertex>');
+    assert.ok(afterEndif.includes('transformed = _fPosSync;'), 'MeshBasicMaterial patch must assign transformed = _fPosSync');
+
     mirrorWater.dispose();
     cloudIp.dispose();
+    wudangAudio.reverbConvolver = { buffer: { duration: 3.2 } };
+    wudangAudio.dryBus = mkNode(); wudangAudio.reverbSendHPF = mkNode(); wudangAudio.ambienceReverbSend = mkNode();
     wudangAudio.dispose();
+    assert.equal(wudangAudio.reverbConvolver, null, 'dispose() must release reverbConvolver');
+    assert.equal(wudangAudio.dryBus, null, 'dispose() must release dryBus');
+    assert.equal(wudangAudio.getDiagnostics().hasReverbIR, false, 'getDiagnostics() after dispose() must report hasReverbIR=false');
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
@@ -512,6 +584,7 @@ async function testCfPhase() {
     'css/epilogue-shichen.css',
     'css/figurine-shop.css',
     'js/v7-opening.js',
+    'js/v7-acts34.js',
     'js/v7-audio-engine.js',
     'js/v7-figurine-shop.js',
     'js/opening/scene-data.js',
@@ -519,6 +592,8 @@ async function testCfPhase() {
     'js/opening/mirror-water.js',
     'js/opening/terrace-architecture.js',
     'js/opening/zixiao-craft.js',
+    'js/opening/zixiao-gate-facade.js',
+    'js/opening/zixiao-blender-assets.js',
     'js/opening/zixiao-vestibule.js',
     'js/opening/zixiao-diorama.js',
     'js/opening/environment.js',
@@ -527,6 +602,7 @@ async function testCfPhase() {
     'real_v7/zixiao_diorama/zixiao_zhanqi_peak.webp',
     'js/opening/windows-and-beams.js',
     'js/opening/cloud-ip-apparitions.js',
+    'js/opening/feishu-ecosystem.js',
     'js/opening/ip-shaders.js',
     'js/opening/hud-and-inspect.js',
     'js/opening/scroll-and-portal.js',
@@ -537,6 +613,9 @@ async function testCfPhase() {
     'fonts/wudang-kai.woff2',
     'soundtrack/oss_act1_ripples.mp3',
     'twelve_beams_baked.glb',
+    'models/zixiao_cliff_island.glb',
+    'models/zixiao_main_hall.glb',
+    'models/nanyan_cliff_pine.glb',
     'models/wudang_feishu.glb',
     'models/wudang_taiji_master.glb',
     'models/wudang_xuanwu.glb',
