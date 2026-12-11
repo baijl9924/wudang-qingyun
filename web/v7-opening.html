@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/css/base-hud.css?v=8" />
   <link rel="stylesheet" href="/css/inspect-stage.css?v=6" />
   <link rel="stylesheet" href="/css/epilogue-shichen.css?v=7" />
+  <link rel="stylesheet" href="/css/figurine-shop.css?v=4" />
 </head>
 <body class="locked">
   <div id="gl-stage"></div>
@@ -40,6 +41,7 @@
       </div>
       <div class="epi-topstrip-nav">
         <button class="epi-link-btn" id="epiAudioBtn" type="button">声景 · 静</button>
+        <button class="epi-link-btn" id="epiTopShopBtn" type="button">造物展馆</button>
         <button class="epi-link-btn" id="epiTopShichenBtn" type="button">云海时辰笺</button>
         <button class="epi-link-btn" id="epiTopReturnBtn" type="button">重返云端 ↑</button>
       </div>
@@ -52,9 +54,10 @@
       <p class="epi-poem-sub">六百年明代仙山古建实拍典藏 · 一轴青云道</p>
       <div class="epi-poem-actions">
         <button class="epi-hair-action" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰笺</button>
+        <button class="epi-hair-action" id="epiGotoShopBtn" type="button">赏武当造物 · 3D 文创展馆 ↓</button>
         <button class="epi-hair-action subtle" id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
       </div>
-      <div class="epi-poem-nudge sans" aria-hidden="true">向下阅览三十四幅武当实拍长卷 ↓</div>
+      <div class="epi-poem-nudge sans" aria-hidden="true">向下阅览三十四幅武当实拍长卷与武当造物 3D 展馆 ↓</div>
     </header>
 
     <!-- 02. Frameless 3D Perspective Photography Gallery + Altitude Comb Ruler -->
@@ -95,6 +98,9 @@
       </div>
     </section>
 
+    <!-- 02.5. Interactive 3D Cultural-Creative Concept Exhibit Vitrine (4 Procedural 3D Sculptures + 3D Shichen Postcard) -->
+    <section class="fig-shop-section" id="epiShopSection" aria-label="武当造物 · 文创概念展馆"></section>
+
     <!-- 03. 1px Architectural Hairline Travel Index Accordion -->
     <section class="epi-index-section" id="epiRoutesSection" aria-label="武当山行旅索引与实用指南">
       <div class="epi-index-head">
@@ -134,6 +140,7 @@
         <b>青云问道 · 武当</b>
         <span>© 2026 青云问道 · 武当</span>
         <div class="epi-fin-links">
+          <button class="epi-fin-btn" id="epiFinShopBtn" type="button">赏造物展馆</button>
           <button class="epi-fin-btn" id="epiFinShichenBtn" type="button">落印取时辰笺</button>
           <button class="epi-fin-btn" id="epiFinGateBtn" type="button">重返玄岳山门 ↑</button>
         </div>
@@ -447,6 +454,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/v7-opening.js?v=73"></script>
+  <script type="module" src="/js/v7-opening.js?v=74"></script>
 </body>
 </html>

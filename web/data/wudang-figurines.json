@@ -1,0 +1,304 @@
+{
+  "version": "1.2",
+  "atelierTitle": "武当造物 · 文创概念展馆",
+  "atelierSubtitle": "五件原创三维造像与双面鎏金花笺 · 360° 实时映照涂装与匠作细节",
+  "officialChannelNote": "本展馆呈现武当衍生文创概念设想，不作标价与线上售卖；实体量产与公开发行由武当山文旅官方及武当博物馆统筹。",
+  "items": [
+    {
+      "id": "xuanwu_bronze",
+      "no": "01",
+      "kind": "glb",
+      "glbUrl": "/models/wudang_xuanwu.glb",
+      "wonderId": "xuanwu_summit",
+      "wonderGift": "已解锁天柱云海奇观 · 企划附「玄武既济」铜印书签",
+      "realm": "第四境 · 天柱峰金顶",
+      "altitudeM": 1612,
+      "badge": "镇山图腾 · 旗舰铜塑",
+      "title": "天柱玄武 · 水火既济镇山塑",
+      "subtitle": "北方七宿龟蛇合体 · 明代铜铸意象镇山摆件",
+      "sealChar": "玄",
+      "quote": "「非真武不足当之」——灵龟稳镇北方、腾蛇蟠绕合鸣，以沉雄明代铜塑形制诠释道家水火既济之象。",
+      "specs": {
+        "size": "245×138×112mm（重约 1.15kg）",
+        "material": "锌合金冷铸铜 / 矿彩手工做旧 / 如意云纹底座",
+        "plinth": "一体式如意祥云座 + 黑檀木纹铭文垫台",
+        "craft": "失蜡铸造肌理 + 局部鎏金拉丝提亮"
+      },
+      "editions": [
+        { "name": "单尊展藏版", "tag": "常设企划", "desc": "镇山铜塑摆件 + 黑檀垫台 + 典藏编号卡" },
+        { "name": "太和金顶臻藏箱", "tag": "典藏企划", "desc": "烫金漆盒 + 专属铜印铭牌 + 四景花笺全套" }
+      ],
+      "finishes": [
+        {
+          "id": "xuan_bronze_gold",
+          "name": "玄墨鎏金铜",
+          "desc": "乌金古铜龟甲 + 翠墨腾蛇 + 暖金脊纹提亮，明代重器风骨",
+          "swatch": "#242C38",
+          "accent": "#D4AF6A"
+        },
+        {
+          "id": "yongle_gilt",
+          "name": "永乐鎏金殿版",
+          "desc": "致敬明永乐十四年铜铸鎏金金殿：通体复古赤金铜泽 + 玄铁云座",
+          "swatch": "#B7893A",
+          "accent": "#FFE39C"
+        },
+        {
+          "id": "qinglv_mineral",
+          "name": "青绿矿彩玉",
+          "desc": "源自《千里江山图》与紫霄孔雀青釉：石青石绿矿彩配鎏金蛇脊",
+          "swatch": "#1E5B61",
+          "accent": "#E0B96B"
+        }
+      ],
+      "camera": {
+        "scaleTarget": 2.18,
+        "elevY": 0.04,
+        "initRotY": -0.22,
+        "initPitch": 0.20,
+        "dist": 5.65,
+        "lookY": 0.48,
+        "flightStand": false,
+        "explodable": false
+      }
+    },
+    {
+      "id": "taiji_master",
+      "no": "02",
+      "kind": "glb",
+      "glbUrl": "/models/wudang_taiji_master.glb",
+      "wonderId": "taiji_cloud",
+      "wonderGift": "已解锁太极云海奇观 · 企划附「云手拨岚」宣纸折页",
+      "realm": "第一境 · 太子坡云海",
+      "altitudeM": 600,
+      "badge": "非遗太极 · 情景雕像",
+      "title": "云深见势 · 武当太极宗师",
+      "subtitle": "孤崖苍松与云手气韵 · 致敬馆藏明代张三丰像",
+      "sealChar": "道",
+      "quote": "孤崖古松探海，宗师一招云手袖带山岚——不露其相而见其神，凝定「用意不用力」的武当内家风骨。",
+      "specs": {
+        "size": "高 220mm × 宽 215mm × 深 98mm",
+        "material": "高精宝丽石树脂 / 透明渐变树脂气带",
+        "plinth": "一体化青崖墨松基座 + 暗黑漆面展示底盘",
+        "craft": "手工晕染青黛渐变 + 鎏金扫边旧化"
+      },
+      "editions": [
+        { "name": "单尊展藏版", "tag": "常设企划", "desc": "情景雕像本体 + 暗漆底盘 + 非遗太极导览卡" },
+        { "name": "文博联名木匣", "tag": "典藏企划", "desc": "定制桐木礼匣 + 鎏金篆印编号牌 + 擦拭鹿皮" }
+      ],
+      "finishes": [
+        {
+          "id": "song_ink",
+          "name": "松烟青岚墨",
+          "desc": "宋画墨分五色青黛道袍 + 深苍崖松 + 温润流金太极气韵",
+          "swatch": "#283B4A",
+          "accent": "#D4AF6A"
+        },
+        {
+          "id": "ming_gilded_bronze",
+          "name": "古铜鎏金像",
+          "desc": "致敬武当博物馆明代铜鎏金张三丰坐像：沉郁古铜底色 + 鎏金衣褶",
+          "swatch": "#7D5A2C",
+          "accent": "#F0CA7A"
+        },
+        {
+          "id": "ru_porcelain",
+          "name": "汝窑天青瓷",
+          "desc": "宋代天青釉单色雅器质感 + 细腻玉光，案头禅意陈设",
+          "swatch": "#6E9098",
+          "accent": "#F6F1E7"
+        }
+      ],
+      "camera": {
+        "scaleTarget": 2.08,
+        "elevY": 0.04,
+        "initRotY": 0.24,
+        "initPitch": 0.16,
+        "dist": 6.10,
+        "lookY": 0.78,
+        "flightStand": false,
+        "explodable": false
+      }
+    },
+    {
+      "id": "twelve_beams_wood",
+      "no": "03",
+      "kind": "glb",
+      "glbUrl": "/twelve_beams_baked.glb?v=5",
+      "wonderId": null,
+      "realm": "第一境 · 太子坡五云楼",
+      "altitudeM": 600,
+      "badge": "可拆解榫卯 · 匠作模型",
+      "title": "一柱十二梁 · 纯木榫卯文创模型",
+      "subtitle": "五云楼顶层力学原理概念示意 · 全木无钉可拆装",
+      "sealChar": "构",
+      "quote": "一根主柱错层承托十二根交错梁枋，无钉无铆却历六百年风霜，把武当「四两拨千斤」的建筑智慧搬上书桌。",
+      "specs": {
+        "size": "高 190mm × 径 148mm（共 30 枚独立榫卯构件）",
+        "material": "精选老杉木 / 缅甸花梨硬木楔 / 仿青石覆盆柱础",
+        "plinth": "八角青石覆盆柱础底座（一体契合）",
+        "craft": "五轴精雕倒角 + 天然木蜡油手工打磨（0 金属钉）"
+      },
+      "editions": [
+        { "name": "成品雅藏摆件", "tag": "常设企划", "desc": "匠师预拼装成品 + 榫卯力学图解折页" },
+        { "name": "自拼匠作礼盒", "tag": "研学企划", "desc": "30 件独立分装散件 + 迷你木槌 + 桐木收纳盒" }
+      ],
+      "finishes": [
+        {
+          "id": "aged_nanmu",
+          "name": "老杉楠木原色",
+          "desc": "温润老杉木原色 + 深红硬木楔 + 朱漆斗拱，还原纯木古建本味",
+          "swatch": "#A3643B",
+          "accent": "#8C2D23"
+        },
+        {
+          "id": "dark_walnut",
+          "name": "黑胡桃礼藏版",
+          "desc": "沉稳北美黑胡桃木色 + 浅金硬木楔 + 深墨石础，现代书房极简款",
+          "swatch": "#493122",
+          "accent": "#D4AF6A"
+        },
+        {
+          "id": "imperial_vermilion",
+          "name": "紫霄朱漆古建版",
+          "desc": "明代皇家道观朱红大漆梁枋 + 孔雀青釉色斗拱，宫阙华彩风格",
+          "swatch": "#8C2D23",
+          "accent": "#236B78"
+        }
+      ],
+      "camera": {
+        "scaleTarget": 2.04,
+        "elevY": 0.02,
+        "initRotY": 0.42,
+        "initPitch": 0.19,
+        "dist": 6.00,
+        "lookY": 0.76,
+        "flightStand": false,
+        "explodable": true
+      }
+    },
+    {
+      "id": "feishu_plush",
+      "no": "04",
+      "kind": "glb",
+      "glbUrl": "/models/wudang_feishu.glb",
+      "wonderId": "feishu_nanyan",
+      "wonderGift": "已解锁南岩飞鼠奇观 · 企划附「蝠临南岩」朱砂藏书票",
+      "realm": "第三境 · 南岩绝壁",
+      "altitudeM": 1050,
+      "badge": "生态萌宠 · 潮玩手办",
+      "title": "南岩小飞鼠 · 福临云崖",
+      "subtitle": "红白鼯鼠（国家“三有”保护动物）滑翔姿态潮玩手办",
+      "sealChar": "福",
+      "quote": "栖居南岩峭壁苍松间的武当“翼装精灵”，栗红斗篷展膜凌云，谐音「蝠（福）」而化作案头赐福萌物。",
+      "specs": {
+        "size": "高 115mm × 翼展 142mm（含磁吸支杆展台）",
+        "material": "环保植绒树脂 / 滴胶亮眼 / 黄铜挂坠与支杆",
+        "plinth": "黑胡桃漆面磁吸展台 · 鎏金太极铭牌",
+        "craft": "手工植绒喷涂 + 透明光油点睛"
+      },
+      "editions": [
+        { "name": "单尊展藏版", "tag": "常设企划", "desc": "单尊手办 + 磁吸漆台 + 生态保护科普卡" },
+        { "name": "鎏金铭牌礼盒", "tag": "限定企划", "desc": "防尘亚克力罩 + 独立编号铜牌 + 时辰笺卡" }
+      ],
+      "finishes": [
+        {
+          "id": "russet_plush",
+          "name": "原色栗红绒",
+          "desc": "自然红白鼯鼠栗红背毛 + 暖云白腹 + 亚光植绒手感",
+          "swatch": "#B44B2A",
+          "accent": "#F3E5D0"
+        },
+        {
+          "id": "cinnabar_blessing",
+          "name": "宫墙朱砂福",
+          "desc": "复真观朱红宫墙限色涂装 + 暖玉绒腹 + 赤金太极坠",
+          "swatch": "#8C2D23",
+          "accent": "#D4AF6A"
+        },
+        {
+          "id": "celadon_glaze",
+          "name": "宋瓷青釉雅玩",
+          "desc": "紫霄孔雀青釉高光瓷感 + 鎏金耳缘，书房茶席特别涂装",
+          "swatch": "#2A6B78",
+          "accent": "#E6D2A2"
+        }
+      ],
+      "camera": {
+        "scaleTarget": 1.98,
+        "elevY": 0.64,
+        "initRotY": 0.56,
+        "initPitch": 0.20,
+        "dist": 5.65,
+        "lookY": 0.58,
+        "flightStand": true,
+        "explodable": false
+      }
+    },
+    {
+      "id": "shichen_postcard_set",
+      "no": "05",
+      "kind": "postcard",
+      "glbUrl": null,
+      "wonderId": null,
+      "realm": "全山四境 · 实拍花笺",
+      "altitudeM": 1612,
+      "badge": "纸品文创 · 鎏金明信片",
+      "title": "武当云海时辰笺 · 宫墙鎏金明信片",
+      "subtitle": "四境实拍漆金窗景 × 昼夜百刻 13,500 息朱丝栏花笺",
+      "sealChar": "笺",
+      "quote": "正面嵌四境武当实拍与明代织锦烫金边框，背面承青绿山水与武当邮编 442714，把一刻武当时辰寄予远方。",
+      "specs": {
+        "size": "150×100mm（3:2 典藏 · 800g 厚卡）",
+        "material": "特种棉质宣感艺术纸 / 四周刷金边 / 浮雕烫金",
+        "plinth": "附黑胡桃槽式桌摆木座（可在展台 360° 观正反面）",
+        "craft": "多层凹凸击凸 + 宫墙织锦烫金 + 真实邮资纪念票齿孔"
+      },
+      "editions": [
+        { "name": "单境单枚展藏卡", "tag": "单枚企划", "desc": "任选一境鎏金明信片 + 蜡封硫酸纸套 + 桌摆木座" },
+        { "name": "四境全套典藏匣", "tag": "套匣企划", "desc": "红墙 / 紫霄 / 南岩 / 金顶四枚全齐 + 烫金布面信匣" }
+      ],
+      "finishes": [
+        {
+          "id": "jinding_dawn",
+          "name": "玄墨鎏金 · 金顶",
+          "desc": "天柱峰太和宫金殿实拍 + 玄墨织锦烫金 + 雷火丰方印",
+          "swatch": "#1D2534",
+          "accent": "#E3BA66"
+        },
+        {
+          "id": "taizipo_redwall",
+          "name": "宫墙朱红 · 红墙",
+          "desc": "太子坡九曲黄河墙实拍 + 宫墙朱红漆金 + 地山谦方印",
+          "swatch": "#7B241C",
+          "accent": "#DFB664"
+        },
+        {
+          "id": "zixiao_music",
+          "name": "孔雀青釉 · 紫霄",
+          "desc": "展旗峰紫霄大殿实拍 + 孔雀青釉烫金 + 风地观方印",
+          "swatch": "#174B58",
+          "accent": "#DCB566"
+        },
+        {
+          "id": "nanyan_cliff",
+          "name": "松石青绿 · 南岩",
+          "desc": "南岩绝壁元代龙头香实拍 + 松石青绿描金 + 地天泰方印",
+          "swatch": "#1D443C",
+          "accent": "#DDB563"
+        }
+      ],
+      "camera": {
+        "scaleTarget": 2.24,
+        "elevY": 0.12,
+        "initRotY": 0.26,
+        "initPitch": 0.13,
+        "dist": 5.75,
+        "lookY": 0.60,
+        "flightStand": false,
+        "explodable": false,
+        "isPostcard": true
+      }
+    }
+  ]
+}
