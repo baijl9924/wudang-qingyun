@@ -513,11 +513,14 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor, depthPreP
         float revealKeep = smoothstep(riseField - 0.34, riseField + 0.18, riseFront) * smoothstep(0.0, 0.16, uReveal);
         if (revealKeep < 0.01) discard;
 
-        // Restrained cloud-throne submersion: cradles lower base in mist while keeping tortoise carapace, head & serpent crisp!
-        float subLo = mix(-0.75, -1.05, uInspectMix);
-        float subHi = mix(0.28, -0.10, uInspectMix);
+        // Softly dissolve lower tortoise paws & cloud-throne underside into 1612m dawn mist above Golden Hall eaves
+        // while keeping the sculpted carapace dome, dragon-tortoise head & coiling serpent crystal-clear!
+        float subLo = mix(-0.25, -0.78, uInspectMix);
+        float subHi = mix(0.75, 0.25, uInspectMix);
+        float cloudSubLo = mix(-0.45, -1.00, uInspectMix);
+        float cloudSubHi = mix(0.45, 0.22, uInspectMix);
         float submergeY = uPartKind > 2.5
-          ? smoothstep(-1.10, 0.22, vLocalPos.y + (cloudWisp - 0.5) * 0.56)
+          ? smoothstep(cloudSubLo, cloudSubHi, vLocalPos.y + (cloudWisp - 0.5) * 0.56)
           : smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.42, 0.22, uInspectMix));
         if (uDepthOnly > 0.5) {
           if (submergeY * revealKeep * uStrength < 0.06) discard;

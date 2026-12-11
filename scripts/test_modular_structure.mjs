@@ -66,7 +66,8 @@ async function testCssPhase() {
   const expectedCss = [
     '/css/base-hud.css',
     '/css/inspect-stage.css',
-    '/css/epilogue-shichen.css'
+    '/css/epilogue-shichen.css',
+    '/css/figurine-shop.css'
   ];
   let lastIdx = -1;
   for (const href of expectedCss) {
@@ -509,8 +510,10 @@ async function testCfPhase() {
     'css/base-hud.css',
     'css/inspect-stage.css',
     'css/epilogue-shichen.css',
+    'css/figurine-shop.css',
     'js/v7-opening.js',
     'js/v7-audio-engine.js',
+    'js/v7-figurine-shop.js',
     'js/opening/scene-data.js',
     'js/opening/materials.js',
     'js/opening/mirror-water.js',
@@ -528,6 +531,7 @@ async function testCfPhase() {
     'js/opening/hud-and-inspect.js',
     'js/opening/scroll-and-portal.js',
     'data/wudang-routes.json',
+    'data/wudang-figurines.json',
     'fonts/OFL.txt',
     'fonts/wudang-serif-regular.woff2',
     'fonts/wudang-kai.woff2',
@@ -536,6 +540,9 @@ async function testCfPhase() {
     'models/wudang_feishu.glb',
     'models/wudang_taiji_master.glb',
     'models/wudang_xuanwu.glb',
+    'models/vitrine_xuanwu.glb',
+    'models/vitrine_taiji_master.glb',
+    'models/vitrine_twelve_beams.glb',
     'vendor/three/three.module.min.js',
     'vendor/three/three.core.min.js'
   ];
@@ -560,15 +567,15 @@ async function testCfPhase() {
   assert.ok(distIndex.toString('utf8').trimStart().startsWith('<!DOCTYPE html>'), 'dist/index.html must contain real HTML');
   assert.ok(distIndex.equals(webHtml), 'dist/index.html must match web/v7-opening.html byte-for-byte');
   assert.ok(fs.readFileSync(path.join(distDir, 'v7-opening.html')).equals(webHtml), 'dist/v7-opening.html must match web/v7-opening.html');
-  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css']) {
+  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css', 'css/figurine-shop.css']) {
     assert.ok(
       fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'public', rel))),
       `dist/${rel} must match public/${rel} byte-for-byte`
     );
   }
   for (const rel of [
-    'js/v7-opening.js', 'js/opening/materials.js', 'js/opening/mirror-water.js',
-    'data/wudang-routes.json'
+    'js/v7-opening.js', 'js/v7-figurine-shop.js', 'js/opening/materials.js', 'js/opening/mirror-water.js',
+    'data/wudang-routes.json', 'data/wudang-figurines.json'
   ]) {
     assert.ok(
       fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'web', rel))),

@@ -1,0 +1,1121 @@
+#!/usr/bin/env python3
+"""
+Refine Model #4 in Blender 4.2 LTS: 南岩小飞鼠 · 武当道袍八卦版
+(Wudang Red-and-White Giant Flying Squirrel in Tailored Daoist Robe with 3D Taiji-Bagua)
+
+Output: wudang_feishu.glb / .stl / .blend + 4-angle Cycles+OIDN verification render.
+
+Contract Parity with cloud-ip-apparitions.js, ip-shaders.js, and v7-figurine-shop.js:
+- Mesh nodes (10 nodes):
+    Body_Plush, Wing_Patagium_L, Wing_Patagium_R, Tail_Plume,
+    Eyes_Obsidian, Eye_Catchlights, Nose_And_Whiskers,
+    Daoist_Robe, Wudang_Charm_Cord, Wudang_Charm_Gold
+- Exact glTF coordinate frame: nose at glTF +Z (= Blender -Y), wings +/-X, up glTF +Y (= Blender +Z).
+- Exact UV0 contracts:
+    Wing_Patagium_L/R: u = span (0 body -> 1 wingtip), v = chord (0 forelimb -> 1 hindlimb)
+    Tail_Plume: u = length (0 base -> 1 tip), origin at g2b(0.0, 0.052, -0.445)
+- Features:
+    * BVH-conformed tailored Wudang indigo-blue Daoist robe (武当青黛交领道袍) with moon-white
+      crossed collar lapels (交领右衽), flared forearm sleeves with white cuffs, side wing-slits
+      (开衩) leaving patagium wings 100% unobstructed, wide waist sash & flowing back sash tails.
+    * High-relief 3D sculpted Back Taiji-Bagua medallion (玄墨八角卦盘 + 锐利阴阳双鱼 + 鎏金八角框
+      + 完整立体先天八卦八组卦象 乾☰兑☱离☲震☳巽☴坎☵艮☶坤☷) conformed flush to the robe back!
+    * Matching gilded mini Bagua badges stitched on both Daoist sleeves + gilded chest Taiji-Bagua
+      clasp at the crossed collar + crimson silk waist/collar cords!
+"""
+import math
+import os
+import sys
+import numpy as np
+import bpy
+import bmesh
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, SCRIPT_DIR)
+
+from wudang_blender_lib import (
+    g2b,
+    b2g,
+    clear_scene,
+    make_vcol_pbr_material,
+    assign_material,
+    set_smooth,
+    join_objects,
+    catmull_rom,
+    create_lofted_tube,
+    create_ellipsoid,
+    build_scene_bvh,
+    compute_vertex_ao_and_curvature,
+    write_vcol_and_uv1,
+    smart_uv_if_missing,
+    export_all_formats,
+    render_4angle_sheet,
+)
+
+OUT_DIR = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.expanduser("~/wudang_blender/out")
+RENDER_DIR = sys.argv[sys.argv.index("--") + 2] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else os.path.expanduser("~/wudang_blender/renders")
+
+
+def _bvh_from_obj(obj):
+    deps = bpy.context.evaluated_depsgraph_get()
+    return BVHTree.FromObject(obj, deps)
+
+
+def _ray_top_y(bvh, gx, gz, fallback_y=0.175):
+    """Raycast downward in glTF +Y->-Y (= Blender +Z->-Z) to get exact dorsal surface glTF Y."""
+    hit, nrm, _, _ = bvh.ray_cast(g2b(gx, 1.2, gz), Vector((0.0, 0.0, -1.0)), 2.4)
+    if hit is not None:
+        return b2g(hit).y, Vector((nrm.x, nrm.z, -nrm.y))
+    return fallback_y, Vector((0.0, 1.0, 0.0))
+
+
+def _ray_bot_y(bvh, gx, gz, fallback_y=-0.135):
+    """Raycast upward in glTF -Y->+Y (= Blender -Z->+Z) to get exact ventral surface glTF Y."""
+    hit, nrm, _, _ = bvh.ray_cast(g2b(gx, -1.2, gz), Vector((0.0, 0.0, 1.0)), 2.4)
+    if hit is not None:
+        return b2g(hit).y, Vector((nrm.x, nrm.z, -nrm.y))
+    return fallback_y, Vector((0.0, -1.0, 0.0))
+
+
+def _create_thick_surface_grid(name, grid_top, grid_bot, flip=False):
+    """Build a watertight solid cloth panel from 2D grids of Vector points (Blender space)."""
+    nu = len(grid_top) - 1
+    nv = len(grid_top[0]) - 1
+    bm = bmesh.new()
+    vt = [[bm.verts.new(grid_top[i][j]) for j in range(nv + 1)] for i in range(nu + 1)]
+    vb = [[bm.verts.new(grid_bot[i][j]) for j in range(nv + 1)] for i in range(nu + 1)]
+
+    for i in range(nu):
+        for j in range(nv):
+            if not flip:
+                bm.faces.new((vt[i][j], vt[i + 1][j], vt[i + 1][j + 1], vt[i][j + 1]))
+                bm.faces.new((vb[i][j], vb[i][j + 1], vb[i + 1][j + 1], vb[i + 1][j]))
+            else:
+                bm.faces.new((vt[i][j], vt[i][j + 1], vt[i + 1][j + 1], vt[i + 1][j]))
+                bm.faces.new((vb[i][j], vb[i + 1][j], vb[i + 1][j + 1], vb[i][j + 1]))
+
+    def stitch(seq_a, seq_b):
+        for k in range(len(seq_a) - 1):
+            bm.faces.new((seq_a[k], seq_b[k], seq_b[k + 1], seq_a[k + 1]))
+
+    stitch([vt[i][0] for i in range(nu + 1)], [vb[i][0] for i in range(nu + 1)])
+    stitch([vt[nu][j] for j in range(nv + 1)], [vb[nu][j] for j in range(nv + 1)])
+    stitch([vt[i][nv] for i in range(nu, -1, -1)], [vb[i][nv] for i in range(nu, -1, -1)])
+    stitch([vt[0][j] for j in range(nv, -1, -1)], [vb[0][j] for j in range(nv, -1, -1)])
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    set_smooth(obj, True)
+    return obj
+
+
+def _create_conformed_prism(name, poly_2d, surface_fn, z_off_bot, z_off_top, subdiv_edge=0, radial_rings=1):
+    """
+    Create a crisp 3D relief prism from a 2D convex/star-shaped polygon [(u, v), ...] (CCW)
+    projected cleanly onto a curved surface via surface_fn(u, v) -> (pos_b, normal_b),
+    with optional concentric interior rings so wide patches hug convex curvature with ZERO chord sag!
+    """
+    pts = list(poly_2d)
+    if subdiv_edge > 0:
+        dense = []
+        n = len(pts)
+        for i in range(n):
+            p0, p1 = pts[i], pts[(i + 1) % n]
+            for s in range(subdiv_edge):
+                t = s / subdiv_edge
+                dense.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t))
+        pts = dense
+
+    bm = bmesh.new()
+    n = len(pts)
+    cu = sum(p[0] for p in pts) / n
+    cv = sum(p[1] for p in pts) / n
+    cp, cn = surface_fn(cu, cv)
+    c_top = bm.verts.new(cp + cn * z_off_top)
+    c_bot = bm.verts.new(cp + cn * z_off_bot)
+
+    rings_top, rings_bot = [], []
+    nr = max(1, radial_rings)
+    for r_idx in range(1, nr + 1):
+        frac = r_idx / nr
+        rt, rb = [], []
+        for u, v in pts:
+            uu = cu + (u - cu) * frac
+            vv = cv + (v - cv) * frac
+            p, nrm = surface_fn(uu, vv)
+            rt.append(bm.verts.new(p + nrm * z_off_top))
+            rb.append(bm.verts.new(p + nrm * z_off_bot))
+        rings_top.append(rt)
+        rings_bot.append(rb)
+
+    # Inner fan
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((c_top, rings_top[0][i], rings_top[0][j]))
+        bm.faces.new((c_bot, rings_bot[0][j], rings_bot[0][i]))
+
+    # Concentric rings
+    for r_idx in range(nr - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((rings_top[r_idx][i], rings_top[r_idx + 1][i], rings_top[r_idx + 1][j], rings_top[r_idx][j]))
+            bm.faces.new((rings_bot[r_idx][i], rings_bot[r_idx][j], rings_bot[r_idx + 1][j], rings_bot[r_idx + 1][i]))
+
+    # Outer side walls
+    ot, ob = rings_top[-1], rings_bot[-1]
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((ot[i], ob[i], ob[j], ot[j]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    set_smooth(obj, False)
+    return obj
+
+
+def _create_conformed_ring(name, outer_2d, inner_2d, surface_fn, z_off_bot, z_off_top):
+    """Create a crisp 3D closed frame/ring conformed onto a curved surface via surface_fn(u, v)."""
+    assert len(outer_2d) == len(inner_2d)
+    n = len(outer_2d)
+    bm = bmesh.new()
+    ot, ob, it, ib = [], [], [], []
+    for u, v in outer_2d:
+        p, nrm = surface_fn(u, v)
+        ot.append(bm.verts.new(p + nrm * z_off_top))
+        ob.append(bm.verts.new(p + nrm * z_off_bot))
+    for u, v in inner_2d:
+        p, nrm = surface_fn(u, v)
+        it.append(bm.verts.new(p + nrm * z_off_top))
+        ib.append(bm.verts.new(p + nrm * z_off_bot))
+
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((it[i], ot[i], ot[j], it[j]))
+        bm.faces.new((ob[i], ib[i], ib[j], ob[j]))
+        bm.faces.new((ot[i], ob[i], ob[j], ot[j]))
+        bm.faces.new((ib[i], it[i], it[j], ib[j]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    set_smooth(obj, False)
+    return obj
+
+
+def _create_conformed_taiji_half(name, R, sign, surface_fn, z_bot, z_top, ny=32, nx=8):
+    """
+    Build one razor-sharp solid Taiji fish half as a dense parametric (ny x nx) quad grid
+    so EVERY interior point conforms cleanly to a convex curved surface with ZERO chord sag!
+    sign = +1 -> Yang (White) fish (+x, +y), containing (0, -R/2).
+    sign = -1 -> Yin  (Black) fish (-x, -y), containing (0, +R/2).
+    """
+    bm = bmesh.new()
+    # Cosine-spaced y from +R down to -R (poles at iy=0 and iy=ny)
+    grid_t, grid_b = [], []
+    for iy in range(ny + 1):
+        y = R * math.cos(math.pi * iy / ny)
+        x_out = math.sqrt(max(0.0, R * R - y * y))
+        if y >= 0.0:
+            x_in = math.sqrt(max(0.0, (0.5 * R) ** 2 - (y - 0.5 * R) ** 2))
+        else:
+            x_in = -math.sqrt(max(0.0, (0.5 * R) ** 2 - (y + 0.5 * R) ** 2))
+
+        if iy == 0 or iy == ny:
+            u, v = 0.0, sign * y
+            p, nrm = surface_fn(u, v)
+            vt = bm.verts.new(p + nrm * z_top)
+            vb = bm.verts.new(p + nrm * z_bot)
+            grid_t.append([vt] * (nx + 1))
+            grid_b.append([vb] * (nx + 1))
+        else:
+            rt, rb = [], []
+            for ix in range(nx + 1):
+                frac = ix / nx
+                x = x_in + frac * (x_out - x_in)
+                u, v = sign * x, sign * y
+                p, nrm = surface_fn(u, v)
+                rt.append(bm.verts.new(p + nrm * z_top))
+                rb.append(bm.verts.new(p + nrm * z_bot))
+            grid_t.append(rt)
+            grid_b.append(rb)
+
+    # Top & bottom faces (triangles at the 2 tip poles, clean quads everywhere else)
+    for iy in range(ny):
+        for ix in range(nx):
+            t00, t01 = grid_t[iy][ix], grid_t[iy][ix + 1]
+            t10, t11 = grid_t[iy + 1][ix], grid_t[iy + 1][ix + 1]
+            b00, b01 = grid_b[iy][ix], grid_b[iy][ix + 1]
+            b10, b11 = grid_b[iy + 1][ix], grid_b[iy + 1][ix + 1]
+            if iy == 0:
+                bm.faces.new((t00, t10, t11))
+                bm.faces.new((b00, b11, b10))
+            elif iy == ny - 1:
+                bm.faces.new((t00, t10, t01))
+                bm.faces.new((b00, b01, b10))
+            else:
+                bm.faces.new((t00, t10, t11, t01))
+                bm.faces.new((b00, b01, b11, b10))
+
+    # Side walls along S-curve (ix=0) and outer semicircle (ix=nx)
+    for iy in range(ny):
+        bm.faces.new((grid_t[iy][0], grid_b[iy][0], grid_b[iy + 1][0], grid_t[iy + 1][0]))
+        bm.faces.new((grid_t[iy + 1][nx], grid_b[iy + 1][nx], grid_b[iy][nx], grid_t[iy][nx]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    set_smooth(obj, False)
+    return obj
+
+
+def _build_bagua_emblem_parts(prefix, surface_fn, R_outer, z_base=0.002, include_trigrams=True, trigram_scale=1.0):
+    """
+    Construct a razor-sharp, museum-grade 3D Taiji-Bagua emblem conformed onto surface_fn(u, v):
+    Returns (robe_parts_with_tag, gold_parts):
+      - robe_parts_with_tag: list of (obj, tag_str) where tag_str in {'bagua_bg', 'taiji_yang', 'taiji_yin'}
+      - gold_parts: list of gilded metallic Blender objects (outer octagon frame, inner ring, 8 trigrams!)
+    """
+    robe_tagged = []
+    gold_parts = []
+
+    # 1. Octagonal dark-ink silk backing patch (with 4 concentric rings so it hugs curved back smoothly!)
+    oct_out = [(R_outer * math.cos(math.radians(22.5 + 45 * k)), R_outer * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+    bg = _create_conformed_prism(f"{prefix}_oct_bg", oct_out, surface_fn, z_base - 0.004, z_base + 0.0055, subdiv_edge=3, radial_rings=4)
+    robe_tagged.append((bg, "bagua_bg"))
+
+    # 2. Gilded outer octagonal bezel frame
+    oct_in = [(p[0] * 0.90, p[1] * 0.90) for p in oct_out]
+    gold_parts.append(_create_conformed_ring(f"{prefix}_oct_frame", oct_out, oct_in, surface_fn, z_base + 0.004, z_base + 0.0135))
+
+    # 3. Crisp two-tone 3D Taiji Yin-Yang disc (parametric quad grids -> ZERO chord sag & ZERO poke-through!)
+    R_tj = R_outer * 0.47
+    yang_fish = _create_conformed_taiji_half(f"{prefix}_tj_yang", R_tj, +1, surface_fn, z_base + 0.005, z_base + 0.0120, ny=32, nx=8)
+    yin_fish = _create_conformed_taiji_half(f"{prefix}_tj_yin", R_tj, -1, surface_fn, z_base + 0.005, z_base + 0.0116, ny=32, nx=8)
+    robe_tagged.append((yang_fish, "taiji_yang"))
+    robe_tagged.append((yin_fish, "taiji_yin"))
+
+    # Raised opposing Yin-Yang dots: (0, +R/2) is inside Yin (black) -> WHITE Yang dot; (0, -R/2) is inside Yang (white) -> BLACK Yin dot!
+    r_dot = R_tj * 0.19
+    dot_poly_top = [(r_dot * math.cos(2 * math.pi * k / 16), 0.5 * R_tj + r_dot * math.sin(2 * math.pi * k / 16)) for k in range(16)]
+    dot_poly_bot = [(r_dot * math.cos(2 * math.pi * k / 16), -0.5 * R_tj + r_dot * math.sin(2 * math.pi * k / 16)) for k in range(16)]
+    robe_tagged.append((_create_conformed_prism(f"{prefix}_dot_yang", dot_poly_top, surface_fn, z_base + 0.011, z_base + 0.0165), "taiji_yang"))
+    robe_tagged.append((_create_conformed_prism(f"{prefix}_dot_yin", dot_poly_bot, surface_fn, z_base + 0.011, z_base + 0.0165), "taiji_yin"))
+
+    # 4. Gilded inner circular bezel framing the Taiji disc
+    circ_out = [((R_tj * 1.08) * math.cos(2 * math.pi * k / 32), (R_tj * 1.08) * math.sin(2 * math.pi * k / 32)) for k in range(32)]
+    circ_in = [((R_tj * 0.96) * math.cos(2 * math.pi * k / 32), (R_tj * 0.96) * math.sin(2 * math.pi * k / 32)) for k in range(32)]
+    gold_parts.append(_create_conformed_ring(f"{prefix}_tj_bezel", circ_out, circ_in, surface_fn, z_base + 0.005, z_base + 0.0145))
+
+    # 5. ALL 8 AUTHENTIC XIANTIAN BAGUA TRIGRAMS (先天八卦: 乾巽坎艮坤震离兑) in crisp 3D raised gold!
+    if include_trigrams:
+        # Lines ordered [inner, middle, outer]: 1 = Yang (solid bar), 0 = Yin (split bar)
+        trigrams = [
+            (90.0,  [1, 1, 1]),  # 乾 Qian (Top / Front)
+            (135.0, [0, 1, 1]),  # 巽 Xun
+            (180.0, [0, 1, 0]),  # 坎 Kan
+            (225.0, [0, 0, 1]),  # 艮 Gen
+            (270.0, [0, 0, 0]),  # 坤 Kun (Bottom / Rear)
+            (315.0, [1, 0, 0]),  # 震 Zhen
+            (0.0,   [1, 0, 1]),  # 离 Li
+            (45.0,  [1, 1, 0]),  # 兑 Dui
+        ]
+        radii = [R_outer * 0.615, R_outer * 0.715, R_outer * 0.815]
+        bar_thick = R_outer * 0.056 * trigram_scale
+        half_len = R_outer * 0.205 * trigram_scale
+        gap_half = R_outer * 0.044 * trigram_scale
+
+        for ti, (deg, lines) in enumerate(trigrams):
+            ang = math.radians(deg)
+            rx, ry = math.cos(ang), math.sin(ang)    # radial unit
+            tx, ty = -math.sin(ang), math.cos(ang)   # tangential unit
+
+            for li, (r_bar, is_yang) in enumerate(zip(radii, lines)):
+                # Slightly wider bars further out to fill octagonal sector beautifully
+                hl = half_len * (0.86 + 0.14 * li)
+                segs_t = [(-hl, hl)] if is_yang else [(-hl, -gap_half), (gap_half, hl)]
+                for si, (t0, t1) in enumerate(segs_t):
+                    r0, r1 = r_bar - bar_thick * 0.5, r_bar + bar_thick * 0.5
+                    quad = [
+                        (rx * r0 + tx * t0, ry * r0 + ty * t0),
+                        (rx * r0 + tx * t1, ry * r0 + ty * t1),
+                        (rx * r1 + tx * t1, ry * r1 + ty * t1),
+                        (rx * r1 + tx * t0, ry * r1 + ty * t0),
+                    ]
+                    gold_parts.append(
+                        _create_conformed_prism(
+                            f"{prefix}_tri_{ti}_{li}_{si}", quad, surface_fn, z_base + 0.005, z_base + 0.0145
+                        )
+                    )
+
+    return robe_tagged, gold_parts
+
+
+def build_body_plush():
+    """Seamless organic Blender-sculpted body (identical beloved Pass-3 silhouette!)."""
+    parts = []
+
+    # 1. Head & adorable full squirrel cheeks
+    parts.append(create_ellipsoid("f_cranium", (0.228, 0.236, 0.198), loc=g2b(0.0, 0.238, 0.445), segs=28, rings=18))
+    for sx in (-1, 1):
+        parts.append(create_ellipsoid(f"f_cheek_{sx}", (0.140, 0.132, 0.112), loc=g2b(sx * 0.148, 0.155, 0.495), segs=22, rings=14))
+        parts.append(create_ellipsoid(f"f_brow_{sx}", (0.082, 0.068, 0.052), loc=g2b(sx * 0.098, 0.282, 0.568), segs=18, rings=12))
+    parts.append(create_ellipsoid("f_muzzle", (0.096, 0.098, 0.072), loc=g2b(0.0, 0.172, 0.625), segs=20, rings=14))
+    parts.append(create_ellipsoid("f_chin", (0.076, 0.074, 0.048), loc=g2b(0.0, 0.116, 0.580), segs=18, rings=12))
+
+    # Wind-swept crown fur tuft
+    tuft1 = create_lofted_tube("f_tuft1", [g2b(0.0, 0.405, 0.46), g2b(0.008, 0.455, 0.43), g2b(0.016, 0.480, 0.375)], radius_fn=lambda u: 0.040 * (1.0 - 0.72 * u) + 0.008, radial_segs=10)
+    tuft2 = create_lofted_tube("f_tuft2", [g2b(-0.015, 0.400, 0.43), g2b(-0.028, 0.442, 0.39), g2b(-0.036, 0.460, 0.340)], radius_fn=lambda u: 0.030 * (1.0 - 0.72 * u) + 0.006, radial_segs=10)
+    parts.extend([tuft1, tuft2])
+
+    # 2. Concave sculpted ears + lynx tufts
+    for sx in (-1, 1):
+        def _ear_cup(p, raw, _sx=sx):
+            if raw.y < -0.15 and abs(raw.x) < 0.65 and -0.5 < raw.z < 0.55:
+                p.y += 0.028 * (1.0 - abs(raw.x) / 0.65)
+            return p
+        ear = create_ellipsoid(
+            f"f_ear_{sx}", (0.076, 0.046, 0.105),
+            loc=g2b(sx * 0.172, 0.382, 0.398),
+            rot=(0.30, sx * 0.32, sx * -0.36),
+            segs=20, rings=14, deform_fn=_ear_cup
+        )
+        parts.append(ear)
+        et = create_lofted_tube(
+            f"f_eartuft_{sx}",
+            [g2b(sx * 0.192, 0.452, 0.378), g2b(sx * 0.214, 0.496, 0.352), g2b(sx * 0.224, 0.522, 0.328)],
+            radius_fn=lambda u: 0.032 * (1.0 - 0.78 * u) + 0.006,
+            radial_segs=8,
+        )
+        parts.append(et)
+
+    # 3. Torso
+    neck = create_lofted_tube("f_neck", [g2b(0.0, 0.165, 0.35), g2b(0.0, 0.115, 0.24), g2b(0.0, 0.075, 0.14)], radius_fn=lambda u: (0.165 + 0.055 * u, 0.145 + 0.035 * u), radial_segs=20)
+    chest = create_ellipsoid("f_chest", (0.238, 0.290, 0.174), loc=g2b(0.0, 0.052, 0.12), segs=28, rings=18)
+    belly = create_ellipsoid("f_belly", (0.246, 0.320, 0.168), loc=g2b(0.0, 0.028, -0.14), segs=28, rings=18)
+    rump = create_ellipsoid("f_rump", (0.196, 0.215, 0.148), loc=g2b(0.0, 0.042, -0.34), segs=24, rings=16)
+    parts.extend([neck, chest, belly, rump])
+
+    # 4. Outstretched limbs + 4 toes each
+    for sx in (-1, 1):
+        arm_pts = catmull_rom([
+            g2b(sx * 0.16, 0.048, 0.19),
+            g2b(sx * 0.35, 0.042, 0.265),
+            g2b(sx * 0.50, 0.034, 0.342),
+            g2b(sx * 0.545, 0.028, 0.382),
+        ], samples_per_seg=6)
+        parts.append(create_lofted_tube(f"f_arm_{sx}", arm_pts, radius_fn=lambda u: 0.082 * (1.0 - 0.52 * u) + 0.012, radial_segs=14))
+        parts.append(create_ellipsoid(f"f_fpalm_{sx}", (0.052, 0.048, 0.028), loc=g2b(sx * 0.540, 0.028, 0.382), segs=14, rings=10))
+        for ti, (ox, oz) in enumerate([(-0.026, 0.044), (-0.008, 0.055), (0.012, 0.052), (0.030, 0.038)]):
+            t_pts = [g2b(sx * 0.535, 0.026, 0.388), g2b(sx * (0.535 + ox), 0.022, 0.388 + oz)]
+            parts.append(create_lofted_tube(f"f_ftoe_{sx}_{ti}", t_pts, radius_fn=lambda u: 0.0165 * (1.0 - 0.35 * u), radial_segs=8))
+
+        leg_pts = catmull_rom([
+            g2b(sx * 0.16, 0.032, -0.27),
+            g2b(sx * 0.34, 0.022, -0.37),
+            g2b(sx * 0.455, 0.014, -0.47),
+            g2b(sx * 0.485, 0.008, -0.52),
+        ], samples_per_seg=6)
+        parts.append(create_lofted_tube(f"f_leg_{sx}", leg_pts, radius_fn=lambda u: 0.092 * (1.0 - 0.54 * u) + 0.014, radial_segs=14))
+        parts.append(create_ellipsoid(f"f_hpalm_{sx}", (0.054, 0.052, 0.028), loc=g2b(sx * 0.488, 0.008, -0.525), segs=14, rings=10))
+        for ti, (ox, oz) in enumerate([(-0.026, -0.042), (-0.008, -0.054), (0.012, -0.050), (0.030, -0.038)]):
+            t_pts = [g2b(sx * 0.485, 0.008, -0.528), g2b(sx * (0.485 + ox), 0.004, -0.528 + oz)]
+            parts.append(create_lofted_tube(f"f_htoe_{sx}_{ti}", t_pts, radius_fn=lambda u: 0.017 * (1.0 - 0.35 * u), radial_segs=8))
+
+    body = join_objects(parts, "Body_Plush", smooth=True)
+
+    rem = body.modifiers.new("Remesh", 'REMESH')
+    rem.mode = 'VOXEL'
+    rem.voxel_size = 0.0115
+    rem.use_smooth_shade = True
+
+    sm = body.modifiers.new("CorrectSmooth", 'SMOOTH')
+    sm.factor = 0.45
+    sm.iterations = 4
+
+    dec = body.modifiers.new("Decimate", 'DECIMATE')
+    dec.ratio = 0.38
+
+    bpy.ops.object.select_all(action='DESELECT')
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    for m in list(body.modifiers):
+        bpy.ops.object.modifier_apply(modifier=m.name)
+
+    mesh = body.data
+    for v in mesh.vertices:
+        gp = b2g(v.co)
+        ax = abs(gp.x)
+        d_eye = math.sqrt((ax - 0.144) ** 2 + (gp.y - 0.218) ** 2 + (gp.z - 0.602) ** 2)
+        if d_eye < 0.075:
+            t = 1.0 - d_eye / 0.075
+            push = 0.020 * (t * t)
+            gp.z -= push * 0.72
+            gp.x -= math.copysign(push * 0.62, gp.x)
+        fur_w = 0.0022 * math.sin(gp.x * 46.0 + gp.z * 32.0) * math.cos(gp.y * 42.0 - gp.z * 28.0)
+        v.co = g2b(gp) + v.normal * fur_w
+    mesh.update()
+    set_smooth(body, True)
+    return body
+
+
+def build_wing_patagium(side):
+    """Volumetric plush aerodynamic patagium membrane preserving exact UV0 contract."""
+    name = "Wing_Patagium_L" if side > 0 else "Wing_Patagium_R"
+    nu, nv = 24, 24
+
+    def eval_mid(u, v):
+        x_lead = 0.16 + u * (0.55 - 0.16)
+        z_lead = 0.20 + u * (0.33 - 0.20)
+        y_lead = 0.046 - u * 0.014
+
+        x_trail = 0.16 + u * (0.48 - 0.16)
+        z_trail = -0.28 + u * (-0.48 - (-0.28))
+        y_trail = 0.030 - u * 0.016
+
+        scallop = 0.085 * math.sin(v * math.pi) * (u ** 1.35)
+        gx = side * ((1.0 - v) * x_lead + v * x_trail + scallop)
+        gz = (1.0 - v) * z_lead + v * z_trail
+        camber = 0.044 * math.sin(u * math.pi) * math.sin(v * math.pi)
+        gy = (1.0 - v) * y_lead + v * y_trail + camber
+        return g2b(gx, gy, gz)
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+
+    top_grid, bot_grid = [], []
+    for iu in range(nu + 1):
+        u = iu / nu
+        tr, br = [], []
+        for iv in range(nv + 1):
+            v = iv / nv
+            p = eval_mid(u, v)
+            edge_rim = math.exp(-((1.0 - u) / 0.14) ** 2) * 0.012
+            thick = 0.028 * (1.0 - 0.55 * u) + 0.012 * math.sin(v * math.pi) + edge_rim
+            if iu == nu or iv == 0 or iv == nv:
+                thick *= 0.42
+            tr.append(bm.verts.new(p + Vector((0, 0, thick * 0.58))))
+            br.append(bm.verts.new(p - Vector((0, 0, thick * 0.42))))
+        top_grid.append(tr)
+        bot_grid.append(br)
+
+    for iu in range(nu):
+        u0, u1 = iu / nu, (iu + 1) / nu
+        for iv in range(nv):
+            v0, v1 = iv / nv, (iv + 1) / nv
+            f_top = bm.faces.new((top_grid[iu][iv], top_grid[iu + 1][iv], top_grid[iu + 1][iv + 1], top_grid[iu][iv + 1]))
+            f_top.loops[0][uv_layer].uv = (u0, v0)
+            f_top.loops[1][uv_layer].uv = (u1, v0)
+            f_top.loops[2][uv_layer].uv = (u1, v1)
+            f_top.loops[3][uv_layer].uv = (u0, v1)
+            f_bot = bm.faces.new((bot_grid[iu][iv], bot_grid[iu][iv + 1], bot_grid[iu + 1][iv + 1], bot_grid[iu + 1][iv]))
+            f_bot.loops[0][uv_layer].uv = (u0, v0)
+            f_bot.loops[1][uv_layer].uv = (u0, v1)
+            f_bot.loops[2][uv_layer].uv = (u1, v1)
+            f_bot.loops[3][uv_layer].uv = (u1, v0)
+
+    def _stitch(seq_t, seq_b, uv_fn):
+        for k in range(len(seq_t) - 1):
+            f = bm.faces.new((seq_t[k], seq_b[k], seq_b[k + 1], seq_t[k + 1]))
+            for lp, uv in zip(f.loops, uv_fn(k)):
+                lp[uv_layer].uv = uv
+
+    _stitch([top_grid[nu][iv] for iv in range(nv + 1)], [bot_grid[nu][iv] for iv in range(nv + 1)], lambda k: ((1, k / nv), (1, k / nv), (1, (k + 1) / nv), (1, (k + 1) / nv)))
+    _stitch([top_grid[0][iv] for iv in range(nv, -1, -1)], [bot_grid[0][iv] for iv in range(nv, -1, -1)], lambda k: ((0, 1 - k / nv), (0, 1 - k / nv), (0, 1 - (k + 1) / nv), (0, 1 - (k + 1) / nv)))
+    _stitch([top_grid[iu][0] for iu in range(nu, -1, -1)], [bot_grid[iu][0] for iu in range(nu, -1, -1)], lambda k: ((1 - k / nu, 0), (1 - k / nu, 0), (1 - (k + 1) / nu, 0), (1 - (k + 1) / nu, 0)))
+    _stitch([top_grid[iu][nv] for iu in range(nu + 1)], [bot_grid[iu][nv] for iu in range(nu + 1)], lambda k: ((k / nu, 1), (k / nu, 1), ((k + 1) / nu, 1), ((k + 1) / nu, 1)))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    set_smooth(obj, True)
+    return obj
+
+
+def build_tail_plume():
+    """Ultra-fluffy S-plume tail preserving exact pivot & UV0 u=[0..1] contract."""
+    pivot_g = Vector((0.0, 0.052, -0.445))
+    pts_g = [
+        Vector((0.0, 0.0, 0.03)),
+        Vector((0.02, 0.025, -0.22)),
+        Vector((0.06, 0.095, -0.48)),
+        Vector((0.05, 0.175, -0.76)),
+        Vector((0.00, 0.235, -1.00)),
+        Vector((-0.03, 0.245, -1.16)),
+    ]
+    pts_b = catmull_rom([g2b(p) for p in pts_g], samples_per_seg=8)
+
+    def _plush_flute(u, th):
+        flat_x = math.cos(th) * (1.28 + 0.12 * math.sin(u * math.pi))
+        flat_y = math.sin(th) * 0.82
+        tuft = 1.0 + 0.065 * math.sin(th * 8.0 + u * 16.0) * math.sin(u * math.pi)
+        return (flat_x * tuft, flat_y * tuft)
+
+    def _tail_rad(u):
+        return 0.088 + 0.125 * math.sin(u * math.pi * 0.90) ** 0.85 - 0.055 * (u ** 3.2)
+
+    tail = create_lofted_tube("Tail_Plume", pts_b, radius_fn=_tail_rad, radial_segs=24, profile_fn=_plush_flute)
+    tail.location = g2b(pivot_g)
+    return tail
+
+
+def build_face_details():
+    """Eyes_Obsidian, Eye_Catchlights (dual sparkle), and Nose_And_Whiskers."""
+    eye_parts, catch_parts = [], []
+    for sx in (-1, 1):
+        eye_parts.append(create_ellipsoid(f"eye_{sx}", (0.066, 0.064, 0.066), loc=g2b(sx * 0.144, 0.218, 0.602), segs=22, rings=16))
+        catch_parts.append(create_ellipsoid(f"catch1_{sx}", (0.022, 0.014, 0.022), loc=g2b(sx * 0.162, 0.246, 0.648), segs=12, rings=8))
+        catch_parts.append(create_ellipsoid(f"catch2_{sx}", (0.010, 0.008, 0.010), loc=g2b(sx * 0.128, 0.196, 0.654), segs=10, rings=6))
+    eyes = join_objects(eye_parts, "Eyes_Obsidian", smooth=True)
+    catches = join_objects(catch_parts, "Eye_Catchlights", smooth=True)
+
+    nw_parts = [create_ellipsoid("nose_btn", (0.032, 0.026, 0.024), loc=g2b(0.0, 0.174, 0.718), segs=16, rings=12)]
+    for sx in (-1, 1):
+        for wi, (dy, dz, spread_y) in enumerate([(0.010, -0.005, 0.022), (0.0, 0.0, 0.0), (-0.010, 0.004, -0.024)]):
+            w_pts = [
+                g2b(sx * 0.055, 0.158 + dy, 0.658 + dz),
+                g2b(sx * 0.155, 0.160 + dy + spread_y * 0.5, 0.642 + dz),
+                g2b(sx * 0.245, 0.154 + dy + spread_y, 0.598 + dz),
+            ]
+            nw_parts.append(create_lofted_tube(f"whisk_{sx}_{wi}", w_pts, radius_fn=lambda u: 0.0048 * (1.0 - 0.65 * u) + 0.0012, radial_segs=6))
+    nose_whisk = join_objects(nw_parts, "Nose_And_Whiskers", smooth=True)
+    return eyes, catches, nose_whisk
+
+
+def build_daoist_robe_and_bagua(body):
+    """
+    Tailored Wudang Daoist Robe (Daoist_Robe) + Crimson Cord/Tassels (Wudang_Charm_Cord)
+    + Gleaming 3D Gilded Bagua Trigrams & Medallions (Wudang_Charm_Gold).
+
+    Every cloth panel & Bagua relief is projected directly onto the real BVH surface of `body`
+    so there is ZERO clipping, ZERO floating, and crisp tailored drape!
+    Returns: (robe_obj, robe_color_tags_by_vert_idx_fn, cord_obj, gold_obj)
+    """
+    body_bvh = _bvh_from_obj(body)
+
+    robe_tagged_objs = []   # list of (obj, tag_name) for sharp zero-bleed coloring!
+    cord_parts = []
+    gold_parts = []
+
+    # -------------------------------------------------------------------------
+    # A) DORSAL DAOIST ROBE BACK MANTLE & FLARED HEM (武当道青后袍 + 月白边)
+    #    Conforms to body back from nape z=+0.30 to billowing hem z=-0.46,
+    #    curving cleanly above side wing roots (开衩) so wings glide freely!
+    # -------------------------------------------------------------------------
+    nu_back, nv_back = 28, 30
+    bt_grid, bb_grid = [], []
+    # Also build a slightly proud moon-white lower hem trim band at the rear edge!
+    for iv in range(nv_back + 1):
+        v = iv / nv_back  # 0 = nape (z=+0.30), 1 = rear hem (z=-0.46)
+        gz = 0.30 - v * 0.76
+        # Width profile: narrow at neck -> broad over shoulders/back -> gracefully flared hem at rear!
+        half_w = 0.155 + 0.082 * math.sin(min(1.0, v * 1.15) * math.pi) + 0.048 * (v ** 1.6)
+        row_t, row_b = [], []
+        for iu in range(nu_back + 1):
+            u = (iu / nu_back) * 2.0 - 1.0  # -1..+1 left-to-right
+            gx = u * half_w
+            # Raycast body dorsal surface (clamp inner lookup so flared edges drape smoothly!)
+            q_gx = max(-0.20, min(0.20, gx * 0.90))
+            q_gz = max(-0.42, min(0.28, gz))
+            y_surf, _ = _ray_top_y(body_bvh, q_gx, q_gz, fallback_y=0.17)
+            # Gentle graceful drape downward at outer flanks (staying safely above wing root y=0.068!)
+            flank_drop = 0.055 * (abs(u) ** 2.2) * (1.0 - 0.35 * v)
+            # Billowing wind-ripple along rear robe hem (v > 0.55)
+            hem_flare = max(0.0, (v - 0.52) / 0.48)
+            pleat = (0.011 * math.cos(u * math.pi * 4.0) + 0.022 * hem_flare) * hem_flare
+            # Keep flank well clear of patagium wing surface
+            gy_outer = max(0.078, y_surf + 0.024 - flank_drop + pleat)
+            # Rear hem arches gently up over tail root
+            if v > 0.80:
+                tail_arch = 0.024 * math.exp(-((u / 0.42) ** 2)) * ((v - 0.80) / 0.20)
+                gy_outer += tail_arch
+            thick = 0.020 if (0.06 < v < 0.94 and abs(u) < 0.92) else 0.016
+            row_t.append(g2b(gx, gy_outer, gz))
+            row_b.append(g2b(gx, gy_outer - thick, gz))
+        bt_grid.append(row_t)
+        bb_grid.append(row_b)
+
+    robe_back = _create_thick_surface_grid("robe_back_mantle", bt_grid, bb_grid, flip=False)
+    robe_tagged_objs.append((robe_back, "robe_silk_back"))
+
+    # Crisp moon-white silk rear-hem border piping (月白下摆滚边)
+    hem_pts = [bt_grid[-1][iu] + Vector((0, 0, 0.002)) for iu in range(nu_back + 1)]
+    robe_tagged_objs.append((create_lofted_tube("robe_hem_trim", hem_pts, radius_fn=lambda u: 0.0135, radial_segs=10), "robe_white_trim"))
+    for side_idx in (0, nu_back):
+        slit_pts = [bt_grid[iv][side_idx] for iv in range(3, nv_back + 1, 2)]
+        robe_tagged_objs.append((create_lofted_tube(f"robe_slit_trim_{side_idx}", slit_pts, radius_fn=lambda u: 0.0115, radial_segs=8), "robe_white_trim"))
+
+    # -------------------------------------------------------------------------
+    # B) VENTRAL CHEST & BELLY ROBE APRON (前襟) + CROSSED WHITE COLLAR (交领右衽)
+    # -------------------------------------------------------------------------
+    nu_f, nv_f = 22, 22
+    ft_grid, fb_grid = [], []
+    for iv in range(nv_f + 1):
+        v = iv / nv_f  # 0 = throat (z=+0.34), 1 = lower belly hem (z=-0.34)
+        gz = 0.34 - v * 0.68
+        half_w = 0.140 + 0.065 * math.sin(v * math.pi)
+        row_t, row_b = [], []
+        for iu in range(nu_f + 1):
+            u = (iu / nu_f) * 2.0 - 1.0
+            gx = u * half_w
+            q_gx = max(-0.18, min(0.18, gx * 0.90))
+            q_gz = max(-0.34, min(0.32, gz))
+            y_surf, _ = _ray_bot_y(body_bvh, q_gx, q_gz, fallback_y=-0.13)
+            # Curve softly up toward flanks below the wing roots (staying safely below y=-0.01)
+            flank_up = 0.048 * (abs(u) ** 2.1)
+            gy_outer = min(-0.012, y_surf - 0.022 + flank_up)
+            row_t.append(g2b(gx, gy_outer, gz))          # outer (downward facing)
+            row_b.append(g2b(gx, gy_outer + 0.018, gz))  # inner (against belly)
+        ft_grid.append(row_t)
+        fb_grid.append(row_b)
+
+    robe_front = _create_thick_surface_grid("robe_front_apron", ft_grid, fb_grid, flip=True)
+    robe_tagged_objs.append((robe_front, "robe_silk_front"))
+
+    # Standing Ming Daoist White Cross-Collar Lapels (交领右衽白领边) wrapping nape -> shoulders -> crossed Y on chest!
+    # Left-over-right authentic Han/Daoist Y-collar (右衽):
+    collar_nape_pts = []
+    for k in range(25):
+        # Arc over nape & shoulders from front-left -> top-nape -> front-right
+        ang = math.radians(-115.0 + 230.0 * (k / 24.0))  # 0 deg = top nape (+Y)
+        gx = math.sin(ang) * 0.182
+        gy_n = 0.138 + math.cos(ang) * 0.148
+        gz_n = 0.295 + (1.0 - math.cos(ang)) * 0.048
+        collar_nape_pts.append(g2b(gx, gy_n, gz_n))
+    robe_tagged_objs.append((create_lofted_tube("collar_white_nape", collar_nape_pts, radius_fn=lambda u: 0.024 * (0.85 + 0.25 * math.sin(u * math.pi)), radial_segs=12), "robe_white_trim"))
+
+    # Crossed chest lapels (交领右衽): left lapel crosses over right lapel cleanly across chest!
+    lapel_L = catmull_rom([
+        g2b(-0.168, 0.076, 0.342),
+        g2b(-0.115, 0.010, 0.368),
+        g2b(-0.032, -0.058, 0.330),
+        g2b(0.055, -0.118, 0.215),
+        g2b(0.115, -0.142, 0.065),
+    ], samples_per_seg=6)
+    lapel_R = catmull_rom([
+        g2b(0.168, 0.076, 0.342),
+        g2b(0.115, 0.010, 0.368),
+        g2b(0.025, -0.052, 0.326),
+        g2b(-0.038, -0.100, 0.245),
+    ], samples_per_seg=6)
+    robe_tagged_objs.append((create_lofted_tube("lapel_white_L", lapel_L, radius_fn=lambda u: 0.022 * (1.0 - 0.18 * u), radial_segs=10), "robe_white_trim"))
+    robe_tagged_objs.append((create_lofted_tube("lapel_white_R", lapel_R, radius_fn=lambda u: 0.020 * (1.0 - 0.20 * u), radial_segs=10), "robe_white_trim"))
+
+    # Inner dark-indigo collar lining edge just inside white lapel for crisp high-contrast Daoist layering
+    lining_pts = [p + Vector((0, 0.014, 0.008)) for p in collar_nape_pts[2:-2]]
+    robe_tagged_objs.append((create_lofted_tube("collar_indigo_inner", lining_pts, radius_fn=lambda u: 0.015, radial_segs=8), "robe_sash_dark"))
+
+    # -------------------------------------------------------------------------
+    # C) FLARED DAOIST FOREARM SLEEVES + MOON-WHITE CUFFS (道袖与月白袖口)
+    #    Wraps upper forearm cleanly while keeping adorable russet wrists & paws exposed!
+    # -------------------------------------------------------------------------
+    sleeve_objs = []
+    for sx in (-1, 1):
+        sl_pts = catmull_rom([
+            g2b(sx * 0.155, 0.056, 0.190),
+            g2b(sx * 0.245, 0.052, 0.224),
+            g2b(sx * 0.342, 0.046, 0.262),
+            g2b(sx * 0.410, 0.042, 0.295),
+        ], samples_per_seg=6)
+        # Flared traditional Daoist sleeve silhouette (slightly wider at wrist cuff!)
+        def _sleeve_prof(u, th):
+            # Wider gently downward & forward like real draped Daoist sleeve
+            rx = 1.0 + 0.16 * u
+            ry = 0.92 + 0.14 * u
+            return (math.cos(th) * rx, math.sin(th) * ry)
+        sl = create_lofted_tube(
+            f"dao_sleeve_{sx}", sl_pts,
+            radius_fn=lambda u: 0.095 - 0.010 * math.sin(u * math.pi) + 0.010 * u,
+            radial_segs=18, profile_fn=_sleeve_prof
+        )
+        robe_tagged_objs.append((sl, "robe_silk_sleeve"))
+        sleeve_objs.append((sx, sl))
+
+        # Crisp moon-white sleeve cuff ring (月白袖口)
+        cuff_pts = [sl_pts[-3], sl_pts[-2], sl_pts[-1]]
+        cuff = create_lofted_tube(
+            f"dao_cuff_{sx}", cuff_pts,
+            radius_fn=lambda u: 0.104 + 0.006 * math.sin(u * math.pi),
+            radial_segs=18, profile_fn=_sleeve_prof
+        )
+        robe_tagged_objs.append((cuff, "robe_white_trim"))
+
+    # -------------------------------------------------------------------------
+    # D) WIDE DAOIST WAIST SASH (腰带) + WIND-SWEPT RIBBON TAILS (飘带)
+    #    Runs cleanly across the back waist (z=-0.27, behind the big Back Bagua!)
+    #    and under the belly, with sculpted knot & twin fluttering silk tails!
+    # -------------------------------------------------------------------------
+    sash_back_pts = []
+    for k in range(21):
+        u = (k / 20.0) * 2.0 - 1.0
+        gx = u * 0.245
+        gz = -0.275 - 0.018 * (u * u)
+        q_gx = max(-0.20, min(0.20, gx * 0.90))
+        y_surf, _ = _ray_top_y(body_bvh, q_gx, gz, fallback_y=0.165)
+        gy = max(0.088, y_surf + 0.036 - 0.045 * (abs(u) ** 2.2))
+        sash_back_pts.append(g2b(gx, gy, gz))
+    robe_tagged_objs.append((create_lofted_tube("waist_sash_back", sash_back_pts, radius_fn=lambda u: (0.024, 0.014), radial_segs=12), "robe_sash_dark"))
+
+    # White silk piping borders framing the dark waist sash
+    sash_pipe_f = [p + Vector((0, -0.022, 0.002)) for p in sash_back_pts[1:-1]]
+    sash_pipe_b = [p + Vector((0, 0.022, 0.002)) for p in sash_back_pts[1:-1]]
+    robe_tagged_objs.append((create_lofted_tube("sash_pipe_f", sash_pipe_f, radius_fn=lambda u: 0.007, radial_segs=8), "robe_white_trim"))
+    robe_tagged_objs.append((create_lofted_tube("sash_pipe_b", sash_pipe_b, radius_fn=lambda u: 0.007, radial_segs=8), "robe_white_trim"))
+
+    # Twin flowing Daoist sash ribbons draping gracefully close along the rear robe hem & hips!
+    for sx in (-1, 1):
+        r_pts = catmull_rom([
+            g2b(sx * 0.125, 0.165, -0.282),
+            g2b(sx * 0.168, 0.156, -0.365),
+            g2b(sx * 0.185, 0.145, -0.445),
+            g2b(sx * 0.165, 0.138, -0.515),
+        ], samples_per_seg=6)
+        robe_tagged_objs.append((create_lofted_tube(f"sash_tail_{sx}", r_pts, radius_fn=lambda u: (0.020 * (1.0 - 0.25 * u), 0.006), radial_segs=10), "robe_sash_dark"))
+        gold_parts.append(create_ellipsoid(f"sash_tip_gold_{sx}", (0.013, 0.020, 0.009), loc=r_pts[-1], segs=12, rings=8))
+
+    # -------------------------------------------------------------------------
+    # E) #1 HERO FOCAL POINT: LARGE 3D SCULPTED BACK TAIJI-BAGUA EMBLEM (背部大太极八卦)
+    # -------------------------------------------------------------------------
+    robe_back_bvh = _bvh_from_obj(robe_back)
+
+    def back_bagua_surface(u, v):
+        gx = u
+        gz = -0.015 + v
+        hit, nrm, _, _ = robe_back_bvh.ray_cast(g2b(gx, 1.2, gz), Vector((0.0, 0.0, -1.0)), 2.4)
+        if hit is not None:
+            nn = nrm.normalized() if nrm.z >= 0 else -nrm.normalized()
+            nn = (nn * 0.60 + Vector((0.0, 0.0, 1.0)) * 0.40).normalized()
+            return hit, nn
+        return g2b(gx, 0.225, gz), Vector((0.0, 0.0, 1.0))
+
+    bg_robe_parts, bg_gold_parts = _build_bagua_emblem_parts(
+        "back_bagua", back_bagua_surface, R_outer=0.172, z_base=0.005, include_trigrams=True, trigram_scale=1.06
+    )
+    robe_tagged_objs.extend(bg_robe_parts)
+    gold_parts.extend(bg_gold_parts)
+
+    # -------------------------------------------------------------------------
+    # F) #2 MINI TIGHTLY-CONFORMED TAIJI-BAGUA MEDALLIONS ON BOTH DAOIST SLEEVES
+    #    Compact radius (0.038) tightly conformed to upper sleeve top — ZERO sticking corners!
+    # -------------------------------------------------------------------------
+    for sx, sl_obj in sleeve_objs:
+        sl_bvh = _bvh_from_obj(sl_obj)
+        cx, cz = sx * 0.285, 0.242
+
+        def sleeve_bagua_surface(u, v, _bvh=sl_bvh, _sx=sx, _cx=cx, _cz=cz):
+            gx = _cx + u * 0.85
+            gz = _cz + v * 0.85
+            ray_dir = Vector((-0.18 * _sx, 0.0, -0.98)).normalized()
+            ray_orig = g2b(gx, 0.55, gz) - ray_dir * 0.25
+            hit, nrm, _, _ = _bvh.ray_cast(ray_orig, ray_dir, 1.5)
+            if hit is not None:
+                nn = nrm.normalized()
+                if nn.dot(-ray_dir) < 0:
+                    nn = -nn
+                return hit, (nn * 0.65 + (-ray_dir) * 0.35).normalized()
+            return g2b(gx, 0.145, gz), Vector((0.18 * _sx, 0.0, 0.98)).normalized()
+
+        sl_robe_parts, sl_gold_parts = _build_bagua_emblem_parts(
+            f"sleeve_bagua_{sx}", sleeve_bagua_surface, R_outer=0.039, z_base=0.002, include_trigrams=False
+        )
+        robe_tagged_objs.extend(sl_robe_parts)
+        gold_parts.extend(sl_gold_parts)
+
+    # -------------------------------------------------------------------------
+    # G) #3 GILDED CHEST TAIJI-BAGUA CLASP (胸前太极八卦金扣) + CRIMSON CORD/TASSEL
+    #    Seated neatly at the crossed collar Y-intersection + crimson waist tie cord!
+    # -------------------------------------------------------------------------
+    center_g = Vector((0.0, 0.002, 0.410))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.068, depth=0.022, location=g2b(center_g), rotation=(math.radians(78), 0, math.radians(22.5)))
+    disc = bpy.context.active_object
+    disc.name = "chest_bagua_disc"
+    bev = disc.modifiers.new("Bevel", 'BEVEL')
+    bev.width = 0.006
+    bev.segments = 2
+    gold_parts.append(disc)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.064, minor_radius=0.009, major_segments=24, minor_segments=10, location=g2b(center_g), rotation=(math.radians(78), 0, 0))
+    gold_parts.append(bpy.context.active_object)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.018, minor_radius=0.0055, major_segments=16, minor_segments=8, location=g2b(0.0, 0.068, 0.402), rotation=(0, math.radians(90), 0))
+    gold_parts.append(bpy.context.active_object)
+    # Raised 3D Taiji S-curve & yin-yang dots on chest medallion
+    taiji_pts = catmull_rom([
+        g2b(0.0, 0.042, 0.425),
+        g2b(0.018, 0.021, 0.426),
+        g2b(0.0, 0.002, 0.424),
+        g2b(-0.018, -0.019, 0.421),
+        g2b(0.0, -0.040, 0.418),
+    ], samples_per_seg=5)
+    gold_parts.append(create_lofted_tube("chest_taiji_s", taiji_pts, radius_fn=lambda u: 0.0055, radial_segs=8))
+    gold_parts.append(create_ellipsoid("chest_tj_d1", (0.009, 0.006, 0.009), loc=g2b(0.0, 0.021, 0.426), segs=10, rings=8))
+    gold_parts.append(create_ellipsoid("chest_tj_d2", (0.009, 0.006, 0.009), loc=g2b(0.0, -0.019, 0.420), segs=10, rings=8))
+
+    # Gilded waist-clasp bead at back center of waist sash
+    gold_parts.append(create_ellipsoid("waist_clasp_gold", (0.032, 0.026, 0.016), loc=sash_back_pts[len(sash_back_pts) // 2] + Vector((0, 0, 0.012)), segs=14, rings=10))
+
+    # Crimson Daoist silk cord + chest tassel + waist knot accent (Wudang_Charm_Cord)
+    # Front cord loop holding chest Taiji medallion
+    cord_front = catmull_rom([
+        g2b(-0.11, 0.055, 0.365),
+        g2b(-0.04, 0.072, 0.402),
+        g2b(0.0, 0.070, 0.405),
+        g2b(0.04, 0.072, 0.402),
+        g2b(0.11, 0.055, 0.365),
+    ], samples_per_seg=5)
+    cord_parts.append(create_lofted_tube("chest_cord_loop", cord_front, radius_fn=lambda u: 0.011, radial_segs=8))
+    tassel_pts = [g2b(0.0, -0.056, 0.402), g2b(0.0, -0.095, 0.382), g2b(0.0, -0.132, 0.354)]
+    cord_parts.append(create_lofted_tube("charm_tassel", tassel_pts, radius_fn=lambda u: 0.012 + 0.010 * u, radial_segs=8))
+
+    # Crimson braided waist-tie cord resting cleanly atop waist sash + cute dorsal knot loops!
+    waist_mid = sash_back_pts[len(sash_back_pts) // 2] + Vector((0, 0, 0.014))
+    waist_cord_pts = [p + Vector((0, 0, 0.012)) for p in sash_back_pts[2:-2]]
+    cord_parts.append(create_lofted_tube("waist_red_cord", waist_cord_pts, radius_fn=lambda u: 0.0085, radial_segs=8))
+    for sx in (-1, 1):
+        w_loop = catmull_rom([
+            waist_mid,
+            waist_mid + Vector((sx * 0.048, -0.012, 0.014)),
+            waist_mid + Vector((sx * 0.064, 0.022, 0.008)),
+            waist_mid + Vector((sx * 0.030, 0.024, 0.004)),
+            waist_mid,
+        ], samples_per_seg=5)
+        cord_parts.append(create_lofted_tube(f"waist_bow_{sx}", w_loop, radius_fn=lambda u: 0.0105, radial_segs=8))
+
+    # Tag every vertex of each robe sub-object BEFORE joining so colors stay 100% razor-sharp!
+    TAG_IDS = {
+        "robe_silk_back": 0,
+        "robe_silk_front": 1,
+        "robe_silk_sleeve": 2,
+        "robe_white_trim": 3,
+        "robe_sash_dark": 4,
+        "bagua_bg": 5,
+        "taiji_yang": 6,
+        "taiji_yin": 7,
+    }
+    for obj, tag in robe_tagged_objs:
+        tid = TAG_IDS[tag]
+        attr = obj.data.attributes.new(name="RobePartTag", type='INT', domain='POINT')
+        attr.data.foreach_set("value", [tid] * len(obj.data.vertices))
+
+    # Join robe parts while preserving the per-vertex RobePartTag attribute!
+    robe_objs_only = [o for o, _ in robe_tagged_objs]
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in robe_objs_only:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = robe_objs_only[0]
+    for o in robe_objs_only:
+        for mod in list(o.modifiers):
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.context.view_layer.objects.active = robe_objs_only[0]
+    bpy.ops.object.join()
+    robe = bpy.context.active_object
+    robe.name = "Daoist_Robe"
+
+    cord = join_objects(cord_parts, "Wudang_Charm_Cord", smooth=True)
+    gold = join_objects(gold_parts, "Wudang_Charm_Gold", smooth=False)
+    return robe, cord, gold
+
+
+def main():
+    clear_scene()
+
+    body = build_body_plush()
+    wing_l = build_wing_patagium(+1)
+    wing_r = build_wing_patagium(-1)
+    tail = build_tail_plume()
+    eyes, catches, nose_whisk = build_face_details()
+    robe, cord, gold = build_daoist_robe_and_bagua(body)
+
+    all_objs = [body, wing_l, wing_r, tail, eyes, catches, nose_whisk, robe, cord, gold]
+    for o in [body, eyes, catches, nose_whisk, robe, cord, gold]:
+        smart_uv_if_missing(o)
+
+    print("Computing BVH raytraced AO for Daoist-Robed Bagua Feishu...")
+    bvh = build_scene_bvh(all_objs)
+
+    # Authentic Red-and-White Giant Flying Squirrel (红白鼯鼠) + Wudang Daoist Indigo Robe Palette!
+    C_RUSSET_DEEP = np.array([0.48, 0.14, 0.08])
+    C_RUSSET_MAIN = np.array([0.76, 0.27, 0.14])
+    C_RUSSET_WARM = np.array([0.89, 0.41, 0.22])
+    C_CREAM_PURE  = np.array([0.98, 0.95, 0.89])
+    C_EAR_PINK    = np.array([0.95, 0.68, 0.64])
+    C_BLUSH       = np.array([0.95, 0.60, 0.54])
+    C_PAW_TAUPE   = np.array([0.86, 0.73, 0.62])
+
+    # Wudang Daoist Robe Silk Palette (鲜明武当道青蓝 + 素净月白滚边 + 纯净黑白太极!)
+    C_ROBE_INDIGO = np.array([0.16, 0.36, 0.62])
+    C_ROBE_DEEP   = np.array([0.08, 0.20, 0.40])
+    C_ROBE_HI     = np.array([0.30, 0.52, 0.78])
+    C_ROBE_WHITE  = np.array([0.96, 0.96, 0.94])
+    C_ROBE_SASH   = np.array([0.09, 0.14, 0.24])
+    C_BAGUA_BG    = np.array([0.05, 0.08, 0.14])
+    C_TAIJI_YANG  = np.array([0.99, 0.98, 0.94])
+    C_TAIJI_YIN   = np.array([0.03, 0.04, 0.06])
+
+    def smoothstep(e0, e1, x):
+        if e0 == e1:
+            return 0.0
+        if e0 > e1:
+            t = max(0.0, min(1.0, (e0 - x) / (e0 - e1)))
+        else:
+            t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def col_body(pos, nrm, ao, curv, uv0):
+        gp = b2g(pos)
+        ax = abs(gp.x)
+        is_belly = smoothstep(0.09, -0.02, gp.y)
+        is_face_mask = smoothstep(0.42, 0.56, gp.z) * smoothstep(0.32, 0.20, gp.y)
+        white_w = max(is_belly, is_face_mask)
+        paw_w = smoothstep(0.45, 0.54, ax)
+        ear_in = smoothstep(0.33, 0.41, gp.y) * smoothstep(0.12, 0.19, ax) * smoothstep(0.39, 0.44, gp.z)
+        d_blush = math.hypot(ax - 0.19, gp.y - 0.155) + abs(gp.z - 0.54) * 1.4
+        blush_w = smoothstep(0.11, 0.03, d_blush) * 0.42
+        russet = C_RUSSET_DEEP * (1.0 - smoothstep(0.0, 0.22, ax)) * 0.35 + C_RUSSET_MAIN * 0.65 + C_RUSSET_WARM * max(0.0, curv - 0.5) * 0.45
+        c = russet * (1.0 - white_w) + C_CREAM_PURE * white_w
+        c = c * (1.0 - paw_w * 0.72) + C_PAW_TAUPE * (paw_w * 0.72)
+        c = c * (1.0 - ear_in * 0.75) + C_EAR_PINK * (ear_in * 0.75)
+        c = c * (1.0 - blush_w) + C_BLUSH * blush_w
+        c *= (0.48 + 0.52 * ao)
+        return tuple(np.clip(c, 0.04, 0.99))
+
+    def col_wing(pos, nrm, ao, curv, uv0):
+        u, v = uv0
+        y_lead = 0.046 - u * 0.014
+        y_trail = 0.030 - u * 0.016
+        camber = 0.044 * math.sin(u * math.pi) * math.sin(v * math.pi)
+        mid_z = (1.0 - v) * y_lead + v * y_trail + camber
+        is_top = smoothstep(-0.003, 0.004, pos.z - mid_z)
+        rim_white = smoothstep(0.84, 0.96, u)
+        top_col = C_RUSSET_MAIN * (1.0 - 0.28 * u) + C_RUSSET_WARM * (0.28 * u)
+        top_col = top_col * (1.0 - rim_white * 0.88) + C_CREAM_PURE * (rim_white * 0.88)
+        c = C_CREAM_PURE * (1.0 - is_top) + top_col * is_top
+        c *= (0.54 + 0.46 * ao)
+        return tuple(np.clip(c, 0.05, 0.99))
+
+    def col_tail(pos, nrm, ao, curv, uv0):
+        gp = b2g(pos)
+        u = max(0.0, min(1.0, -gp.z / 1.16))
+        tip_w = smoothstep(0.72, 0.95, u)
+        mid_col = C_RUSSET_DEEP * (1.0 - u) * 0.28 + C_RUSSET_MAIN * 0.72 + C_RUSSET_WARM * (0.26 * math.sin(u * math.pi))
+        c = mid_col * (1.0 - tip_w) + C_CREAM_PURE * tip_w
+        c *= (0.50 + 0.50 * ao)
+        return tuple(np.clip(c, 0.05, 0.99))
+
+    # Read per-vertex RobePartTag so every fabric trim & Taiji fish half gets RAZOR-SHARP color!
+    tag_attr = robe.data.attributes.get("RobePartTag")
+    robe_tags = [0] * len(robe.data.vertices)
+    if tag_attr is not None:
+        tag_attr.data.foreach_get("value", robe_tags)
+    # Remove custom temp attribute before glTF export so GLB stays ultra-clean
+    if tag_attr is not None:
+        robe.data.attributes.remove(tag_attr)
+
+    # Custom color baker for Daoist_Robe using vertex index (writes exact 'Color' attr in linear space!)
+    def bake_robe_colors():
+        ao, curv = compute_vertex_ao_and_curvature(robe, scene_bvh=bvh, ao_dist=0.30, n_rays=20)
+        mesh = robe.data
+        if "UVMap" not in mesh.uv_layers:
+            mesh.uv_layers.new(name="UVMap")
+        if "UVMap_AO" not in mesh.uv_layers:
+            mesh.uv_layers.new(name="UVMap_AO")
+        if "Color" in mesh.color_attributes:
+            mesh.color_attributes.remove(mesh.color_attributes["Color"])
+        mesh.color_attributes.new(name="Color", type='BYTE_COLOR', domain='CORNER')
+
+        mesh.uv_layers.active = mesh.uv_layers["UVMap"]
+        mesh.uv_layers.active_index = mesh.uv_layers.find("UVMap")
+        mesh.uv_layers["UVMap"].active_render = True
+        col_attr = mesh.color_attributes["Color"]
+        mesh.color_attributes.active_color = col_attr
+        mesh.color_attributes.render_color_index = mesh.color_attributes.find("Color")
+
+        uv1_data = mesh.uv_layers["UVMap_AO"].data
+        col_data = col_attr.data
+
+        vcols_lin = []
+        for vi, v in enumerate(mesh.vertices):
+            tid = robe_tags[vi]
+            a = float(ao[vi])
+            cv = float(curv[vi])
+            gp = b2g(v.co)
+            if tid in (0, 1, 2):  # Luminous Wudang Daoist Indigo Silk
+                weave = 0.5 + 0.5 * math.sin(gp.x * 68.0 + gp.z * 52.0) * math.cos(gp.z * 74.0 - gp.x * 48.0)
+                base = C_ROBE_DEEP * (1.0 - a) * 0.35 + C_ROBE_INDIGO * (0.65 + 0.35 * a) + C_ROBE_HI * (max(0.0, cv - 0.48) * 0.42 + weave * 0.07)
+                c = base * (0.64 + 0.36 * a)
+            elif tid == 3:  # Crisp Moon-White Collar / Cuff / Hem Trim
+                c = C_ROBE_WHITE * (0.82 + 0.18 * a)
+            elif tid == 4:  # Deep Ink Waist Sash & Tails
+                c = C_ROBE_SASH * (0.70 + 0.30 * a)
+            elif tid == 5:  # Octagonal Bagua Medallion Backing
+                c = C_BAGUA_BG * (0.80 + 0.20 * a)
+            elif tid == 6:  # Razor-Sharp Taiji Yang Fish (Pure Bright Ivory, ZERO dulling!)
+                c = C_TAIJI_YANG
+            else:           # Razor-Sharp Taiji Yin Fish (Pure Deep Obsidian!)
+                c = C_TAIJI_YIN
+            vcols_lin.append(tuple(float(x) / 12.92 if x <= 0.04045 else ((float(x) + 0.055) / 1.055) ** 2.4 for x in np.clip(c, 0.02, 0.99)))
+
+        for poly in mesh.polygons:
+            for li in poly.loop_indices:
+                vi = mesh.loops[li].vertex_index
+                r, g, b = vcols_lin[vi]
+                col_data[li].color = (r, g, b, 1.0)
+                uv1_data[li].uv = (float(ao[vi]), float(curv[vi]))
+        mesh.update()
+
+    bake_robe_colors()
+    assign_material(robe, make_vcol_pbr_material("MAT_Feishu_DaoistRobe", roughness=0.58, sheen=0.70, sheen_roughness=0.45, bump_scale=85.0, bump_strength=0.04))
+
+    specs = [
+        (body, col_body, make_vcol_pbr_material("MAT_Feishu_Fur", roughness=0.86, sheen=0.85, sheen_roughness=0.55, bump_scale=65.0, bump_strength=0.06)),
+        (wing_l, col_wing, make_vcol_pbr_material("MAT_Feishu_WingL", roughness=0.84, sheen=0.80, sheen_roughness=0.55, bump_scale=60.0, bump_strength=0.05)),
+        (wing_r, col_wing, make_vcol_pbr_material("MAT_Feishu_WingR", roughness=0.84, sheen=0.80, sheen_roughness=0.55, bump_scale=60.0, bump_strength=0.05)),
+        (tail, col_tail, make_vcol_pbr_material("MAT_Feishu_Tail", roughness=0.88, sheen=0.90, sheen_roughness=0.52, bump_scale=55.0, bump_strength=0.07)),
+        (eyes, lambda p, n, ao, cv, uv: (0.045, 0.030, 0.025), make_vcol_pbr_material("MAT_Feishu_Eyes", roughness=0.04, metallic=0.05, coat=1.0, coat_roughness=0.02)),
+        (catches, lambda p, n, ao, cv, uv: (1.0, 0.99, 0.96), make_vcol_pbr_material("MAT_Feishu_Catch", roughness=0.05, emission=(1.0, 0.99, 0.96), emission_strength=0.4)),
+        (nose_whisk, lambda p, n, ao, cv, uv: (0.46, 0.16, 0.15) if b2g(p).z > 0.68 else (0.94, 0.90, 0.84), make_vcol_pbr_material("MAT_Feishu_Nose", roughness=0.36)),
+        (cord, lambda p, n, ao, cv, uv: tuple(np.clip(np.array([0.74, 0.13, 0.11]) * (0.55 + 0.45 * ao), 0.08, 0.95)), make_vcol_pbr_material("MAT_Feishu_Cord", roughness=0.56, sheen=0.45)),
+        (gold, lambda p, n, ao, cv, uv: tuple(np.clip(np.array([0.96, 0.78, 0.36]) * (0.68 + 0.32 * ao), 0.18, 0.99)), make_vcol_pbr_material("MAT_Feishu_Gold", metallic=0.92, roughness=0.20, coat=0.28)),
+    ]
+
+    for o, cfn, mat in specs:
+        ao, curv = compute_vertex_ao_and_curvature(o, scene_bvh=bvh, ao_dist=0.35, n_rays=20)
+        write_vcol_and_uv1(o, cfn, ao_arr=ao, curv_arr=curv)
+        assign_material(o, mat)
+
+    out_base = os.path.join(OUT_DIR, "wudang_feishu")
+    export_all_formats(all_objs, out_base, export_stl=True, save_blend=True)
+
+    render_4angle_sheet(
+        all_objs,
+        os.path.join(RENDER_DIR, "preview_feishu.png"),
+        title="04 Nanyan Feishu · Daoist Robe & Bagua",
+        samples=48,
+        angles=[
+            ("Hero 3/4", -38, 26, 2.55),
+            ("Front Face", 0, 14, 2.38),
+            ("Side Glide", -86, 18, 2.55),
+            ("Top-Back Bagua", 150, 48, 2.45),
+        ],
+    )
+
+
+if __name__ == "__main__":
+    main()

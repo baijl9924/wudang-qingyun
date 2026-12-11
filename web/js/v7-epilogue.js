@@ -8,7 +8,9 @@
  */
 
 import { wudangAudio } from './v7-audio-engine.js?v=3';
+import { initWudangFigurineShop } from './v7-figurine-shop.js?v=5';
 import {
+  V7_MOTIFS,
   CURATED_SEAL_CHARS,
   CLOUD_WONDER_META,
   preloadShichenArtworks,
@@ -125,6 +127,10 @@ export function initV7Epilogue({
   const exportHintEl = document.getElementById('shichenExportHint');
 
   const epilogueEl = document.getElementById('epilogueSection');
+  const epiShopEl = document.getElementById('epiShopSection');
+  const epiGotoShopBtn = document.getElementById('epiGotoShopBtn');
+  const epiTopShopBtn = document.getElementById('epiTopShopBtn');
+  const epiFinShopBtn = document.getElementById('epiFinShopBtn');
   const epiOpenShichenBtn = document.getElementById('epiOpenShichenBtn');
   const epiReturn3DBtn = document.getElementById('epiReturn3DBtn');
   const epiTopShichenBtn = document.getElementById('epiTopShichenBtn');
@@ -177,6 +183,7 @@ export function initV7Epilogue({
   let lightboxIdx = -1;
   let routesData = null;
   let dataLoaded = false;
+  let figurineShop = null;
 
   // Perspective Gallery physics state
   let catCur = 0;
@@ -705,7 +712,26 @@ export function initV7Epilogue({
 
     const now = opts.date instanceof Date ? opts.date : new Date();
     const currentAlt = Number(opts.altitude || mergedBehavior.currentAlt || 1612);
-    const destiny = resolveShichenDestiny(mergedBehavior, now, catalog, currentAlt);
+    let destiny = resolveShichenDestiny(mergedBehavior, now, catalog, currentAlt);
+    if (opts.motifId) {
+      const explicitMotif = V7_MOTIFS.find((m) => m.id === opts.motifId);
+      if (explicitMotif) {
+        destiny = {
+          ...destiny,
+          motif: explicitMotif,
+          edition: explicitMotif,
+          paletteId: explicitMotif.paletteId,
+          stampId: explicitMotif.stampId,
+          altitude: explicitMotif.alt || currentAlt || 1612,
+          hexChar: explicitMotif.hexChar,
+          hexName: explicitMotif.hexName,
+          mountainTitle: explicitMotif.mountainTitle,
+          sealChar: explicitMotif.hexChar,
+          daoist: computeDaoistTimestamp(now, explicitMotif.hexChar),
+          memoryLine: `在武当造物展馆细赏海拔 ${explicitMotif.alt}m《${explicitMotif.fullTitle}》，此刻武当山色与昼夜百刻时辰已为你鎏金封缄。`
+        };
+      }
+    }
 
     return {
       ...destiny,
@@ -901,6 +927,7 @@ export function initV7Epilogue({
       try { modalReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
     }
     modalReturnFocusEl = null;
+    if (figurineShop && typeof figurineShop.wakeLoop === 'function') figurineShop.wakeLoop();
   }
 
   function exportShichen(format = 'postcard') {
@@ -1195,6 +1222,7 @@ export function initV7Epilogue({
       try { lbReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
     }
     lbReturnFocusEl = null;
+    if (figurineShop && typeof figurineShop.wakeLoop === 'function') figurineShop.wakeLoop();
   }
 
   if (lbCloseBtn) lbCloseBtn.addEventListener('click', closeLightbox);
@@ -1244,7 +1272,14 @@ export function initV7Epilogue({
     } else if (lightboxEl && lightboxEl.classList.contains('open')) {
       if (e.key === 'ArrowLeft') openLightbox(lightboxIdx - 1);
       else if (e.key === 'ArrowRight') openLightbox(lightboxIdx + 1);
-    } else if (document.body.classList.contains('in-epilogue') && !modalOpen && atlasItems.length && e.target !== wcatRulerEl) {
+    } else if (
+      document.body.classList.contains('in-epilogue')
+      && !modalOpen
+      && !e.defaultPrevented
+      && e.target !== wcatRulerEl
+      && !(e.target && e.target.closest && e.target.closest('#epiShopSection, [role="tablist"], [role="slider"], input, textarea, select'))
+      && atlasItems.length
+    ) {
       if (e.key === 'ArrowLeft') stepGallery(-1);
       else if (e.key === 'ArrowRight') stepGallery(1);
     }
@@ -1869,16 +1904,44 @@ export function initV7Epilogue({
     ensureEpiloguePreloaded();
     if (!epilogueEl) return;
     closeShichenModal();
+    if (figurineShop) figurineShop.refreshWonders();
     epilogueEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  const triggerOpenShichen = () => {
+  const triggerOpenShichen = (opts = {}) => {
     try { onPlayBell(); } catch (_) {}
-    openShichenModal({ pressX: 0.5, pressY: 0.48 });
+    openShichenModal({
+      pressX: 0.5,
+      pressY: 0.48,
+      motifId: opts && typeof opts.motifId === 'string' ? opts.motifId : undefined
+    });
   };
   if (epiOpenShichenBtn) epiOpenShichenBtn.addEventListener('click', triggerOpenShichen);
   if (epiTopShichenBtn) epiTopShichenBtn.addEventListener('click', triggerOpenShichen);
   if (epiFinShichenBtn) epiFinShichenBtn.addEventListener('click', triggerOpenShichen);
+
+  figurineShop = initWudangFigurineShop({
+    mountEl: epiShopEl,
+    getUnlockedWonders: () => {
+      try {
+        const stats = typeof getBehaviorStats === 'function' ? getBehaviorStats() : null;
+        return Array.isArray(stats?.unlockedWonders) ? stats.unlockedWonders : [];
+      } catch (_) {
+        return [];
+      }
+    },
+    onOpenShichenModal: triggerOpenShichen
+  });
+
+  const triggerGotoShop = () => {
+    if (figurineShop) {
+      figurineShop.refreshWonders();
+      figurineShop.scrollToShop();
+    }
+  };
+  if (epiGotoShopBtn) epiGotoShopBtn.addEventListener('click', triggerGotoShop);
+  if (epiTopShopBtn) epiTopShopBtn.addEventListener('click', triggerGotoShop);
+  if (epiFinShopBtn) epiFinShopBtn.addEventListener('click', triggerGotoShop);
 
   const triggerReturn3D = () => {
     try { onReturnTo3D(); } catch (_) {}
@@ -1947,9 +2010,11 @@ export function initV7Epilogue({
   }
 
   function getState() {
+    const shopState = figurineShop ? figurineShop.getState() : null;
     return {
       triggerVisible,
       modalOpen,
+      shopState,
       isCardBack,
       cardRotY: Math.round(card3D.renderRotY * 10) / 10,
       cardRotX: Math.round(card3D.renderRotX * 10) / 10,

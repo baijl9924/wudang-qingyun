@@ -9,7 +9,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=17';
 import { buildActs3And4 } from './v7-acts34.js?v=27';
-import { initV7Epilogue } from './v7-epilogue.js?v=18';
+import { initV7Epilogue } from './v7-epilogue.js?v=19';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
 
 import {
@@ -22,7 +22,7 @@ import { buildMountainEnvironment } from './opening/environment.js?v=12';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=11';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=18';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=8';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=14';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=15';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=23';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=13';
 
