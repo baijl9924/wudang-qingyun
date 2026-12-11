@@ -206,8 +206,8 @@ const CURTAIN_SPECS = [
     sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
   {
-    x: 0.0, yBase: TERRACE2_Y + 1.95, z: -74.8, warmBack: true,
-    inFar: 11.5, inNear: 7.5, outFar: 5.5, outNear: 2.5,
+    x: 0.0, yBase: TERRACE2_Y + 1.95, z: -73.8, warmBack: true,
+    inFar: 10.2, inNear: 6.4, outFar: 4.5, outNear: 1.8,
     line1: '紫霄崇台映晴空', line2: '重檐歇山出云间',
     sub: '第二境 · 紫霄福地 · ALT 780M'
   },
@@ -761,7 +761,7 @@ function smooth01(val, edge0, edge1) {
   return x * x * (3 - 2 * x);
 }
 
-function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc, mouseSmooth, archPortalMat, archPortalMesh }) {
+function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc, mouseSmooth, archPortalMat, archPortalMesh, state = null }) {
   const gateTarget = gateActive ? 1 : 0;
   curtainWordGate = gateTarget
     ? Math.min(1, curtainWordGate + dt / 0.9)
@@ -776,8 +776,8 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     const rev = 1.0 - smooth01(dist, c.inNear, c.inFar);
     const rawDis = THREE.MathUtils.clamp((c.outFar - dist) / (c.outFar - c.outNear), 0, 1);
 
-    // Smooth rate-limited dissolve progression for unhurried forward glide-through
-    if (dist < -9.0) c.ov = rawDis;
+    // Smooth rate-limited dissolve progression; snap immediately when camera teleports past curtain (dist < 0)!
+    if (dist < 0.0) c.ov = rawDis;
     else c.ov = rawDis > c.ov ? Math.min(rawDis, c.ov + dt / 0.55) : Math.max(rawDis, c.ov - dt / 0.85);
     const dis = c.ov * c.ov * (3.0 - 2.0 * c.ov);
 
@@ -799,6 +799,7 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     u.uReveal.value = rev;
     u.uDissolve.value = dis;
     u.uOpacity.value = Math.min(1.0, rev * 5.5) * (1.0 - dis * 0.35) * (curtainWordGate * curtainWordGate);
+    c.visAlpha = vis ? (u.uOpacity.value * (1.0 - dis)) : 0.0;
 
     if (vis) {
       const hit = raycaster.intersectObject(c.mesh, false)[0];
@@ -812,6 +813,7 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
       }
     }
   }
+  if (state && curtainEntries[3]) state.act2CurtainVis = curtainEntries[3].visAlpha || 0.0;
 
   // Update Arched Cloud-Light Portal Curtain inside Zixiao Archway (z = -66.56)
   const archDist = camera.position.z - (STAIR_Z1 - 0.36); // >0 approaching from Terrace 1 / Cloud Bridge

@@ -498,7 +498,7 @@ export function createOpeningHudAndInspect({
       const k = h.object.userData && h.object.userData.kind;
       if (k === 'golden_hall' && camera.position.z > -165.0) continue;
       if (k === 'xuanwu' && camera.position.z > -168.0) continue;
-      if ((k === 'zixiao_censer' || k === 'zixiao_hotspot') && (camera.position.z > -66.0 || camera.position.z < -94.5)) continue;
+      if ((k === 'zixiao_censer' || k === 'zixiao_hotspot') && (camera.position.z > -71.8 || camera.position.z < -94.5)) continue;
       return h;
     }
     return null;
@@ -723,15 +723,15 @@ export function createOpeningHudAndInspect({
         projVec.set(6.2, TERRACE4_Y + 11.4, -241.0);
         maxDist = 56.0;
       } else if (item.kind === 'zixiao_censer') {
-        if (!zixiaoDiorama || !zixiaoDiorama.censerPos || camera.position.z > -66.2 || camera.position.z < -83.2) { hideTag(item.el); continue; }
+        if (!zixiaoDiorama || !zixiaoDiorama.censerPos || camera.position.z > -72.2 || camera.position.z < -83.2) { hideTag(item.el); continue; }
         const cp = zixiaoDiorama.censerPos;
-        projVec.set(cp.x + 1.38, cp.y + 2.15, cp.z);
+        projVec.set(cp.x + 1.65, cp.y + 1.68, cp.z);
         maxDist = 24.0;
         minDist = 3.5;
       } else if (item.kind === 'zixiao_hotspot') {
-        if (camera.position.z > -66.2 || camera.position.z < -91.5) { hideTag(item.el); continue; }
+        if (camera.position.z > -72.2 || camera.position.z < -91.5) { hideTag(item.el); continue; }
         const wp = item.he.worldPos;
-        const yOff = item.he.spot.id === 'zixiao_plaque' ? 0.15 : 0.10;
+        const yOff = item.he.spot.id === 'zixiao_plaque' ? 0.12 : -1.35;
         projVec.set(wp.x, wp.y + yOff, wp.z);
         maxDist = 42.0;
         minDist = 4.5;
@@ -756,7 +756,7 @@ export function createOpeningHudAndInspect({
       const labelH = (rawH > 24 && rawH < 200) ? rawH : 74;
       const labelTopY = sy - labelH * scVal;
       const isFarWonder = item.kind === 'taiji_master' || item.kind === 'feishu' || item.kind === 'xuanwu';
-      const safeTop = item.kind === 'zixiao_hotspot' ? (topBarSafeY + 24) : topBarSafeY;
+      const safeTop = item.kind === 'zixiao_hotspot' ? (topBarSafeY + 8) : topBarSafeY;
       if (sy < 96 || labelTopY < safeTop || sy > window.innerHeight - 95) {
         hideTag(item.el);
         continue;
@@ -775,7 +775,12 @@ export function createOpeningHudAndInspect({
       }
       const fadeStart = maxDist - 6.0;
       const topFade = THREE.MathUtils.smoothstep(labelTopY, topBarSafeY, topBarSafeY + 26);
-      const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * topFade * 0.94;
+      // Act 2 labels bloom ONLY AFTER the Act 2 poetry curtain has dissolved (zero text overlap, matching Act 4!)
+      const isAct2Tag = item.kind === 'zixiao_censer' || item.kind === 'zixiao_hotspot';
+      const act2Gate = isAct2Tag
+        ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -74.0, -72.2)) * (1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08))
+        : 1.0;
+      const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * topFade * act2Gate * 0.94;
       item.el.style.opacity = op.toFixed(3);
       item.el.classList.toggle('is-live', op > 0.25);
       item.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scVal.toFixed(3)})`;

@@ -618,8 +618,10 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
      ========================================================================== */
   const hotspotRingGeo = new THREE.PlaneGeometry(1.48, 1.48);
   const hotspotEntries = ZIXIAO_HOTSPOTS.map((spot, idx) => {
+    // Align central 「云外清都」 hotspot ring cleanly on the horizontal plaque (below the vertical 「紫霄殿」 sign!)
+    const uvY = spot.id === 'zixiao_plaque' ? 0.345 : spot.uv[1];
     const wx = (spot.uv[0] - 0.5) * HALL_W;
-    const wy = HALL_CENTER_Y + (spot.uv[1] - 0.5) * HALL_H;
+    const wy = HALL_CENTER_Y + (uvY - 0.5) * HALL_H;
     const wz = HALL_Z + 0.36;
 
     const ringMat = new THREE.ShaderMaterial({
@@ -884,9 +886,10 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
       vp.mat.uniforms.uOpacity.value = showRearBackdrop ? approachFade * 0.40 * (1.0 - effPass * 0.90) * (1.0 - inspectMixVal * 0.55) : 0.0;
     }
 
-    // Hotspot breathing rings: visible cleanly inside Act 2 plaza, dimmed away during inspection/pass-through
-    const spotVis = (camZ < -65.5 && camZ > -92.0 && !inspectingZixiao)
-      ? (1.0 - THREE.MathUtils.smoothstep(camZ, -68.0, -65.5)) * THREE.MathUtils.smoothstep(camZ, -92.0, -88.5)
+    // Hotspot breathing rings: bloom cleanly ONLY AFTER the Act 2 poetry curtain dissolves (zero overlap, matching Act 4!)
+    const act2Clear = 1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08);
+    const spotVis = (camZ < -72.2 && camZ > -92.0 && !inspectingZixiao)
+      ? (1.0 - THREE.MathUtils.smoothstep(camZ, -74.2, -72.2)) * THREE.MathUtils.smoothstep(camZ, -92.0, -88.5) * act2Clear
       : 0.0;
     const hoveredSpotId = state.hoveredObj && state.hoveredObj.userData && state.hoveredObj.userData.kind === 'zixiao_hotspot'
       ? state.hoveredObj.userData.spot.id : null;

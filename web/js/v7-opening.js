@@ -18,12 +18,12 @@ import {
 } from './opening/scene-data.js?v=8';
 import { createOpeningMaterials } from './opening/materials.js?v=8';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=10';
-import { buildMountainEnvironment } from './opening/environment.js?v=11';
+import { buildMountainEnvironment } from './opening/environment.js?v=12';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=11';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=17';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=18';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=8';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=14';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=21';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=23';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=13';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -309,7 +309,7 @@ function update3DLightCurtains(t, dt) {
     camera, raycaster,
     mouseNdc: state.mouseNdc,
     mouseSmooth: state.mouseSmooth,
-    archPortalMat, archPortalMesh
+    archPortalMat, archPortalMesh, state
   });
 }
 
