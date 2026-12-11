@@ -62,7 +62,7 @@ function injectInterludeStyles() {
       z-index: 55;
       background: #141920;
       color: #F6F1E7;
-      font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+      font-family: "WudangSerif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
       overflow: hidden;
       opacity: 0;
       visibility: hidden;
@@ -189,18 +189,18 @@ function injectInterludeStyles() {
       line-height: 0.94;
     }
     .wdi-counter-num {
-      font-family: "Noto Serif SC", Georgia, "Times New Roman", serif;
-      font-style: italic;
-      font-weight: 300;
+      font-family: "WudangSerif", "Noto Serif SC", Georgia, "Times New Roman", serif;
+      font-style: normal;
+      font-weight: 400;
       font-variant-numeric: tabular-nums;
       font-size: clamp(54px, 7.2vw, 108px);
-      letter-spacing: -0.02em;
+      letter-spacing: 0.01em;
       color: #F6F1E7;
       text-shadow: 0 8px 34px rgba(10, 14, 19, 0.76);
     }
     .wdi-counter-suffix {
       font-size: clamp(16px, 2vw, 24px);
-      font-style: italic;
+      font-style: normal;
       letter-spacing: 3px;
       color: #D4AF6A;
       font-weight: 400;
@@ -295,7 +295,7 @@ function injectInterludeStyles() {
       cursor: pointer;
       text-align: left;
       color: rgba(246, 241, 231, 0.56);
-      font-family: "Noto Serif SC", serif;
+      font-family: "WudangSerif", "Noto Serif SC", serif;
       transition: color 0.35s ease;
     }
     .wdi-bar-item:hover,

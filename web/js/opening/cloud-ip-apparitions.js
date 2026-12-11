@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=3';
+import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=4';
 
 /**
  * V3 Cloud-Sea Wudang IP Apparitions Module (100% Zero-AI · Pure Procedural GLSL & Vector Ink Canvas):

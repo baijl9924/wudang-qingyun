@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=3';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=4';
 
 export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime }) {
 /* ============================================================================
@@ -89,12 +89,12 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
           }
         }
 
-        // 8-tap Golden-Angle Vogel Disk softened reflection (painterly Monet-100 silk!)
+        // 8-tap Golden-Angle Vogel Disk softened reflection (painterly Song-silk water, not harsh glass!)
         vec4 baseUv = vUv;
         float wSafe = max(baseUv.w, 0.001);
         baseUv.xy += distort * wSafe;
         vec3 refl = vec3(0.0);
-        float blurR = (0.0022 + 0.0018 * (1.0 - detailFade)) * wSafe;
+        float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
         for (int k = 0; k < 8; k++) {
           float fk = float(k);
           float ang = fk * 2.3999632;
@@ -105,12 +105,12 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
         }
         refl *= 0.125;
 
-        // Schlick Fresnel grazing mirror boost
+        // Schlick Fresnel grazing mirror boost with subtle celadon-ink water depth
         vec3 V = normalize(cameraPosition - vWorldPos);
         float ndv = clamp(V.y, 0.0, 1.0);
         float oneMinus = max(1.0 - ndv, 0.0001);
         float fres = oneMinus * oneMinus * oneMinus;
-        vec3 waterCol = mix(uWaterTint, refl * color * 1.02, 0.78 + 0.18 * fres);
+        vec3 waterCol = mix(uWaterTint, refl * color * 0.99, 0.71 + 0.22 * fres);
 
         // Localized sunlit cursor micro-caustics + crisp dual-tone click wave crests (gold highlight + ink trough!)
         float cd = length(p - uCursorWorld.xz);

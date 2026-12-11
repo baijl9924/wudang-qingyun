@@ -479,226 +479,307 @@ def add_transformed(builder, geom, mat4, occ_boxes, floor_y=0.0, ao_tint=(1.0, 0
     builder.add_mesh(Pw, Nw, UV, I, C)
 
 
+def make_octagonal_pillar(profile_ry, segs=8, uv_v_scale=3.2):
+    """
+    Build a crisp flat-faceted Ming octagonal timber column (八角收分楠木主柱)
+    with hard architectural facet normals so light catches all 8 dressed planes cleanly
+    instead of smearing into a lathe-turned candlestick pole.
+    """
+    m = len(profile_ry)
+    arc = [0.0]
+    for i in range(1, m):
+        dr = profile_ry[i][0] - profile_ry[i - 1][0]
+        dy = profile_ry[i][1] - profile_ry[i - 1][1]
+        arc.append(arc[-1] + math.hypot(dr, dy))
+    total_arc = max(arc[-1], 1e-5)
+
+    P_list, N_list, UV_list, I_list = [], [], [], []
+    vc = 0
+    for i in range(m - 1):
+        r0, y0 = profile_ry[i]
+        r1, y1 = profile_ry[i + 1]
+        v0_uv = (arc[i] / total_arc) * uv_v_scale
+        v1_uv = (arc[i + 1] / total_arc) * uv_v_scale
+        for j in range(segs):
+            th0 = (j / segs) * math.tau
+            th1 = ((j + 1) / segs) * math.tau
+            p00 = np.array([r0 * math.cos(th0), y0, r0 * math.sin(th0)], dtype=np.float32)
+            p01 = np.array([r0 * math.cos(th1), y0, r0 * math.sin(th1)], dtype=np.float32)
+            p11 = np.array([r1 * math.cos(th1), y1, r1 * math.sin(th1)], dtype=np.float32)
+            p10 = np.array([r1 * math.cos(th0), y1, r1 * math.sin(th0)], dtype=np.float32)
+            # Outward normal in right-handed Y-up space
+            n = np.cross(p10 - p00, p01 - p00)
+            nl = np.linalg.norm(n)
+            if nl < 1e-7:
+                continue
+            n = n / nl
+            # Ensure outward radial orientation
+            mid = (p00 + p01 + p11 + p10) * 0.25
+            if r0 > 0.01 and r1 > 0.01 and (n[0] * mid[0] + n[2] * mid[2]) < 0:
+                n = -n
+                quad = np.stack([p00, p01, p11, p10], axis=0)
+            else:
+                quad = np.stack([p00, p10, p11, p01], axis=0)
+            u0 = (j / segs) * 2.0
+            u1 = ((j + 1) / segs) * 2.0
+            if np.array_equal(quad[1], p10):
+                uvs = np.array([[u0, v0_uv], [u0, v1_uv], [u1, v1_uv], [u1, v0_uv]], dtype=np.float32)
+            else:
+                uvs = np.array([[u0, v0_uv], [u1, v0_uv], [u1, v1_uv], [u0, v1_uv]], dtype=np.float32)
+            P_list.append(quad)
+            N_list.append(np.tile(n, (4, 1)))
+            UV_list.append(uvs)
+            I_list.append(np.array([vc, vc + 1, vc + 2, vc, vc + 2, vc + 3], dtype=np.uint32))
+            vc += 4
+
+    return (
+        np.concatenate(P_list, axis=0).astype(np.float32),
+        np.concatenate(N_list, axis=0).astype(np.float32),
+        np.concatenate(UV_list, axis=0).astype(np.float32),
+        np.concatenate(I_list, axis=0).astype(np.uint32),
+    )
+
+
 def build_scene_nodes():
     """
     Returns dict of named nodes -> { 'mat': material_idx, 'builder': MeshBuilder, 'extras': dict }
+    Museum Architectural Cutaway Edition (故宫级数字古建解剖台 · 纯木无金属):
     Materials:
-      0 = aged_nanmu_wood (main pillar & 12 beams)
-      1 = carved_bluestone (neutral exhibition stone pedestal for display)
-      2 = aged_hardwood_wedge (pure timber mortise wedges & dowels — ZERO metal nails/ferrules!)
-      3 = mortise_ebony (deep recessed mortise cavities inside pillar)
-      4 = vermilion_dougong (cinnabar painted timber brackets)
+      0 = Aged_Nanmu_Timber   (octagonal tapered main pillar & 12 varied Ming beams)
+      1 = Carved_Bluestone    (compact low lotus-drum column base, zero bulky double plinth!)
+      2 = Aged_Hardwood_Wedge (pure timber dovetail locking wedges, collar & purlin pins — ZERO metal!)
+      3 = Mortise_Cavity      (deep recessed mortise slots inside the 8 column facets)
+      4 = Vermilion_Dougong   (authentic compact Ming 一斗三升 dougong capital, zero flat waffle tray!)
     """
     nodes = {}
 
     # Shared architectural occluders for realistic joint AO baking
     occ_pillar = [
-        (0.0, 1.45, 0.0, 0.165, 1.30, 0.165, 0.34),  # central octagonal pillar
-        (0.0, 0.28, 0.0, 0.44,  0.24, 0.44,  0.32),  # exhibition pedestal
-        (0.0, 2.48, 0.0, 0.52,  0.24, 0.52,  0.34),  # upper dougong capital crown
+        (0.0, 1.38, 0.0, 0.165, 1.24, 0.165, 0.34),  # central octagonal pillar
+        (0.0, 0.12, 0.0, 0.34,  0.12, 0.34,  0.30),  # low lotus column base
+        (0.0, 2.52, 0.0, 0.44,  0.22, 0.44,  0.32),  # compact dougong capital
     ]
 
-    # 1. Neutral Exhibition Stone Pedestal (概念展陈青石托座，非五云楼地面基岩柱础)
+    # 1. Compact Ming Carved Lotus-Drum Column Base (低矮素雅覆盆柱础, y = 0.00 -> 0.22m, eliminates double-plinth bulk!)
     b_stone = MeshBuilder()
     drum_profile = [
-        (0.001, 0.00), (0.64, 0.00), (0.64, 0.09), (0.58, 0.13),
-        (0.50, 0.14), (0.48, 0.21), (0.52, 0.25), (0.46, 0.28),
-        (0.43, 0.34), (0.37, 0.44), (0.28, 0.50), (0.22, 0.52),
-        (0.20, 0.56), (0.001, 0.56)
+        (0.001, 0.00), (0.34, 0.00), (0.34, 0.045), (0.315, 0.068),
+        (0.285, 0.078), (0.275, 0.115), (0.245, 0.165), (0.205, 0.195),
+        (0.182, 0.215), (0.001, 0.215)
     ]
-    g_drum = make_lathe(drum_profile, segs=48, uv_v_scale=1.5, lotus_lobes=16, lotus_amp=0.022, lotus_y_range=(0.28, 0.50))
+    g_drum = make_lathe(drum_profile, segs=32, uv_v_scale=1.2, lotus_lobes=16, lotus_amp=0.012, lotus_y_range=(0.08, 0.195))
     add_transformed(b_stone, g_drum, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
 
-    # Octagonal sub-plinth with crisp beveled stone sides
-    g_oct = make_lathe([(0.001, 0.00), (0.68, 0.00), (0.68, 0.10), (0.62, 0.13), (0.001, 0.13)], segs=8, uv_v_scale=1.0)
-    add_transformed(b_stone, g_oct, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
+    g_oct = make_lathe([(0.001, 0.00), (0.38, 0.00), (0.38, 0.045), (0.345, 0.065), (0.001, 0.065)], segs=8, uv_v_scale=0.9)
+    add_transformed(b_stone, g_oct, mat_rot_y(math.pi / 8.0), occ_pillar, floor_y=0.0)
     nodes["Base_ExhibitionPedestal"] = {"mat": 1, "builder": b_stone, "meta": {"kind": "base"}}
 
-    # Carved hardwood seat collar (纯木榫座箍，移除金属箍环)
+    # Low carved hardwood column-foot mortise collar (纯木柱脚榫箍, ZERO metal!)
     b_base_wood = MeshBuilder()
-    g_collar = make_lathe([(0.195, 0.54), (0.215, 0.555), (0.215, 0.59), (0.185, 0.605)], segs=32)
-    add_transformed(b_base_wood, g_collar, np.eye(4, dtype=np.float32), occ_pillar, floor_y=0.0)
+    g_collar = make_octagonal_pillar([(0.175, 0.205), (0.192, 0.222), (0.192, 0.252), (0.172, 0.268)], segs=8, uv_v_scale=0.6)
+    add_transformed(b_base_wood, g_collar, mat_rot_y(math.pi / 8.0), occ_pillar, floor_y=0.0)
     nodes["Base_HardwoodCollar"] = {"mat": 2, "builder": b_base_wood, "meta": {"kind": "base"}}
 
-    # 2. Central Tapered Octagonal Nanmu Master Pillar (八角收分楠木主柱)
+    # 2. Central Tapered Flat-Faceted Octagonal Nanmu Master Pillar (八角收分楠木主柱, crisp dressed faces!)
     b_pillar = MeshBuilder()
-    # Slight authentic Ming entasis/taper (收分) from r=0.185 at bottom to r=0.158 at top
     pil_profile = [
-        (0.001, 0.56), (0.188, 0.56), (0.184, 0.64),
-        (0.178, 1.10), (0.171, 1.65), (0.163, 2.20),
-        (0.158, 2.52), (0.145, 2.56), (0.001, 2.56)
+        (0.168, 0.22), (0.166, 0.56),
+        (0.161, 1.05), (0.154, 1.58), (0.146, 2.12),
+        (0.140, 2.46), (0.128, 2.50)
     ]
-    g_pil = make_lathe(pil_profile, segs=8, uv_v_scale=3.2)
-    # Rotate pi/8 so flat faces face cardinal directions
+    g_pil = make_octagonal_pillar(pil_profile, segs=8, uv_v_scale=3.4)
     add_transformed(b_pillar, g_pil, mat_rot_y(math.pi / 8.0), occ_pillar, floor_y=0.0)
+    # Column neck bevel collar (柱头卷杀木箍)
+    g_neck = make_octagonal_pillar([(0.144, 2.38), (0.156, 2.40), (0.156, 2.44), (0.142, 2.46)], segs=8, uv_v_scale=0.5)
+    add_transformed(b_pillar, g_neck, mat_rot_y(math.pi / 8.0), occ_pillar, floor_y=0.0)
     nodes["Pillar_Core"] = {"mat": 0, "builder": b_pillar, "meta": {"kind": "pillar"}}
 
-    # 3. Recessed Dark Mortise Pockets (真卯眼槽 — visible inside pillar faces when beams slide out!)
+    # 3. Recessed Dark Mortise Pockets (真卯眼槽 — crisp staggered slots visible on all 8 column facets during explode!)
+    # Rich architectural hierarchy: varied lengths, hefty rectangular cross-sections, staggered 0° / 30° / 60° azimuths
     b_mortise = MeshBuilder()
     tier_specs = [
         # (tier_idx, y_h, count, ang_offset, beam_len, beam_w, beam_h, style)
-        (0, 0.96, 4, 0.0,            0.88, 0.11, 0.15, "main_tie"),
-        (1, 1.56, 4, math.pi / 4.0,  0.96, 0.095, 0.135, "diagonal_moon"),
-        (2, 2.14, 4, 0.0,            0.82, 0.09, 0.125, "upper_eave"),
+        (0, 0.84, 4, 0.0,             1.06, 0.118, 0.176, "main_tie"),
+        (1, 1.38, 4, math.pi / 4.0,   1.18, 0.104, 0.158, "diagonal_moon"),
+        (2, 1.92, 4, math.pi / 12.0,  0.96, 0.094, 0.142, "upper_eave"),
     ]
     for tier_idx, yh, cnt, aoff, blen, bw, bh, _ in tier_specs:
         for k in range(cnt):
+            # Alternate subtle asymmetric cantilever lengths within each tier for authentic structural rhythm
             ang = aoff + k * (math.pi / 2.0)
-            g_slot = make_beveled_box(bw * 1.10, bh * 1.06, 0.055, bevel=0.004)
-            M = mat_rot_y(ang) @ mat_translate(0.0, yh, 0.156)
-            add_transformed(b_mortise, g_slot, M, occ_pillar, floor_y=0.0, ao_tint=(0.45, 0.42, 0.40))
+            g_slot = make_beveled_box(bw * 1.12, bh * 1.06, 0.056, bevel=0.004)
+            M = mat_rot_y(ang) @ mat_translate(0.0, yh, 0.142)
+            add_transformed(b_mortise, g_slot, M, occ_pillar, floor_y=0.0, ao_tint=(0.40, 0.37, 0.35))
     nodes["Pillar_MortiseSlots"] = {"mat": 3, "builder": b_mortise, "meta": {"kind": "pillar"}}
 
-    # 4. Twelve Differentiated Ming Beams + Carved Queti Brackets + Stepped Tenons + Wooden Wedges!
-    # Each beam gets its OWN node so GLTFLoader can slide every single one smoothly along its mortise axis!
-    for tier_idx, yh, cnt, aoff, blen, bw, bh, style in tier_specs:
+    # 4. Twelve Differentiated Ming Timber Beams + Sculpted Queti Brackets + Dovetail Tenons + Hardwood Wedges
+    for tier_idx, yh, cnt, aoff, base_len, bw, bh, style in tier_specs:
         for k in range(cnt):
             ang = aoff + k * (math.pi / 2.0)
             dx, dz = math.sin(ang), math.cos(ang)
+            # Subtle structural span differentiation (primary axis slightly longer than cross-tie)
+            blen = base_len * (1.06 if (k % 2 == 0) else 0.92)
             b_beam = MeshBuilder()
-            b_gold = MeshBuilder()
+            b_wedge = MeshBuilder()
 
-            # A. Main beam body with authentic curved Ming profile (月梁卷杀) in (y, z)
-            # Inner end sits at z=0.04 (inside pillar!) with stepped dovetail tenon tongue; outer extends to z=blen
-            z_in = 0.03
-            z_neck = 0.155
+            z_in = 0.025
+            z_neck = 0.148
             z_out = blen
             hh = bh * 0.5
             if style == "main_tie":
-                # Straight upper spine, subtle curved belly & upturned scrolled nose (卷杀梁头)
+                # Heavy Ming primary tie-beam (穿枋主梁) with bold rectangular spine, carved underside & scrolled nose
                 poly = [
-                    ( hh * 0.72, z_in),          # inner stepped tenon top
-                    ( hh * 0.72, z_neck),        # tenon shoulder
-                    ( hh,        z_neck + 0.01), # beam top spine
-                    ( hh,        z_out - 0.06),
-                    ( hh * 0.55, z_out),         # outer nose tip
-                    (-hh * 0.42, z_out),
-                    (-hh * 0.85, z_out - 0.08),  # curved juansha underside
-                    (-hh * 1.08, (z_neck + z_out) * 0.45),  # gentle moon-beam arch
-                    (-hh,        z_neck + 0.01),
-                    (-hh * 0.72, z_neck),
-                    (-hh * 0.72, z_in),
+                    ( hh * 0.66, z_in),
+                    ( hh * 0.66, z_neck),
+                    ( hh,        z_neck + 0.012),
+                    ( hh,        z_out - 0.08),
+                    ( hh * 0.62, z_out),
+                    (-hh * 0.36, z_out),
+                    (-hh * 0.88, z_out - 0.09),
+                    (-hh * 1.06, (z_neck + z_out) * 0.42),
+                    (-hh,        z_neck + 0.012),
+                    (-hh * 0.66, z_neck),
+                    (-hh * 0.66, z_in),
                 ]
             elif style == "diagonal_moon":
-                # Graceful arched Ming Moon-Beam (月梁) diagonal cantilever
+                # Sweeping diagonal Ming Moon-Beam cantilever (斜插月梁 + 卷杀霸王拳端头)
                 poly = [
-                    ( hh * 0.68, z_in),
-                    ( hh * 0.68, z_neck),
-                    ( hh * 0.92, z_neck + 0.01),
-                    ( hh * 1.12, (z_neck + z_out) * 0.48),
-                    ( hh * 0.86, z_out - 0.06),
-                    ( hh * 0.42, z_out),
-                    (-hh * 0.25, z_out),
-                    (-hh * 0.68, z_out - 0.09),
-                    (-hh * 0.82, (z_neck + z_out) * 0.50),
-                    (-hh * 1.05, z_neck + 0.02),
-                    (-hh * 0.68, z_neck),
-                    (-hh * 0.68, z_in),
+                    ( hh * 0.64, z_in),
+                    ( hh * 0.64, z_neck),
+                    ( hh * 0.96, z_neck + 0.012),
+                    ( hh * 1.12, (z_neck + z_out) * 0.46),
+                    ( hh * 0.90, z_out - 0.08),
+                    ( hh * 0.48, z_out),
+                    (-hh * 0.18, z_out + 0.02),
+                    (-hh * 0.72, z_out - 0.10),
+                    (-hh * 0.84, (z_neck + z_out) * 0.48),
+                    (-hh * 1.04, z_neck + 0.018),
+                    (-hh * 0.64, z_neck),
+                    (-hh * 0.64, z_in),
                 ]
             else:
-                # Upper eave挑梁 supporting dougong purlin with dramatic upturned dragon-head beak
+                # Upper eave cantilever beam (承檐挑梁) with crisp upturned Ming rafter beak (起翘梁头)
                 poly = [
-                    ( hh * 0.70, z_in),
-                    ( hh * 0.70, z_neck),
-                    ( hh,        z_neck + 0.01),
-                    ( hh * 1.05, z_out - 0.08),
-                    ( hh * 1.38, z_out),         # upturned eave beak
-                    ( hh * 0.20, z_out + 0.03),
-                    (-hh * 0.62, z_out - 0.06),
-                    (-hh,        z_neck + 0.01),
-                    (-hh * 0.70, z_neck),
-                    (-hh * 0.70, z_in),
+                    ( hh * 0.66, z_in),
+                    ( hh * 0.66, z_neck),
+                    ( hh,        z_neck + 0.012),
+                    ( hh * 1.04, z_out - 0.10),
+                    ( hh * 1.46, z_out + 0.01),
+                    ( hh * 0.34, z_out + 0.04),
+                    (-hh * 0.56, z_out - 0.08),
+                    (-hh,        z_neck + 0.012),
+                    (-hh * 0.66, z_neck),
+                    (-hh * 0.66, z_in),
                 ]
 
-            g_body = make_extruded_profile(poly, bw, uv_scale=1.6, bevel=0.008)
+            g_body = make_extruded_profile(poly, bw, uv_scale=1.6, bevel=0.0085)
             M_beam = mat_rot_y(ang) @ mat_translate(0.0, yh, 0.0)
             add_transformed(b_beam, g_body, M_beam, occ_pillar, floor_y=0.0, is_movable=True)
 
-            # B. Stepped Dovetail Tenon Shoulder Collar & Recessed Groove (燕尾榫头强化)
-            g_tenon = make_beveled_box(bw * 0.62, bh * 0.52, 0.14, bevel=0.008)
-            add_transformed(b_beam, g_tenon, M_beam @ mat_translate(0.0, 0.0, 0.08), occ_pillar, floor_y=0.0, ao_tint=(0.88, 0.84, 0.78), is_movable=True)
+            # Stepped Dovetail Tenon Tongue (燕尾榫头 — prominently visible when exploded!)
+            g_tenon = make_beveled_box(bw * 0.64, bh * 0.50, 0.15, bevel=0.007)
+            add_transformed(b_beam, g_tenon, M_beam @ mat_translate(0.0, 0.0, 0.075), occ_pillar, floor_y=0.0, ao_tint=(0.86, 0.81, 0.74), is_movable=True)
+            # Flared dovetail end cheek (燕尾榫端微扩)
+            g_dove = make_beveled_box(bw * 0.76, bh * 0.56, 0.042, bevel=0.006)
+            add_transformed(b_wedge, g_dove, M_beam @ mat_translate(0.0, 0.0, 0.025), occ_pillar, floor_y=0.0, is_movable=True)
 
-            # C. Carved Scrolling Queti Bracket (雀替) tucked under beam-column corner!
+            # Sculpted Ming Queti Bracket (雀替) tucked gracefully beneath every lower & mid beam-column corner
             if style in ("main_tie", "diagonal_moon"):
+                q_reach = 0.48 if style == "main_tie" else 0.42
+                q_drop = -0.26 if style == "main_tie" else -0.22
                 q_poly = [
-                    (0.00,  0.165),
-                    (0.00,  0.42),
-                    (-0.04, 0.40),
-                    (-0.08, 0.32),
-                    (-0.14, 0.25),
-                    (-0.21, 0.195),
-                    (-0.23, 0.165),
+                    (0.00,          0.152),
+                    (0.00,          q_reach),
+                    (q_drop * 0.18, q_reach - 0.02),
+                    (q_drop * 0.36, q_reach * 0.76),
+                    (q_drop * 0.62, q_reach * 0.56),
+                    (q_drop * 0.88, 0.198),
+                    (q_drop,        0.152),
                 ]
-                g_queti = make_extruded_profile(q_poly, bw * 0.72, uv_scale=2.0, bevel=0.006)
-                add_transformed(b_beam, g_queti, M_beam @ mat_translate(0.0, -hh * 0.92, 0.0), occ_pillar, floor_y=0.0, is_movable=True)
+                g_queti = make_extruded_profile(q_poly, bw * 0.74, uv_scale=2.0, bevel=0.006)
+                add_transformed(b_beam, g_queti, M_beam @ mat_translate(0.0, -hh * 0.90, 0.0), occ_pillar, floor_y=0.0, is_movable=True)
 
-            # D. Outer Purlin Saddle Block (托木 / 斗垫) + Pure Wooden Mortise Locking Wedge (木楔，无金属箍钉)
-            g_pad = make_beveled_box(bw * 1.48, 0.045, 0.12, bevel=0.008)
-            add_transformed(b_beam, g_pad, M_beam @ mat_translate(0.0, hh + 0.022, z_out - 0.14), occ_pillar, floor_y=0.0, is_movable=True)
+            # Carved outer timber dou-saddle block (外端坐斗托木) + pure hardwood locking wedge (穿榫硬木楔)
+            g_pad = make_beveled_box(bw * 1.42, 0.052, 0.13, bevel=0.008)
+            add_transformed(b_beam, g_pad, M_beam @ mat_translate(0.0, hh + 0.024, z_out - 0.16), occ_pillar, floor_y=0.0, is_movable=True)
 
-            # Pure hardwood mortise locking wedge (穿榫木楔) sitting cleanly at the column joint — ZERO metal!
-            g_pin = make_beveled_box(0.026, bh * 1.38, 0.026, bevel=0.005)
-            add_transformed(b_gold, g_pin, M_beam @ mat_translate(0.0, 0.02, 0.21), occ_pillar, floor_y=0.0, is_movable=True)
+            # Vertical hardwood locking pin (暗榫木销) + upper cross-wedge at pillar cheek
+            g_pin = make_beveled_box(0.028, bh * 1.44, 0.028, bevel=0.005)
+            add_transformed(b_wedge, g_pin, M_beam @ mat_translate(0.0, 0.02, 0.215), occ_pillar, floor_y=0.0, is_movable=True)
+            g_cheek = make_beveled_box(bw * 1.18, 0.030, 0.068, bevel=0.005)
+            add_transformed(b_wedge, g_cheek, M_beam @ mat_translate(0.0, hh + 0.015, 0.215), occ_pillar, floor_y=0.0, is_movable=True)
 
             node_name = f"Beam_T{tier_idx}_{k}"
             nodes[node_name] = {
                 "mat": 0,
                 "builder": b_beam,
-                "meta": {"kind": "beam", "tier": tier_idx, "dir": [round(dx, 4), round(dz, 4)]}
+                "meta": {"kind": "beam", "tier": tier_idx, "y": round(yh, 4), "dir": [round(dx, 4), round(dz, 4)]}
             }
             nodes[f"{node_name}_Wedge"] = {
                 "mat": 2,
-                "builder": b_gold,
-                "meta": {"kind": "beam", "tier": tier_idx, "dir": [round(dx, 4), round(dz, 4)]}
+                "builder": b_wedge,
+                "meta": {"kind": "beam", "tier": tier_idx, "y": round(yh, 4), "dir": [round(dx, 4), round(dz, 4)]}
             }
 
-    # 5. Authentic 3-Tier Ming Dougong Capital Crown (一斗三升斗拱冠 + 承檐枋架)
+    # 5. Sculpted Compact Ming 「一斗三升」 Dougong Capital Crown (removes bulky flat square waffle tray!)
+    #    Clean traditional Ludou + 2 tiers of curved Huagong/Nidaogong arms + Sansheng blocks + Ang cantilevers
     b_dougong = MeshBuilder()
-    b_dg_gold = MeshBuilder()
-    DG_Y = 2.48
-    # Ludou (栌斗 — beveled trapezoidal main bearing block)
-    ludou_prof = [(0.001, DG_Y), (0.16, DG_Y), (0.25, DG_Y + 0.14), (0.25, DG_Y + 0.19), (0.001, DG_Y + 0.19)]
-    g_ludou = make_lathe(ludou_prof, segs=4)
-    add_transformed(b_dougong, g_ludou, mat_rot_y(math.pi / 4.0), occ_pillar, floor_y=0.0)
+    b_dg_wood = MeshBuilder()
+    DG_Y = 2.40
 
-    # Crossed Huagong & Nidaogong curved bracket arms (华拱 / 泥道拱) + Sansheng sub-blocks (散斗)
-    for tier_dg, (dy, span, arm_w, arm_h) in enumerate([
-        (0.19, 0.72, 0.075, 0.085),
-        (0.31, 0.96, 0.070, 0.085),
-        (0.43, 1.18, 0.068, 0.080),
-    ]):
+    # Ludou (栌斗 — crisp octagonal-chamfered square bearing capital)
+    ludou_prof = [(0.001, DG_Y), (0.145, DG_Y), (0.235, DG_Y + 0.115), (0.235, DG_Y + 0.165), (0.001, DG_Y + 0.165)]
+    g_ludou = make_octagonal_pillar(ludou_prof, segs=4, uv_v_scale=1.2)
+    add_transformed(b_dougong, g_ludou, mat_rot_y(math.pi / 4.0), occ_pillar, floor_y=0.0, is_movable=True)
+
+    # Two refined tiers of curved bracket arms (华拱 / 瓜子拱 / 泥道拱) + Sansheng blocks (散斗)
+    for dy, span, arm_w, arm_h in [
+        (0.165, 0.66, 0.072, 0.082),
+        (0.285, 0.92, 0.066, 0.078),
+    ]:
         for ang in [0.0, math.pi / 2.0]:
-            # Curved Gong arm profile
             hspan = span * 0.5
             g_arm_poly = [
                 ( arm_h * 0.5, -hspan),
                 ( arm_h * 0.5,  hspan),
                 (-arm_h * 0.05, hspan),
-                (-arm_h * 0.5,  hspan - 0.08),
-                (-arm_h * 0.5, -hspan + 0.08),
+                (-arm_h * 0.5,  hspan - 0.075),
+                (-arm_h * 0.5, -hspan + 0.075),
                 (-arm_h * 0.05,-hspan),
             ]
             g_arm = make_extruded_profile(g_arm_poly, arm_w, uv_scale=1.8, bevel=0.006)
             M_arm = mat_rot_y(ang) @ mat_translate(0.0, DG_Y + dy, 0.0)
             add_transformed(b_dougong, g_arm, M_arm, occ_pillar, floor_y=0.0, is_movable=True)
-            # Small bearing blocks (散斗) perched at both ends and center of each bracket arm
-            for z_blk in [-hspan + 0.05, 0.0, hspan - 0.05]:
-                g_sb = make_beveled_box(0.095, 0.062, 0.095, bevel=0.010)
-                add_transformed(b_dg_gold if z_blk != 0 else b_dougong, g_sb, M_arm @ mat_translate(0.0, arm_h * 0.78, z_blk), occ_pillar, floor_y=0.0, is_movable=True)
+            for z_blk in [-hspan + 0.055, 0.0, hspan - 0.055]:
+                g_sb = make_beveled_box(0.088, 0.058, 0.088, bevel=0.009)
+                add_transformed(
+                    b_dg_wood if z_blk != 0 else b_dougong,
+                    g_sb,
+                    M_arm @ mat_translate(0.0, arm_h * 0.76, z_blk),
+                    occ_pillar,
+                    floor_y=0.0,
+                    is_movable=True
+                )
 
-    # Top Eave Framing Ring (承檐方框 — clearly shows how the pillar + 12 beams carry Wuyunlou's upper story!)
-    ring_y = DG_Y + 0.55
+    # Four graceful inclined Ming Ang lever cantilevers (斜昂挑檐 — true structural silhouette, zero flat box tray!)
     for ang in [0.0, math.pi / 2.0, math.pi, 1.5 * math.pi]:
-        g_eave = make_beveled_box(1.36, 0.085, 0.085, bevel=0.010)
-        M_e = mat_rot_y(ang) @ mat_translate(0.0, ring_y, 0.64)
-        add_transformed(b_dougong, g_eave, M_e, occ_pillar, floor_y=0.0, is_movable=True)
-        # Upturned corner rafter stub (角翘飞椽)
-        g_raf = make_beveled_box(0.065, 0.058, 0.44, bevel=0.008)
-        M_r = mat_rot_y(ang + math.pi / 4.0) @ mat_translate(0.0, ring_y + 0.09, 0.92) @ mat_rot_x(-0.24)
-        add_transformed(b_dg_gold, g_raf, M_r, occ_pillar, floor_y=0.0, is_movable=True)
+        ang_poly = [
+            ( 0.042, -0.22),
+            ( 0.036,  0.46),
+            (-0.024,  0.58),
+            (-0.048,  0.48),
+            (-0.038, -0.22),
+        ]
+        g_ang = make_extruded_profile(ang_poly, 0.058, uv_scale=1.8, bevel=0.006)
+        M_ang = mat_rot_y(ang + math.pi / 4.0) @ mat_translate(0.0, DG_Y + 0.37, 0.0) @ mat_rot_x(-0.18)
+        add_transformed(b_dg_wood, g_ang, M_ang, occ_pillar, floor_y=0.0, is_movable=True)
+
+    # Central finial tie-block (脊瓜柱顶斗) crowning the capital cleanly
+    g_top_cap = make_beveled_box(0.24, 0.078, 0.24, bevel=0.012)
+    add_transformed(b_dougong, g_top_cap, mat_translate(0.0, DG_Y + 0.42, 0.0), occ_pillar, floor_y=0.0, is_movable=True)
 
     nodes["Dougong_Crown"] = {"mat": 4, "builder": b_dougong, "meta": {"kind": "crown"}}
-    nodes["Dougong_HardwoodAccent"] = {"mat": 2, "builder": b_dg_gold, "meta": {"kind": "crown"}}
+    nodes["Dougong_HardwoodAccent"] = {"mat": 2, "builder": b_dg_wood, "meta": {"kind": "crown"}}
 
     return nodes
 

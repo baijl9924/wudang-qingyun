@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=3';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=4';
 
 export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex = null }) {
 /* ============================================================================
@@ -144,9 +144,9 @@ function makeLightCurtainMaterial(tex, aspect) {
         float burn = step(0.001, uDissolve);
         float dz = grain - edgeD;
 
-        // 3. Deep Song Pine-Soot Ink (main verse) & Wudang Cinnabar (ornament + subtitle) in linear RGB!
+        // 3. Deep Song Pine-Soot Ink (main verse) & Luminous Cinnabar Seal (ornament + subtitle) in linear RGB!
         float isSub = 1.0 - smoothstep(0.32, 0.38, vUv.y);
-        vec3 inkCol = mix(vec3(0.015, 0.028, 0.046), vec3(0.36, 0.042, 0.022), isSub);
+        vec3 inkCol = mix(vec3(0.012, 0.022, 0.038), vec3(0.48, 0.075, 0.042), isSub);
 
         // Sunlit gold-leaf sheen following the Bagua cursor across the calligraphy strokes!
         float spot = exp(-dot(dl, dl) * 6.5) * uLight.z;
@@ -163,16 +163,20 @@ function makeLightCurtainMaterial(tex, aspect) {
         float ember = burn * (1.0 - smoothstep(0.0, 0.036, dz));
         inkCol += vec3(1.48, 0.96, 0.28) * ember * 1.42;
 
-        // Ultra-delicate wide radial Xuan-morning atmospheric cloud-pillow behind the inscription (keeps strokes crystal clear over bright dawn sky!)
-        vec2 vc = (vUv - vec2(0.5, 0.52)) * vec2(2.0, 2.2);
-        float mistVeil = exp(-dot(vc, vc) * 1.45) * 0.24 * (1.0 - uDissolve) * uReveal;
-        vec3 auraCol = vec3(0.94, 0.94, 0.92);
+        // Subtle zero-at-edges Xuan-mist pillow (guaranteed 0.0 alpha at quad borders -> ZERO visible rectangle!)
+        float edgeMask = smoothstep(0.0, 0.24, vUv.x) * smoothstep(0.0, 0.24, 1.0 - vUv.x)
+                       * smoothstep(0.0, 0.26, vUv.y) * smoothstep(0.0, 0.26, 1.0 - vUv.y);
+        vec2 vc = (vUv - vec2(0.5, 0.50)) * vec2(1.90, 2.20);
+        float mistVeil = exp(-dot(vc, vc) * 1.80) * edgeMask * 0.16 * (1.0 - uDissolve) * uReveal;
+        vec3 auraCol = vec3(0.92, 0.94, 0.95);
 
         float strokeA = aGlyph * keepR * keepD;
-        float totalA = clamp((strokeA + mistVeil) * uOpacity, 0.0, 1.0);
+        float veilBack = mistVeil * (1.0 - strokeA);
+        float totalA = clamp((strokeA + veilBack) * uOpacity, 0.0, 1.0);
         if (totalA < 0.004) discard;
 
-        vec3 finalCol = mix(auraCol, inkCol, clamp(strokeA / max(strokeA + mistVeil * 0.72, 0.001), 0.0, 1.0));
+        // True Porter-Duff over: solid pine-soot ink strokes render at 100% saturation with zero grey washout!
+        vec3 finalCol = mix(auraCol, inkCol, strokeA / max(strokeA + veilBack, 0.001));
         gl_FragColor = vec4(finalCol, totalA);
       }
     `
@@ -181,31 +185,31 @@ function makeLightCurtainMaterial(tex, aspect) {
 
 const CURTAIN_SPECS = [
   {
-    x: 0.0, yBase: 0.36, z: -22.5,
+    x: 0.0, yBase: 0.72, z: -22.5,
     inFar: 16.5, inNear: 9.2, outFar: 7.0, outNear: 3.1,
     line1: '一轴青云道', line2: '磨针见武当',
     sub: '第一境 · 磨针砺志 · 太子坡九曲红墙 · ALT 600M'
   },
   {
-    x: 0.0, yBase: 0.52, z: -47.0,
+    x: 0.0, yBase: 0.78, z: -47.0,
     inFar: 15.0, inNear: 8.8, outFar: 6.8, outNear: 3.1,
     line1: '一柱凌空十二梁', line2: '全木榫卯无钉成',
     sub: '五云楼顶层穿斗榫卯示意 · 600M → 780M'
   },
   {
-    x: 0.0, yBase: 2.75, z: -62.5,
+    x: 0.0, yBase: 2.95, z: -62.5,
     inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
     line1: '太极拨云越清岚', line2: '以柔克刚步重天',
     sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
   {
-    x: 0.0, yBase: TERRACE2_Y + 0.44, z: -84.6,
+    x: 0.0, yBase: TERRACE2_Y + 0.88, z: -84.6,
     inFar: 17.5, inNear: 10.0, outFar: 7.2, outNear: 3.1,
     line1: '紫霄崇台映晴空', line2: '重檐歇山出云间',
     sub: '第二境 · 紫霄福地 · ALT 780M'
   },
   {
-    x: 0.0, yBase: TERRACE3_Y + 0.52, z: -134.0,
+    x: 0.0, yBase: TERRACE3_Y + 0.90, z: -134.0,
     inFar: 18.0, inNear: 10.2, outFar: 7.4, outNear: 3.1,
     line1: '绝壁生观', line2: '云崖问道',
     sub: '第三境 · 南岩绝壁 · ALT 1050M'

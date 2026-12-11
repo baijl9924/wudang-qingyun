@@ -7,8 +7,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=12';
-import { buildActs3And4 } from './v7-acts34.js?v=20';
+import { createWudangInterlude } from './v7-interlude.js?v=13';
+import { buildActs3And4 } from './v7-acts34.js?v=21';
 import { initV7Epilogue } from './v7-epilogue.js?v=15';
 import { wudangAudio } from './v7-audio-engine.js?v=1';
 
@@ -17,15 +17,15 @@ import {
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO,
   TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=3';
-import { createOpeningMaterials } from './opening/materials.js?v=4';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=4';
-import { buildMountainEnvironment } from './opening/environment.js?v=5';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=5';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=4';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=3';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=5';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=4';
+} from './opening/scene-data.js?v=4';
+import { createOpeningMaterials } from './opening/materials.js?v=5';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=5';
+import { buildMountainEnvironment } from './opening/environment.js?v=6';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=6';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=5';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=4';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=6';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=5';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -52,11 +52,11 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 stageEl.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const FOG_ACT1 = new THREE.Color(0xc2d5e4);      // 晓雾天青 · 清透山岚
-const FOG_ACT2 = new THREE.Color(0xcfdde8);      // 巳时晴岚 · 宣纸天光
-const FOG_ACT3 = new THREE.Color(0xb2c6d6);      // 南岩青岚 · 崖谷云带
-const FOG_MIST_GATE = new THREE.Color(0xe8d9c2); // 三天门暖金流云微曦
-const FOG_ACT4 = new THREE.Color(0xedd9bc);      // 金顶破晓晨霞
+const FOG_ACT1 = new THREE.Color(0xc4d4e0);      // 卯时晓雾 · 微暖天青岚
+const FOG_ACT2 = new THREE.Color(0xcadbe7);      // 辰时晴岚 · 宣纸清天光
+const FOG_ACT3 = new THREE.Color(0xa6bccd);      // 巳时南岩 · 深邃青黛崖岚
+const FOG_MIST_GATE = new THREE.Color(0xe6d4ba); // 三天门暖金流云微曦
+const FOG_ACT4 = new THREE.Color(0xe4cca8);      // 金顶破晓晨霞（克制不过曝）
 scene.background = FOG_ACT1.clone();
 scene.fog = new THREE.FogExp2(FOG_ACT1.getHex(), 0.0046);
 
@@ -715,22 +715,22 @@ renderer.setAnimationLoop(() => {
     u.uMorningMix.value = Math.max(morningMix, summitMix);
   }
 
-  const sunX = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.56, -0.40, morningMix), -0.32, summitMix);
-  const sunY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.58, 0.78, morningMix), 0.44, summitMix);
-  const sunZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.34, 0.28, morningMix), -0.82, summitMix);
+  const sunX = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.64, -0.44, morningMix), -0.32, summitMix);
+  const sunY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.50, 0.74, morningMix), 0.44, summitMix);
+  const sunZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.36, 0.28, morningMix), -0.82, summitMix);
   curSunDir.set(sunX, sunY, sunZ).normalize();
   curSunColor.setRGB(
-    THREE.MathUtils.lerp(1.04, 1.24, summitMix),
-    THREE.MathUtils.lerp(0.95, 0.96, summitMix),
-    THREE.MathUtils.lerp(0.80, 0.66, summitMix)
+    THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.12, 1.04, morningMix), 1.20, summitMix),
+    THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.95, 0.98, morningMix), 0.94, summitMix),
+    THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.88, morningMix), 0.64, summitMix)
   );
   dirLight.color.setRGB(
     THREE.MathUtils.lerp(1.0, 1.0, summitMix),
-    THREE.MathUtils.lerp(0.95, 0.86, summitMix),
-    THREE.MathUtils.lerp(0.85, 0.64, summitMix)
+    THREE.MathUtils.lerp(0.94, 0.85, summitMix),
+    THREE.MathUtils.lerp(0.82, 0.62, summitMix)
   );
-  dirLight.intensity = THREE.MathUtils.lerp(1.95, 2.35, Math.max(morningMix * 0.5, summitMix));
-  hemiLight.intensity = THREE.MathUtils.lerp(1.22, 1.45, Math.max(morningMix * 0.6, summitMix));
+  dirLight.intensity = THREE.MathUtils.lerp(2.22, 2.42, Math.max(morningMix * 0.45, summitMix));
+  hemiLight.intensity = THREE.MathUtils.lerp(1.06, 1.28, Math.max(morningMix * 0.55, summitMix));
 
   const sSnap = 0.25;
   const stx = Math.round(camera.position.x / sSnap) * sSnap;

@@ -2,7 +2,7 @@ import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1,
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
-} from './scene-data.js?v=3';
+} from './scene-data.js?v=4';
 
 /**
  * Museum-Cinema Inspection Stage, Raycaster Hover/Click, Keyboard Navigation,
@@ -217,8 +217,8 @@ export function createOpeningHudAndInspect({
     state.wheelExitGuard = performance.now();
     state.inspecting = {
       kind: 'artifact',
-      camPos: new THREE.Vector3(c.x + 2.55, c.y + 1.05, c.z + 2.95),
-      lookPos: new THREE.Vector3(c.x, c.y + 0.72, c.z)
+      camPos: new THREE.Vector3(c.x + 2.88, c.y + 0.62, c.z + 4.12),
+      lookPos: new THREE.Vector3(c.x, c.y + 0.08, c.z)
     };
     populateInspectStage(TWELVE_BEAMS_INFO, { kind: 'artifact' });
     hoverPill.classList.remove('show');
@@ -231,7 +231,7 @@ export function createOpeningHudAndInspect({
 
   function inspectDragon() {
     const grp = acts34 && acts34.dragonArtifactGroup;
-    const c = grp ? grp.position.clone() : new THREE.Vector3(-3.35, TERRACE3_Y + 2.22, -144.5);
+    const c = grp ? grp.position.clone() : new THREE.Vector3(-3.56, TERRACE3_Y + 2.00, -144.6);
     const fwd = grp
       ? new THREE.Vector3(0, 0, 1).applyQuaternion(grp.quaternion).normalize()
       : new THREE.Vector3(0.53, 0, 0.85);
@@ -239,8 +239,8 @@ export function createOpeningHudAndInspect({
     syncCorridorToStop(0.685);
     state.inspecting = {
       kind: 'dragon',
-      camPos: c.clone().addScaledVector(fwd, 4.6).add(new THREE.Vector3(0, 0.12, 0)),
-      lookPos: c.clone()
+      camPos: c.clone().addScaledVector(fwd, 6.15).add(new THREE.Vector3(0, 0.54, 0)),
+      lookPos: c.clone().add(new THREE.Vector3(0, 0.54, 0))
     };
     if (acts34 && typeof acts34.triggerDragonIncense === 'function') {
       acts34.triggerDragonIncense();
@@ -678,6 +678,7 @@ export function createOpeningHudAndInspect({
     const sc = getScrollCtrl();
     const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
     const show = state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
+    floatLabelsEl.setAttribute('aria-hidden', show ? 'false' : 'true');
     for (const item of floatLabelNodes) {
       if (!show) {
         item.el.style.opacity = '0';
@@ -687,11 +688,11 @@ export function createOpeningHudAndInspect({
       let maxDist = 23.5;
       let minDist = 4.2;
       if (item.kind === 'artifact') {
-        projVec.set(artifactGroup.position.x, artifactGroup.position.y + 1.82, artifactGroup.position.z);
+        projVec.set(artifactGroup.position.x, artifactGroup.position.y + 1.54, artifactGroup.position.z);
       } else if (item.kind === 'dragon') {
-        const dp = acts34 && acts34.dragonArtifactGroup ? acts34.dragonArtifactGroup.position : new THREE.Vector3(-3.52, TERRACE3_Y + 2.02, -144.8);
-        projVec.set(dp.x, dp.y + 1.82, dp.z);
-        maxDist = 24.5;
+        const dp = acts34 && acts34.dragonArtifactGroup ? acts34.dragonArtifactGroup.position : new THREE.Vector3(-3.56, TERRACE3_Y + 2.00, -144.6);
+        projVec.set(dp.x, dp.y + 2.82, dp.z);
+        maxDist = 25.5;
       } else if (item.kind === 'golden_hall') {
         const hp = acts34 && acts34.goldenHallGroup ? acts34.goldenHallGroup.position : new THREE.Vector3(0, TERRACE4_Y, -229.2);
         projVec.set(hp.x, hp.y + 7.15, hp.z);

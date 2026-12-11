@@ -185,7 +185,8 @@ export function buildActs3And4({
     depthWrite = false,
     skyKeyStrength = 0.0,
     skyKeyMinY = 0.46,
-    dawnGrade = 0.0
+    dawnGrade = 0.0,
+    shadowLift = 0.0
   } = {}) {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -205,7 +206,8 @@ export function buildActs3And4({
         uFlipX: { value: flipX ? 1.0 : 0.0 },
         uSkyKeyStrength: { value: skyKeyStrength },
         uSkyKeyMinY: { value: skyKeyMinY },
-        uDawnGrade: { value: dawnGrade }
+        uDawnGrade: { value: dawnGrade },
+        uShadowLift: { value: shadowLift }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -232,6 +234,7 @@ export function buildActs3And4({
         uniform float uSkyKeyStrength;
         uniform float uSkyKeyMinY;
         uniform float uDawnGrade;
+        uniform float uShadowLift;
         varying vec2 vUv;
         varying vec3 vW;
 
@@ -246,12 +249,21 @@ export function buildActs3And4({
           // Film-grade Golden-Hour Dawn Color Harmonization (unifies overcast Golden Hall with twilight wings!)
           float lum = dot(tex, vec3(0.299, 0.587, 0.114));
           if (uDawnGrade > 0.01) {
-            // Deepen cool shadows to rich twilight slate-bronze and kiss highlights with warm sunrise gold!
-            vec3 dawnShadow = vec3(0.68, 0.62, 0.64);
-            vec3 dawnLit = vec3(1.18, 0.94, 0.68);
-            vec3 graded = col * mix(dawnShadow, dawnLit, smoothstep(0.14, 0.72, lum));
-            // Enrich golden copper hall glow in mid-upper center while preserving crisp architectural contrast
-            col = mix(col, pow(max(graded, vec3(0.001)), vec3(1.06)), uDawnGrade);
+            // Anchor pale stone base into warm twilight slate-bronze and kiss copper eaves with amber dawn gold
+            vec3 dawnShadow = vec3(0.56, 0.50, 0.52);
+            vec3 dawnLit = vec3(1.12, 0.88, 0.60);
+            vec3 graded = col * mix(dawnShadow, dawnLit, smoothstep(0.16, 0.78, lum));
+            // Gently ground lower stone terrace plinth toward reflection warmth so base never looks flash-lit
+            float baseGround = 1.0 - smoothstep(0.0, 0.36, vUv.y);
+            graded *= mix(vec3(1.0), vec3(0.84, 0.78, 0.70), baseGround * 0.45);
+            col = mix(col, pow(max(graded, vec3(0.001)), vec3(1.08)), uDawnGrade);
+          }
+          if (uShadowLift > 0.005) {
+            // Soft warm dawn valley mist lifting crushed black mountain silhouettes into unified 136° panorama
+            float darkMask = 1.0 - smoothstep(0.04, 0.34, lum);
+            float lowMist = 1.0 - smoothstep(0.05, 0.48, vUv.y);
+            vec3 valleyMistCol = mix(vec3(0.26, 0.27, 0.31), vec3(0.58, 0.46, 0.34), 0.52);
+            col = mix(col, max(col, valleyMistCol), darkMask * uShadowLift * (0.65 + 0.55 * lowMist));
           }
 
           // Pure smooth ALPHA feathering into sky/atmosphere (ZERO opaque white rectangular halo!)
@@ -505,56 +517,263 @@ export function buildActs3And4({
   root.add(teaGlowLight);
 
   /* --------------------------------------------------------------------------
-     2B. ARCHITECTURAL SHRINE MONOLITH: 「南岩绝壁 · 天下第一龙头香」
-         Positioned cleanly off-axis on a sculpted slate-and-gold water plinth
-         (leaving central mirror sightline to 一天门 wide open!)
+     2B. ARCHITECTURAL CLIFF VIEWING WINDOW: 「两仪殿绝壁石窟洞窗 · 天下第一龙头香」
+         Real 3D Ming cinnabar-and-bluestone arched cliff alcove with curved
+         peacock-blue glazed roof, carved stone jamb pillars & balustrade sill,
+         recessed Trompe-l'oeil depth box + view-dependent parallax real photo
+         (cropped cleanly inside the photo's inner jambs so our 3D stone pillars
+         physically frame the cantilevered Yuan dragon-head censer!).
      -------------------------------------------------------------------------- */
   const dragonArtifactGroup = new THREE.Group();
   dragonArtifactGroup.name = 'NanyanDragonIncense';
-  dragonArtifactGroup.position.set(-3.52, TERRACE3_Y + 2.02, -144.8);
+  dragonArtifactGroup.position.set(-3.56, TERRACE3_Y + 2.00, -144.6);
   dragonArtifactGroup.rotation.y = 0.56;
   root.add(dragonArtifactGroup);
 
-  const DRAGON_W = 3.55;
-  const DRAGON_H = 2.48;
-  const dragonPhotoTex = loadPhotoTex('/gallery_real/nanyan_dragon.jpg');
-  const dragonPhotoMat = makePanoramicPhotoMat(dragonPhotoTex, {
-    flipX: false,
-    edgeSoftX: 0.015,
-    edgeSoftY: 0.015,
-    topAlphaSoft: 0.025,
-    warmTint: [1.03, 0.99, 0.94],
-    fogScale: 0.28,
-    depthWrite: true
-  });
+  const DRAGON_WALL_W = 3.22;
+  const DRAGON_WALL_Y0 = -1.12;
+  const DRAGON_WALL_Y1 = 1.96;
+  const DRAGON_OPEN_RX = 0.89;   // opening width 1.78m
+  const DRAGON_OPEN_Y0 = -0.96;  // carved stone sill top
+  const DRAGON_ARCH_Y = 0.62;    // arch springline
+  const DRAGON_ARCH_RY = 0.74;   // arch crown at y = +1.36
+  const DRAGON_WALL_D = 0.36;    // real 3D stone-and-plaster wall depth
+  const dragonSillStoneMat = stoneMat || copingMat;
 
-  const dragonCanvasMesh = new THREE.Mesh(new THREE.PlaneGeometry(DRAGON_W, DRAGON_H), dragonPhotoMat);
-  dragonCanvasMesh.position.z = 0.025;
+  // 1) Stepped Sumeru Bluestone Foundation rooted solidly into Terrace 3 walkway & mirror pool
+  const dPlinthFoot = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.74, 0.80), nanyanBasaltMat);
+  dPlinthFoot.position.set(0, -1.96, -0.16);
+  dPlinthFoot.castShadow = true;
+  dPlinthFoot.receiveShadow = true;
+  const dPlinthWaist = new THREE.Mesh(new THREE.BoxGeometry(3.18, 0.28, 0.66), slateWallMat);
+  dPlinthWaist.position.set(0, -1.45, -0.16);
+  dPlinthWaist.receiveShadow = true;
+  const dPlinthDeck = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.20, 0.84), dragonSillStoneMat);
+  dPlinthDeck.position.set(0, -1.22, -0.16);
+  dPlinthDeck.castShadow = true;
+  dPlinthDeck.receiveShadow = true;
+  const dPlinthTrim = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.032, 0.86), gildedHairlineMat);
+  dPlinthTrim.position.set(0, -1.12, -0.16);
+  dragonArtifactGroup.add(dPlinthFoot, dPlinthWaist, dPlinthDeck, dPlinthTrim);
+
+  // 2) Real 3D Punched Ming Cinnabar Cliff Viewing Wall (ExtrudeGeometry with elliptical cave arch hole)
+  const dWallShape = new THREE.Shape();
+  dWallShape.moveTo(-DRAGON_WALL_W * 0.5, DRAGON_WALL_Y0);
+  dWallShape.lineTo(DRAGON_WALL_W * 0.5, DRAGON_WALL_Y0);
+  dWallShape.lineTo(DRAGON_WALL_W * 0.5, DRAGON_WALL_Y1);
+  dWallShape.lineTo(-DRAGON_WALL_W * 0.5, DRAGON_WALL_Y1);
+  dWallShape.closePath();
+
+  const dArchHole = new THREE.Path();
+  dArchHole.moveTo(-DRAGON_OPEN_RX, DRAGON_OPEN_Y0);
+  dArchHole.lineTo(-DRAGON_OPEN_RX, DRAGON_ARCH_Y);
+  dArchHole.absellipse(0, DRAGON_ARCH_Y, DRAGON_OPEN_RX, DRAGON_ARCH_RY, Math.PI, 0, true, 0);
+  dArchHole.lineTo(DRAGON_OPEN_RX, DRAGON_OPEN_Y0);
+  dArchHole.closePath();
+  dWallShape.holes.push(dArchHole);
+
+  const dWallGeo = new THREE.ExtrudeGeometry(dWallShape, {
+    depth: DRAGON_WALL_D,
+    bevelEnabled: true,
+    bevelThickness: 0.022,
+    bevelSize: 0.018,
+    bevelSegments: 2,
+    curveSegments: 32
+  });
+  dWallGeo.translate(0, 0, -DRAGON_WALL_D + 0.02); // front face +0.02 (+bevel), back face -0.34
+  const dWallMesh = new THREE.Mesh(dWallGeo, redWallMat);
+  dWallMesh.castShadow = true;
+  dWallMesh.receiveShadow = true;
+  dragonArtifactGroup.add(dWallMesh);
+
+  // 3) Carved 3D Bluestone Cave Jamb Pillars, Voussoir Arch Ring, Corner Quoins & Balustrade Sill
+  for (const sd of [-1, 1]) {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.66, 0.44), slateWallMat);
+    jamb.position.set(sd * (DRAGON_OPEN_RX + 0.07), -0.15, -0.15);
+    jamb.castShadow = true;
+    jamb.receiveShadow = true;
+    const jambBase = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.20, 0.50), nanyanBasaltMat);
+    jambBase.position.set(sd * (DRAGON_OPEN_RX + 0.07), -1.01, -0.15);
+    const jambCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.48), dragonSillStoneMat);
+    jambCap.position.set(sd * (DRAGON_OPEN_RX + 0.07), DRAGON_ARCH_Y + 0.02, -0.15);
+    const jambBand = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.026, 0.46), gildedHairlineMat);
+    jambBand.position.set(sd * (DRAGON_OPEN_RX + 0.07), DRAGON_ARCH_Y - 0.06, -0.15);
+
+    const quoin = new THREE.Mesh(new THREE.BoxGeometry(0.14, DRAGON_WALL_Y1 - DRAGON_WALL_Y0, 0.42), slateWallMat);
+    quoin.position.set(sd * (DRAGON_WALL_W * 0.5 - 0.04), (DRAGON_WALL_Y0 + DRAGON_WALL_Y1) * 0.5, -0.16);
+    quoin.castShadow = true;
+    quoin.receiveShadow = true;
+
+    dragonArtifactGroup.add(jamb, jambBase, jambCap, jambBand, quoin);
+  }
+
+  // Sculpted 3D bluestone arch voussoir molding + delicate inner bronze hairline reveal
+  const dVoussoirShape = new THREE.Shape();
+  dVoussoirShape.absellipse(0, DRAGON_ARCH_Y, DRAGON_OPEN_RX + 0.135, DRAGON_ARCH_RY + 0.125, 0, Math.PI, false, 0);
+  dVoussoirShape.absellipse(0, DRAGON_ARCH_Y, DRAGON_OPEN_RX - 0.005, DRAGON_ARCH_RY - 0.005, Math.PI, 0, true, 0);
+  dVoussoirShape.closePath();
+  const dVoussoirGeo = new THREE.ExtrudeGeometry(dVoussoirShape, {
+    depth: 0.43,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+    curveSegments: 32
+  });
+  dVoussoirGeo.translate(0, 0, -0.36);
+  const dVoussoirMesh = new THREE.Mesh(dVoussoirGeo, slateWallMat);
+  dVoussoirMesh.castShadow = true;
+  dVoussoirMesh.receiveShadow = true;
+  dragonArtifactGroup.add(dVoussoirMesh);
+
+  const dArchTrimShape = new THREE.Shape();
+  dArchTrimShape.absellipse(0, DRAGON_ARCH_Y, DRAGON_OPEN_RX + 0.024, DRAGON_ARCH_RY + 0.022, 0, Math.PI, false, 0);
+  dArchTrimShape.absellipse(0, DRAGON_ARCH_Y, DRAGON_OPEN_RX - 0.006, DRAGON_ARCH_RY - 0.006, Math.PI, 0, true, 0);
+  dArchTrimShape.closePath();
+  const dArchTrimGeo = new THREE.ExtrudeGeometry(dArchTrimShape, {
+    depth: 0.045,
+    bevelEnabled: false,
+    curveSegments: 32
+  });
+  dArchTrimGeo.translate(0, 0, 0.035);
+  dragonArtifactGroup.add(new THREE.Mesh(dArchTrimGeo, gildedHairlineMat));
+
+  // Carved stone balustrade window sill (caps entire inner reveal cleanly — zero red ledge peek!)
+  const dSillBeam = new THREE.Mesh(new THREE.BoxGeometry(DRAGON_OPEN_RX * 2 + 0.16, 0.19, 0.52), dragonSillStoneMat);
+  dSillBeam.position.set(0, -1.015, -0.145);
+  dSillBeam.receiveShadow = true;
+  const dSillRail = new THREE.Mesh(new THREE.BoxGeometry(DRAGON_OPEN_RX * 2 + 0.04, 0.028, 0.042), darkBronzeMat);
+  dSillRail.position.set(0, -0.905, 0.075);
+  const dSillGoldLine = new THREE.Mesh(new THREE.BoxGeometry(DRAGON_OPEN_RX * 2 + 0.12, 0.020, 0.024), gildedHairlineMat);
+  dSillGoldLine.position.set(0, -0.925, 0.105);
+  dragonArtifactGroup.add(dSillBeam, dSillRail, dSillGoldLine);
+
+  // Upper bronze frieze plaque ("两仪殿 · 龙头香") nestled cleanly between arch crown (+1.49) and eave beam (+1.88)
+  const dPlaque = new THREE.Mesh(
+    new THREE.BoxGeometry(1.18, 0.30, 0.055),
+    makePlaqueMaterial('两仪殿 · 龙头香', '1050M · 悬崖石龙')
+  );
+  dPlaque.position.set(0, 1.69, 0.055);
+  dragonArtifactGroup.add(dPlaque);
+
+  // 4) Curved Peacock-Blue Glazed Ming Shrine Roof (matching Terrace 3 & Zixiao imperial architecture!)
+  if (typeof addCurvedArchRoof === 'function') {
+    addCurvedArchRoof(dragonArtifactGroup, {
+      width: 3.92,
+      halfSpanZ: 0.68,
+      rise: 0.44,
+      yBase: 2.04,
+      zCenter: -0.16,
+      castShadow: true
+    });
+  } else {
+    const dRoofCap = new THREE.Mesh(new THREE.BoxGeometry(3.84, 0.22, 0.92), glazedTileMat);
+    dRoofCap.position.set(0, 2.08, -0.16);
+    const dRoofGold = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.05, 0.14), gildedHairlineMat);
+    dRoofGold.position.set(0, 2.22, -0.16);
+    dragonArtifactGroup.add(dRoofCap, dRoofGold);
+  }
+
+  // 5) Opaque Dark Basalt Back Seal + Recessed Trompe-l'oeil Real-Photo Parallax Window
+  const DRAGON_PLANE_W = 2.16;
+  const DRAGON_PLANE_H = 2.58;
+  const DRAGON_PLANE_Y = 0.21;
+  const dBackSeal = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.74, 0.09), nanyanBasaltMat);
+  dBackSeal.position.set(0, DRAGON_PLANE_Y, -0.375);
+  dBackSeal.castShadow = true;
+  dBackSeal.receiveShadow = true;
+  dragonArtifactGroup.add(dBackSeal);
+
+  const dragonPhotoTex = loadPhotoTex('/gallery_real/nanyan_dragon.jpg');
+  const dragonPhotoMat = new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
+    side: THREE.FrontSide,
+    uniforms: {
+      uMap: { value: dragonPhotoTex },
+      uTime: { value: 0 },
+      uPulse: { value: 0.0 },
+      uFogColor: { value: baseFogColor.clone() },
+      uFogDensity: { value: 0.0085 },
+      uCamLocal: { value: new THREE.Vector3(0, 0.2, 4.5) }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      varying vec3 vLocal;
+      void main() {
+        vUv = uv;
+        vLocal = position + vec3(0.0, 0.21, -0.315);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uTime;
+      uniform float uPulse;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform vec3 uCamLocal;
+      varying vec2 vUv;
+      varying vec3 vW;
+      varying vec3 vLocal;
+
+      void main() {
+        // Exact 1:1 aspect-matched inner crop (u in [0.271, 0.719] across visible 1.78m opening)
+        // Eliminates the photo's flat stone columns so our 3D carved bluestone jambs frame the vista!
+        vec2 baseUv = vec2(
+          0.495 + (vUv.x - 0.5) * 0.544,
+          mix(0.04, 0.91, vUv.y)
+        );
+
+        // Depth-layered view-dependent parallax (foreground censer near, cliff valley deep)
+        vec3 vDir = normalize(uCamLocal - vLocal);
+        vec2 raySlope = vDir.xy / max(abs(vDir.z), 0.42);
+        float depthWeight = mix(0.009, 0.032, smoothstep(0.14, 0.80, vUv.y));
+        vec2 pShift = clamp(-raySlope * depthWeight, vec2(-0.022, -0.022), vec2(0.022, 0.022));
+        vec2 uv = clamp(baseUv + pShift, vec2(0.242, 0.015), vec2(0.748, 0.965));
+
+        vec3 tex = texture2D(uMap, uv).rgb;
+        float sweep = sin(vUv.x * 3.14159 - uTime * 0.22 + vUv.y * 1.1) * 0.5 + 0.5;
+        vec3 col = tex * vec3(1.03, 0.99, 0.94) * (0.95 + 0.05 * sweep + uPulse * 0.11);
+
+        // Architectural stone-cave reveal Ambient Occlusion around the arched opening perimeter
+        float lx = vLocal.x;
+        float ly = vLocal.y;
+        float dxEdge = 0.89 - abs(lx);
+        float botEdge = ly - (-0.96);
+        float archNormX = clamp(lx / 0.89, -0.999, 0.999);
+        float archCeiling = 0.62 + 0.74 * sqrt(max(0.0, 1.0 - archNormX * archNormX));
+        float topEdge = archCeiling - ly;
+        float cavityDist = min(dxEdge, min(botEdge, topEdge));
+        float cavityAo = mix(0.62, 1.0, smoothstep(-0.02, 0.20, cavityDist));
+        col *= cavityAo;
+
+        // Subtle atmospheric distance mist & warm blessing glow
+        float dist = length(cameraPosition - vW);
+        float fd = uFogDensity * 0.26 * dist;
+        col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.36));
+        col += vec3(0.16, 0.12, 0.05) * uPulse * (0.35 + 0.65 * vUv.y);
+
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  fogAwareMats.push(dragonPhotoMat);
+
+  const dragonCanvasMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(DRAGON_PLANE_W, DRAGON_PLANE_H),
+    dragonPhotoMat
+  );
+  dragonCanvasMesh.position.set(0, DRAGON_PLANE_Y, -0.315);
   dragonArtifactGroup.add(dragonCanvasMesh);
 
-  // Whisper-thin hollow 4-rail gilded bronze museum hairline frame (zero backing Z-fighting!)
-  const fThick = 0.042;
-  const fDepth = 0.055;
-  const dfTop = new THREE.Mesh(new THREE.BoxGeometry(DRAGON_W + fThick * 2, fThick, fDepth), gildedHairlineMat);
-  dfTop.position.set(0, DRAGON_H * 0.5 + fThick * 0.5, 0);
-  const dfBot = new THREE.Mesh(new THREE.BoxGeometry(DRAGON_W + fThick * 2, fThick, fDepth), gildedHairlineMat);
-  dfBot.position.set(0, -DRAGON_H * 0.5 - fThick * 0.5, 0);
-  const dfLeft = new THREE.Mesh(new THREE.BoxGeometry(fThick, DRAGON_H, fDepth), gildedHairlineMat);
-  dfLeft.position.set(-DRAGON_W * 0.5 - fThick * 0.5, 0, 0);
-  const dfRight = new THREE.Mesh(new THREE.BoxGeometry(fThick, DRAGON_H, fDepth), gildedHairlineMat);
-  dfRight.position.set(DRAGON_W * 0.5 + fThick * 0.5, 0, 0);
-  dragonArtifactGroup.add(dfTop, dfBot, dfLeft, dfRight);
-
-  // Refined sculpted architectural slate-and-gold museum water plinth (replaces spindly stick legs!)
-  const plinthH = 2.02 - DRAGON_H * 0.5;
-  const dragonPlinth = new THREE.Mesh(new THREE.BoxGeometry(DRAGON_W * 0.72, plinthH + 0.14, 0.42), nanyanBasaltMat);
-  dragonPlinth.position.set(0, -DRAGON_H * 0.5 - plinthH * 0.5 - 0.06, 0);
-  const dragonPlinthTrim = new THREE.Mesh(new THREE.BoxGeometry(DRAGON_W * 0.76, 0.036, 0.46), gildedHairlineMat);
-  dragonPlinthTrim.position.set(0, -DRAGON_H * 0.5 - 0.08, 0);
-  dragonArtifactGroup.add(dragonPlinth, dragonPlinthTrim);
-
-  // Delicate living GLSL rising incense wisp floating cleanly in front of the real censer
-  const incenseSmokeMat = new THREE.ShaderMaterial({
+  // 6) Dual-Layer Living 3D GLSL Incense Smoke (foreground tripod censer + far Yuan dragon-head burner!)
+  const makeIncenseSmokeMat = (baseOpacity = 0.26, spreadStart = 0.042, spreadEnd = 0.26) => new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -585,33 +804,44 @@ export function buildActs3And4({
 
       void main() {
         float y = vUv.y;
-        float sway = sin(y * 5.2 - uTime * 1.15) * (0.04 + 0.14 * y)
-                   + sin(y * 10.5 - uTime * 1.9) * (0.015 + 0.045 * y);
+        float sway = sin(y * 5.0 - uTime * 1.05) * (0.035 + 0.13 * y)
+                   + sin(y * 9.8 - uTime * 1.75) * (0.012 + 0.04 * y);
         float dx = abs(vUv.x - 0.5 - sway);
-        float spread = mix(0.045, 0.28, y);
+        float spread = mix(${spreadStart.toFixed(3)}, ${spreadEnd.toFixed(3)}, y);
         float core = exp(-((dx * dx) / max(spread * spread * 0.34, 0.0005)));
-        float n = vnoise(vec2(vUv.x * 4.2, y * 5.5 - uTime * 0.65));
-        float env = smoothstep(0.0, 0.16, y) * (1.0 - smoothstep(0.56, 1.0, y));
-        float alpha = core * env * (0.62 + 0.38 * n) * (0.28 + 0.36 * uBoost);
-        vec3 col = mix(vec3(0.84, 0.90, 0.94), vec3(0.96, 0.85, 0.60), 0.35 + 0.40 * uBoost);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
+        float n = vnoise(vec2(vUv.x * 4.4, y * 5.6 - uTime * 0.62));
+        float env = smoothstep(0.0, 0.15, y) * (1.0 - smoothstep(0.58, 1.0, y));
+        float alpha = core * env * (0.60 + 0.40 * n) * (${baseOpacity.toFixed(3)} + 0.32 * uBoost);
+        vec3 col = mix(vec3(0.86, 0.91, 0.95), vec3(0.97, 0.86, 0.62), 0.32 + 0.42 * uBoost);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.68));
       }
     `
   });
 
-  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 2.55), incenseSmokeMat);
-  smokeRibbon.position.set(-0.04, 0.45, 0.10);
-  dragonArtifactGroup.add(smokeRibbon);
+  const incenseSmokeMat = makeIncenseSmokeMat(0.26, 0.042, 0.25);
+  const dragonFarSmokeMat = makeIncenseSmokeMat(0.21, 0.032, 0.20);
 
-  // Clickable bounding plane preserving exact `kind: 'dragon'` hook
+  // Foreground tripod censer smoke rising cleanly from the glowing incense stick tips (-0.44 -> +1.10)
+  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.54), incenseSmokeMat);
+  smokeRibbon.position.set(-0.02, 0.33, -0.09);
+  smokeRibbon.rotation.x = -0.10;
+  // Far Yuan cantilevered dragon-head burner wisp rising from the cliff-tip burner (+0.66 -> +1.56)
+  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.90), dragonFarSmokeMat);
+  farSmokeRibbon.position.set(-0.04, 1.11, -0.23);
+  dragonArtifactGroup.add(smokeRibbon, farSmokeRibbon);
+
+  // Clickable bounding plane preserving exact `kind: 'dragon'` hook across the entire archway
   const dragonHit = new THREE.Mesh(
-    new THREE.PlaneGeometry(DRAGON_W + 0.25, DRAGON_H + 0.25),
+    new THREE.PlaneGeometry(DRAGON_WALL_W + 0.20, DRAGON_WALL_Y1 - DRAGON_WALL_Y0 + 0.40),
     new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
   );
-  dragonHit.position.set(0, 0, 0.08);
+  dragonHit.position.set(0, 0.42, 0.12);
   dragonHit.userData = { kind: 'dragon' };
   dragonArtifactGroup.add(dragonHit);
   interactables.push(dragonHit);
+
+  dragonArtifactGroup.updateMatrixWorld(true);
+  const _dragonCamLocal = new THREE.Vector3();
 
   let dragonPulse = 0.0;
   function triggerDragonIncense() {
@@ -653,7 +883,7 @@ export function buildActs3And4({
       edgeSoftX: 0.26,
       edgeSoftY: 0.24,
       topAlphaSoft: 0.34,
-      warmTint: [0.95, 0.98, 1.03],
+      warmTint: [0.88, 0.94, 1.02],
       fogScale: 0.22,
       opacity: vp.op,
       depthWrite: false,
@@ -1406,7 +1636,7 @@ export function buildActs3And4({
     summitCloudRing.push({ mesh, mat, baseAng: ang, rad });
   }
 
-  // Soft Glowing Dawn Sun Halo rising far behind the curved panoramic sanctuary
+  // Restrained Song-Gilded Low-Horizon Dawn Atmospheric Scatter (replaces harsh overexposed white bullseye!)
   const dawnHaloMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1425,17 +1655,19 @@ export function buildActs3And4({
       uniform float uSummitMix;
       varying vec2 vUv;
       void main() {
-        vec2 c = (vUv - 0.5) * 2.0;
-        float r = length(c);
-        float glow = exp(-r * r * 2.8) * 0.24 + exp(-r * r * 10.0) * 0.12;
-        float alpha = glow * (0.18 + 0.52 * uSummitMix) * (1.0 - smoothstep(0.72, 1.0, r));
-        vec3 col = mix(vec3(0.82, 0.62, 0.40), vec3(0.92, 0.78, 0.56), exp(-r * r * 6.0));
+        vec2 c = (vUv - vec2(0.5, 0.34)) * vec2(1.55, 2.35);
+        float r2 = dot(c, c);
+        float r = sqrt(r2);
+        float horizonScatter = exp(-r2 * 2.6) * 0.24 + exp(-r2 * 9.5) * 0.12;
+        float shimmer = 0.94 + 0.06 * sin(uTime * 0.35);
+        float alpha = horizonScatter * shimmer * (0.14 + 0.56 * uSummitMix) * (1.0 - smoothstep(0.68, 1.0, r));
+        vec3 col = mix(vec3(0.94, 0.68, 0.34), vec3(1.00, 0.86, 0.58), exp(-r2 * 5.0));
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
       }
     `
   });
-  const dawnHalo = new THREE.Mesh(new THREE.PlaneGeometry(58, 36), dawnHaloMat);
-  dawnHalo.position.set(0, TERRACE4_Y + 11.2, -238.0);
+  const dawnHalo = new THREE.Mesh(new THREE.PlaneGeometry(66, 26), dawnHaloMat);
+  dawnHalo.position.set(0, TERRACE4_Y + 8.6, -240.0);
   root.add(dawnHalo);
 
   /* --------------------------------------------------------------------------
@@ -1562,6 +1794,8 @@ export function buildActs3And4({
     skyKeyStrength = 0.0,
     skyKeyMinY = 0.48,
     dawnGrade = 0.0,
+    shadowLift = 0.0,
+    fogScale = 0.24,
     renderOrder = 2,
     clickableKind = null
   }) {
@@ -1572,12 +1806,13 @@ export function buildActs3And4({
       edgeSoftY,
       topAlphaSoft,
       warmTint,
-      fogScale: 0.24,
+      fogScale,
       opacity: 0.98,
       depthWrite: false,
       skyKeyStrength,
       skyKeyMinY,
-      dawnGrade
+      dawnGrade,
+      shadowLift
     });
 
     const rUse = ARC_R + radiusOffset;
@@ -1602,55 +1837,60 @@ export function buildActs3And4({
     return { mesh, mat };
   }
 
-  // Left & Right Overlapping Dawn Mountain Wings (seamless soft horizontal & sky horizon fusion — ZERO vertical seams!)
+  // Left & Right Overlapping Dawn Mountain Wings (lifted twilight valley mist harmonizing seamlessly with Golden Hall!)
   const leftWingPanel = addCurvedPanoramicPanel({
     texUrl: '/real_v7/photos/sunrise_wudang.jpg',
     centerTheta: Math.PI + 0.68,
-    arcRad: 0.98,
+    arcRad: 1.02,
     height: 8.6,
     yCenter: 4.35,
     radiusOffset: 0.35,
-    edgeSoftX: 0.32,
-    edgeSoftY: 0.06,
+    edgeSoftX: 0.34,
+    edgeSoftY: 0.11,
     topAlphaSoft: 0.38,
-    warmTint: [1.06, 0.99, 0.90],
+    warmTint: [1.08, 0.97, 0.85],
     skyKeyStrength: 0.38,
     skyKeyMinY: 0.56,
+    shadowLift: 0.28,
+    fogScale: 0.34,
     renderOrder: 1
   });
 
   const rightWingPanel = addCurvedPanoramicPanel({
     texUrl: '/real_v7/photos/sunset_wudang_a.jpg',
     centerTheta: Math.PI - 0.68,
-    arcRad: 0.98,
+    arcRad: 1.02,
     height: 8.6,
     yCenter: 4.35,
     radiusOffset: 0.35,
-    edgeSoftX: 0.32,
-    edgeSoftY: 0.06,
+    edgeSoftX: 0.34,
+    edgeSoftY: 0.11,
     topAlphaSoft: 0.38,
-    warmTint: [1.06, 0.99, 0.90],
+    warmTint: [1.08, 0.97, 0.85],
     skyKeyStrength: 0.38,
     skyKeyMinY: 0.56,
+    shadowLift: 0.28,
+    fogScale: 0.34,
     renderOrder: 1
   });
 
   // Center Hero Curved Panoramic Canvas: 4K 2025 Real Ming Copper-Gilded Golden Hall
-  // Film-grade optical sky-luminance keying + dawn harmonization melts overcast white sky cleanly into the real 3D sunrise dome!
+  // Deepened golden-hour shadow anchor + optical sky keying melds seamlessly into the 136° dawn horizon!
   const centerHeroPanel = addCurvedPanoramicPanel({
     texUrl: '/gallery_real/jindian_2025_b.jpg',
     centerTheta: Math.PI,
-    arcRad: 0.84,
+    arcRad: 0.86,
     height: 9.0,
     yCenter: 4.55,
     radiusOffset: 0.0,
-    edgeSoftX: 0.22,
-    edgeSoftY: 0.04,
-    topAlphaSoft: 0.30,
-    warmTint: [1.08, 0.98, 0.86],
+    edgeSoftX: 0.28,
+    edgeSoftY: 0.07,
+    topAlphaSoft: 0.32,
+    warmTint: [1.05, 0.93, 0.78],
     skyKeyStrength: 0.92,
     skyKeyMinY: 0.44,
-    dawnGrade: 0.58,
+    dawnGrade: 0.74,
+    fogScale: 0.26,
     renderOrder: 2,
     clickableKind: 'golden_hall'
   });
@@ -1943,15 +2183,15 @@ export function buildActs3And4({
   // Pair 0–1: Low mirror-skimming dawn pair echoing Wudang's iconic 「双鹤迎晨」 (auto-reflected in mirrorTerrace4!)
   // Flock 2–6: Graceful circling cranes soaring in the luminous sunrise sky above & flanking the Golden Hall eaves
   const CRANE_SPECS = [
-    // Low mirror-skimming pair (poetic, sleek scale casting reflections on mirrorTerrace4)
-    { rx: 9.4,  rz: 3.1, cz: -222.0, yBase: TERRACE4_Y + 3.95, yAmp: 0.42, speed:  0.135, phase: -0.78, scale: 0.76, flap: 3.15 },
-    { rx: 9.6,  rz: 3.2, cz: -222.2, yBase: TERRACE4_Y + 4.42, yAmp: 0.38, speed:  0.135, phase: -1.06, scale: 0.68, flap: 3.05 },
-    // Mid-high sky circling quintet soaring gracefully above & flanking the Golden Hall eaves
-    { rx: 11.2, rz: 3.2, cz: -222.6, yBase: TERRACE4_Y + 6.85, yAmp: 0.50, speed: -0.115, phase:  0.52, scale: 0.70, flap: 2.95 },
-    { rx: 12.0, rz: 3.3, cz: -222.8, yBase: TERRACE4_Y + 7.60, yAmp: 0.45, speed: -0.115, phase:  0.84, scale: 0.64, flap: 2.88 },
-    { rx: 10.2, rz: 2.9, cz: -222.8, yBase: TERRACE4_Y + 8.15, yAmp: 0.40, speed:  0.108, phase: -0.18, scale: 0.65, flap: 2.82 },
-    { rx: 12.4, rz: 3.3, cz: -222.5, yBase: TERRACE4_Y + 6.35, yAmp: 0.48, speed:  0.112, phase: -2.25, scale: 0.62, flap: 3.00 },
-    { rx: 11.6, rz: 3.2, cz: -222.6, yBase: TERRACE4_Y + 7.20, yAmp: 0.44, speed: -0.110, phase:  2.40, scale: 0.62, flap: 2.92 }
+    // Low mirror-skimming lead pair (refined Song-painting scale casting crisp twin reflections on mirrorTerrace4)
+    { rx: 8.8,  rz: 3.0, cz: -220.4, yBase: TERRACE4_Y + 3.65, yAmp: 0.36, speed:  0.132, phase: -0.78, scale: 0.54, flap: 3.15 },
+    { rx: 9.3,  rz: 3.1, cz: -220.8, yBase: TERRACE4_Y + 4.18, yAmp: 0.34, speed:  0.132, phase: -1.04, scale: 0.48, flap: 3.05 },
+    // Distant smaller flock soaring serenely around the Golden Hall eaves & sunrise sky (authentic spatial depth!)
+    { rx: 12.6, rz: 3.4, cz: -223.4, yBase: TERRACE4_Y + 7.20, yAmp: 0.48, speed: -0.112, phase:  0.54, scale: 0.40, flap: 2.95 },
+    { rx: 13.8, rz: 3.5, cz: -223.8, yBase: TERRACE4_Y + 8.05, yAmp: 0.44, speed: -0.112, phase:  0.86, scale: 0.35, flap: 2.88 },
+    { rx: 11.6, rz: 3.0, cz: -223.6, yBase: TERRACE4_Y + 8.55, yAmp: 0.38, speed:  0.104, phase: -0.16, scale: 0.36, flap: 2.82 },
+    { rx: 14.4, rz: 3.4, cz: -223.4, yBase: TERRACE4_Y + 6.65, yAmp: 0.46, speed:  0.108, phase: -2.25, scale: 0.34, flap: 3.00 },
+    { rx: 13.2, rz: 3.3, cz: -223.6, yBase: TERRACE4_Y + 7.55, yAmp: 0.42, speed: -0.106, phase:  2.38, scale: 0.32, flap: 2.92 }
   ];
 
   const summitCranes = CRANE_SPECS.map((spec, idx) => {
@@ -2007,14 +2247,21 @@ export function buildActs3And4({
   function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0 } = {}) {
     const camZ = camPos ? camPos.z : 0;
 
-    // 1. Living Dragon-Head Incense parallax photo + curling smoke boost
+    // 1. Living Dragon-Head Incense cliff window parallax + dual-layer curling smoke
     if (dragonPulse > 0.001) {
       dragonPulse = Math.max(0, dragonPulse - dt * 0.45);
     }
     dragonPhotoMat.uniforms.uTime.value = t;
     dragonPhotoMat.uniforms.uPulse.value = dragonPulse;
+    if (camPos && dragonPhotoMat.uniforms.uCamLocal) {
+      _dragonCamLocal.copy(camPos);
+      dragonArtifactGroup.worldToLocal(_dragonCamLocal);
+      dragonPhotoMat.uniforms.uCamLocal.value.copy(_dragonCamLocal);
+    }
     incenseSmokeMat.uniforms.uTime.value = t;
     incenseSmokeMat.uniforms.uBoost.value = dragonPulse;
+    dragonFarSmokeMat.uniforms.uTime.value = t + 3.7;
+    dragonFarSmokeMat.uniforms.uBoost.value = dragonPulse;
 
     // 2. Real photographic cliffside cloud puffs + deep valley cloud-sea gentle drift
     nanyanCloudSeaMat.uniforms.uTime.value = t;
@@ -2043,8 +2290,8 @@ export function buildActs3And4({
     }
 
     // 4. Act 4 Golden Summit: Real 360° 3D Cloud-Sea, Summit Cloud Billows, Dawn Halo & Celestial Taiji
-    // Enable summitRimGroup early while completely occluded below Three-Heaven-Gates so ZERO pop-in occurs!
-    const inSummitRimRange = camZ < -134.0;
+    // Gate summitRimGroup behind 一天门 (-164.0) so distant circular summit parapet never floats behind Gate 1 from Nanyan!
+    const inSummitRimRange = camZ < -163.5;
     const inSummitZone = camZ < -154.0;
     const arcFade = THREE.MathUtils.smoothstep(-camZ, 156.0, 178.0);
     summitRimGroup.visible = inSummitRimRange;
