@@ -625,27 +625,27 @@ export function buildActs3And4({
   for (const vp of [
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.jpg',
-      pos: [-21.5, TERRACE3_Y + 3.4, -145.0],
-      rotY: 0.54,
-      w: 42.0,
-      h: 22.0,
-      op: 0.88
+      pos: [-34.5, TERRACE3_Y + 5.8, -148.0],
+      rotY: 0.62,
+      w: 54.0,
+      h: 28.0,
+      op: 0.86
     },
     {
       url: '/real_v7/photos_extra/liuzr_wd_12.jpg',
-      pos: [-24.5, TERRACE3_Y + 7.2, -176.0],
-      rotY: 0.36,
-      w: 48.0,
-      h: 25.0,
-      op: 0.82
+      pos: [-36.0, TERRACE3_Y + 8.4, -178.0],
+      rotY: 0.42,
+      w: 56.0,
+      h: 29.0,
+      op: 0.80
     },
     {
       url: '/real_v7/official/dayue_taihe_cloudsea.jpg',
-      pos: [24.0, TERRACE3_Y + 6.8, -177.0],
-      rotY: -0.38,
-      w: 46.0,
-      h: 24.0,
-      op: 0.78
+      pos: [32.0, TERRACE3_Y + 7.2, -178.0],
+      rotY: -0.42,
+      w: 52.0,
+      h: 27.0,
+      op: 0.76
     }
   ]) {
     const vMat = makePanoramicPhotoMat(loadPhotoTex(vp.url), {
@@ -654,15 +654,16 @@ export function buildActs3And4({
       edgeSoftY: 0.24,
       topAlphaSoft: 0.34,
       warmTint: [0.95, 0.98, 1.03],
-      fogScale: 0.18,
+      fogScale: 0.22,
       opacity: vp.op,
       depthWrite: false,
-      skyKeyStrength: 0.65,
-      skyKeyMinY: 0.56
+      skyKeyStrength: 0.72,
+      skyKeyMinY: 0.54
     });
     const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vp.w, vp.h), vMat);
     vMesh.position.set(vp.pos[0], vp.pos[1], vp.pos[2]);
     vMesh.rotation.y = vp.rotY;
+    vMesh.renderOrder = -2;
     root.add(vMesh);
   }
 
@@ -1426,11 +1427,10 @@ export function buildActs3And4({
       void main() {
         vec2 c = (vUv - 0.5) * 2.0;
         float r = length(c);
-        float glow = exp(-r * r * 3.8) * 0.52 + exp(-r * r * 14.0) * 0.36;
-        float ring = exp(-pow((r - 0.52) * 22.0, 2.0)) * 0.14;
-        float alpha = (glow + ring) * (0.22 + 0.72 * uSummitMix) * (1.0 - smoothstep(0.75, 1.0, r));
-        vec3 col = mix(vec3(1.00, 0.86, 0.62), vec3(1.00, 0.96, 0.88), exp(-r * r * 8.0));
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+        float glow = exp(-r * r * 2.8) * 0.24 + exp(-r * r * 10.0) * 0.12;
+        float alpha = glow * (0.18 + 0.52 * uSummitMix) * (1.0 - smoothstep(0.72, 1.0, r));
+        vec3 col = mix(vec3(0.82, 0.62, 0.40), vec3(0.92, 0.78, 0.56), exp(-r * r * 6.0));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
       }
     `
   });
@@ -1526,14 +1526,14 @@ export function buildActs3And4({
         float haloGlow = exp(-r * r * 3.2) * 0.16;
         float intensity = (ringOuter + ringInner + ringCore + sector8 * 0.38 + taijiArc + eyeA + eyeB + haloGlow)
                         * (1.0 - smoothstep(0.84, 1.0, r)) * (0.14 + 0.58 * uSummitMix);
-        vec3 col = mix(vec3(0.96, 0.80, 0.48), vec3(1.00, 0.95, 0.82), clamp(ringOuter + taijiArc, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(intensity, 0.0, 0.68));
+        vec3 col = mix(vec3(0.88, 0.72, 0.42), vec3(0.96, 0.86, 0.66), clamp(ringOuter + taijiArc, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(intensity * 0.30, 0.0, 0.20));
       }
     `
   });
   const taijiCanopy = new THREE.Mesh(new THREE.PlaneGeometry(34.0, 34.0), taijiCanopyMat);
   taijiCanopy.rotation.x = Math.PI / 2;
-  taijiCanopy.position.set(0, TERRACE4_Y + 13.8, SUMMIT_CENTER_Z - 3.5);
+  taijiCanopy.position.set(0, TERRACE4_Y + 16.5, SUMMIT_CENTER_Z - 3.5);
   root.add(taijiCanopy);
 
   const ARC_R = 23.2;

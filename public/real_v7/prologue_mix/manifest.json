@@ -6,9 +6,9 @@
   "format": "webp",
   "quality": "adaptive(42-75)",
   "pattern": "/real_v7/prologue_mix/f{index:03d}.webp",
-  "totalBytes": 13428016,
-  "totalMB": 12.81,
-  "avgKB": 36.4,
+  "totalBytes": 13672156,
+  "totalMB": 13.04,
+  "avgKB": 37.1,
   "minKB": 5.2,
   "maxKB": 82.0,
   "bakedEffects": [
@@ -59,10 +59,10 @@
       "grade": "map"
     },
     {
-      "id": "ch1_02_dayue_taihe_cloudsea",
+      "id": "ch1_02_wudang_xianshan_panorama",
       "chapter": "ch1",
       "kind": "img",
-      "src": "/real_v7/official/dayue_taihe_cloudsea.jpg",
+      "src": "/real_v7/official/wudang_xianshan_panorama.jpg",
       "startFrame": 55,
       "endFrame": 122,
       "grade": "cool_ink"
@@ -125,7 +125,7 @@
       "id": "ch3_04_celadon_mirror_handoff",
       "chapter": "ch3",
       "kind": "img",
-      "src": "/real_v7/official/dayue_taihe_cloudsea.jpg",
+      "src": "/real_v7/official/yunwai_qingdu_cloudsea.jpg",
       "startFrame": 325,
       "endFrame": 359,
       "grade": "mirror_handoff"

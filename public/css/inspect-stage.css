@@ -422,3 +422,29 @@ body.lightbox-open .bagua-cursor {
   75%  { transform: scale(2.35); opacity: 0; }
   100% { transform: scale(2.35); opacity: 0; }
 }
+
+/* Restrained Cloud-Sea IP Wonder Unlock Hairline Toast */
+.wonder-toast {
+  position: fixed;
+  left: 50%;
+  top: clamp(64px, 8.6vh, 84px);
+  z-index: 46;
+  transform: translate(-50%, -10px);
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 106, 0.48);
+  background: rgba(16, 21, 28, 0.78);
+  backdrop-filter: blur(10px);
+  color: var(--paper);
+  font-size: 12px;
+  letter-spacing: 2.2px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 10px 32px rgba(8, 12, 18, 0.45), 0 0 18px rgba(212, 175, 106, 0.16);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wonder-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

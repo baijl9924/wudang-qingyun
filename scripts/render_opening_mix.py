@@ -215,10 +215,11 @@ SHOTS = [
         "kb0": (0.43, 0.48, 0.60), "kb1": (0.71, 0.45, 0.50),
     },
     {
-        "id": "ch1_02_dayue_taihe_cloudsea", "chapter": "ch1", "kind": "img", "grade": "cool_ink",
-        "src": "real_v7/official/dayue_taihe_cloudsea.jpg",
+        "id": "ch1_02_wudang_xianshan_panorama", "chapter": "ch1", "kind": "img", "grade": "cool_ink",
+        "src": "real_v7/official/wudang_xianshan_panorama.jpg",
         "start": 55, "end": 122,
-        "kb0": (0.48, 0.54, 0.94), "kb1": (0.50, 0.44, 0.74),
+        # Ultra-wide 2.68:1 panorama: sweep smoothly across left cloud sea toward cliffside Ming palaces
+        "kb0": (0.46, 0.48, 0.62), "kb1": (0.60, 0.44, 0.56),
     },
 
     # --- Ch2 贰 · 太极 (f120 - f239, ~11.5s — Zixiao Taiji dawn + Wudang Kungfu incense + Taizipo red wall) ---
@@ -263,9 +264,10 @@ SHOTS = [
     },
     {
         "id": "ch3_04_celadon_mirror_handoff", "chapter": "ch3", "kind": "img", "grade": "mirror_handoff",
-        "src": "real_v7/official/dayue_taihe_cloudsea.jpg",
+        "src": "real_v7/official/yunwai_qingdu_cloudsea.jpg",
         "start": 325, "end": 359,
-        "kb0": (0.56, 0.48, 0.90), "kb1": (0.64, 0.42, 0.72),
+        # Endless dawn sea of clouds melting directly into 3D Terrace 1 celadon mist
+        "kb0": (0.42, 0.50, 0.72), "kb1": (0.58, 0.46, 0.64),
     },
 ]
 
