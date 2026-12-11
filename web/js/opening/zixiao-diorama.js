@@ -8,6 +8,7 @@ import {
 } from './zixiao-craft.js?v=5';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
 import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=4';
+import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=1';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
@@ -102,6 +103,11 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
   buildMingCloisterWings({
     plazaGroup, TERRACE2_Y, wingLen, wingMidZ, materials,
+    basaltMat, darkBronzeMat, amberLanternMat, carvedBalMat
+  });
+
+  buildZixiaoMountainGateFacade({
+    plazaGroup, TERRACE2_Y, STAIR_Z1, materials,
     basaltMat, darkBronzeMat, amberLanternMat, carvedBalMat
   });
 
