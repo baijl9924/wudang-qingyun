@@ -8,7 +8,7 @@
       "id": "xuanwu_bronze",
       "no": "01",
       "kind": "glb",
-      "glbUrl": "/models/wudang_xuanwu.glb",
+      "glbUrl": "/models/vitrine_xuanwu.glb",
       "wonderId": "xuanwu_summit",
       "wonderGift": "已解锁天柱云海奇观 · 企划附「玄武既济」铜印书签",
       "realm": "第四境 · 天柱峰金顶",
@@ -52,12 +52,12 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.18,
-        "elevY": 0.04,
-        "initRotY": -0.22,
-        "initPitch": 0.20,
-        "dist": 5.65,
-        "lookY": 0.48,
+        "scaleTarget": 2.24,
+        "elevY": 0.0,
+        "initRotY": -0.32,
+        "initPitch": 0.22,
+        "dist": 5.55,
+        "lookY": 0.56,
         "flightStand": false,
         "explodable": false
       }
@@ -66,7 +66,7 @@
       "id": "taiji_master",
       "no": "02",
       "kind": "glb",
-      "glbUrl": "/models/wudang_taiji_master.glb",
+      "glbUrl": "/models/vitrine_taiji_master.glb",
       "wonderId": "taiji_cloud",
       "wonderGift": "已解锁太极云海奇观 · 企划附「云手拨岚」宣纸折页",
       "realm": "第一境 · 太子坡云海",
@@ -110,12 +110,12 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.08,
-        "elevY": 0.04,
-        "initRotY": 0.24,
+        "scaleTarget": 2.18,
+        "elevY": 0.0,
+        "initRotY": -0.22,
         "initPitch": 0.16,
-        "dist": 6.10,
-        "lookY": 0.78,
+        "dist": 5.95,
+        "lookY": 0.88,
         "flightStand": false,
         "explodable": false
       }
@@ -124,7 +124,7 @@
       "id": "twelve_beams_wood",
       "no": "03",
       "kind": "glb",
-      "glbUrl": "/twelve_beams_baked.glb?v=5",
+      "glbUrl": "/models/vitrine_twelve_beams.glb",
       "wonderId": null,
       "realm": "第一境 · 太子坡五云楼",
       "altitudeM": 600,
@@ -167,12 +167,12 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.04,
-        "elevY": 0.02,
+        "scaleTarget": 2.12,
+        "elevY": 0.0,
         "initRotY": 0.42,
-        "initPitch": 0.19,
-        "dist": 6.00,
-        "lookY": 0.76,
+        "initPitch": 0.20,
+        "dist": 5.95,
+        "lookY": 0.86,
         "flightStand": false,
         "explodable": true
       }
@@ -188,7 +188,7 @@
       "altitudeM": 1050,
       "badge": "生态萌宠 · 潮玩手办",
       "title": "南岩小飞鼠 · 福临云崖",
-      "subtitle": "红白鼯鼠（国家“三有”保护动物）滑翔姿态潮玩手办",
+      "subtitle": "红白鼯鼠 · 定制青黛道袍与立体太极八卦滑翔潮玩手办",
       "sealChar": "福",
       "quote": "栖居南岩峭壁苍松间的武当“翼装精灵”，栗红斗篷展膜凌云，谐音「蝠（福）」而化作案头赐福萌物。",
       "specs": {
@@ -225,12 +225,12 @@
         }
       ],
       "camera": {
-        "scaleTarget": 1.98,
-        "elevY": 0.64,
-        "initRotY": 0.56,
-        "initPitch": 0.20,
-        "dist": 5.65,
-        "lookY": 0.58,
+        "scaleTarget": 2.04,
+        "elevY": 0.62,
+        "initRotY": 0.54,
+        "initPitch": 0.28,
+        "dist": 5.55,
+        "lookY": 0.64,
         "flightStand": true,
         "explodable": false
       }

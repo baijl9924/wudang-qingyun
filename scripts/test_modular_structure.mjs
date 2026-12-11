@@ -523,6 +523,9 @@ async function testCfPhase() {
     'models/wudang_feishu.glb',
     'models/wudang_taiji_master.glb',
     'models/wudang_xuanwu.glb',
+    'models/vitrine_xuanwu.glb',
+    'models/vitrine_taiji_master.glb',
+    'models/vitrine_twelve_beams.glb',
     'vendor/three/three.module.min.js',
     'vendor/three/three.core.min.js'
   ];
