@@ -172,6 +172,7 @@ async function testFullPhase() {
   await testArchWinPhase();
 
   for (const [rel, exp] of [
+    ['web/js/opening/cloud-ip-apparitions.js', 'export function buildCloudIpApparitions'],
     ['web/js/opening/hud-and-inspect.js', 'export function createOpeningHudAndInspect'],
     ['web/js/opening/scroll-and-portal.js', 'export function createScrollAndPortalController']
   ]) {
@@ -309,6 +310,7 @@ async function testOpeningFactoriesRuntime() {
     const { buildTerrace12Architecture } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/terrace-architecture.js')).href);
     const { buildMountainEnvironment } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/environment.js')).href);
     const { buildWindowsAndBeams } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/windows-and-beams.js')).href);
+    const { buildCloudIpApparitions } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/cloud-ip-apparitions.js')).href);
     const { createOpeningHudAndInspect } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/hud-and-inspect.js')).href);
     const { createScrollAndPortalController } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/scroll-and-portal.js')).href);
 
@@ -325,6 +327,7 @@ async function testOpeningFactoriesRuntime() {
       preferredSound: true, revealed3DForRun: true, audioOn: false, hoveredObj: null,
       bgVisible: false, lastKnownAlt: 600, wheelExitGuard: 0, simTime: 1.5,
       dwellByWindow: Object.create(null), dwellByStage: Object.create(null),
+      unlockedWonders: [],
       mouseNdc: new THREE.Vector2(0, 0), mouseSmooth: new THREE.Vector2(0, 0),
       cursorWorld: new THREE.Vector3(0, 0, -10),
       camCurPos: new THREE.Vector3(0, 1.42, 5.4), camCurLook: new THREE.Vector3(0, 1.72, -26)
@@ -347,6 +350,25 @@ async function testOpeningFactoriesRuntime() {
     const winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials });
     assert.equal(winBeams.isBeamsGlbLoaded(), true, 'GLB loader callback must complete cleanly without ReferenceError');
 
+    const cloudIp = buildCloudIpApparitions({
+      scene,
+      archPortalMat: archSystem.archPortalMat,
+      archPortalMesh: archSystem.archPortalMesh,
+      interactables: winBeams.interactables,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+      onUnlockWonder: (id) => { if (!state.unlockedWonders.includes(id)) state.unlockedWonders.push(id); }
+    });
+    cloudIp.triggerTaijiCloudPulse();
+    cloudIp.triggerFeishuGlide();
+    cloudIp.replayXuanwuApparition();
+    cloudIp.update({
+      t: 2.0, dt: 0.016, gateActive: true, camera, raycaster,
+      mouseNdc: state.mouseNdc, currentP: 0.88, summitMix: 0.9, curFog: fogAct1
+    });
+    assert.equal(cloudIp.getUnlockedWonders().length, 3, 'All 3 cloud-sea IP wonders must unlock cleanly');
+
     // Exercise per-frame updates & delayed water-click ripple callback
     mirrorWater.spawnWaterClickFX(0, 0, -12, mirrorWater.mirrorTerrace1, 1.5);
     for (const t of scheduledTimeouts) t.fn();
@@ -366,7 +388,7 @@ async function testOpeningFactoriesRuntime() {
     const mockRenderer = { domElement: makeEl('canvas') };
     let scrollCtrl = null;
     const hud = createOpeningHudAndInspect({
-      THREE, camera, renderer: mockRenderer, acts34: {}, artifactGroup: winBeams.artifactGroup,
+      THREE, camera, renderer: mockRenderer, acts34: {}, cloudIp, artifactGroup: winBeams.artifactGroup,
       windowEntries: winBeams.windowEntries, interactables: winBeams.interactables,
       raycaster, mirrorWater, wudangAudio: mockAudio, state, getScrollCtrl: () => scrollCtrl
     });
@@ -416,6 +438,7 @@ async function testCfPhase() {
     'js/opening/terrace-architecture.js',
     'js/opening/environment.js',
     'js/opening/windows-and-beams.js',
+    'js/opening/cloud-ip-apparitions.js',
     'js/opening/hud-and-inspect.js',
     'js/opening/scroll-and-portal.js',
     'data/wudang-routes.json',

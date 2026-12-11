@@ -9,21 +9,23 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=12';
 import { buildActs3And4 } from './v7-acts34.js?v=18';
-import { initV7Epilogue } from './v7-epilogue.js?v=13';
+import { initV7Epilogue } from './v7-epilogue.js?v=14';
 import { wudangAudio } from './v7-audio-engine.js?v=1';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0,
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO,
+  TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=1';
+} from './opening/scene-data.js?v=2';
 import { createOpeningMaterials } from './opening/materials.js?v=2';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=2';
-import { buildMountainEnvironment } from './opening/environment.js?v=2';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=2';
+import { buildMountainEnvironment } from './opening/environment.js?v=3';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=3';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=2';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=1';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=1';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=1';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=2';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=2';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -237,6 +239,7 @@ const state = {
   simTime: 0,
   dwellByWindow: Object.create(null),
   dwellByStage: Object.create(null),
+  unlockedWonders: [],
   mouseNdc: new THREE.Vector2(0, 0),
   mouseSmooth: new THREE.Vector2(0, 0),
   cursorWorld: new THREE.Vector3(999, 0, 999),
@@ -314,6 +317,28 @@ const acts34 = buildActs3And4({
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y,
   interactables,
   windowMeta: WINDOWS
+});
+
+let hudRef = null;
+const cloudIp = buildCloudIpApparitions({
+  scene,
+  archPortalMat,
+  archPortalMesh,
+  interactables,
+  fogAct1: FOG_ACT1,
+  maxAniso,
+  isMobile,
+  onUnlockWonder: (id) => {
+    if (!state.unlockedWonders.includes(id)) {
+      state.unlockedWonders.push(id);
+      if (hudRef && typeof hudRef.showWonderToast === 'function') {
+        hudRef.showWonderToast(id);
+      }
+      if (state.audioOn) {
+        wudangAudio.playDaoistQing({ gain: 0.24, rate: id === 'feishu_nanyan' ? 1.18 : 1.0, pan: 0 });
+      }
+    }
+  }
 });
 
 /* ============================================================================
@@ -474,6 +499,7 @@ const hud = createOpeningHudAndInspect({
   camera,
   renderer,
   acts34,
+  cloudIp,
   artifactGroup,
   windowEntries,
   interactables,
@@ -483,6 +509,7 @@ const hud = createOpeningHudAndInspect({
   state,
   getScrollCtrl: () => scrollCtrl
 });
+hudRef = hud;
 const {
   gateLayer, gateArchWrap, gatePeaks, gateCloudBand,
   updateStageUI, updateFloatingArtworkLabels, updateBaguaCursor, getActiveStageIdx
@@ -759,6 +786,15 @@ renderer.setAnimationLoop(() => {
       acts34.setFog(curFog, finalDensity);
     }
   }
+  cloudIp.update({
+    t, dt,
+    gateActive: Boolean(state.entered && !state.interludeActive && !state.portalZooming && !state.inEpilogue),
+    camera, raycaster,
+    mouseNdc: state.mouseNdc,
+    currentP: state.currentP,
+    summitMix,
+    curFog
+  });
 
   updateFloatingLeaves({ t, dt, activeTIdx, cursorWorld: state.cursorWorld, camera, vel });
 
@@ -780,9 +816,16 @@ renderer.setAnimationLoop(() => {
       state.dwellByStage[stageIdx] = (state.dwellByStage[stageIdx] || 0) + dt;
     }
     if (state.inspecting) {
+      const kindIdMap = {
+        dragon: DRAGON_INFO.id,
+        golden_hall: GOLDEN_HALL_INFO.id,
+        taiji_cloud: TAIJI_CLOUD_INFO.id,
+        feishu: FEISHU_INFO.id,
+        xuanwu: XUANWU_INFO.id
+      };
       const k = state.inspecting.kind === 'window' && state.inspecting.win
         ? state.inspecting.win.id
-        : (state.inspecting.kind === 'dragon' ? DRAGON_INFO.id : (state.inspecting.kind === 'golden_hall' ? GOLDEN_HALL_INFO.id : 'twelve_beams'));
+        : (kindIdMap[state.inspecting.kind] || 'twelve_beams');
       state.dwellByWindow[k] = (state.dwellByWindow[k] || 0) + dt * 3.0;
     } else if (vel < 0.045) {
       let nearestId = null;

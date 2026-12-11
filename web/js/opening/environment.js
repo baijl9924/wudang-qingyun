@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=1';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=2';
 
 export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile, curDpr }) {
 /* ============================================================================
@@ -183,8 +183,8 @@ const CURTAIN_SPECS = [
   {
     x: 0.0, yBase: 0.36, z: -22.5,
     inFar: 16.5, inNear: 9.2, outFar: 7.0, outNear: 3.1,
-    line1: '一轴青云道', line2: '步步见武当',
-    sub: '第一境 · 太子坡九曲红墙 · ALT 600M'
+    line1: '一轴青云道', line2: '磨针见武当',
+    sub: '第一境 · 磨针砺志 · 太子坡九曲红墙 · ALT 600M'
   },
   {
     x: 0.0, yBase: 0.52, z: -47.0,
@@ -195,8 +195,8 @@ const CURTAIN_SPECS = [
   {
     x: 0.0, yBase: 2.75, z: -62.5,
     inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
-    line1: '太极和合越清岚', line2: '一步抬升一重天',
-    sub: '太极云桥 · 踏云登高 · 600M → 780M'
+    line1: '太极拨云越清岚', line2: '以柔克刚步重天',
+    sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
   {
     x: 0.0, yBase: TERRACE2_Y + 0.44, z: -84.6,

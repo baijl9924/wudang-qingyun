@@ -1,7 +1,8 @@
 import {
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
+  TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
-} from './scene-data.js?v=1';
+} from './scene-data.js?v=2';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -58,8 +59,11 @@ export function createScrollAndPortalController({
       motifId: w.motifId
     })),
     { id: 'twelve_beams', title: TWELVE_BEAMS_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
+    { id: TAIJI_CLOUD_INFO.id, title: TAIJI_CLOUD_INFO.title, altitudeM: 720, actId: 'act2', motifId: 'zixiao_music' },
+    { id: FEISHU_INFO.id, title: FEISHU_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
     { id: DRAGON_INFO.id, title: DRAGON_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-    { id: GOLDEN_HALL_INFO.id, title: GOLDEN_HALL_INFO.title, altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
+    { id: GOLDEN_HALL_INFO.id, title: GOLDEN_HALL_INFO.title, altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
+    { id: XUANWU_INFO.id, title: XUANWU_INFO.title, altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
   ];
 
   function getBehaviorStats() {
@@ -76,6 +80,7 @@ export function createScrollAndPortalController({
       topStopId: topSec > 0.6 ? topArtworkId : null,
       dwellByWindow: { ...state.dwellByWindow },
       dwellByStage: { ...state.dwellByStage },
+      unlockedWonders: Array.isArray(state.unlockedWonders) ? [...state.unlockedWonders] : [],
       currentAlt: state.lastKnownAlt,
       stops: SHICHEN_STOPS
     };
@@ -347,7 +352,7 @@ export function createScrollAndPortalController({
     camera.lookAt(state.camCurLook);
 
     setActiveTerrace(1, camera.position.z);
-    triggerRipple(mirrorTerrace1, 0.0, -9.5, 0.72, getTimerElapsed());
+    triggerRipple(mirrorTerrace1, 0.0, -9.5, 0.72, state.simTime);
     updateStageUI(pStart, s0.alt);
     renderOne3DFrame();
 
@@ -370,7 +375,7 @@ export function createScrollAndPortalController({
       entryRippleTimer = setTimeout(() => {
         entryRippleTimer = 0;
         if (!state.interludeActive && !state.glPaused) {
-          triggerRipple(mirrorTerrace1, -0.35, -13.2, 0.54, getTimerElapsed());
+          triggerRipple(mirrorTerrace1, -0.35, -13.2, 0.54, state.simTime);
         }
       }, 680);
     }

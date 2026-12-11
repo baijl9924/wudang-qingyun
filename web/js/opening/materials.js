@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WINDOWS } from './scene-data.js?v=1';
+import { WINDOWS } from './scene-data.js?v=2';
 
 export function createOpeningMaterials({ scene, loadTex, fogAct1, maxAniso, isMobile }) {
 /* ============================================================================

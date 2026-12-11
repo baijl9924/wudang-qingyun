@@ -10,13 +10,14 @@
 import { wudangAudio } from './v7-audio-engine.js?v=1';
 import {
   CURATED_SEAL_CHARS,
+  CLOUD_WONDER_META,
   preloadShichenArtworks,
   computeDaoistTimestamp,
   resolveShichenDestiny,
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=11';
+} from './v7-shichen-card.js?v=12';
 
 // Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
@@ -706,7 +707,21 @@ export function initV7Epilogue({
   function syncShichenHeader() {
     if (!activeConfig) return;
     const altVal = activeConfig.altitude || activeConfig.motif?.alt || 1612;
-    if (daoistCodeEl) daoistCodeEl.textContent = `${activeConfig.daoist.code}  ·  ALT ${altVal}M`;
+    const wonderNames = (activeConfig.unlockedWonders || [])
+      .map((id) => CLOUD_WONDER_META[id]?.label)
+      .filter(Boolean);
+    if (daoistCodeEl) {
+      daoistCodeEl.textContent = '';
+      daoistCodeEl.appendChild(document.createTextNode(`${activeConfig.daoist.code}  ·  ALT ${altVal}M`));
+      if (wonderNames.length) {
+        const badgeLine = document.createElement('span');
+        badgeLine.style.display = 'block';
+        badgeLine.style.marginTop = '4px';
+        badgeLine.style.opacity = '0.92';
+        badgeLine.textContent = `云海印记：${wonderNames.join(' · ')}`;
+        daoistCodeEl.appendChild(badgeLine);
+      }
+    }
     if (memoryLineEl) memoryLineEl.textContent = activeConfig.memoryLine;
   }
 
@@ -1598,6 +1613,33 @@ export function initV7Epilogue({
       `);
     }
 
+    // 05: Wudang Five Realms, Museum IP System & Global Cultural Resonance
+    if (Array.isArray(data.ipSpectrum) && data.ipSpectrum.length) {
+      const ipHtml = data.ipSpectrum.map((sp) => `
+        <div class="epi-col-block">
+          <div class="epi-col-kicker sans">${escapeHtml(sp.kicker)}</div>
+          <h4>${escapeHtml(sp.title)}</h4>
+          <p class="sans">${escapeHtml(sp.summary)}</p>
+          <div class="epi-col-tags sans">${escapeHtml((sp.highlights || []).join(' · '))}</div>
+        </div>
+      `).join('');
+
+      rows.push(`
+        <details class="epi-acc-item">
+          <summary>
+            <span class="epi-acc-num">05</span>
+            <span class="epi-acc-title">武当五境 · 文博谱系与世界回响</span>
+            <span class="epi-acc-summary">张三丰太极 · 玄武龟蛇 · 武当小飞鼠 · 武当博物馆 · 跨文化当代回响</span>
+            <span class="epi-acc-plus" aria-hidden="true"></span>
+          </summary>
+          <div class="epi-acc-body">
+            <p class="epi-acc-lead sans">从明代皇家仙山与真武玄武图腾，到武当博物馆东方玄幻文创、南岩红白鼯鼠萌宠及跨越国界的武当文化回响，勾勒一座世界级文化地标的古今脉络。</p>
+            <div class="epi-cols-grid">${ipHtml}</div>
+          </div>
+        </details>
+      `);
+    }
+
     epiAccordionListEl.innerHTML = rows.join('');
   }
 
@@ -1630,7 +1672,7 @@ export function initV7Epilogue({
     try {
       const [atlasRes, routesRes] = await Promise.all([
         fetch('/real_v7/wudang_atlas.json?v=2'),
-        fetch('/data/wudang-routes.json?v=2')
+        fetch('/data/wudang-routes.json?v=3')
       ]);
 
       let rawItems = [];

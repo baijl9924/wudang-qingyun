@@ -23,6 +23,12 @@ export const CURATED_SEAL_CHARS = [
   '福', '云', '山', '玄', '清', '明', '归', '松'
 ];
 
+export const CLOUD_WONDER_META = {
+  taiji_cloud: { id: 'taiji_cloud', label: '太极拨云', short: '太极', color: '#1B4B58' },
+  feishu_nanyan: { id: 'feishu_nanyan', label: '蝠临南岩', short: '福鼠', color: '#94281E' },
+  xuanwu_summit: { id: 'xuanwu_summit', label: '玄武既济', short: '玄武', color: '#8A6628' }
+};
+
 export const LACQUER_PALETTES = {
   crimson: {
     id: 'crimson',
@@ -447,6 +453,10 @@ export function resolveShichenDestiny(behavior = {}, dateInput = new Date(), sto
   const daoist = computeDaoistTimestamp(dateInput, motif.hexChar);
   const memoryLine = customMemory || `沿一轴青云道登临海拔 ${motif.alt}m《${motif.fullTitle}》，此刻武当山色与四重时辰已为你鎏金封缄。`;
 
+  const unlockedWonders = Array.isArray(behavior.unlockedWonders)
+    ? behavior.unlockedWonders.filter((w) => !!CLOUD_WONDER_META[w])
+    : [];
+
   return {
     motif,
     edition: motif,
@@ -458,6 +468,7 @@ export function resolveShichenDestiny(behavior = {}, dateInput = new Date(), sto
     mountainTitle: motif.mountainTitle,
     memoryLine,
     sealChar: motif.hexChar,
+    unlockedWonders,
     daoist,
     postmarkTilt: -0.17
   };
@@ -603,6 +614,116 @@ function drawAuspiciousCloud(ctx, cx, cy, w, strokeStyle, lw) {
   ctx.quadraticCurveTo(cx, cy + w * 0.02, cx + w * 0.30, cy + w * 0.10);
   ctx.stroke();
   ctx.restore();
+}
+
+// Pure Canvas 2D Xuanwu Water-Fire Subtle Paper Watermark (玄武水火既济鎏金暗纹)
+function drawXuanwuWatermark(ctx, cx, cy, r, pal) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = pal.goldDeep;
+  ctx.globalAlpha = 0.16;
+  ctx.lineWidth = Math.max(1.2, r * 0.015);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Outer celestial compass halo + Northern 7-mansion star ticks
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2); ctx.stroke();
+
+  // Domed tortoise carapace + hexagonal center scute
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.46, r * 0.24);
+  ctx.bezierCurveTo(-r * 0.36, -r * 0.34, r * 0.36, -r * 0.34, r * 0.46, r * 0.24);
+  ctx.quadraticCurveTo(0, r * 0.38, -r * 0.46, r * 0.24);
+  ctx.stroke();
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const a = (k * Math.PI) / 3 + Math.PI / 6;
+    const px = Math.cos(a) * r * 0.18;
+    const py = r * 0.05 + Math.sin(a) * r * 0.14;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  // Coiling celestial serpent S-curve arching over shell
+  ctx.beginPath();
+  ctx.moveTo(r * 0.48, r * 0.18);
+  ctx.bezierCurveTo(r * 0.64, -r * 0.04, r * 0.44, -r * 0.44, r * 0.10, -r * 0.48);
+  ctx.bezierCurveTo(-r * 0.18, -r * 0.50, -r * 0.26, -r * 0.22, -r * 0.06, -r * 0.16);
+  ctx.bezierCurveTo(r * 0.12, -r * 0.10, -r * 0.16, -r * 0.38, -r * 0.42, -r * 0.20);
+  ctx.stroke();
+
+  // Subtle Bagua cardinal ticks
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r * 0.84, Math.sin(a) * r * 0.84);
+    ctx.lineTo(Math.cos(a) * r * 0.96, Math.sin(a) * r * 0.96);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Unlocked Cloud-Sea IP Collector Cachets (太极拨云 / 蝠临南岩 / 玄武既济)
+function drawCloudWonderCachets(ctx, startX, cy, sc, unlockedIds) {
+  if (!Array.isArray(unlockedIds) || !unlockedIds.length) return;
+  const r = Math.round(31 * sc);
+  const gap = Math.round(74 * sc);
+  unlockedIds.slice(0, 3).forEach((id, idx) => {
+    const meta = CLOUD_WONDER_META[id];
+    if (!meta) return;
+    const cx = startX + idx * gap;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((idx - 1) * 0.07);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.84;
+    ctx.strokeStyle = meta.color;
+    ctx.fillStyle = meta.color;
+    ctx.lineWidth = Math.max(1.3, 1.5 * sc);
+
+    // Double vintage postal cachet ring
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = Math.max(0.7, 0.85 * sc);
+    ctx.beginPath(); ctx.arc(0, 0, r - Math.round(3.5 * sc), 0, Math.PI * 2); ctx.stroke();
+
+    // Minimalist vector emblem in upper half of cachet
+    ctx.lineWidth = Math.max(1.1, 1.3 * sc);
+    ctx.lineCap = 'round';
+    if (id === 'feishu_nanyan') {
+      // Gliding flying squirrel silhouette (winged diamond + curled tail!)
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.46);
+      ctx.quadraticCurveTo(r * 0.36, -r * 0.30, r * 0.40, -r * 0.04);
+      ctx.quadraticCurveTo(r * 0.14, -r * 0.06, 0, r * 0.08);
+      ctx.quadraticCurveTo(-r * 0.14, -r * 0.06, -r * 0.40, -r * 0.04);
+      ctx.quadraticCurveTo(-r * 0.36, -r * 0.30, 0, -r * 0.46);
+      ctx.stroke();
+    } else if (id === 'taiji_cloud') {
+      const tr = r * 0.25;
+      ctx.beginPath(); ctx.arc(0, -r * 0.22, tr, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.22 - tr * 0.5, tr * 0.5, -Math.PI / 2, Math.PI / 2);
+      ctx.arc(0, -r * 0.22 + tr * 0.5, tr * 0.5, -Math.PI / 2, Math.PI / 2, true);
+      ctx.stroke();
+    } else {
+      // Xuanwu star-arc + carapace curve
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.06, r * 0.30, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      for (const [sx, sy] of [[-r * 0.22, -r * 0.38], [0, -r * 0.46], [r * 0.22, -r * 0.38]]) {
+        ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.3, 1.5 * sc), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.font = `700 ${Math.round(10.5 * sc)}px ${FONT_SERIF}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(meta.label, 0, r * 0.36);
+    ctx.restore();
+  });
 }
 
 // 朱砂白文方印（阴文：朱红印底 + 浅色/留白文字，符合传统篆刻白文规制）
@@ -1428,6 +1549,14 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
   const rRight = W - m - Math.round(44 * sc);
   const rTopY = stampY + stampH + Math.round(138 * sc);
   const rStep = Math.round(76 * sc);
+
+  const unlockedWonders = Array.isArray(config.unlockedWonders) ? config.unlockedWonders : [];
+  if (ed.id === 'jinding_dawn' || unlockedWonders.includes('xuanwu_summit')) {
+    drawXuanwuWatermark(ctx, (rLeft + rRight) * 0.5 + Math.round(92 * sc), rTopY + Math.round(96 * sc), Math.round(118 * sc), pal);
+  }
+  if (unlockedWonders.length) {
+    drawCloudWonderCachets(ctx, rLeft + Math.round(34 * sc), stampY + Math.round(112 * sc), sc, unlockedWonders);
+  }
 
   ctx.fillStyle = pal.accentColor;
   ctx.font = `700 ${Math.round(13.5 * sc)}px ${FONT_SANS}`;
