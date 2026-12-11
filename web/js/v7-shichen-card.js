@@ -137,10 +137,10 @@ export const V7_MOTIFS = [
     eraYear: '皇家敕建',
     place: '展旗峰 · 紫霄崇台',
     placeTag: '展旗峰 · 紫霄崇台',
-    photoCredit: '实景摄影：Gisling · CC BY-SA 3.0',
+    photoCredit: '实景摄影：邓丽芬 · 武当山官方宣传图库',
     coords: "32°25'36\"N  111°01'21\"E",
-    img: '/real_v7/photos/zixiao_lattice.jpg',
-    crop: [0.02, 0.04, 0.96, 0.88],
+    img: '/real_v7/official/zixiao_taichi_dawn.jpg',
+    crop: [0.04, 0.02, 0.92, 0.94],
     hexChar: '观',
     hexName: '风地观',
     mountainTitle: '问道客',
@@ -238,20 +238,30 @@ export const POSTCARD_STAMPS = {
 
 const HEAVENLY_STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 const EARTHLY_BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-const SOLAR_TERMS = [
-  { m: 1, d: 5, name: '小寒' }, { m: 1, d: 20, name: '大寒' },
-  { m: 2, d: 4, name: '立春' }, { m: 2, d: 19, name: '雨水' },
-  { m: 3, d: 5, name: '惊蛰' }, { m: 3, d: 20, name: '春分' },
-  { m: 4, d: 5, name: '清明' }, { m: 4, d: 20, name: '谷雨' },
-  { m: 5, d: 5, name: '立夏' }, { m: 5, d: 21, name: '小满' },
-  { m: 6, d: 5, name: '芒种' }, { m: 6, d: 21, name: '夏至' },
-  { m: 7, d: 7, name: '小暑' }, { m: 7, d: 22, name: '大暑' },
-  { m: 8, d: 7, name: '立秋' }, { m: 8, d: 23, name: '处暑' },
-  { m: 9, d: 7, name: '白露' }, { m: 9, d: 23, name: '秋分' },
-  { m: 10, d: 8, name: '寒露' }, { m: 10, d: 23, name: '霜降' },
-  { m: 11, d: 7, name: '立冬' }, { m: 11, d: 22, name: '小雪' },
-  { m: 12, d: 7, name: '大雪' }, { m: 12, d: 21, name: '冬至' }
+// 21st-century (2000–2099) astronomical 24-solar-term day constants: floor(Y*0.2422 + C) - leap
+const SOLAR_TERM_SPECS = [
+  { m: 1,  c: 5.4055, name: '小寒' }, { m: 1,  c: 20.12,  name: '大寒' },
+  { m: 2,  c: 3.87,   name: '立春' }, { m: 2,  c: 18.73,  name: '雨水' },
+  { m: 3,  c: 5.63,   name: '惊蛰' }, { m: 3,  c: 20.646, name: '春分' },
+  { m: 4,  c: 4.81,   name: '清明' }, { m: 4,  c: 20.1,   name: '谷雨' },
+  { m: 5,  c: 5.52,   name: '立夏' }, { m: 5,  c: 21.04,  name: '小满' },
+  { m: 6,  c: 5.678,  name: '芒种' }, { m: 6,  c: 21.37,  name: '夏至' },
+  { m: 7,  c: 7.108,  name: '小暑' }, { m: 7,  c: 22.83,  name: '大暑' },
+  { m: 8,  c: 7.5,    name: '立秋' }, { m: 8,  c: 23.13,  name: '处暑' },
+  { m: 9,  c: 7.646,  name: '白露' }, { m: 9,  c: 23.042, name: '秋分' },
+  { m: 10, c: 8.318,  name: '寒露' }, { m: 10, c: 23.438, name: '霜降' },
+  { m: 11, c: 7.438,  name: '立冬' }, { m: 11, c: 22.36,  name: '小雪' },
+  { m: 12, c: 7.18,   name: '大雪' }, { m: 12, c: 21.94,  name: '冬至' }
 ];
+const SUB_KE_LABELS = ['初', '一', '二', '三', '四'];
+// 武当山经度约 111°00'E，较北京时间中央经线 120°E 偏西 9°，本地平太阳时晚 36 分钟
+const WUDANG_SOLAR_OFFSET_MS = -36 * 60 * 1000;
+
+function getSolarTermDay(year, spec) {
+  const y = year % 100;
+  const leap = spec.m <= 2 ? Math.floor((y - 1) / 4) : Math.floor(y / 4);
+  return Math.floor(y * 0.2422 + spec.c) - leap;
+}
 const UPPER_DIGITS = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
 
 const FONT_SERIF = '"WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif';
@@ -341,7 +351,9 @@ function toChineseUpperNum(n) {
 }
 
 function getWudangClockParts(dateInput = new Date()) {
-  const d = dateInput instanceof Date && !Number.isNaN(dateInput.getTime()) ? dateInput : new Date();
+  const raw = dateInput instanceof Date && !Number.isNaN(dateInput.getTime()) ? dateInput : new Date();
+  // 校正至武当山 111°E 本地太阳时（UTC+07:24 = 北京时间减 36 分钟）
+  const d = new Date(raw.getTime() + WUDANG_SOLAR_OFFSET_MS);
   try {
     const fmt = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Shanghai',
@@ -370,29 +382,37 @@ function getWudangClockParts(dateInput = new Date()) {
 
 export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') {
   const { year, month, day, hour, minute, second, ms } = getWudangClockParts(dateInput);
-  const lunarYear = (month < 2 || (month === 2 && day < 4)) ? year - 1 : year;
+  const lichunDay = getSolarTermDay(year, SOLAR_TERM_SPECS[2]);
+  const lunarYear = (month < 2 || (month === 2 && day < lichunDay)) ? year - 1 : year;
   const stem = HEAVENLY_STEMS[((lunarYear - 4) % 10 + 10) % 10];
   const branch = EARTHLY_BRANCHES[((lunarYear - 4) % 12 + 12) % 12];
   const ganzhiYear = `${stem}${branch}`;
 
   const mdKey = month * 100 + day;
   let solarTerm = '冬至';
-  for (let i = 0; i < SOLAR_TERMS.length; i++) {
-    if (mdKey >= SOLAR_TERMS[i].m * 100 + SOLAR_TERMS[i].d) solarTerm = SOLAR_TERMS[i].name;
+  for (let i = 0; i < SOLAR_TERM_SPECS.length; i++) {
+    const tDay = getSolarTermDay(year, SOLAR_TERM_SPECS[i]);
+    if (mdKey >= SOLAR_TERM_SPECS[i].m * 100 + tDay) solarTerm = SOLAR_TERM_SPECS[i].name;
   }
 
-  // 《黄帝内经·灵枢·五十营》昼夜百刻制：1 昼夜 = 86,400s = 100 刻（1 刻 = 864s = 14m24s）
-  // 1 刻恰好整除 135 息（1 息 = 6.4s），百刻总计 13,500 息，与明代以前历法及原典完全契合
+  // 明《大统历》昼夜百刻制（自夜半子正 00:00 武当 111°E 本地太阳时起第 1 刻）
+  // 1 昼夜 = 86,400s = 100 刻（1 刻 = 864s = 14m24s）；每刻整除 135 息（1 息 = 6.4s），昼夜总计 13,500 息
+  // 每时辰（7,200s = 8 又 1/3 刻）分初/正两半：各含 1/6 刻初刻（144s）与 4 整刻（3,456s），写作「午正三刻」等
   const totalSecDay = hour * 3600 + minute * 60 + second + ms * 0.001;
-  const shiftedSec = (totalSecDay + 3600) % 86400; // 自子初（23:00 CST）起算一日
+  const shiftedSec = (totalSecDay + 3600) % 86400; // 十二时辰自子初（23:00）划分
   const shichenIdx = Math.floor(shiftedSec / 7200) % 12;
   const shichenChar = EARTHLY_BRANCHES[shichenIdx];
 
-  const ke100Idx = Math.min(99, Math.floor(shiftedSec / 864));
-  const ke100Num = ke100Idx + 1; // 第 1..100 刻
-  const shichenKe = `${shichenChar}时${toChineseUpperNum(ke100Num)}刻`;
+  const inShichenSec = shiftedSec % 7200;
+  const isZheng = inShichenSec >= 3600;
+  const secInHalf = isZheng ? (inShichenSec - 3600) : inShichenSec;
+  const subKeIdx = secInHalf < 144 ? 0 : Math.min(4, Math.floor((secInHalf - 144) / 864) + 1);
+  const shichenKe = `${shichenChar}${isZheng ? '正' : '初'}${SUB_KE_LABELS[subKeIdx]}刻`;
 
-  const secInKe = shiftedSec - ke100Idx * 864;
+  const ke100Idx = Math.min(99, Math.floor(totalSecDay / 864));
+  const ke100Num = ke100Idx + 1; // 昼夜百刻第 1..100 刻（自夜半子正 00:00 起算）
+
+  const secInKe = totalSecDay - ke100Idx * 864;
   const breathIndex = Math.min(135, Math.max(1, Math.floor(secInKe / 6.4) + 1)); // 每刻 1..135 息
   const totalBreathDay = ke100Idx * 135 + breathIndex; // 昼夜累计 1..13,500 息
   const breathText = `${toChineseUpperNum(breathIndex)}息`;
@@ -403,7 +423,7 @@ export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') 
     code: `${ganzhiYear} · ${solarTerm} · ${shichenKe} · ${breathText} · ${cleanHex}`,
     shortBand: `${ganzhiYear}·${solarTerm}`,
     isoDateStr: `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`,
-    clockStr: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} CST`,
+    clockStr: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} 111°E太阳时`,
     hour
   };
 }
@@ -423,10 +443,10 @@ export function resolveShichenDestiny(behavior = {}, dateInput = new Date(), sto
     if (topStop.actId === 'act1' || topStop.altitudeM <= 640 || topStop.motifId === 'taizipo_redwall') {
       editionId = 'taizipo_redwall';
       customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，丹墙翠瓦与此刻武当时辰已为你鎏金封缄。`;
-    } else if (topStop.actId === 'act2' || (topStop.altitudeM > 640 && topStop.altitudeM <= 860) || topStop.motifId === 'zixiao_music') {
+    } else if (topStop.actId === 'act2' || (topStop.altitudeM > 640 && topStop.altitudeM <= 820) || topStop.motifId === 'zixiao_music') {
       editionId = 'zixiao_music';
       customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，展旗峰重檐歇山与孔雀青瓦已为你化入此笺。`;
-    } else if (topStop.actId === 'act3' || (topStop.altitudeM > 860 && topStop.altitudeM <= 1250) || topStop.motifId === 'nanyan_cliff') {
+    } else if (topStop.actId === 'act3' || (topStop.altitudeM > 820 && topStop.altitudeM <= 1520) || topStop.motifId === 'nanyan_cliff') {
       editionId = 'nanyan_cliff';
       customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前凝望最久，绝壁元代龙头香与云海松风已为你入笺。`;
     } else {
@@ -435,9 +455,9 @@ export function resolveShichenDestiny(behavior = {}, dateInput = new Date(), sto
     }
   } else if (currentAlt <= 660) {
     editionId = 'taizipo_redwall';
-  } else if (currentAlt <= 860) {
+  } else if (currentAlt <= 820) {
     editionId = 'zixiao_music';
-  } else if (currentAlt <= 1250) {
+  } else if (currentAlt <= 1520) {
     editionId = 'nanyan_cliff';
   } else {
     editionId = 'jinding_dawn';
@@ -1436,7 +1456,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
 
   const postalLines = [
     { label: '此行驻足', text: `${ed.placeTag} · ALT ${ed.alt}M`, font: `700 ${Math.round(23 * sc)}px ${FONT_SERIF}`, color: '#1A2029' },
-    { label: '四重纪时（《内经》百刻制 · 1刻=135息 · 日计13,500息）', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenKe} · ${daoist.breathText}`, font: `400 ${Math.round(19.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
+    { label: '四重纪时（武当 111°E 太阳时 · 明百刻制 1刻=135息）', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenKe} · ${daoist.breathText}`, font: `400 ${Math.round(19.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
     { label: '山赐雅号', text: `${ed.mountainTitle}  ｜  本卦 · ${ed.hexName}`, font: `400 ${Math.round(20.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' }
   ];
 

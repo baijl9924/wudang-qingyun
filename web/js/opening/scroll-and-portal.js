@@ -1,7 +1,7 @@
 import {
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   sampleRoute as sampleRoutePure
-} from './scene-data.js?v=2';
+} from './scene-data.js?v=3';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,

@@ -16,23 +16,23 @@ import {
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=12';
+} from './v7-shichen-card.js?v=13';
 
 // Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
   { id: 'taizipo_wall',       title: '九曲黄河墙 · 丹壁随山', altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
   { id: 'taizipo_steps',      title: '太子坡 · 青阶云门',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
   { id: 'fuzhen_gate',        title: '复真观 · 云岩初步',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'zixiao_hall',        title: '紫霄福地 · 重檐歇山大殿', altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_hall',        title: '紫霄大殿 · 云外清都古匾', altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
   { id: 'zixiao_tiles',       title: '紫霄青瓦 · 孔雀天釉',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
   { id: 'zixiao_axis',        title: '紫霄御道 · 拱门苍柏',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'nanyan_dragon',      title: '南岩绝壁 · 元代龙头香', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'nanyan_overview',    title: '南岩云崖 · 绝壁红墙',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'qiongtai_sanqing',   title: '琼台中观 · 三清古殿',   altitudeM: 967,  actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'wudang_mists_cliff', title: '大岳太和 · 云海天柱',   altitudeM: 1420, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'nanyan_dragon',      title: '龙头香远眺 · 俯瞰七十二峰', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'nanyan_overview',    title: '南岩云崖 · 绝壁飞檐',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'nanyan_ancient_path',title: '南岩古神道 · 悬崖暮岚', altitudeM: 1180, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'wudang_mists_cliff', title: '大岳太和 · 云海天柱',   altitudeM: 1310, actId: 'act3', motifId: 'nanyan_cliff' },
   { id: 'jindian_2025',       title: '太和宫金殿 · 铜铸飞檐', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
   { id: 'jinding_classic',    title: '天柱金殿 · 苍穹龙脊',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
-  { id: 'xiq_jinding_b',      title: '天柱金殿 · 双鹤迎晨',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
+  { id: 'zijincheng_cloud_pavilion', title: '紫金城崖阁 · 云雾群峰', altitudeM: 1600, actId: 'act4', motifId: 'jinding_dawn' }
 ];
 
 const REALM_CHAPTERS = [
@@ -48,9 +48,9 @@ function mapAtlasItemFilter(item) {
   const act = String(item.act || '');
   const id = String(item.id || '').toLowerCase();
   if (cat.includes('金顶') || act.includes('第四境') || id.includes('jindian') || id.includes('jinding') || id.includes('sunrise') || id.includes('taihe') || id.includes('zijincheng')) return 'jinding';
-  if (cat.includes('南岩') || act.includes('第三境') || id.includes('nanyan') || id.includes('wulong') || id.includes('qiongtai') || id.includes('sanqing')) return 'nanyan';
-  if (cat.includes('紫霄') || act.includes('第二境') || id.includes('zixiao') || id.includes('xiaoyao') || id.includes('zushi')) return 'zixiao';
-  if (cat.includes('红墙') || act.includes('第一境') || id.includes('taizipo') || id.includes('fuzhen') || id.includes('yunyan') || id.includes('mozhen')) return 'redwall';
+  if (cat.includes('南岩') || act.includes('第三境') || id.includes('nanyan') || id.includes('qiongtai') || id.includes('sanqing')) return 'nanyan';
+  if (cat.includes('紫霄') || act.includes('第二境') || id.includes('zixiao')) return 'zixiao';
+  if (cat.includes('红墙') || act.includes('第一境') || id.includes('taizipo') || id.includes('fuzhen') || id.includes('yunyan') || id.includes('mozhen') || id.includes('wulong')) return 'redwall';
   return 'gate';
 }
 
@@ -1629,8 +1629,8 @@ export function initV7Epilogue({
   async function loadEpilogueData() {
     try {
       const [atlasRes, routesRes] = await Promise.all([
-        fetch('/real_v7/wudang_atlas.json?v=3'),
-        fetch('/data/wudang-routes.json?v=3')
+        fetch('/real_v7/wudang_atlas.json?v=4'),
+        fetch('/data/wudang-routes.json?v=4')
       ]);
 
       let rawItems = [];
@@ -1647,7 +1647,7 @@ export function initV7Epilogue({
           // Keep monotonic altitude progression along the genuine Wudang mountain ascent
           if (altM <= 300) filter = 'gate';
           else if (altM <= 640) filter = 'redwall';
-          else if (altM <= 860) filter = 'zixiao';
+          else if (altM <= 820) filter = 'zixiao';
           else if (altM <= 1520) filter = 'nanyan';
           else filter = 'jinding';
           return {
