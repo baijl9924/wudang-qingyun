@@ -280,8 +280,8 @@ export function createOpeningHudAndInspect({
     syncCorridorToStop(0.14);
     state.inspecting = {
       kind: 'taiji_master',
-      camPos: new THREE.Vector3(-1.8, 2.25, -24.5),
-      lookPos: new THREE.Vector3(-13.8, 3.85, -45.5)
+      camPos: new THREE.Vector3(-2.4, 2.30, -25.2),
+      lookPos: new THREE.Vector3(-15.2, 4.15, -41.5)
     };
     if (cloudIp && typeof cloudIp.triggerTaijiMasterPulse === 'function') {
       cloudIp.triggerTaijiMasterPulse();
@@ -312,8 +312,8 @@ export function createOpeningHudAndInspect({
     syncCorridorToStop(0.645);
     state.inspecting = {
       kind: 'feishu',
-      camPos: new THREE.Vector3(1.6, TERRACE3_Y + 3.85, -127.8),
-      lookPos: new THREE.Vector3(-11.4, TERRACE3_Y + 2.35, -140.2)
+      camPos: new THREE.Vector3(-1.4, TERRACE3_Y + 3.55, -131.5),
+      lookPos: new THREE.Vector3(-5.65, TERRACE3_Y + 2.74, -135.4)
     };
     if (cloudIp && typeof cloudIp.triggerFeishuGlide === 'function') {
       cloudIp.triggerFeishuGlide();
@@ -332,8 +332,8 @@ export function createOpeningHudAndInspect({
     syncCorridorToStop(0.895);
     state.inspecting = {
       kind: 'xuanwu',
-      camPos: new THREE.Vector3(0.0, TERRACE4_Y + 3.10, -198.5),
-      lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 8.65, -231.5)
+      camPos: new THREE.Vector3(0.0, TERRACE4_Y + 3.45, -197.5),
+      lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 10.4, -241.0)
     };
     if (cloudIp && typeof cloudIp.replayXuanwuApparition === 'function') {
       cloudIp.replayXuanwuApparition();
@@ -703,7 +703,7 @@ export function createOpeningHudAndInspect({
           item.el.classList.remove('is-live');
           continue;
         }
-        projVec.set(-13.8, 6.2, -45.5);
+        projVec.set(-15.2, 6.85, -41.5);
         maxDist = 44.0;
         minDist = 14.0;
       } else if (item.kind === 'taiji_cloud') {
@@ -716,7 +716,7 @@ export function createOpeningHudAndInspect({
           item.el.classList.remove('is-live');
           continue;
         }
-        projVec.set(-9.6, TERRACE3_Y + 3.45, -138.0);
+        projVec.set(-8.4, TERRACE3_Y + 3.45, -136.5);
         maxDist = 32.0;
         minDist = 6.0;
       } else if (item.kind === 'xuanwu') {
@@ -725,8 +725,8 @@ export function createOpeningHudAndInspect({
           item.el.classList.remove('is-live');
           continue;
         }
-        projVec.set(0.0, TERRACE4_Y + 12.6, -231.5);
-        maxDist = 48.0;
+        projVec.set(0.0, TERRACE4_Y + 12.6, -241.0);
+        maxDist = 56.0;
       } else {
         const w = item.we.win;
         projVec.set(w.pos[0], w.pos[1] + w.h * 0.5 + 0.56, w.pos[2]);

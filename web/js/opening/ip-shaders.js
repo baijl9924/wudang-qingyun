@@ -1,0 +1,577 @@
+import * as THREE from 'three';
+
+/**
+ * High-Craft Procedural GLSL Shaders for the 3 Sculpted Wudang 3D IP Models:
+ *   1. Feishu Velvet Plush Fur Shader (soft wrap diffuse + peach-fuzz Fresnel rim + living wing/tail motion)
+ *   2. Song-Dynasty Ink-Wash Cloud-Mist Sculpture Shader (3D volumetric Fresnel mist + '墨分五色' + animated Qi ribbons)
+ *   3. Ming Imperial Xuan-Bronze & 1612m Dawn-Cloud Monument Shader (beveled scute gold rim + organic condensation reveal)
+ *
+ * Every fragment shader terminates with #include <tonemapping_fragment> and #include <colorspace_fragment>
+ * for consistent linear-to-sRGB ACES rendering across both desktop EffectComposer and mobile direct render.
+ */
+
+const GLSL_NOISE_CHUNK = /* glsl */ `
+  float ipHash3(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.x + p.y) * p.z);
+  }
+  float ipNoise3(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(ipHash3(i + vec3(0,0,0)), ipHash3(i + vec3(1,0,0)), f.x),
+          mix(ipHash3(i + vec3(0,1,0)), ipHash3(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(ipHash3(i + vec3(0,0,1)), ipHash3(i + vec3(1,0,1)), f.x),
+          mix(ipHash3(i + vec3(0,1,1)), ipHash3(i + vec3(1,1,1)), f.x), f.y),
+      f.z
+    );
+  }
+  float ipFbm3(vec3 p) {
+    float v = 0.0, a = 0.52;
+    for (int i = 0; i < 4; i++) {
+      v += a * ipNoise3(p);
+      p = p * 2.04 + vec3(1.7, 3.1, 2.3);
+      a *= 0.48;
+    }
+    return v;
+  }
+`;
+
+/* ============================================================================
+   1. FEISHU VELVET PLUSH FUR SHADER (武当红白鼯鼠 · 绒毛柔光 + 活翼摆尾)
+   ============================================================================ */
+export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogColor }) {
+  return new THREE.ShaderMaterial({
+    transparent: false,
+    depthWrite: true,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uPhase: { value: phaseOffset },
+      uPartKind: { value: partKind }, // 0=body, 1=wing, 2=tail
+      uInspectMix: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
+      uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xc2d5e4) },
+      uFogDensity: { value: 0.0042 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      attribute vec2 uv1;
+      uniform float uTime;
+      uniform float uPhase;
+      uniform float uPartKind;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vColor = color;
+        vUv = uv;
+        vUv1 = uv1;
+        vec3 p = position;
+        vec3 n = normal;
+
+        if (uPartKind > 1.5) {
+          // Volumetric plush S-plume tail undulating gracefully in canyon updraft
+          float u = uv.x;
+          float waveX = sin(uTime * 3.8 + uPhase - u * 4.4) * 0.135 * u * u;
+          float waveY = cos(uTime * 2.9 + uPhase - u * 3.6) * 0.075 * u * u;
+          p.x += waveX;
+          p.y += waveY;
+        } else if (uPartKind > 0.5) {
+          // Aerodynamic gliding wing camber flex & silky trailing edge flutter
+          float span = uv.x;
+          float chord = uv.y;
+          float camberBeat = sin(uTime * 2.8 + uPhase) * 0.055 * span * span;
+          float airFlutter = sin(uTime * 8.4 + uPhase - chord * 4.2 + span * 2.5) * 0.016 * span * smoothstep(0.25, 1.0, chord);
+          p.y += camberBeat + airFlutter;
+        } else {
+          // Subtle soft chest breathing
+          float chest = smoothstep(-0.35, 0.25, p.z) * (1.0 - smoothstep(0.25, 0.55, p.z));
+          p.y += sin(uTime * 2.8 + uPhase) * 0.008 * chest;
+        }
+
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * n);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uInspectMix;
+      uniform vec3 uSunDir;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+
+        // Soft plush subsurface-style wrap diffuse (never harsh plastic!)
+        float ndl = dot(N, L);
+        float wrapDiff = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
+        float hemi = 0.52 + 0.48 * N.y;
+
+        // Warm sunlit key + cool mountain sky fill + bounce from snow-bright mist below
+        vec3 keyLight = vec3(1.16, 1.07, 0.94) * wrapDiff * 0.84;
+        vec3 skyFill  = mix(vec3(0.46, 0.54, 0.64), vec3(0.76, 0.86, 0.96), hemi) * 0.56;
+        vec3 col = vColor * (keyLight + skyFill);
+
+        // Tactile Pixar/Pop-Mart peach-fuzz velvet rim sheen along rounded cheeks, ears & plush tail
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float fuzzRim = pow(1.0 - ndv, 2.45);
+        float sunBack = 0.52 + 0.48 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 velvetTint = mix(vColor * 1.35 + vec3(0.18, 0.14, 0.10), vec3(1.0, 0.94, 0.84), 0.52);
+        col += velvetTint * fuzzRim * sunBack * 0.42;
+
+        // Keep vibrant and razor-clear during Hero Inspection; softly blended with valley haze from afar
+        float dist = length(cameraPosition - vWorldPos);
+        float fd = uFogDensity * dist * mix(0.68, 0.16, uInspectMix);
+        float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, mix(0.44, 0.07, uInspectMix));
+        col = mix(col, uFogColor, fogF);
+
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+/* ============================================================================
+   2. SONG-INK CLOUD-MIST 3D SCULPTURE SHADER (武当云雾宗师虚影 · 墨分五色)
+   ============================================================================ */
+export function createSongInkCloudMaterial({ isSash = false, isCliff = false, fogColor }) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uPulse: { value: 0 },
+      uOpacity: { value: 0 },
+      uIsSash: { value: isSash ? 1.0 : 0.0 },
+      uIsCliff: { value: isCliff ? 1.0 : 0.0 },
+      uSunDir: { value: new THREE.Vector3(0.65, 0.58, 0.48).normalize() },
+      uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xc2d5e4) }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      attribute vec2 uv1;
+      uniform float uTime;
+      uniform float uPulse;
+      uniform float uIsSash;
+      uniform float uIsCliff;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vColor = color;
+        vUv = uv;
+        vUv1 = uv1;
+        vec3 p = position;
+
+        if (uIsSash > 0.5) {
+          // Billowing silken mountain-wind waves traveling cleanly along waist sashes
+          float flex = uv1.y;
+          float w = uTime * (2.4 + uPulse * 1.4) - uv.x * 5.2;
+          p.y += sin(w) * 0.19 * flex;
+          p.z += cos(w * 0.82 + 0.7) * 0.16 * flex;
+        } else if (uIsCliff < 0.5) {
+          // Subtle living Daoist breath + gentle sleeve breeze sway
+          float h = clamp(p.y / 3.7, 0.0, 1.0);
+          float sleeveFlex = smoothstep(0.35, 1.15, abs(p.x)) * smoothstep(0.45, 0.85, h);
+          p.x += sin(uTime * 1.25 + p.y * 1.4) * (0.018 * h + 0.055 * sleeveFlex);
+          p.z += cos(uTime * 0.95 + p.x * 1.6) * (0.014 * h + 0.042 * sleeveFlex);
+          p.y += sin(uTime * 0.85) * 0.018 * smoothstep(0.2, 0.9, h);
+        }
+
+        vLocalPos = p;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uPulse;
+      uniform float uOpacity;
+      uniform float uIsSash;
+      uniform float uIsCliff;
+      uniform vec3 uSunDir;
+      uniform vec3 uFogColor;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vWorldNormal;
+      ${GLSL_NOISE_CHUNK}
+
+      void main() {
+        if (uOpacity < 0.01) discard;
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+
+        float ao = clamp(vUv1.x, 0.12, 1.0);
+        float hMask = clamp(vUv1.y, 0.0, 1.0);
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndv, 2.05);
+        float ndl = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
+
+        // Living 3D world-space swirling mountain cloud field ("云深半隐 · 墨云化形")
+        vec3 mistCoord = vWorldPos * 0.28 + vec3(-uTime * 0.14, uTime * 0.04, uTime * 0.06);
+        float cloud3D = ipFbm3(mistCoord);
+        float fineCloud = ipFbm3(vWorldPos * 0.72 + vec3(uTime * 0.11, -uTime * 0.05, 0.0));
+
+        // Song pine-soot Xuan-indigo ink shading ("墨分五色": true linear-space dark values so ACES+sRGB stays rich!)
+        vec3 deepInk   = vec3(0.012, 0.022, 0.038);
+        vec3 midInk    = vec3(0.048, 0.078, 0.118);
+        vec3 jadeMist  = vec3(0.22, 0.32, 0.40);
+        vec3 rimSilver = mix(vec3(0.48, 0.58, 0.66), vec3(0.76, 0.56, 0.24), 0.36 + uPulse * 0.44);
+
+        // Preserve strong sculptural contrast (deep dark pine bark & cliff crevices vs celadon-ink Daoist robe!)
+        float lum = dot(vColor, vec3(0.299, 0.587, 0.114));
+        vec3 inkTone = mix(deepInk, midInk, smoothstep(0.04, 0.52, lum * 0.85 + ndl * 0.42) * ao);
+        inkTone = mix(inkTone, vColor * 0.48, 0.42);
+        // Backlit Song cloud-mist Fresnel silhouette halo (true 3D "云雾宗师虚影", never washed-out clay!)
+        vec3 col = mix(inkTone, jadeMist, fresnel * 0.44 + smoothstep(0.35, 0.90, ndl) * 0.18 * ao);
+        col += rimSilver * pow(fresnel, 1.85) * (0.28 + uPulse * 0.36);
+
+        // Rolling foreground mist bands gently veiling lower cliff spire & robe hem
+        float baseDissolve = uIsCliff > 0.5
+          ? smoothstep(0.02, 0.44, hMask + (cloud3D - 0.5) * 0.34)
+          : (uIsSash > 0.5 ? (1.0 - smoothstep(0.74, 1.0, vUv.x) * 0.55) : smoothstep(0.0, 0.16, hMask + (cloud3D - 0.48) * 0.20));
+        float passVeil = smoothstep(0.52, 0.88, cloud3D * 0.68 + fineCloud * 0.32) * (0.34 - uPulse * 0.16);
+
+        vec3 mistCol = mix(uFogColor * 0.72, vec3(0.58, 0.66, 0.72), 0.42);
+        col = mix(col, mistCol, clamp((1.0 - baseDissolve) * 0.76 + passVeil * 0.42, 0.0, 0.82));
+
+        // Ethereal translucent-yet-sculptural cloud apparition alpha
+        float coreA = mix(0.92, 0.66, fresnel * 0.42);
+        float alpha = coreA * baseDissolve * (1.0 - passVeil * 0.24) * uOpacity;
+        if (alpha < 0.02) discard;
+
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.94));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+/* ============================================================================
+   2B. 3D CALLIGRAPHIC TAIJI QI RIBBON SHADER (太极云手气韵流光)
+   ============================================================================ */
+export function createTaijiQiRibbonMaterial({ fogColor }) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uPulse: { value: 0 },
+      uOpacity: { value: 0 },
+      uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xc2d5e4) }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec2 uv1;
+      uniform float uTime;
+      uniform float uPulse;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vUv1 = uv1;
+        vec3 p = position;
+        // Graceful living Taiji breathing expansion along 3D calligraphic arc
+        float wave = sin(uTime * 1.85 - uv.x * 6.2 + uv1.y * 6.0);
+        p += normal * (wave * 0.045 * (1.0 + uPulse * 0.8));
+        p.y += cos(uTime * 1.35 + uv.x * 4.5) * 0.065;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uPulse;
+      uniform float uOpacity;
+      uniform vec3 uFogColor;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      void main() {
+        if (uOpacity < 0.01) discard;
+        vec3 N = normalize(vWorldNormal + vec3(0.0, 0.0002, 0.0));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float rim = 0.55 + 0.45 * pow(1.0 - abs(dot(N, V)), 1.4);
+
+        // Continuous calligraphic Taiji Qi flow traveling smoothly from left palm -> right Cloud-Hand -> 3D spiral!
+        float stream1 = 0.5 + 0.5 * sin(vUv.x * 11.0 - uTime * 2.15 + vUv1.y * 5.0);
+        float stream2 = 0.5 + 0.5 * sin(vUv.x * 20.0 - uTime * 3.20 - vUv1.y * 3.0);
+        float flow = smoothstep(0.14, 0.90, stream1 * 0.72 + stream2 * 0.28);
+
+        vec3 mistSilk = vec3(0.54, 0.64, 0.72);
+        vec3 warmGold = vec3(0.84, 0.58, 0.24);
+        vec3 col = mix(mistSilk, warmGold, clamp(flow * 0.75 + uPulse * 0.45, 0.0, 1.0));
+        col *= (0.86 + 0.26 * rim + uPulse * 0.24);
+
+        float alpha = smoothstep(0.04, 0.22, vUv1.x) * vUv1.x * (0.34 + 0.56 * flow + uPulse * 0.28) * uOpacity;
+        if (alpha < 0.015) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+/* ============================================================================
+   3. ETHEREAL DAWN-CLOUD APPARITION XUANWU SHADER (玄武龟蛇 · 云深半隐 · 虚幻显象)
+      Semi-translucent celestial cloud-spirit: body core dissolves softly into
+      1612m sunrise sky-haze while backlit golden Fresnel rims & glimpsed
+      hexagonal scutes/serpent coils emerge organically through drifting mist.
+   ============================================================================ */
+export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
+  // partKind: 0=carapace, 1=tortoise body/head, 2=coiling serpent, 3=Ruyi cloud throne
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: partKind < 2.5,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uReveal: { value: 0 },
+      uStrength: { value: 0 },
+      uInspectMix: { value: 0 },
+      uPartKind: { value: partKind },
+      uSunDir: { value: new THREE.Vector3(0.20, 0.52, -0.83).normalize() },
+      uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xd7c7b7) }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      attribute vec2 uv1;
+      uniform float uTime;
+      uniform float uPartKind;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vWorldNormal;
+
+      void main() {
+        vColor = color;
+        vUv = uv;
+        vUv1 = uv1;
+        vec3 p = position;
+
+        if (uPartKind > 2.5) {
+          p.y += sin(uTime * 0.55 + p.x * 0.45) * 0.09;
+          p.x += cos(uTime * 0.38 + p.z * 0.50) * 0.07;
+        } else if (uPartKind > 1.5) {
+          // Gentle ethereal drifting undulation along the upper serpent coils & head
+          float upperFlex = smoothstep(1.65, 3.65, p.y);
+          p.x += sin(uTime * 0.92 - p.y * 0.85) * 0.14 * upperFlex;
+          p.y += cos(uTime * 0.72 + p.x * 0.65) * 0.075 * upperFlex;
+          p.z += sin(uTime * 0.80 + 1.1) * 0.09 * upperFlex;
+        } else {
+          // Deep slow celestial breath
+          p.y += sin(uTime * 0.60) * 0.048 * smoothstep(-0.2, 1.8, p.y);
+        }
+
+        vLocalPos = p;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uReveal;
+      uniform float uStrength;
+      uniform float uInspectMix;
+      uniform float uPartKind;
+      uniform vec3 uSunDir;
+      uniform vec3 uFogColor;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      varying vec2 vUv1;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vWorldNormal;
+      ${GLSL_NOISE_CHUNK}
+
+      void main() {
+        if (uStrength < 0.008 || uReveal < 0.008) discard;
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L_back = normalize(uSunDir);
+        vec3 L_top = normalize(vec3(-0.18, 0.86, 0.42));
+
+        float ao = clamp(vUv1.x, 0.12, 1.0);
+        float ridge = clamp(vUv1.y, 0.0, 1.0);
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        // Strong ethereal Fresnel rim: hollow-feeling misty interior, luminous backlit silhouette edges!
+        float fresnel = pow(1.0 - ndv, 1.85);
+        float rimSharp = pow(1.0 - ndv, 3.0);
+
+        // Multi-scale drifting 3D mountain clouds sweeping continuously across & dissolving the Xuanwu!
+        float n1 = ipFbm3(vLocalPos * 0.44 + vec3(-uTime * 0.14, uTime * 0.04, uTime * 0.05));
+        float n2 = ipFbm3(vLocalPos * 0.96 + vec3(uTime * 0.09, -uTime * 0.06, 0.0));
+        float cloudWisp = n1 * 0.64 + n2 * 0.36;
+
+        // Smooth cloud-gathering condensation out of 1612m dawn mist (low-freq silk veil — ZERO noisy gold-shard speckles!)
+        float lowMist = ipFbm3(vLocalPos * 0.22 + vec3(-uTime * 0.08, uTime * 0.03, 0.0));
+        float hNorm = clamp((vLocalPos.y + 0.65) / 4.85, 0.0, 1.0);
+        float riseField = hNorm * 0.68 + lowMist * 0.24;
+        float riseFront = uReveal * 1.38;
+        float revealKeep = smoothstep(riseField - 0.36, riseField + 0.22, riseFront) * smoothstep(0.0, 0.22, uReveal);
+        if (revealKeep < 0.01) discard;
+
+        // Lower-body deep submersion into Golden Hall cloud-sea ("隐入云海 · 神龙见首不见尾")
+        // Dissolves legs, lower claws & bottom rim organically into mist so it NEVER looks planted on the roof!
+        float submergeY = uPartKind > 2.5
+          ? smoothstep(-0.95, 0.25, vLocalPos.y + (cloudWisp - 0.5) * 0.85)
+          : smoothstep(-0.35, 1.65, vLocalPos.y + (cloudWisp - 0.46) * 1.35);
+
+        // Rolling cloud-curtain patches that intermittently veil mid-flanks while letting the two heads & spine peek through!
+        float headBeacon = smoothstep(1.95, 3.10, vLocalPos.y) * smoothstep(-4.2, -0.4, vLocalPos.x);
+        float cloudCut = smoothstep(0.26, 0.78, cloudWisp + headBeacon * 0.26 + ridge * 0.18);
+
+        // Ethereal Celestial Ink-Mist & Dawn-Gold Mirage Palette (harmonizes with 1612m dawn sky!)
+        vec3 skyMist   = mix(uFogColor * 0.88, vec3(0.68, 0.56, 0.48), 0.38);
+        vec3 deepCloud = vec3(0.065, 0.088, 0.135);   // Soft Xuan-indigo storm-cloud shadow
+        vec3 mistyJade = vec3(0.18, 0.24, 0.30);      // Ethereal celadon-mist midtone
+        vec3 dawnGold  = vec3(0.86, 0.60, 0.26);      // Restrained sunrise backlit gold edge
+        vec3 palePeach = vec3(0.92, 0.74, 0.54);      // Luminous dawn halo
+
+        float topDiff = clamp(dot(N, L_top) * 0.5 + 0.5, 0.0, 1.0);
+        float backGlow = pow(clamp(dot(N, L_back) * 0.5 + 0.5, 0.0, 1.0), 1.5);
+
+        vec3 col;
+        float alpha;
+        if (uPartKind > 2.5) {
+          // Ruyi Cloud Throne: pure soft drifting dawn-mist billows fading seamlessly into sky!
+          col = mix(mix(deepCloud, skyMist, 0.52), palePeach, smoothstep(0.25, 0.90, topDiff * 0.6 + fresnel * 0.4));
+          col += dawnGold * rimSharp * 0.24;
+          alpha = submergeY * (0.16 + 0.36 * cloudWisp) * (0.65 + 0.35 * fresnel);
+        } else {
+          // Sculpted Xuanwu Spirit: dark-ink cloud volume inside + luminous golden-dawn Fresnel & scute ridges!
+          vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.15, 0.85, topDiff * 0.55 + ao * 0.45));
+          // Carry subtle sculpted hexagonal scute / serpent scale contrast from baked vertex color
+          spiritCore = mix(spiritCore, vColor * 0.68, 0.34 * ao);
+          // Balanced atmospheric sky-haze infusion so it reads ethereally in BOTH summit vista & close inspect!
+          float hazeMix = mix(0.36, 0.26, uInspectMix) * (1.0 - 0.35 * headBeacon);
+          col = mix(spiritCore, skyMist, hazeMix);
+
+          // Gossamer sunrise gold kissing ONLY grazing silhouettes, raised hexagonal bevels & serpent dorsal fins!
+          float goldMask = clamp(fresnel * (0.42 + 0.68 * ridge) + rimSharp * 0.55 + backGlow * ridge * 0.36, 0.0, 1.0);
+          col = mix(col, dawnGold, goldMask * (0.54 + 0.14 * uInspectMix));
+          col += palePeach * rimSharp * (0.34 + 0.18 * ridge);
+
+          // Ethereal semi-transparent mirage alpha:
+          // - Soft translucent interior (sky breathes right through!)
+          // - Clearer backlit rims, raised scutes, and the face-to-face Tortoise & Serpent heads!
+          float interiorA = mix(0.32, 0.40, uInspectMix) * (0.58 + 0.42 * cloudCut);
+          float edgeA = (fresnel * 0.44 + ridge * 0.22 + headBeacon * 0.20) * (0.68 + 0.32 * cloudCut);
+          alpha = clamp(interiorA + edgeA, 0.0, mix(0.74, 0.80, uInspectMix)) * submergeY;
+        }
+
+        // Gentle warm mist luminescence while condensing (strictly smooth & shard-free!)
+        float condenseGlow = sin(clamp(uReveal, 0.0, 1.0) * 3.14159) * (1.0 - smoothstep(0.78, 1.0, uReveal));
+        col += dawnGold * condenseGlow * fresnel * 0.26;
+
+        alpha *= revealKeep * uStrength;
+        if (alpha < 0.012) discard;
+
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.80));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
+
+/* ============================================================================
+   3B. FOREGROUND DRIFTING DAWN-CLOUD VEIL PLANES (前景穿行晨岚云幕 · 遮掩龟蛇半身)
+   Layered between Golden Hall roof & Xuanwu so the divine apparition truly
+   hides inside living rolling 1612m mountain clouds!
+   ============================================================================ */
+export function createXuanwuMistVeilMaterial({ fogColor, seed = 0.0 }) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uOpacity: { value: 0 },
+      uSeed: { value: seed },
+      uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xd7c7b7) }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uOpacity;
+      uniform float uSeed;
+      uniform vec3 uFogColor;
+      varying vec2 vUv;
+      ${GLSL_NOISE_CHUNK}
+
+      void main() {
+        if (uOpacity < 0.006) discard;
+        // Soft elliptical cloud-bank vignette (zero rectangular card edges!)
+        vec2 c = (vUv - 0.5) * 2.0;
+        float r2 = dot(c * vec2(1.0, 1.25), c * vec2(1.0, 1.25));
+        float env = smoothstep(1.0, 0.14, r2);
+        if (env < 0.008) discard;
+
+        // Billowing horizontal mountain wind flow across the Golden Summit!
+        vec3 p1 = vec3(vUv.x * 4.2 - uTime * (0.048 + uSeed * 0.008) + uSeed * 3.7, vUv.y * 2.6 + uSeed, uTime * 0.015);
+        vec3 p2 = vec3(vUv.x * 8.5 - uTime * 0.072 - uSeed * 2.1, vUv.y * 5.2, -uTime * 0.02);
+        float cloud = ipFbm3(p1) * 0.65 + ipFbm3(p2) * 0.35;
+        float puff = smoothstep(0.28, 0.84, cloud) * env;
+
+        // Warm 1612m sunrise backlit cloud tones (soft peach-gold crest, cool lavender-mist belly)
+        vec3 bellyCol = mix(uFogColor * 0.78, vec3(0.46, 0.44, 0.48), 0.35);
+        vec3 crestCol = vec3(0.86, 0.74, 0.60);
+        vec3 col = mix(bellyCol, crestCol, smoothstep(0.20, 0.85, vUv.y * 0.65 + cloud * 0.45));
+
+        float a = puff * uOpacity;
+        if (a < 0.008) discard;
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.72));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+}
