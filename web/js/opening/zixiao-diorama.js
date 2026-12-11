@@ -7,7 +7,7 @@ import {
   buildMingCloisterWings
 } from './zixiao-craft.js?v=5';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
-import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=2';
+import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=3';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
@@ -395,6 +395,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
         uOpacity: { value: 1.0 },
         uPassThrough: { value: 0.0 },
         uInspectMix: { value: 0.0 },
+        uPreArchFog: { value: 0.0 },
         uSwayAmp: { value: swayAmp },
         uIsPeak: { value: isPeak ? 1.0 : 0.0 },
         uFlipX: { value: flipX ? 1.0 : 0.0 }
@@ -425,6 +426,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
         uniform float uOpacity;
         uniform float uPassThrough;
         uniform float uInspectMix;
+        uniform float uPreArchFog;
         uniform float uIsPeak;
         uniform float uFlipX;
         varying vec2 vUv;
@@ -450,7 +452,8 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
           float dist = length(cameraPosition - vW);
           float fd = uFogDensity * uFogScale * dist * (1.0 - uInspectMix * 0.85);
-          float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, uIsPeak > 0.5 ? 0.34 : 0.28);
+          float maxFog = mix(uIsPeak > 0.5 ? 0.34 : 0.28, 0.78, uPreArchFog);
+          float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, maxFog);
           col = mix(col, uFogColor, fogF);
 
           if (alpha < 0.01) discard;
@@ -470,12 +473,13 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   const cypMatR = makeFoliageOrPeakMat(cypTexR, { fogScale: 0.24, swayAmp: 0.12 });
 
   const cypressSpecs = [
-    { mat: cypMatL, pos: [-21.6, TERRACE2_Y + 7.6, -77.5], rotY: 0.46, w: 8.8, h: 13.8 },
-    { mat: cypMatR, pos: [21.8,  TERRACE2_Y + 7.8, -77.5], rotY: -0.46, w: 8.8, h: 13.8 },
-    { mat: cypMatL, pos: [-20.5, TERRACE2_Y + 8.2, -86.6], rotY: 0.34, w: 9.2, h: 14.8 },
-    { mat: cypMatR, pos: [20.7,  TERRACE2_Y + 8.4, -86.6], rotY: -0.34, w: 9.2, h: 14.8 },
-    { mat: cypMatL, pos: [-17.2, TERRACE2_Y + 9.4, -99.2], rotY: 0.14, w: 11.6, h: 18.0 },
-    { mat: cypMatR, pos: [17.4,  TERRACE2_Y + 9.6, -99.2], rotY: -0.14, w: 11.6, h: 18.0 }
+    { mat: cypMatL, pos: [-21.6, TERRACE2_Y + 7.6,  -77.5], rotY: 0.46, w: 8.8,  h: 13.8 },
+    { mat: cypMatR, pos: [ 21.8, TERRACE2_Y + 7.8,  -77.5], rotY: -0.46, w: 8.8, h: 13.8 },
+    { mat: cypMatL, pos: [-20.5, TERRACE2_Y + 8.2,  -86.6], rotY: 0.34, w: 9.2,  h: 14.8 },
+    { mat: cypMatR, pos: [ 20.7, TERRACE2_Y + 8.4,  -86.6], rotY: -0.34, w: 9.2, h: 14.8 },
+    // Rear cypresses placed cleanly outside 3D Hall's ±12.89m lower flying eaves (inner |x| >= 13.57m -> ZERO clipping!)
+    { mat: cypMatL, pos: [-19.4, TERRACE2_Y + 9.6, -103.2], rotY: 0.16, w: 11.8, h: 18.4 },
+    { mat: cypMatR, pos: [ 19.6, TERRACE2_Y + 9.8, -103.2], rotY: -0.16, w: 11.8, h: 18.4 }
   ];
   const cypressMeshes = cypressSpecs.map((cs) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(cs.w, cs.h, 2, 6), cs.mat);
@@ -486,7 +490,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     return m;
   });
 
-  // Attach deferred 60fps Blender 3D Hero Assets (Main Hall, Bronze Censer & Instanced Ancient Cypresses)
+  // Attach deferred 60fps Blender 3D Hero Assets (Main Hall & Bronze Censer; trees/peak stay photographic!)
   const blenderAssets = attachZixiaoBlenderAssets({
     root,
     TERRACE2_Y,
@@ -494,8 +498,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     HALL_Z,
     censer,
     hallMesh,
-    vestibule,
-    cypressMeshes
+    vestibule
   });
 
   // Layered Drifting Mountain Cloud-Mist Ribbon + Real Photographic Cloud Puffs separating Hall & Zhanqi Peak!
@@ -811,17 +814,20 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
   function update({ t, dt, camera, curFog, curFogDensity, state }) {
     const camZ = camera.position.z;
-    const inRange = camZ < -42.0 && camZ > -114.0;
+    const inRange = camZ < -20.0 && camZ > -118.0;
     const usingBlenderHall = blenderAssets.state.hasHall;
-    const usingBlenderCypress = blenderAssets.state.hasCypress;
-    // Legacy 2.5D hall & vestibule serve as instant fallback until zixiao_main_hall.glb finishes loading!
-    const showHall = !usingBlenderHall && camZ < -44.0 && camZ > -95.32;
-    const showRearBackdrop = camZ < -44.0 && camZ > -99.2;
-    const showVestibule = !usingBlenderHall && camZ < -44.0 && camZ > -116.0;
+    // Continuous 36m smoothstep fade-in across Act 1 -> Taiji Cloud Bridge (-24m -> -60m):
+    // ZERO sudden pop-in of trees, Zhanqi Peak, or mountain mist when approaching zixiaoArch!
+    const approachFade = 1.0 - THREE.MathUtils.smoothstep(camZ, -60.0, -24.0);
+    const preArchFog = THREE.MathUtils.smoothstep(camZ, -68.0, -44.0);
+
+    const showHall = !usingBlenderHall && camZ < -20.0 && camZ > -95.32;
+    const showRearBackdrop = camZ < -23.5 && camZ > -99.5 && approachFade > 0.004;
+    const showVestibule = !usingBlenderHall && camZ < -20.0 && camZ > -116.0;
     hallMesh.visible = showHall;
     midMistMesh.visible = showRearBackdrop;
     peakMesh.visible = showRearBackdrop;
-    for (const cm of cypressMeshes) cm.visible = !usingBlenderCypress && showRearBackdrop;
+    for (const cm of cypressMeshes) cm.visible = showRearBackdrop;
     for (const vp of valleyPuffs) vp.mesh.visible = showRearBackdrop;
     vestibule.update(t, showVestibule);
     blenderAssets.update({ t, camZ });
@@ -838,7 +844,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
     censer.incenseMat.uniforms.uTime.value = t;
     censer.incenseMat.uniforms.uBoost.value = censerBoost;
-    censer.incenseMat.uniforms.uOpacity.value = inRange ? (1.0 - effPass * 0.85) : 0.0;
+    censer.incenseMat.uniforms.uOpacity.value = inRange ? approachFade * (1.0 - effPass * 0.85) : 0.0;
     censer.emberMat.uniforms.uTime.value = t;
     censer.emberMat.uniforms.uBoost.value = censerBoost;
 
@@ -849,7 +855,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     hallMat.uniforms.uSunPulse.value = sunPulseVal;
     hallMat.uniforms.uInspectMix.value = inspectMixVal;
     hallMat.uniforms.uInspectDirect.value = inspectDirectVal;
-    hallMat.uniforms.uOpacity.value = showHall ? 1.0 : 0.0;
+    hallMat.uniforms.uOpacity.value = showHall ? approachFade : 0.0;
 
     for (const m of [peakMat, cypMatL, cypMatR]) {
       m.uniforms.uTime.value = t;
@@ -857,17 +863,18 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
       m.uniforms.uFogDensity.value = curFogDensity;
       m.uniforms.uPassThrough.value = effPass;
       m.uniforms.uInspectMix.value = inspectMixVal;
-      m.uniforms.uOpacity.value = showRearBackdrop ? 1.0 : 0.0;
+      m.uniforms.uPreArchFog.value = preArchFog;
+      m.uniforms.uOpacity.value = showRearBackdrop ? approachFade : 0.0;
     }
 
     midMistMat.uniforms.uTime.value = t;
     midMistMat.uniforms.uFogColor.value.copy(curFog);
-    midMistMat.uniforms.uOpacity.value = showRearBackdrop ? (1.0 - effPass * 0.85) * (1.0 - inspectMixVal * 0.45) : 0.0;
+    midMistMat.uniforms.uOpacity.value = showRearBackdrop ? approachFade * (1.0 - effPass * 0.85) * (1.0 - inspectMixVal * 0.45) : 0.0;
 
     for (const vp of valleyPuffs) {
       vp.mesh.position.x = vp.baseX + Math.sin(t * 0.085 + vp.baseX * 0.2) * 3.2 * Math.sign(vp.speed);
       vp.mat.uniforms.uFogColor.value.copy(curFog);
-      vp.mat.uniforms.uOpacity.value = showRearBackdrop ? 0.40 * (1.0 - effPass * 0.90) * (1.0 - inspectMixVal * 0.55) : 0.0;
+      vp.mat.uniforms.uOpacity.value = showRearBackdrop ? approachFade * 0.40 * (1.0 - effPass * 0.90) * (1.0 - inspectMixVal * 0.55) : 0.0;
     }
 
     // Hotspot breathing rings: visible cleanly inside Act 2 plaza, dimmed away during inspection/pass-through
