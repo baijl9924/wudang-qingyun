@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=7';
+import { TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=8';
 import {
   createFeishuVelvetMaterial,
   createSongInkCloudMaterial,

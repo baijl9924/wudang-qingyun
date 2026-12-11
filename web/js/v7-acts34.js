@@ -328,44 +328,57 @@ export function buildActs3And4({
   }
 
   /* ==========================================================================
-     1. ZIXIAO REAR CLOUD-OVERLOOK TERRACE (紫霄后轩云台, z = -103.5 -> -106.0, y = 5.32m)
-        + MONOTONIC 16-STEP CLOUD STAIRWAY (z = -106.0 -> -121.2, y = +5.32m -> +9.20m)
-        Eliminates redundant door-in-door exit arch & connects seamlessly out the
-        flat rear portico of Zixiao Main Hall straight up to Nanyan Cliff!
+     1. ZIXIAO REAR SUNLIT MOUNTAIN COURTYARD (紫霄后庭云台, z = -103.5 -> -108.8, y = 5.32m)
+        + MONOTONIC 14-STEP CLOUD STAIRWAY (z = -108.8 -> -121.2, y = +5.32m -> +9.20m)
+        Generous 5.3m open-air sunlit mountain terrace directly behind Zixiao Rear Portico
+        (ZERO fog wall, ZERO door-in-door!) leading smoothly up to Nanyan Cliff!
      ========================================================================== */
   const ZIXIAO_REAR_Y = TERRACE2_Y + 1.72; // 5.32m — flush with Zixiao Main Hall sanctuary floor!
   const REAR_DECK_Z0 = -103.40;
-  const STAIR2_Z0 = -106.0;
+  const STAIR2_Z0 = -108.8;
   const STAIR2_Z1 = -121.2;
 
-  // Open-air sunlit Rear Mountain Overlook Terrace (after stepping out Zixiao Rear Portico)
-  const rearDeckLen = REAR_DECK_Z0 - STAIR2_Z0; // 2.60m breathing overlook platform
+  // Expansive 5.4m sunlit open-air Rear Mountain Courtyard (紫霄后庭云台)
+  const rearDeckLen = REAR_DECK_Z0 - STAIR2_Z0; // 5.40m generous sunlit mountain deck!
   const rearDeckMidZ = (REAR_DECK_Z0 + STAIR2_Z0) * 0.5;
-  const rearDeckTop = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.34, rearDeckLen + 0.3), stoneMat);
+  const rearDeckTop = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.34, rearDeckLen + 0.3), stoneMat);
   rearDeckTop.position.set(0, ZIXIAO_REAR_Y - 0.17, rearDeckMidZ);
   rearDeckTop.receiveShadow = true;
-  const rearDeckPodium = new THREE.Mesh(new THREE.BoxGeometry(10.6, 3.6, rearDeckLen + 0.2), basaltWallMat || slateWallMat);
-  rearDeckPodium.position.set(0, ZIXIAO_REAR_Y - 2.12, rearDeckMidZ);
+  const rearDeckPodium = new THREE.Mesh(new THREE.BoxGeometry(10.8, 3.8, rearDeckLen + 0.2), basaltWallMat || slateWallMat);
+  rearDeckPodium.position.set(0, ZIXIAO_REAR_Y - 2.22, rearDeckMidZ);
   const rearDeckTrim = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.028, 0.042), gildedHairlineMat);
   rearDeckTrim.position.set(0, ZIXIAO_REAR_Y + 0.012, STAIR2_Z0 + 0.04);
   root.add(rearDeckTop, rearDeckPodium, rearDeckTrim);
 
-  // Clean minimalist slate side parapets & twin bronze lanterns framing the mountain stairway reveal
+  // Clean inlaid bronze stone runner lines continuing the palace central axis onto the sunlit terrace
   for (const sd of [-1, 1]) {
-    const rParapet = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.62, rearDeckLen + 0.1), slateWallMat);
-    rParapet.position.set(sd * 5.15, ZIXIAO_REAR_Y + 0.31, rearDeckMidZ);
-    const rCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, rearDeckLen + 0.14), gildedHairlineMat);
-    rCap.position.set(sd * 5.15, ZIXIAO_REAR_Y + 0.64, rearDeckMidZ);
-    const rReturn = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.62, 0.26), slateWallMat);
-    rReturn.position.set(sd * 4.10, ZIXIAO_REAR_Y + 0.31, STAIR2_Z0 + 0.12);
-    const rReturnCap = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.04, 0.32), gildedHairlineMat);
-    rReturnCap.position.set(sd * 4.10, ZIXIAO_REAR_Y + 0.64, STAIR2_Z0 + 0.12);
+    const rRun = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.014, rearDeckLen - 0.2), gildedHairlineMat);
+    rRun.position.set(sd * 1.48, ZIXIAO_REAR_Y + 0.007, rearDeckMidZ);
+    root.add(rRun);
+
+    // Sculpted Ming stone side parapets + bronze stanchions embracing the rear mountain overlook
+    const rParapet = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.64, rearDeckLen + 0.1), slateWallMat);
+    rParapet.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.32, rearDeckMidZ);
+    const rCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.042, rearDeckLen + 0.14), gildedHairlineMat);
+    rCap.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.66, rearDeckMidZ);
+    const rReturn = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.64, 0.26), slateWallMat);
+    rReturn.position.set(sd * 4.15, ZIXIAO_REAR_Y + 0.32, STAIR2_Z0 + 0.12);
+    const rReturnCap = new THREE.Mesh(new THREE.BoxGeometry(2.30, 0.042, 0.32), gildedHairlineMat);
+    rReturnCap.position.set(sd * 4.15, ZIXIAO_REAR_Y + 0.66, STAIR2_Z0 + 0.12);
     root.add(rParapet, rCap, rReturn, rReturnCap);
-    buildMinimalLantern(sd * 3.12, ZIXIAO_REAR_Y + 0.02, STAIR2_Z0 + 0.32, 0.82, true);
+
+    for (const pz of [-104.6, -106.7, -108.65]) {
+      const pPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.84, 0.24), basaltWallMat || slateWallMat);
+      pPost.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.42, pz);
+      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.28), gildedHairlineMat);
+      pCap.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.86, pz);
+      root.add(pPost, pCap);
+    }
+    buildMinimalLantern(sd * 3.12, ZIXIAO_REAR_Y + 0.02, STAIR2_Z0 + 0.35, 0.84, true);
   }
 
-  // 16 Broad Monotonic Bluestone Cloud Steps (z = -106.0 -> -121.2, y = +5.32m -> +9.20m)
-  const STEP2_COUNT = 16;
+  // 14 Broad Monotonic Bluestone Cloud Steps (z = -108.8 -> -121.2, y = +5.32m -> +9.20m)
+  const STEP2_COUNT = 14;
   const step2Run = (STAIR2_Z0 - STAIR2_Z1) / STEP2_COUNT;
   const step2Rise = (TERRACE3_Y - ZIXIAO_REAR_Y) / STEP2_COUNT;
 

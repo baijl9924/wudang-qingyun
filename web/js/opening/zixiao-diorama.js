@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=7';
+import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=8';
 import {
   makeDanbiDragonReliefMaps,
   makeCarvedBalustradeMaps,
   buildMingBronzeCenser,
   buildMingCloisterWings
 } from './zixiao-craft.js?v=5';
-import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=4';
+import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Imperial Courtyard + 2.5D POM Zixiao Hall Diorama）
@@ -801,17 +801,18 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     const inRange = camZ < -42.0 && camZ > -114.0;
     // Hall facade stays solidly visible until camera glides cleanly through the open doorway threshold (z = -95.32)!
     const showHall = camZ < -44.0 && camZ > -95.32;
-    const showRearBackdrop = camZ < -44.0 && camZ > -103.4;
-    const showVestibule = camZ < -44.0 && camZ > -114.0;
+    const showRearBackdrop = camZ < -44.0 && camZ > -99.2;
+    const showVestibule = camZ < -44.0 && camZ > -116.0;
     hallMesh.visible = showHall;
     midMistMesh.visible = showRearBackdrop;
     peakMesh.visible = showRearBackdrop;
     for (const cm of cypressMeshes) cm.visible = showRearBackdrop;
     for (const vp of valleyPuffs) vp.mesh.visible = showRearBackdrop;
-    vestibule.update(t, showVestibule, camZ);
+    vestibule.update(t, showVestibule);
 
-    // Rear mountain backdrop & valley mist gently dissolve ONLY AFTER entering the 3D level hall (z = -95.6 -> -103.0)
-    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -103.0, -95.6);
+    // Rear mountain backdrop & valley mist dissolve smoothly right as you cross into the hall (-93.5 -> -98.8)
+    // so looking out the open rear portico reveals crystal-clear 3D sunlit mountain sky & rear courtyard!
+    const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -98.8, -93.5);
     const inspectingZixiao = Boolean(state.inspecting && state.inspecting.kind === 'zixiao_hotspot');
     const effPass = inspectingZixiao ? 0.0 : passThrough;
 

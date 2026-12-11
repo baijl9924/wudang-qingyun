@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   TERRACE1_Y, TERRACE2_Y, STAIR_Z0, STAIR_Z1, redWallCenterX, WINDOWS
-} from './scene-data.js?v=7';
+} from './scene-data.js?v=8';
 
 export function buildTerrace12Architecture({ scene, fogAct1, materials }) {
   const {
