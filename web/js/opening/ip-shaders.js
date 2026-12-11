@@ -49,7 +49,7 @@ const GLSL_NOISE_CHUNK = /* glsl */ `
    ============================================================================ */
 export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogColor }) {
   return new THREE.ShaderMaterial({
-    transparent: false,
+    transparent: true,
     depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
@@ -57,6 +57,7 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
       uPhase: { value: phaseOffset },
       uPartKind: { value: partKind }, // 0=body, 1=wing, 2=tail
       uInspectMix: { value: 0 },
+      uOpacity: { value: 1.0 },
       uSunDir: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
       uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xc2d5e4) },
       uFogDensity: { value: 0.0042 }
@@ -108,6 +109,7 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
     `,
     fragmentShader: /* glsl */ `
       uniform float uInspectMix;
+      uniform float uOpacity;
       uniform vec3 uSunDir;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
@@ -150,13 +152,17 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
         vec3 velvetTint = mix(furAlbedo * 1.25 + vec3(0.14, 0.11, 0.08), vec3(0.95, 0.90, 0.80), 0.56);
         col += velvetTint * fuzzRim * sunBack * 0.38;
 
-        // Keep vibrant and razor-clear during Hero Inspection; softly blended with valley haze from afar
+        // Natural canyon-mist emergence: veiled softly inside distant chasm clouds, crystal-clear up close & on Hero Inspect
         float dist = length(cameraPosition - vWorldPos);
-        float fd = uFogDensity * dist * mix(0.68, 0.16, uInspectMix);
-        float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, mix(0.44, 0.07, uInspectMix));
+        float farVeil = smoothstep(32.0, 64.0, dist) * (1.0 - uInspectMix * 0.55);
+        float fd = uFogDensity * dist * mix(0.88, 0.24, uInspectMix);
+        float fogF = clamp(max(1.0 - exp(-(fd * fd)), farVeil * 0.88), 0.0, mix(0.92, 0.42, uInspectMix));
         col = mix(col, uFogColor, fogF);
 
-        gl_FragColor = vec4(col, 1.0);
+        float alpha = clamp(uOpacity * (1.0 - farVeil * 0.65), 0.0, 1.0);
+        if (alpha < 0.02) discard;
+
+        gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

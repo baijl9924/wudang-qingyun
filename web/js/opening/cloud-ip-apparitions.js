@@ -7,7 +7,7 @@ import {
   createTaijiQiRibbonMaterial,
   createXuanwuMonumentMaterial,
   createXuanwuMistVeilMaterial
-} from './ip-shaders.js?v=4';
+} from './ip-shaders.js?v=5';
 
 /**
  * V4 Sculpted 3D Wudang IP & Celestial Apparitions Module
@@ -193,25 +193,21 @@ export function buildCloudIpApparitions({
   feishuRoot.name = 'NanyanFeishuFlock';
   root.add(feishuRoot);
 
-  // Shared high-craft detail materials for Feishu eyes, catchlights, cinnabar cord & gilded Wudang Taiji charm
-  const feishuEyeMat = new THREE.MeshPhysicalMaterial({
-    vertexColors: true,
-    roughness: 0.04,
-    metalness: 0.04,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 0.42
-  });
-  const feishuCatchMat = new THREE.MeshBasicMaterial({ color: 0xfffcf5 });
-  const feishuNoseMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.0 });
-  const feishuCordMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.04 });
-  const feishuGoldMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.20,
-    metalness: 0.88,
-    emissive: new THREE.Color(0x4a320c),
-    emissiveIntensity: 0.30
-  });
+  // Per-glider detail material factory so each squirrel fades independently as it arrives from & departs into far clouds
+  function createFeishuDetailMats() {
+    const eye = new THREE.MeshPhysicalMaterial({
+      vertexColors: true, transparent: true, opacity: 0.0,
+      roughness: 0.04, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 0.42
+    });
+    const catchlight = new THREE.MeshBasicMaterial({ color: 0xfffcf5, transparent: true, opacity: 0.0, fog: true });
+    const nose = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.0, roughness: 0.34, metalness: 0.0 });
+    const cord = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.0, roughness: 0.56, metalness: 0.04 });
+    const gold = new THREE.MeshStandardMaterial({
+      vertexColors: true, transparent: true, opacity: 0.0,
+      roughness: 0.20, metalness: 0.88, emissive: new THREE.Color(0x4a320c), emissiveIntensity: 0.30
+    });
+    return { eye, catchlight, nose, cord, gold, all: [eye, catchlight, nose, cord, gold] };
+  }
 
   const TRAIL_SEGS = 22;
   function createGliderTrail() {
@@ -250,23 +246,34 @@ export function buildCloudIpApparitions({
     return { mesh, geo, mat };
   }
 
+  // Open cross-canyon flight arcs ("远云飞来 → 掠过崖畔 → 滑入深壑远云"):
+  // Staggered phases ensure at every moment one glider arrives from far mist, one glides past us, and one soars away!
   const FEISHU_FLOCK_SPECS = [
-    { scale: 1.06, speed: 0.072, phase: 0.24, bankBase: 0.48, bankAmp: 0.22, points: [
-      [-10.4, TERRACE3_Y + 4.1, -129.0], [-6.6, TERRACE3_Y + 3.15, -134.0], [-5.6, TERRACE3_Y + 2.45, -139.6],
-      [-8.4, TERRACE3_Y + 2.85, -145.4], [-13.2, TERRACE3_Y + 3.85, -144.8], [-13.6, TERRACE3_Y + 4.45, -135.8]
+    { scale: 1.08, speed: 0.056, phase: 0.36, bankBase: 0.32, bankAmp: 0.22, points: [
+      [-26.5, TERRACE3_Y + 6.9, -168.0],
+      [-13.8, TERRACE3_Y + 4.4, -150.5],
+      [-6.0,  TERRACE3_Y + 2.82, -136.8],
+      [-11.8, TERRACE3_Y + 1.85, -123.5],
+      [-28.0, TERRACE3_Y + 0.65, -107.0]
     ] },
-    { scale: 0.90, speed: 0.066, phase: 0.42, bankBase: 0.46, bankAmp: 0.20, points: [
-      [-13.8, TERRACE3_Y + 4.9, -133.2], [-9.2, TERRACE3_Y + 3.8, -137.2], [-8.4, TERRACE3_Y + 3.25, -143.2],
-      [-12.0, TERRACE3_Y + 3.9, -149.2], [-16.2, TERRACE3_Y + 5.0, -146.5], [-16.4, TERRACE3_Y + 5.4, -138.8]
+    { scale: 0.92, speed: 0.050, phase: 0.72, bankBase: -0.30, bankAmp: 0.20, points: [
+      [-24.5, TERRACE3_Y + 6.2, -108.5],
+      [-12.2, TERRACE3_Y + 4.3, -124.5],
+      [-8.6,  TERRACE3_Y + 3.35, -139.0],
+      [-15.0, TERRACE3_Y + 2.95, -153.5],
+      [-30.0, TERRACE3_Y + 2.10, -170.0]
     ] },
-    { scale: 0.84, speed: 0.082, phase: 0.72, bankBase: 0.56, bankAmp: 0.24, points: [
-      [-10.2, TERRACE3_Y + 3.2, -128.5], [-6.8, TERRACE3_Y + 2.25, -133.2], [-6.8, TERRACE3_Y + 1.95, -140.0],
-      [-10.8, TERRACE3_Y + 2.55, -144.2], [-13.8, TERRACE3_Y + 3.45, -139.8], [-12.8, TERRACE3_Y + 3.7, -132.5]
+    { scale: 0.86, speed: 0.062, phase: 0.06, bankBase: 0.38, bankAmp: 0.24, points: [
+      [-29.5, TERRACE3_Y + 5.1, -158.0],
+      [-14.8, TERRACE3_Y + 3.25, -145.5],
+      [-7.2,  TERRACE3_Y + 2.15, -134.0],
+      [-13.5, TERRACE3_Y + 1.35, -122.0],
+      [-26.5, TERRACE3_Y + 0.35, -111.0]
     ] }
   ];
 
   const feishuFlock = FEISHU_FLOCK_SPECS.map((spec, idx) => {
-    const curve = new THREE.CatmullRomCurve3(spec.points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'catmullrom', 0.5);
+    const curve = new THREE.CatmullRomCurve3(spec.points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'catmullrom', 0.5);
     const grp = new THREE.Group();
     grp.name = `NanyanFeishuGlider_${idx + 1}`;
     const modelSlot = new THREE.Group();
@@ -278,8 +285,9 @@ export function buildCloudIpApparitions({
       createFeishuVelvetMaterial({ partKind: 1, phaseOffset: idx * 2.15, fogColor: fogAct1 }),
       createFeishuVelvetMaterial({ partKind: 2, phaseOffset: idx * 2.15, fogColor: fogAct1 })
     ];
+    const detailMats = createFeishuDetailMats();
 
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(1.55, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(1.65, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
     hit.userData = { kind: 'feishu' };
     grp.add(hit);
     interactables.push(hit);
@@ -289,7 +297,7 @@ export function buildCloudIpApparitions({
     const startPt = curve.getPoint(spec.phase);
     const history = Array.from({ length: TRAIL_SEGS + 1 }, () => startPt.clone());
     return {
-      spec, curve, grp, modelSlot, furMats, hit, trail, history,
+      spec, curve, grp, modelSlot, furMats, detailMats, hit, trail, history,
       u: spec.phase, initialized: false, tailNode: null
     };
   });
@@ -321,15 +329,15 @@ export function buildCloudIpApparitions({
             obj.material = entry.furMats[2];
             entry.tailNode = obj;
           } else if (obj.name === 'Eyes_Obsidian') {
-            obj.material = feishuEyeMat;
+            obj.material = entry.detailMats.eye;
           } else if (obj.name === 'Eye_Catchlights') {
-            obj.material = feishuCatchMat;
+            obj.material = entry.detailMats.catchlight;
           } else if (obj.name === 'Nose_And_Whiskers') {
-            obj.material = feishuNoseMat;
+            obj.material = entry.detailMats.nose;
           } else if (obj.name === 'Wudang_Charm_Cord') {
-            obj.material = feishuCordMat;
+            obj.material = entry.detailMats.cord;
           } else if (obj.name === 'Wudang_Charm_Gold') {
-            obj.material = feishuGoldMat;
+            obj.material = entry.detailMats.gold;
           }
         });
         entry.modelSlot.add(clone);
@@ -340,76 +348,72 @@ export function buildCloudIpApparitions({
   const feishuGroup = feishuFlock[0].grp;
   const feishuHit = feishuFlock[0].hit;
   const FEISHU_PERCH_POS = new THREE.Vector3(-8.4, TERRACE3_Y + 2.65, -136.5);
-  const FEISHU_HERO_ANCHOR = new THREE.Vector3(-5.65, TERRACE3_Y + 2.75, -135.4);
 
   let feishuSwoopBoost = 0;
   let feishuInspectMix = 0;
+  let feishuAppear = 0;
   const _fPos = new THREE.Vector3(), _fNext = new THREE.Vector3();
   const _fTan = new THREE.Vector3(), _fSide = new THREE.Vector3(), _fUp = new THREE.Vector3(0, 1, 0);
-  const _fQuatOrbit = new THREE.Quaternion(), _fQuatHero = new THREE.Quaternion();
-  const _fMat4 = new THREE.Matrix4(), _fHeroPos = new THREE.Vector3(), _fHeroLook = new THREE.Vector3();
 
   function triggerFeishuGlide() {
     ensureFeishuLoaded();
     markUnlocked('feishu_nanyan');
-    feishuSwoopBoost = 1.0;
-    feishuFlock.forEach((f, i) => {
-      f.u = (0.14 + i * 0.12) % 1.0;
-      f.initialized = false;
-    });
+    feishuSwoopBoost = 0.55;
+    // Stage Lead Glider smoothly on its incoming mist-approach if not already swooping past,
+    // while keeping Gliders 2 & 3 naturally staggered (arriving from afar & departing into far clouds!)
+    if (feishuFlock[0].u < 0.16 || feishuFlock[0].u > 0.58) {
+      feishuFlock[0].u = 0.24;
+      feishuFlock[0].initialized = false;
+    }
   }
 
   function updateFeishu(t, dt, camera, curFog, inspectKind) {
     const isInspecting = inspectKind === 'feishu';
-    if (camera.position.z < -55.0 || isInspecting) ensureFeishuLoaded();
-    const inNanyan = camera.position.z < -102.0 && camera.position.z > -176.0;
-    feishuRoot.visible = inNanyan;
-    if (!inNanyan) return;
+    if (camera.position.z < -35.0 || isInspecting) ensureFeishuLoaded();
+
+    // Smooth cloud-mist emergence as the viewer walks out of Zixiao toward Nanyan chasm (ZERO hard pop-in!)
+    const approach = THREE.MathUtils.smoothstep(-camera.position.z, 76.0, 112.0);
+    const depart = 1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 162.0, 180.0);
+    const targetAppear = isInspecting ? 1.0 : approach * depart;
+    feishuAppear = THREE.MathUtils.damp(feishuAppear, targetAppear, 3.0, dt);
+
+    const vis = feishuAppear > 0.015;
+    feishuRoot.visible = vis;
+    if (!vis) {
+      feishuFlock.forEach((f) => { f.initialized = false; });
+      return;
+    }
 
     feishuInspectMix = THREE.MathUtils.damp(feishuInspectMix, isInspecting ? 1.0 : 0.0, 4.2, dt);
-    feishuSwoopBoost = Math.max(0, feishuSwoopBoost - dt * 0.24);
-    const speedMul = 1.0 + feishuSwoopBoost * 0.85;
+    feishuSwoopBoost = Math.max(0, feishuSwoopBoost - dt * 0.22);
+    // Keep flying naturally even during inspect (gently poetic 0.72x glide cadence — NEVER frozen in midair!)
+    const speedMul = (1.0 + feishuSwoopBoost * 0.55) * THREE.MathUtils.lerp(1.0, 0.72, feishuInspectMix);
 
     feishuFlock.forEach((f, idx) => {
+      const prevU = f.u;
       f.u = (f.u + dt * f.spec.speed * speedMul) % 1.0;
-      f.curve.getPoint(f.u, _fPos);
-      f.curve.getPoint((f.u + 0.014) % 1.0, _fNext);
-
-      if (idx === 0 && feishuInspectMix > 0.005) {
-        // Hero Close-Up Showcase Mode: smoothly glide Lead Feishu into a buoyant 3/4 portrait hover
-        // right outside the Nanyan balustrade so its sparkling eyes, plush coat & Wudang Taiji charm shine!
-        _fHeroPos.set(
-          FEISHU_HERO_ANCHOR.x + Math.sin(t * 0.85) * 0.24,
-          FEISHU_HERO_ANCHOR.y + Math.sin(t * 1.45) * 0.13,
-          FEISHU_HERO_ANCHOR.z + Math.cos(t * 0.72) * 0.18
-        );
-        // Compute orbit quaternion
-        _fMat4.lookAt(_fNext, _fPos, _fUp);
-        _fQuatOrbit.setFromRotationMatrix(_fMat4);
-        // Compute charming heroic 3/4 gliding portrait quaternion showing adorable face, russet back, cinnabar silk ribbons, golden charm & plume tail!
-        _fHeroLook.set(
-          _fHeroPos.x + 2.85 + Math.sin(t * 0.65) * 0.42,
-          _fHeroPos.y - 0.14 + Math.cos(t * 1.1) * 0.14,
-          _fHeroPos.z + 2.25
-        );
-        _fMat4.lookAt(_fHeroLook, _fHeroPos, _fUp);
-        _fQuatHero.setFromRotationMatrix(_fMat4);
-
-        f.grp.position.lerpVectors(_fPos, _fHeroPos, feishuInspectMix);
-        f.grp.quaternion.slerpQuaternions(_fQuatOrbit, _fQuatHero, feishuInspectMix);
-        // Playful banking showcase tilt revealing BOTH adorable glowing eyes + russet cloak + cinnabar collar & golden Taiji charm!
-        const heroBank = -0.34 + Math.sin(t * 1.15) * 0.11;
-        const orbitBank = (f.spec.bankBase || 0.48) + Math.sin(f.u * Math.PI * 2.0 + 0.4) * f.spec.bankAmp;
-        f.grp.rotateZ(THREE.MathUtils.lerp(orbitBank, heroBank, feishuInspectMix));
-        f.grp.rotateX(THREE.MathUtils.lerp(0.0, 0.08 + Math.sin(t * 0.9) * 0.05, feishuInspectMix));
-        f.modelSlot.scale.setScalar(THREE.MathUtils.lerp(f.spec.scale, 1.20, feishuInspectMix));
-      } else {
-        f.grp.position.copy(_fPos);
-        f.grp.lookAt(_fNext);
-        const bank = (f.spec.bankBase || 0.56) + Math.sin(f.u * Math.PI * 2.0 + 0.4) * f.spec.bankAmp;
-        f.grp.rotateZ(bank);
-        f.modelSlot.scale.setScalar(f.spec.scale);
+      if (f.u < prevU) {
+        // Wrapped invisibly deep inside the far mountain clouds — reset trail cleanly
+        f.initialized = false;
       }
+
+      // Open-arc far-mist fade: emerge organically from distant clouds (0->0.16) and dissolve back into clouds (0.84->1.0)
+      const edgeFade = THREE.MathUtils.smoothstep(f.u, 0.0, 0.16) * (1.0 - THREE.MathUtils.smoothstep(f.u, 0.84, 1.0));
+      const gliderOp = feishuAppear * edgeFade;
+      const gVis = gliderOp > 0.015;
+      f.grp.visible = gVis;
+      f.trail.mesh.visible = gVis;
+
+      const uClamped = THREE.MathUtils.clamp(f.u, 0.0, 0.985);
+      f.curve.getPoint(uClamped, _fPos);
+      f.curve.getPoint(Math.min(1.0, uClamped + 0.015), _fNext);
+
+      // Natural organic canyon gliding with gentle updraft wing-banking (continuous pass-by!)
+      f.grp.position.copy(_fPos);
+      f.grp.lookAt(_fNext);
+      const bank = (f.spec.bankBase || 0.34) + Math.sin(f.u * Math.PI * 2.0 + 0.4) * f.spec.bankAmp;
+      f.grp.rotateZ(bank);
+      f.modelSlot.scale.setScalar(f.spec.scale * THREE.MathUtils.lerp(1.0, 1.12, feishuInspectMix * (idx === 0 ? 1.0 : 0.35)));
 
       if (f.tailNode) {
         f.tailNode.rotation.y = Math.sin(t * 3.2 + idx * 1.8) * 0.14;
@@ -418,16 +422,24 @@ export function buildCloudIpApparitions({
 
       for (const fm of f.furMats) {
         fm.uniforms.uTime.value = t;
-        fm.uniforms.uInspectMix.value = idx === 0 ? feishuInspectMix : feishuInspectMix * 0.45;
+        fm.uniforms.uInspectMix.value = idx === 0 ? feishuInspectMix : feishuInspectMix * 0.55;
+        fm.uniforms.uOpacity.value = gliderOp;
         if (curFog) fm.uniforms.uFogColor.value.copy(curFog);
+      }
+      for (const dm of f.detailMats.all) {
+        dm.opacity = gliderOp;
+        dm.depthWrite = gliderOp > 0.65;
       }
 
       f.trail.mat.uniforms.uTime.value = t;
-      f.trail.mat.uniforms.uOpacity.value = (idx === 0 ? (1.0 - feishuInspectMix * 0.88) : 1.0) * (0.36 + feishuSwoopBoost * 0.38);
+      f.trail.mat.uniforms.uOpacity.value = (0.34 + feishuSwoopBoost * 0.32) * gliderOp;
 
       const curPos = f.grp.position;
       if (!f.initialized) {
-        for (let i = 0; i <= TRAIL_SEGS; i++) f.history[i].copy(curPos);
+        for (let i = 0; i <= TRAIL_SEGS; i++) {
+          f.curve.getPoint(Math.max(0.0, uClamped - i * 0.0028), f.history[i]);
+        }
+        f.history[0].copy(curPos);
         f.initialized = true;
       } else {
         for (let i = TRAIL_SEGS; i > 0; i--) f.history[i].copy(f.history[i - 1]);

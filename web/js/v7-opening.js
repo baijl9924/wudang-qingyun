@@ -23,8 +23,8 @@ import { createMirrorWaterSystem } from './opening/mirror-water.js?v=5';
 import { buildMountainEnvironment } from './opening/environment.js?v=6';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=6';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=5';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=8';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=10';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=9';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=11';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=8';
 
 gsap.registerPlugin(ScrollTrigger);

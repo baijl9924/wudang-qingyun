@@ -320,8 +320,8 @@ export function createOpeningHudAndInspect({
     state.inspecting = {
       kind: 'feishu',
       viewP: 0.645,
-      camPos: new THREE.Vector3(-1.4, TERRACE3_Y + 3.55, -131.5),
-      lookPos: new THREE.Vector3(-5.65, TERRACE3_Y + 2.74, -135.4)
+      camPos: new THREE.Vector3(-1.2, TERRACE3_Y + 3.50, -130.8),
+      lookPos: new THREE.Vector3(-7.4, TERRACE3_Y + 2.82, -137.4)
     };
     if (cloudIp && typeof cloudIp.triggerFeishuGlide === 'function') {
       cloudIp.triggerFeishuGlide();
@@ -726,7 +726,7 @@ export function createOpeningHudAndInspect({
         maxDist = 28.0;
         minDist = 3.0;
       } else if (item.kind === 'feishu') {
-        if (camera.position.z > -108.0 || camera.position.z < -166.0) {
+        if (camera.position.z > -100.0 || camera.position.z < -172.0) {
           item.el.style.opacity = '0';
           item.el.classList.remove('is-live');
           continue;
