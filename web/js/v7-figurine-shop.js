@@ -376,10 +376,10 @@ function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRedrawn) 
   }));
   const backMat = markOwned(new THREE.MeshPhysicalMaterial({
     map: backTex,
-    roughness: 0.56,
-    metalness: 0.03,
-    clearcoat: 0.14,
-    clearcoatRoughness: 0.44
+    color: 0xd6d0c4,
+    roughness: 0.82,
+    metalness: 0.0,
+    clearcoat: 0.0
   }));
 
   const cardMesh = new THREE.Mesh(
@@ -648,13 +648,15 @@ export function initWudangFigurineShop({
       setLoaderState('三维画布上下文已暂停，稍候自动恢复', { spinner: false, retry: false });
     });
     renderer.domElement.addEventListener('webglcontextrestored', () => {
+      if (state.disposed) return;
       state.contextLost = false;
       rebuildEnvironment();
       if (plinthTopTex) plinthTopTex.needsUpdate = true;
       if (activeModelWrap?.userData?.isPostcardExhibit && typeof activeModelWrap.userData.repaint === 'function') {
         activeModelWrap.userData.repaint();
       }
-      hideLoader();
+      if (activeModelWrap) hideLoader();
+      else loadModelForActiveItem();
       renderOneFrame();
       wakeLoop();
     });
