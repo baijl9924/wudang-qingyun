@@ -212,38 +212,131 @@
   max-width: 54ch;
 }
 .sh-card-stage {
+  --sh-thick: 8px;
+  --sh-half-t: 4px;
   width: 100%;
   max-width: min(740px, 90vw, 80vh);
-  perspective: 2000px;
+  perspective: 2200px;
   position: relative;
-  padding: 4px 0;
+  padding: 6px 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
 }
-.sh-card-stage::before {
-  content: "";
+.sh-card-stage.is-dragging {
+  cursor: grabbing;
+}
+.sh-card-floor-glow {
   position: absolute;
   inset: 10% 6% -6% 6%;
-  background: radial-gradient(ellipse at center, rgba(212, 175, 106, 0.20) 0%, rgba(0, 0, 0, 0) 70%);
+  background: radial-gradient(ellipse at center, rgba(212, 175, 106, 0.22) 0%, rgba(0, 0, 0, 0) 70%);
   filter: blur(26px);
   pointer-events: none;
+  transform-origin: center center;
 }
 .sh-card-tilt {
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 2;
   transform-style: preserve-3d;
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 .sh-card-flipper {
   position: relative;
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.88s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* IMPORTANT: NEVER put will-change: opacity on preserve-3d containers (CSS Transforms L2 flattens them!) */
+.shichen-modal.open .sh-card-tilt,
+.shichen-modal.open .sh-card-flipper {
   will-change: transform;
 }
-.sh-card-flipper.is-back {
-  transform: rotateY(180deg);
+.shichen-modal.open .sh-card-sheen,
+.shichen-modal.open .sh-card-floor-glow {
+  will-change: transform, opacity;
+}
+/* Solid gilded core layers inside the 8px slab so rounded corners never show a gap at ±90° */
+.sh-card-core {
+  position: absolute;
+  inset: 1px;
+  border-radius: 3px;
+  pointer-events: none;
+  backface-visibility: visible;
+  background: linear-gradient(135deg, #8B682C 0%, #D4AE60 36%, #F5DFA0 52%, #B68C3D 78%, #775620 100%);
+}
+.sh-card-core-1 { transform: translateZ(2px); }
+.sh-card-core-2 { transform: translateZ(0px); }
+.sh-card-core-3 { transform: translateZ(-2px); }
+/* Genuine 3D brushed-gold foil rim edges spanning z ∈ [-4px, +4px] */
+.sh-card-edge {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  backface-visibility: visible;
+  transform-origin: center center;
+}
+.sh-card-edge-right,
+.sh-card-edge-left {
+  top: 1px;
+  bottom: 1px;
+  width: var(--sh-thick);
+  background:
+    linear-gradient(
+      90deg,
+      #7A5820 0%,
+      #D7B060 22%,
+      #FFF0BB 50%,
+      #CFA34E 78%,
+      #6D4D1A 100%
+    );
+  box-shadow: inset 0 0 1px rgba(255, 248, 224, 0.72);
+}
+.sh-card-edge-right {
+  right: 0;
+  transform: translateX(50%) rotateY(90deg);
+}
+.sh-card-edge-left {
+  left: 0;
+  transform: translateX(-50%) rotateY(-90deg);
+}
+.sh-card-edge-top,
+.sh-card-edge-bottom {
+  left: 1px;
+  right: 1px;
+  height: var(--sh-thick);
+  background:
+    linear-gradient(
+      180deg,
+      #7A5820 0%,
+      #D7B060 24%,
+      #FFF0BB 50%,
+      #CFA34E 76%,
+      #6D4D1A 100%
+    );
+  box-shadow: inset 0 0 1px rgba(255, 248, 224, 0.68);
+}
+.sh-card-edge-top {
+  top: 0;
+  transform: translateY(-50%) rotateX(90deg);
+}
+.sh-card-edge-bottom {
+  bottom: 0;
+  transform: translateY(50%) rotateX(-90deg);
+}
+.sh-edge-glint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 248, 224, 0.08) 0%,
+    rgba(255, 246, 214, 0.56) 34%,
+    rgba(255, 252, 238, 0.92) 50%,
+    rgba(255, 246, 214, 0.54) 66%,
+    rgba(255, 248, 224, 0.08) 100%
+  );
+  opacity: 0.22;
 }
 .sh-card-face {
   position: absolute;
@@ -252,43 +345,58 @@
   -webkit-backface-visibility: hidden;
   border-radius: 3px;
   overflow: hidden;
-  cursor: pointer;
   box-shadow:
     0 34px 86px rgba(0, 0, 0, 0.70),
     0 8px 24px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(246, 241, 231, 0.14);
+    0 0 0 1px rgba(222, 186, 118, 0.30);
+}
+.sh-card-face-front {
+  transform: translateZ(var(--sh-half-t));
 }
 .sh-card-face-back {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(var(--sh-half-t));
 }
 .sh-card-face canvas {
   width: 100%;
   height: 100%;
   display: block;
+  -webkit-user-drag: none;
 }
+/* Composite-only oversized specular gold-foil layer (driven by transform + opacity only) */
 .sh-card-sheen {
   position: absolute;
-  inset: 0;
+  top: -60%;
+  left: -60%;
+  width: 220%;
+  height: 220%;
   pointer-events: none;
   background:
     radial-gradient(
-      circle 420px at var(--mx, 50%) var(--my, 35%),
-      rgba(255, 240, 194, 0.24) 0%,
-      rgba(223, 182, 100, 0.08) 38%,
-      rgba(255, 240, 194, 0) 70%
+      circle 36% at 50% 50%,
+      rgba(255, 242, 200, 0.28) 0%,
+      rgba(224, 184, 104, 0.11) 36%,
+      rgba(255, 240, 194, 0) 68%
     ),
     linear-gradient(
-      118deg,
-      rgba(255, 244, 210, 0) 32%,
-      rgba(255, 242, 198, 0.12) 48%,
-      rgba(255, 244, 210, 0) 64%
+      116deg,
+      rgba(255, 244, 210, 0) 39%,
+      rgba(255, 244, 206, 0.16) 47%,
+      rgba(255, 249, 224, 0.30) 50%,
+      rgba(255, 242, 198, 0.14) 53%,
+      rgba(255, 244, 210, 0) 61%
     );
   mix-blend-mode: screen;
   opacity: 0;
-  transition: opacity 0.35s;
 }
-.sh-card-stage:hover .sh-card-sheen {
-  opacity: 1;
+@media (max-width: 640px) {
+  .sh-card-stage {
+    perspective: 1450px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-gallery-stage {
+    transition: none;
+  }
 }
 .sh-dock {
   display: flex;

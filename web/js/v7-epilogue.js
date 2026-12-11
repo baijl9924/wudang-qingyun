@@ -100,10 +100,14 @@ export function initV7Epilogue({
   const daoistCodeEl = document.getElementById('shichenDaoistCode');
   const memoryLineEl = document.getElementById('shichenMemoryLine');
   const cardStageEl = document.getElementById('shichenCardStage');
+  const cardGlowEl = document.getElementById('shichenCardGlow');
   const cardTiltEl = document.getElementById('shichenCardTilt');
   const cardFlipperEl = document.getElementById('shichenCardFlipper');
   const frontCanvasEl = document.getElementById('shichenFrontCanvas');
   const backCanvasEl = document.getElementById('shichenBackCanvas');
+  const frontSheenEl = cardStageEl ? cardStageEl.querySelector('.sh-card-sheen-front') : null;
+  const backSheenEl = cardStageEl ? cardStageEl.querySelector('.sh-card-sheen-back') : null;
+  const edgeGlintEls = cardStageEl ? Array.from(cardStageEl.querySelectorAll('.sh-edge-glint')) : [];
   const flipBtn = document.getElementById('shichenFlipBtn');
   const flipLabelEl = document.getElementById('shichenFlipLabel');
   const exportWallBtn = document.getElementById('shichenExportWallBtn');
@@ -294,11 +298,62 @@ export function initV7Epilogue({
 
   /* ==========================================================================
      2. V9 ZERO-CONFIG CENTERED 3D DUAL-SIDED 「武当云海时辰笺」 MODAL
+        3-Layer Tactile Motion:
+          (1) 1.2s 3D Spin-In Entrance + Gold-Foil Sweep
+          (2) Idle Gilded Breathing Sway (~8s cycle, ±6° Y / ±1.8° X)
+          (3) 360° Horizontal Drag-to-Spin + Inertia + Magnetic Snap + 8px Gold Edges
      ========================================================================== */
+  const SHICHEN_DEFAULT_HINT = '左右拖拽 360° 盘玩或轻点翻面 · 轻点朱砂白文印可换一字 · 零 AI 武当实景鎏金典藏';
+  const reducedMotionMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const isReducedMotion = () => Boolean(reducedMotionMq && reducedMotionMq.matches);
+
   let isCardBack = false;
   let frontMeta = null;
   let backMeta = null;
   let modalClockTimer = 0;
+
+  const card3D = {
+    rafId: 0,
+    lastTs: 0,
+    rotY: 0,
+    rotX: 0,
+    scale: 1,
+    renderRotY: 0,
+    renderRotX: 0,
+    renderScale: 1,
+    targetRotY: 0,
+    targetRotX: 0,
+    velY: 0,
+    velX: 0,
+    scaleVel: 0,
+    entranceActive: false,
+    entranceStartTs: 0,
+    entranceDuration: 1.2,
+    entranceFromY: -26,
+    entranceFromX: 8,
+    idlePhase: 0,
+    idleBlend: 0,
+    hovering: false,
+    hoverNX: 0,
+    hoverNY: 0,
+    hoverCurX: 0,
+    hoverCurY: 0,
+    pointerDown: false,
+    pointerId: null,
+    hasDragged: false,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    lastMoveTs: 0,
+    totalTravel: 0,
+    dragVelY: 0,
+    lastFaceIdx: 0,
+    lastFlipSoundTs: 0,
+    sheenX: 0,
+    sheenY: 0,
+    sheenOp: 0
+  };
 
   function playCardFlipFoley() {
     // Routed through unified spatial Web Audio engine (respects global mute + courtyard IR!)
@@ -308,6 +363,305 @@ export function initV7Epilogue({
   function playSealStampFoley() {
     // Physically modeled Shoushan stone seal on Xuan paper (replaces raw 528Hz sine beep!)
     wudangAudio.playSealStamp({ gain: 0.56, pan: 0 });
+  }
+
+  function faceIndexFromAngle(deg) {
+    return Math.round(deg / 180);
+  }
+
+  function isBackFaceIndex(idx) {
+    return ((idx % 2) + 2) % 2 === 1;
+  }
+
+  function syncCardSideUI(nextBack, withSound = false) {
+    isCardBack = !!nextBack;
+    if (cardFlipperEl) cardFlipperEl.classList.toggle('is-back', isCardBack);
+    if (flipBtn) flipBtn.classList.toggle('on-back', isCardBack);
+    if (flipLabelEl) flipLabelEl.textContent = isCardBack ? '翻回正面 · 细赏馆藏画境' : '翻面细赏花笺背面';
+    lastRenderMeta = isCardBack ? backMeta : frontMeta;
+    if (withSound) {
+      const now = performance.now();
+      if (now - card3D.lastFlipSoundTs > 180) {
+        card3D.lastFlipSoundTs = now;
+        playCardFlipFoley();
+      }
+    }
+  }
+
+  function syncFaceFromAngle(deg, withSound = false) {
+    const idx = faceIndexFromAngle(deg);
+    if (idx !== card3D.lastFaceIdx) {
+      card3D.lastFaceIdx = idx;
+      syncCardSideUI(isBackFaceIndex(idx), withSound);
+    }
+  }
+
+  function applyCard3DVisuals(ry, rx, sc, sx, sy, sOp) {
+    card3D.renderRotY = ry;
+    card3D.renderRotX = rx;
+    card3D.renderScale = sc;
+
+    const radY = (ry * Math.PI) / 180;
+    const sinY = Math.sin(radY);
+    const absSinY = Math.abs(sinY);
+    const absCosY = Math.abs(Math.cos(radY));
+
+    // Gently recede along -Z as card turns toward ±90° so the near edge never overlaps header text or dock buttons
+    const pullZ = -(absSinY * 220);
+
+    if (cardTiltEl) {
+      cardTiltEl.style.transform = `translate3d(0, 0, ${pullZ.toFixed(1)}px) scale3d(${sc.toFixed(4)}, ${sc.toFixed(4)}, 1) rotateX(${rx.toFixed(2)}deg)`;
+    }
+    if (cardFlipperEl) {
+      cardFlipperEl.style.transform = `rotateY(${ry.toFixed(2)}deg)`;
+    }
+
+    // Dynamic metallic glint along the 8px brushed-gold side rims peaking near ±90°
+    if (edgeGlintEls.length) {
+      const glintOp = (0.16 + 0.84 * Math.pow(absSinY, 1.25)).toFixed(3);
+      for (let i = 0; i < edgeGlintEls.length; i++) {
+        edgeGlintEls[i].style.opacity = glintOp;
+      }
+    }
+
+    // Dynamic museum plinth floor glow narrows naturally as card rotates edge-on
+    if (cardGlowEl) {
+      const glowScaleX = (0.28 + 0.72 * absCosY).toFixed(3);
+      const glowShiftX = (sinY * 14).toFixed(1);
+      const glowOp = (0.52 + 0.48 * absCosY).toFixed(3);
+      cardGlowEl.style.transform = `translate3d(${glowShiftX}px, 0, 0) scaleX(${glowScaleX})`;
+      cardGlowEl.style.opacity = glowOp;
+    }
+
+    // Composite-only specular foil sweep (translate3d + opacity, zero paint repaints)
+    const tx = Math.max(-24, Math.min(24, sx * 24));
+    const ty = Math.max(-18, Math.min(18, sy * 18));
+    const clampedOp = Math.max(0, Math.min(0.85, sOp)).toFixed(3);
+    if (frontSheenEl) {
+      frontSheenEl.style.transform = `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0)`;
+      frontSheenEl.style.opacity = clampedOp;
+    }
+    if (backSheenEl) {
+      backSheenEl.style.transform = `translate3d(${(-tx).toFixed(2)}%, ${ty.toFixed(2)}%, 0)`;
+      backSheenEl.style.opacity = clampedOp;
+    }
+  }
+
+  function stopCard3DLoop() {
+    if (card3D.rafId) {
+      cancelAnimationFrame(card3D.rafId);
+      card3D.rafId = 0;
+    }
+  }
+
+  function stepCard3D(now) {
+    card3D.rafId = 0;
+    if (!modalOpen) return;
+
+    const rawDt = card3D.lastTs ? (now - card3D.lastTs) / 1000 : 1 / 60;
+    card3D.lastTs = now;
+    const dt = Math.max(0.001, Math.min(0.16, rawDt));
+    const reduced = isReducedMotion();
+
+    let renderY = card3D.rotY;
+    let renderX = card3D.rotX;
+    let renderS = card3D.scale;
+    let targetSheenX = 0;
+    let targetSheenY = 0;
+    let targetSheenOp = 0;
+    let keepRunning = !reduced;
+
+    if (card3D.entranceActive) {
+      const elapsedSec = Math.max(0, (now - card3D.entranceStartTs) / 1000);
+      const t = Math.min(1, elapsedSec / card3D.entranceDuration);
+      const ease = 1 - Math.pow(1 - t, 3.6);
+      card3D.rotY = card3D.entranceFromY * (1 - ease);
+      card3D.rotX = card3D.entranceFromX * (1 - ease);
+      card3D.scale = 0.955 + 0.045 * ease;
+      renderY = card3D.rotY;
+      renderX = card3D.rotX;
+      renderS = card3D.scale;
+
+      // Diagonal gold-foil light sweep during 1.2s entrance spin-in
+      const sweep = Math.min(1, t / 0.92);
+      const sweepEase = 1 - Math.pow(1 - sweep, 2.2);
+      card3D.sheenX = -0.82 + 1.64 * sweepEase;
+      card3D.sheenY = -0.32 + 0.64 * sweepEase;
+      card3D.sheenOp = Math.sin(Math.PI * sweep) * 0.74;
+
+      if (t >= 1) {
+        card3D.entranceActive = false;
+        card3D.rotY = 0;
+        card3D.rotX = 0;
+        card3D.scale = 1;
+        card3D.targetRotY = 0;
+        card3D.targetRotX = 0;
+        card3D.velY = 0;
+        card3D.velX = 0;
+        card3D.idlePhase = 0;
+        card3D.idleBlend = 0;
+      }
+      applyCard3DVisuals(renderY, renderX, renderS, card3D.sheenX, card3D.sheenY, card3D.sheenOp);
+      card3D.rafId = requestAnimationFrame(stepCard3D);
+      return;
+    }
+
+    if (card3D.pointerDown) {
+      keepRunning = true;
+      card3D.idleBlend = Math.max(0, card3D.idleBlend - dt * 7);
+      card3D.hoverCurX += (0 - card3D.hoverCurX) * (1 - Math.exp(-12 * dt));
+      card3D.hoverCurY += (0 - card3D.hoverCurY) * (1 - Math.exp(-12 * dt));
+      renderY = card3D.rotY;
+      renderX = card3D.rotX;
+      renderS = card3D.scale;
+
+      const radY = (renderY * Math.PI) / 180;
+      targetSheenX = Math.sin(radY) * 0.78;
+      targetSheenY = Math.max(-0.5, Math.min(0.5, -renderX / 22));
+      targetSheenOp = card3D.hasDragged ? (0.34 + 0.42 * Math.abs(Math.sin(radY * 1.35))) : 0.48;
+    } else {
+      // Critically/near-critically damped magnetic spring to nearest 0° / 180° face (sub-stepped for frame-rate independence)
+      const subSteps = Math.min(10, Math.max(1, Math.ceil(dt / 0.014)));
+      const h = dt / subSteps;
+      const kY = 48;
+      const cY = 12.2;
+      const kX = 64;
+      const cX = 14.4;
+      const kS = 140;
+      const cS = 20;
+
+      for (let i = 0; i < subSteps; i++) {
+        const ay = (card3D.targetRotY - card3D.rotY) * kY - card3D.velY * cY;
+        card3D.velY += ay * h;
+        card3D.rotY += card3D.velY * h;
+
+        const ax = (card3D.targetRotX - card3D.rotX) * kX - card3D.velX * cX;
+        card3D.velX += ax * h;
+        card3D.rotX += card3D.velX * h;
+
+        const as = (1 - card3D.scale) * kS - card3D.scaleVel * cS;
+        card3D.scaleVel += as * h;
+        card3D.scale += card3D.scaleVel * h;
+      }
+
+      const settledY = Math.abs(card3D.targetRotY - card3D.rotY) < 0.22 && Math.abs(card3D.velY) < 0.6;
+      const settledX = Math.abs(card3D.targetRotX - card3D.rotX) < 0.12 && Math.abs(card3D.velX) < 0.35;
+      const settledS = Math.abs(1 - card3D.scale) < 0.001 && Math.abs(card3D.scaleVel) < 0.008;
+
+      if (settledY) {
+        card3D.rotY = card3D.targetRotY;
+        card3D.velY = 0;
+        // Silently normalize multi-turn angles modulo 360° (0° front / 180° back) with zero visual jump
+        const normY = isBackFaceIndex(faceIndexFromAngle(card3D.targetRotY)) ? 180 : 0;
+        card3D.rotY = normY;
+        card3D.targetRotY = normY;
+        card3D.lastFaceIdx = normY === 180 ? 1 : 0;
+      }
+      if (settledX) {
+        card3D.rotX = card3D.targetRotX;
+        card3D.velX = 0;
+      }
+      if (settledS) {
+        card3D.scale = 1;
+        card3D.scaleVel = 0;
+      }
+
+      const isSpinning = Math.abs(card3D.targetRotY - card3D.rotY) > 1.8 || Math.abs(card3D.velY) > 8;
+      if (isSpinning || !settledY || !settledX || !settledS) {
+        keepRunning = true;
+      }
+
+      // Smooth hover tilt (desktop fine pointer only)
+      const hoverLerp = 1 - Math.exp(-9 * dt);
+      const wantHoverY = (!reduced && card3D.hovering && !isSpinning) ? card3D.hoverNX * 15.5 : 0;
+      const wantHoverX = (!reduced && card3D.hovering && !isSpinning) ? -card3D.hoverNY * 10.5 : 0;
+      card3D.hoverCurY += (wantHoverY - card3D.hoverCurY) * hoverLerp;
+      card3D.hoverCurX += (wantHoverX - card3D.hoverCurX) * hoverLerp;
+
+      // Gentle idle "gilded breathing sway" (~8.1s period, ±6° Y / ±1.8° X) when untouched
+      if (!reduced && !card3D.hovering && !isSpinning) {
+        card3D.idleBlend = Math.min(1, card3D.idleBlend + dt * 1.15);
+        card3D.idlePhase += dt;
+      } else {
+        card3D.idleBlend = Math.max(0, card3D.idleBlend - dt * 4.5);
+      }
+
+      const swayY = Math.sin(card3D.idlePhase * 0.78) * 6.0 * card3D.idleBlend;
+      const swayX = Math.sin(card3D.idlePhase * 0.56 + 0.7) * 1.8 * card3D.idleBlend;
+
+      renderY = card3D.rotY + swayY + card3D.hoverCurY;
+      renderX = card3D.rotX + swayX + card3D.hoverCurX;
+      renderS = card3D.scale;
+
+      if (isSpinning) {
+        const radY = (renderY * Math.PI) / 180;
+        targetSheenX = Math.sin(radY) * 0.75;
+        targetSheenY = -renderX / 24;
+        targetSheenOp = 0.28 + 0.44 * Math.abs(Math.sin(radY * 1.3));
+      } else if (card3D.hovering && !reduced) {
+        targetSheenX = card3D.hoverNX * 1.45;
+        targetSheenY = card3D.hoverNY * 1.05;
+        targetSheenOp = 0.62;
+      } else if (!reduced && card3D.idleBlend > 0.01) {
+        targetSheenX = Math.sin(card3D.idlePhase * 0.78) * 0.56;
+        targetSheenY = Math.cos(card3D.idlePhase * 0.56 + 0.7) * 0.22;
+        targetSheenOp = (0.20 + 0.18 * (0.5 + 0.5 * Math.cos(card3D.idlePhase * 0.78))) * card3D.idleBlend;
+      } else {
+        targetSheenX = 0;
+        targetSheenY = 0;
+        targetSheenOp = 0;
+      }
+    }
+
+    const sheenLerp = 1 - Math.exp(-8.5 * dt);
+    card3D.sheenX += (targetSheenX - card3D.sheenX) * sheenLerp;
+    card3D.sheenY += (targetSheenY - card3D.sheenY) * sheenLerp;
+    card3D.sheenOp += (targetSheenOp - card3D.sheenOp) * sheenLerp;
+
+    applyCard3DVisuals(renderY, renderX, renderS, card3D.sheenX, card3D.sheenY, card3D.sheenOp);
+
+    if (keepRunning) {
+      card3D.rafId = requestAnimationFrame(stepCard3D);
+    }
+  }
+
+  function startCard3DLoop() {
+    if (!modalOpen || card3D.rafId) return;
+    card3D.lastTs = performance.now();
+    card3D.rafId = requestAnimationFrame(stepCard3D);
+  }
+
+  function flipCardByStep(dir = 1, withSound = true) {
+    card3D.entranceActive = false;
+    card3D.idleBlend = 0;
+    const baseIdx = faceIndexFromAngle(card3D.targetRotY);
+    const nextIdx = baseIdx + (dir < 0 ? -1 : 1);
+    card3D.targetRotY = nextIdx * 180;
+    card3D.targetRotX = 0;
+    card3D.lastFaceIdx = nextIdx;
+    syncCardSideUI(isBackFaceIndex(nextIdx), withSound);
+
+    if (isReducedMotion()) {
+      const normY = isBackFaceIndex(nextIdx) ? 180 : 0;
+      card3D.rotY = normY;
+      card3D.targetRotY = normY;
+      card3D.rotX = 0;
+      card3D.velY = 0;
+      card3D.velX = 0;
+      card3D.lastFaceIdx = normY === 180 ? 1 : 0;
+      applyCard3DVisuals(normY, 0, 1, 0, 0, 0);
+    } else {
+      startCard3DLoop();
+    }
+  }
+
+  function setCardSide(nextBack, withSound = true) {
+    const wantBack = !!nextBack;
+    if (wantBack === isCardBack && !card3D.entranceActive) {
+      syncCardSideUI(wantBack, false);
+      return;
+    }
+    flipCardByStep(1, withSound);
   }
 
   function buildResolvedConfig(opts = {}) {
@@ -366,20 +720,50 @@ export function initV7Epilogue({
     return lastRenderMeta;
   }
 
-  function setCardSide(nextBack, withSound = true) {
-    isCardBack = !!nextBack;
-    if (cardFlipperEl) cardFlipperEl.classList.toggle('is-back', isCardBack);
-    if (flipBtn) flipBtn.classList.toggle('on-back', isCardBack);
-    if (flipLabelEl) flipLabelEl.textContent = isCardBack ? '翻回正面 · 细赏馆藏画境' : '翻面细赏花笺背面';
-    if (withSound) playCardFlipFoley();
-  }
-
   function openShichenModal(opts = {}) {
     activeConfig = buildResolvedConfig(opts);
     modalOpen = true;
     setSummitTriggerVisible(false);
-    setCardSide(false, false);
-    if (exportHintEl) exportHintEl.textContent = '轻点卡片翻看正反双面 · 轻点朱砂白文印可换一字 · 零 AI 武当实景鎏金典藏';
+    stopCard3DLoop();
+
+    card3D.lastFaceIdx = 0;
+    syncCardSideUI(false, false);
+    if (exportHintEl) exportHintEl.textContent = SHICHEN_DEFAULT_HINT;
+
+    card3D.pointerDown = false;
+    card3D.pointerId = null;
+    card3D.hasDragged = false;
+    card3D.hovering = false;
+    card3D.hoverCurX = 0;
+    card3D.hoverCurY = 0;
+    card3D.velY = 0;
+    card3D.velX = 0;
+    card3D.scaleVel = 0;
+    card3D.idlePhase = 0;
+    card3D.idleBlend = 0;
+    card3D.targetRotY = 0;
+    card3D.targetRotX = 0;
+    if (cardStageEl) {
+      cardStageEl.classList.remove('is-dragging', 'is-seal-hover');
+    }
+
+    if (isReducedMotion()) {
+      card3D.entranceActive = false;
+      card3D.rotY = 0;
+      card3D.rotX = 0;
+      card3D.scale = 1;
+      applyCard3DVisuals(0, 0, 1, 0, 0, 0);
+    } else {
+      card3D.entranceActive = true;
+      card3D.entranceStartTs = performance.now();
+      card3D.rotY = card3D.entranceFromY;
+      card3D.rotX = card3D.entranceFromX;
+      card3D.scale = 0.955;
+      card3D.sheenX = -0.82;
+      card3D.sheenY = -0.32;
+      card3D.sheenOp = 0;
+      applyCard3DVisuals(card3D.rotY, card3D.rotX, card3D.scale, card3D.sheenX, card3D.sheenY, 0);
+    }
 
     if (modalEl) {
       modalEl.classList.add('open');
@@ -388,6 +772,7 @@ export function initV7Epilogue({
     document.body.classList.add('shichen-open');
 
     redrawShichenPreview();
+    if (!isReducedMotion()) startCard3DLoop();
     if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
       Promise.allSettled([
         document.fonts.load('400 32px "WudangSerif"'),
@@ -409,6 +794,15 @@ export function initV7Epilogue({
   function closeShichenModal() {
     if (!modalOpen) return;
     modalOpen = false;
+    stopCard3DLoop();
+    card3D.pointerDown = false;
+    card3D.pointerId = null;
+    card3D.hasDragged = false;
+    card3D.hovering = false;
+    card3D.entranceActive = false;
+    if (cardStageEl) {
+      cardStageEl.classList.remove('is-dragging', 'is-seal-hover');
+    }
     if (modalClockTimer) {
       clearInterval(modalClockTimer);
       modalClockTimer = 0;
@@ -448,52 +842,195 @@ export function initV7Epilogue({
     return lastExportMeta;
   }
 
-  // Smooth mouse-tracked 3D tilt + metallic gold-foil shimmer
-  if (cardStageEl && cardTiltEl) {
-    cardStageEl.addEventListener('pointermove', (e) => {
-      const rect = cardStageEl.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
-      const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-      cardTiltEl.style.transform = `rotateX(${(-ny * 6.5).toFixed(2)}deg) rotateY(${(nx * 8.5).toFixed(2)}deg)`;
-      const mx = `${((nx + 0.5) * 100).toFixed(1)}%`;
-      const my = `${((ny + 0.5) * 100).toFixed(1)}%`;
-      cardStageEl.querySelectorAll('.sh-card-sheen').forEach((s) => {
-        s.style.setProperty('--mx', mx);
-        s.style.setProperty('--my', my);
-      });
-    });
-    cardStageEl.addEventListener('pointerleave', () => {
-      cardTiltEl.style.transform = 'rotateX(0deg) rotateY(0deg)';
-    });
+  function isPointOverSeal(clientX, clientY) {
+    if (!activeConfig) return false;
+    const cosY = Math.cos((card3D.renderRotY * Math.PI) / 180);
+    if (Math.abs(cosY) < 0.42) return false;
+    const showingBack = cosY < 0;
+    const canvasNode = showingBack ? backCanvasEl : frontCanvasEl;
+    const meta = showingBack ? backMeta : frontMeta;
+    if (!canvasNode || !meta?.sealBox) return false;
+    const rect = canvasNode.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 20) return false;
+    const cx = ((clientX - rect.left) / rect.width) * canvasNode.width;
+    const cy = ((clientY - rect.top) / rect.height) * canvasNode.height;
+    const sb = meta.sealBox;
+    return cx >= sb.x - 24 && cx <= sb.x + sb.size + 24 && cy >= sb.y - 24 && cy <= sb.y + sb.size + 24;
   }
 
-  // Click carved red seal -> cycle seal char; click anywhere else on card -> flip 3D!
-  function bindCardFaceInteraction(canvasNode, getMeta) {
-    if (!canvasNode) return;
-    canvasNode.addEventListener('click', (e) => {
-      if (!activeConfig) return;
-      const meta = getMeta();
-      if (meta?.sealBox) {
-        const rect = canvasNode.getBoundingClientRect();
-        const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvasNode.width;
-        const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvasNode.height;
-        const sb = meta.sealBox;
-        if (cx >= sb.x - 24 && cx <= sb.x + sb.size + 24 && cy >= sb.y - 24 && cy <= sb.y + sb.size + 24) {
-          const curIdx = CURATED_SEAL_CHARS.indexOf(activeConfig.sealChar);
-          activeConfig.sealChar = CURATED_SEAL_CHARS[(curIdx + 1) % CURATED_SEAL_CHARS.length];
-          playSealStampFoley();
-          redrawShichenPreview();
-          if (exportHintEl) exportHintEl.textContent = `已重落朱砂白文印「${activeConfig.sealChar}」`;
+  function triggerSealCycle() {
+    if (!activeConfig) return;
+    const curIdx = CURATED_SEAL_CHARS.indexOf(activeConfig.sealChar);
+    activeConfig.sealChar = CURATED_SEAL_CHARS[(curIdx + 1) % CURATED_SEAL_CHARS.length];
+    playSealStampFoley();
+    redrawShichenPreview();
+    if (exportHintEl) exportHintEl.textContent = `已重落朱砂白文印「${activeConfig.sealChar}」`;
+    // Subtle physical stamp recoil on the gilded card
+    if (!isReducedMotion()) {
+      card3D.scaleVel = -0.34;
+      card3D.velX += 26;
+      startCard3DLoop();
+    }
+  }
+
+  // Unified 360° Drag-to-Spin + Hover Tilt + Click-vs-Drag Decoupling on #shichenCardStage
+  if (cardStageEl && cardTiltEl && cardFlipperEl) {
+    const DRAG_THRESHOLD_PX = 6;
+
+    cardStageEl.addEventListener('pointerdown', (e) => {
+      if (!modalOpen) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      // Bake currently rendered pose into base pose so handoff from entrance/sway/hover has zero jump
+      card3D.rotY = card3D.renderRotY;
+      card3D.rotX = card3D.renderRotX;
+      card3D.scale = card3D.renderScale;
+      card3D.entranceActive = false;
+      card3D.idleBlend = 0;
+      card3D.hoverCurX = 0;
+      card3D.hoverCurY = 0;
+      card3D.velY = 0;
+      card3D.velX = 0;
+      card3D.dragVelY = 0;
+
+      card3D.pointerDown = true;
+      card3D.pointerId = e.pointerId;
+      card3D.hasDragged = false;
+      card3D.startX = e.clientX;
+      card3D.startY = e.clientY;
+      card3D.lastX = e.clientX;
+      card3D.lastY = e.clientY;
+      card3D.lastMoveTs = performance.now();
+      card3D.totalTravel = 0;
+
+      try { cardStageEl.setPointerCapture(e.pointerId); } catch (_) {}
+      startCard3DLoop();
+    });
+
+    cardStageEl.addEventListener('pointermove', (e) => {
+      if (!modalOpen) return;
+
+      if (card3D.pointerDown && e.pointerId === card3D.pointerId) {
+        const dx = e.clientX - card3D.lastX;
+        const dy = e.clientY - card3D.lastY;
+        card3D.totalTravel += Math.hypot(dx, dy);
+        card3D.lastX = e.clientX;
+        card3D.lastY = e.clientY;
+
+        const now = performance.now();
+        const dtSec = Math.max(0.008, Math.min(0.06, (now - card3D.lastMoveTs) / 1000));
+        card3D.lastMoveTs = now;
+
+        if (!card3D.hasDragged && card3D.totalTravel >= DRAG_THRESHOLD_PX) {
+          card3D.hasDragged = true;
+          cardStageEl.classList.add('is-dragging');
+          cardStageEl.classList.remove('is-seal-hover');
+        }
+
+        if (card3D.hasDragged) {
+          const stageW = Math.max(260, cardStageEl.clientWidth || 640);
+          const degPerPx = Math.min(0.68, Math.max(0.42, 310 / stageW));
+          const dRotY = dx * degPerPx;
+          card3D.rotY += dRotY;
+          card3D.rotX = Math.max(-15, Math.min(15, card3D.rotX - dy * 0.16));
+
+          const instVelY = dRotY / dtSec;
+          card3D.dragVelY = card3D.dragVelY * 0.52 + instVelY * 0.48;
+          syncFaceFromAngle(card3D.rotY, true);
+        }
+        return;
+      }
+
+      if (e.pointerType === 'mouse' && !card3D.pointerDown) {
+        const rect = cardStageEl.getBoundingClientRect();
+        card3D.hovering = true;
+        card3D.hoverNX = Math.max(-0.5, Math.min(0.5, (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5));
+        card3D.hoverNY = Math.max(-0.5, Math.min(0.5, (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5));
+        cardStageEl.classList.toggle('is-seal-hover', isPointOverSeal(e.clientX, e.clientY));
+      }
+    });
+
+    const finishCardPointer = (e) => {
+      if (!card3D.pointerDown || e.pointerId !== card3D.pointerId) return;
+      card3D.pointerDown = false;
+      card3D.pointerId = null;
+      try {
+        if (cardStageEl.hasPointerCapture(e.pointerId)) {
+          cardStageEl.releasePointerCapture(e.pointerId);
+        }
+      } catch (_) {}
+      cardStageEl.classList.remove('is-dragging');
+
+      if (e.type === 'pointerup' && !card3D.hasDragged) {
+        // Crisp click/tap (<6px travel): seal cycles character; card body flips 180°
+        if (isPointOverSeal(e.clientX, e.clientY)) {
+          const nearestIdx = faceIndexFromAngle(card3D.rotY);
+          card3D.targetRotY = nearestIdx * 180;
+          card3D.targetRotX = 0;
+          triggerSealCycle();
           return;
         }
+        const rect = cardStageEl.getBoundingClientRect();
+        const clickRatioX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const dir = clickRatioX < 0.35 ? -1 : 1;
+        card3D.targetRotY = faceIndexFromAngle(card3D.rotY) * 180;
+        flipCardByStep(dir, true);
+        return;
       }
-      setCardSide(!isCardBack, true);
+
+      // Drag release: project angular momentum and magnetically snap to nearest 0° / 180° face
+      const sinceMove = performance.now() - card3D.lastMoveTs;
+      const releaseVel = sinceMove > 110
+        ? 0
+        : Math.max(-960, Math.min(960, card3D.dragVelY));
+
+      let projected = card3D.rotY + releaseVel * 0.20;
+      const curIdx = faceIndexFromAngle(card3D.rotY);
+      const projIdx = faceIndexFromAngle(projected);
+      if (projIdx === curIdx && Math.abs(releaseVel) > 150) {
+        const deltaFromBase = card3D.rotY - curIdx * 180;
+        if (Math.abs(deltaFromBase) > 22 && Math.sign(deltaFromBase) === Math.sign(releaseVel)) {
+          projected = (curIdx + Math.sign(releaseVel)) * 180;
+        }
+      }
+
+      const snapIdx = faceIndexFromAngle(projected);
+      card3D.targetRotY = snapIdx * 180;
+      card3D.targetRotX = 0;
+      card3D.velY = releaseVel * 0.72;
+      card3D.velX = 0;
+      card3D.hasDragged = false;
+
+      if (snapIdx !== card3D.lastFaceIdx) {
+        card3D.lastFaceIdx = snapIdx;
+        syncCardSideUI(isBackFaceIndex(snapIdx), true);
+      } else {
+        syncCardSideUI(isBackFaceIndex(snapIdx), false);
+      }
+
+      if (isReducedMotion()) {
+        const normY = isBackFaceIndex(snapIdx) ? 180 : 0;
+        card3D.rotY = normY;
+        card3D.targetRotY = normY;
+        card3D.rotX = 0;
+        card3D.velY = 0;
+        card3D.velX = 0;
+        card3D.lastFaceIdx = normY === 180 ? 1 : 0;
+        applyCard3DVisuals(normY, 0, 1, 0, 0, 0);
+      } else {
+        startCard3DLoop();
+      }
+    };
+
+    cardStageEl.addEventListener('pointerup', finishCardPointer);
+    cardStageEl.addEventListener('pointercancel', finishCardPointer);
+    cardStageEl.addEventListener('pointerleave', () => {
+      card3D.hovering = false;
+      cardStageEl.classList.remove('is-seal-hover');
     });
   }
-  bindCardFaceInteraction(frontCanvasEl, () => frontMeta);
-  bindCardFaceInteraction(backCanvasEl, () => backMeta);
 
-  if (flipBtn) flipBtn.addEventListener('click', () => setCardSide(!isCardBack, true));
+  if (flipBtn) flipBtn.addEventListener('click', () => flipCardByStep(1, true));
   if (closeBtn) closeBtn.addEventListener('click', closeShichenModal);
   if (modalBackdrop) modalBackdrop.addEventListener('click', closeShichenModal);
   if (exportWallBtn) exportWallBtn.addEventListener('click', () => exportShichen('wallpaper'));
@@ -544,7 +1081,10 @@ export function initV7Epilogue({
       }
     } else if (modalOpen && e.code === 'Space') {
       e.preventDefault();
-      setCardSide(!isCardBack, true);
+      flipCardByStep(1, true);
+    } else if (modalOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      flipCardByStep(e.key === 'ArrowRight' ? 1 : -1, true);
     } else if (lightboxEl && lightboxEl.classList.contains('open')) {
       if (e.key === 'ArrowLeft') openLightbox(lightboxIdx - 1);
       else if (e.key === 'ArrowRight') openLightbox(lightboxIdx + 1);
@@ -1174,6 +1714,13 @@ export function initV7Epilogue({
     return {
       triggerVisible,
       modalOpen,
+      isCardBack,
+      cardRotY: Math.round(card3D.renderRotY * 10) / 10,
+      cardRotX: Math.round(card3D.renderRotX * 10) / 10,
+      cardTargetRotY: Math.round(card3D.targetRotY * 10) / 10,
+      cardDragging: card3D.hasDragged,
+      cardEntranceActive: card3D.entranceActive,
+      cardIdleBlend: Math.round(card3D.idleBlend * 100) / 100,
       dataLoaded,
       atlasTotal: atlasItems.length,
       atlasRendered: atlasItems.length,

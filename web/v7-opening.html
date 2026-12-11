@@ -21,8 +21,8 @@
   }
   </script>
   <link rel="stylesheet" href="/css/base-hud.css?v=1" />
-  <link rel="stylesheet" href="/css/inspect-stage.css?v=1" />
-  <link rel="stylesheet" href="/css/epilogue-shichen.css?v=1" />
+  <link rel="stylesheet" href="/css/inspect-stage.css?v=2" />
+  <link rel="stylesheet" href="/css/epilogue-shichen.css?v=2" />
 </head>
 <body class="locked">
   <div id="gl-stage"></div>
@@ -270,15 +270,23 @@
       </div>
 
       <div class="sh-card-stage" id="shichenCardStage">
+        <div class="sh-card-floor-glow" id="shichenCardGlow" aria-hidden="true"></div>
         <div class="sh-card-tilt" id="shichenCardTilt">
           <div class="sh-card-flipper" id="shichenCardFlipper">
-            <div class="sh-card-face sh-card-face-front" title="轻点翻看花笺背面 · 轻点朱砂白文印可换一字">
+            <div class="sh-card-core sh-card-core-1" aria-hidden="true"></div>
+            <div class="sh-card-core sh-card-core-2" aria-hidden="true"></div>
+            <div class="sh-card-core sh-card-core-3" aria-hidden="true"></div>
+            <div class="sh-card-edge sh-card-edge-right" aria-hidden="true"><div class="sh-edge-glint"></div></div>
+            <div class="sh-card-edge sh-card-edge-left" aria-hidden="true"><div class="sh-edge-glint"></div></div>
+            <div class="sh-card-edge sh-card-edge-top" aria-hidden="true"></div>
+            <div class="sh-card-edge sh-card-edge-bottom" aria-hidden="true"></div>
+            <div class="sh-card-face sh-card-face-front" title="左右拖拽 360° 旋转盘玩 · 轻点翻看花笺背面 · 轻点朱砂白文印可换一字">
               <canvas id="shichenFrontCanvas" width="1440" height="960"></canvas>
-              <div class="sh-card-sheen"></div>
+              <div class="sh-card-sheen sh-card-sheen-front" aria-hidden="true"></div>
             </div>
-            <div class="sh-card-face sh-card-face-back" title="轻点翻回正面画境 · 轻点朱砂白文印可换一字">
+            <div class="sh-card-face sh-card-face-back" title="左右拖拽 360° 旋转盘玩 · 轻点翻回正面画境 · 轻点朱砂白文印可换一字">
               <canvas id="shichenBackCanvas" width="1440" height="960"></canvas>
-              <div class="sh-card-sheen"></div>
+              <div class="sh-card-sheen sh-card-sheen-back" aria-hidden="true"></div>
             </div>
           </div>
         </div>
@@ -293,7 +301,7 @@
         <button class="sh-dock-btn subtle" id="shichenExportWallBtn" type="button">存为 9:16 锁屏壁纸</button>
       </div>
 
-      <div class="sh-export-hint sans" id="shichenExportHint">轻点卡片翻看正反双面 · 轻点朱砂白文印可换一字 · 零 AI 武当实景鎏金典藏</div>
+      <div class="sh-export-hint sans" id="shichenExportHint">左右拖拽 360° 盘玩或轻点翻面 · 轻点朱砂白文印可换一字 · 零 AI 武当实景鎏金典藏</div>
     </div>
   </section>
 
@@ -432,6 +440,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/v7-opening.js?v=54"></script>
+  <script type="module" src="/js/v7-opening.js?v=55"></script>
 </body>
 </html>

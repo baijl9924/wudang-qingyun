@@ -256,8 +256,14 @@ body.inspecting .hair-btn.gold-outline { color: var(--gold); border-bottom-color
   body.shichen-open, body.shichen-open *,
   body.lightbox-open, body.lightbox-open * { cursor: auto !important; }
   body.in-epilogue button, body.in-epilogue a, body.in-epilogue summary, body.in-epilogue [role="button"],
-  body.shichen-open button, body.shichen-open a, body.shichen-open canvas,
+  body.shichen-open button, body.shichen-open a,
   body.lightbox-open button { cursor: pointer !important; }
+  body.shichen-open .sh-card-stage,
+  body.shichen-open .sh-card-stage canvas { cursor: grab !important; }
+  body.shichen-open .sh-card-stage.is-seal-hover,
+  body.shichen-open .sh-card-stage.is-seal-hover canvas { cursor: pointer !important; }
+  body.shichen-open .sh-card-stage.is-dragging,
+  body.shichen-open .sh-card-stage.is-dragging * { cursor: grabbing !important; }
   body.in-epilogue .wcat-card.is-center { cursor: zoom-in !important; }
   body.in-epilogue .wcat-stage.is-drag, body.in-epilogue .wcat-stage.is-drag *,
   body.in-epilogue .wcat-ruler.is-drag, body.in-epilogue .wcat-ruler.is-drag * { cursor: grabbing !important; }
