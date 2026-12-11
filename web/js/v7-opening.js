@@ -7,9 +7,9 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=15';
-import { buildActs3And4 } from './v7-acts34.js?v=21';
-import { initV7Epilogue } from './v7-epilogue.js?v=15';
+import { createWudangInterlude } from './v7-interlude.js?v=16';
+import { buildActs3And4 } from './v7-acts34.js?v=22';
+import { initV7Epilogue } from './v7-epilogue.js?v=16';
 import { wudangAudio } from './v7-audio-engine.js?v=1';
 
 import {
@@ -23,9 +23,9 @@ import { createMirrorWaterSystem } from './opening/mirror-water.js?v=5';
 import { buildMountainEnvironment } from './opening/environment.js?v=6';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=6';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=5';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=6';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=8';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=6';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=7';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=9';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=7';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -70,8 +70,12 @@ let activeEnvKey = 'fallback';
 scene.environment = envFallbackTex;
 scene.environmentIntensity = 0.78;
 
+let pageDisposed = false;
+let sunriseHdriRequested = false;
+let sunriseHdriTimer = 0;
 const hdrLoader = new HDRLoader();
 hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
+  if (pageDisposed) { hdr.dispose(); return; }
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   envDawnTex = pmremGen.fromEquirectangular(hdr).texture;
   hdr.dispose();
@@ -80,11 +84,17 @@ hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
     activeEnvKey = 'dawn';
   }
 }, undefined, () => {});
-hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  envSunriseTex = pmremGen.fromEquirectangular(hdr).texture;
-  hdr.dispose();
-}, undefined, () => {});
+function ensureSunriseHdri() {
+  if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
+  if (sunriseHdriRequested || pageDisposed) return;
+  sunriseHdriRequested = true;
+  hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
+    if (pageDisposed) { hdr.dispose(); return; }
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    envSunriseTex = pmremGen.fromEquirectangular(hdr).texture;
+    hdr.dispose();
+  }, undefined, () => {});
+}
 
 const camera = new THREE.PerspectiveCamera(44.5, window.innerWidth / window.innerHeight, 0.15, 420);
 camera.position.set(0, 1.42, 5.4);
@@ -128,14 +138,26 @@ function isInterludeHeadReady() {
   return (st.loadedFrames || 0) >= 48;
 }
 
+function syncOdoDom(pct) {
+  const shown = Math.min(100, Math.floor(pct));
+  if (odoNumEl) odoNumEl.textContent = shown >= 100 ? '100' : String(shown).padStart(2, '0');
+  if (odoFillEl) odoFillEl.style.width = `${pct.toFixed(1)}%`;
+}
+
+function getPreloaderTarget(readyNow) {
+  const ist = interlude ? interlude.getState() : null;
+  const headRatio = ist ? Math.min(1.0, (ist.loadedFrames || 0) / 48.0) : 0.0;
+  const combined = rawLoadProgress * 0.45 + headRatio * 0.55;
+  return readyNow ? 100.0 : Math.min(96.0, 10.0 + combined * 86.0);
+}
+
 function completeHeroPreloader() {
   if (heroReady) return;
   heroReady = true;
   assetsReady = true;
   rawLoadProgress = 1.0;
   odoPct = 100.0;
-  if (odoNumEl) odoNumEl.textContent = '100';
-  if (odoFillEl) odoFillEl.style.width = '100%';
+  syncOdoDom(100.0);
   if (odoTagEl) odoTagEl.textContent = '云台已备';
   if (loadNote) loadNote.textContent = '武当古图实拍序幕与四重水镜云台已就绪';
   if (enterBtn) enterBtn.disabled = false;
@@ -147,41 +169,27 @@ function completeHeroPreloader() {
 
 function updatePreloader(dt) {
   if (heroReady) return;
-  if (preloadTimedOut) {
-    completeHeroPreloader();
-    return;
-  }
-  const ist = interlude ? interlude.getState() : null;
-  const headRatio = ist ? Math.min(1.0, (ist.loadedFrames || 0) / 48.0) : 0.0;
-  const headDone = isInterludeHeadReady();
-  const readyNow = (assetsReady && headDone) || preloadTimedOut;
-
-  if (prefersReduced && readyNow) {
-    completeHeroPreloader();
-    return;
-  }
-  const combined = rawLoadProgress * 0.45 + headRatio * 0.55;
-  const targetPct = readyNow ? 100.0 : Math.min(96.0, Math.max(12.0, combined * 95.0));
-  const step = Math.max(42.0, (targetPct - odoPct) * 6.4) * dt;
-  odoPct = Math.min(targetPct, odoPct + step);
-  const shown = Math.min(100, Math.floor(odoPct));
-  if (odoNumEl) odoNumEl.textContent = shown >= 100 ? '100' : String(shown).padStart(2, '0');
-  if (odoFillEl) odoFillEl.style.width = `${odoPct.toFixed(1)}%`;
-  if (readyNow && odoPct >= 99.6) {
-    completeHeroPreloader();
-  }
+  const readyNow = (assetsReady && isInterludeHeadReady()) || preloadTimedOut;
+  if (preloadTimedOut || (prefersReduced && readyNow)) { completeHeroPreloader(); return; }
+  const targetPct = getPreloaderTarget(readyNow);
+  odoPct = Math.min(targetPct, odoPct + Math.max(42.0, (targetPct - odoPct) * 6.4) * dt);
+  syncOdoDom(odoPct);
+  if (readyNow && odoPct >= 99.6) completeHeroPreloader();
 }
 
 const loadMgr = new THREE.LoadingManager(
   () => {
     rawLoadProgress = 1.0;
     assetsReady = true;
+    if (!heroReady) { odoPct = Math.max(odoPct, getPreloaderTarget(false)); syncOdoDom(odoPct); }
     triggerSilentPreloadAndCompile();
   },
   (_u, l, t) => {
     if (t > 0) rawLoadProgress = Math.max(rawLoadProgress, l / t);
-    if (loadNote && !heroReady) {
-      loadNote.textContent = `正在铺展武当实拍与序幕帧序（${l} / ${t}）...`;
+    if (!heroReady) {
+      odoPct = Math.max(odoPct, getPreloaderTarget(false));
+      syncOdoDom(odoPct);
+      if (loadNote) loadNote.textContent = `正在铺展武当实拍与序幕帧序（${l} / ${t}）...`;
     }
   }
 );
@@ -496,18 +504,8 @@ audioBtn.addEventListener('click', toggleAudio);
    ============================================================================ */
 let scrollCtrl = null;
 const hud = createOpeningHudAndInspect({
-  THREE,
-  camera,
-  renderer,
-  acts34,
-  cloudIp,
-  artifactGroup,
-  windowEntries,
-  interactables,
-  raycaster,
-  mirrorWater,
-  wudangAudio,
-  state,
+  THREE, camera, renderer, acts34, cloudIp, artifactGroup, windowEntries,
+  interactables, raycaster, mirrorWater, wudangAudio, state,
   getScrollCtrl: () => scrollCtrl
 });
 hudRef = hud;
@@ -517,33 +515,16 @@ const {
 } = hud;
 
 scrollCtrl = createScrollAndPortalController({
-  THREE,
-  gsap,
-  ScrollTrigger,
-  camera,
-  renderer,
-  stageEl,
-  prefersReduced,
-  heroVeilEl,
-  entryMistVeilEl,
-  portalFlashVeilEl,
-  enterBtn,
-  enterMutedBtn,
-  replayIntroBtn,
-  hud,
-  mirrorWater,
-  wudangAudio,
+  THREE, gsap, ScrollTrigger, camera, renderer, stageEl, prefersReduced,
+  heroVeilEl, entryMistVeilEl, portalFlashVeilEl, enterBtn, enterMutedBtn, replayIntroBtn,
+  hud, mirrorWater, wudangAudio,
   audioHooks: { updateEpilogueAudio, initAudio, syncAudioUI, toggleAudio },
-  renderOne3DFrame,
+  renderOne3DFrame, completeHeroPreloader, triggerSilentPreloadAndCompile,
   getHeroReady: () => heroReady,
-  completeHeroPreloader,
   getAssetsReady: () => assetsReady,
-  triggerSilentPreloadAndCompile,
   setPass1Preloaded: (v) => { pass1Preloaded = v; },
   setPreloaderInterlude: (inst) => { interlude = inst; },
-  createWudangInterlude,
-  initV7Epilogue,
-  state,
+  createWudangInterlude, initV7Epilogue, state,
   getTimerElapsed: () => timer.getElapsed()
 });
 const { epilogue, syncEpilogueScrollState } = scrollCtrl;
@@ -563,11 +544,17 @@ const tintAct2 = new THREE.Color(0x6e8fa3);
 const tintAct3 = new THREE.Color(0x4b6374);
 const tintAct4 = new THREE.Color(0x988164);
 
+let heroInitialRendered = false;
+let lastHeroRenderTs = 0;
+let lastHeroMouseX = 0;
+let lastHeroMouseY = 0;
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+  if (!state.entered) heroInitialRendered = false;
   ScrollTrigger.refresh();
 });
 
@@ -581,35 +568,14 @@ renderer.setAnimationLoop(() => {
 
   if (!heroReady) updatePreloader(rawDt);
   updateBaguaCursor(dt);
+  if (!heroReady) return;
   syncEpilogueScrollState();
 
   if (state.glPaused || state.epiloguePaused || (epilogue && epilogue.getState().modalOpen)) return;
 
-  emaMs = emaMs * 0.94 + (dt * 1000) * 0.06;
-  if (isMobile && emaMs > 34.0) {
-    lowCount++;
-    if (lowCount > 60 && curDpr > 1.15) {
-      curDpr = Math.max(1.15, curDpr - 0.12);
-      renderer.setPixelRatio(curDpr);
-      lowCount = 0;
-    }
-  } else {
-    lowCount = 0;
-  }
+  state.mouseSmooth.lerp(state.mouseNdc, prefersReduced ? 1 : Math.min(1, dt * 4.5));
 
-  // 1. Measured temple-stroll scroll inertia across terraces & all 3 stairways
-  const onStair1 = THREE.MathUtils.smoothstep(state.currentP, 0.29, 0.34) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.37, 0.41));
-  const onStair2 = THREE.MathUtils.smoothstep(state.currentP, 0.53, 0.57) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.60, 0.63));
-  const onStair3 = THREE.MathUtils.smoothstep(state.currentP, 0.72, 0.76) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.83));
-  const onStairs = Math.max(onStair1, onStair2, onStair3);
-  const dampRate = THREE.MathUtils.lerp(4.4, 3.2, onStairs);
-  state.currentP += (state.targetP - state.currentP) * (1.0 - Math.exp(-dampRate * dt));
-  const vel = Math.abs(state.currentP - state.prevP) / Math.max(dt, 0.001);
-  state.prevP = state.currentP;
-
-  state.mouseSmooth.lerp(state.mouseNdc, Math.min(1, dt * 4.5));
-
-  // 2. Hero paifang parallax before entry
+  // 2. Hero paifang parallax before entry & idle ~12fps pre-entry 3D render throttle
   if (!state.portalZooming) {
     if (state.entered || state.revealed3DForRun || state.interludeActive) {
       gateLayer.style.opacity = '0';
@@ -622,6 +588,43 @@ renderer.setAnimationLoop(() => {
       gateLayer.style.opacity = '1.000';
     }
   }
+  const isPreEntryIdle = heroReady && !state.entered && !state.portalZooming && !state.interludeActive;
+  if (isPreEntryIdle) {
+    const nowMs = performance.now();
+    const moved = Math.abs(state.mouseNdc.x - lastHeroMouseX) > 0.004 || Math.abs(state.mouseNdc.y - lastHeroMouseY) > 0.004;
+    if (heroInitialRendered && nowMs - lastHeroRenderTs < (moved ? 33 : 83)) return;
+    heroInitialRendered = true;
+    lastHeroRenderTs = nowMs;
+    lastHeroMouseX = state.mouseNdc.x;
+    lastHeroMouseY = state.mouseNdc.y;
+  }
+
+  if (state.entered) {
+    emaMs = emaMs * 0.94 + (dt * 1000) * 0.06;
+    if (isMobile && emaMs > 34.0) {
+      lowCount++;
+      if (lowCount > 60 && curDpr > 1.15) {
+        curDpr = Math.max(1.15, curDpr - 0.12);
+        renderer.setPixelRatio(curDpr);
+        lowCount = 0;
+      }
+    } else {
+      lowCount = 0;
+    }
+  }
+
+  // 1. Measured temple-stroll scroll inertia across terraces & all 3 stairways
+  if (prefersReduced) {
+    state.currentP = state.targetP;
+  } else {
+    const onStair1 = THREE.MathUtils.smoothstep(state.currentP, 0.29, 0.34) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.37, 0.41));
+    const onStair2 = THREE.MathUtils.smoothstep(state.currentP, 0.53, 0.57) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.60, 0.63));
+    const onStair3 = THREE.MathUtils.smoothstep(state.currentP, 0.72, 0.76) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.83));
+    const dampRate = THREE.MathUtils.lerp(4.4, 3.2, Math.max(onStair1, onStair2, onStair3));
+    state.currentP += (state.targetP - state.currentP) * (1.0 - Math.exp(-dampRate * dt));
+  }
+  const vel = prefersReduced ? 0 : Math.abs(state.currentP - state.prevP) / Math.max(dt, 0.001);
+  state.prevP = state.currentP;
 
   // 3. Camera spline pose & FOV bloom
   const sample = sampleRoute(state.currentP);
@@ -632,15 +635,20 @@ renderer.setAnimationLoop(() => {
   if (state.portalZooming) {
     desiredPos.set(0, 1.42 + state.portalProgress * 0.06, 5.4 - state.portalProgress * 7.2);
     desiredLook.set(0.0, 1.74, -26.0);
-  } else if (!state.inspecting) {
+  } else if (!state.inspecting && !prefersReduced) {
     desiredPos.x += state.mouseSmooth.x * 0.14;
     desiredPos.y += state.mouseSmooth.y * 0.10 + Math.sin(t * 0.9) * 0.016;
     desiredLook.x += state.mouseSmooth.x * 0.36;
     desiredLook.y += state.mouseSmooth.y * 0.28;
   }
-  const camTight = state.inspecting ? 5.0 : 7.5;
-  state.camCurPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
-  state.camCurLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
+  if (prefersReduced) {
+    state.camCurPos.copy(desiredPos);
+    state.camCurLook.copy(desiredLook);
+  } else {
+    const camTight = state.inspecting ? 5.0 : 7.5;
+    state.camCurPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
+    state.camCurLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
+  }
   camera.position.copy(state.camCurPos);
   camera.lookAt(state.camCurLook);
 
@@ -651,7 +659,7 @@ renderer.setAnimationLoop(() => {
   const summitFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.92) * 5.8;
   const targetFov = state.inspecting ? 38.0 : (44.5 + cliffFovBoost + summitFovBoost + Math.min(vel * 6.5, 2.0));
   if (Math.abs(camera.fov - targetFov) > 0.02) {
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4.2);
+    camera.fov = prefersReduced ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
     camera.updateProjectionMatrix();
   }
 
@@ -683,9 +691,7 @@ renderer.setAnimationLoop(() => {
 
   // 5. 5-Act Atmospheric Progression, Sun, Dynamic Shadow Frustum & Dual HDRI Swap
   const targetAtmoP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
-  state.atmoP = typeof state.atmoP === 'number'
-    ? state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt))
-    : targetAtmoP;
+  state.atmoP = typeof state.atmoP === 'number' ? state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt)) : targetAtmoP;
   const morningMix = THREE.MathUtils.smoothstep(state.atmoP, 0.34, 0.48);
   const nanyanEnter = THREE.MathUtils.smoothstep(state.atmoP, 0.54, 0.64);
   const summitMix = THREE.MathUtils.smoothstep(state.atmoP, 0.78, 0.86);
@@ -744,6 +750,10 @@ renderer.setAnimationLoop(() => {
   dirLight.target.position.set(stx, sty, stz);
   dirLight.position.set(stx + curSunDir.x * 36.0, sty + curSunDir.y * 36.0, stz + curSunDir.z * 36.0);
 
+  if (!sunriseHdriRequested && heroReady && state.entered) {
+    if (state.currentP > 0.45 || state.targetP > 0.45 || state.atmoP > 0.45) ensureSunriseHdri();
+    else if (!sunriseHdriTimer) sunriseHdriTimer = setTimeout(ensureSunriseHdri, 2000);
+  }
   if (summitMix >= 0.48 && envSunriseTex && activeEnvKey !== 'sunrise') {
     scene.environment = envSunriseTex;
     activeEnvKey = 'sunrise';
@@ -848,7 +858,7 @@ renderer.setAnimationLoop(() => {
 
   if (epilogue) {
     epilogue.setSummitTriggerVisible(
-      state.entered && state.currentP >= 0.84 && state.currentP <= 0.96 && !state.inspecting && !state.interludeActive && !state.inEpilogue
+      state.entered && state.currentP >= 0.84 && state.currentP < 0.96 && !state.inspecting && !state.interludeActive && !state.inEpilogue
     );
   }
 
@@ -880,16 +890,16 @@ renderer.setAnimationLoop(() => {
     cinePass.uniforms.uTime.value = t;
     cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath);
     cinePass.uniforms.uInspectVig.value = focusMixGlobal;
-    composer.render();
-  } else {
-    renderer.render(scene, camera);
   }
+  renderOne3DFrame();
 });
 
 // Clean GPU resource disposal on page unload to prevent WebGL context & render-target leaks
 window.addEventListener('pagehide', () => {
+  pageDisposed = true;
   try {
     renderer.setAnimationLoop(null);
+    if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
     if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
     if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
     if (timer && typeof timer.dispose === 'function') timer.dispose();

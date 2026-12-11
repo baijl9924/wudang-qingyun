@@ -1,20 +1,14 @@
 {
-  "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图混剪序列帧 V4（零 AI · 零异地空镜 · 360 帧）",
-  "frameCount": 360,
-  "width": 1280,
-  "height": 720,
-  "format": "webp",
-  "quality": "adaptive(42-75)",
-  "pattern": "/real_v7/prologue_mix/f{index:03d}.webp",
-  "totalBytes": 13672156,
-  "totalMB": 13.04,
-  "avgKB": 37.1,
-  "minKB": 5.2,
-  "maxKB": 82.0,
-  "bakedEffects": [
-    "peripheral_optical_softness",
-    "deterministic_micro_grain",
-    "asymmetric_vignette"
+  "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图实时运镜序幕 V5（零 AI · 零异地空镜 · 9 源图 60fps 实时 Ken Burns）",
+  "mode": "realtime-kenburns",
+  "timelineFrames": 360,
+  "shotCount": 9,
+  "effects": [
+    "realtime_ken_burns_60fps",
+    "song_palette_grade_wash",
+    "radial_ink_vignette",
+    "celadon_mist_handoff",
+    "subtle_film_grain"
   ],
   "palette": {
     "ink": "#141920",
@@ -56,7 +50,11 @@
       "src": "/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.jpg",
       "startFrame": 0,
       "endFrame": 62,
-      "grade": "map"
+      "grade": "map",
+      "panFrom": [0.36, 0.49],
+      "panTo": [0.68, 0.46],
+      "zoomFrom": 1.24,
+      "zoomTo": 1.36
     },
     {
       "id": "ch1_02_wudang_xianshan_panorama",
@@ -65,7 +63,11 @@
       "src": "/real_v7/official/wudang_xianshan_panorama.jpg",
       "startFrame": 55,
       "endFrame": 122,
-      "grade": "cool_ink"
+      "grade": "cool_ink",
+      "panFrom": [0.38, 0.48],
+      "panTo": [0.58, 0.44],
+      "zoomFrom": 1.02,
+      "zoomTo": 1.11
     },
     {
       "id": "ch2_01_zixiao_taichi",
@@ -74,7 +76,11 @@
       "src": "/real_v7/official/zixiao_taichi_dawn.jpg",
       "startFrame": 115,
       "endFrame": 164,
-      "grade": "cool_ink"
+      "grade": "cool_ink",
+      "panFrom": [0.50, 0.54],
+      "panTo": [0.50, 0.46],
+      "zoomFrom": 1.01,
+      "zoomTo": 1.10
     },
     {
       "id": "ch2_02_wudang_kungfu",
@@ -83,7 +89,11 @@
       "src": "/real_v7/official/wudang_kungfu_fuchen.jpg",
       "startFrame": 157,
       "endFrame": 202,
-      "grade": "cool_ink"
+      "grade": "cool_ink",
+      "panFrom": [0.52, 0.53],
+      "panTo": [0.48, 0.47],
+      "zoomFrom": 1.01,
+      "zoomTo": 1.10
     },
     {
       "id": "ch2_03_taizipo_wall",
@@ -92,7 +102,11 @@
       "src": "/real_v7/photos/taizipo_a.jpg",
       "startFrame": 195,
       "endFrame": 242,
-      "grade": "redwall"
+      "grade": "redwall",
+      "panFrom": [0.46, 0.55],
+      "panTo": [0.53, 0.48],
+      "zoomFrom": 1.01,
+      "zoomTo": 1.10
     },
     {
       "id": "ch3_01_jinding_map",
@@ -101,7 +115,11 @@
       "src": "/opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.jpg",
       "startFrame": 235,
       "endFrame": 278,
-      "grade": "map_gold"
+      "grade": "map_gold",
+      "panFrom": [0.50, 0.54],
+      "panTo": [0.38, 0.36],
+      "zoomFrom": 1.04,
+      "zoomTo": 1.22
     },
     {
       "id": "ch3_02_wudang_sunrise",
@@ -110,7 +128,11 @@
       "src": "/real_v7/photos/sunrise_wudang.jpg",
       "startFrame": 271,
       "endFrame": 316,
-      "grade": "dawn_gold"
+      "grade": "dawn_gold",
+      "panFrom": [0.46, 0.49],
+      "panTo": [0.42, 0.37],
+      "zoomFrom": 1.01,
+      "zoomTo": 1.10
     },
     {
       "id": "ch3_03_jindian_real",
@@ -119,7 +141,11 @@
       "src": "/gallery_real/jindian_2025_a.jpg",
       "startFrame": 308,
       "endFrame": 334,
-      "grade": "summit_gold"
+      "grade": "summit_gold",
+      "panFrom": [0.49, 0.34],
+      "panTo": [0.49, 0.30],
+      "zoomFrom": 1.20,
+      "zoomTo": 1.30
     },
     {
       "id": "ch3_04_celadon_mirror_handoff",
@@ -128,7 +154,11 @@
       "src": "/real_v7/official/yunwai_qingdu_cloudsea.jpg",
       "startFrame": 325,
       "endFrame": 359,
-      "grade": "mirror_handoff"
+      "grade": "mirror_handoff",
+      "panFrom": [0.40, 0.50],
+      "panTo": [0.60, 0.46],
+      "zoomFrom": 1.02,
+      "zoomTo": 1.11
     }
   ]
 }

@@ -86,8 +86,11 @@ export function initV7Epilogue({
   getBehaviorStats = () => ({}),
   captureLive3DSnapshot = null
 } = {}) {
-  // Preload the 4 genuine Wudang Mountain photography plates & commemorative stamps silently
-  preloadShichenArtworks();
+  // Deferred preload state (kept off cold t=0 Hero landing waterfall while body.locked is active)
+  let epiloguePreloaded = false;
+  let epiloguePreloadTimer = 0;
+  let bodyLockObserver = null;
+
   // DOM references
   const triggerEl = document.getElementById('shichenTrigger');
   const holdBtn = document.getElementById('shichenHoldBtn');
@@ -197,6 +200,7 @@ export function initV7Epilogue({
      1. ACT 4 FLOATING 1-SECOND PRESS-AND-HOLD TAIJI TRIGGER
      ========================================================================== */
   function setSummitTriggerVisible(visible) {
+    if (visible) ensureEpiloguePreloaded();
     const next = !!visible && !modalOpen;
     if (triggerVisible === next) return;
     triggerVisible = next;
@@ -736,6 +740,7 @@ export function initV7Epilogue({
   }
 
   function openShichenModal(opts = {}) {
+    ensureEpiloguePreloaded();
     activeConfig = buildResolvedConfig(opts);
     modalOpen = true;
     setSummitTriggerVisible(false);
@@ -830,6 +835,7 @@ export function initV7Epilogue({
   }
 
   function exportShichen(format = 'postcard') {
+    ensureEpiloguePreloaded();
     if (!activeConfig) activeConfig = buildResolvedConfig();
     const res = renderShichenExport(activeConfig, format);
     lastExportMeta = {
@@ -1135,7 +1141,7 @@ export function initV7Epilogue({
     card.setAttribute('aria-label', `${it.title} · 点击细赏`);
     card.innerHTML = `
       <div class="wcat-plate" style="width:${w}px;height:${h}px">
-        <img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.title)}" loading="${idx < 8 ? 'eager' : 'lazy'}" decoding="async" />
+        <img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.title)}" loading="${idx < 2 ? 'eager' : 'lazy'}" decoding="async" />
       </div>
       <div class="wcat-card-cap">
         <span>${escapeHtml(it.place || it.act || '武当实拍')}</span>
@@ -1716,6 +1722,7 @@ export function initV7Epilogue({
   }
 
   function scrollToEpilogue() {
+    ensureEpiloguePreloaded();
     if (!epilogueEl) return;
     closeShichenModal();
     epilogueEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1749,8 +1756,51 @@ export function initV7Epilogue({
     });
   }
 
-  // Kick off background fetch immediately so Act 5 is pre-populated before viewer reaches the bottom
-  loadEpilogueData();
+  // Idempotent lazy preload for Act 5 data & Shichen artworks (deferred off cold t=0 Hero waterfall)
+  function ensureEpiloguePreloaded() {
+    if (epiloguePreloadTimer) {
+      clearTimeout(epiloguePreloadTimer);
+      epiloguePreloadTimer = 0;
+    }
+    if (bodyLockObserver) {
+      bodyLockObserver.disconnect();
+      bodyLockObserver = null;
+    }
+    if (epiloguePreloaded) return;
+    epiloguePreloaded = true;
+    preloadShichenArtworks();
+    loadEpilogueData();
+  }
+
+  function scheduleDeferredEpiloguePreload() {
+    if (epiloguePreloaded || epiloguePreloadTimer) return;
+    epiloguePreloadTimer = setTimeout(() => {
+      epiloguePreloadTimer = 0;
+      ensureEpiloguePreloaded();
+    }, 1500);
+  }
+
+  function checkBodyForEpiloguePreload() {
+    if (epiloguePreloaded || typeof document === 'undefined' || !document.body) return;
+    if (document.body.classList.contains('in-epilogue')) {
+      ensureEpiloguePreloaded();
+    } else if (!document.body.classList.contains('locked')) {
+      scheduleDeferredEpiloguePreload();
+    }
+  }
+
+  if (typeof document !== 'undefined' && document.body) {
+    if (document.body.classList.contains('in-epilogue')) {
+      ensureEpiloguePreloaded();
+    } else if (document.body.classList.contains('locked')) {
+      if (typeof MutationObserver !== 'undefined') {
+        bodyLockObserver = new MutationObserver(checkBodyForEpiloguePreload);
+        bodyLockObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      }
+    } else {
+      scheduleDeferredEpiloguePreload();
+    }
+  }
 
   function getState() {
     return {
@@ -1782,6 +1832,7 @@ export function initV7Epilogue({
     closeShichenModal,
     scrollToEpilogue,
     exportShichen,
+    ensureEpiloguePreloaded,
     getState
   };
 }

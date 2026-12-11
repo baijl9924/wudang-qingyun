@@ -1,5 +1,5 @@
 /* =====================================================================
-   MUSEUM-CINEMA PAINTING INSPECTION STAGE (Monet-100 Editorial Mode · ZERO White Box!)
+   MUSEUM-CINEMA PAINTING INSPECTION STAGE (Editorial Gallery Mode · Dark-Flank Scrim)
    Left monumental Song title | Center floating 3D artwork | Right 01/02 curatorial notes
    ===================================================================== */
 .inspect-stage {
@@ -196,9 +196,15 @@
   border-color: rgba(186, 62, 48, 0.9);
   color: var(--paper);
 }
+.ins-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-color: var(--gold);
+}
 /* Keep top-bar brand & actions luminous ABOVE dark inspect scrim */
 body.inspecting .top-bar {
   z-index: 54;
+  background: linear-gradient(180deg, rgba(10, 15, 22, 0.74) 0%, rgba(12, 18, 26, 0.36) 56%, rgba(12, 18, 26, 0) 100%);
 }
 body.inspecting .brand-mark,
 body.inspecting .hair-btn {
@@ -405,6 +411,10 @@ body.lightbox-open .bagua-cursor {
 }
 .fl-tag.is-live { pointer-events: auto; }
 .fl-tag:hover { filter: brightness(1.16); }
+.fl-tag:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
 .fl-tag em {
   display: block;
   font-style: normal;

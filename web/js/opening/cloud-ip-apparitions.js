@@ -7,7 +7,7 @@ import {
   createTaijiQiRibbonMaterial,
   createXuanwuMonumentMaterial,
   createXuanwuMistVeilMaterial
-} from './ip-shaders.js?v=2';
+} from './ip-shaders.js?v=3';
 
 /**
  * V4 Sculpted 3D Wudang IP & Celestial Apparitions Module
@@ -28,6 +28,8 @@ export function buildCloudIpApparitions({
   scene.add(root);
 
   const gltfLoader = loadMgr ? new GLTFLoader(loadMgr) : new GLTFLoader();
+  // Non-blocking loader for heavy Act 3/4 GLBs (trims 4.09 MB off the blocking Hero preloader critical path)
+  const deferredGltfLoader = new GLTFLoader();
 
   const unlocked = new Set();
   function markUnlocked(id) {
@@ -71,7 +73,7 @@ export function buildCloudIpApparitions({
         matchedAny = true;
       } else if (obj.name === 'Master_Sashes' && hasBaked) {
         obj.material = masterMaterials.sash;
-        obj.renderOrder = 2;
+        obj.renderOrder = 3;
         matchedAny = true;
       } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
         obj.material = masterMaterials.cliff;
@@ -79,7 +81,7 @@ export function buildCloudIpApparitions({
         matchedAny = true;
       } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
         obj.material = masterMaterials.qi;
-        obj.renderOrder = 3;
+        obj.renderOrder = 4;
         matchedAny = true;
       }
     });
@@ -292,43 +294,48 @@ export function buildCloudIpApparitions({
     };
   });
 
-  gltfLoader.load('./models/wudang_feishu.glb', (gltf) => {
-    if (!gltf || !gltf.scene) return;
-    let hasBody = false;
-    gltf.scene.traverse((obj) => {
-      if (obj.isMesh && obj.name === 'Body_Plush' && obj.geometry && obj.geometry.attributes.color) {
-        hasBody = true;
-      }
-    });
-    if (!hasBody) return;
-
-    feishuFlock.forEach((entry) => {
-      const clone = gltf.scene.clone(true);
-      clone.traverse((obj) => {
-        if (!obj.isMesh || !obj.geometry) return;
-        const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
-        if (obj.name === 'Body_Plush' && hasBaked) {
-          obj.material = entry.furMats[0];
-        } else if ((obj.name === 'Wing_Patagium_L' || obj.name === 'Wing_Patagium_R') && hasBaked) {
-          obj.material = entry.furMats[1];
-        } else if (obj.name === 'Tail_Plume' && hasBaked) {
-          obj.material = entry.furMats[2];
-          entry.tailNode = obj;
-        } else if (obj.name === 'Eyes_Obsidian') {
-          obj.material = feishuEyeMat;
-        } else if (obj.name === 'Eye_Catchlights') {
-          obj.material = feishuCatchMat;
-        } else if (obj.name === 'Nose_And_Whiskers') {
-          obj.material = feishuNoseMat;
-        } else if (obj.name === 'Wudang_Charm_Cord') {
-          obj.material = feishuCordMat;
-        } else if (obj.name === 'Wudang_Charm_Gold') {
-          obj.material = feishuGoldMat;
+  let feishuLoadStarted = false;
+  function ensureFeishuLoaded() {
+    if (feishuLoadStarted) return;
+    feishuLoadStarted = true;
+    deferredGltfLoader.load('./models/wudang_feishu.glb', (gltf) => {
+      if (!gltf || !gltf.scene) return;
+      let hasBody = false;
+      gltf.scene.traverse((obj) => {
+        if (obj.isMesh && obj.name === 'Body_Plush' && obj.geometry && obj.geometry.attributes.color) {
+          hasBody = true;
         }
       });
-      entry.modelSlot.add(clone);
-    });
-  }, undefined, () => {});
+      if (!hasBody) return;
+
+      feishuFlock.forEach((entry) => {
+        const clone = gltf.scene.clone(true);
+        clone.traverse((obj) => {
+          if (!obj.isMesh || !obj.geometry) return;
+          const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
+          if (obj.name === 'Body_Plush' && hasBaked) {
+            obj.material = entry.furMats[0];
+          } else if ((obj.name === 'Wing_Patagium_L' || obj.name === 'Wing_Patagium_R') && hasBaked) {
+            obj.material = entry.furMats[1];
+          } else if (obj.name === 'Tail_Plume' && hasBaked) {
+            obj.material = entry.furMats[2];
+            entry.tailNode = obj;
+          } else if (obj.name === 'Eyes_Obsidian') {
+            obj.material = feishuEyeMat;
+          } else if (obj.name === 'Eye_Catchlights') {
+            obj.material = feishuCatchMat;
+          } else if (obj.name === 'Nose_And_Whiskers') {
+            obj.material = feishuNoseMat;
+          } else if (obj.name === 'Wudang_Charm_Cord') {
+            obj.material = feishuCordMat;
+          } else if (obj.name === 'Wudang_Charm_Gold') {
+            obj.material = feishuGoldMat;
+          }
+        });
+        entry.modelSlot.add(clone);
+      });
+    }, undefined, () => {});
+  }
 
   const feishuGroup = feishuFlock[0].grp;
   const feishuHit = feishuFlock[0].hit;
@@ -343,6 +350,7 @@ export function buildCloudIpApparitions({
   const _fMat4 = new THREE.Matrix4(), _fHeroPos = new THREE.Vector3(), _fHeroLook = new THREE.Vector3();
 
   function triggerFeishuGlide() {
+    ensureFeishuLoaded();
     markUnlocked('feishu_nanyan');
     feishuSwoopBoost = 1.0;
     feishuFlock.forEach((f, i) => {
@@ -352,11 +360,12 @@ export function buildCloudIpApparitions({
   }
 
   function updateFeishu(t, dt, camera, curFog, inspectKind) {
+    const isInspecting = inspectKind === 'feishu';
+    if (camera.position.z < -55.0 || isInspecting) ensureFeishuLoaded();
     const inNanyan = camera.position.z < -102.0 && camera.position.z > -176.0;
     feishuRoot.visible = inNanyan;
     if (!inNanyan) return;
 
-    const isInspecting = inspectKind === 'feishu';
     feishuInspectMix = THREE.MathUtils.damp(feishuInspectMix, isInspecting ? 1.0 : 0.0, 4.2, dt);
     feishuSwoopBoost = Math.max(0, feishuSwoopBoost - dt * 0.24);
     const speedMul = 1.0 + feishuSwoopBoost * 0.85;
@@ -468,59 +477,71 @@ export function buildCloudIpApparitions({
     cloud: createXuanwuMonumentMaterial({ partKind: 3, fogColor: fogAct1 })
   };
 
-  // Layered foreground drifting dawn-cloud veils sitting physically IN FRONT of the Xuanwu's lower body & flanks
-  // (between Golden Hall roof z=-229.2 and Xuanwu z=-241.0) so the apparition truly hides inside living clouds!
+  // Two restrained lower-horizon dawn mist veils cradling the cloud throne without obscuring the sculpted carapace or facing heads
   const mistVeilSpecs = [
     // [lx, ly, lz, w, h, baseOp, seed, driftAmp]
-    [ 0.0,  0.20, 2.35, 16.5, 4.4, 0.76, 0.4, 0.55],  // Thick golden mist bank hiding lower legs & roof join!
-    [-3.4,  1.05, 2.55, 10.2, 3.6, 0.58, 1.7, 0.72],  // Left sweeping veil drifting across tortoise chest/neck
-    [ 3.5,  1.25, 2.60, 10.6, 3.8, 0.60, 2.9, 0.68],  // Right sweeping veil enveloping serpent lower coil & tail
-    [ 0.4,  2.15, 2.85, 11.4, 3.1, 0.36, 4.1, 0.85],  // Gossamer mid-sky wisp drifting across carapace & coils
-    [-1.2,  3.35, 2.70,  9.2, 2.5, 0.22, 5.3, 0.90]   // High sheer dawn veil softening the upper serpent crest
+    [0.0, 0.15, 2.35, 16.0, 3.0, 0.42, 0.4, 0.55], // Low horizon dawn-mist bank softly cradling base & roof join
+    [1.2, 0.65, 2.55, 13.0, 2.4, 0.28, 2.3, 0.72]  // Restrained lower-flank drift keeping carapace & heads crystal-clear
   ];
   const xuanwuVeils = mistVeilSpecs.map(([lx, ly, lz, w, h, baseOp, seed, driftAmp], i) => {
     const mat = createXuanwuMistVeilMaterial({ fogColor: fogAct1, seed });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     mesh.position.set(lx, ly, lz);
-    mesh.renderOrder = 5;
+    mesh.renderOrder = 6;
     xuanwuMesh.add(mesh);
     return { mesh, mat, baseX: lx, baseOp, seed, driftAmp, idx: i };
   });
 
-  gltfLoader.load('./models/wudang_xuanwu.glb', (gltf) => {
-    if (!gltf || !gltf.scene) return;
-    const model = gltf.scene;
-    let matchedAny = false;
-    model.traverse((obj) => {
-      if (!obj.isMesh || !obj.geometry) return;
-      const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
-      if (obj.name === 'Tortoise_Carapace' && hasBaked) {
-        obj.material = xuanwuMats.carapace;
-        obj.renderOrder = 3;
-        matchedAny = true;
-      } else if (obj.name === 'Tortoise_Body_Head' && hasBaked) {
-        obj.material = xuanwuMats.body;
-        obj.renderOrder = 3;
-        matchedAny = true;
-      } else if (obj.name === 'Serpent_Coil' && hasBaked) {
-        obj.material = xuanwuMats.serpent;
-        obj.renderOrder = 4;
-        matchedAny = true;
-      } else if (obj.name === 'Cloud_Throne' && hasBaked) {
-        obj.material = xuanwuMats.cloud;
-        obj.renderOrder = 2;
-        matchedAny = true;
+  let xuanwuLoadStarted = false;
+  function ensureXuanwuLoaded() {
+    if (xuanwuLoadStarted) return;
+    xuanwuLoadStarted = true;
+    deferredGltfLoader.load('./models/wudang_xuanwu.glb', (gltf) => {
+      if (!gltf || !gltf.scene) return;
+      const model = gltf.scene;
+      let matchedAny = false;
+      model.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
+        if (obj.name === 'Tortoise_Carapace' && hasBaked) {
+          obj.material = xuanwuMats.carapace;
+          obj.renderOrder = 3;
+          matchedAny = true;
+        } else if (obj.name === 'Tortoise_Body_Head' && hasBaked) {
+          obj.material = xuanwuMats.body;
+          obj.renderOrder = 4;
+          matchedAny = true;
+        } else if (obj.name === 'Serpent_Coil' && hasBaked) {
+          obj.material = xuanwuMats.serpent;
+          obj.renderOrder = 5;
+          matchedAny = true;
+        } else if (obj.name === 'Cloud_Throne' && hasBaked) {
+          obj.material = xuanwuMats.cloud;
+          obj.renderOrder = 2;
+          matchedAny = true;
+        }
+      });
+      if (matchedAny) {
+        xuanwuMesh.add(model);
       }
-    });
-    if (matchedAny) {
-      xuanwuMesh.add(model);
-    }
-  }, undefined, () => {});
+    }, undefined, () => {});
+  }
 
-  // Delicate 3D Northern Seven Mansions Constellation Arc (北方玄武七宿：斗牛女虚危室壁) arching above Xuanwu
+  // Safe background fallback so Act 3/4 GLBs warm up off the Hero critical path even before scrolling
+  setTimeout(() => {
+    ensureFeishuLoaded();
+    ensureXuanwuLoaded();
+  }, 3000);
+
+  // Delicate 3D Northern Seven Mansions Constellation Arc (北方玄武七宿：斗、牛、女、虚、危、室、壁) arching above Xuanwu
   const constellationPts = [
-    [-5.6, 3.7, -0.8], [-4.3, 4.45, -0.5], [-2.8, 4.85, -0.3], [-1.2, 5.05, -0.1],
-    [ 0.6, 5.10, -0.1], [ 2.4, 4.82, -0.3], [ 4.1, 4.40, -0.5], [ 5.5, 3.65, -0.8]
+    [-5.4, 3.80, -0.75], // 斗宿
+    [-3.6, 4.58, -0.45], // 牛宿
+    [-1.8, 4.96, -0.20], // 女宿
+    [ 0.0, 5.14, -0.08], // 虚宿
+    [ 1.8, 4.92, -0.22], // 危宿
+    [ 3.6, 4.52, -0.48], // 室宿
+    [ 5.3, 3.75, -0.78]  // 壁宿
   ];
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(constellationPts.flat(), 3));
@@ -561,12 +582,12 @@ export function buildCloudIpApparitions({
     `
   });
   const starPoints = new THREE.Points(starGeo, starMat);
-  starPoints.renderOrder = 5;
+  starPoints.renderOrder = 8;
   xuanwuMesh.add(starPoints);
 
   const lineMat = new THREE.LineBasicMaterial({ color: 0xe2be78, transparent: true, opacity: 0, depthWrite: false });
   const starLine = new THREE.Line(starGeo, lineMat);
-  starLine.renderOrder = 4;
+  starLine.renderOrder = 7;
   xuanwuMesh.add(starLine);
 
   const xuanwuHit = new THREE.Mesh(
@@ -582,35 +603,38 @@ export function buildCloudIpApparitions({
   let xuanwuTriggered = false, xuanwuReveal = 0, xuanwuHoldClock = 0, xuanwuStrength = 0, xuanwuInspectMix = 0;
 
   function replayXuanwuApparition() {
+    ensureXuanwuLoaded();
     xuanwuTriggered = true;
-    xuanwuReveal = 0.08;
+    xuanwuReveal = 0.18;
     xuanwuHoldClock = 0;
     markUnlocked('xuanwu_summit');
   }
 
   function updateXuanwu(t, dt, camera, currentP, summitMix, curFog, inspectKind) {
-    const inSummitView = camera.position.z < -168.0 && summitMix > 0.04;
     const isInspecting = inspectKind === 'xuanwu';
-    xuanwuInspectMix = THREE.MathUtils.damp(xuanwuInspectMix, isInspecting ? 1.0 : 0.0, 3.2, dt);
+    if (camera.position.z < -125.0 || isInspecting) ensureXuanwuLoaded();
+    const inSummitView = camera.position.z < -164.0 && (summitMix > 0.03 || isInspecting);
+    xuanwuInspectMix = THREE.MathUtils.damp(xuanwuInspectMix, isInspecting ? 1.0 : 0.0, 4.0, dt);
 
-    if (currentP >= 0.78 && !xuanwuTriggered) {
+    if ((currentP >= 0.75 || isInspecting) && !xuanwuTriggered) {
       xuanwuTriggered = true;
       xuanwuHoldClock = 0;
     }
 
     if (inSummitView && xuanwuTriggered) {
-      xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / 1.65);
+      xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / 1.15);
       if (xuanwuReveal >= 0.65) markUnlocked('xuanwu_summit');
       if (xuanwuReveal >= 0.98) xuanwuHoldClock += dt;
-      // Ethereal breathing presence: mysterious & half-veiled on summit, slightly clearer on inspect (never solid plastic!)
-      const breath = 0.93 + 0.07 * Math.sin(t * 0.45);
+      // Monumental cloud-born presence: unmistakably legible on vista, crystal-clear sculptural bronze on inspect
+      const breath = 0.95 + 0.05 * Math.sin(t * 0.45);
       const holdPhase = isInspecting
-        ? 0.90 * breath
+        ? 0.97 + 0.03 * Math.sin(t * 0.45)
         : (xuanwuHoldClock < 5.5
-          ? 0.82 * breath
-          : THREE.MathUtils.lerp(0.82, 0.74, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
-      const targetStr = holdPhase * THREE.MathUtils.smoothstep(summitMix, 0.08, 0.50);
-      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, 3.6, dt);
+          ? 0.94 * breath
+          : THREE.MathUtils.lerp(0.94, 0.88, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
+      const summitRamp = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(summitMix, 0.04, 0.38);
+      const targetStr = holdPhase * summitRamp;
+      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, 4.8, dt);
     } else {
       xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, 0.0, 4.5, dt);
     }
@@ -623,19 +647,19 @@ export function buildCloudIpApparitions({
       if (curFog) m.uniforms.uFogColor.value.copy(curFog);
     }
 
-    // Animate foreground drifting dawn-cloud veil layers enveloping the Xuanwu!
-    const veilVis = THREE.MathUtils.smoothstep(summitMix, 0.06, 0.45) * Math.max(xuanwuStrength, 0.25 * summitMix);
+    // Animate the 2 restrained lower-horizon dawn mist veils, fading strongly on close-up inspection
+    const veilVis = THREE.MathUtils.smoothstep(summitMix, 0.06, 0.42) * Math.max(xuanwuStrength, 0.22 * summitMix);
     for (const v of xuanwuVeils) {
       v.mat.uniforms.uTime.value = t;
-      v.mat.uniforms.uOpacity.value = v.baseOp * veilVis * (1.0 - xuanwuInspectMix * 0.16);
+      v.mat.uniforms.uOpacity.value = v.baseOp * veilVis * (1.0 - xuanwuInspectMix * 0.68);
       if (curFog) v.mat.uniforms.uFogColor.value.copy(curFog);
       v.mesh.position.x = v.baseX + Math.sin(t * 0.18 + v.seed) * v.driftAmp;
     }
 
-    const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.45, 1.0) * xuanwuStrength * 0.72;
+    const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.38, 1.0) * xuanwuStrength * 0.84;
     starMat.uniforms.uTime.value = t;
     starMat.uniforms.uOpacity.value = starOp;
-    lineMat.opacity = starOp * 0.24;
+    lineMat.opacity = starOp * 0.30;
 
     xuanwuMesh.position.y = XUANWU_POS.y + Math.sin(t * 0.38) * 0.18;
     xuanwuMesh.rotation.y = Math.sin(t * 0.20) * 0.04;

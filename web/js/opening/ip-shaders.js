@@ -37,6 +37,11 @@ const GLSL_NOISE_CHUNK = /* glsl */ `
     }
     return v;
   }
+  float ipFbm3Fast(vec3 p) {
+    float v = 0.65 * ipNoise3(p);
+    v += 0.31 * ipNoise3(p * 2.04 + vec3(1.7, 3.1, 2.3));
+    return v;
+  }
 `;
 
 /* ============================================================================
@@ -117,22 +122,33 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
 
+        // Harmonize baked fur into restrained Song-ink Wudang palette:
+        // refined cinnabar-russet / warm chestnut ochre (朱砂赭石) + soft Xuan-paper cream belly (云宣素白)
+        vec3 pCol = sqrt(max(vColor, vec3(0.0)));
+        float pLum = dot(pCol, vec3(0.299, 0.587, 0.114));
+        float russetMask = smoothstep(0.18, 0.48, pCol.r - pCol.b) * (1.0 - smoothstep(0.45, 0.72, pCol.b));
+        float creamMask = smoothstep(0.68, 0.88, pCol.b);
+        vec3 pHarm = mix(pCol, vec3(pLum), 0.26 * russetMask + 0.06);
+        pHarm = mix(pHarm, pHarm * vec3(0.84, 0.80, 0.72), russetMask);
+        pHarm = mix(pHarm, vec3(0.90, 0.86, 0.79), creamMask * 0.32);
+        vec3 furAlbedo = pHarm * pHarm;
+
         // Soft plush subsurface-style wrap diffuse (never harsh plastic!)
         float ndl = dot(N, L);
         float wrapDiff = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
         float hemi = 0.52 + 0.48 * N.y;
 
-        // Warm sunlit key + cool mountain sky fill + bounce from snow-bright mist below
-        vec3 keyLight = vec3(1.16, 1.07, 0.94) * wrapDiff * 0.84;
-        vec3 skyFill  = mix(vec3(0.46, 0.54, 0.64), vec3(0.76, 0.86, 0.96), hemi) * 0.56;
-        vec3 col = vColor * (keyLight + skyFill);
+        // Warm sunlit key + cool Song-canyon mountain sky fill + bounce from mist below
+        vec3 keyLight = vec3(1.06, 0.99, 0.89) * wrapDiff * 0.78;
+        vec3 skyFill  = mix(vec3(0.42, 0.50, 0.58), vec3(0.70, 0.80, 0.89), hemi) * 0.54;
+        vec3 col = furAlbedo * (keyLight + skyFill);
 
-        // Tactile Pixar/Pop-Mart peach-fuzz velvet rim sheen along rounded cheeks, ears & plush tail
+        // Tactile peach-fuzz velvet rim sheen along rounded cheeks, ears & plush tail
         float ndv = clamp(dot(N, V), 0.0, 1.0);
         float fuzzRim = pow(1.0 - ndv, 2.45);
         float sunBack = 0.52 + 0.48 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0);
-        vec3 velvetTint = mix(vColor * 1.35 + vec3(0.18, 0.14, 0.10), vec3(1.0, 0.94, 0.84), 0.52);
-        col += velvetTint * fuzzRim * sunBack * 0.42;
+        vec3 velvetTint = mix(furAlbedo * 1.25 + vec3(0.14, 0.11, 0.08), vec3(0.95, 0.90, 0.80), 0.56);
+        col += velvetTint * fuzzRim * sunBack * 0.38;
 
         // Keep vibrant and razor-clear during Hero Inspection; softly blended with valley haze from afar
         float dist = length(cameraPosition - vWorldPos);
@@ -154,7 +170,7 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
 export function createSongInkCloudMaterial({ isSash = false, isCliff = false, fogColor }) {
   return new THREE.ShaderMaterial({
     transparent: true,
-    depthWrite: true,
+    depthWrite: !isSash,
     side: THREE.FrontSide,
     uniforms: {
       uTime: { value: 0 },
@@ -235,10 +251,11 @@ export function createSongInkCloudMaterial({ isSash = false, isCliff = false, fo
         float fresnel = pow(1.0 - ndv, 2.05);
         float ndl = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
 
-        // Living 3D world-space swirling mountain cloud field ("云深半隐 · 墨云化形")
-        vec3 mistCoord = vWorldPos * 0.28 + vec3(-uTime * 0.14, uTime * 0.04, uTime * 0.06);
-        float cloud3D = ipFbm3(mistCoord);
-        float fineCloud = ipFbm3(vWorldPos * 0.72 + vec3(uTime * 0.11, -uTime * 0.05, 0.0));
+        // Living 3D world-space swirling mountain cloud field ("云深半隐 · 墨云化形", single fast 2-octave FBM)
+        vec3 mistCoord = vWorldPos * 0.30 + vec3(-uTime * 0.14, uTime * 0.04, uTime * 0.06);
+        float cloud3D = ipFbm3Fast(mistCoord);
+        float fineCloud = 0.5 + 0.5 * sin(vWorldPos.x * 1.35 + uTime * 0.42 + cloud3D * 3.8)
+                                    * cos(vWorldPos.y * 1.10 - uTime * 0.30);
 
         // Song pine-soot Xuan-indigo ink shading ("墨分五色": true linear-space dark values so ACES+sRGB stays rich!)
         vec3 deepInk   = vec3(0.012, 0.022, 0.038);
@@ -266,7 +283,7 @@ export function createSongInkCloudMaterial({ isSash = false, isCliff = false, fo
         // Ethereal translucent-yet-sculptural cloud apparition alpha
         float coreA = mix(0.92, 0.66, fresnel * 0.42);
         float alpha = coreA * baseDissolve * (1.0 - passVeil * 0.24) * uOpacity;
-        if (alpha < 0.02) discard;
+        if (alpha < 0.03) discard;
 
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.94));
         #include <tonemapping_fragment>
@@ -435,70 +452,73 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
         float ao = clamp(vUv1.x, 0.12, 1.0);
         float ridge = clamp(vUv1.y, 0.0, 1.0);
         float ndv = clamp(dot(N, V), 0.0, 1.0);
-        // Strong ethereal Fresnel rim: hollow-feeling misty interior, luminous backlit silhouette edges!
-        float fresnel = pow(1.0 - ndv, 1.85);
-        float rimSharp = pow(1.0 - ndv, 3.0);
+        // Tightened ethereal Fresnel rim: deep sculptural Xuan-indigo interior + crisp backlit golden bevel silhouette!
+        float fresnel = pow(1.0 - ndv, 2.35);
+        float rimSharp = pow(1.0 - ndv, 3.6);
 
-        // Multi-scale drifting 3D mountain clouds sweeping continuously across & dissolving the Xuanwu!
-        float n1 = ipFbm3(vLocalPos * 0.44 + vec3(-uTime * 0.14, uTime * 0.04, uTime * 0.05));
-        float n2 = ipFbm3(vLocalPos * 0.96 + vec3(uTime * 0.09, -uTime * 0.06, 0.0));
-        float cloudWisp = n1 * 0.64 + n2 * 0.36;
+        // Single fast 2-octave 3D cloud field reused across mist wisps & condensation rise (83% lower fragment cost)
+        float cloudWisp = ipFbm3Fast(vLocalPos * 0.38 + vec3(-uTime * 0.12, uTime * 0.035, uTime * 0.045));
+        float lowMist = cloudWisp * 0.72 + (0.5 + 0.5 * sin(vLocalPos.x * 0.45 - uTime * 0.24 + vLocalPos.z * 0.35)) * 0.28;
 
-        // Smooth cloud-gathering condensation out of 1612m dawn mist (low-freq silk veil — ZERO noisy gold-shard speckles!)
-        float lowMist = ipFbm3(vLocalPos * 0.22 + vec3(-uTime * 0.08, uTime * 0.03, 0.0));
+        // Smooth, responsive cloud-gathering condensation out of 1612m dawn mist (ZERO noisy gold-shard speckles!)
         float hNorm = clamp((vLocalPos.y + 0.65) / 4.85, 0.0, 1.0);
-        float riseField = hNorm * 0.68 + lowMist * 0.24;
-        float riseFront = uReveal * 1.38;
-        float revealKeep = smoothstep(riseField - 0.36, riseField + 0.22, riseFront) * smoothstep(0.0, 0.22, uReveal);
+        float riseField = hNorm * 0.64 + lowMist * 0.20;
+        float riseFront = uReveal * 1.36;
+        float revealKeep = smoothstep(riseField - 0.34, riseField + 0.18, riseFront) * smoothstep(0.0, 0.16, uReveal);
         if (revealKeep < 0.01) discard;
 
-        // Lower-body deep submersion into Golden Hall cloud-sea ("隐入云海 · 神龙见首不见尾")
-        // Dissolves legs, lower claws & bottom rim organically into mist so it NEVER looks planted on the roof!
+        // Restrained base-only cloud-sea submersion: dissolves only lower paws/throne join while keeping
+        // the entire hexagonal carapace, dragon-tortoise head & coiling serpent unmistakably sculpted!
+        float subLo = mix(-0.62, -0.88, uInspectMix);
+        float subHi = mix(0.42, 0.06, uInspectMix);
         float submergeY = uPartKind > 2.5
-          ? smoothstep(-0.95, 0.25, vLocalPos.y + (cloudWisp - 0.5) * 0.85)
-          : smoothstep(-0.35, 1.65, vLocalPos.y + (cloudWisp - 0.46) * 1.35);
+          ? smoothstep(-1.15, 0.12, vLocalPos.y + (cloudWisp - 0.5) * 0.55)
+          : smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.56, 0.26, uInspectMix));
 
-        // Rolling cloud-curtain patches that intermittently veil mid-flanks while letting the two heads & spine peek through!
-        float headBeacon = smoothstep(1.95, 3.10, vLocalPos.y) * smoothstep(-4.2, -0.4, vLocalPos.x);
-        float cloudCut = smoothstep(0.26, 0.78, cloudWisp + headBeacon * 0.26 + ridge * 0.18);
+        // Emphasize BOTH facing heads (Tortoise head near x=-3.3, y=2.2 & Serpent crest near x=-1.0, y=3.2)
+        float headBeacon = smoothstep(1.45, 2.55, vLocalPos.y) * (1.0 - smoothstep(1.8, 3.8, vLocalPos.x));
+        float cloudCutBase = mix(0.68, 0.88, uInspectMix);
+        float cloudCut = cloudCutBase + (1.0 - cloudCutBase) * smoothstep(0.18, 0.78, cloudWisp + headBeacon * 0.28 + ridge * 0.22);
 
-        // Ethereal Celestial Ink-Mist & Dawn-Gold Mirage Palette (harmonizes with 1612m dawn sky!)
-        vec3 skyMist   = mix(uFogColor * 0.88, vec3(0.68, 0.56, 0.48), 0.38);
-        vec3 deepCloud = vec3(0.065, 0.088, 0.135);   // Soft Xuan-indigo storm-cloud shadow
-        vec3 mistyJade = vec3(0.18, 0.24, 0.30);      // Ethereal celadon-mist midtone
-        vec3 dawnGold  = vec3(0.86, 0.60, 0.26);      // Restrained sunrise backlit gold edge
-        vec3 palePeach = vec3(0.92, 0.74, 0.54);      // Luminous dawn halo
+        // Sculptural Xuan-Indigo Ink-Bronze & 1612m Dawn-Gold Monument Palette
+        vec3 skyMist   = mix(uFogColor * 0.84, vec3(0.64, 0.54, 0.46), 0.32);
+        vec3 deepCloud = vec3(0.015, 0.028, 0.056);   // Deep Xuan-indigo ink-bronze shadow core
+        vec3 mistyJade = vec3(0.068, 0.115, 0.168);   // Refined Song celadon-bronze midtone
+        vec3 dawnGold  = vec3(0.98, 0.70, 0.26);      // Crisp sunrise Ming-gold bevels & scute ridges
+        vec3 palePeach = vec3(0.98, 0.80, 0.52);      // Luminous dawn rim halo
 
         float topDiff = clamp(dot(N, L_top) * 0.5 + 0.5, 0.0, 1.0);
+        float keyDiff = clamp(dot(N, normalize(vec3(-0.35, 0.72, 0.60))) * 0.5 + 0.5, 0.0, 1.0);
         float backGlow = pow(clamp(dot(N, L_back) * 0.5 + 0.5, 0.0, 1.0), 1.5);
+        float maxAlpha = mix(0.88, 0.94, uInspectMix);
 
         vec3 col;
         float alpha;
         if (uPartKind > 2.5) {
-          // Ruyi Cloud Throne: pure soft drifting dawn-mist billows fading seamlessly into sky!
-          col = mix(mix(deepCloud, skyMist, 0.52), palePeach, smoothstep(0.25, 0.90, topDiff * 0.6 + fresnel * 0.4));
-          col += dawnGold * rimSharp * 0.24;
-          alpha = submergeY * (0.16 + 0.36 * cloudWisp) * (0.65 + 0.35 * fresnel);
+          // Carved Ming Ruyi Cloud Throne: soft sculptural dawn billows cradling the tortoise's paws
+          col = mix(mix(deepCloud * 2.0, skyMist, 0.52), palePeach, smoothstep(0.24, 0.88, topDiff * 0.58 + fresnel * 0.42));
+          col += dawnGold * (rimSharp * 0.26 + ridge * 0.08);
+          alpha = submergeY * (0.28 + 0.34 * cloudWisp) * (0.68 + 0.32 * fresnel);
         } else {
-          // Sculpted Xuanwu Spirit: dark-ink cloud volume inside + luminous golden-dawn Fresnel & scute ridges!
-          vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.15, 0.85, topDiff * 0.55 + ao * 0.45));
-          // Carry subtle sculpted hexagonal scute / serpent scale contrast from baked vertex color
-          spiritCore = mix(spiritCore, vColor * 0.68, 0.34 * ao);
-          // Balanced atmospheric sky-haze infusion so it reads ethereally in BOTH summit vista & close inspect!
-          float hazeMix = mix(0.36, 0.26, uInspectMix) * (1.0 - 0.35 * headBeacon);
+          // Sculpted Xuanwu Spirit: deep Xuan-indigo core contrast + clear hexagonal scutes/serpent scales + gilded Fresnel bevels
+          vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.16, 0.88, topDiff * 0.42 + keyDiff * 0.34 + ao * 0.30));
+          spiritCore = mix(spiritCore, vColor * (0.72 + 0.40 * keyDiff), (0.50 + 0.16 * uInspectMix) * (0.30 + 0.70 * ao));
+          // Deepen carved scute sutures & coil undersides for bold sculptural separation against the bright dawn sky
+          spiritCore *= mix(0.46, 1.06, ao);
+          // Restrained atmospheric haze (0.14 on vista, 0.04 on close inspect) so Xuanwu reads unmistakably above Golden Hall!
+          float hazeMix = mix(0.14, 0.04, uInspectMix) * (1.0 - 0.50 * headBeacon) * (1.0 - 0.40 * ridge);
           col = mix(spiritCore, skyMist, hazeMix);
 
-          // Gossamer sunrise gold kissing ONLY grazing silhouettes, raised hexagonal bevels & serpent dorsal fins!
-          float goldMask = clamp(fresnel * (0.42 + 0.68 * ridge) + rimSharp * 0.55 + backGlow * ridge * 0.36, 0.0, 1.0);
-          col = mix(col, dawnGold, goldMask * (0.54 + 0.14 * uInspectMix));
-          col += palePeach * rimSharp * (0.34 + 0.18 * ridge);
+          // Crisp sunrise gold kissing ONLY raised hexagonal scute bevels, dorsal serpent spines & grazing silhouette edges
+          float crispRidge = pow(ridge, 1.8);
+          float goldMask = clamp(fresnel * (0.24 + 0.66 * crispRidge) + rimSharp * 0.58 + backGlow * crispRidge * 0.38 + crispRidge * 0.28, 0.0, 1.0);
+          col = mix(col, dawnGold, goldMask * (0.66 + 0.12 * uInspectMix));
+          col += palePeach * rimSharp * (0.34 + 0.24 * crispRidge);
 
-          // Ethereal semi-transparent mirage alpha:
-          // - Soft translucent interior (sky breathes right through!)
-          // - Clearer backlit rims, raised scutes, and the face-to-face Tortoise & Serpent heads!
-          float interiorA = mix(0.32, 0.40, uInspectMix) * (0.58 + 0.42 * cloudCut);
-          float edgeA = (fresnel * 0.44 + ridge * 0.22 + headBeacon * 0.20) * (0.68 + 0.32 * cloudCut);
-          alpha = clamp(interiorA + edgeA, 0.0, mix(0.74, 0.80, uInspectMix)) * submergeY;
+          // Monumental cloud-born silhouette alpha (~0.88 on vista, ~0.94 on close inspection)
+          float interiorA = mix(0.72, 0.84, uInspectMix) * cloudCut;
+          float edgeA = (fresnel * 0.26 + crispRidge * 0.20 + headBeacon * 0.16) * (0.78 + 0.22 * cloudCut);
+          alpha = clamp(interiorA + edgeA, 0.0, maxAlpha) * submergeY;
         }
 
         // Gentle warm mist luminescence while condensing (strictly smooth & shard-free!)
@@ -506,9 +526,9 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor }) {
         col += dawnGold * condenseGlow * fresnel * 0.26;
 
         alpha *= revealKeep * uStrength;
-        if (alpha < 0.012) discard;
+        if (alpha < (uPartKind > 2.5 ? 0.012 : 0.04)) discard;
 
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.80));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, maxAlpha));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -555,11 +575,11 @@ export function createXuanwuMistVeilMaterial({ fogColor, seed = 0.0 }) {
         float env = smoothstep(1.0, 0.14, r2);
         if (env < 0.008) discard;
 
-        // Billowing horizontal mountain wind flow across the Golden Summit!
-        vec3 p1 = vec3(vUv.x * 4.2 - uTime * (0.048 + uSeed * 0.008) + uSeed * 3.7, vUv.y * 2.6 + uSeed, uTime * 0.015);
-        vec3 p2 = vec3(vUv.x * 8.5 - uTime * 0.072 - uSeed * 2.1, vUv.y * 5.2, -uTime * 0.02);
-        float cloud = ipFbm3(p1) * 0.65 + ipFbm3(p2) * 0.35;
-        float puff = smoothstep(0.28, 0.84, cloud) * env;
+        // Billowing horizontal mountain wind flow across the Golden Summit (single fast 2-octave FBM + swirl)
+        vec2 swirlUv = vUv + vec2(sin(vUv.y * 5.0 + uTime * 0.22 + uSeed) * 0.032, cos(vUv.x * 4.0 - uTime * 0.16) * 0.022);
+        vec3 p1 = vec3(swirlUv.x * 4.4 - uTime * (0.048 + uSeed * 0.008) + uSeed * 3.7, swirlUv.y * 2.8 + uSeed, uTime * 0.015);
+        float cloud = ipFbm3Fast(p1);
+        float puff = smoothstep(0.30, 0.84, cloud) * env;
 
         // Warm 1612m sunrise backlit cloud tones (soft peach-gold crest, cool lavender-mist belly)
         vec3 bellyCol = mix(uFogColor * 0.78, vec3(0.46, 0.44, 0.48), 0.35);
@@ -568,7 +588,7 @@ export function createXuanwuMistVeilMaterial({ fogColor, seed = 0.0 }) {
 
         float a = puff * uOpacity;
         if (a < 0.008) discard;
-        gl_FragColor = vec4(col, clamp(a, 0.0, 0.72));
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.48));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

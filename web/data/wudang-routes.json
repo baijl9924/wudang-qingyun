@@ -294,7 +294,7 @@
   "provenance": {
     "competition": "2026“数字武当杯”AI应用创新大赛 · 赛道四（数字文创）",
     "workTitle": "《青云问道 · 武当》数字文旅空间站",
-    "declaration": "本作品严格执行「零 AI 生成图像」与「版权清晰分层」准则：全站武当实景影像源自 Wikimedia Commons 合规署名实拍、2026「数字武当杯」武当山官方宣传图库精选实拍（保留摄影师署名）与明清武当公版舆图；3D 材质与天空球采自 Poly Haven CC0；配乐采自 Kevin MacLeod（incompetech.com，CC BY 4.0）开源意境配乐与 Wikimedia CC0 自然声景；《武当云海时辰笺》正面采用 Wikimedia Commons 武当实拍并保留完整 CC 署名，背面采用原创 Canvas 2D 算法青绿山水与花笺装裱。",
+    "declaration": "本作品严格执行「零 AI 生成图像」与「版权清晰分层」准则：全站武当实景影像源自 Wikimedia Commons 合规署名实拍、2026「数字武当杯」武当山官方宣传图库精选实拍（保留摄影师署名）与明清武当公版舆图；3D 建筑材质、天空球与 1K HDRI 环境光（kiara_1_dawn_1k.hdr、spruit_sunrise_1k.hdr）采自 Poly Haven CC0，五云楼「一柱十二梁」与 3 尊武当文化 IP 雕塑 GLB（wudang_taiji_master.glb、wudang_feishu.glb、wudang_xuanwu.glb）均为纯程序化 Python/NumPy SDF 原创烘焙建模；配乐采自 Kevin MacLeod（incompetech.com，CC BY 4.0）开源意境配乐与 Wikimedia CC0 自然声景；《武当云海时辰笺》正面采用 Wikimedia Commons 合规署名武当实拍与武当山官方宣传图库赛事授权实拍（紫霄款：邓丽芬）并保留完整摄影师与协议署名，背面结合武当山 111°E 本地平太阳时 ×《黄帝内经》昼夜百刻 13,500 息道家纪时历与原创 Canvas 2D 算法青绿山水花笺装裱。",
     "layers": [
       {
         "layer": "武当实景摄影与明清古图",
@@ -303,7 +303,7 @@
       },
       {
         "layer": "三维古建材质与示意模型",
-        "source": "Poly Haven CC0 物理材质与天空球 + 五云楼「一柱十二梁」全木榫卯力学原理概念示意 GLB（无金属箍钉）+ Three.js WebGL2 / 自定义 GLSL 叠水天镜着色器",
+        "source": "Poly Haven CC0 物理材质、天空球与 1K HDRI 环境光（kiara_1_dawn_1k.hdr、spruit_sunrise_1k.hdr）+ 五云楼「一柱十二梁」全木榫卯力学原理概念示意 GLB（无金属箍钉）+ 3 尊纯程序化 Python/NumPy SDF 雕塑武当文化 IP GLB（wudang_taiji_master.glb、wudang_feishu.glb、wudang_xuanwu.glb）+ Three.js WebGL2 / 自定义 GLSL 叠水天镜与武当 IP 材质着色器",
         "aiStatus": "原创建模 + CC0 材质"
       },
       {
@@ -313,7 +313,7 @@
       },
       {
         "layer": "武当云海时辰笺（1200×1600 / 1080×1920）",
-        "source": "Wikimedia Commons 武当实景摄影（背面与壁纸均保留完整摄影作者与 CC 协议署名）+ 东八区《黄帝内经》昼夜百刻 13,500 息道家纪时历 + 原创 Canvas 2D 宫墙漆金与青绿花笺装裱（朱砂白文方印）",
+        "source": "Wikimedia Commons 合规署名武当实拍与武当山官方宣传图库赛事授权实拍（紫霄款：邓丽芬；背面与壁纸均保留完整摄影作者与协议署名）+ 武当山 111°E 本地平太阳时 ×《黄帝内经》昼夜百刻 13,500 息道家纪时历 + 原创 Canvas 2D 宫墙漆金与青绿花笺装裱（朱砂白文方印）",
         "aiStatus": "合规署名 + 原创算法装裱"
       },
       {

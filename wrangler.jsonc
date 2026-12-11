@@ -4,8 +4,11 @@
 // Pages Git CI: Build command = `node scripts/build_cf_pages.mjs`, Output directory = `dist`
 {
   "name": "wudang-qingyun",
-  "compatibility_date": "2026-12-10",
+  "compatibility_date": "2026-12-11",
   "assets": {
     "directory": "./dist"
+  },
+  "observability": {
+    "enabled": true
   }
 }

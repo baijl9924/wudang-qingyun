@@ -45,6 +45,11 @@
   border-color: var(--gold);
   box-shadow: 0 14px 48px rgba(10, 14, 20, 0.52), 0 0 36px rgba(212, 175, 106, 0.32);
 }
+.sh-hold-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-color: var(--gold);
+}
 .sh-hold-btn.is-holding {
   transform: scale(0.95);
   border-color: var(--cinnabar);
@@ -116,6 +121,12 @@
   color: var(--gold);
   border-bottom-color: var(--gold);
 }
+.sh-quick-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
+  color: var(--gold);
+}
 
 /* =====================================================================
    V9 「武当云海时辰笺 · 宫墙鎏金双面明信片」 ZERO-CONFIG 3D GALLERY MODAL
@@ -166,6 +177,11 @@
   border-color: var(--gold);
   color: var(--gold);
   background: rgba(20, 26, 34, 0.85);
+}
+.sh-close-corner:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-color: var(--gold);
 }
 .sh-gallery-stage {
   position: relative;
@@ -448,6 +464,10 @@
   color: var(--paper);
   transform: translateY(-1px);
 }
+.sh-dock-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
 .sh-flip-glyph {
   display: inline-block;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
@@ -464,7 +484,7 @@
 
 /* =====================================================================
    ACT 5 · 终 · 墨黛暗幕极简画册 × 1px 细线行旅志 (#epilogueSection)
-   Monet-100 Frameless Perspective Gallery + Architectural Hairline Index
+   Frameless 3D Perspective Photography Gallery + Architectural Hairline Index
    ===================================================================== */
 .epilogue-section {
   --epi-bg: #090c10;
@@ -541,8 +561,13 @@
 .epi-link-btn.is-on {
   color: var(--gold);
 }
+.epi-link-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 
-/* ----- STAGE 1: MONET-100-STYLE SERENE POETIC OPENING SCREEN ----- */
+/* ----- STAGE 1: SERENE POETIC EPILOGUE OPENING SCREEN ----- */
 .epi-poem {
   position: relative;
   min-height: clamp(460px, 76vh, 760px);
@@ -625,6 +650,11 @@
   transform: scale(1.35);
   background: var(--gold);
 }
+.epi-hair-action:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 .epi-poem-nudge {
   position: absolute;
   bottom: clamp(18px, 3vh, 30px);
@@ -642,7 +672,7 @@
   50% { transform: translate(-50%, 5px); opacity: 0.72; }
 }
 
-/* ----- STAGE 2: MONET-100 FRAMELESS 3D PERSPECTIVE PHOTOGRAPHY GALLERY ----- */
+/* ----- STAGE 2: FRAMELESS 3D PERSPECTIVE PHOTOGRAPHY GALLERY ----- */
 .wcat-section {
   position: relative;
   border-top: 1px solid var(--epi-line);
@@ -761,6 +791,11 @@
   color: var(--gold);
   border-bottom-color: var(--gold);
 }
+.wcat-ch-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 
 /* 3D Perspective Carousel Viewport */
 .wcat-stage {
@@ -815,7 +850,7 @@
 .wcat-plate img.loaded {
   opacity: 1;
 }
-/* Subtle distance dimming scrim just like Monet 100 works-cat.js */
+/* Subtle depth-based distance dimming scrim for peripheral gallery plates */
 .wcat-plate::after {
   content: "";
   position: absolute;
@@ -875,10 +910,15 @@
   color: var(--gold);
   background: rgba(9, 12, 16, 0.82);
 }
+.wcat-arrow:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-color: var(--gold);
+}
 .wcat-arrow.prev { left: clamp(12px, 2.4vw, 34px); }
 .wcat-arrow.next { right: clamp(12px, 2.4vw, 34px); }
 
-/* Bottom Monet-100-Style Altitude Comb Ruler */
+/* Bottom Hairline Altitude Comb Scrubber Ruler */
 .wcat-ruler-wrap {
   position: relative;
   z-index: 5;
@@ -960,7 +1000,13 @@
 @media (hover: hover) {
   .wcat-ruler:hover .wcat-ruler-guide { opacity: 1; }
 }
-.wcat-ruler.is-drag .wcat-ruler-guide { opacity: 1; }
+.wcat-ruler.is-drag .wcat-ruler-guide,
+.wcat-ruler:focus-visible .wcat-ruler-guide { opacity: 1; }
+.wcat-ruler:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 .wcat-ruler-labels {
   position: absolute;
   left: 0;
@@ -992,7 +1038,7 @@
   color: rgba(246, 241, 231, 0.36);
 }
 
-/* ----- STAGE 3: 1PX ARCHITECTURAL HAIRLINE TRAVEL INDEX (OH ARCHITECTURE / CASA TORI) ----- */
+/* ----- STAGE 3: 1PX ARCHITECTURAL HAIRLINE TRAVEL INDEX ----- */
 .epi-index-section {
   padding: clamp(68px, 10vh, 118px) var(--epi-gutter) clamp(56px, 8vh, 92px);
   border-top: 1px solid var(--epi-line);
@@ -1047,6 +1093,11 @@
 .epi-acc-item summary::-webkit-details-marker { display: none; }
 .epi-acc-item summary:hover {
   background: rgba(246, 241, 231, 0.025);
+}
+.epi-acc-item summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 .epi-acc-num {
   font-family: var(--serif);
@@ -1224,7 +1275,7 @@
   color: var(--epi-ink-48);
 }
 
-/* ----- MONET-100-STYLE 3-COLUMN MINIMALIST FOOTER (.epi-fin) ----- */
+/* ----- MINIMALIST 3-COLUMN ARCHITECTURAL FOOTER (.epi-fin) ----- */
 .epi-fin {
   padding: clamp(40px, 6vh, 64px) var(--epi-gutter) calc(34px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--epi-line);
@@ -1270,6 +1321,13 @@
   color: var(--gold);
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.epi-fin a:focus-visible,
+.epi-fin-btn:focus-visible,
+.epi-prov-details summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 .epi-prov-details summary {
   list-style: none;
@@ -1382,6 +1440,11 @@
   transition: color 0.25s ease, border-color 0.25s ease;
 }
 .epi-lb-nav button:hover { border-color: var(--gold); color: var(--gold); }
+.epi-lb-nav button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 
 @media (max-width: 960px) {
   .wcat-hud { grid-template-columns: auto minmax(0, 1fr); }

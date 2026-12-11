@@ -46,6 +46,7 @@ export function createOpeningHudAndInspect({
   const stageCaption = document.getElementById('stageCaption');
   const scrollCue = document.getElementById('scrollCue');
   const floatLabelsEl = document.getElementById('floatLabels');
+  const topBarEl = typeof document.querySelector === 'function' ? document.querySelector('.top-bar') : null;
   const wonderToastEl = document.getElementById('wonderToast');
 
   let pointerDown = { x: 0, y: 0 };
@@ -218,9 +219,9 @@ export function createOpeningHudAndInspect({
     state.wheelExitGuard = performance.now();
     state.inspecting = {
       kind: 'artifact',
-      viewP: 0.26,
-      camPos: new THREE.Vector3(c.x + 2.88, c.y + 0.62, c.z + 4.12),
-      lookPos: new THREE.Vector3(c.x, c.y + 0.08, c.z)
+      viewP: 0.265,
+      camPos: new THREE.Vector3(c.x + 3.35, c.y + 0.46, c.z + 5.65),
+      lookPos: new THREE.Vector3(c.x, c.y - 0.22, c.z)
     };
     populateInspectStage(TWELVE_BEAMS_INFO, { kind: 'artifact' });
     hoverPill.classList.remove('show');
@@ -687,6 +688,12 @@ export function createOpeningHudAndInspect({
     const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
     const show = state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
     floatLabelsEl.setAttribute('aria-hidden', show ? 'false' : 'true');
+    const topBarRect = show && topBarEl && typeof topBarEl.getBoundingClientRect === 'function'
+      ? topBarEl.getBoundingClientRect()
+      : null;
+    const topBarSafeY = topBarRect && topBarRect.bottom > 20 && topBarRect.bottom < 160
+      ? Math.ceil(topBarRect.bottom) + 14
+      : (window.innerWidth <= 820 ? 72 : 84);
     for (const item of floatLabelNodes) {
       if (!show) {
         item.el.style.opacity = '0';
@@ -748,14 +755,18 @@ export function createOpeningHudAndInspect({
       }
       const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
       const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
-      if (sx < 60 || sx > window.innerWidth - 110 || sy < 65 || sy > window.innerHeight - 95) {
+      const scVal = THREE.MathUtils.clamp(1.06 - dist * 0.014, 0.80, 1.0);
+      const rawH = item.el.offsetHeight;
+      const labelH = (rawH > 24 && rawH < 200) ? rawH : 74;
+      const labelTopY = sy - labelH * scVal;
+      if (sx < 60 || sx > window.innerWidth - 110 || sy < 96 || labelTopY < topBarSafeY || sy > window.innerHeight - 95) {
         item.el.style.opacity = '0';
         item.el.classList.remove('is-live');
         continue;
       }
       const fadeStart = maxDist - 6.0;
-      const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * 0.94;
-      const scVal = THREE.MathUtils.clamp(1.06 - dist * 0.014, 0.80, 1.0);
+      const topFade = THREE.MathUtils.smoothstep(labelTopY, topBarSafeY, topBarSafeY + 26);
+      const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * topFade * 0.94;
       item.el.style.opacity = op.toFixed(3);
       item.el.classList.toggle('is-live', op > 0.25);
       item.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scVal.toFixed(3)})`;
@@ -775,29 +786,7 @@ export function createOpeningHudAndInspect({
 
   if (finePointer && baguaCursorEl) {
     document.body.classList.add('bagua-on');
-    // Ensure hidden ancestor groups (e.g., Act 4 goldenHallGroup while still in Act 3!) can NEVER intercept raycasts!
-  function isObjectWorldVisible(obj) {
-    let cur = obj;
-    while (cur) {
-      if (cur.visible === false) return false;
-      cur = cur.parent;
-    }
-    return true;
-  }
-
-  function findFirstVisibleHit(hits, maxDist) {
-    for (const h of hits) {
-      if (h.distance >= maxDist) break;
-      if (!isObjectWorldVisible(h.object)) continue;
-      const k = h.object.userData && h.object.userData.kind;
-      if (k === 'golden_hall' && camera.position.z > -165.0) continue;
-      if (k === 'xuanwu' && camera.position.z > -168.0) continue;
-      return h;
-    }
-    return null;
-  }
-
-  window.addEventListener('pointermove', (e) => {
+    window.addEventListener('pointermove', (e) => {
       if (state.inEpilogue) {
         if (state.bgVisible) {
           state.bgVisible = false;

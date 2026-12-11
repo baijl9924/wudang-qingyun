@@ -1,15 +1,16 @@
 /**
- * v7-acts34.js — Minimalist Monet-100-Grade Acts 3 & 4 Architectural Sanctuaries
+ * v7-acts34.js — Minimalist Song-Ink Architectural Sanctuaries for Acts 3 & 4
  * 《青云问道 · 武当》五幕完整典藏版
  *
- * Strict Aesthetic Philosophy (Monet 100 `buildHall.js` + Oval Water Lilies Rotunda):
- * - ZERO blocky procedural sculptures (no low-poly dragon, no tiled dodecahedron boulders,
+ * Architectural & Visual Principles (Act 3 Nanyan Cliff Palace & Act 4 Tianzhu Golden Summit):
+ * - ZERO blocky low-poly architectural props (no low-poly dragon, no tiled dodecahedron boulders,
  *   no stacked-box palace, no stacked-cone trees).
- * - Pure minimalist architectural volumes (calm stone terraces, mirror pools, slender
- *   monolithic portals, flowing cloud-sea & dawn light).
- * - ALL intricate heritage detail comes from 100% REAL high-resolution Wikimedia Commons
- *   photography presented as floating translucent parallax canvases & a monumental
- *   136° curved panoramic Golden Summit sanctuary reflecting straight into mirror water!
+ * - Restrained minimalist architectural volumes: calm stone terraces, elevated sky-mirror pools,
+ *   slender monolithic Three-Heaven-Gates portals, and flowing cloud-sea dawn light.
+ * - Intricate heritage detail comes from 100% real high-resolution Wudang photography
+ *   (Wikimedia Commons + authorized official Wudang publicity archive) presented as floating
+ *   translucent parallax canvases and a monumental 136° curved panoramic Golden Summit sanctuary
+ *   reflecting straight into the circular sky-mirror pool.
  *
  * 100% Original Code · Zero AI Assets · Strict GLSL ES NaN-Safe
  */
@@ -1424,7 +1425,6 @@ export function buildActs3And4({
 
   /* ==========================================================================
      4. ACT 4: TIANZHU GOLDEN SUMMIT 360° CURVED PANORAMIC SANCTUARY (1612M)
-        Inspired directly by Monet 100's Oval Water Lilies Rotunda!
         Clean Minimalist Circular Sky-Mirror + 3-Panel 136° Curved Real-Photo
         Sanctuary Arc (`jindian_2025_b` + `sunrise_wudang` + `sunset_wudang_a`)
      ========================================================================== */

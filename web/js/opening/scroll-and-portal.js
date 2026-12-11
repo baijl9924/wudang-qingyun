@@ -133,25 +133,19 @@ export function createScrollAndPortalController({
     const maxS = getTrackMaxScroll();
     const sy = window.scrollY || window.pageYOffset || 0;
     const over = sy - maxS;
-    if (over > 4) {
+    if (over > 0) {
       const frac = THREE.MathUtils.clamp(over / Math.max(1, window.innerHeight * 0.64), 0, 1);
-      const nextInEpi = frac > 0.08;
-      state.inEpilogue = nextInEpi;
+      state.inEpilogue = true;
       state.epiloguePaused = frac >= 0.94;
-      if (nextInEpi) {
-        document.body.classList.add('in-epilogue');
-        clear3DHoverChrome();
-        state.bgVisible = false;
-      } else {
-        document.body.classList.remove('in-epilogue');
-      }
+      document.body.classList.add('in-epilogue');
+      clear3DHoverChrome();
+      state.bgVisible = false;
       stageEl.style.opacity = (1.0 - frac).toFixed(3);
-      stageEl.style.pointerEvents = frac > 0.08 ? 'none' : '';
-      const hideHud = frac > 0.08;
-      if (altRulerEl) altRulerEl.style.opacity = hideHud ? '0' : '';
-      if (stageCaption) stageCaption.style.opacity = hideHud ? '0' : '';
-      if (floatLabelsEl) floatLabelsEl.style.opacity = hideHud ? '0' : '';
-      if (scrollCue && hideHud) scrollCue.classList.remove('show');
+      stageEl.style.pointerEvents = 'none';
+      if (altRulerEl) altRulerEl.style.opacity = '0';
+      if (stageCaption) stageCaption.style.opacity = '0';
+      if (floatLabelsEl) floatLabelsEl.style.opacity = '0';
+      if (scrollCue) scrollCue.classList.remove('show');
       if (epilogue) epilogue.setSummitTriggerVisible(false);
       audioHooks.updateEpilogueAudio(frac);
     } else if (state.inEpilogue || state.epiloguePaused || stageEl.style.opacity !== '' || document.body.classList.contains('in-epilogue')) {
@@ -283,7 +277,7 @@ export function createScrollAndPortalController({
     if (!state.entered) enterExperience(false);
     cancelEntryGlide();
     cancelScrollTween();
-    if (state.inEpilogue || state.epiloguePaused || (window.scrollY || 0) > getTrackMaxScroll() + 4 || document.body.classList.contains('in-epilogue')) {
+    if (state.inEpilogue || state.epiloguePaused || (window.scrollY || 0) > getTrackMaxScroll() || document.body.classList.contains('in-epilogue')) {
       state.inEpilogue = false;
       state.epiloguePaused = false;
       document.body.classList.remove('in-epilogue');
@@ -384,7 +378,7 @@ export function createScrollAndPortalController({
 
   const interlude = createWudangInterlude({
     frameCount: 360,
-    frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=6`,
+    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=5',
     onReveal3D: () => {
       reveal3DTerrace1({ glide: true });
       if (state.preferredSound) {
@@ -453,17 +447,22 @@ export function createScrollAndPortalController({
     state.bgVisible = false;
     state.targetP = 1.0;
     state.currentP = 1.0;
+    state.inEpilogue = true;
+    document.body.classList.add('in-epilogue');
+    if (epilogue) epilogue.setSummitTriggerVisible(false);
     ScrollTrigger.refresh();
     const maxS = getTrackMaxScroll();
+    const thresholdY = maxS + Math.max(48, Math.round(window.innerHeight * 0.14));
     if (epilogueSectionEl) {
-      const destY = epilogueSectionEl.offsetTop;
+      const destY = Math.max(epilogueSectionEl.offsetTop, thresholdY);
       if (instant || prefersReduced) {
-        syncWindowScroll(destY, 220);
+        syncWindowScroll(destY, 320);
         syncEpilogueScrollState();
       } else {
-        if ((window.scrollY || 0) < maxS - 180) {
-          syncWindowScroll(maxS, 220);
+        if ((window.scrollY || 0) < thresholdY) {
+          syncWindowScroll(thresholdY, 320);
         }
+        syncEpilogueScrollState();
         if (epilogue && typeof epilogue.scrollToEpilogue === 'function') {
           epilogue.scrollToEpilogue();
         } else {

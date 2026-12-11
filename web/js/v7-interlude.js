@@ -1,6 +1,6 @@
 /**
- * WudangInterlude — Standalone 3-Chapter Mixed-Cut Prologue Engine (V7)
- * 100% Original Code · Zero AI Assets · Strict <=16 ImageBitmap LRU Cache
+ * WudangInterlude — Standalone 3-Chapter Real-Time 60fps Ken Burns Prologue Engine (V8)
+ * 100% Original Code · Zero AI Assets · 9 Source Images Cached Cleanly (Zero 360-Frame WebP Bloat)
  *
  * Palette Iron Law:
  *   墨黛 #141920 | 云宣 #F6F1E7 | 朱墙 #8C2D23 | 鎏金 #D4AF6A
@@ -38,15 +38,267 @@ const CHAPTERS = [
   }
 ];
 
+// Mirrors public/real_v7/prologue_mix/manifest.json so Ch1 preloading begins at t=0 with zero extra RTT
+const DEFAULT_SHOTS = [
+  {
+    id: 'ch1_01_songxu_map',
+    chapter: 'ch1',
+    kind: 'img',
+    src: '/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.jpg',
+    startFrame: 0,
+    endFrame: 62,
+    grade: 'map',
+    panFrom: [0.36, 0.49],
+    panTo: [0.68, 0.46],
+    zoomFrom: 1.24,
+    zoomTo: 1.36
+  },
+  {
+    id: 'ch1_02_wudang_xianshan_panorama',
+    chapter: 'ch1',
+    kind: 'img',
+    src: '/real_v7/official/wudang_xianshan_panorama.jpg',
+    startFrame: 55,
+    endFrame: 122,
+    grade: 'cool_ink',
+    panFrom: [0.38, 0.48],
+    panTo: [0.58, 0.44],
+    zoomFrom: 1.02,
+    zoomTo: 1.11
+  },
+  {
+    id: 'ch2_01_zixiao_taichi',
+    chapter: 'ch2',
+    kind: 'img',
+    src: '/real_v7/official/zixiao_taichi_dawn.jpg',
+    startFrame: 115,
+    endFrame: 164,
+    grade: 'cool_ink',
+    panFrom: [0.50, 0.54],
+    panTo: [0.50, 0.46],
+    zoomFrom: 1.01,
+    zoomTo: 1.10
+  },
+  {
+    id: 'ch2_02_wudang_kungfu',
+    chapter: 'ch2',
+    kind: 'img',
+    src: '/real_v7/official/wudang_kungfu_fuchen.jpg',
+    startFrame: 157,
+    endFrame: 202,
+    grade: 'cool_ink',
+    panFrom: [0.52, 0.53],
+    panTo: [0.48, 0.47],
+    zoomFrom: 1.01,
+    zoomTo: 1.10
+  },
+  {
+    id: 'ch2_03_taizipo_wall',
+    chapter: 'ch2',
+    kind: 'img',
+    src: '/real_v7/photos/taizipo_a.jpg',
+    startFrame: 195,
+    endFrame: 242,
+    grade: 'redwall',
+    panFrom: [0.46, 0.55],
+    panTo: [0.53, 0.48],
+    zoomFrom: 1.01,
+    zoomTo: 1.10
+  },
+  {
+    id: 'ch3_01_jinding_map',
+    chapter: 'ch3',
+    kind: 'img',
+    src: '/opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.jpg',
+    startFrame: 235,
+    endFrame: 278,
+    grade: 'map_gold',
+    panFrom: [0.50, 0.54],
+    panTo: [0.38, 0.36],
+    zoomFrom: 1.04,
+    zoomTo: 1.22
+  },
+  {
+    id: 'ch3_02_wudang_sunrise',
+    chapter: 'ch3',
+    kind: 'img',
+    src: '/real_v7/photos/sunrise_wudang.jpg',
+    startFrame: 271,
+    endFrame: 316,
+    grade: 'dawn_gold',
+    panFrom: [0.46, 0.49],
+    panTo: [0.42, 0.37],
+    zoomFrom: 1.01,
+    zoomTo: 1.10
+  },
+  {
+    id: 'ch3_03_jindian_real',
+    chapter: 'ch3',
+    kind: 'img',
+    src: '/gallery_real/jindian_2025_a.jpg',
+    startFrame: 308,
+    endFrame: 334,
+    grade: 'summit_gold',
+    panFrom: [0.49, 0.34],
+    panTo: [0.49, 0.30],
+    zoomFrom: 1.20,
+    zoomTo: 1.30
+  },
+  {
+    id: 'ch3_04_celadon_mirror_handoff',
+    chapter: 'ch3',
+    kind: 'img',
+    src: '/real_v7/official/yunwai_qingdu_cloudsea.jpg',
+    startFrame: 325,
+    endFrame: 359,
+    grade: 'mirror_handoff',
+    panFrom: [0.40, 0.50],
+    panTo: [0.60, 0.46],
+    zoomFrom: 1.02,
+    zoomTo: 1.11
+  }
+];
+
 const MAX_POS = 3.45;
 const DISSOLVE_START = 3.0;
 const AUTO_SPEED_STORY = 3.0 / 34.5; // ~34.5s across 3 chapters (~11.5s/chapter, calm unhurried pace)
 const AUTO_SPEED_HANDOFF = 0.25;     // ~1.80s silky celadon-mist scale-fade handoff into live 3D!
 const DAMP_RATE = 4.6;
 const USER_PAUSE_MS = 1800;
-const MAX_BITMAP_CACHE = 16;
-const HEAD_CONTINUOUS_COUNT = 48;    // f000..f047 consecutive opening frames
-const HEAD_PREDECODE_COUNT = 10;     // f000..f009 pre-decoded into LRU ImageBitmap cache
+const VIRTUAL_HEAD_FRAMES = 48;      // Hero odometer contract with v7-opening.js
+
+const GRADE_PROFILES = {
+  map: {
+    desat: 0.32,
+    mulR: 174, mulG: 152, mulB: 118, mulA: 0.76,
+    inkA: 0.30,
+    topSkyA: 0.10,
+    glowR: 212, glowG: 175, glowB: 106, glowA: 0.0,
+    vigA: 0.92,
+    celadonA: 0.0
+  },
+  map_gold: {
+    desat: 0.22,
+    mulR: 192, mulG: 164, mulB: 118, mulA: 0.72,
+    inkA: 0.28,
+    topSkyA: 0.10,
+    glowR: 212, glowG: 175, glowB: 106, glowA: 0.04,
+    vigA: 0.90,
+    celadonA: 0.0
+  },
+  cool_ink: {
+    desat: 0.28,
+    mulR: 180, mulG: 198, mulB: 214, mulA: 0.42,
+    inkA: 0.22,
+    topSkyA: 0.28,
+    glowR: 186, glowG: 206, glowB: 220, glowA: 0.02,
+    vigA: 0.56,
+    celadonA: 0.0
+  },
+  redwall: {
+    desat: 0.14,
+    mulR: 214, mulG: 192, mulB: 180, mulA: 0.36,
+    inkA: 0.18,
+    topSkyA: 0.24,
+    glowR: 212, glowG: 175, glowB: 106, glowA: 0.02,
+    vigA: 0.54,
+    celadonA: 0.0
+  },
+  dawn_gold: {
+    desat: 0.08,
+    mulR: 232, mulG: 206, mulB: 172, mulA: 0.30,
+    inkA: 0.14,
+    topSkyA: 0.10,
+    glowR: 212, glowG: 175, glowB: 106, glowA: 0.08,
+    vigA: 0.48,
+    celadonA: 0.0
+  },
+  summit_gold: {
+    desat: 0.14,
+    mulR: 224, mulG: 198, mulB: 162, mulA: 0.44,
+    inkA: 0.16,
+    topSkyA: 0.18,
+    glowR: 212, glowG: 175, glowB: 106, glowA: 0.06,
+    vigA: 0.46,
+    celadonA: 0.0
+  }
+};
+
+function clamp01(v) {
+  return v <= 0 ? 0 : (v >= 1 ? 1 : v);
+}
+
+function smoothstep01(t) {
+  const c = clamp01(t);
+  return c * c * (3.0 - 2.0 * c);
+}
+
+function kbEase(t) {
+  const c = clamp01(t);
+  return 0.45 * c + 0.55 * smoothstep01(c);
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function evalGrade(gradeName, localT) {
+  if (gradeName === 'mirror_handoff') {
+    const tLift = smoothstep01(localT);
+    const tBloom = smoothstep01((localT - 0.08) / 0.92);
+    return {
+      desat: lerp(0.36, 0.72, tLift),
+      mulR: lerp(214, 196, tLift),
+      mulG: lerp(206, 210, tLift),
+      mulB: lerp(196, 222, tLift),
+      mulA: lerp(0.28, 0.06, tLift),
+      inkA: lerp(0.14, 0.0, tLift),
+      topSkyA: lerp(0.12, 0.0, tLift),
+      glowR: 216, glowG: 204, glowB: 184,
+      glowA: lerp(0.06, 0.0, tLift),
+      vigA: lerp(0.46, 0.0, tLift),
+      celadonA: 0.78 * tBloom
+    };
+  }
+  return GRADE_PROFILES[gradeName] || GRADE_PROFILES.cool_ink;
+}
+
+function lerpGrade(a, b, t) {
+  return {
+    desat: lerp(a.desat, b.desat, t),
+    mulR: lerp(a.mulR, b.mulR, t),
+    mulG: lerp(a.mulG, b.mulG, t),
+    mulB: lerp(a.mulB, b.mulB, t),
+    mulA: lerp(a.mulA, b.mulA, t),
+    inkA: lerp(a.inkA, b.inkA, t),
+    topSkyA: lerp(a.topSkyA, b.topSkyA, t),
+    glowR: lerp(a.glowR, b.glowR, t),
+    glowG: lerp(a.glowG, b.glowG, t),
+    glowB: lerp(a.glowB, b.glowB, t),
+    glowA: lerp(a.glowA, b.glowA, t),
+    vigA: lerp(a.vigA, b.vigA, t),
+    celadonA: lerp(a.celadonA, b.celadonA, t)
+  };
+}
+
+function normalizeShot(raw, fallback) {
+  const base = fallback || DEFAULT_SHOTS[0];
+  const panFrom = Array.isArray(raw.panFrom) && raw.panFrom.length >= 2 ? raw.panFrom : base.panFrom;
+  const panTo = Array.isArray(raw.panTo) && raw.panTo.length >= 2 ? raw.panTo : base.panTo;
+  return {
+    id: raw.id || base.id,
+    chapter: raw.chapter || base.chapter,
+    kind: raw.kind || 'img',
+    src: raw.src || base.src,
+    startFrame: Number.isFinite(raw.startFrame) ? raw.startFrame : base.startFrame,
+    endFrame: Number.isFinite(raw.endFrame) ? raw.endFrame : base.endFrame,
+    grade: raw.grade || base.grade,
+    panFrom: [Number(panFrom[0]) || 0.5, Number(panFrom[1]) || 0.5],
+    panTo: [Number(panTo[0]) || 0.5, Number(panTo[1]) || 0.5],
+    zoomFrom: Number.isFinite(raw.zoomFrom) ? Math.max(1.0, raw.zoomFrom) : base.zoomFrom,
+    zoomTo: Number.isFinite(raw.zoomTo) ? Math.max(1.0, raw.zoomTo) : base.zoomTo
+  };
+}
 
 let stylesInjected = false;
 
@@ -97,9 +349,9 @@ function injectInterludeStyles() {
       inset: 0;
       pointer-events: none;
       background:
-        radial-gradient(ellipse 76% 74% at 52% 48%, rgba(20, 25, 32, 0) 44%, rgba(14, 18, 24, 0.56) 84%, rgba(10, 13, 18, 0.84) 100%),
-        linear-gradient(90deg, rgba(16, 20, 26, 0.66) 0%, rgba(16, 20, 26, 0.24) 42%, rgba(16, 20, 26, 0.04) 72%, rgba(16, 20, 26, 0.30) 100%),
-        linear-gradient(180deg, rgba(14, 18, 24, 0.42) 0%, rgba(14, 18, 24, 0) 24%, rgba(14, 18, 24, 0) 74%, rgba(14, 18, 24, 0.72) 100%);
+        radial-gradient(ellipse 76% 74% at 52% 48%, rgba(20, 25, 32, 0) 44%, rgba(14, 18, 24, 0.52) 84%, rgba(10, 13, 18, 0.80) 100%),
+        linear-gradient(90deg, rgba(16, 20, 26, 0.64) 0%, rgba(16, 20, 26, 0.22) 42%, rgba(16, 20, 26, 0.04) 72%, rgba(16, 20, 26, 0.26) 100%),
+        linear-gradient(180deg, rgba(14, 18, 24, 0.38) 0%, rgba(14, 18, 24, 0) 24%, rgba(14, 18, 24, 0) 74%, rgba(14, 18, 24, 0.68) 100%);
     }
     /* 2.0s entry mist-clearing veil */
     .wdi-entry-veil {
@@ -186,9 +438,9 @@ function injectInterludeStyles() {
       position: relative;
       padding-left: 11px;
       font-family: "WudangSerif", "Noto Serif SC", serif;
-      font-size: 11.5px;
-      letter-spacing: 3px;
-      color: rgba(212, 175, 106, 0.86);
+      font-size: 11px;
+      letter-spacing: 2.8px;
+      color: rgba(212, 175, 106, 0.78);
       text-shadow: 0 1px 10px rgba(10, 14, 19, 0.80);
       white-space: nowrap;
     }
@@ -200,10 +452,10 @@ function injectInterludeStyles() {
       width: 1px;
       height: 11px;
       transform: translateY(-50%);
-      background: linear-gradient(180deg, transparent, rgba(212, 175, 106, 0.56), transparent);
+      background: linear-gradient(180deg, transparent, rgba(212, 175, 106, 0.50), transparent);
     }
 
-    /* Top-Right Large Italic Tabular Era / Altitude Readout */
+    /* Top-Right Large Tabular Era / Altitude Readout */
     .wdi-counter-box {
       text-align: right;
       display: flex;
@@ -299,7 +551,7 @@ function injectInterludeStyles() {
       transform: translateY(-4px);
     }
 
-    /* Bottom Bar: 3-Bar Progress + Scroll Hint + Sound / Skip Controls */
+    /* Bottom Bar: 3-Bar Progress + Scroll Hint + Skip Control */
     .wdi-bottom {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
@@ -330,6 +582,11 @@ function injectInterludeStyles() {
     .wdi-bar-item:hover,
     .wdi-bar-item.wdi-cur {
       color: #F6F1E7;
+    }
+    .wdi-bar-item:focus-visible,
+    .wdi-btn-skip:focus-visible {
+      outline: 2px solid #D4AF6A;
+      outline-offset: 3px;
     }
     .wdi-bar-label {
       font-size: 11px;
@@ -456,7 +713,6 @@ function createInterludeAudio() {
       if (!running) return;
       wudangAudio.updatePrologueMix(lastPos, DISSOLVE_START, MAX_POS);
 
-      // Defer pine wind ambience by 2.4s so HTTP/1.1 slots never block opening frames
       deferredTimer = setTimeout(() => {
         deferredTimer = 0;
         if (running) ensureDeferredWind();
@@ -479,7 +735,6 @@ function createInterludeAudio() {
 
     wudangAudio.updatePrologueMix(pos, DISSOLVE_START, MAX_POS);
 
-    // Chapter accents: delicate Daoist qing on Ch2, warm Ming bronze bell on Ch3 departure
     if (lastChIdx !== -1 && chIdx !== lastChIdx) {
       if (chIdx === 1) {
         wudangAudio.playDaoistQing({ gain: 0.25, rate: 1.06, pan: -0.10 });
@@ -502,7 +757,6 @@ function createInterludeAudio() {
       clearTimeout(deferredTimer);
       deferredTimer = 0;
     }
-    // Fade prologue stem out cleanly while keeping mountain brook alive for Act 1 handoff
     wudangAudio.endPrologue({ fadeSec, keepStream: true });
   }
 
@@ -520,222 +774,195 @@ function createInterludeAudio() {
  */
 export function createWudangInterlude({
   frameCount = 360,
-  frameUrl = (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp`,
+  manifestUrl = '/real_v7/prologue_mix/manifest.json',
+  shots: initialShots = null,
   onReveal3D = () => {},
   onComplete = () => {},
   onSoundChange = () => {}
 } = {}) {
-  const totalFrames = Math.max(3, frameCount);
-  const headCount = Math.min(HEAD_CONTINUOUS_COUNT, totalFrames);
-  const predecodeCount = Math.min(HEAD_PREDECODE_COUNT, totalFrames);
+  const timelineFrames = Math.max(3, Number(frameCount) || 360);
+  let activeShots = Array.isArray(initialShots) && initialShots.length > 0
+    ? initialShots.map((s, i) => normalizeShot(s, DEFAULT_SHOTS[i] || DEFAULT_SHOTS[0]))
+    : DEFAULT_SHOTS.map((s) => ({ ...s, panFrom: [...s.panFrom], panTo: [...s.panTo] }));
 
-  // --- Frame Blob Store + Strict <= 16 ImageBitmap LRU Cache ---
-  const blobPool = new Map();       // idx -> Blob (compressed ~20-24KB each)
-  const fetchingMap = new Map();    // idx -> Promise<Blob|null> in-flight over HTTP
-  const bitmapCache = new Map();    // idx -> ImageBitmap (STRICT <= 16, LRU ordered!)
-  const decodingMap = new Map();    // idx -> Promise<ImageBitmap|null> in-flight
-  let headPromise = null;
-  let headWarmed = false;
+  // --- 9-Image Media Cache (ImageBitmap with graceful HTMLImageElement fallback) ---
+  const mediaCache = new Map();     // src -> { source, width, height, isBitmap }
+  const loadingMap = new Map();     // src -> Promise<entry|null>
+  let manifestFetched = false;
   let pass1Promise = null;
-  let warmingPass1 = false;
-  let pass2Started = false;
-  let lastDrawnIdx = -1;
+  let headSettled = false;
+  let loadGen = 0;
+  let cleanupTimer = 0;
+
+  function getCh1Shots() {
+    const ch1 = activeShots.filter((s) => s.chapter === 'ch1');
+    return ch1.length > 0 ? ch1 : activeShots.slice(0, Math.min(2, activeShots.length));
+  }
+
+  function countLoadedShots() {
+    let n = 0;
+    for (const s of activeShots) {
+      if (mediaCache.has(s.src)) n++;
+    }
+    return n;
+  }
 
   function isHeadReady() {
-    if (!headWarmed) return false;
-    for (let i = 0; i < headCount; i++) {
-      if (!blobPool.has(i)) return false;
-    }
-    return true;
+    if (headSettled) return true;
+    const ch1 = getCh1Shots();
+    if (ch1.length > 0 && ch1.every((s) => mediaCache.has(s.src))) return true;
+    return countLoadedShots() >= Math.min(2, activeShots.length);
   }
 
-  function touchBitmap(idx) {
-    if (!bitmapCache.has(idx)) return null;
-    const bmp = bitmapCache.get(idx);
-    bitmapCache.delete(idx);
-    bitmapCache.set(idx, bmp);
-    return bmp;
-  }
-
-  function putBitmap(idx, bmp) {
-    if (!bmp) return;
-    if (bitmapCache.has(idx)) {
-      const prev = bitmapCache.get(idx);
-      bitmapCache.delete(idx);
-      if (prev && prev !== bmp && typeof prev.close === 'function') {
-        try { prev.close(); } catch (_) {}
+  function loadImageElement(src) {
+    return new Promise((resolve) => {
+      if (typeof Image === 'undefined') {
+        resolve(null);
+        return;
       }
-    }
-    // Strictly enforce MAX_BITMAP_CACHE (16) by evicting LRU and calling .close()!
-    while (bitmapCache.size >= MAX_BITMAP_CACHE) {
-      const oldestKey = bitmapCache.keys().next().value;
-      const oldestBmp = bitmapCache.get(oldestKey);
-      bitmapCache.delete(oldestKey);
-      if (oldestBmp && typeof oldestBmp.close === 'function') {
-        try { oldestBmp.close(); } catch (_) {}
-      }
-    }
-    bitmapCache.set(idx, bmp);
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
   }
 
-  function clearBitmapCache() {
-    for (const bmp of bitmapCache.values()) {
-      if (bmp && typeof bmp.close === 'function') {
-        try { bmp.close(); } catch (_) {}
-      }
-    }
-    bitmapCache.clear();
-    lastDrawnIdx = -1;
-  }
+  function loadShotMedia(src, gen = loadGen) {
+    if (!src) return Promise.resolve(null);
+    if (mediaCache.has(src)) return Promise.resolve(mediaCache.get(src));
+    if (loadingMap.has(src)) return loadingMap.get(src);
 
-  function fetchFrameBlob(idx) {
-    if (idx < 0 || idx >= totalFrames) return Promise.resolve(null);
-    if (blobPool.has(idx)) return Promise.resolve(blobPool.get(idx));
-    if (fetchingMap.has(idx)) return fetchingMap.get(idx);
     const p = (async () => {
       try {
-        const resp = await fetch(frameUrl(idx));
-        if (!resp.ok) return null;
-        const blob = await resp.blob();
-        blobPool.set(idx, blob);
-        return blob;
-      } catch (_) {
-        return null;
-      } finally {
-        fetchingMap.delete(idx);
-      }
-    })();
-    fetchingMap.set(idx, p);
-    return p;
-  }
+        const img = await loadImageElement(src);
+        if (!img || gen !== loadGen) return null;
+        const natW = img.naturalWidth || img.width || 1600;
+        const natH = img.naturalHeight || img.height || 900;
+        let entry = { source: img, width: natW, height: natH, isBitmap: false };
 
-  function decodeFrame(idx) {
-    if (idx < 0 || idx >= totalFrames) return Promise.resolve(null);
-    if (bitmapCache.has(idx)) return Promise.resolve(touchBitmap(idx));
-    if (decodingMap.has(idx)) return decodingMap.get(idx);
+        if (typeof createImageBitmap === 'function') {
+          try {
+            const bmp = await createImageBitmap(img);
+            if (bmp && bmp.width > 0 && bmp.height > 0) {
+              entry = { source: bmp, width: bmp.width, height: bmp.height, isBitmap: true };
+            }
+          } catch (_) {
+            // Keep decoded HTMLImageElement fallback in entry
+          }
+        }
 
-    const p = (async () => {
-      let blob = blobPool.get(idx);
-      if (!blob) {
-        blob = await fetchFrameBlob(idx);
-        if (!blob) return null;
-      }
-      try {
-        const bmp = await createImageBitmap(blob);
-        if (!active && !warmingPass1) {
-          if (typeof bmp.close === 'function') bmp.close();
+        if (gen !== loadGen) {
+          if (entry.isBitmap && typeof entry.source.close === 'function') {
+            try { entry.source.close(); } catch (_) {}
+          }
           return null;
         }
-        putBitmap(idx, bmp);
-        return bmp;
+
+        mediaCache.set(src, entry);
+        return entry;
       } catch (_) {
         return null;
       } finally {
-        decodingMap.delete(idx);
+        loadingMap.delete(src);
       }
     })();
-    decodingMap.set(idx, p);
+
+    loadingMap.set(src, p);
     return p;
   }
 
-  async function runQueue(indices, concurrency = 6, shouldStop = null) {
+  function releaseDecodedMedia() {
+    loadGen++;
+    for (const entry of mediaCache.values()) {
+      if (entry && entry.isBitmap && entry.source && typeof entry.source.close === 'function') {
+        try { entry.source.close(); } catch (_) {}
+      }
+    }
+    mediaCache.clear();
+    loadingMap.clear();
+    pass1Promise = null;
+    headSettled = false;
+  }
+
+  function syncManifestAsync() {
+    if (manifestFetched || !manifestUrl || typeof fetch !== 'function') return Promise.resolve();
+    manifestFetched = true;
+    return fetch(manifestUrl)
+      .then((resp) => (resp && resp.ok ? resp.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.shots) || data.shots.length === 0) return;
+        const byId = new Map(DEFAULT_SHOTS.map((s) => [s.id, s]));
+        activeShots = data.shots.map((raw, i) => normalizeShot(raw, byId.get(raw.id) || DEFAULT_SHOTS[i] || DEFAULT_SHOTS[0]));
+      })
+      .catch(() => {});
+  }
+
+  async function loadRemainingShotsProgressively(skipSrcs, gen) {
+    const queue = activeShots
+      .map((s) => s.src)
+      .filter((src) => src && !skipSrcs.has(src) && !mediaCache.has(src));
     let cursor = 0;
     const worker = async () => {
-      while (cursor < indices.length) {
-        if (shouldStop && shouldStop()) return;
-        const idx = indices[cursor++];
-        if (!blobPool.has(idx)) {
-          await fetchFrameBlob(idx);
+      while (cursor < queue.length) {
+        if (gen !== loadGen) return;
+        const src = queue[cursor++];
+        if (!mediaCache.has(src)) {
+          await loadShotMedia(src, gen);
         }
       }
     };
+    const concurrency = Math.min(2, queue.length);
     const workers = [];
-    const n = Math.min(concurrency, indices.length);
-    for (let i = 0; i < n; i++) workers.push(worker());
+    for (let i = 0; i < concurrency; i++) workers.push(worker());
     await Promise.all(workers);
   }
 
   function preloadPass1() {
+    if (cleanupTimer) {
+      clearTimeout(cleanupTimer);
+      cleanupTimer = 0;
+    }
     if (pass1Promise) return pass1Promise;
 
-    // Phase 1A: Continuous f000..f047 FIRST (first 4.6s 100% skip-free!)
-    const headIndices = [];
-    for (let i = 0; i < headCount; i++) headIndices.push(i);
+    const gen = loadGen;
+    const ch1Shots = getCh1Shots();
+    const ch1Srcs = new Set(ch1Shots.map((s) => s.src));
 
-    // Phase 1B: Skip-4 backbone for f048..f359 (yields cleanly once playhead-sequential Pass 2 takes over)
-    const backboneIndices = [];
-    for (let i = headCount; i < totalFrames; i += 4) backboneIndices.push(i);
-    if (totalFrames > headCount && backboneIndices[backboneIndices.length - 1] !== totalFrames - 1) {
-      backboneIndices.push(totalFrames - 1);
-    }
+    // Sync manifest non-blockingly in parallel while Ch1's 2 images fetch immediately
+    const manifestSync = syncManifestAsync();
 
-    headPromise = (async () => {
-      await runQueue(headIndices, 6);
-      // Pre-decode f000..f009 into LRU ImageBitmap cache (reverse order so f000 is MRU!)
-      warmingPass1 = true;
-      try {
-        for (let i = predecodeCount - 1; i >= 0; i--) {
-          await decodeFrame(i);
-        }
-      } finally {
-        warmingPass1 = false;
-        headWarmed = true;
-      }
-    })();
+    // Phase 1: Immediately fetch & decode Chapter 1's 2 source images (<500ms headReady!)
+    const headPromise = Promise.all(ch1Shots.map((s) => loadShotMedia(s.src, gen))).finally(() => {
+      if (gen === loadGen) headSettled = true;
+    });
 
-    pass1Promise = headPromise.then(() => runQueue(backboneIndices, 4, () => pass2Started));
+    // Phase 2: Lazily/progressively load the remaining 7 images in background after Ch1 is ready
+    pass1Promise = headPromise.then(async () => {
+      await manifestSync;
+      if (gen !== loadGen) return;
+      await loadRemainingShotsProgressively(ch1Srcs, gen);
+    });
     return pass1Promise;
   }
 
-  function startPass2Infill() {
-    if (pass2Started) return;
-    pass2Started = true;
-    // Playhead-sequential infill: fills f048, f049, f050... in forward order right ahead of playhead!
-    (async () => {
-      if (headPromise) await headPromise;
-      const nextMissingFrom = (startIdx) => {
-        for (let i = startIdx; i < totalFrames; i++) {
-          if (!blobPool.has(i) && !fetchingMap.has(i)) return i;
-        }
-        for (let i = headCount; i < startIdx; i++) {
-          if (!blobPool.has(i) && !fetchingMap.has(i)) return i;
-        }
-        return -1;
-      };
-      const worker = async () => {
-        while (true) {
-          const playheadIdx = Math.min(
-            totalFrames - 1,
-            Math.max(headCount, Math.floor((Math.min(DISSOLVE_START, pos) / DISSOLVE_START) * (totalFrames - 1)))
-          );
-          const idx = nextMissingFrom(playheadIdx);
-          if (idx === -1) break;
-          await fetchFrameBlob(idx);
-        }
-      };
-      const workers = [];
-      for (let w = 0; w < 4; w++) workers.push(worker());
-      await Promise.all(workers);
-    })();
-  }
-
-  function getNearestBitmap(targetIdx) {
-    if (bitmapCache.has(targetIdx)) return touchBitmap(targetIdx);
-    // Search outward in LRU cache for closest decoded frame (zero black flicker!)
-    let bestKey = -1;
+  function getNearestLoadedEntry(frameFloat) {
+    let best = null;
     let bestDist = Infinity;
-    for (const k of bitmapCache.keys()) {
-      const d = Math.abs(k - targetIdx);
+    for (const s of activeShots) {
+      const entry = mediaCache.get(s.src);
+      if (!entry) continue;
+      const mid = (s.startFrame + s.endFrame) * 0.5;
+      const d = Math.abs(frameFloat - mid);
       if (d < bestDist) {
         bestDist = d;
-        bestKey = k;
+        best = entry;
       }
     }
-    if (bestKey !== -1) return touchBitmap(bestKey);
-    return null;
+    return best;
   }
 
-  // --- DOM Construction (Lazy-mounted once on first play/seek) ---
+  // --- DOM Construction & Cached Canvas Resources ---
   let rootEl = null;
   let stageEl = null;
   let canvasEl = null;
@@ -743,7 +970,6 @@ export function createWudangInterlude({
   let ctx2d = null;
   let entryVeilEl = null;
   let hudEl = null;
-  let chPillEl = null;
   let counterNumEl = null;
   let counterSuffixEl = null;
   let counterKickerEl = null;
@@ -755,6 +981,72 @@ export function createWudangInterlude({
   let charSpans = [];
   let renderedChapterIdx = -1;
 
+  let cachedVignetteGrad = null;
+  let cachedTopSkyGrad = null;
+  let cachedCeladonGrad = null;
+  let cachedGrainPattern = null;
+  let grainPhase = 0;
+
+  function buildGrainPattern() {
+    if (cachedGrainPattern || !ctx2d || typeof document === 'undefined') return;
+    if (typeof ctx2d.createPattern !== 'function') return;
+    try {
+      const tile = document.createElement('canvas');
+      tile.width = 128;
+      tile.height = 128;
+      const gctx = tile.getContext('2d');
+      if (!gctx || typeof gctx.createImageData !== 'function') return;
+      const imgData = gctx.createImageData(128, 128);
+      const data = imgData.data;
+      let seed = 14122026;
+      for (let i = 0; i < data.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = (seed >>> 24) & 255;
+        data[i] = v;
+        data[i + 1] = v;
+        data[i + 2] = v;
+        data[i + 3] = 255;
+      }
+      gctx.putImageData(imgData, 0, 0);
+      cachedGrainPattern = ctx2d.createPattern(tile, 'repeat');
+    } catch (_) {
+      cachedGrainPattern = null;
+    }
+  }
+
+  function rebuildCanvasGradients() {
+    if (!ctx2d || !canvasEl) return;
+    const cw = canvasEl.width;
+    const ch = canvasEl.height;
+    const maxDim = Math.max(cw, ch, 1);
+
+    if (typeof ctx2d.createRadialGradient === 'function') {
+      const vg = ctx2d.createRadialGradient(
+        cw * 0.52, ch * 0.48, maxDim * 0.24,
+        cw * 0.50, ch * 0.50, maxDim * 0.78
+      );
+      vg.addColorStop(0.0, 'rgba(14, 18, 24, 0)');
+      vg.addColorStop(0.55, 'rgba(14, 18, 24, 0.14)');
+      vg.addColorStop(0.84, 'rgba(12, 16, 22, 0.42)');
+      vg.addColorStop(1.0, 'rgba(10, 13, 18, 0.72)');
+      cachedVignetteGrad = vg;
+    }
+
+    if (typeof ctx2d.createLinearGradient === 'function') {
+      const tg = ctx2d.createLinearGradient(0, 0, 0, ch * 0.52);
+      tg.addColorStop(0.0, 'rgba(20, 25, 32, 0.88)');
+      tg.addColorStop(0.65, 'rgba(20, 25, 32, 0.24)');
+      tg.addColorStop(1.0, 'rgba(20, 25, 32, 0)');
+      cachedTopSkyGrad = tg;
+
+      const cg = ctx2d.createLinearGradient(0, 0, 0, ch);
+      cg.addColorStop(0.0, '#c0ced8');
+      cg.addColorStop(0.48, '#b6c8d6');
+      cg.addColorStop(1.0, '#a0b4c4');
+      cachedCeladonGrad = cg;
+    }
+  }
+
   function ensureDOM() {
     if (rootEl || typeof document === 'undefined') return;
     injectInterludeStyles();
@@ -763,7 +1055,7 @@ export function createWudangInterlude({
     rootEl.className = 'wdi-root';
     rootEl.id = 'wudangInterlude';
     rootEl.setAttribute('role', 'region');
-    rootEl.setAttribute('aria-label', '武当三章混剪序幕');
+    rootEl.setAttribute('aria-label', '武当三章实拍序幕');
 
     rootEl.innerHTML = `
       <div class="wdi-stage">
@@ -777,7 +1069,7 @@ export function createWudangInterlude({
             <div class="wdi-seal">道</div>
             <div class="wdi-brand-text">
               <div class="wdi-brand-title">青云问道 · 武当</div>
-              <div class="wdi-ch-pill">壹 · 敕建</div>
+              <div class="wdi-ch-pill">序幕 · 三章实拍</div>
             </div>
           </div>
           <div class="wdi-counter-box">
@@ -785,7 +1077,7 @@ export function createWudangInterlude({
               <span class="wdi-counter-num">1412</span>
               <span class="wdi-counter-suffix">年</span>
             </div>
-            <div class="wdi-counter-kicker">明永乐敕建纪年</div>
+            <div class="wdi-counter-kicker">世界文化遗产基因 · 明永乐敕建</div>
           </div>
         </div>
         <div class="wdi-mid">
@@ -819,7 +1111,6 @@ export function createWudangInterlude({
     ctx2d = canvasEl.getContext('2d', { alpha: false });
     entryVeilEl = rootEl.querySelector('.wdi-entry-veil');
     hudEl = rootEl.querySelector('.wdi-hud');
-    chPillEl = rootEl.querySelector('.wdi-ch-pill');
     counterNumEl = rootEl.querySelector('.wdi-counter-num');
     counterSuffixEl = rootEl.querySelector('.wdi-counter-suffix');
     counterKickerEl = rootEl.querySelector('.wdi-counter-kicker');
@@ -842,6 +1133,7 @@ export function createWudangInterlude({
       skip();
     });
 
+    buildGrainPattern();
     resizeCanvas();
   }
 
@@ -850,9 +1142,10 @@ export function createWudangInterlude({
     const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
     const w = Math.max(1, Math.round(window.innerWidth * dpr));
     const h = Math.max(1, Math.round(window.innerHeight * dpr));
-    if (canvasEl.width !== w || canvasEl.height !== h) {
+    if (canvasEl.width !== w || canvasEl.height !== h || !cachedVignetteGrad) {
       canvasEl.width = w;
       canvasEl.height = h;
+      rebuildCanvasGradients();
     }
   }
 
@@ -860,7 +1153,6 @@ export function createWudangInterlude({
     if (!subtitleEl || renderedChapterIdx === chIdx) return;
     renderedChapterIdx = chIdx;
     const ch = CHAPTERS[chIdx] || CHAPTERS[0];
-    chPillEl.textContent = ch.tag;
     storyTagEl.textContent = ch.tag;
     counterSuffixEl.textContent = ch.suffix;
     counterKickerEl.textContent = ch.kicker;
@@ -878,55 +1170,231 @@ export function createWudangInterlude({
     subtitleEl.appendChild(frag);
   }
 
-  function drawCoverBitmap(bmp, alpha = 1.0, scaleBoost = 1.015) {
-    if (!ctx2d || !canvasEl || !bmp) return;
+  function isReducedMotion() {
+    return typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function drawShotKenBurns(entry, shot, localT, alpha) {
+    if (!ctx2d || !canvasEl || !entry || !entry.source) return;
     const cw = canvasEl.width;
     const ch = canvasEl.height;
-    const iw = bmp.width || 1280;
-    const ih = bmp.height || 720;
-    const scale = Math.max(cw / iw, ch / ih) * scaleBoost;
-    const dw = iw * scale;
-    const dh = ih * scale;
-    const dx = (cw - dw) * 0.5;
-    const dy = (ch - dh) * 0.5;
-    ctx2d.globalAlpha = alpha;
-    ctx2d.drawImage(bmp, dx, dy, dw, dh);
+    const iw = entry.width || 1600;
+    const ih = entry.height || 900;
+
+    // Continuous sub-pixel Ken Burns easing (attenuated gently when prefers-reduced-motion is set)
+    const rawEase = kbEase(Math.min(1.0, localT)) + Math.max(0.0, localT - 1.0) * 0.45;
+    const e = isReducedMotion() ? (0.5 + (rawEase - 0.5) * 0.18) : rawEase;
+
+    const cx = lerp(shot.panFrom[0], shot.panTo[0], e);
+    const cy = lerp(shot.panFrom[1], shot.panTo[1], e);
+    const zoom = Math.max(1.0, lerp(shot.zoomFrom, shot.zoomTo, e));
+
+    const canvasAR = cw / Math.max(1, ch);
+    const imgAR = iw / Math.max(1, ih);
+    let baseW;
+    let baseH;
+    if (imgAR >= canvasAR) {
+      baseH = ih;
+      baseW = ih * canvasAR;
+    } else {
+      baseW = iw;
+      baseH = iw / canvasAR;
+    }
+
+    const sw = Math.max(1, baseW / zoom);
+    const sh = Math.max(1, baseH / zoom);
+    const sx = Math.max(0, Math.min(Math.max(0, iw - sw), cx * iw - sw * 0.5));
+    const sy = Math.max(0, Math.min(Math.max(0, ih - sh), cy * ih - sh * 0.5));
+
+    ctx2d.globalCompositeOperation = 'source-over';
+    ctx2d.globalAlpha = clamp01(alpha);
+    ctx2d.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx2d) ctx2d.imageSmoothingQuality = 'high';
+    ctx2d.drawImage(entry.source, sx, sy, sw, sh, 0, 0, cw, ch);
+  }
+
+  function applyGradeAndFinish(grade, cw, ch) {
+    if (!ctx2d) return;
+
+    // 1. Subtle GPU desaturation into calm Song-ink tonality
+    if (grade.desat > 0.01) {
+      ctx2d.globalCompositeOperation = 'saturation';
+      if (ctx2d.globalCompositeOperation === 'saturation') {
+        ctx2d.globalAlpha = clamp01(grade.desat);
+        ctx2d.fillStyle = '#808080';
+        ctx2d.fillRect(0, 0, cw, ch);
+      }
+    }
+
+    // 2. Song-palette multiply tint wash
+    if (grade.mulA > 0.01) {
+      ctx2d.globalCompositeOperation = 'multiply';
+      ctx2d.globalAlpha = clamp01(grade.mulA);
+      ctx2d.fillStyle = `rgb(${Math.round(grade.mulR)},${Math.round(grade.mulG)},${Math.round(grade.mulB)})`;
+      ctx2d.fillRect(0, 0, cw, ch);
+    }
+
+    // 3. Subtle dark ink anchor (#141920) & calm top-sky veil for HUD legibility
+    ctx2d.globalCompositeOperation = 'source-over';
+    if (grade.inkA > 0.005) {
+      ctx2d.globalAlpha = clamp01(grade.inkA);
+      ctx2d.fillStyle = '#141920';
+      ctx2d.fillRect(0, 0, cw, ch);
+    }
+    if (grade.topSkyA > 0.005 && cachedTopSkyGrad) {
+      ctx2d.globalAlpha = clamp01(grade.topSkyA);
+      ctx2d.fillStyle = cachedTopSkyGrad;
+      ctx2d.fillRect(0, 0, cw, ch * 0.54);
+    }
+
+    // 4. Delicate warm dawn highlight bloom
+    if (grade.glowA > 0.005) {
+      ctx2d.globalCompositeOperation = 'screen';
+      ctx2d.globalAlpha = clamp01(grade.glowA);
+      ctx2d.fillStyle = `rgb(${Math.round(grade.glowR)},${Math.round(grade.glowG)},${Math.round(grade.glowB)})`;
+      ctx2d.fillRect(0, 0, cw, ch);
+      ctx2d.globalCompositeOperation = 'source-over';
+    }
+
+    // 5. Seamless Song celadon-mist bloom for Ch3 -> 3D Terrace 1 mirror handoff
+    if (grade.celadonA > 0.005 && cachedCeladonGrad) {
+      ctx2d.globalCompositeOperation = 'source-over';
+      ctx2d.globalAlpha = clamp01(grade.celadonA);
+      ctx2d.fillStyle = cachedCeladonGrad;
+      ctx2d.fillRect(0, 0, cw, ch);
+    }
+
+    // 6. Smooth cached radial dark vignette (relaxes automatically during celadon handoff)
+    if (grade.vigA > 0.01 && cachedVignetteGrad) {
+      ctx2d.globalCompositeOperation = 'source-over';
+      ctx2d.globalAlpha = clamp01(grade.vigA);
+      ctx2d.fillStyle = cachedVignetteGrad;
+      ctx2d.fillRect(0, 0, cw, ch);
+    }
+
+    // 7. Subtle low-cost tiled micro-grain (~18Hz stepped offset, zero per-frame allocations)
+    const grainA = 0.026 * (1.0 - clamp01(grade.celadonA) * 0.72);
+    if (cachedGrainPattern && grainA > 0.004) {
+      const gx = (grainPhase * 37) & 127;
+      const gy = (grainPhase * 59) & 127;
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'overlay';
+      if (ctx2d.globalCompositeOperation !== 'overlay') {
+        ctx2d.globalCompositeOperation = 'source-over';
+      }
+      ctx2d.globalAlpha = grainA;
+      ctx2d.translate(-gx, -gy);
+      ctx2d.fillStyle = cachedGrainPattern;
+      ctx2d.fillRect(gx, gy, cw + 128, ch + 128);
+      ctx2d.restore();
+    }
+
+    ctx2d.globalCompositeOperation = 'source-over';
+    ctx2d.globalAlpha = 1.0;
+  }
+
+  function findActiveShotIndices(frameFloat) {
+    const hits = [];
+    for (let i = 0; i < activeShots.length; i++) {
+      const s = activeShots[i];
+      if (frameFloat >= s.startFrame && frameFloat <= s.endFrame) {
+        hits.push(i);
+      }
+    }
+    if (hits.length > 0) return hits;
+
+    // Fallback to nearest shot if custom manifest has boundary gaps
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < activeShots.length; i++) {
+      const s = activeShots[i];
+      const mid = (s.startFrame + s.endFrame) * 0.5;
+      const d = Math.abs(frameFloat - mid);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    return [bestIdx];
   }
 
   function renderFrameAt(curPos) {
     if (!ctx2d || !canvasEl) return;
+    const cw = canvasEl.width;
+    const ch = canvasEl.height;
 
+    const lastShot = activeShots[activeShots.length - 1];
+    const maxFrame = lastShot ? lastShot.endFrame : (timelineFrames - 1);
     const clampedStory = Math.max(0, Math.min(DISSOLVE_START, curPos));
-    const floatFrame = (clampedStory / DISSOLVE_START) * (totalFrames - 1);
-    const idxA = Math.min(totalFrames - 1, Math.floor(floatFrame));
-    const idxB = Math.min(totalFrames - 1, idxA + 1);
-    const frac = floatFrame - idxA;
+    // Continuous floating-point timeline mapping (pos in [0, 3.0] -> [0, 359], zero frame quantization!)
+    const frameFloat = (clampedStory / DISSOLVE_START) * maxFrame;
+    const handoffDrift = curPos > DISSOLVE_START ? (curPos - DISSOLVE_START) * 0.16 : 0.0;
 
-    // Schedule decoding for playhead + smooth 3-frame lookahead without thrashing the 16-slot LRU
-    decodeFrame(idxA);
-    if (idxB !== idxA) decodeFrame(idxB);
-    if (idxA + 2 < totalFrames) decodeFrame(idxA + 2);
-    if (idxA + 3 < totalFrames) decodeFrame(idxA + 3);
+    const hitIndices = findActiveShotIndices(frameFloat);
+    const idxA = hitIndices[0];
+    const idxB = hitIndices.length > 1 ? hitIndices[hitIndices.length - 1] : -1;
+    const shotA = activeShots[idxA];
+    const shotB = idxB !== -1 ? activeShots[idxB] : null;
 
-    const bmpA = getNearestBitmap(idxA);
-    const bmpB = bitmapCache.has(idxB) && idxB !== idxA ? touchBitmap(idxB) : null;
+    // Prioritize loading active shot(s) + immediate next shot for zero-stall crossfades
+    if (shotA && !mediaCache.has(shotA.src)) loadShotMedia(shotA.src);
+    if (shotB && !mediaCache.has(shotB.src)) loadShotMedia(shotB.src);
+    const lookaheadIdx = Math.max(idxA, idxB) + 1;
+    if (lookaheadIdx < activeShots.length) {
+      const nextShot = activeShots[lookaheadIdx];
+      if (nextShot && !mediaCache.has(nextShot.src)) loadShotMedia(nextShot.src);
+    }
 
+    const entryA = shotA ? mediaCache.get(shotA.src) : null;
+    const entryB = shotB ? mediaCache.get(shotB.src) : null;
+
+    const localTA = shotA
+      ? (frameFloat - shotA.startFrame) / Math.max(1, shotA.endFrame - shotA.startFrame) + (idxA === activeShots.length - 1 ? handoffDrift : 0)
+      : 0;
+    const localTB = shotB
+      ? (frameFloat - shotB.startFrame) / Math.max(1, shotB.endFrame - shotB.startFrame) + (idxB === activeShots.length - 1 ? handoffDrift : 0)
+      : 0;
+
+    ctx2d.globalCompositeOperation = 'source-over';
     ctx2d.globalAlpha = 1.0;
-    if (!bmpA) {
-      ctx2d.fillStyle = '#141920';
-      ctx2d.fillRect(0, 0, canvasEl.width, canvasEl.height);
+
+    if (!entryA && !entryB) {
+      const fallbackEntry = getNearestLoadedEntry(frameFloat);
+      if (fallbackEntry) {
+        drawShotKenBurns(fallbackEntry, shotA || DEFAULT_SHOTS[0], 0.5, 1.0);
+        applyGradeAndFinish(evalGrade((shotA && shotA.grade) || 'cool_ink', clamp01(localTA)), cw, ch);
+      } else {
+        ctx2d.fillStyle = '#141920';
+        ctx2d.fillRect(0, 0, cw, ch);
+      }
       return;
     }
 
-    const chFrac = clampedStory - Math.floor(Math.min(2.9999, clampedStory));
-    const subtleBreath = 1.015 + 0.018 * Math.sin(chFrac * Math.PI);
-
-    drawCoverBitmap(bmpA, 1.0, subtleBreath);
-    if (bmpB && frac > 0.01 && bmpB !== bmpA) {
-      drawCoverBitmap(bmpB, frac, subtleBreath);
+    let finalGrade;
+    if (shotB && entryA && entryB) {
+      const ovStart = shotB.startFrame;
+      const ovEnd = shotA.endFrame;
+      const blend = smoothstep01((frameFloat - ovStart) / Math.max(0.001, ovEnd - ovStart));
+      drawShotKenBurns(entryA, shotA, localTA, 1.0);
+      if (blend > 0.002) {
+        drawShotKenBurns(entryB, shotB, localTB, blend);
+      }
+      finalGrade = lerpGrade(
+        evalGrade(shotA.grade, clamp01(localTA)),
+        evalGrade(shotB.grade, clamp01(localTB)),
+        blend
+      );
+    } else if (entryA) {
+      drawShotKenBurns(entryA, shotA, localTA, 1.0);
+      finalGrade = evalGrade(shotA.grade, clamp01(localTA));
+    } else {
+      drawShotKenBurns(entryB, shotB, localTB, 1.0);
+      finalGrade = evalGrade(shotB.grade, clamp01(localTB));
     }
-    ctx2d.globalAlpha = 1.0;
-    lastDrawnIdx = idxA;
+
+    applyGradeAndFinish(finalGrade, cw, ch);
   }
 
   function updateUIAt(curPos) {
@@ -991,7 +1459,6 @@ export function createWudangInterlude({
       rootEl.style.background = '';
       rootEl.style.opacity = '';
       stageEl.style.transform = 'scale(1)';
-      // Gently begin softening HUD right as the dawn celadon mist blooms (2.88 -> 3.0)
       const preHudFade = curPos <= 2.88 ? 1.0 : Math.max(0.18, 1.0 - ((curPos - 2.88) / 0.12) * 0.65);
       hudEl.style.opacity = String(preHudFade.toFixed(4));
     }
@@ -1068,6 +1535,25 @@ export function createWudangInterlude({
     window.removeEventListener('resize', resizeCanvas);
   }
 
+  function hideOverlayDOM() {
+    if (!rootEl) return;
+    rootEl.classList.remove('wdi-dissolving');
+    rootEl.classList.remove('wdi-active');
+    rootEl.style.background = '';
+    rootEl.style.opacity = '';
+    if (stageEl) stageEl.style.transform = 'scale(1)';
+    if (hudEl) hudEl.style.opacity = '1';
+    if (vignetteEl) vignetteEl.style.opacity = '1';
+  }
+
+  function scheduleMediaRelease() {
+    if (cleanupTimer) clearTimeout(cleanupTimer);
+    cleanupTimer = setTimeout(() => {
+      cleanupTimer = 0;
+      if (!active) releaseDecodedMedia();
+    }, 700);
+  }
+
   function finishInterlude(fadeSec = 0.5) {
     if (completeFired) return;
     completeFired = true;
@@ -1084,29 +1570,8 @@ export function createWudangInterlude({
       try { onReveal3D(); } catch (_) {}
     }
 
-    if (rootEl) {
-      rootEl.classList.remove('wdi-dissolving');
-      rootEl.classList.remove('wdi-active');
-      rootEl.style.background = '';
-      rootEl.style.opacity = '';
-      stageEl.style.transform = 'scale(1)';
-      hudEl.style.opacity = '1';
-      if (vignetteEl) vignetteEl.style.opacity = '1';
-    }
-
-    // Release ImageBitmaps & compressed WebP Blobs from GPU/RAM once overlay is dismissed
-    // (reset preload flags so "重温序幕" replays cleanly from browser HTTP cache)
-    setTimeout(() => {
-      if (!active) {
-        clearBitmapCache();
-        blobPool.clear();
-        fetchingMap.clear();
-        pass1Promise = null;
-        headPromise = null;
-        pass2Started = false;
-        headWarmed = false;
-      }
-    }, 700);
+    hideOverlayDOM();
+    scheduleMediaRelease();
 
     try { onComplete(); } catch (_) {}
   }
@@ -1117,6 +1582,7 @@ export function createWudangInterlude({
 
     const dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
     lastTs = ts;
+    grainPhase = Math.floor(ts * 0.018);
 
     // Gentle auto-play unless paused by recent user wheel/touch/seek
     if (ts >= userPauseUntil) {
@@ -1124,7 +1590,6 @@ export function createWudangInterlude({
       target = Math.min(MAX_POS, target + speed * dt);
     }
 
-    // Slow exponential damping (damp = 5.2, zero overshoot!)
     const alpha = 1.0 - Math.exp(-DAMP_RATE * dt);
     pos += (target - pos) * alpha;
     if (Math.abs(target - pos) < 0.0004) pos = target;
@@ -1147,8 +1612,11 @@ export function createWudangInterlude({
   // --- Public API ---
   function play({ withSound = true } = {}) {
     ensureDOM();
+    if (cleanupTimer) {
+      clearTimeout(cleanupTimer);
+      cleanupTimer = 0;
+    }
     preloadPass1();
-    startPass2Infill();
 
     active = true;
     pos = 0.0;
@@ -1162,7 +1630,6 @@ export function createWudangInterlude({
     resizeCanvas();
     if (hintEl) hintEl.classList.remove('wdi-dim');
 
-    // Reset & trigger 2.0s entry mist-clearing veil
     entryVeilEl.classList.remove('wdi-instant', 'wdi-cleared');
     rootEl.classList.remove('wdi-dissolving');
     rootEl.style.background = '';
@@ -1181,12 +1648,7 @@ export function createWudangInterlude({
 
     renderFrameAt(0);
     updateUIAt(0);
-    // Warm opening frames on replay if bitmap cache was previously cleared
-    if (bitmapCache.size < 6) {
-      for (let i = Math.min(5, totalFrames - 1); i >= 0; i--) {
-        if (blobPool.has(i)) decodeFrame(i);
-      }
-    }
+
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(tick);
   }
@@ -1194,6 +1656,18 @@ export function createWudangInterlude({
   function skip() {
     if (!active && completeFired) return;
     finishInterlude(0.32);
+  }
+
+  function stop(fadeSec = 0.35) {
+    active = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    detachListeners();
+    audio.stop(fadeSec);
+    hideOverlayDOM();
+    scheduleMediaRelease();
   }
 
   function seek(nextPos) {
@@ -1212,16 +1686,17 @@ export function createWudangInterlude({
       try { onReveal3D(); } catch (_) {}
     }
 
-    // Priority fetch + decode target frame & immediate neighbor so seek paints crisply!
-    const clampedStory = Math.max(0, Math.min(DISSOLVE_START, clamped));
-    const idxA = Math.min(totalFrames - 1, Math.floor((clampedStory / DISSOLVE_START) * (totalFrames - 1)));
-    const idxB = Math.min(totalFrames - 1, idxA + 1);
+    const lastShot = activeShots[activeShots.length - 1];
+    const maxFrame = lastShot ? lastShot.endFrame : (timelineFrames - 1);
+    const frameFloat = (Math.min(DISSOLVE_START, clamped) / DISSOLVE_START) * maxFrame;
+    const hitIndices = findActiveShotIndices(frameFloat);
+    const loads = hitIndices.map((idx) => loadShotMedia(activeShots[idx].src));
 
     renderFrameAt(pos);
     updateUIAt(pos);
     audio.updateMix(pos);
 
-    Promise.all([decodeFrame(idxA), decodeFrame(idxB)]).then(() => {
+    Promise.all(loads).then(() => {
       if (active) {
         renderFrameAt(pos);
         updateUIAt(pos);
@@ -1236,13 +1711,18 @@ export function createWudangInterlude({
 
   function getState() {
     const storyPos = Math.max(0, Math.min(2.9999, pos));
+    const totalShots = Math.max(1, activeShots.length);
+    const loadedShots = countLoadedShots();
     return {
       active,
+      mode: 'realtime-kenburns',
       pos: Number(pos.toFixed(4)),
       target: Number(target.toFixed(4)),
       chapterIdx: Math.min(2, Math.floor(storyPos)),
-      bitmapCacheSize: bitmapCache.size,
-      loadedFrames: blobPool.size,
+      bitmapCacheSize: mediaCache.size,
+      loadedShots,
+      totalShots,
+      loadedFrames: Math.round((loadedShots / totalShots) * VIRTUAL_HEAD_FRAMES),
       headReady: isHeadReady(),
       soundOn: audio.isSoundOn()
     };
@@ -1252,6 +1732,7 @@ export function createWudangInterlude({
     preloadPass1,
     play,
     skip,
+    stop,
     seek,
     setSound,
     getState
