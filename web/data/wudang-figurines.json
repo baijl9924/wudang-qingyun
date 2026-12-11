@@ -1,138 +1,19 @@
 {
-  "version": "1.1",
-  "atelierTitle": "武当造物 · 文创衍生展藏馆",
-  "atelierSubtitle": "汇聚四尊纯代码雕刻 3D 手办原模与双面鎏金明信片实体展品 · 360° 交互细赏与涂装切换 · 零 AI 图片 · 官方渠道统筹发行",
-  "officialChannelNote": "本展柜呈现「数字武当杯」数字文创衍生设计概念展品，不作直接标价与线上收款；实体量产与公开发售由武当山文旅官方及武当博物馆统筹发行。",
+  "version": "1.2",
+  "atelierTitle": "武当造物 · 文创概念展馆",
+  "atelierSubtitle": "五件原创三维造像与双面鎏金花笺 · 360° 实时映照涂装与匠作细节",
+  "officialChannelNote": "本展馆呈现「数字武当杯」衍生文创概念设想，不作标价与线上售卖；实体量产与公开发行由武当山文旅官方及武当博物馆统筹。",
   "items": [
     {
-      "id": "feishu_plush",
-      "no": "01",
-      "kind": "glb",
-      "glbUrl": "/models/wudang_feishu.glb",
-      "wonderId": "feishu_nanyan",
-      "wonderGift": "云道解锁彩蛋 · 附赠「蝠临南岩」朱砂藏书票",
-      "realm": "第三境 · 南岩绝壁",
-      "altitudeM": 1050,
-      "badge": "生态萌宠 · 潮玩手办",
-      "releaseStatus": "官方文创概念展品 · 拟定武当博物馆联名线",
-      "title": "南岩小飞鼠 · 福临云崖",
-      "subtitle": "红白鼯鼠（国家二级保护动物）滑翔姿态潮玩手办",
-      "sealChar": "福",
-      "quote": "栖居南岩峭壁苍松间的武当“翼装精灵”，栗红斗篷展膜凌云，谐音「蝠（福）」而化作案头赐福萌物。",
-      "specs": {
-        "size": "高 115mm × 翼展 142mm（含云崖底座）",
-        "material": "环保植绒树脂 / 滴胶亮眼 / 黄铜挂坠与支杆",
-        "plinth": "黑胡桃漆面磁吸展台 · 鎏金太极铭牌",
-        "craft": "手工植绒喷涂 + 透明光油点睛"
-      },
-      "editions": [
-        { "id": "standard", "name": "单尊展藏版", "tag": "常设款", "desc": "单尊手办 + 磁吸漆台 + 生态保护科普卡" },
-        { "id": "collector", "name": "鎏金铭牌礼盒", "tag": "限定款", "desc": "防尘亚克力罩 + 独立编号铜牌 + 时辰笺实体卡" }
-      ],
-      "finishes": [
-        {
-          "id": "russet_plush",
-          "name": "原色栗红绒",
-          "desc": "自然红白鼯鼠栗红背毛 + 暖云白腹 + 亚光植绒手感",
-          "swatch": "#B44B2A",
-          "accent": "#F3E5D0"
-        },
-        {
-          "id": "cinnabar_blessing",
-          "name": "宫墙朱砂福",
-          "desc": "复真观朱红宫墙限色涂装 + 暖玉绒腹 + 赤金太极坠",
-          "swatch": "#8C2D23",
-          "accent": "#D4AF6A"
-        },
-        {
-          "id": "celadon_glaze",
-          "name": "宋瓷青釉雅玩",
-          "desc": "紫霄孔雀青釉高光瓷感 + 鎏金耳缘，书房茶席特别涂装",
-          "swatch": "#2A6B78",
-          "accent": "#E6D2A2"
-        }
-      ],
-      "camera": {
-        "scaleTarget": 1.98,
-        "elevY": 0.68,
-        "initRotY": 0.56,
-        "initPitch": 0.22,
-        "dist": 5.05,
-        "lookY": 0.72,
-        "flightStand": true,
-        "explodable": false
-      }
-    },
-    {
-      "id": "taiji_master",
-      "no": "02",
-      "kind": "glb",
-      "glbUrl": "/models/wudang_taiji_master.glb",
-      "wonderId": "taiji_cloud",
-      "wonderGift": "云道解锁彩蛋 · 附赠「太极拨云」宣纸折页画卡",
-      "realm": "第一境 · 太子坡云海",
-      "altitudeM": 600,
-      "badge": "非遗太极 · 情景雕像",
-      "releaseStatus": "官方文创概念展品 · 致敬国家一级文物张三丰像",
-      "title": "云深见势 · 武当太极宗师",
-      "subtitle": "孤崖苍松与云手气韵 · 宋画意境立体造像",
-      "sealChar": "道",
-      "quote": "孤崖古松探海，宗师一招云手袖带山岚——不露其相而见其神，凝定「用意不用力」的武当内家风骨。",
-      "specs": {
-        "size": "高 220mm × 宽 215mm × 深 98mm",
-        "material": "高精宝丽石树脂 / 透明渐变树脂气带",
-        "plinth": "一体化青崖墨松基座 + 暗黑漆面展示底盘",
-        "craft": "手工晕染青黛渐变 + 鎏金扫边旧化"
-      },
-      "editions": [
-        { "id": "standard", "name": "单尊展藏版", "tag": "常设款", "desc": "情景雕像本体 + 暗漆底盘 + 非遗太极导览卡" },
-        { "id": "collector", "name": "文博联名木匣", "tag": "典藏款", "desc": "定制桐木礼匣 + 鎏金篆印编号牌 + 擦拭鹿皮" }
-      ],
-      "finishes": [
-        {
-          "id": "song_ink",
-          "name": "松烟青岚墨",
-          "desc": "宋画墨分五色青黛道袍 + 深苍崖松 + 温润流金太极气韵",
-          "swatch": "#283B4A",
-          "accent": "#D4AF6A"
-        },
-        {
-          "id": "ming_gilded_bronze",
-          "name": "古铜鎏金像",
-          "desc": "致敬馆藏明代铜鎏金张三丰坐像：沉郁古铜底色 + 鎏金衣褶",
-          "swatch": "#7D5A2C",
-          "accent": "#F0CA7A"
-        },
-        {
-          "id": "ru_porcelain",
-          "name": "汝窑天青瓷",
-          "desc": "宋代天青釉单色雅器质感 + 细腻玉光，案头禅意茶宠",
-          "swatch": "#6E9098",
-          "accent": "#F6F1E7"
-        }
-      ],
-      "camera": {
-        "scaleTarget": 2.12,
-        "elevY": 0.04,
-        "initRotY": 0.24,
-        "initPitch": 0.16,
-        "dist": 5.55,
-        "lookY": 0.92,
-        "flightStand": false,
-        "explodable": false
-      }
-    },
-    {
       "id": "xuanwu_bronze",
-      "no": "03",
+      "no": "01",
       "kind": "glb",
       "glbUrl": "/models/wudang_xuanwu.glb",
       "wonderId": "xuanwu_summit",
-      "wonderGift": "云道解锁彩蛋 · 附赠「玄武既济」鎏金金属书签",
+      "wonderGift": "已解锁天柱云海奇观 · 企划附「玄武既济」铜印书签",
       "realm": "第四境 · 天柱峰金顶",
       "altitudeM": 1612,
       "badge": "镇山图腾 · 旗舰铜塑",
-      "releaseStatus": "官方文创概念展品 · 东方玄幻美学旗舰重器",
       "title": "天柱玄武 · 水火既济镇山塑",
       "subtitle": "北方七宿龟蛇合体 · 明代铜铸意象镇山摆件",
       "sealChar": "玄",
@@ -144,8 +25,8 @@
         "craft": "失蜡铸造肌理 + 局部鎏金拉丝提亮"
       },
       "editions": [
-        { "id": "standard", "name": "单尊展藏版", "tag": "常设款", "desc": "镇山铜塑摆件 + 黑檀垫台 + 典藏编号证书" },
-        { "id": "collector", "name": "太和金顶臻藏箱", "tag": "旗舰款", "desc": "烫金漆盒 + 专属铜印铭牌 + 四景明信片全套" }
+        { "name": "单尊展藏版", "tag": "常设企划", "desc": "镇山铜塑摆件 + 黑檀垫台 + 典藏编号卡" },
+        { "name": "太和金顶臻藏箱", "tag": "典藏企划", "desc": "烫金漆盒 + 专属铜印铭牌 + 四景花笺全套" }
       ],
       "finishes": [
         {
@@ -171,27 +52,83 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.26,
+        "scaleTarget": 2.28,
         "elevY": 0.04,
         "initRotY": -0.22,
         "initPitch": 0.22,
-        "dist": 5.20,
+        "dist": 5.05,
         "lookY": 0.62,
         "flightStand": false,
         "explodable": false
       }
     },
     {
+      "id": "taiji_master",
+      "no": "02",
+      "kind": "glb",
+      "glbUrl": "/models/wudang_taiji_master.glb",
+      "wonderId": "taiji_cloud",
+      "wonderGift": "已解锁太极云海奇观 · 企划附「云手拨岚」宣纸折页",
+      "realm": "第一境 · 太子坡云海",
+      "altitudeM": 600,
+      "badge": "非遗太极 · 情景雕像",
+      "title": "云深见势 · 武当太极宗师",
+      "subtitle": "孤崖苍松与云手气韵 · 致敬馆藏明代张三丰像",
+      "sealChar": "道",
+      "quote": "孤崖古松探海，宗师一招云手袖带山岚——不露其相而见其神，凝定「用意不用力」的武当内家风骨。",
+      "specs": {
+        "size": "高 220mm × 宽 215mm × 深 98mm",
+        "material": "高精宝丽石树脂 / 透明渐变树脂气带",
+        "plinth": "一体化青崖墨松基座 + 暗黑漆面展示底盘",
+        "craft": "手工晕染青黛渐变 + 鎏金扫边旧化"
+      },
+      "editions": [
+        { "name": "单尊展藏版", "tag": "常设企划", "desc": "情景雕像本体 + 暗漆底盘 + 非遗太极导览卡" },
+        { "name": "文博联名木匣", "tag": "典藏企划", "desc": "定制桐木礼匣 + 鎏金篆印编号牌 + 擦拭鹿皮" }
+      ],
+      "finishes": [
+        {
+          "id": "song_ink",
+          "name": "松烟青岚墨",
+          "desc": "宋画墨分五色青黛道袍 + 深苍崖松 + 温润流金太极气韵",
+          "swatch": "#283B4A",
+          "accent": "#D4AF6A"
+        },
+        {
+          "id": "ming_gilded_bronze",
+          "name": "古铜鎏金像",
+          "desc": "致敬武当博物馆明代铜鎏金张三丰坐像：沉郁古铜底色 + 鎏金衣褶",
+          "swatch": "#7D5A2C",
+          "accent": "#F0CA7A"
+        },
+        {
+          "id": "ru_porcelain",
+          "name": "汝窑天青瓷",
+          "desc": "宋代天青釉单色雅器质感 + 细腻玉光，案头禅意陈设",
+          "swatch": "#6E9098",
+          "accent": "#F6F1E7"
+        }
+      ],
+      "camera": {
+        "scaleTarget": 2.14,
+        "elevY": 0.04,
+        "initRotY": 0.24,
+        "initPitch": 0.16,
+        "dist": 5.35,
+        "lookY": 0.92,
+        "flightStand": false,
+        "explodable": false
+      }
+    },
+    {
       "id": "twelve_beams_wood",
-      "no": "04",
+      "no": "03",
       "kind": "glb",
       "glbUrl": "/twelve_beams_baked.glb?v=5",
       "wonderId": null,
-      "wonderGift": "附赠「五云楼榫卯结构剖面图谱」",
       "realm": "第一境 · 太子坡五云楼",
       "altitudeM": 600,
       "badge": "可拆解榫卯 · 匠作模型",
-      "releaseStatus": "官方文创概念展品 · 建筑研学互动模型",
       "title": "一柱十二梁 · 纯木榫卯文创模型",
       "subtitle": "五云楼顶层力学原理概念示意 · 全木无钉可拆装",
       "sealChar": "构",
@@ -203,8 +140,8 @@
         "craft": "五轴精雕倒角 + 天然木蜡油手工打磨（0 金属钉）"
       },
       "editions": [
-        { "id": "standard", "name": "成品雅藏摆件", "tag": "常设款", "desc": "匠师预拼装成品 + 榫卯力学图解折页" },
-        { "id": "collector", "name": "自拼匠作礼盒", "tag": "研学款", "desc": "30 件独立分装散件 + 迷你木槌 + 桐木收纳盒" }
+        { "name": "成品雅藏摆件", "tag": "常设企划", "desc": "匠师预拼装成品 + 榫卯力学图解折页" },
+        { "name": "自拼匠作礼盒", "tag": "研学企划", "desc": "30 件独立分装散件 + 迷你木槌 + 桐木收纳盒" }
       ],
       "finishes": [
         {
@@ -230,14 +167,72 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.08,
+        "scaleTarget": 2.10,
         "elevY": 0.02,
         "initRotY": 0.42,
         "initPitch": 0.20,
-        "dist": 5.40,
+        "dist": 5.25,
         "lookY": 0.90,
         "flightStand": false,
         "explodable": true
+      }
+    },
+    {
+      "id": "feishu_plush",
+      "no": "04",
+      "kind": "glb",
+      "glbUrl": "/models/wudang_feishu.glb",
+      "wonderId": "feishu_nanyan",
+      "wonderGift": "已解锁南岩飞鼠奇观 · 企划附「蝠临南岩」朱砂藏书票",
+      "realm": "第三境 · 南岩绝壁",
+      "altitudeM": 1050,
+      "badge": "生态萌宠 · 潮玩手办",
+      "title": "南岩小飞鼠 · 福临云崖",
+      "subtitle": "红白鼯鼠（国家“三有”保护动物）滑翔姿态潮玩手办",
+      "sealChar": "福",
+      "quote": "栖居南岩峭壁苍松间的武当“翼装精灵”，栗红斗篷展膜凌云，谐音「蝠（福）」而化作案头赐福萌物。",
+      "specs": {
+        "size": "高 115mm × 翼展 142mm（含云崖底座）",
+        "material": "环保植绒树脂 / 滴胶亮眼 / 黄铜挂坠与支杆",
+        "plinth": "黑胡桃漆面磁吸展台 · 鎏金太极铭牌",
+        "craft": "手工植绒喷涂 + 透明光油点睛"
+      },
+      "editions": [
+        { "name": "单尊展藏版", "tag": "常设企划", "desc": "单尊手办 + 磁吸漆台 + 生态保护科普卡" },
+        { "name": "鎏金铭牌礼盒", "tag": "限定企划", "desc": "防尘亚克力罩 + 独立编号铜牌 + 时辰笺卡" }
+      ],
+      "finishes": [
+        {
+          "id": "russet_plush",
+          "name": "原色栗红绒",
+          "desc": "自然红白鼯鼠栗红背毛 + 暖云白腹 + 亚光植绒手感",
+          "swatch": "#B44B2A",
+          "accent": "#F3E5D0"
+        },
+        {
+          "id": "cinnabar_blessing",
+          "name": "宫墙朱砂福",
+          "desc": "复真观朱红宫墙限色涂装 + 暖玉绒腹 + 赤金太极坠",
+          "swatch": "#8C2D23",
+          "accent": "#D4AF6A"
+        },
+        {
+          "id": "celadon_glaze",
+          "name": "宋瓷青釉雅玩",
+          "desc": "紫霄孔雀青釉高光瓷感 + 鎏金耳缘，书房茶席特别涂装",
+          "swatch": "#2A6B78",
+          "accent": "#E6D2A2"
+        }
+      ],
+      "camera": {
+        "scaleTarget": 2.04,
+        "elevY": 0.68,
+        "initRotY": 0.56,
+        "initPitch": 0.22,
+        "dist": 4.85,
+        "lookY": 0.74,
+        "flightStand": true,
+        "explodable": false
       }
     },
     {
@@ -246,11 +241,9 @@
       "kind": "postcard",
       "glbUrl": null,
       "wonderId": null,
-      "wonderGift": "全站落印同款 · 支持线上免费导出高清电子典藏版",
       "realm": "全山四境 · 180M — 1612M",
       "altitudeM": 1612,
       "badge": "纸品文创 · 鎏金明信片",
-      "releaseStatus": "官方文创概念展品 · 邮局与景区线下联名纸品",
       "title": "武当云海时辰笺 · 宫墙鎏金明信片",
       "subtitle": "四境实拍漆金窗景 × 昼夜百刻 13,500 息朱丝栏花笺",
       "sealChar": "笺",
@@ -262,14 +255,14 @@
         "craft": "多层凹凸击凸 + 宫墙织锦烫金 + 真实邮资纪念票齿孔"
       },
       "editions": [
-        { "id": "single", "name": "单境单枚展藏卡", "tag": "单枚装", "desc": "任选一境鎏金明信片 + 蜡封硫酸纸套 + 桌摆木座" },
-        { "id": "four_set", "name": "四境全套典藏匣", "tag": "全套四枚", "desc": "红墙 / 紫霄 / 南岩 / 金顶四枚全齐 + 烫金布面信匣" }
+        { "name": "单境单枚展藏卡", "tag": "单枚企划", "desc": "任选一境鎏金明信片 + 蜡封硫酸纸套 + 桌摆木座" },
+        { "name": "四境全套典藏匣", "tag": "套匣企划", "desc": "红墙 / 紫霄 / 南岩 / 金顶四枚全齐 + 烫金布面信匣" }
       ],
       "finishes": [
         {
           "id": "jinding_dawn",
           "name": "玄墨鎏金 · 金顶",
-          "desc": "天柱峰太和宫金殿实拍 + 玄墨织锦烫金 + 问鼎朱砂印",
+          "desc": "天柱峰太和宫金殿实拍 + 玄墨织锦烫金 + 雷火丰方印",
           "swatch": "#1D2534",
           "accent": "#E3BA66"
         },
@@ -296,11 +289,11 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.28,
+        "scaleTarget": 2.30,
         "elevY": 0.12,
-        "initRotY": 0.30,
+        "initRotY": 0.28,
         "initPitch": 0.14,
-        "dist": 5.15,
+        "dist": 5.05,
         "lookY": 0.72,
         "flightStand": false,
         "explodable": false,

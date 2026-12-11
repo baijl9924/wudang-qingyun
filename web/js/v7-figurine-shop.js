@@ -1,13 +1,13 @@
 /**
  * Wudang Craft Atelier — Pure 3D Cultural-Creative Concept Exhibit Vitrine
- * 《青云问道 · 武当》终章 · 「武当造物 · 文创衍生展藏馆」
+ * 《青云问道 · 武当》终章 · 「武当造物 · 文创概念展馆」
  *
  * 100% Zero AI Images · Zero Form Inputs · Zero E-Commerce Chrome:
- *   01. 南岩小飞鼠 · 红白鼯鼠潮玩手办 (/models/wudang_feishu.glb)
- *   02. 云深见势 · 宋墨太极宗师雕像   (/models/wudang_taiji_master.glb)
- *   03. 天柱玄武 · 水火既济镇山铜塑   (/models/wudang_xuanwu.glb)
- *   04. 一柱十二梁 · 纯木榫卯文创模型 (/twelve_beams_baked.glb?v=5)
- *   05. 武当云海时辰笺 · 鎏金明信片   (Live 3D double-sided gilded-edge card on easel)
+ *   01. 天柱玄武 · 水火既济镇山塑     (/models/wudang_xuanwu.glb)
+ *   02. 云深见势 · 武当太极宗师       (/models/wudang_taiji_master.glb)
+ *   03. 一柱十二梁 · 纯木榫卯文创模型 (/twelve_beams_baked.glb?v=5)
+ *   04. 南岩小飞鼠 · 福临云崖         (/models/wudang_feishu.glb)
+ *   05. 武当云海时辰笺 · 宫墙鎏金明信片 (Live 3D double-sided gilded-edge card on easel)
  */
 
 import * as THREE from 'three';
@@ -30,9 +30,24 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeHex(val, fallback = '#D4AF6A') {
+  return typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val.trim()) ? val.trim() : fallback;
+}
+
+function sanitizeGlbUrl(url) {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  return /^\/(models\/[a-z0-9_.-]+\.glb|twelve_beams_baked\.glb)(\?v=\d+)?$/i.test(trimmed) ? trimmed : null;
+}
+
 function isReducedMotion() {
   return typeof window !== 'undefined'
     && Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function markOwned(mat) {
+  mat.userData = { ...(mat.userData || {}), shopOwned: true };
+  return mat;
 }
 
 function createPlinthTopTexture() {
@@ -94,12 +109,12 @@ function createPlinthTopTexture() {
 }
 
 function buildFigurineMaterials(itemId, finishId) {
-  const mkPhys = (opts) => new THREE.MeshPhysicalMaterial(opts);
-  const mkStd = (opts) => new THREE.MeshStandardMaterial(opts);
+  const mkPhys = (opts) => markOwned(new THREE.MeshPhysicalMaterial(opts));
+  const mkStd = (opts) => markOwned(new THREE.MeshStandardMaterial(opts));
 
   if (itemId === 'feishu_plush') {
     const eyeMat = mkPhys({ vertexColors: true, roughness: 0.04, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.03 });
-    const catchMat = new THREE.MeshBasicMaterial({ color: 0xfffdf6 });
+    const catchMat = markOwned(new THREE.MeshBasicMaterial({ color: 0xfffdf6 }));
     const noseMat = mkStd({ vertexColors: true, roughness: 0.36, metalness: 0.0 });
     const goldMat = mkStd({ color: 0xe6be68, roughness: 0.22, metalness: 0.90, emissive: 0x3b2709, emissiveIntensity: 0.22 });
     const cordMat = mkStd({ color: finishId === 'celadon_glaze' ? 0xc2984b : 0x9e2d22, roughness: 0.56, metalness: 0.06 });
@@ -210,7 +225,7 @@ function buildFigurineMaterials(itemId, finishId) {
   };
 }
 
-function disposeObjectResources(root, { disposeGeometry = false } = {}) {
+function disposeObjectResources(root, { disposeGeometry = false, onlyShopOwned = true } = {}) {
   const seenMat = new Set();
   const seenTex = new Set();
   root.traverse((obj) => {
@@ -222,19 +237,24 @@ function disposeObjectResources(root, { disposeGeometry = false } = {}) {
     const arr = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const m of arr) {
       if (!m || seenMat.has(m)) continue;
+      if (onlyShopOwned && !m.userData?.shopOwned) continue;
       seenMat.add(m);
-      if (m.map && m.map.isTexture && !seenTex.has(m.map)) {
-        seenTex.add(m.map);
-        try { m.map.dispose(); } catch (_) {}
+      for (const texKey of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) {
+        const tx = m[texKey];
+        if (tx && tx.isTexture && !seenTex.has(tx)) {
+          seenTex.add(tx);
+          try { tx.dispose(); } catch (_) {}
+        }
       }
       try { m.dispose(); } catch (_) {}
     }
   });
 }
 
-function buildPostcardConfig(motifId, unlockedWonders) {
+function buildPostcardConfig(motifId, unlockedWonders, timestampMs) {
   const motif = V7_MOTIFS.find((m) => m.id === motifId) || V7_MOTIFS[3];
-  const daoist = computeDaoistTimestamp(new Date(), motif.hexChar);
+  const nowDate = new Date(timestampMs);
+  const daoist = computeDaoistTimestamp(nowDate, motif.hexChar);
   return {
     motif,
     edition: motif,
@@ -244,31 +264,34 @@ function buildPostcardConfig(motifId, unlockedWonders) {
     hexChar: motif.hexChar,
     hexName: motif.hexName,
     mountainTitle: motif.mountainTitle,
-    memoryLine: `武当造物 · 《${motif.fullTitle}》实体鎏金展品，承明代百刻时辰与四境云岚。`,
+    memoryLine: `武当造物 · 《${motif.fullTitle}》鎏金花笺概念展品，承《黄帝内经》昼夜百刻时辰与四境云岚。`,
     sealChar: motif.hexChar,
     unlockedWonders: Array.isArray(unlockedWonders) ? unlockedWonders : [],
     daoist,
+    sealTimestampMs: timestampMs,
     postmarkTilt: -0.17
   };
 }
 
-function create3DPostcardExhibit(motifId, unlockedWonders) {
+function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRedrawn) {
   const group = new THREE.Group();
-  group.userData = { isPostcardExhibit: true };
+  let disposed = false;
+  let paintSeq = 0;
+  let currentMotifId = motifId;
+  const pinnedTs = Date.now();
 
-  // Sculpted dark-walnut wooden slotted table easel resting cleanly on the turntable plinth
-  const walnutMat = new THREE.MeshPhysicalMaterial({
+  const walnutMat = markOwned(new THREE.MeshPhysicalMaterial({
     color: 0x3b2518,
     roughness: 0.42,
     metalness: 0.05,
     clearcoat: 0.38,
     clearcoatRoughness: 0.28
-  });
-  const brassInlayMat = new THREE.MeshStandardMaterial({
+  }));
+  const brassInlayMat = markOwned(new THREE.MeshStandardMaterial({
     color: 0xd9b366,
     roughness: 0.22,
     metalness: 0.90
-  });
+  }));
 
   const easelBase = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.14, 0.56), walnutMat);
   easelBase.position.set(0, 0.07, 0);
@@ -283,7 +306,6 @@ function create3DPostcardExhibit(motifId, unlockedWonders) {
   frontBrassBar.position.set(0, 0.07, 0.284);
   group.add(easelBase, frontLip, backLip, frontBrassBar);
 
-  // Offscreen high-res front & back canvases driven by v7-shichen-card.js (zero AI, real photography!)
   const frontCv = document.createElement('canvas');
   frontCv.width = 1440;
   frontCv.height = 960;
@@ -298,44 +320,68 @@ function create3DPostcardExhibit(motifId, unlockedWonders) {
   backTex.colorSpace = THREE.SRGBColorSpace;
   backTex.anisotropy = 8;
 
+  const notifyRedrawn = () => {
+    if (!disposed && typeof onTextureRedrawn === 'function') onTextureRedrawn();
+  };
+
   const paintBoth = (mId) => {
-    const cfg = buildPostcardConfig(mId, unlockedWonders);
+    if (disposed) return;
+    const seq = ++paintSeq;
+    currentMotifId = mId;
+    const wonders = typeof getUnlockedWonders === 'function' ? getUnlockedWonders() : [];
+    const cfg = buildPostcardConfig(mId, wonders, pinnedTs);
+
     renderPostcardFront(frontCv, cfg, () => {
+      if (disposed || seq !== paintSeq) return;
       renderPostcardFront(frontCv, cfg);
       frontTex.needsUpdate = true;
+      notifyRedrawn();
     });
     renderPostcardBack(backCv, cfg, () => {
+      if (disposed || seq !== paintSeq) return;
       renderPostcardBack(backCv, cfg);
       backTex.needsUpdate = true;
+      notifyRedrawn();
     });
     frontTex.needsUpdate = true;
     backTex.needsUpdate = true;
+    notifyRedrawn();
   };
+
   paintBoth(motifId);
 
-  const edgeGoldMat = new THREE.MeshStandardMaterial({
+  if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function') {
+    Promise.allSettled([
+      document.fonts.load('400 32px "WudangSerif"'),
+      document.fonts.load('600 32px "WudangSerif"'),
+      document.fonts.load('400 32px "WudangKai"')
+    ]).then(() => {
+      if (!disposed) paintBoth(currentMotifId);
+    });
+  }
+
+  const edgeGoldMat = markOwned(new THREE.MeshStandardMaterial({
     color: 0xdfb96a,
     roughness: 0.24,
     metalness: 0.88,
     emissive: 0x3b2608,
     emissiveIntensity: 0.16
-  });
-  const frontMat = new THREE.MeshPhysicalMaterial({
+  }));
+  const frontMat = markOwned(new THREE.MeshPhysicalMaterial({
     map: frontTex,
     roughness: 0.34,
     metalness: 0.06,
     clearcoat: 0.42,
     clearcoatRoughness: 0.24
-  });
-  const backMat = new THREE.MeshPhysicalMaterial({
+  }));
+  const backMat = markOwned(new THREE.MeshPhysicalMaterial({
     map: backTex,
     roughness: 0.56,
     metalness: 0.03,
     clearcoat: 0.14,
     clearcoatRoughness: 0.44
-  });
+  }));
 
-  // BoxGeometry material order: +X, -X, +Y, -Y, +Z (front), -Z (back)
   const cardMesh = new THREE.Mesh(
     new THREE.BoxGeometry(2.38, 1.58, 0.052),
     [edgeGoldMat, edgeGoldMat, edgeGoldMat, edgeGoldMat, frontMat, backMat]
@@ -346,7 +392,15 @@ function create3DPostcardExhibit(motifId, unlockedWonders) {
   cardMesh.receiveShadow = true;
   group.add(cardMesh);
 
-  group.userData.updateMotif = paintBoth;
+  group.userData = {
+    isPostcardExhibit: true,
+    updateMotif: paintBoth,
+    repaint: () => { if (!disposed) paintBoth(currentMotifId); },
+    markDisposed: () => {
+      disposed = true;
+      paintSeq += 1;
+    }
+  };
   return group;
 }
 
@@ -359,6 +413,7 @@ export function initWudangFigurineShop({
     return {
       scrollToShop: () => {},
       refreshWonders: () => {},
+      wakeLoop: () => {},
       getState: () => ({ loaded: false, activeId: null, exploded: false })
     };
   }
@@ -368,20 +423,21 @@ export function initWudangFigurineShop({
     catalog: null,
     activeIdx: 0,
     selectedFinishByItem: Object.create(null),
-    selectedEditionByItem: Object.create(null),
     autoRotate: !isReducedMotion(),
     lightMode: 'warm',
     exploded: false,
     explodeVal: 0,
+    postcardBack: false,
     inView: false,
+    contextLost: false,
     disposed: false
   };
 
   let renderer = null;
   let scene = null;
   let camera = null;
-  let pmremGen = null;
-  let envTex = null;
+  let pmremRT = null;
+  let plinthTopTex = null;
   let keyLight = null;
   let rimLight = null;
   let fillLight = null;
@@ -390,21 +446,26 @@ export function initWudangFigurineShop({
   let flightStandGroup = null;
   let modelStage = null;
   let gltfLoader = null;
+  let resizeObserver = null;
+  let intersectionObserver = null;
   let rafId = 0;
   let lastFrameTs = 0;
   const glbCache = new Map();
   let activeModelWrap = null;
+  let activeModelItem = null;
   let activeMovables = [];
   let activeGuideLines = null;
   let activeGuideMat = null;
   let loadSeq = 0;
+  let stageInitialized = false;
+  let lastRenderedItemId = null;
 
   const orbit = {
-    rotY: 0.56,
-    targetRotY: 0.56,
+    rotY: -0.22,
+    targetRotY: -0.22,
     velY: 0,
-    pitch: 0.24,
-    targetPitch: 0.24,
+    pitch: 0.22,
+    targetPitch: 0.22,
     zoom: 1.0,
     targetZoom: 1.0,
     dragging: false,
@@ -426,28 +487,54 @@ export function initWudangFigurineShop({
     return item.finishes.find((f) => f.id === fid) || item.finishes[0];
   }
 
-  function getSelectedEdition(item) {
-    const eid = state.selectedEditionByItem[item.id] || item.editions[0]?.id;
-    return item.editions.find((e) => e.id === eid) || item.editions[0];
-  }
-
   function playUiFoley(kind = 'qing') {
-    if (!wudangAudio || !wudangAudio.isSoundEnabled || !wudangAudio.isSoundEnabled()) return;
+    if (!wudangAudio || typeof wudangAudio.isSoundOn !== 'function' || !wudangAudio.isSoundOn()) return;
     try {
       if (kind === 'wood') wudangAudio.playWoodMortise({ exploded: state.exploded, gain: 0.44, pan: 0 });
-      else if (kind === 'seal') wudangAudio.playSealStamp({ gain: 0.48, pan: 0 });
       else wudangAudio.playDaoistQing({ gain: 0.24, rate: 1.04, pan: 0 });
     } catch (_) {}
+  }
+
+  function isOccluded() {
+    if (typeof document === 'undefined') return false;
+    return Boolean(
+      document.hidden
+      || document.body.classList.contains('shichen-open')
+      || document.body.classList.contains('lightbox-open')
+    );
+  }
+
+  function setLoaderState(text, { spinner = true, retry = false } = {}) {
+    if (dom.loaderText) dom.loaderText.textContent = text;
+    if (dom.loaderRing) dom.loaderRing.classList.toggle('is-stopped', !spinner);
+    if (dom.retryBtn) dom.retryBtn.classList.toggle('is-visible', retry);
+    if (dom.loaderVeil) dom.loaderVeil.classList.remove('is-hidden');
+  }
+
+  function hideLoader() {
+    if (dom.loaderVeil) dom.loaderVeil.classList.add('is-hidden');
+    if (dom.retryBtn) dom.retryBtn.classList.remove('is-visible');
+  }
+
+  function syncAutoRotateUI() {
+    if (!dom.autoRotBtn) return;
+    dom.autoRotBtn.classList.toggle('is-active', state.autoRotate);
+    dom.autoRotBtn.setAttribute('aria-pressed', state.autoRotate ? 'true' : 'false');
+    dom.autoRotBtn.textContent = state.autoRotate ? '缓转 · 开' : '缓转 · 停';
   }
 
   function clearActiveModel() {
     if (!modelStage) return;
     if (activeModelWrap) {
+      if (typeof activeModelWrap.userData?.markDisposed === 'function') {
+        activeModelWrap.userData.markDisposed();
+      }
       const isCard = Boolean(activeModelWrap.userData?.isPostcardExhibit);
       modelStage.remove(activeModelWrap);
-      disposeObjectResources(activeModelWrap, { disposeGeometry: isCard });
+      disposeObjectResources(activeModelWrap, { disposeGeometry: isCard, onlyShopOwned: true });
       activeModelWrap = null;
     }
+    activeModelItem = null;
     if (activeGuideLines) {
       activeGuideLines.geometry.dispose();
       activeGuideLines = null;
@@ -459,17 +546,54 @@ export function initWudangFigurineShop({
     activeMovables = [];
   }
 
+  function handleVisibilityChange() {
+    if (!document.hidden && state.inView && !state.disposed) {
+      wakeLoop();
+    }
+  }
+
+  function handlePageHide(e) {
+    // Preserve full WebGL state when browser stores page in bfcache
+    if (e && e.persisted) {
+      stopLoop();
+      return;
+    }
+    state.disposed = true;
+    stopLoop();
+    try {
+      if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
+      if (intersectionObserver) { intersectionObserver.disconnect(); intersectionObserver = null; }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      clearActiveModel();
+      for (const cachedScene of glbCache.values()) {
+        disposeObjectResources(cachedScene, { disposeGeometry: true, onlyShopOwned: false });
+      }
+      glbCache.clear();
+      if (plinthGroup) {
+        disposeObjectResources(plinthGroup, { disposeGeometry: true, onlyShopOwned: false });
+      }
+      if (pmremRT) { pmremRT.dispose(); pmremRT = null; }
+      if (plinthTopTex) { plinthTopTex.dispose(); plinthTopTex = null; }
+      if (renderer) { renderer.dispose(); renderer = null; }
+    } catch (_) {}
+  }
+
   function initThreeStage(canvasWrap) {
-    if (renderer || typeof WebGLRenderingContext === 'undefined') return;
+    if (renderer || state.disposed) return;
+    if (typeof WebGLRenderingContext === 'undefined') {
+      setLoaderState('当前浏览器未启用 WebGL，可浏览右侧展品工艺规制', { spinner: false, retry: false });
+      return;
+    }
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch (_) {
-      if (dom.loaderText) dom.loaderText.textContent = '当前环境未启用 WebGL，可浏览右侧展品工艺参数';
+      setLoaderState('当前设备暂无法创建三维展台，可浏览右侧展品工艺规制', { spinner: false, retry: false });
       return;
     }
 
-    const w = Math.max(260, canvasWrap.clientWidth || 640);
-    const h = Math.max(260, canvasWrap.clientHeight || 480);
+    const w = Math.max(240, canvasWrap.clientWidth || 640);
+    const h = Math.max(240, canvasWrap.clientHeight || 440);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -479,14 +603,29 @@ export function initWudangFigurineShop({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     canvasWrap.appendChild(renderer.domElement);
 
+    renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      state.contextLost = true;
+      stopLoop();
+      setLoaderState('三维画布上下文已暂停，稍候自动恢复', { spinner: false, retry: false });
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      state.contextLost = false;
+      hideLoader();
+      wakeLoop();
+    });
+
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 40);
-    camera.position.set(0, 1.35, 5.25);
+    camera.position.set(0, 1.35, 5.15);
     camera.lookAt(0, 0.72, 0);
 
-    pmremGen = new THREE.PMREMGenerator(renderer);
-    envTex = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    pmremRT = pmremGen.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    pmremGen.dispose();
+    scene.environment = pmremRT.texture;
     scene.environmentIntensity = 0.88;
 
     hemiLight = new THREE.HemisphereLight(0xf5e8d2, 0x1d2634, 0.95);
@@ -515,7 +654,7 @@ export function initWudangFigurineShop({
     scene.add(fillLight);
 
     plinthGroup = new THREE.Group();
-    const plinthTopTex = createPlinthTopTexture();
+    plinthTopTex = createPlinthTopTexture();
     const lacquerMat = new THREE.MeshPhysicalMaterial({
       color: 0x141922,
       roughness: 0.28,
@@ -578,6 +717,7 @@ export function initWudangFigurineShop({
     gltfLoader = new GLTFLoader();
 
     canvasWrap.addEventListener('pointerdown', (e) => {
+      if (orbit.dragging || !e.isPrimary) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       orbit.dragging = true;
       orbit.pointerId = e.pointerId;
@@ -587,6 +727,7 @@ export function initWudangFigurineShop({
       orbit.velY = 0;
       canvasWrap.classList.add('is-dragging');
       try { canvasWrap.setPointerCapture(e.pointerId); } catch (_) {}
+      wakeLoop();
     });
 
     canvasWrap.addEventListener('pointermove', (e) => {
@@ -604,6 +745,7 @@ export function initWudangFigurineShop({
       orbit.rotY = orbit.targetRotY;
       orbit.velY = orbit.velY * 0.5 + (dRot / dt) * 0.5;
       orbit.targetPitch = THREE.MathUtils.clamp(orbit.targetPitch + dy * 0.0055, -0.22, 0.72);
+      wakeLoop();
     });
 
     const endDrag = (e) => {
@@ -614,10 +756,14 @@ export function initWudangFigurineShop({
       try {
         if (canvasWrap.hasPointerCapture(e.pointerId)) canvasWrap.releasePointerCapture(e.pointerId);
       } catch (_) {}
-      const stale = performance.now() - orbit.lastTs > 90;
-      if (!stale) {
-        orbit.targetRotY += THREE.MathUtils.clamp(orbit.velY * 0.16, -0.9, 0.9);
+      // Do not inject rotational flick inertia when browser cancels pointer for vertical touch scrolling
+      if (e.type !== 'pointercancel') {
+        const stale = performance.now() - orbit.lastTs > 90;
+        if (!stale) {
+          orbit.targetRotY += THREE.MathUtils.clamp(orbit.velY * 0.16, -0.9, 0.9);
+        }
       }
+      wakeLoop();
     };
     canvasWrap.addEventListener('pointerup', endDrag);
     canvasWrap.addEventListener('pointercancel', endDrag);
@@ -626,12 +772,13 @@ export function initWudangFigurineShop({
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       orbit.targetZoom = THREE.MathUtils.clamp(orbit.targetZoom + (e.deltaY > 0 ? 0.12 : -0.12), 0.72, 1.38);
+      wakeLoop();
     }, { passive: false });
 
     const onResize = () => {
-      if (!renderer || !camera || !canvasWrap) return;
+      if (state.disposed || state.contextLost || !renderer || !camera || !canvasWrap) return;
       const rw = Math.max(240, canvasWrap.clientWidth || 640);
-      const rh = Math.max(240, canvasWrap.clientHeight || 480);
+      const rh = Math.max(240, canvasWrap.clientHeight || 440);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       camera.aspect = rw / rh;
       camera.updateProjectionMatrix();
@@ -639,32 +786,16 @@ export function initWudangFigurineShop({
       renderOneFrame();
     };
     if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(onResize);
-      ro.observe(canvasWrap);
+      resizeObserver = new ResizeObserver(onResize);
+      resizeObserver.observe(canvasWrap);
     } else {
       window.addEventListener('resize', onResize);
     }
 
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && state.inView && !state.disposed) {
-        startLoop();
-      }
-    });
-
-    window.addEventListener('pagehide', () => {
-      state.disposed = true;
-      stopLoop();
-      try {
-        clearActiveModel();
-        if (envTex) envTex.dispose();
-        if (pmremGen) pmremGen.dispose();
-        if (plinthTopTex) plinthTopTex.dispose();
-        if (renderer) renderer.dispose();
-      } catch (_) {}
-    });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
   }
 
-  let stageInitialized = false;
   function ensureStageReady() {
     if (stageInitialized || state.disposed || !dom.canvasWrap) return;
     stageInitialized = true;
@@ -683,125 +814,106 @@ export function initWudangFigurineShop({
     fillLight.color.setHex(cool ? 0xc2dce8 : 0x8cb3cc);
     hemiLight.color.setHex(cool ? 0xdcebf5 : 0xf5e8d2);
     if (dom.stageCol) dom.stageCol.classList.toggle('light-cool', cool);
-    if (dom.lightBtn) dom.lightBtn.textContent = cool ? '布光 · 清岚天光' : '布光 · 暖金射灯';
-  }
-
-  function applyFinishToActiveModel(item, finishId) {
-    if (!activeModelWrap) return;
-    if (item.kind === 'postcard' && typeof activeModelWrap.userData?.updateMotif === 'function') {
-      activeModelWrap.userData.updateMotif(finishId);
-      return;
+    if (dom.lightBtn) {
+      dom.lightBtn.textContent = cool ? '清岚光' : '暖金光';
+      dom.lightBtn.setAttribute('aria-pressed', cool ? 'true' : 'false');
     }
-    disposeObjectResources(activeModelWrap, { disposeGeometry: false });
-    const matPicker = buildFigurineMaterials(item.id, finishId);
-    activeModelWrap.traverse((obj) => {
-      if (!obj.isMesh) return;
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-      obj.material = matPicker(obj.name, obj.userData?.origMatName || '');
-    });
-  }
-
-  function syncContextualStageButtons(item) {
-    if (dom.explodeBtn) {
-      dom.explodeBtn.style.display = item.camera?.explodable ? 'inline-flex' : 'none';
-      dom.explodeBtn.classList.remove('is-explode');
-      dom.explodeBtn.textContent = '拆解十二梁榫卯';
-    }
-    if (dom.flipCardBtn) {
-      dom.flipCardBtn.style.display = item.kind === 'postcard' ? 'inline-flex' : 'none';
-    }
-    if (dom.openShichenBtn) {
-      dom.openShichenBtn.style.display = (item.kind === 'postcard' && typeof onOpenShichenModal === 'function')
-        ? 'inline-flex'
-        : 'none';
-    }
-  }
-
-  function mountPostcardExhibit(item) {
-    if (!modelStage) return;
-    clearActiveModel();
-    const fin = getSelectedFinish(item);
-    const cardGroup = create3DPostcardExhibit(fin.id, getUnlockedWonders());
-    activeModelWrap = cardGroup;
-    modelStage.add(cardGroup);
-
-    if (flightStandGroup) flightStandGroup.visible = false;
-    state.exploded = false;
-    state.explodeVal = 0;
-    orbit.targetRotY = item.camera?.initRotY ?? 0.34;
-    orbit.rotY = orbit.targetRotY - 0.32;
-    orbit.targetPitch = item.camera?.initPitch ?? 0.16;
-    orbit.targetZoom = 1.0;
-
-    syncContextualStageButtons(item);
-    if (dom.loaderVeil) dom.loaderVeil.classList.add('is-hidden');
     renderOneFrame();
   }
 
-  function mountParsedModel(item, parsedScene) {
-    if (!modelStage) return;
-    clearActiveModel();
-
-    const clone = parsedScene.clone(true);
-    clone.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.userData = { ...(obj.userData || {}), origMatName: obj.material?.name || '' };
+  function applyFinishToActiveModel(item, finishId) {
+    if (!activeModelWrap || !activeModelItem || activeModelItem.id !== item.id) return;
+    if (item.kind === 'postcard' && typeof activeModelWrap.userData?.updateMotif === 'function') {
+      activeModelWrap.userData.updateMotif(finishId);
+      wakeLoop();
+      return;
+    }
+    disposeObjectResources(activeModelWrap, { disposeGeometry: false, onlyShopOwned: true });
+    const matPicker = buildFigurineMaterials(item.id, finishId);
+    activeModelWrap.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (!obj.userData.origMatName) {
+        const m = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+        obj.userData.origMatName = m?.name || '';
       }
+      obj.material = matPicker(obj.name || '', obj.userData.origMatName);
+      obj.castShadow = true;
+      obj.receiveShadow = true;
     });
+    renderOneFrame();
+  }
 
-    const box = new THREE.Box3().setFromObject(clone);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
+  function mountPostcardExhibit(item) {
+    clearActiveModel();
+    const fin = getSelectedFinish(item);
+    const wrap = create3DPostcardExhibit(fin.id, getUnlockedWonders, () => {
+      renderOneFrame();
+    });
+    activeModelWrap = wrap;
+    activeModelItem = item;
+    modelStage.add(wrap);
+    if (flightStandGroup) flightStandGroup.visible = false;
 
-    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const targetScale = (item.camera?.scaleTarget || 2.3) / maxDim;
+    state.exploded = false;
+    state.explodeVal = 0;
+    state.postcardBack = false;
+    orbit.targetRotY = item.camera?.initRotY ?? 0.28;
+    orbit.rotY = isReducedMotion() ? orbit.targetRotY : orbit.targetRotY - 0.28;
+    orbit.targetPitch = item.camera?.initPitch ?? 0.14;
+    orbit.targetZoom = 1.0;
+
+    hideLoader();
+    renderOneFrame();
+    wakeLoop();
+  }
+
+  function mountParsedModel(item, parsedScene) {
+    clearActiveModel();
+    const clone = parsedScene.clone(true);
+    clone.updateMatrixWorld(true);
+
+    const rawBox = new THREE.Box3().setFromObject(clone);
+    const rawSize = new THREE.Vector3();
+    const rawCenter = new THREE.Vector3();
+    rawBox.getSize(rawSize);
+    rawBox.getCenter(rawCenter);
+
+    const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z, 0.001);
+    const targetSpan = item.camera?.scaleTarget || 2.15;
+    const s = targetSpan / maxDim;
+
+    clone.scale.setScalar(s);
+    clone.position.set(
+      -rawCenter.x * s,
+      -rawBox.min.y * s + (item.camera?.elevY || 0),
+      -rawCenter.z * s
+    );
 
     const wrap = new THREE.Group();
-    clone.scale.setScalar(targetScale);
-    clone.position.set(
-      -center.x * targetScale,
-      -box.min.y * targetScale + (item.camera?.elevY || 0.02),
-      -center.z * targetScale
-    );
-    if (item.camera?.flightStand) {
-      clone.rotation.set(-0.15, 0, -0.08);
-    }
     wrap.add(clone);
 
+    activeMovables = [];
     if (item.camera?.explodable) {
       const guideVerts = [];
-      const seenKeys = new Set();
       clone.traverse((obj) => {
         if (!obj.isMesh) return;
         const ex = obj.userData || {};
-        if (ex.kind === 'beam' && Array.isArray(ex.dir)) {
-          const tier = ex.tier || 0;
-          activeMovables.push({
-            obj,
-            kind: 'beam',
-            tier,
-            dirX: ex.dir[0],
-            dirZ: ex.dir[1],
-            basePos: obj.position.clone()
-          });
-          const yRef = typeof ex.y === 'number' ? ex.y : (0.84 + tier * 0.54);
-          const gKey = `${tier}:${ex.dir[0].toFixed(2)}:${ex.dir[1].toFixed(2)}`;
-          if (!seenKeys.has(gKey)) {
-            seenKeys.add(gKey);
-            guideVerts.push(
-              ex.dir[0] * 0.14, yRef, ex.dir[1] * 0.14,
-              ex.dir[0] * 0.72, yRef + (tier - 1) * 0.14, ex.dir[1] * 0.72
-            );
-          }
+        if (ex.kind === 'beam') {
+          const dir = Array.isArray(ex.dir) ? ex.dir : [1, 0];
+          const basePos = obj.position.clone();
+          const tier = Number(ex.tier || 0);
+          const yCoord = Number(ex.y ?? basePos.y);
+          activeMovables.push({ obj, kind: 'beam', tier, dirX: dir[0], dirZ: dir[1], basePos });
+          guideVerts.push(
+            0, yCoord, 0,
+            dir[0] * 0.52, yCoord + (tier - 1) * 0.14, dir[1] * 0.52
+          );
         } else if (ex.kind === 'crown') {
           activeMovables.push({ obj, kind: 'crown', basePos: obj.position.clone() });
         }
       });
 
-      if (guideVerts.length > 0) {
+      if (guideVerts.length) {
         activeGuideMat = new THREE.LineDashedMaterial({
           color: 0xf2cf82,
           dashSize: 0.055,
@@ -820,6 +932,7 @@ export function initWudangFigurineShop({
     }
 
     activeModelWrap = wrap;
+    activeModelItem = item;
     modelStage.add(wrap);
 
     if (flightStandGroup) {
@@ -831,14 +944,15 @@ export function initWudangFigurineShop({
 
     state.exploded = false;
     state.explodeVal = 0;
+    state.postcardBack = false;
     orbit.targetRotY = item.camera?.initRotY ?? 0.35;
-    orbit.rotY = orbit.targetRotY - 0.32;
+    orbit.rotY = isReducedMotion() ? orbit.targetRotY : orbit.targetRotY - 0.28;
     orbit.targetPitch = item.camera?.initPitch ?? 0.22;
     orbit.targetZoom = 1.0;
 
-    syncContextualStageButtons(item);
-    if (dom.loaderVeil) dom.loaderVeil.classList.add('is-hidden');
+    hideLoader();
     renderOneFrame();
+    wakeLoop();
   }
 
   function loadModelForActiveItem() {
@@ -852,14 +966,21 @@ export function initWudangFigurineShop({
     }
 
     if (!gltfLoader) return;
-    const url = item.glbUrl;
+    const url = sanitizeGlbUrl(item.glbUrl);
+    if (!url) {
+      setLoaderState('展品模型路径校验未通过', { spinner: false, retry: false });
+      return;
+    }
     if (glbCache.has(url)) {
       mountParsedModel(item, glbCache.get(url));
       return;
     }
 
-    if (dom.loaderVeil) dom.loaderVeil.classList.remove('is-hidden');
-    if (dom.loaderText) dom.loaderText.textContent = `正在入柜《${item.title.split('·')[0].trim()}》3D 雕塑原模…`;
+    // Clear previous exhibit cleanly before async load so stale meshes cannot be mutated mid-flight
+    clearActiveModel();
+    if (flightStandGroup) flightStandGroup.visible = false;
+    renderOneFrame();
+    setLoaderState(`正在入柜《${item.title.split('·')[0].trim()}》3D 原模…`, { spinner: true, retry: false });
 
     gltfLoader.load(
       url,
@@ -871,23 +992,23 @@ export function initWudangFigurineShop({
       },
       undefined,
       () => {
-        if (seq === loadSeq && dom.loaderText) {
-          dom.loaderText.textContent = '3D 展品加载失败，请刷新重试';
+        if (seq === loadSeq) {
+          setLoaderState('三维展品加载受阻，可点击重试或先浏览右侧工艺说明', { spinner: false, retry: true });
         }
       }
     );
   }
 
   function renderOneFrame() {
-    if (state.disposed || !renderer || !scene || !camera) return;
-    const item = getActiveItem();
+    if (state.disposed || state.contextLost || !renderer || !scene || !camera) return;
+    const item = activeModelItem || getActiveItem();
     if (plinthGroup) plinthGroup.rotation.y = orbit.rotY;
     const aspect = camera.aspect || 1;
-    const portraitPull = aspect < 1.02 ? Math.min(1.52, 1.02 / Math.max(0.66, aspect)) : 1.0;
+    const portraitPull = aspect < 1.0 ? Math.min(1.36, 1.0 / Math.max(0.72, aspect)) : 1.0;
     const explodePull = state.explodeVal * 0.85;
     const explodeLift = state.explodeVal * 0.16;
-    const baseDist = item?.camera?.dist ?? 5.30;
-    const baseLookY = item?.camera?.lookY ?? 0.80;
+    const baseDist = item?.camera?.dist ?? 5.15;
+    const baseLookY = item?.camera?.lookY ?? 0.78;
     const radius = (baseDist + explodePull) * orbit.zoom * portraitPull;
     const lookY = baseLookY + explodeLift;
     camera.position.set(
@@ -900,34 +1021,31 @@ export function initWudangFigurineShop({
   }
 
   function stepLoop(now) {
-    if (state.disposed || !state.inView || document.hidden || !renderer || !scene || !camera) {
+    if (state.disposed || state.contextLost || !state.inView || isOccluded() || !renderer || !scene || !camera) {
       rafId = 0;
       return;
     }
-    rafId = requestAnimationFrame(stepLoop);
+
     const dt = lastFrameTs ? Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000)) : 0.016;
     lastFrameTs = now;
 
     if (!orbit.dragging && state.autoRotate) {
-      orbit.targetRotY += dt * 0.32;
+      orbit.targetRotY += dt * 0.30;
     }
     orbit.rotY += (orbit.targetRotY - orbit.rotY) * (1 - Math.exp(-7.5 * dt));
     orbit.pitch += (orbit.targetPitch - orbit.pitch) * (1 - Math.exp(-7.5 * dt));
     orbit.zoom += (orbit.targetZoom - orbit.zoom) * (1 - Math.exp(-8.0 * dt));
 
-    if (plinthGroup) {
-      plinthGroup.rotation.y = orbit.rotY;
-    }
-
-    const item = getActiveItem();
-    if (activeModelWrap && item?.camera?.flightStand && !isReducedMotion()) {
-      activeModelWrap.position.y = Math.sin(now * 0.0022) * 0.032;
+    const mounted = activeModelItem || getActiveItem();
+    const bobbing = Boolean(activeModelWrap && mounted?.camera?.flightStand && !isReducedMotion());
+    if (bobbing) {
+      activeModelWrap.position.y = Math.sin(now * 0.0022) * 0.030;
     } else if (activeModelWrap) {
       activeModelWrap.position.y = 0;
     }
 
+    const targetEv = state.exploded ? 1.0 : 0.0;
     if (activeMovables.length > 0) {
-      const targetEv = state.exploded ? 1.0 : 0.0;
       state.explodeVal += (targetEv - state.explodeVal) * (1 - Math.exp(-4.6 * dt));
       const ev = state.explodeVal;
       const tierEase = [
@@ -953,25 +1071,32 @@ export function initWudangFigurineShop({
       }
     }
 
-    const aspect = camera.aspect || 1;
-    const portraitPull = aspect < 1.02 ? Math.min(1.52, 1.02 / Math.max(0.66, aspect)) : 1.0;
-    const explodePull = state.explodeVal * 0.85;
-    const explodeLift = state.explodeVal * 0.16;
-    const baseDist = item?.camera?.dist ?? 5.30;
-    const baseLookY = item?.camera?.lookY ?? 0.80;
-    const radius = (baseDist + explodePull) * orbit.zoom * portraitPull;
-    const lookY = baseLookY + explodeLift;
-    camera.position.set(
-      0,
-      lookY + Math.sin(orbit.pitch) * radius,
-      Math.cos(orbit.pitch) * radius
-    );
-    camera.lookAt(0, lookY, 0);
-    renderer.render(scene, camera);
+    renderOneFrame();
+
+    // Sleep when settled & idle (saves battery/GPU when autoRotate is paused or reduced-motion is enabled)
+    const settled = !state.autoRotate
+      && !orbit.dragging
+      && !bobbing
+      && Math.abs(orbit.targetRotY - orbit.rotY) < 0.0005
+      && Math.abs(orbit.targetPitch - orbit.pitch) < 0.0005
+      && Math.abs(orbit.targetZoom - orbit.zoom) < 0.0005
+      && Math.abs(targetEv - state.explodeVal) < 0.0005;
+
+    if (settled) {
+      orbit.rotY = orbit.targetRotY;
+      orbit.pitch = orbit.targetPitch;
+      orbit.zoom = orbit.targetZoom;
+      state.explodeVal = targetEv;
+      renderOneFrame();
+      rafId = 0;
+      return;
+    }
+
+    rafId = requestAnimationFrame(stepLoop);
   }
 
-  function startLoop() {
-    if (rafId || state.disposed || !renderer) return;
+  function wakeLoop() {
+    if (rafId || state.disposed || state.contextLost || !state.inView || isOccluded() || !renderer) return;
     lastFrameTs = 0;
     rafId = requestAnimationFrame(stepLoop);
   }
@@ -983,20 +1108,50 @@ export function initWudangFigurineShop({
     }
   }
 
-  function renderActiveItemUI() {
+  function renderContextualActions(item) {
+    if (!dom.contextActions) return;
+    if (item.kind === 'postcard') {
+      dom.contextActions.innerHTML = `
+        <button type="button" class="fig-cta-primary" data-ctx="shichen">落印定制此刻《武当云海时辰笺》 ↗</button>
+        <button type="button" class="fig-cta-secondary" data-ctx="flip">${state.postcardBack ? '翻回花笺正面 ↻' : '翻看花笺背面 ↻'}</button>
+      `;
+    } else if (item.camera?.explodable) {
+      dom.contextActions.innerHTML = `
+        <button type="button" class="fig-cta-secondary${state.exploded ? ' is-explode' : ''}" data-ctx="explode" aria-pressed="${state.exploded ? 'true' : 'false'}">${state.exploded ? '复位十二梁榫卯' : '拆解十二梁榫卯结构'}</button>
+      `;
+    } else {
+      dom.contextActions.innerHTML = `
+        <span class="fig-context-cue sans">拖拽左侧展台 360° 细赏肌理 · 切换上方涂装实时映照</span>
+      `;
+    }
+  }
+
+  function renderActiveItemUI({ finishOnly = false } = {}) {
     const item = getActiveItem();
     if (!item) return;
     const finish = getSelectedFinish(item);
-    const edition = getSelectedEdition(item);
     const unlockedList = getUnlockedWonders() || [];
     const wonderUnlocked = Boolean(item.wonderId && unlockedList.includes(item.wonderId));
 
+    // In-place update when only changing finish on the same exhibit (preserves keyboard focus!)
+    if (finishOnly && lastRenderedItemId === item.id) {
+      dom.finishName.textContent = finish.name;
+      dom.finishDesc.textContent = finish.desc;
+      dom.finishGrid.querySelectorAll('button[data-finish]').forEach((btn) => {
+        const selected = btn.dataset.finish === finish.id;
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      return;
+    }
+
+    lastRenderedItemId = item.id;
     dom.sealBadge.textContent = item.sealChar;
     dom.stageRealm.textContent = `${item.realm} · ALT ${item.altitudeM}M`;
     dom.stageNo.textContent = `EXHIBIT NO. ${item.no} / ${String(state.catalog.items.length).padStart(2, '0')}`;
 
-    dom.wonderBadge.classList.toggle('is-unlocked', wonderUnlocked);
-    if (wonderUnlocked) {
+    dom.wonderBadge.classList.toggle('is-unlocked', Boolean(wonderUnlocked && item.wonderGift));
+    if (wonderUnlocked && item.wonderGift) {
       dom.wonderText.textContent = item.wonderGift;
     }
 
@@ -1004,29 +1159,31 @@ export function initWudangFigurineShop({
     dom.altTag.textContent = `ALT ${item.altitudeM}M`;
     dom.title.textContent = item.title;
     dom.subtitle.textContent = item.subtitle;
-    dom.statusPillText.textContent = item.releaseStatus || '武当文旅官方发行展品';
-    dom.statusNote.textContent = `${edition.name} · ${finish.name}`;
     dom.quote.textContent = item.quote;
 
     dom.finishGroupLabel.textContent = item.kind === 'postcard' ? '实时切换四境漆金版式' : '实时切换 3D 涂装方案';
     dom.finishName.textContent = finish.name;
     dom.finishDesc.textContent = finish.desc;
-    dom.finishGrid.innerHTML = item.finishes.map((f) => `
-      <button type="button" class="fig-finish-btn${f.id === finish.id ? ' is-selected' : ''}" data-finish="${escapeHtml(f.id)}" aria-pressed="${f.id === finish.id}">
-        <span class="fig-swatch" style="background:linear-gradient(135deg, ${escapeHtml(f.swatch)} 55%, ${escapeHtml(f.accent)} 100%);"></span>
-        <span>${escapeHtml(f.name)}</span>
-      </button>
-    `).join('');
+    dom.finishGrid.classList.toggle('is-four', item.finishes.length >= 4);
+    dom.finishGrid.innerHTML = item.finishes.map((f) => {
+      const sw = sanitizeHex(f.swatch, '#444444');
+      const ac = sanitizeHex(f.accent, '#D4AF6A');
+      return `
+        <button type="button" class="fig-finish-btn${f.id === finish.id ? ' is-selected' : ''}" data-finish="${escapeHtml(f.id)}" aria-pressed="${f.id === finish.id}">
+          <span class="fig-swatch" style="background:linear-gradient(135deg, ${sw} 55%, ${ac} 100%);"></span>
+          <span>${escapeHtml(f.name)}</span>
+        </button>
+      `;
+    }).join('');
 
-    dom.editionName.textContent = edition.name;
-    dom.editionGrid.innerHTML = item.editions.map((ed) => `
-      <button type="button" class="fig-edition-btn${ed.id === edition.id ? ' is-selected' : ''}" data-edition="${escapeHtml(ed.id)}" aria-pressed="${ed.id === edition.id}">
-        <span class="fig-ed-head">
+    dom.editionLedger.innerHTML = (item.editions || []).map((ed) => `
+      <div class="fig-ed-entry">
+        <div class="fig-ed-head">
           <span class="fig-ed-name">${escapeHtml(ed.name)}</span>
-          <span class="fig-ed-tag">${escapeHtml(ed.tag || '展藏版')}</span>
-        </span>
-        <span class="fig-ed-desc">${escapeHtml(ed.desc)}</span>
-      </button>
+          <span class="fig-ed-tag sans">${escapeHtml(ed.tag || '企划版')}</span>
+        </div>
+        <span class="fig-ed-desc sans">${escapeHtml(ed.desc)}</span>
+      </div>
     `).join('');
 
     dom.specsList.innerHTML = `
@@ -1036,94 +1193,133 @@ export function initWudangFigurineShop({
       <div class="fig-spec-cell"><dt>工艺说明</dt><dd>${escapeHtml(item.specs.craft)}</dd></div>
     `;
 
-    // Pure contextual interactive actions only (Zero cart / wishlist chrome)
-    if (item.kind === 'postcard') {
-      dom.contextActions.innerHTML = `
-        <button type="button" class="fig-cta-primary" data-ctx="shichen">落印定制此刻《武当云海时辰笺》 ↗</button>
-        <button type="button" class="fig-cta-secondary" data-ctx="flip">翻转展台细赏花笺背面 ↻</button>
-      `;
-    } else if (item.camera?.explodable) {
-      dom.contextActions.innerHTML = `
-        <button type="button" class="fig-cta-secondary" data-ctx="explode">${state.exploded ? '复位十二梁榫卯模型' : '一键拆解十二梁榫卯结构'}</button>
-      `;
-    } else {
-      dom.contextActions.innerHTML = '';
-    }
-
-    if (dom.colophonWonder) {
-      dom.colophonWonder.classList.toggle('is-visible', Boolean(wonderUnlocked && item.wonderGift));
-      dom.colophonWonder.textContent = wonderUnlocked && item.wonderGift ? `✦ ${item.wonderGift}` : '';
-    }
+    renderContextualActions(item);
 
     dom.shelfTabs.forEach((btn, idx) => {
-      btn.classList.toggle('is-active', idx === state.activeIdx);
-      btn.setAttribute('aria-selected', idx === state.activeIdx ? 'true' : 'false');
+      const active = idx === state.activeIdx;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.setAttribute('tabindex', active ? '0' : '-1');
     });
+    if (dom.vitrinePanel) {
+      dom.vitrinePanel.setAttribute('aria-labelledby', `figTab-${state.activeIdx}`);
+    }
+  }
+
+  function selectExhibit(idx, { focusTab = false } = {}) {
+    if (!state.catalog || !Number.isFinite(idx)) return;
+    const total = state.catalog.items.length;
+    const nextIdx = ((idx % total) + total) % total;
+    if (nextIdx === state.activeIdx) {
+      if (focusTab && dom.shelfTabs[nextIdx]) dom.shelfTabs[nextIdx].focus();
+      return;
+    }
+    state.activeIdx = nextIdx;
+    state.exploded = false;
+    state.explodeVal = 0;
+    state.postcardBack = false;
+    playUiFoley('qing');
+    renderActiveItemUI();
+    if (focusTab && dom.shelfTabs[nextIdx]) {
+      dom.shelfTabs[nextIdx].focus();
+    }
+    if (!stageInitialized) ensureStageReady();
+    else loadModelForActiveItem();
   }
 
   function toggleTwelveBeamsExplode() {
+    const item = getActiveItem();
+    if (!item?.camera?.explodable) return;
     state.exploded = !state.exploded;
-    if (dom.explodeBtn) {
-      dom.explodeBtn.classList.toggle('is-explode', state.exploded);
-      dom.explodeBtn.textContent = state.exploded ? '复位十二梁榫卯' : '拆解十二梁榫卯';
-    }
-    const ctxBtn = dom.contextActions?.querySelector('button[data-ctx="explode"]');
-    if (ctxBtn) {
-      ctxBtn.textContent = state.exploded ? '复位十二梁榫卯模型' : '一键拆解十二梁榫卯结构';
-    }
+    renderContextualActions(item);
     playUiFoley('wood');
+    wakeLoop();
+  }
+
+  function togglePostcardFlip() {
+    const item = getActiveItem();
+    if (item?.kind !== 'postcard') return;
+    state.postcardBack = !state.postcardBack;
+    // Pause auto-rotation when inspecting front/back face so the card stays readable
+    if (state.autoRotate) {
+      state.autoRotate = false;
+      syncAutoRotateUI();
+    }
+    const baseFront = item.camera?.initRotY ?? 0.28;
+    const targetAngle = state.postcardBack ? (Math.PI + 0.14) : baseFront;
+    const currentCycles = Math.round((orbit.rotY - targetAngle) / (Math.PI * 2));
+    orbit.targetRotY = targetAngle + currentCycles * Math.PI * 2;
+    renderContextualActions(item);
+    playUiFoley('qing');
+    wakeLoop();
   }
 
   function buildShellDOM(catalog) {
     mountEl.innerHTML = `
       <div class="fig-shop-head">
         <div>
-          <p class="fig-shop-kicker sans">武当造物 · 官方衍生概念展柜</p>
+          <p class="fig-shop-kicker sans">衍生展藏 · 把武当带回案头</p>
           <h3>${escapeHtml(catalog.atelierTitle)}</h3>
           <p class="fig-shop-sub sans">${escapeHtml(catalog.atelierSubtitle)}</p>
         </div>
         <div class="fig-head-colophon sans">
-          <strong>CURATORIAL EDITION · 05 EXHIBITS</strong>
-          <span>实体量产与发售由武当山文旅官方及武当博物馆统筹</span>
+          <strong>馆藏衍生 · 05 器</strong>
+          <span>实体量产由武当文旅官方统筹</span>
         </div>
       </div>
 
-      <div class="fig-vitrine-grid">
-        <div class="fig-stage-col" id="figStageCol">
-          <div class="fig-stage-top">
-            <div class="fig-stage-stamp">
-              <span class="fig-seal-badge" id="figSealBadge">福</span>
-              <div class="fig-stage-meta sans">
-                <span class="fig-stage-realm" id="figStageRealm">第三境 · 南岩绝壁 · ALT 1050M</span>
-                <span class="fig-stage-no" id="figStageNo">EXHIBIT NO. 01 / 05</span>
-              </div>
-            </div>
-            <div class="fig-stage-top-right">
-              <div class="fig-wonder-badge sans" id="figWonderBadge">
-                <span class="fig-wonder-dot" aria-hidden="true"></span>
-                <span id="figWonderText"></span>
-              </div>
-              <span class="fig-stage-hint sans">左右拖拽 360° 细赏 · Ctrl+滚轮缩放</span>
-            </div>
-          </div>
+      <div class="fig-shelf-rail" id="figShelfRail" role="tablist" aria-label="切换五件武当文创 3D 展品">
+        ${catalog.items.map((it, idx) => `
+          <button type="button" class="fig-shelf-tab${idx === 0 ? ' is-active' : ''}" id="figTab-${idx}" role="tab" aria-selected="${idx === 0}" aria-controls="figVitrinePanel" tabindex="${idx === 0 ? '0' : '-1'}" data-item-idx="${idx}">
+            <span class="fig-shelf-top sans">
+              <span>NO. ${escapeHtml(it.no)}</span>
+              <span class="fig-shelf-seal">${escapeHtml(it.sealChar)}</span>
+            </span>
+            <span class="fig-shelf-name">${escapeHtml(it.title.split('·')[0].trim())}</span>
+            <span class="fig-shelf-meta sans">
+              <span>${escapeHtml(it.badge.split('·')[0].trim())}</span>
+              <span class="fig-shelf-tag">${escapeHtml(it.kind === 'postcard' ? '3D 双面实拍' : '3D 实模')}</span>
+            </span>
+          </button>
+        `).join('')}
+      </div>
 
-          <div class="fig-canvas-wrap" id="figCanvasWrap">
-            <div class="fig-loader-veil sans" id="figLoaderVeil">
-              <div class="fig-loader-ring" aria-hidden="true"></div>
-              <span id="figLoaderText">正在点亮武当造物展台…</span>
+      <div class="fig-vitrine-grid" id="figVitrinePanel" role="tabpanel" aria-labelledby="figTab-0">
+        <div class="fig-stage-col" id="figStageCol">
+          <div class="fig-stage-viewport">
+            <div class="fig-stage-top">
+              <div class="fig-stage-stamp">
+                <span class="fig-seal-badge" id="figSealBadge">玄</span>
+                <div class="fig-stage-meta sans">
+                  <span class="fig-stage-realm" id="figStageRealm">第四境 · 天柱峰金顶 · ALT 1612M</span>
+                  <span class="fig-stage-no" id="figStageNo">EXHIBIT NO. 01 / 05</span>
+                </div>
+              </div>
+              <div class="fig-stage-top-right">
+                <div class="fig-wonder-badge sans" id="figWonderBadge">
+                  <span class="fig-wonder-dot" aria-hidden="true"></span>
+                  <span id="figWonderText"></span>
+                </div>
+                <span class="fig-stage-hint sans">左右拖拽 360° 细赏 · Ctrl / ⌘ + 滚轮缩放</span>
+              </div>
+            </div>
+
+            <div class="fig-canvas-wrap" id="figCanvasWrap">
+              <div class="fig-loader-veil sans" id="figLoaderVeil">
+                <div class="fig-loader-ring" id="figLoaderRing" aria-hidden="true"></div>
+                <span id="figLoaderText">正在点亮武当造物展台…</span>
+                <button type="button" class="fig-retry-btn" id="figRetryBtn">重试加载</button>
+              </div>
             </div>
           </div>
 
           <div class="fig-stage-bar">
             <div class="fig-stage-controls">
-              <button type="button" class="fig-ctrl-btn is-active" id="figAutoRotBtn">自动缓转 · 开</button>
-              <button type="button" class="fig-ctrl-btn" id="figLightBtn">布光 · 暖金射灯</button>
-              <button type="button" class="fig-ctrl-btn" id="figZoomInBtn" aria-label="拉近视角">近赏 +</button>
-              <button type="button" class="fig-ctrl-btn" id="figZoomOutBtn" aria-label="拉远视角">远观 −</button>
-              <button type="button" class="fig-ctrl-btn" id="figResetBtn">复位视角</button>
-              <button type="button" class="fig-ctrl-btn" id="figExplodeBtn" style="display:none;">拆解十二梁榫卯</button>
-              <button type="button" class="fig-ctrl-btn is-active" id="figFlipCardBtn" style="display:none;">翻看花笺背面 ↻</button>
-              <button type="button" class="fig-ctrl-btn" id="figOpenShichenBtn" style="display:none;">落印导出高清版 ↗</button>
+              <button type="button" class="fig-ctrl-btn" id="figAutoRotBtn" aria-pressed="true">缓转 · 开</button>
+              <button type="button" class="fig-ctrl-btn" id="figLightBtn" aria-pressed="false">暖金光</button>
+              <button type="button" class="fig-ctrl-btn fig-ctrl-icon" id="figZoomInBtn" aria-label="拉近视角">+</button>
+              <button type="button" class="fig-ctrl-btn fig-ctrl-icon" id="figZoomOutBtn" aria-label="拉远视角">−</button>
+              <button type="button" class="fig-ctrl-btn" id="figResetBtn">复位</button>
             </div>
           </div>
         </div>
@@ -1137,15 +1333,11 @@ export function initWudangFigurineShop({
               </div>
               <h4 class="fig-title" id="figTitle"></h4>
               <p class="fig-subtitle sans" id="figSubtitle"></p>
-              <div class="fig-status-row sans">
-                <span class="fig-status-pill"><span class="fig-status-dot" aria-hidden="true"></span><span id="figStatusPillText"></span></span>
-                <span class="fig-status-note" id="figStatusNote"></span>
-              </div>
             </div>
 
-            <p class="fig-quote" id="figQuote" style="margin-top:16px;"></p>
+            <p class="fig-quote" id="figQuote"></p>
 
-            <div class="fig-group" style="margin-top:18px;">
+            <div class="fig-group">
               <div class="fig-group-label sans">
                 <span id="figFinishGroupLabel">实时切换 3D 涂装方案</span>
                 <em id="figFinishName"></em>
@@ -1154,48 +1346,33 @@ export function initWudangFigurineShop({
               <p class="fig-finish-desc sans" id="figFinishDesc"></p>
             </div>
 
-            <div class="fig-group" style="margin-top:16px;">
+            <div class="fig-group">
               <div class="fig-group-label sans">
-                <span>展藏形制设想</span>
-                <em id="figEditionName"></em>
+                <span>策展形制规划</span>
+                <em>概念设想</em>
               </div>
-              <div class="fig-edition-grid" id="figEditionGrid"></div>
+              <div class="fig-edition-ledger" id="figEditionLedger"></div>
             </div>
 
-            <dl class="fig-specs-list sans" id="figSpecsList" style="margin-top:16px;"></dl>
+            <dl class="fig-specs-list sans" id="figSpecsList"></dl>
           </div>
 
           <div class="fig-curatorial-foot">
             <div class="fig-context-actions" id="figContextActions"></div>
-            <div class="fig-colophon-note sans">
-              <div class="fig-colophon-wonder" id="figColophonWonder"></div>
-              <p class="fig-colophon-official">${escapeHtml(catalog.officialChannelNote)}</p>
-            </div>
+            <p class="fig-colophon-official sans">${escapeHtml(catalog.officialChannelNote)}</p>
           </div>
         </div>
       </div>
-
-      <div class="fig-shelf-rail" role="tablist" aria-label="切换五件武当文创 3D 展品">
-        ${catalog.items.map((it, idx) => `
-          <button type="button" class="fig-shelf-tab${idx === 0 ? ' is-active' : ''}" role="tab" aria-selected="${idx === 0}" data-item-idx="${idx}">
-            <span class="fig-shelf-top sans">
-              <span>NO. ${escapeHtml(it.no)}</span>
-              <span class="fig-shelf-seal">${escapeHtml(it.sealChar)}</span>
-            </span>
-            <span class="fig-shelf-name">${escapeHtml(it.title.split('·')[0].trim())}</span>
-            <span class="fig-shelf-meta sans">
-              <span>${escapeHtml(it.badge.split('·')[0].trim())}</span>
-              <span class="fig-shelf-tag">${escapeHtml(it.kind === 'postcard' ? '3D 双面实拍' : '3D 实模')}</span>
-            </span>
-          </button>
-        `).join('')}
-      </div>
     `;
 
+    dom.shelfRail = mountEl.querySelector('#figShelfRail');
+    dom.vitrinePanel = mountEl.querySelector('#figVitrinePanel');
     dom.stageCol = mountEl.querySelector('#figStageCol');
     dom.canvasWrap = mountEl.querySelector('#figCanvasWrap');
     dom.loaderVeil = mountEl.querySelector('#figLoaderVeil');
+    dom.loaderRing = mountEl.querySelector('#figLoaderRing');
     dom.loaderText = mountEl.querySelector('#figLoaderText');
+    dom.retryBtn = mountEl.querySelector('#figRetryBtn');
     dom.sealBadge = mountEl.querySelector('#figSealBadge');
     dom.stageRealm = mountEl.querySelector('#figStageRealm');
     dom.stageNo = mountEl.querySelector('#figStageNo');
@@ -1206,37 +1383,49 @@ export function initWudangFigurineShop({
     dom.zoomInBtn = mountEl.querySelector('#figZoomInBtn');
     dom.zoomOutBtn = mountEl.querySelector('#figZoomOutBtn');
     dom.resetBtn = mountEl.querySelector('#figResetBtn');
-    dom.explodeBtn = mountEl.querySelector('#figExplodeBtn');
-    dom.flipCardBtn = mountEl.querySelector('#figFlipCardBtn');
-    dom.openShichenBtn = mountEl.querySelector('#figOpenShichenBtn');
     dom.badgeTag = mountEl.querySelector('#figBadgeTag');
     dom.altTag = mountEl.querySelector('#figAltTag');
     dom.title = mountEl.querySelector('#figTitle');
     dom.subtitle = mountEl.querySelector('#figSubtitle');
-    dom.statusPillText = mountEl.querySelector('#figStatusPillText');
-    dom.statusNote = mountEl.querySelector('#figStatusNote');
     dom.quote = mountEl.querySelector('#figQuote');
     dom.finishGroupLabel = mountEl.querySelector('#figFinishGroupLabel');
     dom.finishName = mountEl.querySelector('#figFinishName');
     dom.finishGrid = mountEl.querySelector('#figFinishGrid');
     dom.finishDesc = mountEl.querySelector('#figFinishDesc');
-    dom.editionName = mountEl.querySelector('#figEditionName');
-    dom.editionGrid = mountEl.querySelector('#figEditionGrid');
+    dom.editionLedger = mountEl.querySelector('#figEditionLedger');
     dom.specsList = mountEl.querySelector('#figSpecsList');
     dom.contextActions = mountEl.querySelector('#figContextActions');
-    dom.colophonWonder = mountEl.querySelector('#figColophonWonder');
     dom.shelfTabs = Array.from(mountEl.querySelectorAll('.fig-shelf-tab'));
+
+    syncAutoRotateUI();
 
     dom.shelfTabs.forEach((tab) => {
       tab.addEventListener('click', () => {
-        const idx = Number(tab.dataset.itemIdx);
-        if (!Number.isFinite(idx) || idx === state.activeIdx) return;
-        state.activeIdx = idx;
-        playUiFoley('qing');
-        renderActiveItemUI();
-        if (!stageInitialized) ensureStageReady();
-        else loadModelForActiveItem();
+        selectExhibit(Number(tab.dataset.itemIdx));
       });
+    });
+
+    // Full WAI-ARIA Tabs keyboard navigation
+    dom.shelfRail.addEventListener('keydown', (e) => {
+      const total = dom.shelfTabs.length;
+      if (!total) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        selectExhibit(state.activeIdx + 1, { focusTab: true });
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
+        selectExhibit(state.activeIdx - 1, { focusTab: true });
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        e.stopPropagation();
+        selectExhibit(0, { focusTab: true });
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        e.stopPropagation();
+        selectExhibit(total - 1, { focusTab: true });
+      }
     });
 
     dom.finishGrid.addEventListener('click', (e) => {
@@ -1247,23 +1436,14 @@ export function initWudangFigurineShop({
       const fid = btn.dataset.finish;
       state.selectedFinishByItem[item.id] = fid;
       playUiFoley('qing');
-      renderActiveItemUI();
+      renderActiveItemUI({ finishOnly: true });
       applyFinishToActiveModel(item, fid);
-    });
-
-    dom.editionGrid.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-edition]');
-      if (!btn) return;
-      const item = getActiveItem();
-      if (!item) return;
-      state.selectedEditionByItem[item.id] = btn.dataset.edition;
-      renderActiveItemUI();
     });
 
     dom.autoRotBtn.addEventListener('click', () => {
       state.autoRotate = !state.autoRotate;
-      dom.autoRotBtn.classList.toggle('is-active', state.autoRotate);
-      dom.autoRotBtn.textContent = state.autoRotate ? '自动缓转 · 开' : '自动缓转 · 停';
+      syncAutoRotateUI();
+      wakeLoop();
     });
 
     dom.lightBtn.addEventListener('click', () => {
@@ -1273,36 +1453,37 @@ export function initWudangFigurineShop({
 
     dom.zoomInBtn.addEventListener('click', () => {
       orbit.targetZoom = THREE.MathUtils.clamp(orbit.targetZoom - 0.14, 0.72, 1.38);
+      wakeLoop();
     });
     dom.zoomOutBtn.addEventListener('click', () => {
       orbit.targetZoom = THREE.MathUtils.clamp(orbit.targetZoom + 0.14, 0.72, 1.38);
+      wakeLoop();
     });
     dom.resetBtn.addEventListener('click', () => {
       const item = getActiveItem();
       orbit.targetRotY = item?.camera?.initRotY ?? 0.35;
       orbit.targetPitch = item?.camera?.initPitch ?? 0.22;
       orbit.targetZoom = 1.0;
+      if (state.postcardBack) {
+        state.postcardBack = false;
+        if (item) renderContextualActions(item);
+      }
+      wakeLoop();
     });
 
-    dom.explodeBtn.addEventListener('click', toggleTwelveBeamsExplode);
-
-    dom.flipCardBtn.addEventListener('click', () => {
-      orbit.targetRotY += Math.PI;
-      playUiFoley('qing');
-    });
-
-    dom.openShichenBtn.addEventListener('click', () => {
-      if (typeof onOpenShichenModal === 'function') onOpenShichenModal();
+    dom.retryBtn.addEventListener('click', () => {
+      loadModelForActiveItem();
     });
 
     dom.contextActions.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-ctx]');
       if (!btn) return;
+      const item = getActiveItem();
       if (btn.dataset.ctx === 'shichen' && typeof onOpenShichenModal === 'function') {
-        onOpenShichenModal();
+        const selectedMotifId = item?.kind === 'postcard' ? getSelectedFinish(item)?.id : undefined;
+        onOpenShichenModal({ motifId: selectedMotifId });
       } else if (btn.dataset.ctx === 'flip') {
-        orbit.targetRotY += Math.PI;
-        playUiFoley('qing');
+        togglePostcardFlip();
       } else if (btn.dataset.ctx === 'explode') {
         toggleTwelveBeamsExplode();
       }
@@ -1311,54 +1492,87 @@ export function initWudangFigurineShop({
     renderActiveItemUI();
 
     if (typeof IntersectionObserver !== 'undefined') {
-      const io = new IntersectionObserver((entries) => {
+      intersectionObserver = new IntersectionObserver((entries) => {
         const nextInView = Boolean(entries[0] && entries[0].isIntersecting);
         const entered = nextInView && !state.inView;
         state.inView = nextInView;
         if (state.inView) {
           ensureStageReady();
-          if (entered && state.loaded) renderActiveItemUI();
-          startLoop();
+          if (entered && state.loaded) refreshWonders();
+          wakeLoop();
         } else {
           stopLoop();
         }
-      }, { rootMargin: '260px 0px', threshold: 0.01 });
-      io.observe(mountEl);
+      }, { rootMargin: '240px 0px', threshold: 0.01 });
+      intersectionObserver.observe(mountEl);
     } else {
       state.inView = true;
       ensureStageReady();
-      startLoop();
+      wakeLoop();
     }
+  }
+
+  function renderCatalogFallback() {
+    mountEl.innerHTML = `
+      <div class="fig-catalog-fallback sans">
+        <span>武当造物 3D 文创展馆目录暂未载入，请检查网络后重试。</span>
+        <button type="button" class="fig-cta-secondary" id="figCatalogRetryBtn">重新载入展馆</button>
+      </div>
+    `;
+    const btn = mountEl.querySelector('#figCatalogRetryBtn');
+    if (btn) btn.addEventListener('click', bootCatalog, { once: true });
   }
 
   async function bootCatalog() {
     try {
-      const res = await fetch('/data/wudang-figurines.json?v=1');
-      if (!res.ok) return;
+      const res = await fetch('/data/wudang-figurines.json?v=2');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (!data || !Array.isArray(data.items) || !data.items.length) return;
+      if (!data || !Array.isArray(data.items) || !data.items.length) {
+        throw new Error('Empty catalog');
+      }
       state.catalog = data;
       state.loaded = true;
       buildShellDOM(data);
     } catch (_) {
       state.loaded = false;
+      renderCatalogFallback();
     }
   }
 
   bootCatalog();
 
+  function refreshWonders() {
+    if (!state.loaded) return;
+    const item = getActiveItem();
+    if (!item) return;
+    const unlockedList = getUnlockedWonders() || [];
+    const wonderUnlocked = Boolean(item.wonderId && unlockedList.includes(item.wonderId));
+    if (dom.wonderBadge) {
+      dom.wonderBadge.classList.toggle('is-unlocked', Boolean(wonderUnlocked && item.wonderGift));
+      if (wonderUnlocked && item.wonderGift && dom.wonderText) {
+        dom.wonderText.textContent = item.wonderGift;
+      }
+    }
+    if (activeModelWrap?.userData?.isPostcardExhibit && typeof activeModelWrap.userData.repaint === 'function') {
+      activeModelWrap.userData.repaint();
+    }
+  }
+
   function scrollToShop() {
     ensureStageReady();
-    mountEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    mountEl.scrollIntoView({ behavior: isReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   }
 
   return {
     scrollToShop,
-    refreshWonders: () => { if (state.loaded) renderActiveItemUI(); },
+    refreshWonders,
+    wakeLoop,
     getState: () => ({
       loaded: state.loaded,
       activeId: getActiveItem()?.id || null,
-      exploded: state.exploded
+      exploded: state.exploded,
+      postcardBack: state.postcardBack
     })
   };
 }
