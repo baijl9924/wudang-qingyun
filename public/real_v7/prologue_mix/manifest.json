@@ -1,16 +1,16 @@
 {
-  "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图混剪序列帧 V3（零 AI · 零异地空镜 · 360 帧）",
+  "title": "青云问道 · 武当 — 开篇三幕纯武当实拍与明清古图混剪序列帧 V4（零 AI · 零异地空镜 · 360 帧）",
   "frameCount": 360,
   "width": 1280,
   "height": 720,
   "format": "webp",
   "quality": "adaptive(42-75)",
   "pattern": "/real_v7/prologue_mix/f{index:03d}.webp",
-  "totalBytes": 10312150,
-  "totalMB": 9.83,
-  "avgKB": 28.0,
+  "totalBytes": 13428016,
+  "totalMB": 12.81,
+  "avgKB": 36.4,
   "minKB": 5.2,
-  "maxKB": 87.6,
+  "maxKB": 82.0,
   "bakedEffects": [
     "peripheral_optical_softness",
     "deterministic_micro_grain",
@@ -34,7 +34,7 @@
     {
       "id": "ch2",
       "num": "贰",
-      "title": "贰 · 入山",
+      "title": "贰 · 太极",
       "era": "600M → 1050M",
       "startFrame": 120,
       "endFrame": 239
@@ -42,7 +42,7 @@
     {
       "id": "ch3",
       "num": "叁",
-      "title": "叁 · 问道",
+      "title": "叁 · 启程",
       "era": "1412 → 2026 年",
       "startFrame": 240,
       "endFrame": 359
@@ -59,31 +59,31 @@
       "grade": "map"
     },
     {
-      "id": "ch1_02_wudang_mists",
+      "id": "ch1_02_dayue_taihe_cloudsea",
       "chapter": "ch1",
       "kind": "img",
-      "src": "/real_v3/wudang_mists_real.jpg",
+      "src": "/real_v7/official/dayue_taihe_cloudsea.jpg",
       "startFrame": 55,
       "endFrame": 122,
       "grade": "cool_ink"
     },
     {
-      "id": "ch2_01_wudang_clouds",
+      "id": "ch2_01_zixiao_taichi",
       "chapter": "ch2",
       "kind": "img",
-      "src": "/real_v7/photos_extra/toehk_cloud_2.jpg",
+      "src": "/real_v7/official/zixiao_taichi_dawn.jpg",
       "startFrame": 115,
       "endFrame": 164,
       "grade": "cool_ink"
     },
     {
-      "id": "ch2_02_zixiao_steps",
+      "id": "ch2_02_wudang_kungfu",
       "chapter": "ch2",
       "kind": "img",
-      "src": "/real_v7/photos/zixiao_panorama.jpg",
+      "src": "/real_v7/official/wudang_kungfu_fuchen.jpg",
       "startFrame": 157,
       "endFrame": 202,
-      "grade": "redwall"
+      "grade": "cool_ink"
     },
     {
       "id": "ch2_03_taizipo_wall",
@@ -125,7 +125,7 @@
       "id": "ch3_04_celadon_mirror_handoff",
       "chapter": "ch3",
       "kind": "img",
-      "src": "/real_v7/photos_extra/toehk_cloud_1.jpg",
+      "src": "/real_v7/official/dayue_taihe_cloudsea.jpg",
       "startFrame": 325,
       "endFrame": 359,
       "grade": "mirror_handoff"

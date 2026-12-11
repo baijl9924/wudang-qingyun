@@ -16,7 +16,7 @@ import {
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=11';
+} from './v7-shichen-card.js?v=12';
 
 // Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
@@ -25,11 +25,11 @@ const DEFAULT_STOP_CATALOG = [
   { id: 'fuzhen_gate',        title: '复真观 · 云岩初步',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
   { id: 'zixiao_hall',        title: '紫霄福地 · 重檐歇山大殿', altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
   { id: 'zixiao_tiles',       title: '紫霄青瓦 · 孔雀天釉',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_axis',        title: '紫霄御道 · 青阶向云',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_axis',        title: '紫霄御道 · 拱门苍柏',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
   { id: 'nanyan_dragon',      title: '南岩绝壁 · 元代龙头香', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
   { id: 'nanyan_overview',    title: '南岩云崖 · 绝壁红墙',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'wulong_zhenwu',      title: '五龙宫 · 真武古殿',     altitudeM: 920,  actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'wudang_mists_cliff', title: '七十二峰 · 墨黛云岚',   altitudeM: 1100, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'qiongtai_sanqing',   title: '琼台中观 · 三清古殿',   altitudeM: 967,  actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'wudang_mists_cliff', title: '大岳太和 · 云海天柱',   altitudeM: 1420, actId: 'act3', motifId: 'nanyan_cliff' },
   { id: 'jindian_2025',       title: '太和宫金殿 · 铜铸飞檐', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
   { id: 'jinding_classic',    title: '天柱金殿 · 苍穹龙脊',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
   { id: 'xiq_jinding_b',      title: '天柱金殿 · 双鹤迎晨',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
@@ -1629,8 +1629,8 @@ export function initV7Epilogue({
   async function loadEpilogueData() {
     try {
       const [atlasRes, routesRes] = await Promise.all([
-        fetch('/real_v7/wudang_atlas.json?v=2'),
-        fetch('/data/wudang-routes.json?v=2')
+        fetch('/real_v7/wudang_atlas.json?v=3'),
+        fetch('/data/wudang-routes.json?v=3')
       ]);
 
       let rawItems = [];

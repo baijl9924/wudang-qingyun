@@ -1,7 +1,7 @@
 import {
   WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   sampleRoute as sampleRoutePure
-} from './scene-data.js?v=1';
+} from './scene-data.js?v=2';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -378,7 +378,7 @@ export function createScrollAndPortalController({
 
   const interlude = createWudangInterlude({
     frameCount: 360,
-    frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=4`,
+    frameUrl: (idx) => `/real_v7/prologue_mix/f${String(idx).padStart(3, '0')}.webp?v=5`,
     onReveal3D: () => {
       reveal3DTerrace1({ glide: true });
       if (state.preferredSound) {
