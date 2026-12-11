@@ -7,7 +7,7 @@ import {
   createTaijiQiRibbonMaterial,
   createXuanwuMonumentMaterial,
   createXuanwuMistVeilMaterial
-} from './ip-shaders.js?v=8';
+} from './ip-shaders.js?v=9';
 
 /**
  * Sculpted 3D Wudang Cultural Figures & Celestial Apparitions Module
