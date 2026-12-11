@@ -12,7 +12,6 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { wudangAudio } from './v7-audio-engine.js?v=3';
 import {
   V7_MOTIFS,
@@ -108,52 +107,141 @@ function createPlinthTopTexture() {
   return tex;
 }
 
-function buildFigurineMaterials(itemId, finishId) {
+function createVitrinePbrMaps() {
+  if (typeof document === 'undefined') return {};
+  const makeMap = (size, repeatX, repeatY, paintFn) => {
+    const cv = document.createElement('canvas');
+    cv.width = size;
+    cv.height = size;
+    const ctx = cv.getContext('2d');
+    paintFn(ctx, size);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 4;
+    return tex;
+  };
+
+  // 1. Lost-wax cast bronze micro-pitting & subtle brushed patina
+  const bronzeBump = makeMap(256, 4, 4, (ctx, S) => {
+    const img = ctx.createImageData(S, S);
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const i = (y * S + x) * 4;
+        const brush = Math.sin(x * 0.22 + Math.sin(y * 0.14) * 2.2) * 14;
+        const pit = (rnd() - 0.5) * 44;
+        const v = Math.max(0, Math.min(255, 128 + brush + pit));
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+
+  // 2. Silky aged Nanmu / Walnut directional wood fiber grain
+  const woodGrainBump = makeMap(256, 3, 3, (ctx, S) => {
+    const img = ctx.createImageData(S, S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const i = (y * S + x) * 4;
+        const u = x / S, v = y / S;
+        const ring = Math.sin((u * 14.0 + Math.sin(v * Math.PI * 2.0) * 0.65) * Math.PI * 2.0);
+        const fiber = Math.sin(u * 96.0 + Math.cos(v * 24.0) * 2.0) * 0.35;
+        const val = Math.max(0, Math.min(255, 128 + ring * 34 + fiber * 24));
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = val;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+
+  // 3. Hammered Song bluestone & basalt chiseled mineral grain
+  const stoneChiselBump = makeMap(256, 4, 4, (ctx, S) => {
+    const img = ctx.createImageData(S, S);
+    let seed = 4242;
+    const rnd = () => { seed = (seed * 48271) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const i = (y * S + x) * 4;
+        const wave = Math.sin(x * 0.16 + y * 0.11) * 18 + Math.cos(x * 0.08 - y * 0.19) * 16;
+        const grit = (rnd() - 0.5) * 58;
+        const v = Math.max(0, Math.min(255, 128 + wave + grit));
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+
+  // 4. Song Ru-ware celadon ice-crackle hairline glaze (`开片冰裂纹`)
+  const celadonCrackleBump = makeMap(256, 3, 3, (ctx, S) => {
+    ctx.fillStyle = '#848484';
+    ctx.fillRect(0, 0, S, S);
+    let seed = 9001;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    ctx.strokeStyle = 'rgba(42,42,42,0.72)';
+    ctx.lineWidth = 1.0;
+    for (let k = 0; k < 44; k++) {
+      let x = rnd() * S, y = rnd() * S;
+      let a = rnd() * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 5; s++) {
+        a += (rnd() - 0.5) * 1.15;
+        x += Math.cos(a) * (14 + rnd() * 22);
+        y += Math.sin(a) * (14 + rnd() * 22);
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+
+  return { bronzeBump, woodGrainBump, stoneChiselBump, celadonCrackleBump };
+}
+
+function buildFigurineMaterials(itemId, finishId, pbrMaps = {}) {
   const mkPhys = (opts) => markOwned(new THREE.MeshPhysicalMaterial(opts));
   const mkStd = (opts) => markOwned(new THREE.MeshStandardMaterial(opts));
+  const { bronzeBump, woodGrainBump, stoneChiselBump, celadonCrackleBump } = pbrMaps;
 
   if (itemId === 'feishu_plush') {
-    const eyeMat = mkPhys({ vertexColors: true, roughness: 0.04, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.03 });
+    const eyeMat = mkPhys({ vertexColors: true, roughness: 0.04, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.35 });
     const catchMat = markOwned(new THREE.MeshBasicMaterial({ color: 0xfffdf6 }));
-    const noseMat = mkStd({ vertexColors: true, roughness: 0.36, metalness: 0.0 });
-    const goldMat = mkStd({ color: 0xe6be68, roughness: 0.22, metalness: 0.90, emissive: 0x3b2709, emissiveIntensity: 0.22 });
-    const cordMat = mkStd({ color: finishId === 'celadon_glaze' ? 0xc2984b : 0x9e2d22, roughness: 0.56, metalness: 0.06 });
+    const noseMat = mkStd({ vertexColors: true, roughness: 0.34, metalness: 0.0 });
+    const goldMat = mkPhys({
+      color: 0xf2cb70, roughness: 0.18, metalness: 0.94, clearcoat: 0.30,
+      emissive: 0x3b2709, emissiveIntensity: 0.18, bumpMap: bronzeBump, bumpScale: 0.004, envMapIntensity: 1.45
+    });
+    const cordMat = mkStd({ color: finishId === 'celadon_glaze' ? 0xc2984b : 0xa32e23, roughness: 0.52, metalness: 0.06 });
+    const robeMat = finishId === 'celadon_glaze'
+      ? mkPhys({ vertexColors: true, color: 0x9ad0d8, roughness: 0.14, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.06, bumpMap: celadonCrackleBump, bumpScale: 0.005 })
+      : mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.50, metalness: 0.04, sheen: 0.78, sheenRoughness: 0.40, sheenColor: new THREE.Color(0xd2e6fa), envMapIntensity: 1.15 });
 
     let furMat;
     if (finishId === 'cinnabar_blessing') {
       furMat = mkPhys({
-        vertexColors: true,
-        color: 0xe67c68,
-        roughness: 0.84,
-        metalness: 0.0,
-        sheen: 0.9,
-        sheenRoughness: 0.52,
-        sheenColor: new THREE.Color(0xffcbb8)
+        vertexColors: true, color: 0xe67c68, roughness: 0.84, metalness: 0.0,
+        sheen: 0.92, sheenRoughness: 0.50, sheenColor: new THREE.Color(0xffcbb8)
       });
     } else if (finishId === 'celadon_glaze') {
       furMat = mkPhys({
-        vertexColors: false,
-        color: 0x3f8490,
-        roughness: 0.14,
-        metalness: 0.05,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.07
+        vertexColors: false, color: 0x3f8490, roughness: 0.12, metalness: 0.05,
+        clearcoat: 1.0, clearcoatRoughness: 0.06, bumpMap: celadonCrackleBump, bumpScale: 0.006, envMapIntensity: 1.35
       });
     } else {
       furMat = mkPhys({
-        vertexColors: true,
-        color: 0xffffff,
-        roughness: 0.86,
-        metalness: 0.0,
-        sheen: 0.85,
-        sheenRoughness: 0.58,
-        sheenColor: new THREE.Color(0xffe1c0)
+        vertexColors: true, color: 0xffffff, roughness: 0.84, metalness: 0.0,
+        sheen: 0.88, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffe4c6)
       });
     }
     return (name) => {
       if (name === 'Eyes_Obsidian') return eyeMat;
       if (name === 'Eye_Catchlights') return catchMat;
       if (name === 'Nose_And_Whiskers') return noseMat;
+      if (name === 'Daoist_Robe') return robeMat;
       if (name === 'Wudang_Charm_Cord') return cordMat;
       if (name === 'Wudang_Charm_Gold') return goldMat;
       return furMat;
@@ -161,62 +249,101 @@ function buildFigurineMaterials(itemId, finishId) {
   }
 
   if (itemId === 'taiji_master') {
+    const plinthMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.20, metalness: 0.16, clearcoat: 0.92, clearcoatRoughness: 0.14, envMapIntensity: 1.30 });
+    const giltMat = mkPhys({ color: 0xf4ce74, roughness: 0.17, metalness: 0.95, clearcoat: 0.30, emissive: 0x3a2507, emissiveIntensity: 0.18, bumpMap: bronzeBump, bumpScale: 0.004, envMapIntensity: 1.50 });
     if (finishId === 'ming_gilded_bronze') {
-      const figMat = mkPhys({ color: 0xc99c4e, roughness: 0.28, metalness: 0.86, clearcoat: 0.25, emissive: 0x2a1b06, emissiveIntensity: 0.16 });
-      const sashMat = mkPhys({ color: 0xe2b969, roughness: 0.24, metalness: 0.90, emissive: 0x382408, emissiveIntensity: 0.20 });
-      const cliffMat = mkStd({ color: 0x3b352e, roughness: 0.58, metalness: 0.58 });
-      const qiMat = mkPhys({ color: 0xf6d586, roughness: 0.16, metalness: 0.72, emissive: 0x8f641c, emissiveIntensity: 0.45, transparent: true, opacity: 0.90, side: THREE.DoubleSide });
-      return (name) => (name === 'Taiji_Qi_Ribbons' ? qiMat : name === 'Cliff_And_Pine' ? cliffMat : name === 'Master_Sashes' ? sashMat : figMat);
+      const figMat = mkPhys({ vertexColors: true, color: 0xdcb46c, roughness: 0.26, metalness: 0.88, clearcoat: 0.28, emissive: 0x261705, emissiveIntensity: 0.14, bumpMap: bronzeBump, bumpScale: 0.009, envMapIntensity: 1.42 });
+      const sashMat = mkPhys({ vertexColors: true, color: 0xe8c474, roughness: 0.22, metalness: 0.92, emissive: 0x301e06, emissiveIntensity: 0.18, bumpMap: bronzeBump, bumpScale: 0.006, envMapIntensity: 1.45 });
+      const cliffMat = mkPhys({ vertexColors: true, color: 0x625a4e, roughness: 0.52, metalness: 0.62, bumpMap: stoneChiselBump, bumpScale: 0.014, envMapIntensity: 1.25 });
+      const trunkMat = mkPhys({ vertexColors: true, color: 0x7a6244, roughness: 0.44, metalness: 0.72, bumpMap: woodGrainBump, bumpScale: 0.012, envMapIntensity: 1.25 });
+      const canopyMat = mkPhys({ vertexColors: true, color: 0x8ea478, roughness: 0.36, metalness: 0.64, clearcoat: 0.28, bumpMap: bronzeBump, bumpScale: 0.010, envMapIntensity: 1.30 });
+      const qiMat = mkPhys({ color: 0xf8d988, roughness: 0.16, metalness: 0.92, clearcoat: 0.40, emissive: 0x7c5412, emissiveIntensity: 0.36, side: THREE.DoubleSide, envMapIntensity: 1.55 });
+      return (name) => {
+        if (name === 'Plinth_Base') return plinthMat;
+        if (name === 'Gilt_Accents') return giltMat;
+        if (name === 'Taiji_Qi_Ribbons') return qiMat;
+        if (name === 'Cliff_Rock' || name === 'Cliff_And_Pine') return cliffMat;
+        if (name === 'Pine_Trunk') return trunkMat;
+        if (name === 'Pine_Canopy') return canopyMat;
+        if (name === 'Master_Sashes') return sashMat;
+        return figMat;
+      };
     }
     if (finishId === 'ru_porcelain') {
-      const porc = mkPhys({ color: 0x8eb2b8, roughness: 0.14, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.06 });
-      const cliffPorc = mkPhys({ color: 0x5c7c85, roughness: 0.20, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.10 });
-      const qiMat = mkPhys({ color: 0xf4dfb0, roughness: 0.20, metalness: 0.45, emissive: 0x6b5220, emissiveIntensity: 0.32, transparent: true, opacity: 0.84, side: THREE.DoubleSide });
-      return (name) => (name === 'Taiji_Qi_Ribbons' ? qiMat : name === 'Cliff_And_Pine' ? cliffPorc : porc);
+      const porc = mkPhys({ vertexColors: false, color: 0x8eb6bc, roughness: 0.11, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.05, bumpMap: celadonCrackleBump, bumpScale: 0.008, envMapIntensity: 1.42 });
+      const cliffPorc = mkPhys({ vertexColors: false, color: 0x5c7f88, roughness: 0.16, metalness: 0.05, clearcoat: 0.92, clearcoatRoughness: 0.08, bumpMap: celadonCrackleBump, bumpScale: 0.010, envMapIntensity: 1.35 });
+      const pinePorc = mkPhys({ vertexColors: false, color: 0x457378, roughness: 0.15, metalness: 0.05, clearcoat: 0.95, clearcoatRoughness: 0.07, bumpMap: celadonCrackleBump, bumpScale: 0.007, envMapIntensity: 1.35 });
+      const qiMat = mkPhys({ color: 0xf4dca4, roughness: 0.18, metalness: 0.84, clearcoat: 0.35, emissive: 0x5a4214, emissiveIntensity: 0.28, side: THREE.DoubleSide, envMapIntensity: 1.45 });
+      return (name) => {
+        if (name === 'Plinth_Base') return plinthMat;
+        if (name === 'Gilt_Accents') return giltMat;
+        if (name === 'Taiji_Qi_Ribbons') return qiMat;
+        if (name === 'Cliff_Rock' || name === 'Cliff_And_Pine') return cliffPorc;
+        if (name === 'Pine_Trunk' || name === 'Pine_Canopy') return pinePorc;
+        return porc;
+      };
     }
-    const figMat = mkPhys({ vertexColors: true, color: 0xdce6ee, roughness: 0.56, metalness: 0.08, sheen: 0.45, sheenColor: new THREE.Color(0x98b4c4) });
-    const sashMat = mkPhys({ vertexColors: true, color: 0xeaf0f5, roughness: 0.48, metalness: 0.10, side: THREE.DoubleSide });
-    const cliffMat = mkStd({ vertexColors: true, color: 0xaab8c4, roughness: 0.78, metalness: 0.06 });
-    const qiMat = mkPhys({ color: 0xebd08c, roughness: 0.22, metalness: 0.42, emissive: 0x7a581c, emissiveIntensity: 0.48, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
-    return (name) => (name === 'Taiji_Qi_Ribbons' ? qiMat : name === 'Cliff_And_Pine' ? cliffMat : name === 'Master_Sashes' ? sashMat : figMat);
+    // Default: Song Ink-Wash & Celadon Silk Gallery Edition (preserve exact baked vertex colors!)
+    const figMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.44, metalness: 0.06, sheen: 0.72, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xc2d8e8), clearcoat: 0.14, envMapIntensity: 1.22 });
+    const sashMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.38, metalness: 0.06, sheen: 0.82, sheenColor: new THREE.Color(0xeef4fa), side: THREE.DoubleSide, envMapIntensity: 1.20 });
+    const cliffMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.72, metalness: 0.08, bumpMap: stoneChiselBump, bumpScale: 0.018, envMapIntensity: 1.15 });
+    const trunkMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.78, metalness: 0.04, bumpMap: woodGrainBump, bumpScale: 0.018, envMapIntensity: 1.05 });
+    const canopyMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.62, metalness: 0.04, sheen: 0.48, sheenColor: new THREE.Color(0x88b4a0), envMapIntensity: 1.12 });
+    const qiMat = mkPhys({ color: 0xf2cf78, roughness: 0.18, metalness: 0.90, clearcoat: 0.35, emissive: 0x6e4d14, emissiveIntensity: 0.32, side: THREE.DoubleSide, envMapIntensity: 1.50 });
+    return (name) => {
+      if (name === 'Plinth_Base') return plinthMat;
+      if (name === 'Gilt_Accents') return giltMat;
+      if (name === 'Taiji_Qi_Ribbons') return qiMat;
+      if (name === 'Cliff_Rock' || name === 'Cliff_And_Pine') return cliffMat;
+      if (name === 'Pine_Trunk') return trunkMat;
+      if (name === 'Pine_Canopy') return canopyMat;
+      if (name === 'Master_Sashes') return sashMat;
+      return figMat;
+    };
   }
 
   if (itemId === 'xuanwu_bronze') {
+    const plinthMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.20, metalness: 0.16, clearcoat: 0.92, clearcoatRoughness: 0.14, envMapIntensity: 1.32 });
+    const giltMat = mkPhys({ color: 0xf4ce72, roughness: 0.16, metalness: 0.96, clearcoat: 0.34, emissive: 0x3b2606, emissiveIntensity: 0.18, bumpMap: bronzeBump, bumpScale: 0.005, envMapIntensity: 1.55 });
     if (finishId === 'yongle_gilt') {
-      const goldShell = mkPhys({ color: 0xdfba66, roughness: 0.24, metalness: 0.90, clearcoat: 0.35, emissive: 0x3b2708, emissiveIntensity: 0.18 });
-      const goldBody = mkPhys({ color: 0xc99c4a, roughness: 0.30, metalness: 0.86, emissive: 0x2b1b05, emissiveIntensity: 0.14 });
-      const goldSerp = mkPhys({ color: 0xecc978, roughness: 0.20, metalness: 0.92, clearcoat: 0.45, emissive: 0x422d0a, emissiveIntensity: 0.22 });
-      const ironCloud = mkStd({ color: 0x2a303a, roughness: 0.62, metalness: 0.58 });
-      return (name) => (name === 'Cloud_Throne' ? ironCloud : name === 'Serpent_Coil' ? goldSerp : name === 'Tortoise_Body_Head' ? goldBody : goldShell);
+      const goldShell = mkPhys({ vertexColors: true, color: 0xffe296, roughness: 0.20, metalness: 0.92, clearcoat: 0.38, emissive: 0x3b2708, emissiveIntensity: 0.16, bumpMap: bronzeBump, bumpScale: 0.012, envMapIntensity: 1.52 });
+      const goldBody = mkPhys({ vertexColors: true, color: 0xf2ca74, roughness: 0.26, metalness: 0.88, emissive: 0x2b1b05, emissiveIntensity: 0.14, bumpMap: bronzeBump, bumpScale: 0.010, envMapIntensity: 1.45 });
+      const goldSerp = mkPhys({ vertexColors: true, color: 0xffe8a6, roughness: 0.18, metalness: 0.94, clearcoat: 0.45, emissive: 0x422d0a, emissiveIntensity: 0.20, bumpMap: bronzeBump, bumpScale: 0.011, envMapIntensity: 1.55 });
+      const ironCloud = mkPhys({ vertexColors: true, color: 0x5c6472, roughness: 0.48, metalness: 0.66, bumpMap: bronzeBump, bumpScale: 0.012, envMapIntensity: 1.25 });
+      return (name) => (name === 'Plinth_Base' ? plinthMat : name === 'Gilt_Accents' ? giltMat : name === 'Cloud_Throne' ? ironCloud : name === 'Serpent_Coil' ? goldSerp : name === 'Tortoise_Body_Head' ? goldBody : goldShell);
     }
     if (finishId === 'qinglv_mineral') {
-      const jadeShell = mkPhys({ vertexColors: true, color: 0x3b9aa0, roughness: 0.24, metalness: 0.22, clearcoat: 0.85, clearcoatRoughness: 0.12 });
-      const jadeBody = mkPhys({ vertexColors: true, color: 0x4e8b82, roughness: 0.34, metalness: 0.18, clearcoat: 0.55 });
-      const jadeSerp = mkPhys({ color: 0x5fb096, roughness: 0.20, metalness: 0.35, clearcoat: 0.90, emissive: 0x163830, emissiveIntensity: 0.20 });
-      const stoneCloud = mkStd({ vertexColors: true, color: 0x8ea4b0, roughness: 0.58, metalness: 0.12 });
-      return (name) => (name === 'Cloud_Throne' ? stoneCloud : name === 'Serpent_Coil' ? jadeSerp : name === 'Tortoise_Body_Head' ? jadeBody : jadeShell);
+      const jadeShell = mkPhys({ vertexColors: true, color: 0x5ec8c8, roughness: 0.16, metalness: 0.20, clearcoat: 0.94, clearcoatRoughness: 0.08, bumpMap: celadonCrackleBump, bumpScale: 0.009, envMapIntensity: 1.40 });
+      const jadeBody = mkPhys({ vertexColors: true, color: 0x6cb8a6, roughness: 0.24, metalness: 0.22, clearcoat: 0.72, bumpMap: celadonCrackleBump, bumpScale: 0.008, envMapIntensity: 1.32 });
+      const jadeSerp = mkPhys({ vertexColors: true, color: 0x7ae0be, roughness: 0.15, metalness: 0.30, clearcoat: 0.96, emissive: 0x12362c, emissiveIntensity: 0.18, bumpMap: celadonCrackleBump, bumpScale: 0.008, envMapIntensity: 1.42 });
+      const stoneCloud = mkPhys({ vertexColors: true, color: 0xaac0cc, roughness: 0.46, metalness: 0.16, clearcoat: 0.35, bumpMap: stoneChiselBump, bumpScale: 0.012, envMapIntensity: 1.20 });
+      return (name) => (name === 'Plinth_Base' ? plinthMat : name === 'Gilt_Accents' ? giltMat : name === 'Cloud_Throne' ? stoneCloud : name === 'Serpent_Coil' ? jadeSerp : name === 'Tortoise_Body_Head' ? jadeBody : jadeShell);
     }
-    const bronzeShell = mkPhys({ vertexColors: true, color: 0x6f7c92, roughness: 0.28, metalness: 0.78, clearcoat: 0.35, emissive: 0x181c24, emissiveIntensity: 0.18 });
-    const bronzeBody = mkPhys({ vertexColors: true, color: 0x8a8278, roughness: 0.34, metalness: 0.72, emissive: 0x1d1914, emissiveIntensity: 0.14 });
-    const serpMat = mkPhys({ vertexColors: true, color: 0x7eb8a2, roughness: 0.24, metalness: 0.66, clearcoat: 0.55, emissive: 0x162a24, emissiveIntensity: 0.18 });
-    const cloudMat = mkStd({ vertexColors: true, color: 0x667488, roughness: 0.68, metalness: 0.24 });
-    return (name) => (name === 'Cloud_Throne' ? cloudMat : name === 'Serpent_Coil' ? serpMat : name === 'Tortoise_Body_Head' ? bronzeBody : bronzeShell);
+    // Default: Palace Museum Antique Xuan-Bronze & Verdigris Patina (color: 0xffffff so baked patina & gold bevel wear shine purely!)
+    const bronzeShell = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.26, metalness: 0.86, clearcoat: 0.28, clearcoatRoughness: 0.24, emissive: 0x16120c, emissiveIntensity: 0.12, bumpMap: bronzeBump, bumpScale: 0.013, envMapIntensity: 1.45 });
+    const bronzeBody = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.30, metalness: 0.84, clearcoat: 0.20, emissive: 0x18130c, emissiveIntensity: 0.10, bumpMap: bronzeBump, bumpScale: 0.011, envMapIntensity: 1.38 });
+    const serpMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.22, metalness: 0.82, clearcoat: 0.42, clearcoatRoughness: 0.18, emissive: 0x10201a, emissiveIntensity: 0.14, bumpMap: bronzeBump, bumpScale: 0.012, envMapIntensity: 1.48 });
+    const cloudMat = mkPhys({ vertexColors: true, color: 0xffffff, roughness: 0.46, metalness: 0.48, clearcoat: 0.18, bumpMap: bronzeBump, bumpScale: 0.010, envMapIntensity: 1.22 });
+    return (name) => (name === 'Plinth_Base' ? plinthMat : name === 'Gilt_Accents' ? giltMat : name === 'Cloud_Throne' ? cloudMat : name === 'Serpent_Coil' ? serpMat : name === 'Tortoise_Body_Head' ? bronzeBody : bronzeShell);
   }
 
+  // Exhibit 03: Palace Museum Twelve Beams Carpentry
   const palettes = {
-    aged_nanmu: { timber: 0xc88a58, wedge: 0x65381f, stone: 0x7a8794, crown: 0x9f3024, crownCoat: 0.45 },
-    dark_walnut: { timber: 0x664430, wedge: 0xc9a056, stone: 0x454e58, crown: 0x825536, crownCoat: 0.35 },
-    imperial_vermilion: { timber: 0xa43025, wedge: 0xd4aa58, stone: 0x85939f, crown: 0x206c7b, crownCoat: 0.85 }
+    aged_nanmu: { timber: 0xf4e4d0, wedge: 0xdcc0a8, stone: 0xffffff, crown: 0xffffff, crownCoat: 0.68, crownRough: 0.24, crownBump: woodGrainBump },
+    dark_walnut: { timber: 0x76543e, wedge: 0xf0c972, stone: 0x7a8490, crown: 0x8c6444, crownCoat: 0.46, crownRough: 0.30, crownBump: woodGrainBump },
+    imperial_vermilion: { timber: 0xd44636, wedge: 0xf2ca6e, stone: 0xffffff, crown: 0x2a8898, crownCoat: 0.96, crownRough: 0.14, crownBump: celadonCrackleBump }
   };
   const pal = palettes[finishId] || palettes.aged_nanmu;
-  const timberMat = mkPhys({ vertexColors: true, color: pal.timber, roughness: 0.44, metalness: 0.04, clearcoat: 0.26, clearcoatRoughness: 0.34 });
-  const wedgeMat = mkPhys({ vertexColors: true, color: pal.wedge, roughness: 0.40, metalness: 0.06, clearcoat: 0.30 });
-  const stoneMat = mkStd({ vertexColors: true, color: pal.stone, roughness: 0.78, metalness: 0.06 });
-  const mortiseMat = mkStd({ vertexColors: true, color: 0x140d09, roughness: 0.94, metalness: 0.0 });
-  const crownMat = mkPhys({ vertexColors: true, color: pal.crown, roughness: 0.32, metalness: 0.06, clearcoat: pal.crownCoat, clearcoatRoughness: 0.20 });
+  const timberMat = mkPhys({ vertexColors: true, color: pal.timber, roughness: 0.36, metalness: 0.04, clearcoat: 0.36, clearcoatRoughness: 0.26, bumpMap: woodGrainBump, bumpScale: 0.014, envMapIntensity: 1.22 });
+  const wedgeMat = mkPhys({ vertexColors: true, color: pal.wedge, roughness: 0.32, metalness: finishId === 'aged_nanmu' ? 0.06 : 0.72, clearcoat: 0.40, bumpMap: woodGrainBump, bumpScale: 0.010, envMapIntensity: 1.28 });
+  const stoneMat = mkPhys({ vertexColors: true, color: pal.stone, roughness: 0.66, metalness: 0.08, clearcoat: 0.16, bumpMap: stoneChiselBump, bumpScale: 0.015, envMapIntensity: 1.15 });
+  const brassMat = mkPhys({ color: 0xf2cb70, roughness: 0.18, metalness: 0.95, clearcoat: 0.30, emissive: 0x382406, emissiveIntensity: 0.16, bumpMap: bronzeBump, bumpScale: 0.004, envMapIntensity: 1.50 });
+  const mortiseMat = mkStd({ vertexColors: true, color: 0x120c08, roughness: 0.94, metalness: 0.0 });
+  const crownMat = mkPhys({ vertexColors: finishId === 'aged_nanmu', color: pal.crown, roughness: pal.crownRough, metalness: 0.06, clearcoat: pal.crownCoat, clearcoatRoughness: 0.14, bumpMap: pal.crownBump, bumpScale: 0.008, envMapIntensity: 1.32 });
 
   return (name, origMatName = '') => {
     const k = `${name} ${origMatName}`;
+    if (k.includes('Brass')) return brassMat;
     if (k.includes('Stone') || k.includes('Pedestal')) return stoneMat;
     if (k.includes('Mortise')) return mortiseMat;
     if (k.includes('Wedge') || k.includes('Collar') || k.includes('Hardwood')) return wedgeMat;
@@ -438,6 +565,7 @@ export function initWudangFigurineShop({
   let camera = null;
   let pmremRT = null;
   let plinthTopTex = null;
+  let pbrMaps = {};
   let keyLight = null;
   let rimLight = null;
   let fillLight = null;
@@ -578,13 +706,38 @@ export function initWudangFigurineShop({
       try { pmremRT.dispose(); } catch (_) {}
       pmremRT = null;
     }
+    // Custom Dark-Museum Luxury Softbox Studio PMREM (replaces flat white RoomEnvironment!)
     const pmremGen = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    pmremRT = pmremGen.fromScene(roomEnv, 0.04);
-    roomEnv.dispose();
+    const studioScene = new THREE.Scene();
+    studioScene.background = new THREE.Color(0x0b0e15);
+    const addStrip = (w, h, colorHex, intensity, pos, lookAt) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex).multiplyScalar(intensity), side: THREE.DoubleSide })
+      );
+      m.position.set(pos[0], pos[1], pos[2]);
+      m.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+      studioScene.add(m);
+    };
+    // Key tall warm champagne softbox strip (creates sleek gallery specular ribbons on bronze/gold/porcelain)
+    addStrip(3.8, 9.5, 0xfff2da, 5.8, [7.2, 4.6, 5.6], [0, 0.8, 0]);
+    // Overhead soft pearl gallery ceiling diffuser
+    addStrip(8.0, 5.5, 0xedf4ff, 3.0, [0.0, 8.6, 1.0], [0, 0.5, 0]);
+    // Dramatic warm champagne-gold back-left rim light strip
+    addStrip(2.8, 8.5, 0xffd07a, 6.4, [-6.4, 3.8, -5.8], [0, 0.8, 0]);
+    // Cool Song-mist celadon counter-fill strip
+    addStrip(4.6, 6.0, 0x8fc0d8, 2.2, [-6.8, 2.2, 4.6], [0, 0.7, 0]);
+    // Subtle dark slate floor bounce
+    addStrip(14.0, 14.0, 0x1e2530, 0.7, [0, -5.2, 0], [0, 0, 0]);
+
+    pmremRT = pmremGen.fromScene(studioScene, 0.032);
+    studioScene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
     pmremGen.dispose();
     scene.environment = pmremRT.texture;
-    scene.environmentIntensity = 0.88;
+    scene.environmentIntensity = 1.06;
   }
 
   function handlePageHide(e) {
@@ -613,6 +766,10 @@ export function initWudangFigurineShop({
       }
       if (pmremRT) { pmremRT.dispose(); pmremRT = null; }
       if (plinthTopTex) { plinthTopTex.dispose(); plinthTopTex = null; }
+      for (const tx of Object.values(pbrMaps || {})) {
+        if (tx && typeof tx.dispose === 'function') tx.dispose();
+      }
+      pbrMaps = {};
       if (renderer) { renderer.dispose(); renderer = null; }
     } catch (_) {}
   }
@@ -635,7 +792,7 @@ export function initWudangFigurineShop({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.14;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -667,30 +824,31 @@ export function initWudangFigurineShop({
     camera.lookAt(0, 0.56, 0);
 
     rebuildEnvironment();
+    pbrMaps = createVitrinePbrMaps();
 
-    hemiLight = new THREE.HemisphereLight(0xf5e8d2, 0x1d2634, 0.95);
+    hemiLight = new THREE.HemisphereLight(0xf5e8d2, 0x161d28, 0.52);
     scene.add(hemiLight);
 
-    keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
-    keyLight.position.set(3.6, 5.2, 4.2);
+    keyLight = new THREE.DirectionalLight(0xfff1d6, 2.45);
+    keyLight.position.set(3.6, 5.4, 4.4);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 14;
     keyLight.shadow.camera.left = -2.6;
     keyLight.shadow.camera.right = 2.6;
     keyLight.shadow.camera.top = 2.6;
     keyLight.shadow.camera.bottom = -2.6;
-    keyLight.shadow.bias = -0.0002;
-    keyLight.shadow.normalBias = 0.045;
+    keyLight.shadow.bias = -0.00018;
+    keyLight.shadow.normalBias = 0.036;
     scene.add(keyLight);
 
-    rimLight = new THREE.DirectionalLight(0xd4af6a, 1.35);
-    rimLight.position.set(-4.2, 3.0, -3.5);
+    rimLight = new THREE.DirectionalLight(0xe4bc6c, 1.85);
+    rimLight.position.set(-4.2, 3.2, -3.8);
     scene.add(rimLight);
 
-    fillLight = new THREE.DirectionalLight(0x8cb3cc, 0.75);
-    fillLight.position.set(-2.8, 1.6, 3.4);
+    fillLight = new THREE.DirectionalLight(0x8cb8d4, 0.68);
+    fillLight.position.set(-3.0, 1.7, 3.6);
     scene.add(fillLight);
 
     plinthGroup = new THREE.Group();
@@ -851,10 +1009,10 @@ export function initWudangFigurineShop({
     if (!keyLight || !rimLight || !fillLight || !hemiLight) return;
     const cool = state.lightMode === 'cool';
     keyLight.color.setHex(cool ? 0xeaf4ff : 0xfff1d6);
-    keyLight.intensity = cool ? 2.15 : 2.38;
-    rimLight.color.setHex(cool ? 0x8cc0d8 : 0xd4af6a);
-    rimLight.intensity = cool ? 1.45 : 1.38;
-    fillLight.color.setHex(cool ? 0xc2dce8 : 0x8cb3cc);
+    keyLight.intensity = cool ? 2.28 : 2.52;
+    rimLight.color.setHex(cool ? 0x92c8e0 : 0xe4bc6c);
+    rimLight.intensity = cool ? 1.80 : 1.88;
+    fillLight.color.setHex(cool ? 0xc2dce8 : 0x8cb8d4);
     hemiLight.color.setHex(cool ? 0xdcebf5 : 0xf5e8d2);
     if (dom.stageCol) dom.stageCol.classList.toggle('light-cool', cool);
     if (dom.lightBtn) {
@@ -872,7 +1030,7 @@ export function initWudangFigurineShop({
       return;
     }
     disposeObjectResources(activeModelWrap, { disposeGeometry: false, onlyShopOwned: true });
-    const matPicker = buildFigurineMaterials(item.id, finishId);
+    const matPicker = buildFigurineMaterials(item.id, finishId, pbrMaps);
     activeModelWrap.traverse((obj) => {
       if (!obj.isMesh) return;
       if (!obj.userData.origMatName) {

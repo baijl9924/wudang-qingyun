@@ -236,11 +236,15 @@ export function buildCloudIpApparitions({
     const catchlight = new THREE.MeshBasicMaterial({ color: 0xfffcf5, transparent: true, opacity: 0.0, depthWrite: false, fog: true });
     const nose = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.0, depthWrite: false, roughness: 0.34, metalness: 0.0 });
     const cord = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.0, depthWrite: false, roughness: 0.56, metalness: 0.04 });
+    const robe = new THREE.MeshPhysicalMaterial({
+      vertexColors: true, transparent: true, opacity: 0.0, depthWrite: false,
+      roughness: 0.54, metalness: 0.04, sheen: 0.72, sheenRoughness: 0.44, sheenColor: new THREE.Color(0xc8def4)
+    });
     const gold = new THREE.MeshStandardMaterial({
       vertexColors: true, transparent: true, opacity: 0.0, depthWrite: false,
       roughness: 0.20, metalness: 0.88, emissive: new THREE.Color(0x4a320c), emissiveIntensity: 0.30
     });
-    return { eye, catchlight, nose, cord, gold, all: [eye, catchlight, nose, cord, gold] };
+    return { eye, catchlight, nose, cord, robe, gold, all: [eye, catchlight, nose, cord, robe, gold] };
   }
 
   const TRAIL_SEGS = 22;
@@ -415,7 +419,8 @@ export function buildCloudIpApparitions({
         const clone = gltf.scene.clone(true);
         const detailMap = {
           Eyes_Obsidian: entry.detailMats.eye, Eye_Catchlights: entry.detailMats.catchlight,
-          Nose_And_Whiskers: entry.detailMats.nose, Wudang_Charm_Cord: entry.detailMats.cord, Wudang_Charm_Gold: entry.detailMats.gold
+          Nose_And_Whiskers: entry.detailMats.nose, Daoist_Robe: entry.detailMats.robe,
+          Wudang_Charm_Cord: entry.detailMats.cord, Wudang_Charm_Gold: entry.detailMats.gold
         };
         clone.traverse((obj) => {
           if (!obj.isMesh || !obj.geometry) return;
