@@ -8,7 +8,7 @@ import {
   createWindowVistaMaterial,
   buildAct1PortalAssembly,
   applyMingBifoldPose
-} from './portal-windows.js?v=1';
+} from './portal-windows.js?v=2';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials, deferBeams = false }) {
   const {
@@ -283,9 +283,12 @@ const surveyHaloMat = new THREE.ShaderMaterial({
       float ang = atan(p.y, p.x);
 
       // Ultra-crisp concentric museum survey hairlines
-      float ringIn  = exp(-pow((r - 0.62) / 0.0045, 2.0)) * 0.72;
-      float ringMid = exp(-pow((r - 0.78) / 0.0038, 2.0)) * 0.56;
-      float ringOut = exp(-pow((r - 0.94) / 0.0042, 2.0)) * 0.48;
+      float dIn  = (r - 0.62) / 0.0045;
+      float dMid = (r - 0.78) / 0.0038;
+      float dOut = (r - 0.94) / 0.0042;
+      float ringIn  = exp(-(dIn * dIn)) * 0.72;
+      float ringMid = exp(-(dMid * dMid)) * 0.56;
+      float ringOut = exp(-(dOut * dOut)) * 0.48;
 
       // 12 primary radial beam-axis marks + 36 fine degree graduation ticks
       float tick12 = smoothstep(0.985, 0.998, abs(cos((ang - uTime * 0.04) * 6.0)))
@@ -294,7 +297,8 @@ const surveyHaloMat = new THREE.ShaderMaterial({
                    * smoothstep(0.78, 0.79, r) * (1.0 - smoothstep(0.845, 0.855, r)) * 0.45;
 
       // Subtle slow vernier measurement arc sweeping around outer ring
-      float arcA = smoothstep(0.45, 0.96, cos(ang - uTime * 0.22)) * exp(-pow((r - 0.94) / 0.0075, 2.0)) * 0.65;
+      float dArc = (r - 0.94) / 0.0075;
+      float arcA = smoothstep(0.45, 0.96, cos(ang - uTime * 0.22)) * exp(-(dArc * dArc)) * 0.65;
 
       float mask = ringIn + ringMid + ringOut + tick12 + tick36 + arcA;
       float boost = 0.44 + 0.34 * uFocus + 0.28 * uExplode;

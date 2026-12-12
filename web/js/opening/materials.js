@@ -677,7 +677,8 @@ const skyDomeMat = new THREE.ShaderMaterial({
       col = mix(col, zenithCol, poleFade);
 
       // Tight low horizon haze blended smoothly into Golden Summit warm sunrise rim
-      float horBand = exp(-pow(vDir.y / 0.105, 2.0));
+      float horArg = vDir.y / 0.105;
+      float horBand = exp(-(horArg * horArg));
       vec3 horMist = mix(vec3(0.46, 0.58, 0.69), vec3(0.84, 0.64, 0.42), uDawnMix);
       col = mix(col, horMist, horBand * mix(0.26, 0.44, uDawnMix));
 

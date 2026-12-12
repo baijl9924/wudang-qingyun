@@ -671,7 +671,8 @@ export function buildMingBronzeCenser({
         return v;
       }
       void main() {
-        float y = vUv.y;
+        if (vUv.y <= 0.002 || vUv.y >= 0.998 || vUv.x <= 0.002 || vUv.x >= 0.998) discard;
+        float y = clamp(vUv.y, 0.0001, 1.0);
         // Three sinuous curling calligraphic sandalwood smoke tendrils drifting organically across the breeze!
         float drift = pow(y, 1.45) * 0.34;
         float s1 = sin(y * 8.4 - uTime * 1.15) * (0.045 + 0.16 * y) + drift;
@@ -681,16 +682,19 @@ export function buildMingBronzeCenser({
         float w2 = mix(0.014, 0.115, pow(y, 0.90));
         float w3 = mix(0.010, 0.075, pow(y, 0.85));
         float n = fbm(vec2(vUv.x * 5.2 + s1 * 2.4, y * 6.0 - uTime * 0.56));
-        float f1 = exp(-pow((vUv.x - 0.44 - s1) / max(w1, 0.006), 2.0));
-        float f2 = exp(-pow((vUv.x - 0.48 - s2) / max(w2, 0.006), 2.0)) * 0.68;
-        float f3 = exp(-pow((vUv.x - 0.40 - s3) / max(w3, 0.006), 2.0)) * 0.45;
+        float d1 = (vUv.x - 0.44 - s1) / max(w1, 0.006);
+        float d2 = (vUv.x - 0.48 - s2) / max(w2, 0.006);
+        float d3 = (vUv.x - 0.40 - s3) / max(w3, 0.006);
+        float f1 = exp(-(d1 * d1));
+        float f2 = exp(-(d2 * d2)) * 0.68;
+        float f3 = exp(-(d3 * d3)) * 0.45;
         float core = (f1 + f2 + f3) * smoothstep(0.18, 0.85, n);
-        float edgeX = smoothstep(0.0, 0.16, vUv.x) * smoothstep(0.0, 0.16, 1.0 - vUv.x);
-        float vertFade = smoothstep(0.0, 0.22, y) * (1.0 - smoothstep(0.45, 1.0, y));
+        float edgeX = smoothstep(0.02, 0.18, vUv.x) * smoothstep(0.02, 0.18, 1.0 - vUv.x);
+        float vertFade = smoothstep(0.02, 0.22, y) * (1.0 - smoothstep(0.45, 0.98, y));
         float alpha = core * edgeX * vertFade * (0.14 + 0.28 * uBoost) * uOpacity;
-        if (alpha < 0.005) discard;
+        if (!(alpha >= 0.005)) discard;
         vec3 col = mix(vec3(0.84, 0.89, 0.94), vec3(1.0, 0.92, 0.76), 0.34 + 0.48 * uBoost);
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

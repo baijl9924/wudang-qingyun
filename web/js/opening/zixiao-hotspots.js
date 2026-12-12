@@ -57,12 +57,14 @@ export function buildZixiaoHotspotsAndLoupe({
           if (r > 1.0) discard;
           float pulse = fract(uTime * 0.36 + uPhase * 0.15);
           float rippleR = 0.22 + pulse * 0.72;
-          float ripple = exp(-pow((r - rippleR) / 0.042, 2.0)) * (1.0 - pulse) * 0.70;
-          float outerRing = exp(-pow((r - mix(0.40, 0.50, uHover)) / 0.032, 2.0)) * (0.74 + 0.26 * uHover);
+          float drRip = (r - rippleR) / 0.042;
+          float drOut = (r - mix(0.40, 0.50, uHover)) / 0.032;
+          float ripple = exp(-(drRip * drRip)) * (1.0 - pulse) * 0.70;
+          float outerRing = exp(-(drOut * drOut)) * (0.74 + 0.26 * uHover);
           float coreDot = (1.0 - smoothstep(0.05, 0.14, r)) * (0.88 + 0.12 * uHover);
           float glow = exp(-r * r * 7.0) * (0.26 + 0.32 * uHover);
           float a = clamp(coreDot * 0.85 + outerRing * 0.65 + ripple * 0.52 + glow * 0.45, 0.0, 0.82) * uOpacity;
-          if (a < 0.01) discard;
+          if (!(a >= 0.01)) discard;
           vec3 col = mix(vec3(0.95, 0.82, 0.50), vec3(1.0, 0.97, 0.88), coreDot * 0.78 + uHover * 0.22);
           gl_FragColor = vec4(col, a);
         }

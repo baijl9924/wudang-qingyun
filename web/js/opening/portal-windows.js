@@ -126,9 +126,12 @@ export function createWindowSpotConeMaterial(isPortal) {
         float y = 1.0 - vUv.y;
         if (uIsPortal > 0.5) {
           float sx = vUv.x - y * 0.34;
-          float ray1 = exp(-pow((sx - 0.26) / 0.12, 2.0));
-          float ray2 = exp(-pow((sx - 0.56) / 0.16, 2.0)) * 0.85;
-          float ray3 = exp(-pow((sx - 0.80) / 0.11, 2.0)) * 0.52;
+          float r1 = (sx - 0.26) / 0.12;
+          float r2 = (sx - 0.56) / 0.16;
+          float r3 = (sx - 0.80) / 0.11;
+          float ray1 = exp(-(r1 * r1));
+          float ray2 = exp(-(r2 * r2)) * 0.85;
+          float ray3 = exp(-(r3 * r3)) * 0.52;
           float rays = (ray1 + ray2 + ray3) * smoothstep(0.0, 0.16, y) * (1.0 - smoothstep(0.56, 1.0, y));
           float edgeMask = smoothstep(0.0, 0.12, vUv.x) * smoothstep(0.0, 0.12, 1.0 - vUv.x);
           float mote = smoothstep(0.78, 0.96, n2(vUv * vec2(26.0, 18.0) + vec2(uTime * 0.15, -uTime * 0.20)));
@@ -602,7 +605,8 @@ export function createWindowVistaMaterial({ tex, win, isPortal, fogAct1 }) {
           float depthCue = (1.0 - uv.y) * 0.58 + (1.0 - lum) * 0.28 + 0.14 * sin(uv.x * 3.14159);
           rel = (depthCue - 0.46);
           float reliefZ = rel * 0.44 * (1.0 - uInspect * 0.52);
-          float wrapZ = pow((uv.x - 0.5) * 2.0, 2.0) * 0.24 * (1.0 - uInspect * 0.92);
+          float ux = (uv.x - 0.5) * 2.0;
+          float wrapZ = (ux * ux) * 0.24 * (1.0 - uInspect * 0.92);
           p.z += reliefZ + wrapZ;
         }
         vRelief = rel;
@@ -698,7 +702,8 @@ export function createWindowVistaMaterial({ tex, win, isPortal, fogAct1 }) {
 
             float sweepAxis = vUv.x * 0.78 + (1.0 - vUv.y) * 0.48;
             float sunFront = smoothstep(0.18, 0.96, uAnim) * 1.55 - 0.18;
-            float sunRibbon = exp(-pow((sweepAxis - sunFront) / 0.12, 2.0)) * (1.0 - veilAmt * 0.75) * (1.0 - smoothstep(0.84, 1.0, uAnim));
+            float sunArg = (sweepAxis - sunFront) / 0.12;
+            float sunRibbon = exp(-(sunArg * sunArg)) * (1.0 - veilAmt * 0.75) * (1.0 - smoothstep(0.84, 1.0, uAnim));
             revealCol += vec3(0.98, 0.92, 0.72) * sunRibbon * 0.34;
             col = mix(col, revealCol, uInspect);
           } else {
@@ -747,7 +752,8 @@ export function createWindowVistaMaterial({ tex, win, isPortal, fogAct1 }) {
 
         float sweepCycle = mod(t * 0.22 + vW.z * 0.07, 1.35);
         float diagCoord = vUv.x * 0.72 + vUv.y * 0.52;
-        float sheenBand = exp(-pow((diagCoord - (sweepCycle - 0.12)) / 0.095, 2.0));
+        float shArg = (diagCoord - (sweepCycle - 0.12)) / 0.095;
+        float sheenBand = exp(-(shArg * shArg));
         float sheenAmt = (uIsPortal > 0.5 ? 0.0 : sheenBand * smoothstep(0.25, 0.85, uLit) * (1.0 - uInspect) * (0.14 + 0.14 * uHover));
         float borderDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
         float goldEdgeGlint = (1.0 - smoothstep(0.0, 0.055, borderDist)) * ((uIsPortal > 0.5 ? 0.0 : 0.12 * smoothstep(0.35, 0.9, uLit)) + 0.22 * uHover) * (1.0 - uInspect);

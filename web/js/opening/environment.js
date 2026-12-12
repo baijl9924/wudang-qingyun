@@ -153,7 +153,8 @@ function makeLightCurtainMaterial(tex, aspect, { warmBack = false } = {}) {
 
         // Sunlit gold-leaf sheen following the Bagua cursor across the calligraphy strokes!
         float spot = exp(-dot(dl, dl) * 6.5) * uLight.z;
-        float band = exp(-pow((vUv.x - uLight.x) * uAspect * 1.5 + (vUv.y - uLight.y) * 0.9, 2.0) * 3.0) * uLight.z;
+        float bandArg = (vUv.x - uLight.x) * uAspect * 1.5 + (vUv.y - uLight.y) * 0.9;
+        float band = exp(-(bandArg * bandArg) * 3.0) * uLight.z;
         vec3 goldSheen = vec3(1.16, 0.80, 0.24);
         inkCol = mix(inkCol, goldSheen, clamp(spot * 0.75 + band * 0.34, 0.0, 0.88));
 

@@ -341,17 +341,22 @@ export function buildAct4Jinding({
         vec2 pr = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
 
         // Delicate astronomical rings & 8-direction Bagua compass ticks
-        float ringOuter = exp(-pow((r - 0.78) * 42.0, 2.0)) * 0.65;
-        float ringInner = exp(-pow((r - 0.52) * 38.0, 2.0)) * 0.55;
-        float ringCore  = exp(-pow((r - 0.26) * 34.0, 2.0)) * 0.35;
+        float dOuter = (r - 0.78) * 42.0;
+        float dInner = (r - 0.52) * 38.0;
+        float dCore  = (r - 0.26) * 34.0;
+        float ringOuter = exp(-(dOuter * dOuter)) * 0.65;
+        float ringInner = exp(-(dInner * dInner)) * 0.55;
+        float ringCore  = exp(-(dCore * dCore)) * 0.35;
         float sector8 = smoothstep(0.92, 0.99, abs(cos((ang - rot) * 4.0))) * smoothstep(0.54, 0.58, r) * (1.0 - smoothstep(0.74, 0.78, r));
 
         // Ethereal Yin-Yang S-curve light filament inside r < 0.52
         float sCurveX = sin(clamp(pr.y / 0.52, -1.0, 1.0) * 3.14159) * 0.19;
-        float sDist = abs(pr.x - sCurveX);
-        float taijiArc = exp(-pow(sDist * 26.0, 2.0)) * (1.0 - smoothstep(0.46, 0.53, r)) * 0.52;
-        float eyeA = exp(-pow(length(pr - vec2(0.0, 0.25)) * 20.0, 2.0)) * 0.58;
-        float eyeB = exp(-pow(length(pr - vec2(0.0, -0.25)) * 20.0, 2.0)) * 0.35;
+        float sDist = abs(pr.x - sCurveX) * 26.0;
+        float taijiArc = exp(-(sDist * sDist)) * (1.0 - smoothstep(0.46, 0.53, r)) * 0.52;
+        float dEyeA = length(pr - vec2(0.0, 0.25)) * 20.0;
+        float dEyeB = length(pr - vec2(0.0, -0.25)) * 20.0;
+        float eyeA = exp(-(dEyeA * dEyeA)) * 0.58;
+        float eyeB = exp(-(dEyeB * dEyeB)) * 0.35;
 
         float haloGlow = exp(-r * r * 3.2) * 0.16;
         float intensity = (ringOuter + ringInner + ringCore + sector8 * 0.38 + taijiArc + eyeA + eyeB + haloGlow)

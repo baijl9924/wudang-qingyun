@@ -295,7 +295,7 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
         if (r > 1.0) discard;
         float ang = atan(c.y, c.x);
 
-        float ease = 1.0 - pow(1.0 - uAge, 2.35);
+        float ease = 1.0 - pow(max(1.0 - uAge, 0.0001), 2.35);
         float lifeFade = (1.0 - smoothstep(0.45, 1.0, uAge)) * smoothstep(0.0, 0.03, uAge);
         float nBreak = 0.74 + 0.26 * vnoise(vec2(ang * 4.0 + uTime * 0.4, r * 10.0));
 
@@ -312,11 +312,16 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
         float r2 = 0.02 + max(0.0, ease - 0.11) * 0.78;
         float r3 = 0.00 + max(0.0, ease - 0.22) * 0.68;
 
-        float ring1Hi  = exp(-pow((r - r1) / 0.017, 2.0)) * 0.78;
-        float ring1Ink = exp(-pow((r - (r1 - 0.025)) / 0.020, 2.0)) * 0.52;
-        float ring2Hi  = exp(-pow((r - r2) / 0.015, 2.0)) * 0.56 * step(0.09, ease);
-        float ring2Ink = exp(-pow((r - (r2 - 0.022)) / 0.018, 2.0)) * 0.36 * step(0.09, ease);
-        float ring3Hi  = exp(-pow((r - r3) / 0.013, 2.0)) * 0.34 * step(0.20, ease);
+        float dr1 = (r - r1) / 0.017;
+        float dr1i = (r - (r1 - 0.025)) / 0.020;
+        float dr2 = (r - r2) / 0.015;
+        float dr2i = (r - (r2 - 0.022)) / 0.018;
+        float dr3 = (r - r3) / 0.013;
+        float ring1Hi  = exp(-(dr1 * dr1)) * 0.78;
+        float ring1Ink = exp(-(dr1i * dr1i)) * 0.52;
+        float ring2Hi  = exp(-(dr2 * dr2)) * 0.56 * step(0.09, ease);
+        float ring2Ink = exp(-(dr2i * dr2i)) * 0.36 * step(0.09, ease);
+        float ring3Hi  = exp(-(dr3 * dr3)) * 0.34 * step(0.20, ease);
 
         float coreDrop = exp(-r * r * 52.0) * (1.0 - smoothstep(0.0, 0.24, uAge)) * 0.55;
 
@@ -375,12 +380,14 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
         float u = uAge / 0.45;
         float x = (vUv.x - 0.5) * 2.0;
         float y = vUv.y;
-        float ease = 1.0 - pow(1.0 - u, 2.0);
+        float oneMinusU = max(1.0 - u, 0.0);
+        float ease = 1.0 - oneMinusU * oneMinusU;
         float life = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.32, 1.0, u));
 
         // Tiny sculpted water-drop crown & delicate mist puff right at waterline
-        float arch = exp(-pow((abs(x) - (0.12 + ease * 0.36)) / 0.12, 2.0))
-                   * exp(-pow((y - (0.28 + ease * 0.22)) / 0.28, 2.0));
+        float ax = (abs(x) - (0.12 + ease * 0.36)) / 0.12;
+        float ay = (y - (0.28 + ease * 0.22)) / 0.28;
+        float arch = exp(-(ax * ax)) * exp(-(ay * ay));
         float stem = exp(-x * x * 48.0) * (1.0 - smoothstep(0.10, 0.72 * ease + 0.15, y));
         float n = 0.65 + 0.35 * vnoise(vec2(x * 7.0, y * 6.0 - u * 5.0));
 
