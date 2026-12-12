@@ -50,14 +50,14 @@
     <!-- 01. Serene Poetic Closing Screen -->
     <header class="epi-poem">
       <p class="epi-poem-kicker sans">终章 · 大岳太和 · ALT 180M — 1612M</p>
-      <h2 class="epi-poem-quote">「云开见太和，步步皆武当。」</h2>
-      <p class="epi-poem-sub">六百年明代仙山古建实拍典藏 · 一轴青云道</p>
+      <h2 class="epi-poem-quote">「行尽万重岭，云开是太和。」</h2>
+      <p class="epi-poem-sub">海拔 180M 至 1612M · 三十四幅武当实拍长卷与造物展馆</p>
       <div class="epi-poem-actions">
         <button class="epi-hair-action" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰笺</button>
         <button class="epi-hair-action" id="epiGotoShopBtn" type="button">赏武当造物 · 3D 文创展馆 ↓</button>
         <button class="epi-hair-action subtle" id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
       </div>
-      <div class="epi-poem-nudge sans" aria-hidden="true">向下阅览三十四幅武当实拍长卷与武当造物 3D 展馆 ↓</div>
+      <div class="epi-poem-nudge sans" aria-hidden="true">向下展开三十四幅武当实拍长卷与造物展馆 ↓</div>
     </header>
 
     <!-- 02. Frameless 3D Perspective Photography Gallery + Altitude Comb Ruler -->
@@ -68,7 +68,7 @@
           <span class="wcat-alt-unit" id="wcatAltUnit">M</span>
         </div>
         <div class="wcat-info">
-          <h3 class="wcat-title" id="wcatTitle">玄岳门 · 治世玄岳石坊</h3>
+          <h3 class="wcat-title" id="wcatTitle">治世玄岳 · 明代石坊</h3>
           <div class="wcat-meta" id="wcatMeta"></div>
         </div>
         <div class="wcat-right">
@@ -106,10 +106,10 @@
       <div class="epi-index-head">
         <div>
           <p class="epi-index-kicker sans">行旅索引 · 亲赴大岳太和</p>
-          <h3>山上朝山 · 山下沉浸 · 行前细目</h3>
+          <h3>线上见山 · 线下问道 · 行前手札</h3>
         </div>
         <p class="epi-index-note sans">
-          线上「叠水天镜」与线下真山游线一一对应；以下五卷以细线目录收敛，轻点任意条目即可展开完整行程与贴士。
+          云端所见五境，皆可于真山步步印证。以下五卷收拢游线、换乘、山脚夜游与文史脉络，点开即阅。
         </p>
       </div>
       <div class="epi-acc-list" id="epiAccordionList"></div>
@@ -164,13 +164,13 @@
 
   <!-- HERO ENTRY VEIL (Unobstructed Ming 「治世玄岳」 Plaque + Odometer 00->100 + Orb) -->
   <section class="hero-veil" id="heroVeil">
-    <div class="hero-top-kicker sans">一轴青云道 · 叠水天镜 · 步步登高</div>
+    <div class="hero-top-kicker sans">明嘉靖三十一年石坊 · 海拔 180M — 1612M</div>
     <svg class="hero-title-svg" viewBox="0 0 640 96" aria-label="青云问道 · 武当">
       <text x="320" y="68" text-anchor="middle" fill="#F6F1E7"
         font-family="'WudangSerif','Noto Serif SC','Source Han Serif SC','Songti SC',serif"
         font-size="56" font-weight="600" letter-spacing="14">青云问道 · 武当</text>
     </svg>
-    <p class="hero-sub">穿过明代「治世玄岳」石牌坊，经三章古图实拍序幕步入叠水天镜</p>
+    <p class="hero-sub">越过明代「治世玄岳」石坊，循古图与真山实景，拾级至天柱金顶</p>
 
     <div class="hero-action-slot">
       <div class="hero-cta-cluster" id="heroCtaCluster">
@@ -193,7 +193,7 @@
         <div class="odo-track">
           <div class="odo-fill" id="odoFill"></div>
         </div>
-        <div class="hero-load-note sans" id="loadNote">正在铺展玄岳云雾与叠水天镜...</div>
+        <div class="hero-load-note sans" id="loadNote">山岚渐起，正在铺展玄岳云道……</div>
       </div>
     </div>
   </section>
@@ -203,7 +203,7 @@
     <a class="brand-mark" href="#openingTrack">
       <span class="seal-sq">道</span>
       <span class="brand-name">青云问道 · 武当</span>
-      <span class="brand-tag sans">大岳太和 · 数字文旅</span>
+      <span class="brand-tag sans">大岳太和 · 五幕实景</span>
     </a>
     <div class="top-actions sans">
       <button class="hair-btn" id="replayIntroBtn" type="button" style="display:none;">重温序幕</button>
@@ -224,25 +224,25 @@
     <div class="alt-track">
       <div class="alt-fill" id="altFill"></div>
       <button class="alt-stop active" data-p="0.00" type="button" aria-label="180米 玄岳启门">180M · 玄岳启门</button>
-      <button class="alt-stop" data-p="0.16" type="button" aria-label="600米 太子坡红墙">600M · 太子坡红墙</button>
-      <button class="alt-stop" data-p="0.33" type="button" aria-label="太极云桥 踏云登高">太极云桥 · 踏云登高</button>
+      <button class="alt-stop" data-p="0.16" type="button" aria-label="600米 九曲红墙">600M · 九曲红墙</button>
+      <button class="alt-stop" data-p="0.33" type="button" aria-label="720米 太极云桥">720M · 太极云桥</button>
       <button class="alt-stop" data-p="0.44" type="button" aria-label="780米 紫霄崇台">780M · 紫霄崇台</button>
       <button class="alt-stop" data-p="0.66" type="button" aria-label="1050米 南岩绝壁">1050M · 南岩绝壁</button>
       <button class="alt-stop" data-p="0.88" type="button" aria-label="1612米 天柱金顶">1612M · 天柱金顶</button>
-      <button class="alt-stop" data-p="1.00" type="button" aria-label="终章 图鉴与路线">终章 · 图鉴与路线</button>
+      <button class="alt-stop" data-p="1.00" type="button" aria-label="终章 画册手札">终章 · 画册手札</button>
     </div>
   </nav>
 
   <!-- BOTTOM-LEFT POETIC STAGE CAPTION -->
   <div class="stage-caption" id="stageCaption">
-    <div class="cap-kicker sans" id="capKicker">序 · 启门｜玄岳门 · 180M</div>
-    <h2 class="cap-title" id="capTitle">治世玄岳 · 穿云入镜</h2>
-    <p class="cap-desc sans" id="capDesc">向下轻滚滚轮，穿过明代石牌坊与山间晨雾，踏入第一重太子坡九曲红墙叠水天镜。</p>
+    <div class="cap-kicker sans" id="capKicker">序 · 启门｜玄岳石坊 · 180M</div>
+    <h2 class="cap-title" id="capTitle">治世玄岳 · 第一山门</h2>
+    <p class="cap-desc sans" id="capDesc">明嘉靖三十一年（1552）敕建石坊立于寅时晓雾中。越此四柱五楼，便离尘嚣，步入第一重叠水天镜。</p>
   </div>
 
   <!-- FIRST-10S SCROLL CUE -->
   <div class="scroll-cue sans" id="scrollCue">
-    <span class="scroll-cue-text">向下滚动 · 穿云踏阶登高</span>
+    <span class="scroll-cue-text">向下轻滚 · 循阶入山</span>
     <span class="scroll-cue-line"></span>
   </div>
 

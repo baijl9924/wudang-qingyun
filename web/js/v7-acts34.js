@@ -947,7 +947,7 @@ export function buildActs3And4({
   // Upper bronze frieze plaque ("两仪殿 · 龙头香") nestled cleanly between arch crown and eave beam
   const dPlaque = new THREE.Mesh(
     new THREE.BoxGeometry(1.16, 0.30, 0.055),
-    makePlaqueMaterial('两仪殿 · 龙头香', '1050M · 悬崖石龙')
+    makePlaqueMaterial('两仪殿 · 龙头香', '元延祐年 · 凌空石龙')
   );
   dPlaque.position.set(0, 1.69, 0.055);
   dragonArtifactGroup.add(dPlaque);
@@ -1588,9 +1588,9 @@ export function buildActs3And4({
   }
 
   // Authentic Wudang Three Heaven Gates elevation sequence (一天门 1334M -> 二天门 1400M -> 三天门 1440M -> 太和宫 1560M -> 金顶 1612M!)
-  buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.62, '一 天 门', '1334M · 过朝天宫入天门');
-  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1400M · 穿云渐明');
-  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1440M · 过太和问鼎');
+  buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.62, '一 天 门', '1334M · 越朝天宫');
+  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1400M · 破雾见松');
+  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1440M · 直指太和');
 
   // Slender sculpted multi-tier Wudang karst mountain spires strictly OUTSIDE Stairway 3 cheek-walls (min |x| >= 4.05m -> ZERO clipping & ZERO blocky drums!)
   for (const sd of [-1, 1]) {

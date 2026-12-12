@@ -12,29 +12,29 @@ const CHAPTERS = [
   {
     idx: 0,
     tag: '壹 · 敕建',
-    kicker: '世界文化遗产基因 · 明永乐敕建',
+    kicker: '明永乐敕建 · 大岳太和山',
     fromVal: 1412,
     toVal: 1424,
     suffix: '年',
-    text: '明永乐十年，三十万工匠依山就势敕建九宫八观。六百年后，这片世界文化遗产正以数字孪生与数智文旅重新醒来。'
+    text: '明永乐十年，三十万军民工匠入山，敕令顺山就势、不毁一峰。十二载成八宫二观，嘉靖间广为九宫八观——六百年风霜过，山与殿仍浑然一体。'
   },
   {
     idx: 1,
     tag: '贰 · 太极',
-    kicker: '祈福胜地 · 太极武当 · 海拔递升',
+    kicker: '太子坡 → 紫霄宫 → 南岩宫',
     fromVal: 600,
     toVal: 1050,
     suffix: 'M',
-    text: '循太子坡九曲红墙与紫霄宫观雅韵入山，过南岩绝壁与七十二峰云岚，在动静刚柔间感受太极武当的当代康养气韵。'
+    text: '过太子坡九曲丹墙，踏紫霄崇台青瓦，再抵南岩绝壁看七十二峰低伏。山愈峭，步愈缓——原来到武当，是山在教人慢下来。'
   },
   {
     idx: 2,
     tag: '叁 · 启程',
-    kicker: '迈向世界级文化旅游目的地',
+    kicker: '七十二峰朝大顶 · 六百载云海依旧',
     fromVal: 1412,
     toVal: 2026,
     suffix: '年',
-    text: '从六百年破晓金顶到「神武峡」文旅主轴与山下《武当一梦》新场景——此刻，自玄岳山门启步，云游真山真水。'
+    text: '六百年前，晨光先照上天柱铜殿；今日推开云雾，仍是同一座武当。此刻过玄岳门，自海拔一百八十米起步，逐级入山。'
   }
 ];
 
@@ -1077,7 +1077,7 @@ export function createWudangInterlude({
               <span class="wdi-counter-num">1412</span>
               <span class="wdi-counter-suffix">年</span>
             </div>
-            <div class="wdi-counter-kicker">世界文化遗产基因 · 明永乐敕建</div>
+            <div class="wdi-counter-kicker">明永乐敕建 · 大岳太和山</div>
           </div>
         </div>
         <div class="wdi-mid">
