@@ -19,7 +19,7 @@ import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=25';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=12';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=19';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=26';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=17';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=18';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=1';
 
 let epilogueModPromise = null;
