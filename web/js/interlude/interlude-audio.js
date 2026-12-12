@@ -1,7 +1,7 @@
 /** One transport for three short visual phrases. The stream and its panner
  * survive the cut. startScene3D owns the final crossfade, not a second player. */
 import { wudangAudio as shared, PENTATONIC_RATES as notes } from '../v7-audio-engine.js?v=7';
-import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=2';
+import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=3';
 
 export function createInterludeAudio(audio = shared) {
   let playing = false;

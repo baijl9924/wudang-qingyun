@@ -3,7 +3,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=25';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=26';
 import { buildActs3And4 } from './v7-acts34.js?v=46';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
 

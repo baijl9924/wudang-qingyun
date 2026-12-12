@@ -1,7 +1,7 @@
 /** Two passes, two workers. Pass 1 decodes only the poster + two small maps.
  * HTMLImageElement is also the retained-mode fallback; no second RGBA bitmap
  * or frame directory. Aborting a run cancels *both* the queue and its handles. */
-import { MANIFEST_URL, HEAD_FRAMES, readEdit, tallScreen } from './interlude-config.js?v=2';
+import { MANIFEST_URL, HEAD_FRAMES, readEdit, tallScreen } from './interlude-config.js?v=3';
 
 export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
   let edit = null;

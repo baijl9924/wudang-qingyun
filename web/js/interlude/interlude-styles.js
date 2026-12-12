@@ -1,6 +1,6 @@
 /** The projectionist's desk. All text comes from the same cut as the
  * photographs. Keep controls and captions native, not painted onto a canvas. */
-import { clamp01, ramp } from './interlude-config.js?v=2';
+import { clamp01, ramp } from './interlude-config.js?v=3';
 
 export function bindFullscreen() {
   const btn = document.getElementById('entryScreen');
