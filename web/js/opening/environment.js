@@ -468,10 +468,10 @@ if (typeof loadTex === 'function') {
     `
   });
 
-  for (const [url, px, py, pz, pw, ph, rotY, op, isXianshan] of [
-    ['/real_v7/official/wudang_xianshan_panorama.jpg', -62.0, 9.5, -52.0, 78, 30, 1.18, 0.48, true],
-    ['/real_v7/official/dayue_taihe_cloudsea.jpg',     -40.0, TERRACE2_Y + 9.4, -92.0, 64, 30, 1.12, 0.80, false],
-    ['/real_v7/photos_extra/liuzr_wd_12.jpg',          -44.0, TERRACE2_Y + 8.0, -64.0, 58, 28, 1.24, 0.72, false]
+  for (const [url, px, py, pz, pw, ph, rotY, op, isXianshan, actTier] of [
+    ['/real_v7/official/wudang_xianshan_panorama.webp', -62.0, 9.5, -52.0, 78, 30, 1.18, 0.48, true, 1],
+    ['/real_v7/official/dayue_taihe_cloudsea.webp',     -40.0, TERRACE2_Y + 9.4, -92.0, 64, 30, 1.12, 0.80, false, 2],
+    ['/real_v7/photos_extra/liuzr_wd_12.webp',          -44.0, TERRACE2_Y + 8.0, -64.0, 58, 28, 1.24, 0.72, false, 2]
   ]) {
     const pMat = makeDistantPeakPhotoMat(op);
     if (isXianshan) xianshanPanoramaMat = pMat;
@@ -481,14 +481,14 @@ if (typeof loadTex === 'function') {
     pMesh.renderOrder = -2;
     scene.add(pMesh);
     mountainMats.push(pMat);
-    distantPeakPhotos.push({ mat: pMat, url, baseOpacity: op, isXianshan });
+    distantPeakPhotos.push({ mat: pMat, url, baseOpacity: op, isXianshan, actTier, loaded: false });
   }
 }
 
-function ensureDistantPeakPhotos() {
-  if (distantPhotosLoaded) return;
-  distantPhotosLoaded = true;
+function ensureDistantPeakPhotos(maxTier = 1) {
   for (const dp of distantPeakPhotos) {
+    if (dp.loaded || dp.actTier > maxTier) continue;
+    dp.loaded = true;
     const t = deferredEnvTexLoader.load(dp.url);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = maxAniso;

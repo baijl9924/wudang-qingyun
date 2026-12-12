@@ -3,7 +3,7 @@
   "items": [
     {
       "id": "xuanyue_gate",
-      "img": "/real_v7/photos/xuanwu_gate.jpg",
+      "img": "/real_v7/photos/xuanwu_gate.webp",
       "act": "序·启门",
       "category": "山门云霞",
       "title": "治世玄岳 · 明代石坊",
@@ -21,7 +21,7 @@
     },
     {
       "id": "mozhen_well",
-      "img": "/real_v7/photos/mozhen_well.jpg",
+      "img": "/real_v7/photos/mozhen_well.webp",
       "act": "第一境·红墙",
       "category": "红墙古建",
       "title": "磨针古井 · 丹墙石门",
@@ -39,7 +39,7 @@
     },
     {
       "id": "taizipo_a",
-      "img": "/real_v7/photos/taizipo_a.jpg",
+      "img": "/real_v7/photos/taizipo_a.webp",
       "act": "第一境·红墙",
       "category": "红墙古建",
       "title": "九曲黄河墙 · 丹壁随山行",
@@ -57,7 +57,7 @@
     },
     {
       "id": "taizipo_b",
-      "img": "/real_v7/photos/taizipo_b.jpg",
+      "img": "/real_v7/photos/taizipo_b.webp",
       "act": "第一境·红墙",
       "category": "红墙古建",
       "title": "一里四门 · 朱门青阶",
@@ -75,7 +75,7 @@
     },
     {
       "id": "fuzhen_guan",
-      "img": "/real_v7/photos/fuzhen_guan.jpg",
+      "img": "/real_v7/photos/fuzhen_guan.webp",
       "act": "第一境·红墙",
       "category": "红墙古建",
       "title": "复真古观 · 依山朱门",
@@ -93,7 +93,7 @@
     },
     {
       "id": "yunyan_chubu",
-      "img": "/real_v7/photos/yunyan_chubu.jpg",
+      "img": "/real_v7/photos/yunyan_chubu.webp",
       "act": "第一境·红墙",
       "category": "红墙古建",
       "title": "复真仪门 · 云岩初步",
@@ -111,7 +111,7 @@
     },
     {
       "id": "wulong_zhenwu",
-      "img": "/real_v7/photos/wulong_zhenwu.jpg",
+      "img": "/real_v7/photos/wulong_zhenwu.webp",
       "act": "第一境·红墙",
       "category": "红墙古建",
       "title": "五龙宫 · 真武殿（当代复建）",
@@ -129,7 +129,7 @@
     },
     {
       "id": "zixiao_2025_b",
-      "img": "/gallery_real/zixiao_2025_b.jpg",
+      "img": "/gallery_real/zixiao_2025_b.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "紫霄御道 · 石狮长阶",
@@ -147,7 +147,7 @@
     },
     {
       "id": "zixiao_2025_a",
-      "img": "/gallery_real/zixiao_2025_a.jpg",
+      "img": "/gallery_real/zixiao_2025_a.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "紫霄福地 · 红墙山门",
@@ -165,7 +165,7 @@
     },
     {
       "id": "zixiao_taichi_dawn",
-      "img": "/real_v7/official/zixiao_taichi_dawn.jpg",
+      "img": "/real_v7/official/zixiao_taichi_dawn.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "紫霄崇台 · 太极晨练",
@@ -183,7 +183,7 @@
     },
     {
       "id": "zixiao_2025_c",
-      "img": "/gallery_real/zixiao_2025_c.jpg",
+      "img": "/gallery_real/zixiao_2025_c.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "紫霄宫阙 · 中轴崇台",
@@ -201,7 +201,7 @@
     },
     {
       "id": "zixiao_tiles",
-      "img": "/gallery_real/zixiao_tiles.jpg",
+      "img": "/gallery_real/zixiao_tiles.webp",
       "act": "第二境·紫霄",
       "category": "古建木构",
       "title": "紫霄青瓦 · 孔雀蓝釉",
@@ -219,7 +219,7 @@
     },
     {
       "id": "zixiao_dougong",
-      "img": "/real_v7/photos/zixiao_dougong.jpg",
+      "img": "/real_v7/photos/zixiao_dougong.webp",
       "act": "第二境·紫霄",
       "category": "古建木构",
       "title": "紫霄古殿 · 彩绘斗拱",
@@ -237,7 +237,7 @@
     },
     {
       "id": "zixiao_lattice",
-      "img": "/real_v7/photos/zixiao_lattice.jpg",
+      "img": "/real_v7/photos/zixiao_lattice.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "紫霄大殿 · 云外清都",
@@ -255,7 +255,7 @@
     },
     {
       "id": "zixiao_panorama",
-      "img": "/real_v7/photos/zixiao_panorama.jpg",
+      "img": "/real_v7/photos/zixiao_panorama.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "紫霄门洞 · 苍柏御道",
@@ -273,7 +273,7 @@
     },
     {
       "id": "zixiao_chaobai",
-      "img": "/real_v7/photos/zixiao_chaobai.jpg",
+      "img": "/real_v7/photos/zixiao_chaobai.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "朝拜古殿 · 铜炉红墙",
@@ -291,7 +291,7 @@
     },
     {
       "id": "wudang_kungfu_fuchen",
-      "img": "/real_v7/official/wudang_kungfu_fuchen.jpg",
+      "img": "/real_v7/official/wudang_kungfu_fuchen.webp",
       "act": "第二境·紫霄",
       "category": "紫霄宫观",
       "title": "古观晨烟 · 武当拂尘",
@@ -309,7 +309,7 @@
     },
     {
       "id": "qiongtai_zushi_lattice",
-      "img": "/real_v7/photos/zushi_lattice.jpg",
+      "img": "/real_v7/photos/zushi_lattice.webp",
       "act": "东线·琼台",
       "category": "古建木构",
       "title": "琼台中观 · 祖师格窗",
@@ -327,7 +327,7 @@
     },
     {
       "id": "qiongtai_temple",
-      "img": "/real_v7/photos/qiongtai_temple.jpg",
+      "img": "/real_v7/photos/qiongtai_temple.webp",
       "act": "东线·琼台",
       "category": "红墙古建",
       "title": "琼台中观 · 东线云门",
@@ -345,7 +345,7 @@
     },
     {
       "id": "sanqing_hall",
-      "img": "/gallery_real/sanqing_hall.jpg",
+      "img": "/gallery_real/sanqing_hall.webp",
       "act": "东线·琼台",
       "category": "古建木构",
       "title": "琼台中观 · 三清古殿",
@@ -363,7 +363,7 @@
     },
     {
       "id": "sanqing_lattice",
-      "img": "/gallery_real/sanqing_lattice.jpg",
+      "img": "/gallery_real/sanqing_lattice.webp",
       "act": "东线·琼台",
       "category": "古建木构",
       "title": "琼台三清 · 菱花格门",
@@ -381,7 +381,7 @@
     },
     {
       "id": "nanyan_palace",
-      "img": "/real_v7/photos/nanyan_palace.jpg",
+      "img": "/real_v7/photos/nanyan_palace.webp",
       "act": "第三境·绝壁",
       "category": "南岩绝壁",
       "title": "南岩绝壁 · 凌空丹墙",
@@ -399,7 +399,7 @@
     },
     {
       "id": "nanyan_dragon",
-      "img": "/gallery_real/nanyan_dragon.jpg",
+      "img": "/gallery_real/nanyan_dragon.webp",
       "act": "第三境·绝壁",
       "category": "南岩绝壁",
       "title": "元代龙头香 · 绝壁悬石梁",
@@ -417,7 +417,7 @@
     },
     {
       "id": "nanyan_dragon_hd",
-      "img": "/real_v7/photos/nanyan_dragon_hd.jpg",
+      "img": "/real_v7/photos/nanyan_dragon_hd.webp",
       "act": "第三境·绝壁",
       "category": "南岩绝壁",
       "title": "龙头香远眺 · 俯看万峰低",
@@ -435,7 +435,7 @@
     },
     {
       "id": "wudang_mists",
-      "img": "/real_v3/wudang_mists_real.jpg",
+      "img": "/real_v3/wudang_mists_real.webp",
       "act": "第三境·绝壁",
       "category": "山门云霞",
       "title": "七十二峰 · 墨黛云岚",
@@ -453,7 +453,7 @@
     },
     {
       "id": "sunset_wudang_a",
-      "img": "/real_v7/photos/sunset_wudang_a.jpg",
+      "img": "/real_v7/photos/sunset_wudang_a.webp",
       "act": "第三境·绝壁",
       "category": "山门云霞",
       "title": "云海天光 · 万道金霞",
@@ -471,7 +471,7 @@
     },
     {
       "id": "sunset_wudang_b",
-      "img": "/real_v7/photos/sunset_wudang_b.jpg",
+      "img": "/real_v7/photos/sunset_wudang_b.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "天门暮色 · 万峰云卷",
@@ -489,7 +489,7 @@
     },
     {
       "id": "dayue_taihe_cloudsea",
-      "img": "/real_v7/official/dayue_taihe_cloudsea.jpg",
+      "img": "/real_v7/official/dayue_taihe_cloudsea.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "大岳太和 · 紫金云海",
@@ -507,7 +507,7 @@
     },
     {
       "id": "zijincheng_shidian",
-      "img": "/real_v7/photos_extra/liuzr_wd_12.jpg",
+      "img": "/real_v7/photos_extra/liuzr_wd_12.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "紫金崖下 · 仿木石殿",
@@ -525,7 +525,7 @@
     },
     {
       "id": "zijincheng_cloud_pavilion",
-      "img": "/real_v7/photos_extra/toehk_cloud_1.jpg",
+      "img": "/real_v7/photos_extra/toehk_cloud_1.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "紫金崖阁 · 云雾群峰",
@@ -543,7 +543,7 @@
     },
     {
       "id": "sunrise_wudang",
-      "img": "/real_v7/photos/sunrise_wudang.jpg",
+      "img": "/real_v7/photos/sunrise_wudang.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "天柱云海 · 朝晖日出",
@@ -561,7 +561,7 @@
     },
     {
       "id": "jinding_classic",
-      "img": "/gallery_real/jinding_classic.jpg",
+      "img": "/gallery_real/jinding_classic.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "天柱金殿 · 苍穹龙脊",
@@ -579,7 +579,7 @@
     },
     {
       "id": "jindian_2025_b",
-      "img": "/gallery_real/jindian_2025_b.jpg",
+      "img": "/gallery_real/jindian_2025_b.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "永乐金殿 · 精铜榫卯",
@@ -597,7 +597,7 @@
     },
     {
       "id": "jindian_gisling",
-      "img": "/gallery_real/jindian_gisling.jpg",
+      "img": "/gallery_real/jindian_gisling.webp",
       "act": "第四境·问鼎",
       "category": "金顶圣境",
       "title": "金殿铜匾 · 蟠龙鎏金额",

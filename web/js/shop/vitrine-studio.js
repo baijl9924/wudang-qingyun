@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createWudangGltfLoader } from '../opening/gltf-loader.js?v=1';
 import {
   sanitizeGlbUrl, isReducedMotion, createPlinthTopTexture,
   createVitrinePbrMaps, buildFigurineMaterials, disposeObjectResources
@@ -161,9 +161,10 @@ export function createVitrineStudio({
       return;
     }
 
+    const isMobileVitrine = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || window.innerWidth < 820;
     const w = Math.max(240, canvasWrap.clientWidth || 640);
     const h = Math.max(240, canvasWrap.clientHeight || 440);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileVitrine ? 1.5 : 2));
     renderer.setSize(w, h, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
@@ -206,7 +207,8 @@ export function createVitrineStudio({
     keyLight = new THREE.DirectionalLight(0xfff1d6, 2.45);
     keyLight.position.set(3.6, 5.4, 4.4);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
+    const shadowRes = isMobileVitrine ? 1024 : 2048;
+    keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     Object.assign(keyLight.shadow.camera, { near: 1, far: 14, left: -2.6, right: 2.6, top: 2.6, bottom: -2.6 });
     keyLight.shadow.bias = -0.00018;
     keyLight.shadow.normalBias = 0.036;
@@ -272,7 +274,7 @@ export function createVitrineStudio({
     modelStage = new THREE.Group();
     plinthGroup.add(modelStage);
 
-    gltfLoader = new GLTFLoader();
+    gltfLoader = createWudangGltfLoader();
 
     canvasWrap.addEventListener('pointerdown', (e) => {
       if (orbit.dragging || !e.isPrimary) return;

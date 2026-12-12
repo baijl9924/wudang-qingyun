@@ -28,7 +28,8 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uFogColor: { value: fogAct1.clone() },
       uFogDensity: { value: 0.0108 },
       uWaterTint: { value: new THREE.Color(0x5c798c) },
-      uMorningMix: { value: 0.0 }
+      uMorningMix: { value: 0.0 },
+      uVogelTaps: { value: isMobile ? 5.0 : 8.0 }
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;
@@ -52,6 +53,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uniform float uFogDensity;
       uniform vec3 uWaterTint;
       uniform float uMorningMix;
+      uniform float uVogelTaps;
       varying vec4 vUv;
       varying vec3 vWorldPos;
 
@@ -89,26 +91,28 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
           }
         }
 
-        // 8-tap Golden-Angle Vogel Disk softened reflection (painterly Song-silk water, not harsh glass!)
+        // Adaptive Golden-Angle Vogel Disk softened reflection (8-tap desktop high, 5/4-tap mobile/saver — identical silk radius!)
         vec4 baseUv = vUv;
         float wSafe = max(baseUv.w, 0.001);
         baseUv.xy += distort * wSafe;
         vec3 refl = vec3(0.0);
         float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
+        float tapCount = clamp(uVogelTaps, 4.0, 8.0);
         for (int k = 0; k < 8; k++) {
           float fk = float(k);
+          if (fk >= tapCount) break;
           float ang = fk * 2.3999632;
-          float rr = sqrt((fk + 0.5) / 8.0) * blurR;
+          float rr = sqrt((fk + 0.5) / tapCount) * blurR;
           vec4 suv = baseUv;
           suv.xy += vec2(cos(ang), sin(ang)) * rr;
           vec3 tap = texture2DProj(tDiffuse, suv).rgb;
-          // IEEE-754 finite guard: prevent any HalfFloat NaN/Inf from poisoning all 8 Vogel taps into black blobs!
+          // IEEE-754 finite guard: prevent any HalfFloat NaN/Inf from poisoning Vogel taps into black blobs!
           if (!(tap.r >= 0.0 && tap.r < 32.0 && tap.g >= 0.0 && tap.g < 32.0 && tap.b >= 0.0 && tap.b < 32.0)) {
             tap = uWaterTint;
           }
           refl += tap;
         }
-        refl *= 0.125;
+        refl /= tapCount;
 
         // Schlick Fresnel grazing mirror boost with subtle celadon-ink water depth
         vec3 V = normalize(cameraPosition - vWorldPos);
@@ -595,6 +599,15 @@ function dispose() {
   try { waterNormalTex?.dispose(); } catch (_) {}
 }
 
+function setVogelTaps(taps) {
+  const clamped = THREE.MathUtils.clamp(Number(taps) || 8, 4, 8);
+  for (const m of mirrorTerraces) {
+    if (m.refl?.material?.uniforms?.uVogelTaps) {
+      m.refl.material.uniforms.uVogelTaps.value = clamped;
+    }
+  }
+}
+
   return {
     waterNormalTex,
     MAX_RIPPLES,
@@ -602,6 +615,7 @@ function dispose() {
     mirrorTerraces,
     hitPlanes,
     getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
+    setVogelTaps,
     triggerRipple,
     WATER_RING_DUR, waterClickRings, waterSplashMat,
     spawnWaterClickFX,

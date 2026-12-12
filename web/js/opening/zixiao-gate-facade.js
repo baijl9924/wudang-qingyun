@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildMingCourtyardLantern } from './zixiao-craft.js?v=8';
+import { buildMingCourtyardLantern } from './zixiao-craft.js?v=9';
 
 /**
  * Make crisp antique-gold & black-lacquer Ming Mountain Gate plaque texture (「紫 霄 福 地」)

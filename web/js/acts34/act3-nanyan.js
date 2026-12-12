@@ -9,7 +9,7 @@
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createWudangGltfLoader } from '../opening/gltf-loader.js?v=1';
 
 export function buildAct3Nanyan({
   THREE,
@@ -211,8 +211,8 @@ export function buildAct3Nanyan({
   const nanyanPineUniforms = { uTime: { value: 0 } };
 
   function loadDeferredNanyanPine() {
-    const pineLoader = new GLTFLoader();
-    pineLoader.load('/models/nanyan_cliff_pine.glb?v=5', (gltf) => {
+    const pineLoader = createWudangGltfLoader();
+    pineLoader.load('/models/nanyan_cliff_pine.glb?v=6', (gltf) => {
       if (!gltf || !gltf.scene) return;
       gltf.scene.traverse((obj) => {
         if (!obj.isMesh) return;
@@ -588,13 +588,13 @@ export function buildAct3Nanyan({
          Placed directly inside the Stairway 2 & Act 3 cliff frustum for 1050M depth!
      -------------------------------------------------------------------------- */
   const act3DeferredPhotoBindings = [
-    { url: '/gallery_real/nanyan_dragon.jpg', mat: dragonPhotoMat }
+    { url: '/gallery_real/nanyan_dragon.webp', mat: dragonPhotoMat }
   ];
 
   for (const vp of [
-    { url: '/real_v7/official/dayue_taihe_cloudsea.jpg', pos: [-34.5, TERRACE3_Y + 5.8, -148.0], rotY: 0.62, w: 54.0, h: 28.0, op: 0.86 },
-    { url: '/real_v7/photos_extra/liuzr_wd_12.jpg', pos: [-36.0, TERRACE3_Y + 8.4, -178.0], rotY: 0.42, w: 56.0, h: 29.0, op: 0.80 },
-    { url: '/real_v7/official/dayue_taihe_cloudsea.jpg', pos: [32.0, TERRACE3_Y + 7.2, -178.0], rotY: -0.42, w: 52.0, h: 27.0, op: 0.76 }
+    { url: '/real_v7/official/dayue_taihe_cloudsea.webp', pos: [-34.5, TERRACE3_Y + 5.8, -148.0], rotY: 0.62, w: 54.0, h: 28.0, op: 0.86 },
+    { url: '/real_v7/photos_extra/liuzr_wd_12.webp', pos: [-36.0, TERRACE3_Y + 8.4, -178.0], rotY: 0.42, w: 56.0, h: 29.0, op: 0.80 },
+    { url: '/real_v7/official/dayue_taihe_cloudsea.webp', pos: [32.0, TERRACE3_Y + 7.2, -178.0], rotY: -0.42, w: 52.0, h: 27.0, op: 0.76 }
   ]) {
     const vMat = makePanoramicPhotoMat(photoFallbackTex, {
       flipX: false,
@@ -747,7 +747,7 @@ export function buildAct3Nanyan({
     // 2. Real photographic cliffside cloud puffs + deep valley cloud-sea gentle drift
     nanyanCloudSeaMat.uniforms.uTime.value = t;
     nanyanCloudSeaMat.uniforms.uNanyanMix.value = nanyanMix;
-    nanyanCloudSea.visible = camZ < -90.0 && camZ > -192.0;
+    nanyanCloudSea.visible = camZ < -72.0 && camZ > -192.0;
     for (const rb of cliffMistRibbons) {
       rb.mat.uniforms.uTime.value = t;
       rb.mat.uniforms.uStrength.value = rb.baseOp * (0.72 + 0.32 * nanyanMix + 0.16 * mistGateMix);

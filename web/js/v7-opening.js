@@ -4,23 +4,25 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=21';
-import { buildActs3And4 } from './v7-acts34.js?v=32';
+import { buildActs3And4 } from './v7-acts34.js?v=44';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=6';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
 } from './opening/scene-data.js?v=10';
-import { createOpeningMaterials } from './opening/materials.js?v=11';
+import { createOpeningMaterials } from './opening/materials.js?v=12';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=12';
 import { buildMountainEnvironment } from './opening/environment.js?v=17';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=15';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=25';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=12';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=19';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=27';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=17';
-import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=1';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=26';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=13';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=25';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=29';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=18';
+import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=2';
+import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=1';
+import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=1';
 
 let epilogueModPromise = null;
 const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=23')));
@@ -46,86 +48,11 @@ function initLazyV7Epilogue(opts) {
 gsap.registerPlugin(ScrollTrigger);
 
 /* ============================================================================
-   1. RENDERER, SCENE, DUAL HDRI IBL & PRELOADER
+   1. IMMEDIATE 60FPS PRELOADER SHELL & TIME-SLICED 3D BOOT PIPELINE
    ============================================================================ */
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 820;
 const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stageEl = document.getElementById('gl-stage');
-
-let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-} catch (_) {
-  document.body.classList.remove('locked');
-  document.body.classList.add('in-epilogue');
-  ['heroVeil', 'entryMistVeil', 'gateLayer', 'openingTrack'].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
-  loadEpilogueMod().then((m) => m.initV7Epilogue({ onReturnTo3D: () => {}, onReturnToGate: () => {} })).catch(() => {});
-  throw new Error('WebGL unavailable: degraded gracefully to Act 5 Epilogue');
-}
-const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-let curDpr = maxDpr;
-renderer.setPixelRatio(curDpr);
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.96;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-stageEl.appendChild(renderer.domElement);
-renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; }, false);
-renderer.domElement.addEventListener('webglcontextrestored', () => { state.glPaused = false; }, false);
-
-const scene = new THREE.Scene();
-const FOG_ACT1 = new THREE.Color(0xc4d4e0);      // 卯时晓雾 · 微暖天青岚
-const FOG_ACT2 = new THREE.Color(0xcadbe7);      // 辰时晴岚 · 宣纸清天光
-const FOG_ACT3 = new THREE.Color(0xa6bccd);      // 巳时南岩 · 深邃青黛崖岚
-const FOG_MIST_GATE = new THREE.Color(0xe6d4ba); // 三天门暖金流云微曦
-const FOG_ACT4 = new THREE.Color(0xe4cca8);      // 金顶破晓晨霞（克制不过曝）
-scene.background = FOG_ACT1.clone();
-scene.fog = new THREE.FogExp2(FOG_ACT1.getHex(), 0.0046);
-
-// True Physically-Based IBL: Instant PMREM RoomEnvironment -> Dual Poly Haven 1K HDRI
-const pmremGen = new THREE.PMREMGenerator(renderer);
-pmremGen.compileEquirectangularShader();
-const envFallbackTex = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
-let envDawnTex = null;
-let envSunriseTex = null;
-let activeEnvKey = 'fallback';
-scene.environment = envFallbackTex;
-scene.environmentIntensity = 0.78;
-
-let pageDisposed = false;
-let dawnHdriRequested = false;
-let sunriseHdriRequested = false;
-let sunriseHdriTimer = 0;
-const hdrLoader = new HDRLoader();
-function ensureDawnHdri() {
-  if (dawnHdriRequested || pageDisposed) return;
-  dawnHdriRequested = true;
-  hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
-    if (pageDisposed) { hdr.dispose(); return; }
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
-    envDawnTex = pmremGen.fromEquirectangular(hdr).texture;
-    hdr.dispose();
-    if (activeEnvKey === 'fallback') { scene.environment = envDawnTex; activeEnvKey = 'dawn'; }
-  }, undefined, () => {});
-}
-function ensureSunriseHdri() {
-  if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
-  if (sunriseHdriRequested || pageDisposed) return;
-  sunriseHdriRequested = true;
-  hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
-    if (pageDisposed) { hdr.dispose(); return; }
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
-    envSunriseTex = pmremGen.fromEquirectangular(hdr).texture;
-    hdr.dispose();
-  }, undefined, () => {});
-}
-
-const camera = new THREE.PerspectiveCamera(44.5, window.innerWidth / window.innerHeight, 0.15, 420);
-camera.position.set(0, 1.42, 5.4);
-camera.lookAt(0.0, 1.72, -26.0);
-
 const enterBtn = document.getElementById('enterBtn');
 const enterMutedBtn = document.getElementById('enterMutedBtn');
 const heroVeilEl = document.getElementById('heroVeil');
@@ -136,122 +63,15 @@ const odoFillEl = document.getElementById('odoFill');
 const odoTagEl = document.getElementById('odoTag');
 const loadNote = document.getElementById('loadNote');
 const replayIntroBtn = document.getElementById('replayIntroBtn');
+const earlyGateCloudBand = document.getElementById('gateCloudBand');
+const earlyRouteBtn = document.getElementById('routeBtn');
 
-let assetsReady = false;
-let preloadTimedOut = false;
-let rawLoadProgress = 0.0;
-let odoPct = 0.0;
-let heroReady = false;
-let compiledOnce = false;
-let pass1Preloaded = false;
-let interlude = null;
+const FOG_ACT1 = new THREE.Color(0xc4d4e0);      // 卯时晓雾 · 微暖天青岚
+const FOG_ACT2 = new THREE.Color(0xcadbe7);      // 辰时晴岚 · 宣纸清天光
+const FOG_ACT3 = new THREE.Color(0xa6bccd);      // 巳时南岩 · 深邃青黛崖岚
+const FOG_MIST_GATE = new THREE.Color(0xe6d4ba); // 三天门暖金流云微曦
+const FOG_ACT4 = new THREE.Color(0xe4cca8);      // 金顶破晓晨霞（克制不过曝）
 
-function triggerSilentPreloadAndCompile() {
-  if (!pass1Preloaded && interlude) {
-    pass1Preloaded = true;
-    interlude.preloadPass1();
-  }
-  if (!compiledOnce && heroReady && assetsReady && renderer.compileAsync) {
-    compiledOnce = true;
-    requestAnimationFrame(() => setTimeout(() => {
-      if (!pageDisposed) renderer.compileAsync(scene, camera).catch(() => {});
-    }, 120));
-  }
-}
-
-function isInterludeHeadReady() {
-  if (!interlude) return false;
-  const st = interlude.getState();
-  if (typeof st.headReady === 'boolean') return st.headReady;
-  return (st.loadedFrames || 0) >= 48;
-}
-
-function syncOdoDom(pct) {
-  const shown = Math.min(100, Math.floor(pct));
-  if (odoNumEl) odoNumEl.textContent = shown >= 100 ? '100' : String(shown).padStart(2, '0');
-  if (odoFillEl) odoFillEl.style.width = `${pct.toFixed(1)}%`;
-}
-
-function getPreloaderTarget(readyNow) {
-  const ist = interlude ? interlude.getState() : null;
-  const headRatio = ist ? Math.min(1.0, (ist.loadedFrames || 0) / 48.0) : 0.0;
-  const combined = rawLoadProgress * 0.45 + headRatio * 0.55;
-  return readyNow ? 100.0 : Math.min(96.0, 10.0 + combined * 86.0);
-}
-
-function completeHeroPreloader() {
-  if (heroReady) return;
-  heroReady = true;
-  assetsReady = true;
-  rawLoadProgress = 1.0;
-  odoPct = 100.0;
-  syncOdoDom(100.0);
-  if (odoTagEl) odoTagEl.textContent = '云台已备';
-  if (loadNote) loadNote.textContent = '云开雾散，山门已启';
-  if (enterBtn) enterBtn.disabled = false;
-  if (enterMutedBtn) enterMutedBtn.disabled = false;
-  if (heroVeilEl) heroVeilEl.classList.add('ready');
-  if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
-  triggerSilentPreloadAndCompile();
-}
-
-function updatePreloader(dt) {
-  if (heroReady) return;
-  const readyNow = (assetsReady && isInterludeHeadReady()) || preloadTimedOut;
-  if (preloadTimedOut || (prefersReduced && readyNow)) { completeHeroPreloader(); return; }
-  const targetPct = getPreloaderTarget(readyNow);
-  odoPct = Math.min(targetPct, odoPct + Math.max(42.0, (targetPct - odoPct) * 6.4) * dt);
-  syncOdoDom(odoPct);
-  if (readyNow && odoPct >= 99.6) completeHeroPreloader();
-}
-
-const loadMgr = new THREE.LoadingManager(
-  () => {
-    rawLoadProgress = 1.0;
-    assetsReady = true;
-    if (!heroReady) { odoPct = Math.max(odoPct, getPreloaderTarget(false)); syncOdoDom(odoPct); }
-    triggerSilentPreloadAndCompile();
-  },
-  (_u, l, t) => {
-    if (t > 0) rawLoadProgress = Math.max(rawLoadProgress, l / t);
-    if (!heroReady) {
-      odoPct = Math.max(odoPct, getPreloaderTarget(false));
-      syncOdoDom(odoPct);
-      if (loadNote) loadNote.textContent = `正在铺展武当古图与云台实景（${l} / ${t}）……`;
-    }
-  }
-);
-setTimeout(() => {
-  if (!assetsReady) {
-    rawLoadProgress = 1.0;
-    assetsReady = true;
-    triggerSilentPreloadAndCompile();
-  }
-}, 4000);
-setTimeout(() => {
-  if (!heroReady) {
-    preloadTimedOut = true;
-  }
-}, 6500);
-
-const texLoader = new THREE.TextureLoader(loadMgr);
-const deferredTexLoader = new THREE.TextureLoader();
-const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-function loadTex(url, srgb = true, rx = 1, ry = 1) {
-  const t = (heroReady ? deferredTexLoader : texLoader).load(url);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = maxAniso;
-  if (rx !== 1 || ry !== 1) {
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(rx, ry);
-  }
-  return t;
-}
-
-/* ============================================================================
-   2. SHARED MUTABLE STATE & SCENE SUBSYSTEM ASSEMBLY
-   ============================================================================ */
 const state = {
   entered: false,
   targetP: 0.0,
@@ -284,6 +104,103 @@ const state = {
   camCurLook: new THREE.Vector3(0.0, 1.72, -26.0)
 };
 
+let pageDisposed = false;
+let assetsReady = false;
+let preloadTimedOut = false;
+let rawLoadProgress = 0.0;
+let heroReady = false;
+let pass1Preloaded = false;
+let interlude = null;
+let pendingRouteJump = false;
+let mainLoopStarted = false;
+let preloaderRafId = 0;
+let preloaderLastTs = 0;
+
+if (earlyRouteBtn) {
+  earlyRouteBtn.addEventListener('click', () => {
+    if (!scrollCtrl) pendingRouteJump = true;
+  });
+}
+
+function isInterludeHeadReady() {
+  if (!interlude) return false;
+  const st = interlude.getState();
+  if (typeof st.headReady === 'boolean') return st.headReady;
+  return (st.loadedFrames || 0) >= 48;
+}
+
+function getInterludeHeadRatio() {
+  if (!interlude) return 0.0;
+  const st = interlude.getState();
+  if (st.headReady === true) return 1.0;
+  return Math.min(1.0, (st.loadedFrames || 0) / 48.0);
+}
+
+function triggerSilentPreloadAndCompile() {
+  if (!pass1Preloaded && interlude) {
+    pass1Preloaded = true;
+    interlude.preloadPass1();
+  }
+}
+
+const preloader = createStagedPreloader({
+  odoNumEl,
+  odoFillEl,
+  odoTagEl,
+  loadNoteEl: loadNote,
+  enterBtn,
+  enterMutedBtn,
+  heroVeilEl,
+  entryMistVeilEl,
+  prefersReduced,
+  onComplete: () => {
+    heroReady = true;
+    assetsReady = true;
+    rawLoadProgress = 1.0;
+    triggerSilentPreloadAndCompile();
+  }
+});
+
+function completeHeroPreloader() {
+  preloader.completeNow();
+}
+
+function stopPreloaderRaf() {
+  if (preloaderRafId) {
+    cancelAnimationFrame(preloaderRafId);
+    preloaderRafId = 0;
+  }
+}
+
+function preloaderRafTick(now) {
+  if (pageDisposed || mainLoopStarted) {
+    preloaderRafId = 0;
+    return;
+  }
+  const dt = preloaderLastTs > 0 ? Math.min(0.05, Math.max(0.001, (now - preloaderLastTs) * 0.001)) : 0.016;
+  preloaderLastTs = now;
+  if (!document.hidden) {
+    state.simTime += dt;
+    preloader.tick(dt);
+    if (earlyGateCloudBand && !prefersReduced && !state.entered && !state.portalZooming) {
+      earlyGateCloudBand.style.transform = `translate3d(${(Math.sin(state.simTime * 0.35) * 18).toFixed(1)}px, 0.0px, 0)`;
+    }
+    if (hud) hud.updateBaguaCursor(dt);
+  }
+  preloaderRafId = requestAnimationFrame(preloaderRafTick);
+}
+if (typeof requestAnimationFrame === 'function') {
+  preloaderRafId = requestAnimationFrame(preloaderRafTick);
+}
+
+const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+const adaptiveQuality = createAdaptiveQualityController({ isMobile, maxDpr });
+let curDpr = maxDpr, renderer = null, scene = null, camera = null, pmremGen = null;
+let envFallbackTex = null, envDawnTex = null, envSunriseTex = null, activeEnvKey = 'fallback';
+let dawnHdriRequested = false, sunriseHdriRequested = false;
+let sunriseHdriTimer = 0, assetsFallbackTimer = 0, preloadTimeoutTimer = 0;
+let hdrLoader = null, loadMgr = null, texLoader = null, deferredTexLoader = null, maxAniso = 4;
+
 const raycaster = new THREE.Raycaster();
 const timer = new THREE.Timer();
 timer.connect(document);
@@ -291,42 +208,76 @@ const samplePosTmp = new THREE.Vector3();
 const sampleLookTmp = new THREE.Vector3();
 const sampleRoute = (p) => sampleRoutePure(p, THREE, samplePosTmp, sampleLookTmp);
 
-const materials = createOpeningMaterials({ scene, loadTex, fogAct1: FOG_ACT1, maxAniso, isMobile });
-const {
-  bluestoneMaps, tileMaps, taijiArrayTex,
-  curSunDir, curSunColor, redWallMat, slateWallMat, basaltWallMat, stoneMat, archMats,
-  copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat,
-  hemiLight, dirLight, artifactSpot, cloudPuffTexs, cloudSeaRealTex,
-  skyDomeMat, skyDome, makeMingCurvedEaveGeo, addCurvedArchRoof
-} = materials;
+let materials = null;
+let bluestoneMaps = null, tileMaps = null, taijiArrayTex = null;
+let curSunDir = null, curSunColor = null, archMats = null;
+let hemiLight = null, dirLight = null, artifactSpot = null, skyDomeMat = null, skyDome = null;
+let mirrorWater = null, mirrorTerrace1 = null, mirrorTerraces = null;
+let getActiveTerraceIdx = null, getActiveMirrorByIdx = null, setActiveTerrace = null, triggerRipple = null, updateWaterClickRings = null;
+let archSystem = null, floatingSteps = null, underCloudMat = null, cascadeMat = null, archPortalMat = null, archPortalMesh = null, skylightCloudMat = null, sunbeamMat = null;
+let envSystem = null, mountainRingEntries = null, mountainMats = null, moteMat = null, cloudSheets = null, update3DLightCurtainsInner = null, updateFloatingLeaves = null;
+let winBeams = null, interactables = null, windowEntries = null, artifactGroup = null, updateWindowsAndBeams = null;
+let zixiaoDiorama = null;
+let acts34 = null;
+let cloudIp = null;
+let postFx = null, cinePass = null, renderOne3DFrame = () => {};
+let audioAdapter = null, updateEpilogueAudio = () => {}, syncAudioStemsForProgress = () => {}, initAudio = () => {}, playWaterDropChime = () => {}, syncAudioUI = () => {}, toggleAudio = () => {};
+let hudRef = null, hud = null;
+let gateLayer = null, gateArchWrap = null, gatePeaks = null, gateCloudBand = null;
+let updateStageUI = null, updateFloatingArtworkLabels = null, updateBaguaCursor = null, trackDwell = null;
+let scrollCtrl = null, epilogue = null, syncEpilogueScrollState = null;
 
-let envSystem = null;
-const mirrorWater = createMirrorWaterSystem({
-  scene, loadTex, isMobile, fogAct1: FOG_ACT1, curDpr, taijiArrayTex, state,
-  getFloatingLeaves: () => (envSystem ? envSystem.floatingLeaves : []),
-  playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz)
-});
-const {
-  mirrorTerrace1, mirrorTerraces,
-  getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
-  triggerRipple, updateWaterClickRings
-} = mirrorWater;
+function loadTex(url, srgb = true, rx = 1, ry = 1) {
+  const t = (heroReady ? deferredTexLoader : texLoader).load(url);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = maxAniso;
+  if (rx !== 1 || ry !== 1) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+  }
+  return t;
+}
 
-const archSystem = buildTerrace12Architecture({ scene, fogAct1: FOG_ACT1, materials });
-const {
-  floatingSteps, underCloudMat,
-  cascadeMat, archPortalMat, archPortalMesh,
-  skylightCloudMat, sunbeamMat
-} = archSystem;
+function ensureEnvironmentIbl() {
+  if (pageDisposed || !renderer || !scene || envFallbackTex) return;
+  pmremGen = new THREE.PMREMGenerator(renderer);
+  envFallbackTex = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
+  if (activeEnvKey === 'fallback') scene.environment = envFallbackTex;
+}
 
-envSystem = buildMountainEnvironment({ scene, fogAct1: FOG_ACT1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex });
-const {
-  mountainRingEntries, mountainMats, moteMat, cloudSheets,
-  update3DLightCurtains: update3DLightCurtainsInner,
-  updateFloatingLeaves
-} = envSystem;
+function ensureDawnHdri() {
+  if (dawnHdriRequested || pageDisposed || !hdrLoader || !renderer) return;
+  ensureEnvironmentIbl();
+  if (!pmremGen) return;
+  dawnHdriRequested = true;
+  pmremGen.compileEquirectangularShader();
+  hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
+    if (pageDisposed) { hdr.dispose(); return; }
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    envDawnTex = pmremGen.fromEquirectangular(hdr).texture;
+    hdr.dispose();
+    if (activeEnvKey === 'fallback' && scene) { scene.environment = envDawnTex; activeEnvKey = 'dawn'; }
+  }, undefined, () => {});
+}
+
+function ensureSunriseHdri() {
+  if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
+  if (sunriseHdriRequested || pageDisposed || !hdrLoader || !renderer) return;
+  ensureEnvironmentIbl();
+  if (!pmremGen) return;
+  sunriseHdriRequested = true;
+  pmremGen.compileEquirectangularShader();
+  hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
+    if (pageDisposed) { hdr.dispose(); return; }
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    envSunriseTex = pmremGen.fromEquirectangular(hdr).texture;
+    hdr.dispose();
+  }, undefined, () => {});
+}
 
 function update3DLightCurtains(t, dt) {
+  if (!update3DLightCurtainsInner) return;
   update3DLightCurtainsInner({
     t, dt,
     gateActive: Boolean(state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting),
@@ -337,119 +288,12 @@ function update3DLightCurtains(t, dt) {
   });
 }
 
-const winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1: FOG_ACT1, materials, deferBeams: true });
-const {
-  interactables, windowEntries, artifactGroup, updateWindowsAndBeams
-} = winBeams;
-
-const zixiaoDiorama = buildZixiaoRoyalPlaza({
-  scene, loadTex, fogAct1: FOG_ACT1, materials, interactables
-});
-
-const acts34 = buildActs3And4({
-  THREE,
-  scene,
-  materials: {
-    redWallMat, slateWallMat, basaltWallMat, stoneMat, copingMat,
-    bronzeMat, timberMat, glazedTileMat, glazedEaveMats, bluestoneMaps,
-    fogColor: FOG_ACT1
-  },
-  helpers: { makeMingCurvedEaveGeo, addCurvedArchRoof },
-  loadTex,
-  skyAssets: { cloudPuffTexs, cloudSeaRealTex },
-  TERRACE2_Y, TERRACE3_Y, TERRACE4_Y,
-  interactables,
-  windowMeta: WINDOWS,
-  onPlayFoley: (type, opts = {}) => {
-    if (!state.audioOn) return;
-    if (type === 'crane_call') wudangAudio.playCraneCall?.(opts);
-  }
-});
-
-let hudRef = null;
-const cloudIp = buildCloudIpApparitions({
-  scene,
-  archPortalMat,
-  archPortalMesh,
-  interactables,
-  fogAct1: FOG_ACT1,
-  loadMgr,
-  maxAniso,
-  isMobile,
-  onUnlockWonder: (id) => {
-    if (!state.unlockedWonders.includes(id)) {
-      state.unlockedWonders.push(id);
-      if (hudRef && typeof hudRef.showWonderToast === 'function') {
-        hudRef.showWonderToast(id);
-      }
-      if (state.audioOn && !state.inspecting) {
-        wudangAudio.playDaoistQing({ gain: 0.24, rate: id === 'feishu_nanyan' ? PENTATONIC_RATES.QING_C5 : PENTATONIC_RATES.QING_G4, pan: 0 });
-        if (id === 'taiji_cloud' || id === 'feishu_nanyan') wudangAudio.playSilkWindSwish?.({ pan: 0, intensity: 0.55 });
-      }
-    }
-  },
-  onPlayFoley: (type, opts = {}) => {
-    if (!state.audioOn) return;
-    if (type === 'silk_wind' || type === 'feishu_whoosh') {
-      wudangAudio.playSilkWindSwish(opts);
-    } else if (type === 'feishu_chirp') {
-      wudangAudio.playFeishuChirp?.(opts);
-    } else if (type === 'xuanwu_breath') {
-      wudangAudio.playCelestialSubBreath(opts);
-    }
-  }
-});
-
-/* ============================================================================
-   3. 4x MSAA HALF-FLOAT COMPOSER & SPATIAL WEB AUDIO 5-ACT ENGINE ADAPTER
-   ============================================================================ */
-const postFx = createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr });
-const { cinePass, renderOne3DFrame } = postFx;
-
 let lastChimeTerrace = 0;
 let acts34Primed = false;
-const audioAdapter = createOpeningAudioAdapter({
-  wudangAudio, state, camera, getInterlude: () => interlude
-});
-const {
-  updateEpilogueAudio, initAudio, playWaterDropChime, syncAudioUI, toggleAudio
-} = audioAdapter;
 
 /* ============================================================================
-   5. HUD/INSPECT & SCROLL/PORTAL CONTROLLERS (Acyclic Wiring via Getter)
+   6. MAIN ANIMATION LOOP & STAGED BOOT ORCHESTRATION
    ============================================================================ */
-let scrollCtrl = null;
-const hud = createOpeningHudAndInspect({
-  THREE, camera, renderer, acts34, zixiaoDiorama, cloudIp, artifactGroup, windowEntries,
-  interactables, raycaster, mirrorWater, wudangAudio, state,
-  getScrollCtrl: () => scrollCtrl
-});
-hudRef = hud;
-const {
-  gateLayer, gateArchWrap, gatePeaks, gateCloudBand,
-  updateStageUI, updateFloatingArtworkLabels, updateBaguaCursor, trackDwell
-} = hud;
-
-scrollCtrl = createScrollAndPortalController({
-  THREE, gsap, ScrollTrigger, camera, renderer, stageEl, prefersReduced,
-  heroVeilEl, entryMistVeilEl, portalFlashVeilEl, enterBtn, enterMutedBtn, replayIntroBtn,
-  hud, mirrorWater, wudangAudio,
-  audioHooks: { updateEpilogueAudio, initAudio, syncAudioUI, toggleAudio },
-  renderOne3DFrame, completeHeroPreloader, triggerSilentPreloadAndCompile,
-  getHeroReady: () => heroReady,
-  getAssetsReady: () => assetsReady,
-  setPass1Preloaded: (v) => { pass1Preloaded = v; },
-  setPreloaderInterlude: (inst) => { interlude = inst; },
-  createWudangInterlude, initV7Epilogue: initLazyV7Epilogue, state,
-  getTimerElapsed: () => timer.getElapsed()
-});
-const { epilogue, syncEpilogueScrollState } = scrollCtrl;
-
-/* ============================================================================
-   6. MAIN ANIMATION LOOP & GPU RESOURCE DISPOSAL
-   ============================================================================ */
-let emaMs = 16.6;
-let lowCount = 0;
 let lastWakeTs = -10;
 let lastCascadeRipple = 0;
 let focusMixGlobal = 0.0;
@@ -468,26 +312,27 @@ let lastHeroMouseX = 0;
 let lastHeroMouseY = 0;
 
 window.addEventListener('resize', () => {
+  if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  postFx.resize(window.innerWidth, window.innerHeight);
+  postFx?.resize(window.innerWidth, window.innerHeight);
   if (!state.entered) heroInitialRendered = false;
   ScrollTrigger.refresh();
 });
 
-renderer.setAnimationLoop(() => {
-  if (document.hidden) return;
+function mainAnimationTick() {
+  if (document.hidden || pageDisposed) return;
   timer.update();
   const rawDt = Math.min(0.5, timer.getDelta());
   const dt = Math.min(0.05, rawDt);
   state.simTime += dt;
   const t = state.simTime;
 
-  if (!heroReady) updatePreloader(rawDt);
-  updateBaguaCursor(dt);
+  if (!heroReady) preloader.tick(dt);
+  updateBaguaCursor?.(dt);
   if (!heroReady) return;
-  syncEpilogueScrollState();
+  syncEpilogueScrollState?.();
 
   if (state.glPaused || state.epiloguePaused || (epilogue && epilogue.getState().modalOpen)) return;
 
@@ -508,27 +353,12 @@ renderer.setAnimationLoop(() => {
   }
   const isPreEntryIdle = heroReady && !state.entered && !state.portalZooming && !state.interludeActive;
   if (isPreEntryIdle) {
-    const nowMs = performance.now();
-    const moved = Math.abs(state.mouseNdc.x - lastHeroMouseX) > 0.004 || Math.abs(state.mouseNdc.y - lastHeroMouseY) > 0.004;
-    if (heroInitialRendered && nowMs - lastHeroRenderTs < (moved ? 33 : 83)) return;
-    heroInitialRendered = true;
-    lastHeroRenderTs = nowMs;
-    lastHeroMouseX = state.mouseNdc.x;
-    lastHeroMouseY = state.mouseNdc.y;
+    // Keep Hero paifang parallax & Bagua cursor locked at 60fps with zero background WebGL stall
+    return;
   }
 
   if (state.entered) {
-    emaMs = emaMs * 0.94 + (dt * 1000) * 0.06;
-    if (isMobile && emaMs > 34.0) {
-      lowCount++;
-      if (lowCount > 60 && curDpr > 1.15) {
-        curDpr = Math.max(1.15, curDpr - 0.12);
-        renderer.setPixelRatio(curDpr);
-        lowCount = 0;
-      }
-    } else {
-      lowCount = 0;
-    }
+    curDpr = adaptiveQuality.sampleFrame(rawDt);
   }
 
   // 1. Measured temple-stroll scroll inertia across terraces & all 3 stairways
@@ -550,6 +380,10 @@ renderer.setAnimationLoop(() => {
 
   const desiredPos = state.inspecting ? desiredPosTmp.copy(state.inspecting.camPos) : desiredPosTmp.copy(sample.pos);
   const desiredLook = state.inspecting ? desiredLookTmp.copy(state.inspecting.lookPos) : desiredLookTmp.copy(sample.look);
+  if (state.inspecting?.orbitCenter && !prefersReduced) {
+    const oa = Math.sin((t - (state.inspecting.orbitT0 || 0)) * 0.24) * (state.inspecting.orbitAmp || 0.28);
+    desiredPos.set(state.inspecting.orbitCenter.x + Math.sin(oa) * state.inspecting.orbitRadius, state.inspecting.orbitY, state.inspecting.orbitCenter.z + Math.cos(oa) * state.inspecting.orbitRadius);
+  }
   if (state.portalZooming) {
     desiredPos.set(0, 1.42 + state.portalProgress * 0.06, 5.4 - state.portalProgress * 7.2);
     desiredLook.set(0.0, 1.74, -26.0);
@@ -673,17 +507,21 @@ renderer.setAnimationLoop(() => {
 
   if (!dawnHdriRequested && (state.entered || state.portalZooming)) {
     ensureDawnHdri();
-    envSystem.ensureDistantPeakPhotos?.();
+    envSystem.ensureDistantPeakPhotos?.(1);
     winBeams.ensureAct1Ready?.();
   }
-  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.48 || state.targetP >= 0.48 || state.atmoP >= 0.48)) ensureSunriseHdri();
-  if (state.entered && (state.currentP >= 0.28 || state.targetP >= 0.28)) epilogue?.ensureLoaded?.();
-  if (summitMix >= 0.48 && envSunriseTex && activeEnvKey !== 'sunrise') {
-    scene.environment = envSunriseTex;
-    activeEnvKey = 'sunrise';
-  } else if (summitMix < 0.42 && envDawnTex && activeEnvKey !== 'dawn') {
-    scene.environment = envDawnTex;
-    activeEnvKey = 'dawn';
+  if (state.entered && (state.currentP >= 0.14 || state.targetP >= 0.14 || state.atmoP >= 0.14)) {
+    envSystem.ensureDistantPeakPhotos?.(2);
+  }
+  if (state.entered && state.audioOn) {
+    syncAudioStemsForProgress(Math.max(state.currentP || 0, state.targetP || 0, state.atmoP || 0), state.inEpilogue);
+  }
+  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.38 || state.targetP >= 0.38 || state.atmoP >= 0.38)) ensureSunriseHdri();
+  if (state.entered && (state.currentP >= 0.58 || state.targetP >= 0.58)) epilogue?.ensureLoaded?.();
+  if (summitMix >= 0.06 && envSunriseTex && activeEnvKey !== 'sunrise') {
+    scene.environment = envSunriseTex; scene.environmentRotation.y = 2.38; activeEnvKey = 'sunrise';
+  } else if (summitMix < 0.03 && envDawnTex && activeEnvKey !== 'dawn') {
+    scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; activeEnvKey = 'dawn';
   }
   scene.environmentIntensity = THREE.MathUtils.lerp(0.84, 1.18, summitMix);
 
@@ -723,9 +561,9 @@ renderer.setAnimationLoop(() => {
   if (acts34) {
     if (state.entered) acts34.ensureAssetsForProgress?.(state.atmoP);
     const inspKind = state.inspecting?.kind;
-    if (!acts34Primed || camera.position.z < -78.0 || inspKind === 'dragon' || inspKind === 'golden_hall') {
+    if (!acts34Primed || acts34.group.visible || camera.position.z < -56.0 || inspKind === 'dragon' || inspKind === 'golden_hall') {
       acts34Primed = true;
-      acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix });
+      acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix, currentP: state.atmoP, inspectKind: inspKind || null });
       acts34.setFog?.(curFog, finalDensity);
     }
   }
@@ -805,7 +643,275 @@ renderer.setAnimationLoop(() => {
     cinePass.uniforms.uInspectVig.value = Math.max(focusMixGlobal, state.sealChargeCur * 0.36);
   }
   renderOne3DFrame();
-});
+}
+
+function handoffToMainLoop() {
+  if (mainLoopStarted || pageDisposed || !renderer) return;
+  mainLoopStarted = true;
+  stopPreloaderRaf();
+  timer.reset?.();
+  renderer.setAnimationLoop(mainAnimationTick);
+}
+
+async function bootOpeningExperience() {
+  // Yield first so browser commits 00% ceremonial preloader frame before WebGL2 init
+  await yieldToPaint(1);
+  if (pageDisposed) return;
+
+  // Step 1: Lightweight WebGL2 renderer, scene, camera & loaders (defer heavy PMREM bake until entry!)
+  preloader.setPhase('build', 0.14, '山岚渐起，正在启幕玄岳云台……');
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (_) {
+    stopPreloaderRaf();
+    document.body.classList.remove('locked');
+    document.body.classList.add('in-epilogue');
+    ['heroVeil', 'entryMistVeil', 'gateLayer', 'openingTrack'].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    loadEpilogueMod().then((m) => m.initV7Epilogue({ onReturnTo3D: () => {}, onReturnToGate: () => {} })).catch(() => {});
+    return;
+  }
+  renderer.setPixelRatio(curDpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.96;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  stageEl.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => { state.glPaused = false; }, false);
+
+  scene = new THREE.Scene();
+  scene.background = FOG_ACT1.clone();
+  scene.fog = new THREE.FogExp2(FOG_ACT1.getHex(), 0.0046);
+  scene.environmentIntensity = 0.78;
+
+  camera = new THREE.PerspectiveCamera(44.5, window.innerWidth / window.innerHeight, 0.15, 420);
+  camera.position.set(0, 1.42, 5.4);
+  camera.lookAt(0.0, 1.72, -26.0);
+  hdrLoader = new HDRLoader();
+
+  loadMgr = new THREE.LoadingManager(
+    () => {
+      rawLoadProgress = 1.0;
+      assetsReady = true;
+      preloader.setPhase('assets', 1.0);
+      triggerSilentPreloadAndCompile();
+    },
+    (_u, l, t) => {
+      if (t > 0) rawLoadProgress = Math.max(rawLoadProgress, l / t);
+      preloader.setPhase('assets', rawLoadProgress, `正在铺展武当古图与云台实景（${l} / ${t}）……`);
+    }
+  );
+  texLoader = new THREE.TextureLoader(loadMgr);
+  deferredTexLoader = new THREE.TextureLoader();
+  maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  await yieldToPaint(1);
+  if (pageDisposed) return;
+
+  // Step 2: Materials & procedural bluestone / Ming glazed tile maps
+  preloader.setPhase('build', 0.30, '正在凝塑青石丹墙与琉璃瓦韵……');
+  materials = createOpeningMaterials({ scene, loadTex, fogAct1: FOG_ACT1, maxAniso, isMobile });
+  ({
+    bluestoneMaps, tileMaps, taijiArrayTex,
+    curSunDir, curSunColor, archMats,
+    hemiLight, dirLight, artifactSpot, skyDomeMat, skyDome
+  } = materials);
+  const {
+    redWallMat, slateWallMat, basaltWallMat, stoneMat,
+    copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat,
+    cloudPuffTexs, cloudSeaRealTex, makeMingCurvedEaveGeo, addCurvedArchRoof
+  } = materials;
+  await yieldToPaint(1);
+  if (pageDisposed) return;
+
+  // Step 3: Mirror water system & Terrace 1-2 architecture
+  preloader.setPhase('build', 0.46, '正在铺展玄岳门叠水天镜……');
+  mirrorWater = createMirrorWaterSystem({
+    scene, loadTex, isMobile, fogAct1: FOG_ACT1, curDpr, taijiArrayTex, state,
+    getFloatingLeaves: () => (envSystem ? envSystem.floatingLeaves : []),
+    playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz)
+  });
+  ({
+    mirrorTerrace1, mirrorTerraces,
+    getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
+    triggerRipple, updateWaterClickRings
+  } = mirrorWater);
+  archSystem = buildTerrace12Architecture({ scene, fogAct1: FOG_ACT1, materials });
+  ({
+    floatingSteps, underCloudMat,
+    cascadeMat, archPortalMat, archPortalMesh,
+    skylightCloudMat, sunbeamMat
+  } = archSystem);
+  await yieldToPaint(1);
+  if (pageDisposed) return;
+
+  // Step 4: Mountain environment & Act 1 gallery windows / Twelve Beams
+  preloader.setPhase('build', 0.62, '正在铺开群峰云岚与古建画窗……');
+  envSystem = buildMountainEnvironment({ scene, fogAct1: FOG_ACT1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex });
+  ({
+    mountainRingEntries, mountainMats, moteMat, cloudSheets,
+    update3DLightCurtains: update3DLightCurtainsInner,
+    updateFloatingLeaves
+  } = envSystem);
+  winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1: FOG_ACT1, materials, deferBeams: true });
+  ({ interactables, windowEntries, artifactGroup, updateWindowsAndBeams } = winBeams);
+  await yieldToPaint(1);
+  if (pageDisposed) return;
+
+  // Step 5: Act 2 Zixiao Royal Plaza diorama
+  preloader.setPhase('build', 0.76, '正在筑起紫霄宫重檐崇台……');
+  zixiaoDiorama = buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1: FOG_ACT1, materials, interactables });
+  await yieldToPaint(1);
+  if (pageDisposed) return;
+
+  // Step 6: Acts 3-4 sanctuaries & cloud-sea IP apparitions
+  preloader.setPhase('build', 0.90, '正在勾勒南岩绝壁与天柱金顶……');
+  acts34 = buildActs3And4({
+    THREE,
+    scene,
+    materials: {
+      redWallMat, slateWallMat, basaltWallMat, stoneMat, copingMat,
+      bronzeMat, timberMat, glazedTileMat, glazedEaveMats, bluestoneMaps,
+      fogColor: FOG_ACT1
+    },
+    helpers: { makeMingCurvedEaveGeo, addCurvedArchRoof },
+    loadTex,
+    skyAssets: { cloudPuffTexs, cloudSeaRealTex },
+    TERRACE2_Y, TERRACE3_Y, TERRACE4_Y,
+    interactables,
+    windowMeta: WINDOWS,
+    onPlayFoley: (type, opts = {}) => {
+      if (!state.audioOn) return;
+      if (type === 'crane_call') wudangAudio.playCraneCall?.(opts);
+    }
+  });
+  cloudIp = buildCloudIpApparitions({
+    scene,
+    archPortalMat,
+    archPortalMesh,
+    interactables,
+    fogAct1: FOG_ACT1,
+    loadMgr,
+    maxAniso,
+    isMobile,
+    onUnlockWonder: (id) => {
+      if (!state.unlockedWonders.includes(id)) {
+        state.unlockedWonders.push(id);
+        if (hudRef && typeof hudRef.showWonderToast === 'function') hudRef.showWonderToast(id);
+        if (state.audioOn && !state.inspecting) {
+          wudangAudio.playDaoistQing({ gain: 0.24, rate: id === 'feishu_nanyan' ? PENTATONIC_RATES.QING_C5 : PENTATONIC_RATES.QING_G4, pan: 0 });
+          if (id === 'taiji_cloud' || id === 'feishu_nanyan') wudangAudio.playSilkWindSwish?.({ pan: 0, intensity: 0.55 });
+        }
+      }
+    },
+    onPlayFoley: (type, opts = {}) => {
+      if (!state.audioOn) return;
+      if (type === 'silk_wind' || type === 'feishu_whoosh') wudangAudio.playSilkWindSwish(opts);
+      else if (type === 'feishu_chirp') wudangAudio.playFeishuChirp?.(opts);
+      else if (type === 'xuanwu_breath') wudangAudio.playCelestialSubBreath(opts);
+    }
+  });
+  await yieldToPaint(1);
+  if (pageDisposed) return;
+
+  // Step 7: PostFX, audio adapter, HUD & scroll/portal controller (kicks off Ch1 interlude preload)
+  preloader.setPhase('build', 1.0);
+  postFx = createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr });
+  adaptiveQuality.attachTargets({ renderer, postFx, mirrorWater });
+  curDpr = adaptiveQuality.getCurDpr();
+  cinePass = postFx.cinePass;
+  renderOne3DFrame = () => {
+    ensureEnvironmentIbl();
+    postFx.renderOne3DFrame();
+  };
+  audioAdapter = createOpeningAudioAdapter({ wudangAudio, state, camera, getInterlude: () => interlude });
+  ({ updateEpilogueAudio, syncAudioStemsForProgress, initAudio, playWaterDropChime, syncAudioUI, toggleAudio } = audioAdapter);
+  hud = createOpeningHudAndInspect({
+    THREE, camera, renderer, acts34, zixiaoDiorama, cloudIp, artifactGroup, windowEntries,
+    interactables, raycaster, mirrorWater, wudangAudio, state,
+    getScrollCtrl: () => scrollCtrl
+  });
+  hudRef = hud;
+  ({
+    gateLayer, gateArchWrap, gatePeaks, gateCloudBand,
+    updateStageUI, updateFloatingArtworkLabels, updateBaguaCursor, trackDwell
+  } = hud);
+  scrollCtrl = createScrollAndPortalController({
+    THREE, gsap, ScrollTrigger, camera, renderer, stageEl, prefersReduced,
+    heroVeilEl, entryMistVeilEl, portalFlashVeilEl, enterBtn, enterMutedBtn, replayIntroBtn,
+    hud, mirrorWater, wudangAudio,
+    audioHooks: { updateEpilogueAudio, initAudio, syncAudioUI, toggleAudio },
+    renderOne3DFrame, completeHeroPreloader, triggerSilentPreloadAndCompile,
+    getHeroReady: () => heroReady,
+    getAssetsReady: () => assetsReady,
+    setPass1Preloaded: (v) => { pass1Preloaded = v; },
+    setPreloaderInterlude: (inst) => { interlude = inst; },
+    createWudangInterlude, initV7Epilogue: initLazyV7Epilogue, state,
+    getTimerElapsed: () => timer.getElapsed()
+  });
+  ({ epilogue, syncEpilogueScrollState } = scrollCtrl);
+
+  // Immediately cull Acts 2-4 distant subtrees so GPU warmup compiles only visible Act 1
+  setActiveTerrace(1, camera.position.z);
+  acts34.update(0, 0.016, camera.position, { nanyanMix: 0, mistGateMix: 0, summitMix: 0 });
+  zixiaoDiorama.update({ t: 0, dt: 0.016, camera, curFog: FOG_ACT1, curFogDensity: 0.0046, state });
+  acts34Primed = true;
+
+  if (pendingRouteJump) {
+    pendingRouteJump = false;
+    scrollCtrl.scrollToEpilogue(false);
+    handoffToMainLoop();
+    return;
+  }
+
+  // Step 8: Wait smoothly for core textures + Ch1 interlude images with soft safety timeouts
+  assetsFallbackTimer = setTimeout(() => {
+    assetsFallbackTimer = 0;
+    if (!assetsReady) { rawLoadProgress = 1.0; assetsReady = true; preloader.setPhase('assets', 1.0); }
+  }, 4500);
+  preloadTimeoutTimer = setTimeout(() => {
+    preloadTimeoutTimer = 0;
+    if (!heroReady) preloadTimedOut = true;
+  }, 8000);
+
+  while (!pageDisposed && !preloader.isCompleted() && !((assetsReady && isInterludeHeadReady()) || preloadTimedOut)) {
+    preloader.setPhase('assets', rawLoadProgress);
+    preloader.setPhase('interlude', getInterludeHeadRatio());
+    await yieldToPaint(1);
+  }
+  for (const tid of [assetsFallbackTimer, preloadTimeoutTimer]) if (tid) clearTimeout(tid);
+  assetsFallbackTimer = preloadTimeoutTimer = 0;
+  if (pageDisposed) return;
+  preloader.setPhase('assets', 1.0);
+  preloader.setPhase('interlude', 1.0);
+
+  // Step 9: Non-blocking visible texture upload ONLY (defer heavy shader compile & 4xMSAA FBO until entering 3D!)
+  if (!preloader.isCompleted()) {
+    await warmUpSceneIncrementally({
+      renderer,
+      scene,
+      camera,
+      renderOne3DFrame: null,
+      compileShaders: false,
+      getPageDisposed: () => pageDisposed || preloader.isCompleted(),
+      onProgress: (f) => preloader.setPhase('warmup', f),
+      onNote: (n) => preloader.setNote(n),
+      texturesPerFrame: isMobile ? 2 : 3
+    });
+  }
+  if (pageDisposed) return;
+
+  // Step 10: Smooth ceremonial glide to 100%, then hand off to main loop (Hero stays 60fps idle)
+  preloader.markReadyForReveal();
+  while (!pageDisposed && !preloader.isCompleted()) {
+    await yieldToPaint(1);
+  }
+  if (pageDisposed) return;
+  handoffToMainLoop();
+}
+
+bootOpeningExperience();
 
 // Clean GPU resource disposal on true unload (bfcache-safe: pause instead of destroying when e.persisted!)
 window.addEventListener('pageshow', (e) => {
@@ -814,25 +920,16 @@ window.addEventListener('pageshow', (e) => {
 window.addEventListener('pagehide', (e) => {
   if (e?.persisted) { state.glPaused = true; if (state.audioOn) wudangAudio.setSoundEnabled(false, 0.08); return; }
   pageDisposed = true;
+  stopPreloaderRaf();
   try {
-    renderer.setAnimationLoop(null);
-    if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
-    for (const d of [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, postFx, audioAdapter, mirrorWater, zixiaoDiorama, cloudIp, wudangAudio]) d?.dispose?.();
-    const disposedTex = new Set();
-    const disposeTex = (tx) => { if (tx?.isTexture && !disposedTex.has(tx)) { disposedTex.add(tx); tx.dispose(); } };
-    if (bluestoneMaps) { disposeTex(bluestoneMaps.diff); disposeTex(bluestoneMaps.nor); disposeTex(bluestoneMaps.rough); }
-    if (tileMaps) { disposeTex(tileMaps.diff); disposeTex(tileMaps.nor); disposeTex(tileMaps.rough); }
-    disposeTex(taijiArrayTex);
-    scene.traverse((obj) => {
-      obj.geometry?.dispose?.();
-      if (!obj.material) return;
-      for (const m of (Array.isArray(obj.material) ? obj.material : [obj.material])) {
-        if (!m) continue;
-        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) disposeTex(m[k]);
-        if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value) disposeTex(u.value);
-        m.dispose?.();
-      }
+    renderer?.setAnimationLoop(null);
+    for (const tid of [sunriseHdriTimer, assetsFallbackTimer, preloadTimeoutTimer]) if (tid) clearTimeout(tid);
+    sunriseHdriTimer = assetsFallbackTimer = preloadTimeoutTimer = 0;
+    disposeSceneGpuResources({
+      scene,
+      renderer,
+      disposables: [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, postFx, audioAdapter, mirrorWater, zixiaoDiorama, acts34?.summitGoldenHall, cloudIp, wudangAudio],
+      extraTextures: [bluestoneMaps?.diff, bluestoneMaps?.nor, bluestoneMaps?.rough, tileMaps?.diff, tileMaps?.nor, tileMaps?.rough, taijiArrayTex]
     });
-    renderer.dispose();
   } catch (_) {}
 });

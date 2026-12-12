@@ -105,7 +105,7 @@ export const V7_MOTIFS = [
     placeTag: '太子坡 · 复真观',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
     coords: "32°26'45\"N  111°03'30\"E",
-    img: '/real_v7/photos/taizipo_a.jpg',
+    img: '/real_v7/photos/taizipo_a.webp',
     crop: [0.02, 0.06, 0.96, 0.90],
     hexChar: '谦',
     hexName: '地山谦',
@@ -129,7 +129,7 @@ export const V7_MOTIFS = [
     placeTag: '紫霄宫 · 展旗峰',
     photoCredit: '实景摄影：邓丽芬 · 武当山官方宣传图库',
     coords: "32°25'36\"N  111°01'21\"E",
-    img: '/real_v7/official/zixiao_taichi_dawn.jpg',
+    img: '/real_v7/official/zixiao_taichi_dawn.webp',
     crop: [0.04, 0.02, 0.92, 0.94],
     hexChar: '观',
     hexName: '风地观',
@@ -153,7 +153,7 @@ export const V7_MOTIFS = [
     placeTag: '南岩宫 · 独阳岩',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
     coords: "32°25'24\"N  111°00'42\"E",
-    img: '/real_v7/photos/nanyan_dragon_hd.jpg',
+    img: '/real_v7/photos/nanyan_dragon_hd.webp',
     crop: [0.02, 0.04, 0.96, 0.90],
     hexChar: '泰',
     hexName: '地天泰',
@@ -177,7 +177,7 @@ export const V7_MOTIFS = [
     placeTag: '天柱峰 · 紫金城',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
     coords: "32°24'03\"N  111°00'14\"E",
-    img: '/gallery_real/jinding_classic.jpg',
+    img: '/gallery_real/jinding_classic.webp',
     crop: [0.02, 0.14, 0.96, 0.82],
     hexChar: '丰',
     hexName: '雷火丰',
@@ -194,7 +194,7 @@ export const POSTCARD_STAMPS = {
     value: '永乐铜铸',
     bandColor: '#7B241C',
     goldColor: '#F3D792',
-    img: '/gallery_real/jinding_classic.jpg',
+    img: '/gallery_real/jinding_classic.webp',
     crop: [0.10, 0.18, 0.80, 0.72]
   },
   zixiao_tiles: {
@@ -203,7 +203,7 @@ export const POSTCARD_STAMPS = {
     value: '孔雀蓝釉',
     bandColor: '#154A58',
     goldColor: '#F3D792',
-    img: '/gallery_real/zixiao_tiles.jpg',
+    img: '/gallery_real/zixiao_tiles.webp',
     crop: [0.12, 0.08, 0.76, 0.82]
   },
   sunrise_wudang: {
@@ -212,7 +212,7 @@ export const POSTCARD_STAMPS = {
     value: '天柱破晓',
     bandColor: '#1E463E',
     goldColor: '#F3D792',
-    img: '/real_v7/photos/sunrise_wudang.jpg',
+    img: '/real_v7/photos/sunrise_wudang.webp',
     crop: [0.08, 0.02, 0.72, 0.78]
   },
   taizipo_wall: {
@@ -221,7 +221,7 @@ export const POSTCARD_STAMPS = {
     value: '九曲丹墙',
     bandColor: '#7B241C',
     goldColor: '#F3D792',
-    img: '/real_v7/photos/taizipo_a.jpg',
+    img: '/real_v7/photos/taizipo_a.webp',
     crop: [0.08, 0.16, 0.84, 0.76]
   }
 };

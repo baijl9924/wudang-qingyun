@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createWudangGltfLoader } from './gltf-loader.js?v=1';
 
 /**
  * Deferred 60fps Blender GLB Asset Manager for Act 2 (紫霄崇台 · 780M):
@@ -17,7 +17,7 @@ export function attachZixiaoBlenderAssets({
   vestibule,
   fallbackSills = []
 }) {
-  const loader = new GLTFLoader();
+  const loader = createWudangGltfLoader();
   const hallBaseY = TERRACE2_Y + STEP_RISE_TOTAL; // 5.32m flush with upper Sumeru terrace!
   let loadStarted = false;
   let isDisposed = false;
@@ -63,7 +63,7 @@ export function attachZixiaoBlenderAssets({
   /* --------------------------------------------------------------------------
      1. P0 HERO: TRUE 3D 紫霄大殿 (zixiao_main_hall.glb)
      -------------------------------------------------------------------------- */
-  loader.load('/models/zixiao_main_hall.glb?v=4', (gltf) => {
+  loader.load('/models/zixiao_main_hall.glb?v=5', (gltf) => {
     if (isDisposed) { disposeTree(gltf?.scene); return; }
     const model = gltf.scene;
     let validHall = false;
@@ -163,7 +163,7 @@ export function attachZixiaoBlenderAssets({
   /* --------------------------------------------------------------------------
      2. P0 HERO: SCULPTED MING BRONZE CENSER (zixiao_censer.glb)
      -------------------------------------------------------------------------- */
-  loader.load('/models/zixiao_censer.glb?v=2', (gltf) => {
+  loader.load('/models/zixiao_censer.glb?v=3', (gltf) => {
     if (isDisposed) { disposeTree(gltf?.scene); return; }
     const model = gltf.scene;
     let validCenser = false;
@@ -216,7 +216,7 @@ export function attachZixiaoBlenderAssets({
         Ax-cut Wudang quartzite cliff strata + baked cavity AO + moss ledges + 3D cliff pines
         + genuine world-space vertical cloud-sea mist dissolution (ZERO stretched UVs or painted grey fog!)
      -------------------------------------------------------------------------- */
-  loader.load('/models/zixiao_cliff_island.glb?v=9', (gltf) => {
+  loader.load('/models/zixiao_cliff_island.glb?v=10', (gltf) => {
     if (isDisposed) { disposeTree(gltf?.scene); return; }
     const model = gltf.scene;
     let validIsland = false;

@@ -200,7 +200,10 @@ async function testFullPhase() {
 
   for (const [rel, exp] of [
     ['web/js/opening/cloud-ip-apparitions.js', 'export function buildCloudIpApparitions'],
+    ['web/js/opening/gltf-loader.js', 'export function createWudangGltfLoader'],
+    ['web/js/opening/adaptive-quality.js', 'export function createAdaptiveQualityController'],
     ['web/js/opening/bagua-cursor.js', 'export function createBaguaCursorController'],
+    ['web/js/opening/staged-preloader.js', 'export function createStagedPreloader'],
     ['web/js/opening/hud-and-inspect.js', 'export function createOpeningHudAndInspect'],
     ['web/js/opening/scroll-and-portal.js', 'export function createScrollAndPortalController']
   ]) {
@@ -264,6 +267,10 @@ async function testFullPhase() {
   assert.ok(epiCss.includes('.sh-qi-stage') && epiCss.includes('.sh-seal-chop') && epiCss.includes('.shichen-modal.from-seal'), 'epilogue-shichen.css must define gather-qi stage and cinnabar seal bloom styles');
   const insCss = fs.readFileSync(path.join(ROOT, 'public/css/inspect-stage.css'), 'utf8');
   assert.ok(insCss.includes('.is-ui-quiet') && insCss.includes('.is-ui-action') && insCss.includes('.is-idle') && insCss.includes('.is-touch-hidden'), 'inspect-stage.css must define dynamic Taiji-Bagua cursor quiet/action/idle/touch states');
+  const baseHudCss = fs.readFileSync(path.join(ROOT, 'public/css/base-hud.css'), 'utf8');
+  assert.ok(baseHudCss.includes('transform: scaleX(0)') && baseHudCss.includes('transform-origin: left center'), 'base-hud.css .odo-fill must use GPU-composited scaleX transform');
+  const mistBlock = baseHudCss.slice(baseHudCss.indexOf('.entry-mist-veil {'), baseHudCss.indexOf('.portal-flash-veil {'));
+  assert.ok(!mistBlock.includes('backdrop-filter'), 'base-hud.css .entry-mist-veil must not animate full-viewport backdrop-filter blur');
   assertAcyclic(allJsFiles);
   await testOpeningFactoriesRuntime();
   console.log(`[PASS] full phase (${allJsFiles.length} JS modules, max=${maxJsLines}L at ${maxJsFile}, v7-opening.js=${openingLines}L, v7-opening.html=${readLines('web/v7-opening.html').length}L)`);
@@ -282,6 +289,7 @@ async function testOpeningFactoriesRuntime() {
           return { url: 'data:text/javascript;base64,' + Buffer.from(`
             import * as THREE from ${JSON.stringify(threeUrl)};
             export class GLTFLoader {
+              setMeshoptDecoder(dec) { this.meshoptDecoder = dec; return this; }
               load(_url, onLoad) {
                 const grp = new THREE.Group();
                 for (const name of [
@@ -361,6 +369,7 @@ async function testOpeningFactoriesRuntime() {
   globalThis.document = {
     body: makeEl('body'),
     createElement: (tag) => makeEl(tag),
+    createElementNS: (_ns, tag) => makeEl(tag),
     getElementById: () => makeEl('div'),
     querySelectorAll: () => [makeEl('button')],
     addEventListener() {}
@@ -421,6 +430,19 @@ async function testOpeningFactoriesRuntime() {
     const archSystem = buildTerrace12Architecture({ scene, fogAct1, materials });
     assert.ok(archSystem.archPortalMat?.uniforms?.uTaijiPhase, 'archPortalMat must expose uTaijiPhase uniform');
     assert.equal(typeof mirrorWater.dispose, 'function', 'mirrorWater must expose dispose()');
+    assert.equal(typeof mirrorWater.setVogelTaps, 'function', 'mirrorWater must expose setVogelTaps()');
+    mirrorWater.setVogelTaps(5);
+    mirrorWater.setVogelTaps(8);
+    const { createAdaptiveQualityController } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/adaptive-quality.js')).href);
+    const aqDesktop = createAdaptiveQualityController({ isMobile: false, maxDpr: 2, mirrorWater });
+    assert.equal(aqDesktop.getTier(), 'high', 'Desktop must start at high tier preserving visual baseline');
+    assert.equal(aqDesktop.getCurDpr(), 2, 'Desktop high tier must preserve full DPR <= 2');
+    const aqMobile = createAdaptiveQualityController({ isMobile: true, maxDpr: 1.5, mirrorWater });
+    assert.equal(aqMobile.getTier(), 'balanced', 'Mobile must start at balanced tier');
+    for (let i = 0; i < 95; i++) aqMobile.sampleFrame(0.042);
+    assert.equal(aqMobile.getTier(), 'saver', 'Mobile must step down to saver under sustained >33.5ms frames');
+    for (let i = 0; i < 240; i++) aqMobile.sampleFrame(0.014);
+    assert.equal(aqMobile.getTier(), 'balanced', 'Mobile must recover back to balanced with hysteresis');
     envSystem = buildMountainEnvironment({
       scene, fogAct1, cloudPuffTexs: materials.cloudPuffTexs, maxAniso: 4, isMobile: false, curDpr: 1, loadTex
     });
@@ -435,6 +457,20 @@ async function testOpeningFactoriesRuntime() {
     });
     assert.equal(zixiaoDiorama.hotspotEntries.length, 3, 'Zixiao diorama must expose 3 direct on-hall architectural hotspots');
     zixiaoDiorama.update({ t: 2.0, dt: 0.016, camera, curFog: fogAct1, curFogDensity: 0.004, state });
+
+    // Regression: Act 2->3 rear courtyard & Stairway 2 must already be visible through Zixiao Hall open doorway at camZ=-84
+    const { buildActs3And4 } = await import(pathToFileURL(path.join(ROOT, 'web/js/v7-acts34.js')).href);
+    const acts34Smoke = buildActs3And4({
+      THREE, scene,
+      materials: { ...materials, fogColor: fogAct1 },
+      helpers: { makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo, addCurvedArchRoof: materials.addCurvedArchRoof },
+      loadTex, skyAssets: { cloudPuffTexs: materials.cloudPuffTexs, cloudSeaRealTex: materials.cloudSeaRealTex },
+      interactables: winBeams.interactables
+    });
+    acts34Smoke.update(1.0, 0.016, new THREE.Vector3(0, 1.5, 5.4), { nanyanMix: 0, mistGateMix: 0, summitMix: 0 });
+    assert.equal(acts34Smoke.group.visible, false, 'Acts 3-4 root must remain hidden at Act 0 Hero (camZ=5.4)');
+    acts34Smoke.update(1.0, 0.016, new THREE.Vector3(0, 6.8, -84.0), { nanyanMix: 0, mistGateMix: 0, summitMix: 0 });
+    assert.equal(acts34Smoke.group.visible, true, 'Acts 3-4 rear courtyard & Stairway 2 must be visible through Zixiao open doorway at camZ=-84');
 
     const cloudIp = buildCloudIpApparitions({
       scene,
@@ -508,6 +544,84 @@ async function testOpeningFactoriesRuntime() {
     hud.updateBaguaCursor(0.016);
     hud.trackDwell(0.5, 0.01);
     scrollCtrl.syncEpilogueScrollState();
+
+    // Staged time-sliced preloader & incremental GPU warmup regression test
+    const { createStagedPreloader, collectVisibleWarmupTargets, warmUpSceneIncrementally } = await import(
+      pathToFileURL(path.join(ROOT, 'web/js/opening/staged-preloader.js')).href
+    );
+    const pEls = {
+      odoNum: makeEl('span'),
+      odoFill: makeEl('div'),
+      odoTag: makeEl('span'),
+      loadNote: makeEl('div'),
+      enterBtn: Object.assign(makeEl('button'), { disabled: true }),
+      enterMutedBtn: Object.assign(makeEl('button'), { disabled: true }),
+      heroVeil: makeEl('section'),
+      entryMistVeil: makeEl('div')
+    };
+    let pCompleted = false;
+    const pre = createStagedPreloader({
+      odoNumEl: pEls.odoNum,
+      odoFillEl: pEls.odoFill,
+      odoTagEl: pEls.odoTag,
+      loadNoteEl: pEls.loadNote,
+      enterBtn: pEls.enterBtn,
+      enterMutedBtn: pEls.enterMutedBtn,
+      heroVeilEl: pEls.heroVeil,
+      entryMistVeilEl: pEls.entryMistVeil,
+      prefersReduced: false,
+      onComplete: () => { pCompleted = true; }
+    });
+    assert.equal(pEls.odoFill.style.transform, 'scaleX(0.0000)', 'Preloader fill must start at scaleX(0.0000)');
+    pre.setPhase('build', 1.0);
+    pre.setPhase('assets', 1.0);
+    pre.setPhase('interlude', 1.0);
+    // Clamped dt guard: a huge 0.5s hitch must never teleport odometer by > 2% in one tick
+    pre.tick(0.5);
+    assert.ok(pre.getProgress() < 4.0, `Preloader dt clamp failed: jumped to ${pre.getProgress()}`);
+    assert.ok(String(pEls.odoFill.style.transform || '').startsWith('scaleX('), 'Preloader fill must update via transform: scaleX(...)');
+    // Visible-only warmup must skip hidden Acts 3-4 subtrees & micro-batch initTexture + compileAsync + 1 render
+    const warmScene = new THREE.Scene();
+    const visTex = new THREE.Texture({ width: 16, height: 16 });
+    const hidTex = new THREE.Texture({ width: 16, height: 16 });
+    const visMat = new THREE.MeshBasicMaterial({ map: visTex });
+    const hidMat = new THREE.MeshBasicMaterial({ map: hidTex });
+    const visMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), visMat);
+    const hidGroup = new THREE.Group();
+    hidGroup.visible = false;
+    hidGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hidMat));
+    warmScene.add(visMesh, hidGroup);
+    const targets = collectVisibleWarmupTargets(warmScene);
+    assert.equal(targets.textures.length, 1, 'Visible warmup must collect only visible textures');
+    assert.equal(targets.compileTargets.length, 1, 'Visible warmup must skip hidden subtrees');
+    let initTexCalls = 0, compileAsyncCalls = 0, warmRenderCalls = 0;
+    const prevRafWarm = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = undefined;
+    try {
+      await warmUpSceneIncrementally({
+        renderer: {
+          initTexture: () => { initTexCalls += 1; },
+          compileAsync: async (_o, _c, targetSc) => {
+            assert.equal(targetSc, warmScene, 'compileAsync must pass targetScene for accurate lighting/fog program keys');
+            compileAsyncCalls += 1;
+          }
+        },
+        scene: warmScene,
+        camera,
+        renderOne3DFrame: () => { warmRenderCalls += 1; },
+        onProgress: (f) => pre.setPhase('warmup', f)
+      });
+    } finally {
+      globalThis.requestAnimationFrame = prevRafWarm;
+    }
+    assert.equal(initTexCalls, 1, 'Warmup must upload visible textures via initTexture');
+    assert.equal(compileAsyncCalls, 1, 'Warmup must compile visible materials via compileAsync');
+    assert.equal(warmRenderCalls, 1, 'Warmup must execute 1 hidden renderOne3DFrame before reveal');
+    pre.markReadyForReveal();
+    for (let i = 0; i < 160 && !pre.isCompleted(); i++) pre.tick(0.032);
+    assert.equal(pCompleted, true, 'Preloader must smoothly reach 100% and invoke onComplete');
+    assert.equal(pEls.enterBtn.disabled, false, 'Preloader completion must unlock enterBtn');
+    assert.equal(pEls.entryMistVeil.classList.contains('cleared'), true, 'Preloader completion must clear entryMistVeil');
 
     // Dynamic Taiji-Bagua cursor state machine & Yin-Yang counter-rotation regression test
     const { createBaguaCursorController } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/bagua-cursor.js')).href);
@@ -735,8 +849,12 @@ async function testCfPhase() {
     'js/opening/feishu-ecosystem.js',
     'js/opening/ip-shaders.js',
     'js/opening/bagua-cursor.js',
+    'js/opening/gltf-loader.js',
+    'js/opening/adaptive-quality.js',
+    'js/opening/staged-preloader.js',
     'js/opening/hud-and-inspect.js',
     'js/opening/scroll-and-portal.js',
+    'js/opening/summit-golden-hall.js',
     'data/wudang-routes.json',
     'data/wudang-figurines.json',
     'fonts/OFL.txt',
@@ -749,6 +867,7 @@ async function testCfPhase() {
     'twelve_beams_baked.glb',
     'models/zixiao_cliff_island.glb',
     'models/zixiao_main_hall.glb',
+    'models/tianzhu_golden_hall.glb',
     'models/nanyan_cliff_pine.glb',
     'models/wudang_feishu.glb',
     'models/wudang_taiji_master.glb',
@@ -757,7 +876,8 @@ async function testCfPhase() {
     'models/vitrine_taiji_master.glb',
     'models/vitrine_twelve_beams.glb',
     'vendor/three/three.module.min.js',
-    'vendor/three/three.core.min.js'
+    'vendor/three/three.core.min.js',
+    'vendor/three/jsm/libs/meshopt_decoder.module.js'
   ];
   for (const rel of mustExistRegular) {
     const p = path.join(distDir, rel);
@@ -821,6 +941,7 @@ async function testCfPhase() {
   const atlasByImg = new Map((atlasData.items || []).map((it) => [it.img, it]));
   const prologueManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/real_v7/prologue_mix/manifest.json'), 'utf8'));
   for (const shot of prologueManifest.shots || []) {
+    assert.ok(fs.existsSync(path.join(distDir, shot.src.replace(/^\/+/, ''))), `Missing dist asset for prologue shot ${shot.id}: ${shot.src}`);
     const match = atlasByImg.get(shot.src);
     if (match && match.artist) {
       assert.ok(
@@ -836,6 +957,9 @@ async function testCfPhase() {
     }
   }
 
+  for (const it of atlasData.items || []) {
+    assert.ok(fs.existsSync(path.join(distDir, it.img.replace(/^\/+/, ''))), `Missing dist atlas image: ${it.img}`);
+  }
   // Validate wrangler.jsonc parses as valid JSONC and targets ./dist
   const wranglerPath = path.join(ROOT, 'wrangler.jsonc');
   assert.ok(fs.existsSync(wranglerPath), 'Missing wrangler.jsonc');

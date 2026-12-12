@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createWudangGltfLoader } from './gltf-loader.js?v=1';
 import { TERRACE4_Y, WINDOWS, redWallCenterX } from './scene-data.js?v=10';
 import {
   PORTAL_WALL_HALF_T,
@@ -489,8 +489,8 @@ let beamsLoadStarted = false;
 function ensureBeamsLoaded() {
   if (beamsLoadStarted) return;
   beamsLoadStarted = true;
-  const beamsGltfLoader = deferBeams ? new GLTFLoader() : new GLTFLoader(loadMgr);
-  beamsGltfLoader.load('/twelve_beams_baked.glb?v=6', (gltf) => {
+  const beamsGltfLoader = createWudangGltfLoader(deferBeams ? undefined : loadMgr);
+  beamsGltfLoader.load('/twelve_beams_baked.glb?v=7', (gltf) => {
     const glbRoot = gltf.scene;
     glbRoot.scale.setScalar(0.84);
     const replacedOrigMats = new Set();
@@ -618,7 +618,7 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity
     ensureBeamsLoaded();
     ensureAct1WindowTextures();
   }
-  if (!act3WinTexLoaded && (camZ < -68.0 || (state.inspecting && state.inspecting.kind === 'window' && state.inspecting.win?.actId === 'act3'))) {
+  if (!act3WinTexLoaded && (camZ < -56.0 || (state.inspecting && state.inspecting.kind === 'window' && state.inspecting.win?.actId === 'act3'))) {
     ensureAct3WindowTextures();
   }
   if (state.inspecting && state.inspecting.kind === 'window') {

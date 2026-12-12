@@ -218,7 +218,7 @@ export function buildNanyanFeishuEcosystem({
   function ensureFeishuLoaded() {
     if (feishuLoadStarted || isDisposedFn()) return;
     feishuLoadStarted = true;
-    deferredGltfLoader.load('./models/wudang_feishu.glb?v=5', (gltf) => {
+    deferredGltfLoader.load('./models/wudang_feishu.glb?v=6', (gltf) => {
       if (!gltf || !gltf.scene) return;
       if (isDisposedFn()) return;
       let hasBody = false;

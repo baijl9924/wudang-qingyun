@@ -14,7 +14,7 @@ plasterRough.wrapS = plasterRough.wrapT = THREE.RepeatWrapping;
 
 // Procedural Authentic Ming Chiseled Wudang Bluestone Flagstone PBR Maps (replaces beach pebbles!)
 function makeBluestoneMaps() {
-  const S = 512;
+  const S = isMobile ? 256 : 384;
   const hBuf = new Float32Array(S * S);
   const diffCv = document.createElement('canvas');
   const norCv = document.createElement('canvas');
@@ -29,8 +29,9 @@ function makeBluestoneMaps() {
   const rImg = rCtx.createImageData(S, S);
 
   const hash2 = (x, y) => {
-    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-    return n - Math.floor(n);
+    let h = Math.imul((x * 1024) | 0, 374761393) ^ Math.imul((y * 1024) | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) * 2.3283064365386963e-10;
   };
   const vnoise = (x, y, p) => {
     const ix = Math.floor(x), iy = Math.floor(y);
@@ -113,7 +114,7 @@ function makeBluestoneMaps() {
 // Procedural Authentic Ming Glazed Cylindrical Barrel Tile PBR Maps
 // palette: 'peacock' (紫霄孔雀蓝筒瓦/板瓦) | 'emerald' (太子坡九曲红墙翠绿琉璃瓦)
 function makeGlazedTileMaps(palette = 'peacock') {
-  const S = 512;
+  const S = isMobile ? 256 : 384;
   const hBuf = new Float32Array(S * S);
   const diffCv = document.createElement('canvas');
   const norCv = document.createElement('canvas');
@@ -130,37 +131,56 @@ function makeGlazedTileMaps(palette = 'peacock') {
   const flutes = 10;  // 10 semicircular barrel-tile flutes across UV.x
   const courses = 6;  // 6 stepped tile overlap joints along UV.y
   const isEmerald = palette === 'emerald';
+  // Precompute 1D x-profile (eliminates per-pixel sqrt/pow inside 2D loop)
+  const barrelHArr = new Float32Array(S);
+  const crownGlowArr = new Float32Array(S);
+  const fIdxArr = new Int16Array(S);
+  const uMicroArr = new Float32Array(S);
+  for (let x = 0; x < S; x++) {
+    const u = x / S;
+    const fIdx = Math.floor(u * flutes);
+    const fF = (u * flutes) - fIdx;
+    const distRidge = Math.abs(fF - 0.5) * 2.0;
+    let barrelH;
+    if (distRidge < 0.52) {
+      const t = distRidge / 0.52;
+      barrelH = 0.32 + 0.68 * Math.sqrt(Math.max(0, 1 - t * t));
+    } else {
+      const t = (distRidge - 0.52) / 0.48;
+      barrelH = 0.12 + 0.20 * (1 - Math.sin(t * Math.PI));
+    }
+    barrelHArr[x] = barrelH;
+    crownGlowArr[x] = Math.pow(Math.max(0, barrelH), 1.40);
+    fIdxArr[x] = fIdx;
+    uMicroArr[x] = u * 42 * Math.PI * 2;
+  }
+  const kilnGrid = new Float32Array(flutes * courses);
+  for (let c = 0; c < courses; c++) {
+    for (let f = 0; f < flutes; f++) {
+      kilnGrid[c * flutes + f] = Math.sin(f * 4.7 + c * 7.3) * 0.5 + 0.5;
+    }
+  }
   for (let y = 0; y < S; y++) {
     const v = y / S;
     const cIdx = Math.floor(v * courses);
     const cF = (v * courses) - cIdx;
-    // Overlapping tile step lip
     const stepLip = Math.min(1, cF / 0.14);
     const lapHeight = (0.18 * (1 - cF)) * stepLip;
     const lapAO = 0.62 + 0.38 * Math.min(1, cF / 0.22);
+    const vMicro = v * 36 * Math.PI * 2;
+    const kilnRowOff = cIdx * flutes;
+    const rowBase = y * S;
 
     for (let x = 0; x < S; x++) {
-      const u = x / S;
-      const fIdx = Math.floor(u * flutes);
-      const fF = (u * flutes) - fIdx; // 0..1 within one barrel-tile + pan-tile cycle
-      // Semicircular barrel ridge centered at fF = 0.5, concave pan valley near 0 & 1
-      const distRidge = Math.abs(fF - 0.5) * 2.0; // 0 at crown, 1 at trough
-      let barrelH;
-      if (distRidge < 0.52) {
-        const t = distRidge / 0.52;
-        barrelH = 0.32 + 0.68 * Math.sqrt(Math.max(0, 1 - t * t));
-      } else {
-        const t = (distRidge - 0.52) / 0.48;
-        barrelH = 0.12 + 0.20 * (1 - Math.sin(t * Math.PI));
-      }
-      const kilnVar = Math.sin(fIdx * 4.7 + cIdx * 7.3) * 0.5 + 0.5;
-      const glazeMicro = Math.sin((u * 42 + v * 36) * Math.PI * 2) * 0.015;
+      const barrelH = barrelHArr[x];
+      const crownGlow = crownGlowArr[x];
+      const kilnVar = kilnGrid[kilnRowOff + fIdxArr[x]];
+      const glazeMicro = Math.sin(uMicroArr[x] + vMicro) * 0.015;
       const h = barrelH * 0.82 + lapHeight + glazeMicro;
-      hBuf[y * S + x] = h;
+      hBuf[rowBase + x] = h;
 
       // Authentic kiln-fired Ming Wudang glaze: restrained mineral emerald green (Taizipo) vs peacock blue (Zixiao)
-      const crownGlow = Math.pow(Math.max(0, barrelH), 1.40);
-      const idx = (y * S + x) * 4;
+      const idx = (rowBase + x) * 4;
       const r = isEmerald
         ? Math.min(255, Math.max(0, Math.round((13 + crownGlow * 20 + kilnVar * 7) * lapAO)))
         : Math.min(255, Math.max(0, Math.round((10 + crownGlow * 14 + kilnVar * 6) * lapAO)));

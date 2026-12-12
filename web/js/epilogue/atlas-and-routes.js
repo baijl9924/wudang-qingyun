@@ -733,7 +733,7 @@ export function createAtlasAndRoutesController({
     dataLoadPromise = (async () => {
       try {
         const [atlasRes, routesRes] = await Promise.all([
-          fetch('/real_v7/wudang_atlas.json?v=6'),
+          fetch('/real_v7/wudang_atlas.json?v=7'),
           fetch('/data/wudang-routes.json?v=7')
         ]);
 

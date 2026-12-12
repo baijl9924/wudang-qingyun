@@ -79,6 +79,12 @@ export function createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr 
     resize(w, h) {
       if (composer) composer.setSize(w, h);
     },
+    setPixelRatio(dpr) {
+      if (composer) {
+        composer.setPixelRatio(dpr);
+        composer.setSize(window.innerWidth, window.innerHeight);
+      }
+    },
     dispose() {
       composerTarget?.dispose?.();
       composer?.dispose?.();
@@ -91,8 +97,9 @@ export function createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr 
  */
 export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInterlude }) {
   let scene3DAudioStarted = false;
-  let midDeferTimer = 0;
-  let summitDeferTimer = 0;
+  let midHydrated = false;
+  let act3Hydrated = false;
+  let summitHydrated = false;
   let lastEpilogueAudioFrac = 0;
 
   const audioBtn = document.getElementById('audioBtn');
@@ -108,9 +115,26 @@ export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInter
     }
   }
 
+  function syncAudioStemsForProgress(progress = 0, inEpilogue = false) {
+    if (!scene3DAudioStarted || !state.audioOn) return;
+    if (!midHydrated && (progress >= 0.16 || inEpilogue)) {
+      midHydrated = true;
+      wudangAudio.ensureMidTracks({ inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+    }
+    if (!act3Hydrated && progress >= 0.38) {
+      act3Hydrated = true;
+      wudangAudio.ensureAct3Track?.();
+    }
+    if (!summitHydrated && (progress >= 0.60 || inEpilogue)) {
+      summitHydrated = true;
+      wudangAudio.ensureSummitTrack();
+    }
+  }
+
   function updateEpilogueAudio(frac) {
     lastEpilogueAudioFrac = frac;
     if (!state.audioOn) return;
+    syncAudioStemsForProgress(1.0, true);
     wudangAudio.updateEpilogueMix(frac);
   }
 
@@ -127,25 +151,8 @@ export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInter
     if (state.inEpilogue) {
       updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
     }
-
-    if (state.currentP >= 0.24) {
-      wudangAudio.ensureMidTracks({ inEpilogue: state.inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
-    } else if (!midDeferTimer) {
-      midDeferTimer = setTimeout(() => {
-        midDeferTimer = 0;
-        wudangAudio.ensureMidTracks({ inEpilogue: state.inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
-      }, 1500);
-    }
-    if (state.currentP >= 0.42) wudangAudio.ensureAct3Track?.();
-    if (state.currentP >= 0.56) {
-      wudangAudio.ensureSummitTrack();
-    } else if (!summitDeferTimer) {
-      summitDeferTimer = setTimeout(() => {
-        summitDeferTimer = 0;
-        wudangAudio.ensureAct3Track?.();
-        wudangAudio.ensureSummitTrack();
-      }, 2800);
-    }
+    // Strictly progress-gated Act 2/3/4 stem hydration (~9.1 MB deferred off Act 1!)
+    syncAudioStemsForProgress(Math.max(state.currentP || 0, state.targetP || 0), state.inEpilogue);
   }
 
   function playWaterDropChime(wx, wz) {
@@ -175,13 +182,15 @@ export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInter
 
   return {
     updateEpilogueAudio,
+    syncAudioStemsForProgress,
     initAudio,
     playWaterDropChime,
     syncAudioUI,
     toggleAudio,
     dispose() {
-      if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
-      if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
+      midHydrated = false;
+      act3Hydrated = false;
+      summitHydrated = false;
     }
   };
 }

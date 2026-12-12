@@ -47,13 +47,19 @@
       "id": "ch1_01_songxu_map",
       "chapter": "ch1",
       "kind": "img",
-      "src": "/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.jpg",
+      "src": "/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp",
       "credit": "明 · 宋旭《武当山图》（PD 公有领域）",
       "startFrame": 0,
       "endFrame": 62,
       "grade": "map",
-      "panFrom": [0.752, 0.54],
-      "panTo": [0.758, 0.43],
+      "panFrom": [
+        0.752,
+        0.54
+      ],
+      "panTo": [
+        0.758,
+        0.43
+      ],
       "zoomFrom": 2.04,
       "zoomTo": 2.22
     },
@@ -61,13 +67,19 @@
       "id": "ch1_02_wudang_xianshan_panorama",
       "chapter": "ch1",
       "kind": "img",
-      "src": "/real_v7/official/wudang_xianshan_panorama.jpg",
+      "src": "/real_v7/official/wudang_xianshan_panorama.webp",
       "credit": "摄影 · 刘国胜《武当仙山全景图》 · 武当山官方宣传图库",
       "startFrame": 55,
       "endFrame": 122,
       "grade": "cool_ink",
-      "panFrom": [0.38, 0.48],
-      "panTo": [0.58, 0.44],
+      "panFrom": [
+        0.38,
+        0.48
+      ],
+      "panTo": [
+        0.58,
+        0.44
+      ],
       "zoomFrom": 1.02,
       "zoomTo": 1.11
     },
@@ -75,55 +87,79 @@
       "id": "ch2_01_zixiao_taichi",
       "chapter": "ch2",
       "kind": "img",
-      "src": "/real_v7/official/zixiao_taichi_dawn.jpg",
+      "src": "/real_v7/official/zixiao_taichi_dawn.webp",
       "credit": "摄影 · 邓丽芬《晨练》 · 武当山官方宣传图库",
       "startFrame": 115,
       "endFrame": 164,
       "grade": "cool_ink",
-      "panFrom": [0.50, 0.54],
-      "panTo": [0.50, 0.46],
+      "panFrom": [
+        0.5,
+        0.54
+      ],
+      "panTo": [
+        0.5,
+        0.46
+      ],
       "zoomFrom": 1.01,
-      "zoomTo": 1.10
+      "zoomTo": 1.1
     },
     {
       "id": "ch2_02_wudang_kungfu",
       "chapter": "ch2",
       "kind": "img",
-      "src": "/real_v7/official/wudang_kungfu_fuchen.jpg",
+      "src": "/real_v7/official/wudang_kungfu_fuchen.webp",
       "credit": "摄影 · 杨晓宁《武当功夫》 · 武当山官方宣传图库",
       "startFrame": 157,
       "endFrame": 202,
       "grade": "cool_ink",
-      "panFrom": [0.52, 0.53],
-      "panTo": [0.48, 0.47],
+      "panFrom": [
+        0.52,
+        0.53
+      ],
+      "panTo": [
+        0.48,
+        0.47
+      ],
       "zoomFrom": 1.01,
-      "zoomTo": 1.10
+      "zoomTo": 1.1
     },
     {
       "id": "ch2_03_taizipo_wall",
       "chapter": "ch2",
       "kind": "img",
-      "src": "/real_v7/photos/taizipo_a.jpg",
+      "src": "/real_v7/photos/taizipo_a.webp",
       "credit": "摄影 · liuzr99（Wikimedia Commons · CC BY-SA 2.0）",
       "startFrame": 195,
       "endFrame": 242,
       "grade": "redwall",
-      "panFrom": [0.46, 0.55],
-      "panTo": [0.53, 0.48],
+      "panFrom": [
+        0.46,
+        0.55
+      ],
+      "panTo": [
+        0.53,
+        0.48
+      ],
       "zoomFrom": 1.01,
-      "zoomTo": 1.10
+      "zoomTo": 1.1
     },
     {
       "id": "ch3_01_jinding_map",
       "chapter": "ch3",
       "kind": "img",
-      "src": "/opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.jpg",
+      "src": "/opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.webp",
       "credit": "清乾隆九年《大岳太和山纪略》（PD 公有领域）",
       "startFrame": 235,
       "endFrame": 278,
       "grade": "map_gold",
-      "panFrom": [0.50, 0.54],
-      "panTo": [0.38, 0.36],
+      "panFrom": [
+        0.5,
+        0.54
+      ],
+      "panTo": [
+        0.38,
+        0.36
+      ],
       "zoomFrom": 1.04,
       "zoomTo": 1.22
     },
@@ -131,41 +167,59 @@
       "id": "ch3_02_wudang_sunrise",
       "chapter": "ch3",
       "kind": "img",
-      "src": "/real_v7/photos/sunrise_wudang.jpg",
+      "src": "/real_v7/photos/sunrise_wudang.webp",
       "credit": "摄影 · liuzr99（Wikimedia Commons · CC BY-SA 2.0）",
       "startFrame": 271,
       "endFrame": 316,
       "grade": "dawn_gold",
-      "panFrom": [0.46, 0.49],
-      "panTo": [0.42, 0.37],
+      "panFrom": [
+        0.46,
+        0.49
+      ],
+      "panTo": [
+        0.42,
+        0.37
+      ],
       "zoomFrom": 1.01,
-      "zoomTo": 1.10
+      "zoomTo": 1.1
     },
     {
       "id": "ch3_03_jindian_real",
       "chapter": "ch3",
       "kind": "img",
-      "src": "/gallery_real/jindian_2025_a.jpg",
+      "src": "/gallery_real/jindian_2025_a.webp",
       "credit": "摄影 · Yumeto（Wikimedia Commons · CC BY-SA 4.0）",
       "startFrame": 308,
       "endFrame": 334,
       "grade": "summit_gold",
-      "panFrom": [0.49, 0.34],
-      "panTo": [0.49, 0.30],
-      "zoomFrom": 1.20,
-      "zoomTo": 1.30
+      "panFrom": [
+        0.49,
+        0.34
+      ],
+      "panTo": [
+        0.49,
+        0.3
+      ],
+      "zoomFrom": 1.2,
+      "zoomTo": 1.3
     },
     {
       "id": "ch3_04_celadon_mirror_handoff",
       "chapter": "ch3",
       "kind": "img",
-      "src": "/real_v7/official/yunwai_qingdu_cloudsea.jpg",
+      "src": "/real_v7/official/yunwai_qingdu_cloudsea.webp",
       "credit": "摄影 · 陆国庆《云外清都》 · 武当山官方宣传图库",
       "startFrame": 325,
       "endFrame": 359,
       "grade": "mirror_handoff",
-      "panFrom": [0.40, 0.50],
-      "panTo": [0.60, 0.46],
+      "panFrom": [
+        0.4,
+        0.5
+      ],
+      "panTo": [
+        0.6,
+        0.46
+      ],
       "zoomFrom": 1.02,
       "zoomTo": 1.11
     }

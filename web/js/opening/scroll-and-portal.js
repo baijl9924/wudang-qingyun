@@ -230,8 +230,8 @@ export function createScrollAndPortalController({
     e.preventDefault();
     const onSummitTail = state.currentP >= 0.85 && dy > 0;
     dy = THREE.MathUtils.clamp(dy, -90, 90);
-    const stepMul = onSummitTail ? 0.00026 : 0.000125;
-    const leadCap = onSummitTail ? 0.045 : 0.026;
+    const stepMul = onSummitTail ? 0.00026 : 0.00015;
+    const leadCap = onSummitTail ? 0.045 : 0.031;
     const nextTarget = THREE.MathUtils.clamp(state.targetP + dy * stepMul, 0, 1);
     state.targetP = THREE.MathUtils.clamp(
       nextTarget,
@@ -414,7 +414,7 @@ export function createScrollAndPortalController({
 
   const interlude = createWudangInterlude({
     frameCount: 360,
-    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=7',
+    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=8',
     onReveal3D: () => {
       if (preReplayP !== null) {
         restoreProgressAfterReplay(preReplayP);
