@@ -17,6 +17,7 @@
     radial-gradient(ellipse 64% 48% at 32% 48%, rgba(212, 175, 106, 0.065) 0%, rgba(140, 45, 35, 0.025) 44%, rgba(9, 12, 16, 0) 76%),
     linear-gradient(180deg, #0b0f15 0%, #090c10 100%);
   color: var(--epi-ink, #F6F1E7);
+  overflow-x: clip;
 }
 
 .fig-shop-section:empty {
@@ -796,10 +797,7 @@
   }
 }
 
-@media (max-width: 640px) {
-  .epi-topstrip-nav {
-    justify-content: flex-start;
-  }
+@media (max-width: 960px) {
   .fig-shelf-rail {
     display: flex;
     overflow-x: auto;
@@ -814,8 +812,18 @@
     display: none;
   }
   .fig-shelf-tab {
-    flex: 0 0 156px;
+    flex: 0 0 168px;
     scroll-snap-align: start;
+    padding: 12px 13px 13px;
+  }
+}
+
+@media (max-width: 640px) {
+  .epi-topstrip-nav {
+    justify-content: flex-start;
+  }
+  .fig-shelf-tab {
+    flex: 0 0 156px;
     padding: 11px 12px 12px;
   }
   .fig-shelf-name {
@@ -848,12 +856,13 @@
   }
   .fig-stage-controls {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 5px;
   }
   .fig-ctrl-btn {
     height: 36px;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 11px;
     letter-spacing: 0.8px;
   }

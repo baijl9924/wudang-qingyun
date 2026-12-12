@@ -8,7 +8,7 @@ import {
   createWindowVistaMaterial,
   buildAct1PortalAssembly,
   applyMingBifoldPose
-} from './portal-windows.js?v=2';
+} from './portal-windows.js?v=3';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials, deferBeams = false }) {
   const {

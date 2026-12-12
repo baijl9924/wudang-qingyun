@@ -145,10 +145,11 @@ export function createStagedPreloader({
     const target = computeTargetPct();
     const gap = Math.max(0, target - pct);
     if (gap > 0.001) {
-      // Measured, silky chase speed: lively enough to track real work, capped to avoid jumps
-      const minRate = readyForReveal ? 28.0 : 10.0;
-      const maxRate = readyForReveal ? 52.0 : 44.0;
-      const rate = Math.max(minRate, Math.min(maxRate, gap * 3.8));
+      // Measured chase while loading; snappy smooth finish once all assets & warmup are ready (avoids 2s wait on cached visits)
+      const minRate = readyForReveal ? 115.0 : 10.0;
+      const maxRate = readyForReveal ? 190.0 : 44.0;
+      const gain = readyForReveal ? 8.5 : 3.8;
+      const rate = Math.max(minRate, Math.min(maxRate, gap * gain));
       pct = Math.min(target, pct + rate * dt);
     }
     syncDom(pct);

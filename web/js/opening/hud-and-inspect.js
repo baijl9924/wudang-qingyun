@@ -630,7 +630,7 @@ export function createOpeningHudAndInspect({
       }
     });
     if (floatLabelsEl) floatLabelsEl.appendChild(el);
-    return { el, kind: 'window', we };
+    return { el, kind: 'window', we, cachedW: 160, cachedH: 74, visible: false };
   });
 
   if (floatLabelsEl) {
@@ -656,7 +656,7 @@ export function createOpeningHudAndInspect({
         }
       });
       floatLabelsEl.appendChild(el);
-      floatLabelNodes.push({ el, kind });
+      floatLabelNodes.push({ el, kind, cachedW: 160, cachedH: 74, visible: false });
     }
     if (zixiaoDiorama && Array.isArray(zixiaoDiorama.hotspotEntries)) {
       for (const he of zixiaoDiorama.hotspotEntries) {
@@ -671,8 +671,36 @@ export function createOpeningHudAndInspect({
           }
         });
         floatLabelsEl.appendChild(el);
-        floatLabelNodes.push({ el, kind: 'zixiao_hotspot', he });
+        floatLabelNodes.push({ el, kind: 'zixiao_hotspot', he, cachedW: 160, cachedH: 74, visible: false });
       }
+    }
+  }
+
+  // Cache static DOM dimensions outside the 60fps write loop (eliminates per-frame Forced Reflow)
+  let labelMetricsDirty = true;
+  let cachedTopBarSafeY = window.innerWidth <= 820 ? 72 : 84;
+  let lastLabelsAriaHidden = null;
+  function invalidateLabelMetrics() {
+    labelMetricsDirty = true;
+  }
+  window.addEventListener('resize', invalidateLabelMetrics, { passive: true });
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(invalidateLabelMetrics).catch(() => {});
+  }
+  function refreshLabelMetricsIfNeeded() {
+    if (!labelMetricsDirty) return;
+    labelMetricsDirty = false;
+    const topBarRect = topBarEl && typeof topBarEl.getBoundingClientRect === 'function'
+      ? topBarEl.getBoundingClientRect()
+      : null;
+    cachedTopBarSafeY = topBarRect && topBarRect.bottom > 20 && topBarRect.bottom < 160
+      ? Math.ceil(topBarRect.bottom) + 14
+      : (window.innerWidth <= 820 ? 72 : 84);
+    for (const item of floatLabelNodes) {
+      const rawW = item.el.offsetWidth;
+      const rawH = item.el.offsetHeight;
+      item.cachedW = (rawW > 40 && rawW < 520) ? rawW : 160;
+      item.cachedH = (rawH > 24 && rawH < 200) ? rawH : 74;
     }
   }
 
@@ -682,32 +710,37 @@ export function createOpeningHudAndInspect({
     const sc = getScrollCtrl();
     const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
     const show = state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
-    floatLabelsEl.setAttribute('aria-hidden', show ? 'false' : 'true');
-    const topBarRect = show && topBarEl && typeof topBarEl.getBoundingClientRect === 'function'
-      ? topBarEl.getBoundingClientRect()
-      : null;
-    const topBarSafeY = topBarRect && topBarRect.bottom > 20 && topBarRect.bottom < 160
-      ? Math.ceil(topBarRect.bottom) + 14
-      : (window.innerWidth <= 820 ? 72 : 84);
-    const hideTag = (el) => { el.style.opacity = '0'; el.classList.remove('is-live'); };
+    if (show) refreshLabelMetricsIfNeeded();
+    const ariaHidden = show ? 'false' : 'true';
+    if (ariaHidden !== lastLabelsAriaHidden) {
+      lastLabelsAriaHidden = ariaHidden;
+      floatLabelsEl.setAttribute('aria-hidden', ariaHidden);
+    }
+    const topBarSafeY = cachedTopBarSafeY;
+    const hideTag = (item) => {
+      if (!item.visible) return;
+      item.visible = false;
+      item.el.style.opacity = '0';
+      item.el.classList.remove('is-live');
+    };
     for (const item of floatLabelNodes) {
-      if (!show) { hideTag(item.el); continue; }
+      if (!show) { hideTag(item); continue; }
       let maxDist = 23.5;
       let minDist = 4.2;
       if (item.kind === 'artifact') {
         projVec.set(artifactGroup.position.x, artifactGroup.position.y + 1.54, artifactGroup.position.z);
       } else if (item.kind === 'dragon') {
-        if (camera.position.z > -123.5 || camera.position.z < -172.0) { hideTag(item.el); continue; }
+        if (camera.position.z > -123.5 || camera.position.z < -172.0) { hideTag(item); continue; }
         const dp = acts34 && acts34.dragonArtifactGroup ? acts34.dragonArtifactGroup.position : new THREE.Vector3(-5.48, TERRACE3_Y + 2.00, -144.6);
         projVec.set(dp.x, dp.y + 2.82, dp.z);
         maxDist = 29.0;
       } else if (item.kind === 'golden_hall') {
-        if (camera.position.z > -184.0) { hideTag(item.el); continue; }
+        if (camera.position.z > -184.0) { hideTag(item); continue; }
         const hp = acts34?.goldenHallAnchor || acts34?.goldenHallGroup?.position || new THREE.Vector3(0, TERRACE4_Y, -232.8);
         projVec.set(hp.x - 8.4, hp.y + 6.8, hp.z);
         maxDist = 44.0;
       } else if (item.kind === 'taiji_master') {
-        if (!cloudIp || !cloudIp.masterVignette || !cloudIp.masterVignette.visible) { hideTag(item.el); continue; }
+        if (!cloudIp || !cloudIp.masterVignette || !cloudIp.masterVignette.visible) { hideTag(item); continue; }
         projVec.set(-15.2, 6.85, -41.5);
         maxDist = 44.0;
         minDist = 14.0;
@@ -716,22 +749,22 @@ export function createOpeningHudAndInspect({
         maxDist = 28.0;
         minDist = 3.0;
       } else if (item.kind === 'feishu') {
-        if (camera.position.z > -104.2 || camera.position.z < -172.0) { hideTag(item.el); continue; }
+        if (camera.position.z > -104.2 || camera.position.z < -172.0) { hideTag(item); continue; }
         projVec.set(-7.65, TERRACE3_Y + 3.28, -135.75);
         maxDist = 34.0;
         minDist = 5.0;
       } else if (item.kind === 'xuanwu') {
-        if (!cloudIp || !cloudIp.xuanwuMesh || !cloudIp.xuanwuMesh.visible || camera.position.z > -166.0) { hideTag(item.el); continue; }
+        if (!cloudIp || !cloudIp.xuanwuMesh || !cloudIp.xuanwuMesh.visible || camera.position.z > -166.0) { hideTag(item); continue; }
         projVec.set(7.4, TERRACE4_Y + 12.2, -241.0);
         maxDist = 56.0;
       } else if (item.kind === 'zixiao_censer') {
-        if (!zixiaoDiorama || !zixiaoDiorama.censerPos || camera.position.z > -72.2 || camera.position.z < -83.2) { hideTag(item.el); continue; }
+        if (!zixiaoDiorama || !zixiaoDiorama.censerPos || camera.position.z > -72.2 || camera.position.z < -83.2) { hideTag(item); continue; }
         const cp = zixiaoDiorama.censerPos;
         projVec.set(cp.x + 1.65, cp.y + 1.68, cp.z);
         maxDist = 24.0;
         minDist = 3.5;
       } else if (item.kind === 'zixiao_hotspot') {
-        if (camera.position.z > -72.2 || camera.position.z < -91.5) { hideTag(item.el); continue; }
+        if (camera.position.z > -72.2 || camera.position.z < -91.5) { hideTag(item); continue; }
         const wp = item.he.worldPos;
         const yOff = item.he.spot.id === 'zixiao_plaque' ? 0.92 : -1.35;
         projVec.set(wp.x, wp.y + yOff, wp.z);
@@ -740,39 +773,35 @@ export function createOpeningHudAndInspect({
       } else {
         const w = item.we.win;
         if ((w.actId === 'act2' && camera.position.z > -65.5) || (w.actId === 'act3' && camera.position.z > -104.2) || (w.actId === 'act4' && camera.position.z > -164.0)) {
-          hideTag(item.el);
+          hideTag(item);
           continue;
         }
         projVec.set(w.pos[0], w.pos[1] + w.h * 0.5 + (w.actId === 'act3' ? 0.16 : 0.44), w.pos[2]);
       }
       const dist = projVec.distanceTo(camera.position);
       projVec.project(camera);
-      if (projVec.z >= 1 || dist > maxDist || dist < minDist) { hideTag(item.el); continue; }
+      if (projVec.z >= 1 || dist > maxDist || dist < minDist) { hideTag(item); continue; }
       let sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
       const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
       const scVal = THREE.MathUtils.clamp(1.06 - dist * 0.014, 0.80, 1.0);
-      const rawW = item.el.offsetWidth;
-      const labelW = (rawW > 40 && rawW < 520) ? rawW : 160;
-      const halfW = Math.max(70, labelW * scVal * 0.5);
-      const rawH = item.el.offsetHeight;
-      const labelH = (rawH > 24 && rawH < 200) ? rawH : 74;
-      const labelTopY = sy - labelH * scVal;
+      const halfW = Math.max(70, item.cachedW * scVal * 0.5);
+      const labelTopY = sy - item.cachedH * scVal;
       const isFarWonder = item.kind === 'taiji_master' || item.kind === 'feishu' || item.kind === 'xuanwu';
       const safeTop = item.kind === 'zixiao_hotspot' ? (topBarSafeY + 8) : topBarSafeY;
       if (sy < 96 || labelTopY < safeTop || sy > window.innerHeight - 95) {
-        hideTag(item.el);
+        hideTag(item);
         continue;
       }
       if (isFarWonder) {
         if (sx < 0 || sx > window.innerWidth) {
-          hideTag(item.el);
+          hideTag(item);
           continue;
         }
         const minX = halfW + 18;
         const maxX = Math.max(minX, window.innerWidth - halfW - 108);
         sx = THREE.MathUtils.clamp(sx, minX, maxX);
       } else if (sx - halfW < 16 || sx + halfW > window.innerWidth - 108) {
-        hideTag(item.el);
+        hideTag(item);
         continue;
       }
       const fadeStart = maxDist - 6.0;
@@ -787,6 +816,7 @@ export function createOpeningHudAndInspect({
         ? (1.0 - THREE.MathUtils.smoothstep(state.act4CurtainVis || 0, 0.0, 0.08))
         : 1.0;
       const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * topFade * act2Gate * act4Gate * 0.94;
+      item.visible = true;
       item.el.style.opacity = op.toFixed(3);
       item.el.classList.toggle('is-live', op > 0.25);
       item.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scVal.toFixed(3)})`;

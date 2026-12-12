@@ -3,7 +3,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=21';
+import { createWudangInterlude } from './v7-interlude.js?v=22';
 import { buildActs3And4 } from './v7-acts34.js?v=44';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=6';
 
@@ -12,16 +12,16 @@ import {
   sampleRoute as sampleRoutePure
 } from './opening/scene-data.js?v=10';
 import { createOpeningMaterials } from './opening/materials.js?v=12';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=12';
-import { buildMountainEnvironment } from './opening/environment.js?v=17';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=13';
+import { buildMountainEnvironment } from './opening/environment.js?v=18';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=15';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=26';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=13';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=27';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=14';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=25';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=29';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=30';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=18';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=2';
-import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=1';
+import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=2';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=1';
 
 let epilogueModPromise = null;

@@ -19,7 +19,7 @@ function drawTrackedText(ctx, text, cx, y, trackPx) {
 }
 
 function makeLightCurtainTexture(line1, line2, sub) {
-  const W = 2048, H = 768;
+  const W = 1024, H = 384;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
@@ -31,25 +31,25 @@ function makeLightCurtainTexture(line1, line2, sub) {
     ctx.textBaseline = 'alphabetic';
 
     // Pure white alpha mask (shader colors the strokes directly -> ZERO dark bilinear edge halo!)
-    const mainSize = Math.max(line1.length, line2.length) > 6 ? 116 : 128;
+    const mainSize = Math.max(line1.length, line2.length) > 6 ? 58 : 64;
     ctx.font = `500 ${mainSize}px "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif`;
-    drawTrackedText(ctx, line1, W * 0.5, 256, 26);
-    drawTrackedText(ctx, line2, W * 0.5, 426, 26);
+    drawTrackedText(ctx, line1, W * 0.5, 128, 13);
+    drawTrackedText(ctx, line2, W * 0.5, 213, 13);
 
     // Fine ceremonial cloud hairline + diamond ornament separating verse & altitude note
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.fillRect(W * 0.5 - 165, 496, 146, 2.2);
-    ctx.fillRect(W * 0.5 + 19, 496, 146, 2.2);
+    ctx.fillRect(W * 0.5 - 82.5, 248, 73, 1.2);
+    ctx.fillRect(W * 0.5 + 9.5, 248, 73, 1.2);
     ctx.save();
-    ctx.translate(W * 0.5, 497.1);
+    ctx.translate(W * 0.5, 248.6);
     ctx.rotate(Math.PI / 4);
-    ctx.fillRect(-5, -5, 10, 10);
+    ctx.fillRect(-2.5, -2.5, 5, 5);
     ctx.restore();
 
     // Crisp bold tracked subtitle below the hairline (high contrast against mist & dark stairs!)
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 46px "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
-    drawTrackedText(ctx, sub, W * 0.5, 592, 9);
+    ctx.font = '700 23px "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+    drawTrackedText(ctx, sub, W * 0.5, 296, 4.5);
   };
 
   paint();

@@ -1,4 +1,30 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+function addMergedByMaterial(parent, meshes) {
+  const buckets = new Map();
+  const seenSrcGeos = new Set();
+  for (const m of meshes) {
+    m.updateMatrix();
+    seenSrcGeos.add(m.geometry);
+    const baked = m.geometry.clone();
+    baked.applyMatrix4(m.matrix);
+    let list = buckets.get(m.material);
+    if (!list) {
+      list = [];
+      buckets.set(m.material, list);
+    }
+    list.push(baked);
+  }
+  for (const [mat, geos] of buckets.entries()) {
+    const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+    if (merged) parent.add(new THREE.Mesh(merged, mat));
+    if (geos.length > 1) {
+      for (const g of geos) g.dispose();
+    }
+  }
+  for (const g of seenSrcGeos) g.dispose();
+}
 
 /**
  * Procedural Dark Honed Imperial Palace Floor ("金砖墁地" — Ming interior bluestone/golden-brick tiles)
@@ -63,6 +89,7 @@ function buildMingFretworkSpandrel({ spanW, dropH, zPos, topY, cedarMat, bronzeM
   const sideW = 1.12;
   const barT = 0.068;
   const barD = 0.10;
+  const parts = [];
 
   // Top & bottom continuous carved lintel rails across the upper openwork band
   const topRail = new THREE.Mesh(new THREE.BoxGeometry(spanW, 0.085, barD + 0.02), cedarMat);
@@ -71,7 +98,7 @@ function buildMingFretworkSpandrel({ spanW, dropH, zPos, topY, cedarMat, bronzeM
   botRail.position.y = -dropH + 0.03;
   const botGold = new THREE.Mesh(new THREE.BoxGeometry(spanW - 0.12, 0.024, barD + 0.02), bronzeMat);
   botGold.position.y = -dropH - 0.006;
-  grp.add(topRail, botRail, botGold);
+  parts.push(topRail, botRail, botGold);
 
   // Rhythmic openwork vertical mullions & central Ming key-fret motif along the upper frieze
   const slots = 10;
@@ -80,7 +107,7 @@ function buildMingFretworkSpandrel({ spanW, dropH, zPos, topY, cedarMat, bronzeM
     const mx = -spanW * 0.5 + i * slotW;
     const m = new THREE.Mesh(new THREE.BoxGeometry(barT, dropH, barD * 0.85), cedarMat);
     m.position.set(mx, -dropH * 0.5, 0);
-    grp.add(m);
+    parts.push(m);
     if (i < slots) {
       const cx = mx + slotW * 0.5;
       // Inner gilded key-fret rectangle (回字镂空纹)
@@ -92,7 +119,7 @@ function buildMingFretworkSpandrel({ spanW, dropH, zPos, topY, cedarMat, bronzeM
       innerL.position.set(cx - slotW * 0.27, -dropH * 0.50, 0);
       const innerR = innerL.clone();
       innerR.position.x = cx + slotW * 0.27;
-      grp.add(innerT, innerB, innerL, innerR);
+      parts.push(innerT, innerB, innerL, innerR);
     }
   }
 
@@ -107,9 +134,10 @@ function buildMingFretworkSpandrel({ spanW, dropH, zPos, topY, cedarMat, bronzeM
     drop2.position.set(sd * (spanW * 0.5 - sideW * 0.26), -dropH - 0.66, 0);
     const finial = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), bronzeMat);
     finial.position.set(sd * (spanW * 0.5 - sideW + 0.07), -dropH - 0.48, 0);
-    grp.add(drop1, drop1Frame, drop2, finial);
+    parts.push(drop1, drop1Frame, drop2, finial);
   }
 
+  addMergedByMaterial(grp, parts);
   return grp;
 }
 
@@ -118,6 +146,7 @@ function buildMingFretworkSpandrel({ spanW, dropH, zPos, topY, cedarMat, bronzeM
  */
 function buildMingPalaceSilkLantern({ darkBronzeMat, bronzeMat, amberLanternMat, redWallMat, rodLen }) {
   const grp = new THREE.Group();
+  const parts = [];
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, rodLen, 6), darkBronzeMat);
   rod.position.y = 0.36 + rodLen * 0.5;
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.24, 0.09, 6), darkBronzeMat);
@@ -131,7 +160,7 @@ function buildMingPalaceSilkLantern({ darkBronzeMat, bronzeMat, amberLanternMat,
     const a = (i / 6) * Math.PI * 2;
     const rib = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.48, 0.020), darkBronzeMat);
     rib.position.set(Math.cos(a) * 0.175, 0.03, Math.sin(a) * 0.175);
-    grp.add(rib);
+    parts.push(rib);
   }
   const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.12, 0.08, 6), darkBronzeMat);
   botCap.position.y = -0.22;
@@ -139,7 +168,8 @@ function buildMingPalaceSilkLantern({ darkBronzeMat, bronzeMat, amberLanternMat,
   botRing.position.y = -0.27;
   const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.044, 0.28, 6), redWallMat);
   tassel.position.y = -0.42;
-  grp.add(rod, crown, eaveRim, core, botCap, botRing, tassel);
+  parts.push(rod, crown, eaveRim, core, botCap, botRing, tassel);
+  addMergedByMaterial(grp, parts);
   return grp;
 }
 

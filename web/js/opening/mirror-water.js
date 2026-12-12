@@ -156,18 +156,16 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
   refl.position.set(xCenter, yPos, zCenter);
   scene.add(refl);
 
-  // High-gloss HDRI-reflecting celadon water plane shown ONLY when far away from this terrace
+  // Lightweight HDRI-reflecting celadon water plane shown ONLY when far away from this terrace (zero clearcoat physical-shader cost)
   const dormantGeo = circleRadius > 0
     ? new THREE.CircleGeometry(circleRadius, 64)
     : new THREE.PlaneGeometry(width, length);
   const dormant = new THREE.Mesh(
     dormantGeo,
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0x3b586c,
-      roughness: 0.08,
-      metalness: 0.34,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
+      roughness: 0.10,
+      metalness: 0.36,
       envMapIntensity: 1.45
     })
   );

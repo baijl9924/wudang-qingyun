@@ -399,6 +399,13 @@ export function injectInterludeStyles() {
     }
 
     @media (max-width: 760px) {
+      .wdi-top { gap: 12px; align-items: flex-start; }
+      .wdi-brand { min-width: 0; }
+      .wdi-ch-pill { display: none; }
+      .wdi-counter-box { flex-shrink: 0; max-width: 52vw; }
+      .wdi-counter-num { font-size: clamp(34px, 9.5vw, 52px); }
+      .wdi-counter-suffix { font-size: clamp(13px, 3.4vw, 18px); letter-spacing: 1.5px; }
+      .wdi-counter-kicker { font-size: 10px; letter-spacing: 1.4px; }
       .wdi-story-block { max-width: 88vw; }
       .wdi-bottom { grid-template-columns: 1fr; gap: 12px; }
       .wdi-hint { display: none; }

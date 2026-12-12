@@ -6,7 +6,7 @@ import {
   buildMingBronzeCenser,
   buildMingCloisterWings
 } from './zixiao-craft.js?v=9';
-import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
+import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=6';
 import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=10';
 import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=8';
 import { buildZixiaoHotspotsAndLoupe } from './zixiao-hotspots.js?v=2';

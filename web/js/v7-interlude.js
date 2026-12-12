@@ -17,7 +17,7 @@ import {
 import {
   createInterludeRootDOM, createInterludeAudio,
   createGrainPattern, createCanvasGradients, applyGradeAndFinish
-} from './interlude/interlude-styles.js?v=1';
+} from './interlude/interlude-styles.js?v=2';
 
 /**
  * Main Factory: createWudangInterlude
