@@ -337,19 +337,26 @@ export function createScrollAndPortalController({
     });
   }
 
-  function reveal3DTerrace1({ glide = true } = {}) {
+  function syncLayerInert({ entered = state.entered, interludeActive = state.interludeActive, inEpilogue = state.inEpilogue } = {}) {
+    if (heroVeilEl) heroVeilEl.inert = Boolean(entered || interludeActive);
+    if (altRulerEl) altRulerEl.inert = Boolean(!entered || interludeActive || inEpilogue);
+    if (epilogueSectionEl) epilogueSectionEl.inert = Boolean(!entered || interludeActive);
+  }
+
+  function reveal3DTerrace1({ glide = true, keepInterludeLayer = false } = {}) {
     if (state.revealed3DForRun) return;
     state.revealed3DForRun = true;
     cancelEntryGlide();
     cancelScrollTween();
-    state.glPaused = false;
+    state.glPaused = Boolean(keepInterludeLayer);
     state.entered = true;
     document.body.classList.remove('locked');
-    if (epilogueSectionEl) epilogueSectionEl.inert = false;
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
-    if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
-    gateLayer.style.opacity = '0';
+    if (!keepInterludeLayer) {
+      if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+      if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
+    }
 
     ScrollTrigger.refresh();
     const maxScroll = Math.max(1, trackEl.offsetHeight - window.innerHeight);
@@ -375,6 +382,7 @@ export function createScrollAndPortalController({
     updateStageUI(pStart, s0.alt);
     wakeAltRuler();
     renderOne3DFrame();
+    syncLayerInert();
 
     if (useGlide) {
       entryRippleTimer = setTimeout(() => {
@@ -386,19 +394,20 @@ export function createScrollAndPortalController({
     }
   }
 
-  function restoreProgressAfterReplay(p) {
+  function restoreProgressAfterReplay(p, { keepInterludeLayer = false } = {}) {
     if (state.revealed3DForRun) return;
     state.revealed3DForRun = true;
     cancelEntryGlide();
     cancelScrollTween();
-    state.glPaused = false;
+    state.glPaused = Boolean(keepInterludeLayer);
     state.entered = true;
     document.body.classList.remove('locked');
-    if (epilogueSectionEl) epilogueSectionEl.inert = false;
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
-    if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
-    gateLayer.style.opacity = '0';
+    if (!keepInterludeLayer) {
+      if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+      if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
+    }
 
     ScrollTrigger.refresh();
     const maxScroll = Math.max(1, trackEl.offsetHeight - window.innerHeight);
@@ -416,6 +425,7 @@ export function createScrollAndPortalController({
     setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
     updateStageUI(clamped, s0.alt);
     renderOne3DFrame();
+    syncLayerInert();
   }
 
   function killPortalTween() {
@@ -427,14 +437,16 @@ export function createScrollAndPortalController({
   }
 
   const interlude = createWudangInterlude({
-    frameCount: 360,
-    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=8',
+    renderer,
+    gateLayer,
+    prefersReduced,
     onReveal3D: () => {
       killPortalTween();
+      const keepInterludeLayer = Boolean(state.interludeActive);
       if (preReplayP !== null) {
-        restoreProgressAfterReplay(preReplayP);
+        restoreProgressAfterReplay(preReplayP, { keepInterludeLayer });
       } else {
-        reveal3DTerrace1({ glide: true });
+        reveal3DTerrace1({ glide: true, keepInterludeLayer });
       }
       if (state.preferredSound) {
         audioHooks.initAudio({ fadeSec: 1.6, playEntryBell: false });
@@ -442,20 +454,23 @@ export function createScrollAndPortalController({
     },
     onComplete: () => {
       killPortalTween();
-      if (preReplayP !== null) {
-        restoreProgressAfterReplay(preReplayP);
-        preReplayP = null;
-      } else {
-        reveal3DTerrace1({ glide: false });
-      }
       state.interludeActive = false;
       state.portalZooming = false;
       state.glPaused = false;
+      if (preReplayP !== null) {
+        restoreProgressAfterReplay(preReplayP, { keepInterludeLayer: false });
+        preReplayP = null;
+      } else {
+        reveal3DTerrace1({ glide: false, keepInterludeLayer: false });
+      }
+      if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
       document.body.classList.remove('interlude-active');
+      syncLayerInert({ entered: true, interludeActive: false, inEpilogue: state.inEpilogue });
       document.getElementById('altRuler').classList.add('visible');
       document.getElementById('stageCaption').classList.add('visible');
       document.getElementById('scrollCue').classList.add('show');
       if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
+      renderOne3DFrame();
       if (state.preferredSound && !wudangAudio.isSoundOn()) {
         audioHooks.initAudio({ fadeSec: 1.2, playEntryBell: false });
       } else if (!state.preferredSound) {
@@ -487,8 +502,9 @@ export function createScrollAndPortalController({
     if (state.interludeActive) {
       interlude.skip();
     } else {
-      reveal3DTerrace1({ glide: false });
+      reveal3DTerrace1({ glide: false, keepInterludeLayer: false });
       document.body.classList.remove('interlude-active');
+      syncLayerInert({ entered: true, interludeActive: false, inEpilogue: state.inEpilogue });
       document.getElementById('altRuler').classList.add('visible');
       document.getElementById('stageCaption').classList.add('visible');
       document.getElementById('scrollCue').classList.add('show');
@@ -505,13 +521,13 @@ export function createScrollAndPortalController({
     cancelScrollTween();
     closeDrawer();
     clear3DHoverChrome();
-    gateLayer.style.opacity = '0';
+    if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
     state.bgVisible = false;
     state.targetP = 1.0;
     state.currentP = 1.0;
     state.inEpilogue = true;
     document.body.classList.add('in-epilogue');
-    if (epilogueSectionEl) epilogueSectionEl.inert = false;
+    syncLayerInert({ entered: true, interludeActive: false, inEpilogue: true });
     epilogue?.ensureLoaded?.();
     if (epilogue) epilogue.setSummitTriggerVisible(false);
     ScrollTrigger.refresh();
@@ -539,13 +555,9 @@ export function createScrollAndPortalController({
     }
   }
 
-  function startPortalToInterlude({ withSound = true, instant = false } = {}) {
+  function startPortalToInterlude({ withSound = true } = {}) {
     if (state.interludeActive) return;
-    if (state.portalZooming && !instant) return;
-    if (portalTween) {
-      portalTween.kill();
-      portalTween = null;
-    }
+    killPortalTween();
     cancelEntryGlide();
     if (!getHeroReady()) completeHeroPreloader();
     closeDrawer();
@@ -553,67 +565,17 @@ export function createScrollAndPortalController({
     state.preferredSound = !!withSound;
     wudangAudio.unlockFromGesture();
     state.revealed3DForRun = false;
+    state.portalZooming = false;
+    state.portalProgress = 1.0;
     state.glPaused = true;
+    state.interludeActive = true;
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
-
-    if (instant) {
-      state.portalZooming = false;
-      state.portalProgress = 1.0;
-      gateLayer.style.opacity = '0';
-      if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
-      state.interludeActive = true;
-      document.body.classList.add('interlude-active');
-      interlude.play({ withSound: state.preferredSound });
-      return;
-    }
-
-    state.portalZooming = true;
-    state.portalProgress = 0.0;
-    let kickedInterlude = false;
-    const dur = prefersReduced ? 0.20 : 1.45;
-    const zoomState = { t: 0 };
-    gateArchWrap.style.transformOrigin = '50% 62%';
-
-    portalTween = gsap.to(zoomState, {
-      t: 1,
-      duration: dur,
-      ease: 'power2.inOut',
-      onUpdate: () => {
-        const u = zoomState.t;
-        state.portalProgress = u;
-        const archScale = 1.0 + u * 1.35;
-        const archY = u * 44;
-        gateArchWrap.style.transform = `translate3d(0px, ${archY.toFixed(1)}px, 0) scale(${archScale.toFixed(4)})`;
-        gatePeaks.style.transform = `translate3d(0px, ${(u * 12).toFixed(1)}px, 0) scale(${(1.0 + u * 0.42).toFixed(4)})`;
-        gateCloudBand.style.transform = `translate3d(0px, ${(u * 68).toFixed(1)}px, 0) scale(${(1.0 + u * 0.28).toFixed(4)})`;
-        gateLayer.style.opacity = (1.0 - THREE.MathUtils.smoothstep(u, 0.46, 0.92)).toFixed(3);
-
-        if (portalFlashVeilEl) {
-          const swell = THREE.MathUtils.smoothstep(u, 0.24, 0.60) * (1.0 - THREE.MathUtils.smoothstep(u, 0.72, 1.0));
-          portalFlashVeilEl.style.opacity = (swell * 0.86).toFixed(3);
-        }
-
-        if (!kickedInterlude && u >= 0.55) {
-          kickedInterlude = true;
-          state.interludeActive = true;
-          document.body.classList.add('interlude-active');
-          interlude.play({ withSound: state.preferredSound });
-        }
-      },
-      onComplete: () => {
-        state.portalZooming = false;
-        portalTween = null;
-        gateLayer.style.opacity = '0';
-        if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
-        if (!kickedInterlude) {
-          state.interludeActive = true;
-          document.body.classList.add('interlude-active');
-          interlude.play({ withSound: state.preferredSound });
-        }
-        if (state.interludeActive) state.glPaused = true;
-      }
-    });
+    if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+    if (gatePeaks) gatePeaks.style.transform = '';
+    document.body.classList.add('interlude-active');
+    syncLayerInert({ entered: state.entered, interludeActive: true, inEpilogue: false });
+    interlude.play({ withSound: state.preferredSound, replay: false });
   }
 
   function replayInterlude() {
@@ -624,15 +586,13 @@ export function createScrollAndPortalController({
     state.interludeActive = true;
     state.glPaused = true;
     document.body.classList.add('interlude-active');
-    interlude.play({ withSound: state.preferredSound });
+    syncLayerInert({ entered: state.entered, interludeActive: true, inEpilogue: false });
+    interlude.play({ withSound: state.preferredSound, replay: true });
   }
 
   function enterExperience(autoGlide = true, { silent = false } = {}) {
     if (!getHeroReady()) completeHeroPreloader();
-    if (portalTween) {
-      portalTween.kill();
-      portalTween = null;
-    }
+    killPortalTween();
     cancelEntryGlide();
     state.portalZooming = false;
     if (state.interludeActive) {
@@ -643,12 +603,12 @@ export function createScrollAndPortalController({
     state.entered = true;
     state.glPaused = false;
     document.body.classList.remove('locked');
-    if (epilogueSectionEl) epilogueSectionEl.inert = false;
     document.body.classList.remove('interlude-active');
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
     if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
-    gateLayer.style.opacity = '0';
+    if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
+    syncLayerInert({ entered: true, interludeActive: false, inEpilogue: state.inEpilogue });
     document.getElementById('altRuler').classList.add('visible');
     document.getElementById('stageCaption').classList.add('visible');
     document.getElementById('scrollCue').classList.add('show');

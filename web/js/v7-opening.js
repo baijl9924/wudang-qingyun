@@ -3,7 +3,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=24';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=25';
 import { buildActs3And4 } from './v7-acts34.js?v=46';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
 
@@ -19,7 +19,7 @@ import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=28';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=33';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=20';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=21';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
@@ -46,6 +46,7 @@ function initLazyV7Epilogue(opts) {
 }
 
 gsap.registerPlugin(ScrollTrigger);
+bindFullscreen();
 
 /* ============================================================================
    1. IMMEDIATE 60FPS PRELOADER SHELL & TIME-SLICED 3D BOOT PIPELINE
@@ -63,7 +64,6 @@ const odoFillEl = document.getElementById('odoFill');
 const odoTagEl = document.getElementById('odoTag');
 const loadNote = document.getElementById('loadNote');
 const replayIntroBtn = document.getElementById('replayIntroBtn');
-const earlyGateCloudBand = document.getElementById('gateCloudBand');
 const earlyRouteBtn = document.getElementById('routeBtn');
 
 const FOG_ACT1 = new THREE.Color(0xc4d4e0);      // 卯时晓雾 · 微暖天青岚
@@ -180,9 +180,6 @@ function preloaderRafTick(now) {
   if (!document.hidden) {
     state.simTime += dt;
     preloader.tick(dt);
-    if (earlyGateCloudBand && !prefersReduced && !state.entered && !state.portalZooming) {
-      earlyGateCloudBand.style.transform = `translate3d(${(Math.sin(state.simTime * 0.35) * 18).toFixed(1)}px, 0.0px, 0)`;
-    }
     if (hud) hud.updateBaguaCursor(dt);
   }
   preloaderRafId = requestAnimationFrame(preloaderRafTick);
@@ -342,21 +339,19 @@ function mainAnimationTick() {
   if (!heroReady) return;
   syncEpilogueScrollState?.();
 
-  if (state.glPaused || state.epiloguePaused || (epilogue && epilogue.getState().modalOpen)) return;
+  if (state.interludeActive || state.glPaused || state.epiloguePaused || (epilogue && epilogue.getState().modalOpen)) return;
 
   state.mouseSmooth.lerp(state.mouseNdc, prefersReduced ? 1 : Math.min(1, dt * 4.5));
 
-  // 2. Hero paifang parallax before entry & idle ~12fps pre-entry 3D render throttle
+  // 2. Hero cover subtle parallax before entry (leave CSS cloud banks & geese untouched)
   if (!state.portalZooming) {
-    if (state.entered || state.revealed3DForRun || state.interludeActive) {
-      gateLayer.style.opacity = '0';
+    if (state.entered || state.revealed3DForRun) {
+      if (gateLayer && !gateLayer.hidden) gateLayer.hidden = true;
     } else {
-      const px = -state.mouseSmooth.x * 16;
-      const py = state.mouseSmooth.y * 10;
-      gateArchWrap.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(1.0000)`;
-      gatePeaks.style.transform = `translate3d(${(px * 0.4).toFixed(1)}px, ${(py * 0.4).toFixed(1)}px, 0) scale(1.0000)`;
-      gateCloudBand.style.transform = `translate3d(${(-px * 1.3 + (prefersReduced ? 0 : Math.sin(t * 0.35) * 20)).toFixed(1)}px, 0.0px, 0)`;
-      gateLayer.style.opacity = '1.000';
+      if (gateLayer && gateLayer.hidden) gateLayer.hidden = false;
+      if (gatePeaks && !prefersReduced) {
+        gatePeaks.style.transform = `translate3d(${(-state.mouseSmooth.x * 8).toFixed(1)}px, ${(state.mouseSmooth.y * 5).toFixed(1)}px, 0)`;
+      }
     }
   }
   const isPreEntryIdle = heroReady && !state.entered && !state.portalZooming && !state.interludeActive;

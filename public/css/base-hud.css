@@ -97,369 +97,31 @@ summary:focus-visible,
   }
 }
 
-/* =====================================================================
-   PROLOGUE: 4-LAYER REAL XUAN-YUE-MEN DEPTH PARALLAX GATE (0% -> 22%)
-   Look right THROUGH the 1552 AD Ming 「治世玄岳」 archway into live 3D!
-   ===================================================================== */
-.gate-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 14;
-  pointer-events: none;
-  overflow: hidden;
-  will-change: transform, opacity;
-}
-.gate-far-mist {
-  position: absolute;
-  inset: -4%;
-  /* Keep ONLY the central Ming archway portal translucent into live 3D mirror water; veil outer sky corners in misty Song celadon-slate so 3D corridor eaves never bleed behind the stone roof! */
-  background:
-    radial-gradient(ellipse 20% 34% at 50% 68%, rgba(206, 220, 230, 0.04) 0%, rgba(168, 188, 202, 0.34) 48%, rgba(84, 106, 124, 0.90) 76%, rgba(24, 34, 46, 0.98) 100%),
-    linear-gradient(180deg, rgba(86, 108, 128, 0.96) 0%, rgba(132, 154, 172, 0.72) 28%, rgba(34, 46, 58, 0.28) 64%, rgba(16, 23, 32, 0.88) 100%);
-  transition: opacity 0.9s ease;
-}
-.gate-peaks {
-  position: absolute;
-  inset: -5%;
-  background: url('/real_v3/wudang_mists_real.webp') center 34% / cover no-repeat;
-  opacity: 0.56;
-  mix-blend-mode: normal;
-  filter: saturate(0.42) contrast(1.04) brightness(0.68);
-  -webkit-mask-image: radial-gradient(ellipse 18% 31% at 50% 69%, transparent 0%, rgba(0,0,0,0.40) 56%, #000 92%);
-  mask-image: radial-gradient(ellipse 18% 31% at 50% 69%, transparent 0%, rgba(0,0,0,0.40) 56%, #000 92%);
-  will-change: transform, opacity;
-}
-.gate-arch-wrap {
-  position: absolute;
-  inset: -3%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  will-change: transform, opacity;
-  transform-origin: 50% 66%;
-}
-.gate-arch-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 46%;
-  filter: drop-shadow(0 18px 46px rgba(8, 11, 15, 0.85));
-  user-select: none;
-}
-.gate-cloud-band {
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: -8%;
-  height: 34vh;
-  background:
-    radial-gradient(ellipse 52% 65% at 24% 85%, rgba(246, 241, 231, 0.34) 0%, transparent 72%),
-    radial-gradient(ellipse 56% 72% at 78% 82%, rgba(226, 235, 242, 0.26) 0%, transparent 74%),
-    linear-gradient(180deg, transparent 0%, rgba(24, 34, 46, 0.42) 68%, rgba(20, 28, 38, 0.72) 100%);
-  filter: blur(10px);
-  will-change: transform, opacity;
-}
-
-/* =====================================================================
-   HERO TYPOGRAPHY & CIRCULAR 「踏云入山」 ENTRY BUTTON
-   ===================================================================== */
-.hero-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  text-align: center;
-  padding: 24px 24px clamp(26px, 5.2vh, 56px);
-  pointer-events: auto;
-  transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.95s;
-}
-.hero-veil.entered {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-/* Misty entry veil that parts smoothly via compositor-only opacity (zero full-viewport backdrop-filter blur stall) */
+/* Print and controls live in prologue.css. Keep the two compositor veils
+   and odometer primitive here: also used by the headless preloader. */
 .entry-mist-veil {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 24;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 64% 58% at 50% 48%, rgba(18, 24, 32, 0.70) 0%, rgba(12, 16, 22, 0.94) 82%),
-    linear-gradient(180deg, rgba(12, 16, 22, 0.88) 0%, rgba(18, 24, 32, 0.56) 52%, rgba(12, 16, 22, 0.94) 100%);
-  opacity: 0.96;
-  will-change: opacity;
-  transition: opacity 1.15s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.15s;
+  background: linear-gradient(0deg, #0c1b2eb0, #11243b12 52%, #1723321f);
+  transition: opacity 1s ease;
 }
-.entry-mist-veil.cleared {
-  opacity: 0;
-  visibility: hidden;
-}
-/* Soft luminous mist bridge during 1.7s Xuan-Yue-Men Portal Zoom */
+.entry-mist-veil.cleared { opacity: 0; }
 .portal-flash-veil {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 26;
   pointer-events: none;
   opacity: 0;
-  background:
-    radial-gradient(ellipse 56% 58% at 50% 56%, rgba(246, 241, 231, 0.30) 0%, rgba(212, 175, 106, 0.14) 36%, rgba(20, 25, 32, 0.96) 100%);
-  will-change: opacity;
-}
-.hero-top-kicker {
-  font-size: 12px;
-  letter-spacing: 5px;
-  color: var(--gold);
-  margin-bottom: 10px;
-  text-shadow: 0 2px 16px rgba(10, 14, 19, 0.92);
-  opacity: 0.94;
-}
-.hero-title-heading {
-  margin: 0;
-  line-height: 0;
-}
-.hero-title-svg {
-  width: min(460px, 76vw);
-  height: auto;
-  margin-bottom: 8px;
-  filter: drop-shadow(0 8px 34px rgba(8, 11, 15, 0.96));
-}
-.hero-sub {
-  position: relative;
-  z-index: 1;
-  font-size: 13px;
-  letter-spacing: 2.8px;
-  color: rgba(246, 241, 231, 0.90);
-  padding: 5px 18px;
-  margin-bottom: 20px;
-  text-shadow:
-    0 1px 4px rgba(6, 9, 14, 0.98),
-    0 2px 16px rgba(8, 11, 15, 0.96);
-}
-.hero-sub::before {
-  content: "";
-  position: absolute;
-  inset: -12px -32px;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 80% 78% at 50% 50%,
-    rgba(8, 12, 18, 0.86) 0%,
-    rgba(10, 14, 20, 0.56) 56%,
-    rgba(10, 14, 20, 0) 86%
-  );
-}
-
-/* Fixed-height action slot below the archway plaque: zero vertical layout shift! */
-.hero-action-slot {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  min-height: 204px;
-  width: min(340px, 84vw);
-}
-.hero-cta-cluster {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  opacity: 0;
-  transform: translateY(10px) scale(0.96);
-  pointer-events: none;
-  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
-}
-.hero-veil.ready .hero-cta-cluster {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
-}
-
-/* Circular hairline ceremonial entry orb framed inside the Ming stone portal */
-.enter-orb {
-  position: relative;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  border: 1px solid rgba(246, 241, 231, 0.45);
-  background: radial-gradient(circle, rgba(20, 25, 32, 0.56) 0%, rgba(20, 25, 32, 0.28) 72%, rgba(212, 175, 106, 0.09) 100%);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  color: var(--paper);
-  font-family: var(--serif);
-  font-size: 16px;
-  letter-spacing: 4px;
-  padding-left: 4px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.45s, background 0.45s, box-shadow 0.45s;
-}
-.enter-orb::before {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  border-radius: 50%;
-  border: 1px solid rgba(212, 175, 106, 0.28);
-  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s;
-}
-.enter-orb:hover:not(:disabled) {
-  transform: scale(1.06);
-  border-color: var(--gold);
-  background: radial-gradient(circle, rgba(140, 45, 35, 0.36) 0%, rgba(20, 25, 32, 0.58) 80%);
-  box-shadow: 0 0 36px rgba(212, 175, 106, 0.26);
-}
-.enter-orb:hover:not(:disabled)::before {
-  transform: scale(1.09);
-  opacity: 0.78;
-}
-.enter-orb:disabled {
-  opacity: 0.45;
-  cursor: wait;
-}
-.enter-orb-sound {
-  font-size: 10.5px;
-  letter-spacing: 2px;
-  color: var(--gold);
-  font-family: var(--sans);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.enter-muted-btn {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid rgba(246, 241, 231, 0.26);
-  color: rgba(246, 241, 231, 0.72);
-  font-family: var(--sans);
-  font-size: 11.5px;
-  letter-spacing: 3px;
-  padding: 4px 4px 3px 7px;
-  cursor: pointer;
-  transition: color 0.3s, border-color 0.3s;
-  text-shadow: 0 2px 10px rgba(8, 11, 15, 0.92);
-}
-.enter-muted-btn:hover:not(:disabled) {
-  color: var(--gold);
-  border-bottom-color: var(--gold);
-}
-.enter-muted-btn:disabled {
-  opacity: 0.35;
-  cursor: wait;
-}
-.enter-orb:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 5px;
-  border-color: var(--gold);
-}
-.enter-muted-btn:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
-  border-radius: 2px;
-  color: var(--gold);
-}
-.sound-bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 10px;
-}
-.sound-bars i {
-  display: block;
-  width: 1.5px;
-  background: var(--gold);
-  border-radius: 1px;
-  animation: barPulse 1.5s ease-in-out infinite;
-}
-.sound-bars i:nth-child(1) { height: 4px; animation-delay: 0s; }
-.sound-bars i:nth-child(2) { height: 9px; animation-delay: 0.25s; }
-.sound-bars i:nth-child(3) { height: 6px; animation-delay: 0.5s; }
-@keyframes barPulse {
-  0%, 100% { transform: scaleY(0.55); opacity: 0.65; }
-  50% { transform: scaleY(1.0); opacity: 1; }
-}
-
-/* Restrained Odometer Preloader (00 -> 100) with gold hairline track */
-.hero-preloader {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  transition: opacity 0.55s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
-}
-.hero-veil.ready .hero-preloader {
-  transform: translateY(16px) scale(0.96);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.odo-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  text-shadow: 0 2px 14px rgba(8, 11, 15, 0.95);
-}
-.odo-tag {
-  font-size: 10.5px;
-  letter-spacing: 3px;
-  color: var(--paper-muted);
-}
-.odo-num {
-  font-family: var(--serif);
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 2.5px;
-  color: var(--gold);
-  min-width: 2.2em;
-  text-align: right;
-}
-.hero-veil.ready .odo-num {
-  min-width: auto;
-}
-.odo-unit {
-  font-size: 10.5px;
-  letter-spacing: 1px;
-  color: rgba(212, 175, 106, 0.78);
-}
-.odo-track {
-  position: relative;
-  width: min(230px, 60vw);
-  height: 1px;
-  background: rgba(246, 241, 231, 0.20);
-  overflow: visible;
+  background: radial-gradient(ellipse at 50% 66%, #edf3eb12, #c7dee770 55%, #acc7d9bb);
 }
 .odo-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 100%;
   width: 100%;
+  height: 100%;
   transform: scaleX(0);
   transform-origin: left center;
   will-change: transform;
-  background: linear-gradient(90deg, rgba(212, 175, 106, 0.35), var(--gold));
-  box-shadow: 0 0 10px rgba(212, 175, 106, 0.65);
-}
-.hero-load-note {
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: rgba(246, 241, 231, 0.84);
-  text-shadow: 0 2px 12px rgba(8, 11, 15, 0.92);
+  background: linear-gradient(90deg, var(--gold), #ffe9b1);
+  box-shadow: 0 0 9px #eac37d87;
 }
 
 /* Hide 3D HUD & top bar cleanly while WudangInterlude / Inspect / Shichen Modal owns the viewport */
@@ -516,30 +178,6 @@ body.in-epilogue .shichen-trigger {
   pointer-events: none;
   background: linear-gradient(180deg, rgba(235, 242, 248, 0.78) 0%, rgba(230, 239, 246, 0.44) 54%, rgba(226, 236, 243, 0) 100%);
   transition: opacity 0.45s ease, background 0.55s ease;
-}
-body.locked .top-bar {
-  background: linear-gradient(180deg, rgba(12, 18, 26, 0.76) 0%, rgba(14, 20, 28, 0.38) 58%, rgba(14, 20, 28, 0) 100%);
-}
-body.locked .brand-mark,
-body.locked .hair-btn {
-  color: var(--paper);
-  border-bottom-color: rgba(246, 241, 231, 0.34);
-  text-shadow: 0 2px 14px rgba(10, 14, 20, 0.88);
-}
-body.locked .brand-name {
-  text-shadow: 0 2px 14px rgba(10, 14, 20, 0.90);
-}
-body.locked .brand-tag {
-  color: rgba(246, 241, 231, 0.72);
-  border-left-color: rgba(246, 241, 231, 0.28);
-  text-shadow: 0 1px 10px rgba(10, 14, 20, 0.85);
-}
-body.locked .hair-btn.gold-outline {
-  border-color: rgba(212, 175, 106, 0.68);
-  color: var(--paper);
-}
-body.locked .audio-led {
-  background: rgba(246, 241, 231, 0.45);
 }
 .brand-mark {
   display: flex;
@@ -602,7 +240,6 @@ body.locked .audio-led {
   transform: translateY(-50%);
   background: linear-gradient(180deg, transparent, rgba(24, 34, 46, 0.34), transparent);
 }
-body.locked .brand-tag::before,
 body.inspecting .brand-tag::before {
   background: linear-gradient(180deg, transparent, rgba(212, 175, 106, 0.54), transparent);
 }
@@ -940,13 +577,6 @@ body.inspecting .brand-tag::before {
   0% { transform: scaleY(0.15); opacity: 0; }
   45% { transform: scaleY(1); opacity: 1; }
   100% { transform: scaleY(0.15) translateY(10px); opacity: 0; }
-}
-@media (max-height: 520px) {
-  .hero-veil { padding: calc(56px + env(safe-area-inset-top, 0px)) 20px calc(14px + env(safe-area-inset-bottom, 0px)); }
-  .hero-title-svg { width: min(320px, 60vw); }
-  .hero-sub { margin-bottom: 10px; font-size: 12px; }
-  .hero-action-slot { min-height: 142px; }
-  .enter-orb { width: 88px; height: 88px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sound-bars i,

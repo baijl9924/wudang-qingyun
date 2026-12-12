@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 294 92" fill="#1b3037">
+  <title>归雁</title>
+  <style>
+    @keyframes lift { 0%,100% { transform:scaleY(1); } 32% { transform:scaleY(-.34); } 70% { transform:scaleY(.91); } }
+    .wings { animation:lift 2.8s infinite ease-in-out; }
+    .b { animation-delay:-1.04s; animation-duration:2.6s; }
+    .c { animation-delay:-1.6s; animation-duration:3s; }
+    @media (prefers-reduced-motion:reduce){ .wings { animation:none; } }
+  </style>
+  <defs>
+    <path id="w" d="M0 1C-5 -4 -12 -3 -16 -9Q-10 -6 -6 -6Q1 -5 2 -2C9 -12 16 -10 25 -11Q18 -8 15 -8C11 -8 6 -5 4 -1L3 1Z"/>
+    <path id="body" d="M-11 2 -3 -1Q-1 -3 3 -2L9 -3Q11 -4 13 -2L8 -2Q3 1 0 1L-5 1Z"/>
+  </defs>
+  <g transform="translate(12 29) rotate(-10) scale(.39)" opacity=".56"><use href="#w" class="wings c"/><use href="#body"/></g>
+  <g transform="translate(46 43) rotate(15) scale(.54)" opacity=".78"><use href="#w" class="wings b"/><use href="#body"/></g>
+  <g transform="translate(103 46) rotate(-6) scale(.78)"><use href="#w" class="wings"/><use href="#body"/></g>
+  <g transform="translate(168 75) rotate(-9) scale(.66)" opacity=".88"><use href="#w" class="wings c"/><use href="#body"/></g>
+  <g transform="translate(199 40) rotate(17) scale(.88)"><use href="#w" class="wings b"/><use href="#body"/></g>
+  <g transform="translate(254 21) rotate(2) scale(.48)" opacity=".73"><use href="#w" class="wings"/><use href="#body"/></g>
+  <g transform="translate(277 12) rotate(-6) scale(.32)" opacity=".58"><use href="#w" class="wings c"/><use href="#body"/></g>
+</svg>
