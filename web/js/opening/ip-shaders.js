@@ -708,12 +708,15 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor, depthPreP
         float cloudWisp = ipFbm3Fast(vLocalPos * 0.38 + vec3(-uTime * 0.12, uTime * 0.035, uTime * 0.045));
         float lowMist = cloudWisp * 0.72 + (0.5 + 0.5 * sin(vLocalPos.x * 0.45 - uTime * 0.24 + vLocalPos.z * 0.35)) * 0.28;
 
-        // Smooth, responsive cloud-gathering condensation out of 1612m dawn mist (ZERO noisy gold-shard speckles!)
+        // Two-stage ethereal-to-solid condensation:
+        // 1) silWave reveals the full tortoise & coiling serpent silhouette FIRST as Act 4 calligraphy fades
+        // 2) solidEase slowly condenses smoky dawn-mist vapor into deep sculptural Xuan-indigo bronze
         float hNorm = clamp((vLocalPos.y + 0.65) / 4.85, 0.0, 1.0);
-        float riseField = hNorm * 0.64 + lowMist * 0.20;
-        float riseFront = uReveal * 1.36;
-        float revealKeep = smoothstep(riseField - 0.34, riseField + 0.18, riseFront) * smoothstep(0.0, 0.16, uReveal);
-        if (revealKeep < 0.01) discard;
+        float silField = hNorm * 0.16 + (1.0 - lowMist) * 0.18;
+        float silWave = smoothstep(silField - 0.18, silField + 0.24, uReveal * 1.55) * smoothstep(0.0, 0.12, uReveal);
+        if (silWave < 0.008) discard;
+        float solidRaw = clamp((uReveal - (0.14 + hNorm * 0.14 + (1.0 - cloudWisp) * 0.16)) / 0.56, 0.0, 1.0);
+        float solidEase = solidRaw * solidRaw * (3.0 - 2.0 * solidRaw);
 
         // Softly dissolve lower tortoise paws & cloud-throne underside into 1612m dawn mist above Golden Hall eaves
         // while keeping the sculpted carapace dome, dragon-tortoise head & coiling serpent crystal-clear!
@@ -725,7 +728,7 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor, depthPreP
           ? smoothstep(cloudSubLo, cloudSubHi, vLocalPos.y + (cloudWisp - 0.5) * 0.56)
           : smoothstep(subLo, subHi, vLocalPos.y + (cloudWisp - 0.48) * mix(0.42, 0.22, uInspectMix));
         if (uDepthOnly > 0.5) {
-          if (submergeY * revealKeep * uStrength < 0.06) discard;
+          if (submergeY * silWave * uStrength < 0.03) discard;
           gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
           return;
         }
@@ -752,35 +755,43 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor, depthPreP
         if (uPartKind > 2.5) {
           // Carved Ming Ruyi Cloud Throne: soft sculptural dawn billows cradling the tortoise's paws
           col = mix(mix(deepCloud * 2.0, skyMist, 0.52), palePeach, smoothstep(0.24, 0.88, topDiff * 0.58 + fresnel * 0.42));
-          col += dawnGold * (rimSharp * 0.26 + ridge * 0.08);
-          alpha = submergeY * (0.28 + 0.34 * cloudWisp) * (0.68 + 0.32 * fresnel);
+          col += dawnGold * (rimSharp * 0.26 + ridge * 0.08) * mix(0.40, 1.0, solidEase);
+          alpha = submergeY * (0.28 + 0.34 * cloudWisp) * (0.68 + 0.32 * fresnel) * mix(0.42, 1.0, solidEase);
         } else {
-          // Sculpted Xuanwu Spirit: deep Xuan-indigo core contrast + clear hexagonal scutes/serpent scales + gilded Fresnel bevels
+          // Sculpted Xuanwu Spirit: misty silhouette first -> deep Xuan-indigo core + clear scutes/scales + gilded Fresnel bevels
           vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.18, 0.88, topDiff * 0.40 + keyDiff * 0.36 + ao * 0.28));
           spiritCore = mix(spiritCore, vColor * (0.70 + 0.42 * keyDiff), (0.54 + 0.16 * uInspectMix) * (0.26 + 0.74 * ao));
           // Deepen carved scute sutures & coil undersides for bold sculptural separation against the bright dawn sky
           spiritCore *= mix(0.36, 1.12, ao);
-          float hazeMix = mix(0.04, 0.015, uInspectMix) * (1.0 - 0.62 * headBeacon) * (1.0 - 0.48 * ridge);
+          float hazeBase = mix(0.04, 0.015, uInspectMix) * (1.0 - 0.62 * headBeacon) * (1.0 - 0.48 * ridge);
+          float hazeMix = mix(0.76, hazeBase, solidEase);
           col = mix(spiritCore, skyMist, hazeMix);
 
           // Restrained sunrise gold kissing ONLY raised hexagonal scute bevels, dorsal serpent spines & grazing silhouette edges
           float crispRidge = pow(ridge, 1.55);
           float goldMask = clamp(fresnel * (0.30 + 0.68 * crispRidge) + rimSharp * 0.64 + backGlow * crispRidge * 0.40 + crispRidge * 0.34, 0.0, 1.0);
-          col = mix(col, dawnGold, goldMask * (0.72 + 0.14 * uInspectMix));
-          col += palePeach * rimSharp * (0.32 + 0.24 * crispRidge);
+          col = mix(col, dawnGold, goldMask * mix(0.32, 0.72 + 0.14 * uInspectMix, solidEase));
+          col += palePeach * rimSharp * (0.32 + 0.24 * crispRidge) * mix(0.85, 1.0, solidEase);
+          // Luminous misty silhouette halo while ethereal (虚化轮廓光晕)
+          float ghostRim = (fresnel * 0.55 + rimSharp * 0.50 + crispRidge * 0.22) * (1.0 - solidEase) * silWave;
+          col += mix(skyMist * 1.15, palePeach, 0.55) * ghostRim * 0.52;
 
-          // Crisp sculptural cloud-monument alpha (0.82..0.94 on vista, 0.92..0.97 on close inspection)
-          float interiorA = mix(0.82, 0.92, uInspectMix) * cloudCut;
-          float edgeA = (fresnel * 0.26 + crispRidge * 0.26 + headBeacon * 0.20) * (0.82 + 0.18 * cloudCut);
+          // Gradual condensation from vaporous silhouette (虚化) to crisp sculptural monument (实体)
+          float vaporFill = (0.07 + 0.18 * smoothstep(0.24, 0.84, cloudWisp)) * silWave;
+          float solidFill = mix(0.82, 0.92, uInspectMix) * cloudCut;
+          float interiorA = mix(vaporFill, solidFill, solidEase);
+          float silEdgeA = (fresnel * 0.48 + rimSharp * 0.42 + crispRidge * 0.24 + headBeacon * 0.16) * (0.72 + 0.28 * cloudWisp) * silWave;
+          float solidEdgeA = (fresnel * 0.26 + crispRidge * 0.26 + headBeacon * 0.20) * (0.82 + 0.18 * cloudCut);
+          float edgeA = mix(silEdgeA, solidEdgeA, solidEase);
           alpha = clamp(interiorA + edgeA, 0.0, maxAlpha) * submergeY;
         }
 
         // Gentle warm mist luminescence while condensing (strictly smooth & shard-free!)
-        float condenseGlow = sin(clamp(uReveal, 0.0, 1.0) * 3.14159) * (1.0 - smoothstep(0.78, 1.0, uReveal));
-        col += dawnGold * condenseGlow * fresnel * 0.26;
+        float condenseGlow = sin(clamp(solidRaw, 0.0, 1.0) * 3.14159) * (1.0 - smoothstep(0.82, 1.0, solidRaw));
+        col += dawnGold * condenseGlow * fresnel * 0.28;
 
-        alpha *= revealKeep * uStrength;
-        if (alpha < (uPartKind > 2.5 ? 0.012 : 0.04)) discard;
+        alpha *= silWave * uStrength;
+        if (alpha < 0.008) discard;
 
         gl_FragColor = vec4(col, clamp(alpha, 0.0, maxAlpha));
         #include <tonemapping_fragment>

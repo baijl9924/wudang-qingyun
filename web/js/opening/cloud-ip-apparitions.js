@@ -6,8 +6,8 @@ import {
   createTaijiQiRibbonMaterial,
   createXuanwuMonumentMaterial,
   createXuanwuMistVeilMaterial
-} from './ip-shaders.js?v=10';
-import { buildNanyanFeishuEcosystem } from './feishu-ecosystem.js?v=4';
+} from './ip-shaders.js?v=11';
+import { buildNanyanFeishuEcosystem } from './feishu-ecosystem.js?v=5';
 
 /**
  * Sculpted 3D Wudang Cultural Figures & Celestial Apparitions Module
@@ -411,12 +411,13 @@ export function buildCloudIpApparitions({
   root.add(xuanwuHit);
   interactables.push(xuanwuHit);
 
-  let xuanwuTriggered = false, xuanwuReveal = 0, xuanwuHoldClock = 0, xuanwuStrength = 0, xuanwuInspectMix = 0;
+  let xuanwuTriggered = false, xuanwuReveal = 0, xuanwuHoldClock = 0, xuanwuStrength = 0, xuanwuInspectMix = 0, xuanwuIsReplay = false;
 
   function replayXuanwuApparition() {
     ensureXuanwuLoaded();
     xuanwuTriggered = true;
-    xuanwuReveal = 0.18;
+    xuanwuIsReplay = true;
+    xuanwuReveal = 0.06;
     xuanwuHoldClock = 0;
     markUnlocked('xuanwu_summit');
     if (typeof onPlayFoley === 'function') onPlayFoley('xuanwu_breath', {});
@@ -426,13 +427,20 @@ export function buildCloudIpApparitions({
     const isInspecting = inspectKind === 'xuanwu';
     // Strict demand-driven load: only fetched after user reaches mid-ascent (p >= 0.62) or inspects!
     if ((gateActive && currentP >= 0.62) || isInspecting) ensureXuanwuLoaded();
-    const inSummitView = (camera.position.z < -191.5 && summitMix > 0.58) || isInspecting;
+    // Begin ethereal silhouette emergence right as Act 4 calligraphy curtain ('七十二峰朝大顶') enters final fade-out
+    const inSummitView = (camera.position.z < -187.2 && summitMix > 0.58) || isInspecting;
     xuanwuInspectMix = THREE.MathUtils.damp(xuanwuInspectMix, isInspecting ? 1.0 : 0.0, 4.0, dt);
 
-    if ((currentP >= 0.858 || isInspecting) && !xuanwuTriggered) {
+    if ((currentP >= 0.818 || camera.position.z < -187.4 || isInspecting) && !xuanwuTriggered) {
       xuanwuTriggered = true;
+      xuanwuIsReplay = isInspecting;
       xuanwuHoldClock = 0;
       if (typeof onPlayFoley === 'function') onPlayFoley('xuanwu_breath', {});
+    }
+    if (!isInspecting && camera.position.z > -184.5 && currentP < 0.805) {
+      xuanwuTriggered = false;
+      xuanwuIsReplay = false;
+      xuanwuReveal = THREE.MathUtils.damp(xuanwuReveal, 0.0, 3.2, dt);
     }
 
     if (!inSummitView && xuanwuStrength < 0.012 && !xuanwuTriggered) {
@@ -447,8 +455,10 @@ export function buildCloudIpApparitions({
     xuanwuWasVis = true;
 
     if (inSummitView && xuanwuTriggered) {
-      xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / 1.15);
-      if (xuanwuReveal >= 0.65 && xuanwuStrength >= 0.32) markUnlocked('xuanwu_summit');
+      // Prolonged ethereal-to-solid condensation (~5.4s normal ascent, ~3.2s on explicit inspect replay)
+      const revealDur = (isInspecting || xuanwuIsReplay) ? 3.2 : 5.4;
+      xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / revealDur);
+      if (xuanwuReveal >= 0.72 && xuanwuStrength >= 0.35) markUnlocked('xuanwu_summit');
       if (xuanwuReveal >= 0.98) xuanwuHoldClock += dt;
       const breath = 0.94 + 0.06 * Math.sin(t * 0.45);
       const holdPhase = isInspecting
@@ -456,11 +466,13 @@ export function buildCloudIpApparitions({
         : (xuanwuHoldClock < 5.5
           ? 0.92 * breath
           : THREE.MathUtils.lerp(0.92, 0.86, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
-      const summitRamp = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(summitMix, 0.58, 0.96);
+      const approachRamp = THREE.MathUtils.lerp(0.46, 1.0, THREE.MathUtils.smoothstep(summitMix, 0.58, 0.96));
+      const timeRamp = THREE.MathUtils.lerp(0.48, 1.0, THREE.MathUtils.smoothstep(xuanwuReveal, 0.05, 0.88));
+      const summitRamp = isInspecting ? 1.0 : Math.max(approachRamp * 0.82, Math.min(1.0, approachRamp * 0.55 + timeRamp * 0.48));
       const targetStr = holdPhase * summitRamp;
-      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, 4.8, dt);
+      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, isInspecting ? 3.2 : 1.55, dt);
     } else {
-      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, 0.0, 4.5, dt);
+      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, 0.0, 3.6, dt);
     }
 
     if (!xuanwuMatList) xuanwuMatList = [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)];
@@ -484,7 +496,7 @@ export function buildCloudIpApparitions({
       }
     }
 
-    const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.38, 1.0) * xuanwuStrength * 0.84;
+    const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.58, 1.0) * xuanwuStrength * 0.84;
     starMat.uniforms.uTime.value = t;
     starMat.uniforms.uOpacity.value = starOp;
     lineMat.opacity = starOp * 0.30;
