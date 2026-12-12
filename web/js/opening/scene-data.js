@@ -363,7 +363,7 @@ export const STAGES = [
   { maxP: 1.05,  idx: 7, stopIdx: 6, place: '终章 · 全域行旅', kicker: '终 · 收卷｜真山画册与行前手札',       title: '云轴收卷 · 山海可赴', desc: '继续向下，展开三十四幅武当山海拔长卷、造物展馆与五卷行前手札——线上见山，线下可亲赴大岳太和。' }
 ];
 
-export function sampleRoute(p, THREE) {
+export function sampleRoute(p, THREE, outPos = null, outLook = null) {
   const pc = THREE.MathUtils.clamp(p, 0, 1);
   let i = 0;
   while (i < CAMERA_ROUTE.length - 2 && CAMERA_ROUTE[i + 1].p < pc) i++;
@@ -372,17 +372,15 @@ export function sampleRoute(p, THREE) {
   const u = THREE.MathUtils.clamp((pc - a.p) / span, 0, 1);
   // Smooth Hermite S-curve between stops (zero overshoot!)
   const s = u * u * (3 - 2 * u);
+  const px = THREE.MathUtils.lerp(a.pos[0], b.pos[0], s);
+  const py = THREE.MathUtils.lerp(a.pos[1], b.pos[1], s);
+  const pz = THREE.MathUtils.lerp(a.pos[2], b.pos[2], s);
+  const lx = THREE.MathUtils.lerp(a.look[0], b.look[0], s);
+  const ly = THREE.MathUtils.lerp(a.look[1], b.look[1], s);
+  const lz = THREE.MathUtils.lerp(a.look[2], b.look[2], s);
   return {
-    pos: new THREE.Vector3(
-      THREE.MathUtils.lerp(a.pos[0], b.pos[0], s),
-      THREE.MathUtils.lerp(a.pos[1], b.pos[1], s),
-      THREE.MathUtils.lerp(a.pos[2], b.pos[2], s)
-    ),
-    look: new THREE.Vector3(
-      THREE.MathUtils.lerp(a.look[0], b.look[0], s),
-      THREE.MathUtils.lerp(a.look[1], b.look[1], s),
-      THREE.MathUtils.lerp(a.look[2], b.look[2], s)
-    ),
+    pos: outPos ? outPos.set(px, py, pz) : new THREE.Vector3(px, py, pz),
+    look: outLook ? outLook.set(lx, ly, lz) : new THREE.Vector3(lx, ly, lz),
     alt: Math.round(THREE.MathUtils.lerp(a.alt, b.alt, s))
   };
 }

@@ -1,30 +1,47 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=20';
-import { buildActs3And4 } from './v7-acts34.js?v=30';
-import { initV7Epilogue } from './v7-epilogue.js?v=22';
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=5';
+import { createWudangInterlude } from './v7-interlude.js?v=21';
+import { buildActs3And4 } from './v7-acts34.js?v=31';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=6';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=9';
+} from './opening/scene-data.js?v=10';
 import { createOpeningMaterials } from './opening/materials.js?v=10';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=11';
-import { buildMountainEnvironment } from './opening/environment.js?v=15';
+import { buildMountainEnvironment } from './opening/environment.js?v=16';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=15';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=23';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=10';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=18';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=24';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=11';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=19';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=26';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=16';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=17';
+import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=1';
+
+let epilogueModPromise = null;
+const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=23')));
+function initLazyV7Epilogue(opts) {
+  let real = null, pendTrig = false, pendScroll = false;
+  const ensure = () => loadEpilogueMod().then((m) => {
+    if (!real) {
+      real = m.initV7Epilogue(opts);
+      if (pendTrig) real.setSummitTriggerVisible(true);
+      if (pendScroll) real.scrollToEpilogue?.();
+    }
+    return real;
+  }).catch((err) => { console.error('[epilogue lazy load]', err); return null; });
+  return {
+    ensureLoaded: ensure,
+    getState: () => (real ? real.getState() : { modalOpen: false, shopOpen: false }),
+    setSummitTriggerVisible: (v) => { pendTrig = !!v; if (v) ensure(); real?.setSummitTriggerVisible(v); },
+    scrollToEpilogue: () => { if (real) real.scrollToEpilogue?.(); else { pendScroll = true; ensure(); } },
+    openShichenModal: (...a) => ensure().then((r) => r?.openShichenModal?.(...a))
+  };
+}
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,7 +59,7 @@ try {
   document.body.classList.remove('locked');
   document.body.classList.add('in-epilogue');
   ['heroVeil', 'entryMistVeil', 'gateLayer', 'openingTrack'].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
-  initV7Epilogue({ onReturnTo3D: () => {}, onReturnToGate: () => {} });
+  loadEpilogueMod().then((m) => m.initV7Epilogue({ onReturnTo3D: () => {}, onReturnToGate: () => {} })).catch(() => {});
   throw new Error('WebGL unavailable: degraded gracefully to Act 5 Epilogue');
 }
 const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
@@ -78,19 +95,21 @@ scene.environment = envFallbackTex;
 scene.environmentIntensity = 0.78;
 
 let pageDisposed = false;
+let dawnHdriRequested = false;
 let sunriseHdriRequested = false;
 let sunriseHdriTimer = 0;
 const hdrLoader = new HDRLoader();
-hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
-  if (pageDisposed) { hdr.dispose(); return; }
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  envDawnTex = pmremGen.fromEquirectangular(hdr).texture;
-  hdr.dispose();
-  if (activeEnvKey === 'fallback') {
-    scene.environment = envDawnTex;
-    activeEnvKey = 'dawn';
-  }
-}, undefined, () => {});
+function ensureDawnHdri() {
+  if (dawnHdriRequested || pageDisposed) return;
+  dawnHdriRequested = true;
+  hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
+    if (pageDisposed) { hdr.dispose(); return; }
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    envDawnTex = pmremGen.fromEquirectangular(hdr).texture;
+    hdr.dispose();
+    if (activeEnvKey === 'fallback') { scene.environment = envDawnTex; activeEnvKey = 'dawn'; }
+  }, undefined, () => {});
+}
 function ensureSunriseHdri() {
   if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
   if (sunriseHdriRequested || pageDisposed) return;
@@ -128,13 +147,15 @@ let pass1Preloaded = false;
 let interlude = null;
 
 function triggerSilentPreloadAndCompile() {
-  if (!compiledOnce && assetsReady && renderer.compileAsync) {
-    compiledOnce = true;
-    renderer.compileAsync(scene, camera).catch(() => {});
-  }
   if (!pass1Preloaded && interlude) {
     pass1Preloaded = true;
     interlude.preloadPass1();
+  }
+  if (!compiledOnce && heroReady && assetsReady && renderer.compileAsync) {
+    compiledOnce = true;
+    requestAnimationFrame(() => setTimeout(() => {
+      if (!pageDisposed) renderer.compileAsync(scene, camera).catch(() => {});
+    }, 120));
   }
 }
 
@@ -214,9 +235,10 @@ setTimeout(() => {
 }, 6500);
 
 const texLoader = new THREE.TextureLoader(loadMgr);
+const deferredTexLoader = new THREE.TextureLoader();
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 function loadTex(url, srgb = true, rx = 1, ry = 1) {
-  const t = texLoader.load(url);
+  const t = (heroReady ? deferredTexLoader : texLoader).load(url);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = maxAniso;
   if (rx !== 1 || ry !== 1) {
@@ -265,7 +287,9 @@ const state = {
 const raycaster = new THREE.Raycaster();
 const timer = new THREE.Timer();
 timer.connect(document);
-const sampleRoute = (p) => sampleRoutePure(p, THREE);
+const samplePosTmp = new THREE.Vector3();
+const sampleLookTmp = new THREE.Vector3();
+const sampleRoute = (p) => sampleRoutePure(p, THREE, samplePosTmp, sampleLookTmp);
 
 const materials = createOpeningMaterials({ scene, loadTex, fogAct1: FOG_ACT1, maxAniso, isMobile });
 const {
@@ -313,7 +337,7 @@ function update3DLightCurtains(t, dt) {
   });
 }
 
-const winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1: FOG_ACT1, materials });
+const winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1: FOG_ACT1, materials, deferBeams: true });
 const {
   interactables, windowEntries, artifactGroup, updateWindowsAndBeams
 } = winBeams;
@@ -377,155 +401,19 @@ const cloudIp = buildCloudIpApparitions({
 });
 
 /* ============================================================================
-   3. 4x MSAA HALF-FLOAT COMPOSER (OutputPass BEFORE sRGB-space cinePass)
+   3. 4x MSAA HALF-FLOAT COMPOSER & SPATIAL WEB AUDIO 5-ACT ENGINE ADAPTER
    ============================================================================ */
-let composer = null;
-let composerTarget = null;
-let cinePass = null;
-if (!isMobile) {
-  composerTarget = new THREE.WebGLRenderTarget(
-    Math.max(1, Math.floor(window.innerWidth * curDpr)),
-    Math.max(1, Math.floor(window.innerHeight * curDpr)),
-    {
-      type: THREE.HalfFloatType,
-      samples: renderer.capabilities.isWebGL2 ? 4 : 0
-    }
-  );
-  composer = new EffectComposer(renderer, composerTarget);
-  composer.setPixelRatio(curDpr);
-  composer.setSize(window.innerWidth, window.innerHeight);
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new OutputPass());
-  cinePass = new ShaderPass({
-    uniforms: {
-      tDiffuse: { value: null },
-      uTime: { value: 0 },
-      uPortalMist: { value: 0 },
-      uInspectVig: { value: 0 }
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D tDiffuse;
-      uniform float uTime;
-      uniform float uPortalMist;
-      uniform float uInspectVig;
-      varying vec2 vUv;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      void main() {
-        vec3 col = texture2D(tDiffuse, vUv).rgb;
-        vec2 c = vUv - 0.5;
-        float r2 = dot(c, c);
+const postFx = createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr });
+const { cinePass, renderOne3DFrame } = postFx;
 
-        if (uPortalMist > 0.005) {
-          float veil = uPortalMist * (0.12 + 0.14 * smoothstep(0.06, 0.45, r2));
-          col = mix(col, vec3(0.88, 0.91, 0.93), clamp(veil, 0.0, 0.28));
-        }
-
-        float vigAmt = 0.055 + 0.14 * uInspectVig;
-        float vig = 1.0 - smoothstep(0.32, 0.86, r2) * vigAmt;
-        col *= vig;
-
-        float gt = floor(uTime * 18.0);
-        float gr = (hash(vUv * 420.0 + gt) - 0.5) * 0.0055;
-        col += vec3(gr);
-        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-      }
-    `
-  });
-  composer.addPass(cinePass);
-}
-
-function renderOne3DFrame() {
-  if (cinePass) composer.render();
-  else renderer.render(scene, camera);
-}
-
-/* ============================================================================
-   4. UNIFIED SPATIAL WEB AUDIO 5-ACT ENGINE ADAPTER
-   ============================================================================ */
-let scene3DAudioStarted = false;
 let lastChimeTerrace = 0;
-let midDeferTimer = 0;
-let summitDeferTimer = 0;
-let lastEpilogueAudioFrac = 0;
-
-function updateEpilogueAudio(frac) {
-  lastEpilogueAudioFrac = frac;
-  if (!state.audioOn) return;
-  wudangAudio.updateEpilogueMix(frac);
-}
-
-async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
-  state.audioOn = true;
-  scene3DAudioStarted = true;
-  syncAudioUI();
-  await wudangAudio.startScene3D({
-    fadeSec,
-    playEntryBell,
-    currentP: state.currentP,
-    inEpilogue: state.inEpilogue
-  });
-  if (state.inEpilogue) {
-    updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
-  }
-
-  if (state.currentP >= 0.24) {
-    wudangAudio.ensureMidTracks({ inEpilogue: state.inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
-  } else if (!midDeferTimer) {
-    midDeferTimer = setTimeout(() => {
-      midDeferTimer = 0;
-      wudangAudio.ensureMidTracks({ inEpilogue: state.inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
-    }, 1500);
-  }
-  if (state.currentP >= 0.42) wudangAudio.ensureAct3Track?.();
-  if (state.currentP >= 0.56) {
-    wudangAudio.ensureSummitTrack();
-  } else if (!summitDeferTimer) {
-    summitDeferTimer = setTimeout(() => {
-      summitDeferTimer = 0;
-      wudangAudio.ensureAct3Track?.();
-      wudangAudio.ensureSummitTrack();
-    }, 2800);
-  }
-}
-
-function playWaterDropChime(wx, wz) {
-  if (!state.audioOn) return;
-  wudangAudio.playWaterDropChime(wx, wz, camera);
-}
-
-const audioBtn = document.getElementById('audioBtn');
-const audioTxt = document.getElementById('audioTxt');
-function syncAudioUI() {
-  audioBtn.classList.toggle('on', state.audioOn);
-  audioTxt.textContent = state.audioOn ? '海拔声景已开' : '开启山涧声景';
-  const epiAudioBtn = document.getElementById('epiAudioBtn');
-  if (epiAudioBtn) {
-    epiAudioBtn.textContent = state.audioOn ? '声景 · 开' : '声景 · 静';
-    epiAudioBtn.classList.toggle('is-on', state.audioOn);
-  }
-}
-
-function toggleAudio() {
-  if (state.interludeActive && interlude) {
-    state.preferredSound = !state.preferredSound;
-    interlude.setSound(state.preferredSound);
-    return;
-  }
-  if (!wudangAudio.hasContext() || !scene3DAudioStarted) {
-    state.preferredSound = true;
-    initAudio({ fadeSec: 0.9, playEntryBell: false });
-    return;
-  }
-  state.audioOn = !state.audioOn;
-  state.preferredSound = state.audioOn;
-  wudangAudio.setSoundEnabled(state.audioOn, 0.35);
-  syncAudioUI();
-}
-audioBtn.addEventListener('click', toggleAudio);
+let acts34Primed = false;
+const audioAdapter = createOpeningAudioAdapter({
+  wudangAudio, state, camera, getInterlude: () => interlude
+});
+const {
+  updateEpilogueAudio, initAudio, playWaterDropChime, syncAudioUI, toggleAudio
+} = audioAdapter;
 
 /* ============================================================================
    5. HUD/INSPECT & SCROLL/PORTAL CONTROLLERS (Acyclic Wiring via Getter)
@@ -552,7 +440,7 @@ scrollCtrl = createScrollAndPortalController({
   getAssetsReady: () => assetsReady,
   setPass1Preloaded: (v) => { pass1Preloaded = v; },
   setPreloaderInterlude: (inst) => { interlude = inst; },
-  createWudangInterlude, initV7Epilogue, state,
+  createWudangInterlude, initV7Epilogue: initLazyV7Epilogue, state,
   getTimerElapsed: () => timer.getElapsed()
 });
 const { epilogue, syncEpilogueScrollState } = scrollCtrl;
@@ -583,7 +471,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+  postFx.resize(window.innerWidth, window.innerHeight);
   if (!state.entered) heroInitialRendered = false;
   ScrollTrigger.refresh();
 });
@@ -783,9 +671,13 @@ renderer.setAnimationLoop(() => {
   dirLight.target.position.set(stx, sty, stz);
   dirLight.position.set(stx + curSunDir.x * 36.0, sty + curSunDir.y * 36.0, stz + curSunDir.z * 36.0);
 
-  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.48 || state.targetP >= 0.48 || state.atmoP >= 0.48)) {
-    ensureSunriseHdri();
+  if (!dawnHdriRequested && (state.entered || state.portalZooming)) {
+    ensureDawnHdri();
+    envSystem.ensureDistantPeakPhotos?.();
+    winBeams.ensureAct1Ready?.();
   }
+  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.48 || state.targetP >= 0.48 || state.atmoP >= 0.48)) ensureSunriseHdri();
+  if (state.entered && (state.currentP >= 0.28 || state.targetP >= 0.28)) epilogue?.ensureLoaded?.();
   if (summitMix >= 0.48 && envSunriseTex && activeEnvKey !== 'sunrise') {
     scene.environment = envSunriseTex;
     activeEnvKey = 'sunrise';
@@ -829,9 +721,12 @@ renderer.setAnimationLoop(() => {
   }
 
   if (acts34) {
-    acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix });
-    if (typeof acts34.setFog === 'function') {
-      acts34.setFog(curFog, finalDensity);
+    if (state.entered) acts34.ensureAssetsForProgress?.(state.atmoP);
+    const inspKind = state.inspecting?.kind;
+    if (!acts34Primed || camera.position.z < -78.0 || inspKind === 'dragon' || inspKind === 'golden_hall') {
+      acts34Primed = true;
+      acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix });
+      acts34.setFog?.(curFog, finalDensity);
     }
   }
   if (zixiaoDiorama) {
@@ -921,9 +816,8 @@ window.addEventListener('pagehide', (e) => {
   pageDisposed = true;
   try {
     renderer.setAnimationLoop(null);
-    for (const tid of [sunriseHdriTimer, midDeferTimer, summitDeferTimer]) if (tid) clearTimeout(tid);
-    sunriseHdriTimer = midDeferTimer = summitDeferTimer = 0;
-    for (const d of [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, composerTarget, composer, mirrorWater, zixiaoDiorama, cloudIp, wudangAudio]) d?.dispose?.();
+    if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
+    for (const d of [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, postFx, audioAdapter, mirrorWater, zixiaoDiorama, cloudIp, wudangAudio]) d?.dispose?.();
     const disposedTex = new Set();
     const disposeTex = (tx) => { if (tx?.isTexture && !disposedTex.has(tx)) { disposedTex.add(tx); tx.dispose(); } };
     if (bluestoneMaps) { disposeTex(bluestoneMaps.diff); disposeTex(bluestoneMaps.nor); disposeTex(bluestoneMaps.rough); }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE4_Y, WINDOWS, redWallCenterX } from './scene-data.js?v=9';
+import { TERRACE4_Y, WINDOWS, redWallCenterX } from './scene-data.js?v=10';
 import {
   PORTAL_WALL_HALF_T,
   createPortalMaterials,
@@ -10,12 +10,19 @@ import {
   applyMingBifoldPose
 } from './portal-windows.js?v=1';
 
-export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
+export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials, deferBeams = false }) {
   const {
     slateWallMat, basaltWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat, MAX_SPOTS, spotLiftArr,
     stoneDiff, stoneNor, stoneRough, woodDiff, woodNor, woodRough,
     emeraldTileMat, glazedTileMat, redPillarMat, eaveSoffitMat
   } = materials;
+
+  const deferredTexLoader = new THREE.TextureLoader();
+  const deferredWinPlaceholder = new THREE.DataTexture(new Uint8Array([22, 30, 38, 255]), 1, 1);
+  deferredWinPlaceholder.colorSpace = THREE.SRGBColorSpace;
+  deferredWinPlaceholder.needsUpdate = true;
+  let act1WinTexLoaded = !deferBeams;
+  let act3WinTexLoaded = false;
 
 /* ============================================================================
    7. REAL PALACE WINDOW VIEWS (GLSL LIVING CLOUD-LIGHT & HOVER INK-REVEAL!)
@@ -135,7 +142,7 @@ WINDOWS.forEach((win, winIdx) => {
   }
   scene.add(mountGrp);
 
-  const tex = loadTex(win.img, true);
+  const tex = (isAct1Portal && !deferBeams) ? loadTex(win.img, true) : deferredWinPlaceholder;
   const mat = createWindowVistaMaterial({ tex, win, isPortal: isAct1Portal, fogAct1 });
 
   const planeGeo = isAct1Portal
@@ -474,84 +481,114 @@ let mortiseGuideLines = null;
 // Conceptual True-Chamfered glTF 2.0 「一柱十二梁」 Mortise-and-Tenon Model (纯木梁枋 + 硬木楔榫 + 覆盆柱础，无金属箍钉)
 const glbMovables = [];
 let beamsGlbLoaded = false;
-const beamsGltfLoader = new GLTFLoader(loadMgr);
-beamsGltfLoader.load('/twelve_beams_baked.glb?v=6', (gltf) => {
-  const glbRoot = gltf.scene;
-  glbRoot.scale.setScalar(0.84);
-  const replacedOrigMats = new Set();
-  const guideVerts = [];
-  const seenGuideKeys = new Set();
+let beamsLoadStarted = false;
+function ensureBeamsLoaded() {
+  if (beamsLoadStarted) return;
+  beamsLoadStarted = true;
+  const beamsGltfLoader = deferBeams ? new GLTFLoader() : new GLTFLoader(loadMgr);
+  beamsGltfLoader.load('/twelve_beams_baked.glb?v=6', (gltf) => {
+    const glbRoot = gltf.scene;
+    glbRoot.scale.setScalar(0.84);
+    const replacedOrigMats = new Set();
+    const guideVerts = [];
+    const seenGuideKeys = new Set();
 
-  glbRoot.traverse((obj) => {
-    if (!obj.isMesh) return;
-    obj.castShadow = true;
-    obj.receiveShadow = true;
-    const origMat = obj.material;
-    const mName = origMat?.name || '';
-    if (origMat && typeof origMat.dispose === 'function') replacedOrigMats.add(origMat);
+    glbRoot.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      const origMat = obj.material;
+      const mName = origMat?.name || '';
+      if (origMat && typeof origMat.dispose === 'function') replacedOrigMats.add(origMat);
 
-    if (mName.includes('Stone')) {
-      obj.material = glbSharedMats.stone;
-    } else if (mName.includes('Hardwood') || mName.includes('Wedge') || mName.includes('Bronze')) {
-      obj.material = glbSharedMats.wedge;
-    } else if (mName.includes('Mortise')) {
-      obj.material = glbSharedMats.mortise;
-    } else if (mName.includes('Vermilion')) {
-      obj.material = glbSharedMats.vermilion;
-    } else {
-      obj.material = glbSharedMats.nanmu;
-    }
-
-    const ex = obj.userData || {};
-    if (ex.kind === 'beam' && Array.isArray(ex.dir)) {
-      const tier = ex.tier || 0;
-      const dx = ex.dir[0];
-      const dz = ex.dir[1];
-      glbMovables.push({
-        obj,
-        kind: 'beam',
-        tier,
-        dirX: dx,
-        dirZ: dz,
-        basePos: obj.position.clone()
-      });
-      const yRef = typeof ex.y === 'number' ? ex.y : (0.84 + tier * 0.54);
-      const gKey = `${tier}:${dx.toFixed(2)}:${dz.toFixed(2)}`;
-      if (!seenGuideKeys.has(gKey)) {
-        seenGuideKeys.add(gKey);
-        guideVerts.push(
-          dx * 0.145, yRef, dz * 0.145,
-          dx * 0.66,  yRef + (tier - 1) * 0.12, dz * 0.66
-        );
+      if (mName.includes('Stone')) {
+        obj.material = glbSharedMats.stone;
+      } else if (mName.includes('Hardwood') || mName.includes('Wedge') || mName.includes('Bronze')) {
+        obj.material = glbSharedMats.wedge;
+      } else if (mName.includes('Mortise')) {
+        obj.material = glbSharedMats.mortise;
+      } else if (mName.includes('Vermilion')) {
+        obj.material = glbSharedMats.vermilion;
+      } else {
+        obj.material = glbSharedMats.nanmu;
       }
-    } else if (ex.kind === 'crown') {
-      glbMovables.push({
-        obj,
-        kind: 'crown',
-        basePos: obj.position.clone()
-      });
+
+      const ex = obj.userData || {};
+      if (ex.kind === 'beam' && Array.isArray(ex.dir)) {
+        const tier = ex.tier || 0;
+        const dx = ex.dir[0];
+        const dz = ex.dir[1];
+        glbMovables.push({
+          obj,
+          kind: 'beam',
+          tier,
+          dirX: dx,
+          dirZ: dz,
+          basePos: obj.position.clone()
+        });
+        const yRef = typeof ex.y === 'number' ? ex.y : (0.84 + tier * 0.54);
+        const gKey = `${tier}:${dx.toFixed(2)}:${dz.toFixed(2)}`;
+        if (!seenGuideKeys.has(gKey)) {
+          seenGuideKeys.add(gKey);
+          guideVerts.push(
+            dx * 0.145, yRef, dz * 0.145,
+            dx * 0.66,  yRef + (tier - 1) * 0.12, dz * 0.66
+          );
+        }
+      } else if (ex.kind === 'crown') {
+        glbMovables.push({
+          obj,
+          kind: 'crown',
+          basePos: obj.position.clone()
+        });
+      }
+    });
+
+    for (const m of replacedOrigMats) {
+      try { m.dispose(); } catch (_) {}
     }
+
+    if (guideVerts.length > 0) {
+      const gGeo = new THREE.BufferGeometry();
+      gGeo.setAttribute('position', new THREE.Float32BufferAttribute(guideVerts, 3));
+      mortiseGuideLines = new THREE.LineSegments(gGeo, guideLineMat);
+      mortiseGuideLines.computeLineDistances();
+      mortiseGuideLines.visible = false;
+      glbRoot.add(mortiseGuideLines);
+    }
+
+    beamsCore.add(glbRoot);
+    fallbackBeamsGroup.visible = false;
+    beamsGlbLoaded = true;
+  }, undefined, () => {
+    // Fallback geometry remains visible if GLB fails to load
   });
+}
+if (!deferBeams) ensureBeamsLoaded();
 
-  for (const m of replacedOrigMats) {
-    try { m.dispose(); } catch (_) {}
+function ensureAct1WindowTextures() {
+  if (act1WinTexLoaded) return;
+  act1WinTexLoaded = true;
+  for (const we of windowEntries) {
+    if (!we.isPortal) continue;
+    const t = deferredTexLoader.load(we.win.img);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    we.mat.uniforms.uMap.value = t;
   }
+}
 
-  if (guideVerts.length > 0) {
-    const gGeo = new THREE.BufferGeometry();
-    gGeo.setAttribute('position', new THREE.Float32BufferAttribute(guideVerts, 3));
-    mortiseGuideLines = new THREE.LineSegments(gGeo, guideLineMat);
-    mortiseGuideLines.computeLineDistances();
-    mortiseGuideLines.visible = false;
-    glbRoot.add(mortiseGuideLines);
+function ensureAct3WindowTextures() {
+  if (act3WinTexLoaded) return;
+  act3WinTexLoaded = true;
+  for (const we of windowEntries) {
+    if (we.isPortal) continue;
+    const t = deferredTexLoader.load(we.win.img);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    we.mat.uniforms.uMap.value = t;
   }
-
-  beamsCore.add(glbRoot);
-  fallbackBeamsGroup.visible = false;
-  beamsGlbLoaded = true;
-}, undefined, () => {
-  // Fallback geometry remains visible if GLB fails to load
-});
+}
 
 // Clickable invisible bounding cylinder for effortless Raycaster selection
 const artifactHit = new THREE.Mesh(
@@ -572,11 +609,22 @@ const tmpTargetQuat = new THREE.Quaternion();
 const tmpToCam = new THREE.Vector3();
 
 function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity, state }) {
+  const camZ = camera.position.z;
+  if (deferBeams && (state.entered || state.portalZooming || camZ < 4.0)) {
+    ensureBeamsLoaded();
+    ensureAct1WindowTextures();
+  }
+  if (!act3WinTexLoaded && (camZ < -68.0 || (state.inspecting && state.inspecting.kind === 'window' && state.inspecting.win?.actId === 'act3'))) {
+    ensureAct3WindowTextures();
+  }
   if (state.inspecting && state.inspecting.kind === 'window') {
     raycaster.setFromCamera(state.mouseNdc, camera);
   }
   for (const we of windowEntries) {
     const isFocused = Boolean(state.inspecting && state.inspecting.kind === 'window' && state.inspecting.win === we.win);
+    if (!isFocused && Math.abs(camZ - we.basePos.z) > 56.0 && we.inspectMix < 0.01 && we.hoverVal < 0.01) {
+      continue;
+    }
     const targetH = (state.hoveredObj === we.hitPlane || state.hoveredObj === we.plane || isFocused) ? 1.0 : 0.0;
     we.hoverVal += (targetH - we.hoverVal) * Math.min(1, dt * 5.0);
     we.inspectMix = THREE.MathUtils.damp(we.inspectMix, isFocused ? 1.0 : 0.0, 5.2, dt);
@@ -716,8 +764,9 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity
     }
   }
 
-  // Restrained meditative museum turn (slows even further during close disassembly inspection!)
+  // Restrained meditative museum turn (skip when far past Terrace 1 unless inspecting!)
   const isInspectArt = Boolean(state.inspecting && state.inspecting.kind === 'artifact');
+  if (camZ < -66.0 && !isInspectArt) return;
   const isHoverArt = state.hoveredObj === artifactHit;
   beamsFocusMix = THREE.MathUtils.damp(beamsFocusMix, (isInspectArt || isHoverArt) ? 1.0 : 0.0, 4.5, dt);
   const turnSpeed = isInspectArt ? 0.042 : (isHoverArt ? 0.055 : 0.072);
@@ -777,6 +826,7 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity
     twelveBeams,
     glbMovables,
     isBeamsGlbLoaded: () => beamsGlbLoaded,
+    ensureAct1Ready: () => { ensureBeamsLoaded(); ensureAct1WindowTextures(); },
     artifactHit,
     updateWindowsAndBeams
   };

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=9';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=10';
 
 export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex = null }) {
 /* ============================================================================
@@ -426,12 +426,16 @@ mountainMats.push(midCliffMat);
 
 let xianshanPanoramaMat = null;
 const distantPeakPhotos = [];
+let distantPhotosLoaded = false;
+const deferredEnvTexLoader = new THREE.TextureLoader();
+const blankPeakTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+blankPeakTex.needsUpdate = true;
 // Permanent Real-Photography Distant Wudang Mountain Vistas (常驻远山实景层 · renderOrder = -2，严控远近层级!)
 if (typeof loadTex === 'function') {
-  const makeDistantPeakPhotoMat = (url, opacity = 0.84) => new THREE.ShaderMaterial({
+  const makeDistantPeakPhotoMat = (opacity = 0.84) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     uniforms: {
-      uMap: { value: loadTex(url, true) },
+      uMap: { value: blankPeakTex },
       uTime: { value: 0 }, uFogColor: { value: fogAct1.clone() },
       uMorningMix: { value: 0 }, uDawnMix: { value: 0 }, uOpacity: { value: opacity }
     },
@@ -441,7 +445,9 @@ if (typeof loadTex === 'function') {
       uniform float uMorningMix; uniform float uDawnMix; uniform float uOpacity;
       varying vec2 vUv;
       void main() {
-        vec3 tex = texture2D(uMap, vUv).rgb;
+        vec4 smp = texture2D(uMap, vUv);
+        if (smp.a < 0.01) discard;
+        vec3 tex = smp.rgb;
         float ex = smoothstep(0.0, 0.22, vUv.x) * smoothstep(0.0, 0.22, 1.0 - vUv.x);
         float ey = smoothstep(0.0, 0.26, vUv.y) * smoothstep(0.0, 0.30, 1.0 - vUv.y);
         float lum = dot(tex, vec3(0.299, 0.587, 0.114));
@@ -466,7 +472,7 @@ if (typeof loadTex === 'function') {
     ['/real_v7/official/dayue_taihe_cloudsea.jpg',     -40.0, TERRACE2_Y + 9.4, -92.0, 64, 30, 1.12, 0.80, false],
     ['/real_v7/photos_extra/liuzr_wd_12.jpg',          -44.0, TERRACE2_Y + 8.0, -64.0, 58, 28, 1.24, 0.72, false]
   ]) {
-    const pMat = makeDistantPeakPhotoMat(url, op);
+    const pMat = makeDistantPeakPhotoMat(op);
     if (isXianshan) xianshanPanoramaMat = pMat;
     const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), pMat);
     pMesh.position.set(px, py, pz);
@@ -474,7 +480,18 @@ if (typeof loadTex === 'function') {
     pMesh.renderOrder = -2;
     scene.add(pMesh);
     mountainMats.push(pMat);
-    distantPeakPhotos.push({ mat: pMat, baseOpacity: op, isXianshan });
+    distantPeakPhotos.push({ mat: pMat, url, baseOpacity: op, isXianshan });
+  }
+}
+
+function ensureDistantPeakPhotos() {
+  if (distantPhotosLoaded) return;
+  distantPhotosLoaded = true;
+  for (const dp of distantPeakPhotos) {
+    const t = deferredEnvTexLoader.load(dp.url);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = maxAniso;
+    dp.mat.uniforms.uMap.value = t;
   }
 }
 
@@ -863,6 +880,7 @@ function updateFloatingLeaves({ t, dt, activeTIdx, cursorWorld, camera, vel }) {
     mountainRingEntries,
     mountainMats,
     xianshanPanoramaMat,
+    ensureDistantPeakPhotos,
     setTaijiInspectFade,
     nearCliffMat,
     floatingLeaves,

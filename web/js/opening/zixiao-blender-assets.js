@@ -19,6 +19,22 @@ export function attachZixiaoBlenderAssets({
 }) {
   const loader = new GLTFLoader();
   const hallBaseY = TERRACE2_Y + STEP_RISE_TOTAL; // 5.32m flush with upper Sumeru terrace!
+  let loadStarted = false;
+  let isDisposed = false;
+  const disposeTree = (obj) => {
+    if (!obj) return;
+    obj.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of ms) {
+        if (!m) continue;
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
+          if (m[k] && typeof m[k].dispose === 'function') m[k].dispose();
+        }
+        m.dispose?.();
+      }
+    });
+  };
 
   const state = {
     hasHall: false,
@@ -34,10 +50,21 @@ export function attachZixiaoBlenderAssets({
     sunSweepVal: 0.0
   };
 
+  const cliffUniforms = {
+    uTime: { value: 0 },
+    uFogColor: { value: new THREE.Color(0xcadbe7) }
+  };
+  state.cliffUniforms = cliffUniforms;
+
+  function ensureLoaded() {
+    if (loadStarted || isDisposed) return;
+    loadStarted = true;
+
   /* --------------------------------------------------------------------------
      1. P0 HERO: TRUE 3D 紫霄大殿 (zixiao_main_hall.glb)
      -------------------------------------------------------------------------- */
   loader.load('/models/zixiao_main_hall.glb?v=4', (gltf) => {
+    if (isDisposed) { disposeTree(gltf?.scene); return; }
     const model = gltf.scene;
     let validHall = false;
     model.traverse((obj) => {
@@ -137,6 +164,7 @@ export function attachZixiaoBlenderAssets({
      2. P0 HERO: SCULPTED MING BRONZE CENSER (zixiao_censer.glb)
      -------------------------------------------------------------------------- */
   loader.load('/models/zixiao_censer.glb?v=2', (gltf) => {
+    if (isDisposed) { disposeTree(gltf?.scene); return; }
     const model = gltf.scene;
     let validCenser = false;
     model.traverse((obj) => {
@@ -188,13 +216,8 @@ export function attachZixiaoBlenderAssets({
         Ax-cut Wudang quartzite cliff strata + baked cavity AO + moss ledges + 3D cliff pines
         + genuine world-space vertical cloud-sea mist dissolution (ZERO stretched UVs or painted grey fog!)
      -------------------------------------------------------------------------- */
-  const cliffUniforms = {
-    uTime: { value: 0 },
-    uFogColor: { value: new THREE.Color(0xc4d4e0) }
-  };
-  state.cliffUniforms = cliffUniforms;
-
   loader.load('/models/zixiao_cliff_island.glb?v=9', (gltf) => {
+    if (isDisposed) { disposeTree(gltf?.scene); return; }
     const model = gltf.scene;
     let validIsland = false;
     model.traverse((obj) => {
@@ -342,13 +365,16 @@ export function attachZixiaoBlenderAssets({
     state.cliffIsland = model;
     state.hasCliffIsland = true;
   });
+  } // end ensureLoaded
 
   return {
     state,
+    ensureLoaded,
     triggerSunSweep() {
       state.sunSweepVal = 1.0;
     },
     update({ t, dt = 0.016, camZ, camera, curFog, censerBoost = 0 }) {
+      if (camZ < -16.0) ensureLoaded();
       state.sunSweepVal = Math.max(0, state.sunSweepVal - dt * 0.55);
       if (state.hallGroup) {
         state.hallGroup.visible = camZ > -122.0;
@@ -377,20 +403,7 @@ export function attachZixiaoBlenderAssets({
       }
     },
     dispose() {
-      const disposeTree = (obj) => {
-        if (!obj) return;
-        obj.traverse((o) => {
-          if (o.geometry) o.geometry.dispose();
-          const ms = Array.isArray(o.material) ? o.material : [o.material];
-          for (const m of ms) {
-            if (!m) continue;
-            for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
-              if (m[k] && typeof m[k].dispose === 'function') m[k].dispose();
-            }
-            m.dispose?.();
-          }
-        });
-      };
+      isDisposed = true;
       disposeTree(state.hallGroup);
       disposeTree(state.censerModel);
       disposeTree(state.cliffIsland);

@@ -1,0 +1,187 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/**
+ * 4x MSAA Half-Float Post-Processing Pipeline (OutputPass BEFORE sRGB-space cinePass)
+ */
+export function createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr }) {
+  let composer = null;
+  let composerTarget = null;
+  let cinePass = null;
+
+  if (!isMobile) {
+    composerTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(window.innerWidth * curDpr)),
+      Math.max(1, Math.floor(window.innerHeight * curDpr)),
+      {
+        type: THREE.HalfFloatType,
+        samples: renderer.capabilities.isWebGL2 ? 4 : 0
+      }
+    );
+    composer = new EffectComposer(renderer, composerTarget);
+    composer.setPixelRatio(curDpr);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new OutputPass());
+    cinePass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0 },
+        uPortalMist: { value: 0 },
+        uInspectVig: { value: 0 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        uniform float uPortalMist;
+        uniform float uInspectVig;
+        varying vec2 vUv;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main() {
+          vec3 col = texture2D(tDiffuse, vUv).rgb;
+          vec2 c = vUv - 0.5;
+          float r2 = dot(c, c);
+
+          if (uPortalMist > 0.005) {
+            float veil = uPortalMist * (0.12 + 0.14 * smoothstep(0.06, 0.45, r2));
+            col = mix(col, vec3(0.88, 0.91, 0.93), clamp(veil, 0.0, 0.28));
+          }
+
+          float vigAmt = 0.055 + 0.14 * uInspectVig;
+          float vig = 1.0 - smoothstep(0.32, 0.86, r2) * vigAmt;
+          col *= vig;
+
+          float gt = floor(uTime * 18.0);
+          float gr = (hash(vUv * 420.0 + gt) - 0.5) * 0.0055;
+          col += vec3(gr);
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      `
+    });
+    composer.addPass(cinePass);
+  }
+
+  return {
+    composer,
+    composerTarget,
+    cinePass,
+    renderOne3DFrame() {
+      if (cinePass) composer.render();
+      else renderer.render(scene, camera);
+    },
+    resize(w, h) {
+      if (composer) composer.setSize(w, h);
+    },
+    dispose() {
+      composerTarget?.dispose?.();
+      composer?.dispose?.();
+    }
+  };
+}
+
+/**
+ * Unified Spatial Web Audio 5-Act UI & Track Hydration Adapter
+ */
+export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInterlude }) {
+  let scene3DAudioStarted = false;
+  let midDeferTimer = 0;
+  let summitDeferTimer = 0;
+  let lastEpilogueAudioFrac = 0;
+
+  const audioBtn = document.getElementById('audioBtn');
+  const audioTxt = document.getElementById('audioTxt');
+
+  function syncAudioUI() {
+    if (audioBtn) audioBtn.classList.toggle('on', state.audioOn);
+    if (audioTxt) audioTxt.textContent = state.audioOn ? '海拔声景已开' : '开启山涧声景';
+    const epiAudioBtn = document.getElementById('epiAudioBtn');
+    if (epiAudioBtn) {
+      epiAudioBtn.textContent = state.audioOn ? '声景 · 开' : '声景 · 静';
+      epiAudioBtn.classList.toggle('is-on', state.audioOn);
+    }
+  }
+
+  function updateEpilogueAudio(frac) {
+    lastEpilogueAudioFrac = frac;
+    if (!state.audioOn) return;
+    wudangAudio.updateEpilogueMix(frac);
+  }
+
+  async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
+    state.audioOn = true;
+    scene3DAudioStarted = true;
+    syncAudioUI();
+    await wudangAudio.startScene3D({
+      fadeSec,
+      playEntryBell,
+      currentP: state.currentP,
+      inEpilogue: state.inEpilogue
+    });
+    if (state.inEpilogue) {
+      updateEpilogueAudio(Math.max(0.5, lastEpilogueAudioFrac));
+    }
+
+    if (state.currentP >= 0.24) {
+      wudangAudio.ensureMidTracks({ inEpilogue: state.inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+    } else if (!midDeferTimer) {
+      midDeferTimer = setTimeout(() => {
+        midDeferTimer = 0;
+        wudangAudio.ensureMidTracks({ inEpilogue: state.inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
+      }, 1500);
+    }
+    if (state.currentP >= 0.42) wudangAudio.ensureAct3Track?.();
+    if (state.currentP >= 0.56) {
+      wudangAudio.ensureSummitTrack();
+    } else if (!summitDeferTimer) {
+      summitDeferTimer = setTimeout(() => {
+        summitDeferTimer = 0;
+        wudangAudio.ensureAct3Track?.();
+        wudangAudio.ensureSummitTrack();
+      }, 2800);
+    }
+  }
+
+  function playWaterDropChime(wx, wz) {
+    if (!state.audioOn) return;
+    wudangAudio.playWaterDropChime(wx, wz, camera);
+  }
+
+  function toggleAudio() {
+    const interlude = getInterlude();
+    if (state.interludeActive && interlude) {
+      state.preferredSound = !state.preferredSound;
+      interlude.setSound(state.preferredSound);
+      return;
+    }
+    if (!wudangAudio.hasContext() || !scene3DAudioStarted) {
+      state.preferredSound = true;
+      initAudio({ fadeSec: 0.9, playEntryBell: false });
+      return;
+    }
+    state.audioOn = !state.audioOn;
+    state.preferredSound = state.audioOn;
+    wudangAudio.setSoundEnabled(state.audioOn, 0.35);
+    syncAudioUI();
+  }
+
+  if (audioBtn) audioBtn.addEventListener('click', toggleAudio);
+
+  return {
+    updateEpilogueAudio,
+    initAudio,
+    playWaterDropChime,
+    syncAudioUI,
+    toggleAudio,
+    dispose() {
+      if (midDeferTimer) { clearTimeout(midDeferTimer); midDeferTimer = 0; }
+      if (summitDeferTimer) { clearTimeout(summitDeferTimer); summitDeferTimer = 0; }
+    }
+  };
+}

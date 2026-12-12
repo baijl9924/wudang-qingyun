@@ -2,8 +2,8 @@ import {
   WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
-} from './scene-data.js?v=9';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=5';
+} from './scene-data.js?v=10';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=6';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -146,6 +146,7 @@ export function createScrollAndPortalController({
     const sy = window.scrollY || window.pageYOffset || 0;
     const over = sy - maxS;
     if (over > 0) {
+      epilogue?.ensureLoaded?.();
       const frac = THREE.MathUtils.clamp(over / Math.max(1, window.innerHeight * 0.64), 0, 1);
       state.inEpilogue = true;
       state.epiloguePaused = frac >= 0.94;
@@ -494,6 +495,7 @@ export function createScrollAndPortalController({
     state.currentP = 1.0;
     state.inEpilogue = true;
     document.body.classList.add('in-epilogue');
+    epilogue?.ensureLoaded?.();
     if (epilogue) epilogue.setSummitTriggerVisible(false);
     ScrollTrigger.refresh();
     const maxS = getTrackMaxScroll();

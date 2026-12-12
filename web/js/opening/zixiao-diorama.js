@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=9';
+import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=10';
 import {
   makeDanbiDragonReliefMaps,
   makeCarvedBalustradeMaps,
@@ -7,8 +7,9 @@ import {
   buildMingCloisterWings
 } from './zixiao-craft.js?v=7';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=5';
-import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=9';
+import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=10';
 import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=7';
+import { buildZixiaoHotspotsAndLoupe } from './zixiao-hotspots.js?v=1';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Courtyard + 3D Zixiao Hall Diorama + 展旗峰）
@@ -273,8 +274,20 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     materials, basaltMat, darkBronzeMat, amberLanternMat
   });
 
-  const hallTex = loadTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp?v=5', true);
-  const hallDepthTex = loadTex('/real_v7/zixiao_diorama/zixiao_hall_depth.webp?v=5', false);
+  const deferredTexLoader = new THREE.TextureLoader();
+  const loadLazyTex = (url, srgb = true) => {
+    const t = deferredTexLoader.load(url);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const blankTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+  blankTex.needsUpdate = true;
+  const lazyLoadedTexs = [];
+  let backdropLoaded = false;
+
+  const hallTex = blankTex;
+  const hallDepthTex = blankTex;
 
   const hallMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -474,10 +487,8 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
   // Distinct left & right ancient Wudang cypress clusters positioned strictly OUTSIDE cloisters (|x| > 16m)
   // and strictly BEHIND Zixiao Hall (z < -98m) — ZERO geometric intersection with roofs, balustrades, or each other!
-  const cypTexL = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_l.webp?v=3', true);
-  const cypTexR = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_r.webp?v=3', true);
-  const cypMatL = makeFoliageOrPeakMat(cypTexL, { fogScale: 0.24, swayAmp: 0.12 });
-  const cypMatR = makeFoliageOrPeakMat(cypTexR, { fogScale: 0.24, swayAmp: 0.12 });
+  const cypMatL = makeFoliageOrPeakMat(blankTex, { fogScale: 0.24, swayAmp: 0.12 });
+  const cypMatR = makeFoliageOrPeakMat(blankTex, { fogScale: 0.24, swayAmp: 0.12 });
 
   const cypressSpecs = [
     { mat: cypMatL, pos: [-21.6, TERRACE2_Y + 7.6,  -77.5], rotY: 0.46, w: 8.8,  h: 13.8 },
@@ -602,8 +613,23 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   }
 
   // 110° Curved Panoramic 展旗峰 Mountain Cylinder Arc wrapping gracefully behind palace & cloisters!
-  const peakTex = loadTex('/real_v7/zixiao_diorama/zixiao_zhanqi_peak.webp?v=2', true);
-  const peakMat = makeFoliageOrPeakMat(peakTex, { fogScale: 0.16, isPeak: true, flipX: true });
+  const peakMat = makeFoliageOrPeakMat(blankTex, { fogScale: 0.16, isPeak: true, flipX: true });
+
+  function ensureBackdropTextures() {
+    if (backdropLoaded) return;
+    backdropLoaded = true;
+    const ht = loadLazyTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp?v=5', true);
+    const hdt = loadLazyTex('/real_v7/zixiao_diorama/zixiao_hall_depth.webp?v=5', false);
+    const ctl = loadLazyTex('/real_v7/zixiao_diorama/zixiao_cypress_l.webp?v=3', true);
+    const ctr = loadLazyTex('/real_v7/zixiao_diorama/zixiao_cypress_r.webp?v=3', true);
+    const pkt = loadLazyTex('/real_v7/zixiao_diorama/zixiao_zhanqi_peak.webp?v=2', true);
+    hallMat.uniforms.uMap.value = ht;
+    hallMat.uniforms.uDepthMap.value = hdt;
+    cypMatL.uniforms.uMap.value = ctl;
+    cypMatR.uniforms.uMap.value = ctr;
+    peakMat.uniforms.uMap.value = pkt;
+    lazyLoadedTexs.push(ht, hdt, ctl, ctr, pkt);
+  }
   const PEAK_ARC_R = 45.0;
   const PEAK_ARC_RAD = 1.92; // ~110 deg seamless panorama
   const peakGeo = new THREE.CylinderGeometry(
@@ -616,209 +642,24 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
 
   /* ==========================================================================
      6. DIRECT ON-HALL ARCHITECTURAL HOTSPOTS + MACRO DETAIL BLOOM STAGE
-        (Balanced 3-point triangle on hall facade + unframed Song-ink macro loupe!)
      ========================================================================== */
-  // Refined Architectural Hotspots anchored directly on the TRUE 3D Zixiao Hall facade surfaces (ZERO occlusion or red bullseyes!)
-  const HALL_3D_HOTSPOT_POS = {
-    zixiao_plaque:  [ 0.00, 10.52, -94.30], // Flush in front of 3D 「紫霄殿 / 云外清都」 plaques!
-    zixiao_dougong: [ 5.85, 11.45, -93.62], // Flush on lower-right 3D Ming Dougong bracket frieze!
-    zixiao_tiles:   [-7.10, 11.88, -93.12]  // Flush on lower-left sweeping peacock-blue glazed flying eave!
-  };
-  const hotspotRingGeo = new THREE.PlaneGeometry(0.86, 0.86);
-  const hotspotEntries = ZIXIAO_HOTSPOTS.map((spot, idx) => {
-    const p3 = HALL_3D_HOTSPOT_POS[spot.id];
-    const wx = p3 ? p3[0] : (spot.uv[0] - 0.5) * HALL_W;
-    const wy = p3 ? p3[1] : HALL_CENTER_Y + (spot.uv[1] - 0.5) * HALL_H;
-    const wz = p3 ? p3[2] : HALL_Z + 0.36;
-
-    const ringMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uTime: { value: 0 },
-        uPhase: { value: idx * 2.1 },
-        uHover: { value: 0 },
-        uOpacity: { value: 1.0 }
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform float uPhase;
-        uniform float uHover;
-        uniform float uOpacity;
-        varying vec2 vUv;
-        void main() {
-          vec2 c = (vUv - 0.5) * 2.0;
-          float r = length(c);
-          if (r > 1.0) discard;
-          float pulse = fract(uTime * 0.36 + uPhase * 0.15);
-          float rippleR = 0.22 + pulse * 0.72;
-          float ripple = exp(-pow((r - rippleR) / 0.042, 2.0)) * (1.0 - pulse) * 0.70;
-          float outerRing = exp(-pow((r - mix(0.40, 0.50, uHover)) / 0.032, 2.0)) * (0.74 + 0.26 * uHover);
-          float coreDot = (1.0 - smoothstep(0.05, 0.14, r)) * (0.88 + 0.12 * uHover);
-          float glow = exp(-r * r * 7.0) * (0.26 + 0.32 * uHover);
-          float a = clamp(coreDot * 0.85 + outerRing * 0.65 + ripple * 0.52 + glow * 0.45, 0.0, 0.82) * uOpacity;
-          if (a < 0.01) discard;
-          vec3 col = mix(vec3(0.95, 0.82, 0.50), vec3(1.0, 0.97, 0.88), coreDot * 0.78 + uHover * 0.22);
-          gl_FragColor = vec4(col, a);
-        }
-      `
-    });
-    const ringMesh = new THREE.Mesh(hotspotRingGeo, ringMat);
-    ringMesh.position.set(wx, wy, wz);
-    ringMesh.renderOrder = 6;
-    root.add(ringMesh);
-
-    const hitMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(spot.hitW || 3.6, spot.hitH || 2.1),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitMesh.position.set(wx, wy, wz + 0.05);
-    hitMesh.userData = { kind: 'zixiao_hotspot', spot, spotIdx: idx };
-    root.add(hitMesh);
-    interactables.push(hitMesh);
-
-    return {
-      spot,
-      idx,
-      worldPos: new THREE.Vector3(wx, wy, wz),
-      ringMat,
-      ringMesh,
-      hitMesh,
-      hoverVal: 0
-    };
-  });
-
-  const detailTextures = new Map();
-  ZIXIAO_HOTSPOTS.forEach((spot) => {
-    detailTextures.set(spot.id, loadTex(spot.detailImg, true));
-  });
-
-  const detailMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: {
-      uMap: { value: detailTextures.get(ZIXIAO_HOTSPOTS[0].id) },
-      uTime: { value: 0 },
-      uAlpha: { value: 0 },
-      uAnim: { value: 1.0 }
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uMap;
-      uniform float uTime;
-      uniform float uAlpha;
-      uniform float uAnim;
-      varying vec2 vUv;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float vn(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-      }
-      float fbm(vec2 p) {
-        float v = 0.0, a = 0.5;
-        for (int i = 0; i < 4; i++) { v += a * vn(p); p = p * 2.03 + vec2(1.7, 3.1); a *= 0.5; }
-        return v;
-      }
-      void main() {
-        if (uAlpha < 0.01) discard;
-        vec3 col = texture2D(uMap, vUv).rgb;
-        float lum = dot(col, vec3(0.299, 0.587, 0.114));
-
-        if (uAnim < 0.995) {
-          float wash = fbm(vUv * 4.2 + vec2(0.8, -0.4));
-          float rad = length((vUv - 0.5) * vec2(0.92, 1.05));
-          float field = rad * 0.56 + wash * 0.40;
-          float front = uAnim * 1.24 - 0.06;
-          float mask = smoothstep(field - 0.08, field + 0.06, front);
-          float rim = smoothstep(field - 0.14, field - 0.01, front) * (1.0 - smoothstep(field - 0.01, field + 0.08, front));
-          vec3 inkPaper = mix(vec3(0.14, 0.18, 0.22), vec3(0.95, 0.92, 0.85), smoothstep(0.18, 0.84, lum));
-          col = mix(inkPaper, col, mask);
-          col += vec3(0.45, 0.34, 0.14) * rim * (1.0 - smoothstep(0.85, 1.0, uAnim));
-        }
-
-        float bx = min(vUv.x, 1.0 - vUv.x);
-        float by = min(vUv.y, 1.0 - vUv.y);
-        float b = min(bx, by);
-        float goldLine = (1.0 - smoothstep(0.006, 0.011, b)) * smoothstep(0.001, 0.004, b);
-        col = mix(col, vec3(0.92, 0.78, 0.48), goldLine * 0.85);
-
-        float outerSoft = smoothstep(0.0, 0.005, b);
-        gl_FragColor = vec4(col, uAlpha * outerSoft);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  });
-
-  const detailPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.20, 2.40), detailMat);
-  detailPlane.visible = false;
-  detailPlane.renderOrder = 9;
-  const detailMatBack = new THREE.MeshBasicMaterial({ color: 0x0b1016, transparent: true, opacity: 0.0, depthWrite: false });
-  const detailBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(3.42, 2.62), detailMatBack);
-  detailBackdrop.visible = false;
-  detailBackdrop.renderOrder = 8;
-  root.add(detailBackdrop, detailPlane);
-
-  let activeUsesOverlay = false;
-  let detailAnimVal = 1.0;
-  let detailAlphaVal = 0.0;
   let inspectMixVal = 0.0;
-  let inspectDirectVal = 0.0;
   let censerBoost = 0.0;
   let sunPulseVal = 0.0;
 
-  function showDetailForHotspot(spot, { replayInk = true } = {}) {
-    const entry = hotspotEntries.find((e) => e.spot.id === spot.id);
-    if (!entry) return null;
-    sunPulseVal = 1.0;
-    hallMat.uniforms.uInspectFocusUv.value.set(spot.uv[0], spot.uv[1]);
-
-    if (spot.directZoom) {
-      activeUsesOverlay = false;
-      inspectDirectVal = 1.0;
-      detailAlphaVal = 0.0;
-      detailPlane.visible = false;
-      detailBackdrop.visible = false;
-      return {
-        camPos: entry.worldPos.clone().add(new THREE.Vector3(0, -0.20, 10.6)),
-        lookPos: entry.worldPos.clone().add(new THREE.Vector3(0, -0.05, 0))
-      };
+  const hotspots = buildZixiaoHotspotsAndLoupe({
+    root, ZIXIAO_HOTSPOTS, HALL_W, HALL_H, HALL_Z, HALL_CENTER_Y,
+    hallMat, interactables, blankTex, loadLazyTex,
+    onHotspotInspectStart: () => {
+      ensureBackdropTextures();
+      blenderAssets.ensureLoaded?.();
+      sunPulseVal = 1.0;
     }
-
-    activeUsesOverlay = true;
-    inspectDirectVal = 0.0;
-    const tex = detailTextures.get(spot.id);
-    if (tex) detailMat.uniforms.uMap.value = tex;
-    const prefersReduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    detailAnimVal = (replayInk && !prefersReduced) ? 0.0 : 1.0;
-    if (prefersReduced) detailAlphaVal = 1.0;
-
-    // Position compact macro detail loupe cleanly centered between left & right editorial HUD columns
-    const targetPos = entry.worldPos.clone().add(new THREE.Vector3(0, -0.20, 2.70));
-    detailPlane.position.copy(targetPos);
-    detailBackdrop.position.set(targetPos.x, targetPos.y, targetPos.z - 0.04);
-    detailPlane.visible = true;
-    detailBackdrop.visible = true;
-    return {
-      camPos: targetPos.clone().add(new THREE.Vector3(0, 0.0, 6.45)),
-      lookPos: targetPos.clone()
-    };
-  }
+  });
+  const { hotspotEntries, showDetailForHotspot } = hotspots;
 
   function replayDetailInk() {
-    detailAnimVal = 0.0;
+    hotspots.resetDetailAnim();
     sunPulseVal = 0.95;
     censerBoost = Math.max(censerBoost, 0.85);
     blenderAssets.triggerSunSweep?.();
@@ -829,12 +670,30 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     sunPulseVal = 0.65;
   }
 
+  let wasAct2Active = true;
   function update({ t, dt, camera, curFog, curFogDensity, state }) {
     const camZ = camera.position.z;
+    if (camZ < -12.0) ensureBackdropTextures();
+    if (camZ < -72.0) hotspots.warmOverlayDetails();
+    const inspectingZixiao = Boolean(state.inspecting && state.inspecting.kind === 'zixiao_hotspot');
+    if ((camZ > -16.0 || camZ < -128.0) && !inspectingZixiao) {
+      if (wasAct2Active) {
+        wasAct2Active = false;
+        hallMesh.visible = false;
+        midMistMesh.visible = false;
+        peakMesh.visible = false;
+        for (const cm of cypressMeshes) cm.visible = false;
+        for (const vp of valleyPuffs) vp.mesh.visible = false;
+        hotspots.hideAll();
+        vestibule.update(t, false);
+        gateFacade.update(t, curFog, camZ);
+        blenderAssets.update({ t, dt, camZ, camera, curFog, censerBoost: 0 });
+      }
+      return;
+    }
+    wasAct2Active = true;
     const inRange = camZ < -20.0 && camZ > -118.0;
     const usingBlenderHall = blenderAssets.state.hasHall;
-    // Continuous 36m smoothstep fade-in across Act 1 -> Taiji Cloud Bridge (-24m -> -60m):
-    // ZERO sudden pop-in of trees, Zhanqi Peak, or mountain mist when approaching zixiaoArch!
     const approachFade = 1.0 - THREE.MathUtils.smoothstep(camZ, -60.0, -24.0);
     const preArchFog = THREE.MathUtils.smoothstep(camZ, -68.0, -44.0);
 
@@ -850,10 +709,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     gateFacade.update(t, curFog, camZ);
     blenderAssets.update({ t, dt, camZ, camera, curFog, censerBoost });
 
-    // Rear mountain backdrop & valley mist dissolve smoothly right as you cross into the hall (-93.5 -> -98.8)
-    // so looking out the open rear portico reveals crystal-clear 3D sunlit mountain sky & rear courtyard!
     const passThrough = 1.0 - THREE.MathUtils.smoothstep(camZ, -98.8, -93.5);
-    const inspectingZixiao = Boolean(state.inspecting && state.inspecting.kind === 'zixiao_hotspot');
     const effPass = inspectingZixiao ? 0.0 : passThrough;
 
     censerBoost = Math.max(0, censerBoost - dt * 0.42);
@@ -872,7 +728,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     hallMat.uniforms.uPassThrough.value = 0.0;
     hallMat.uniforms.uSunPulse.value = sunPulseVal;
     hallMat.uniforms.uInspectMix.value = inspectMixVal;
-    hallMat.uniforms.uInspectDirect.value = inspectDirectVal;
+    hallMat.uniforms.uInspectDirect.value = hotspots.getInspectDirectVal();
     hallMat.uniforms.uOpacity.value = showHall ? approachFade : 0.0;
 
     for (const m of [peakMat, cypMatL, cypMatR]) {
@@ -895,42 +751,14 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
       vp.mat.uniforms.uOpacity.value = showRearBackdrop ? approachFade * 0.40 * (1.0 - effPass * 0.90) * (1.0 - inspectMixVal * 0.55) : 0.0;
     }
 
-    // Hotspot breathing rings: bloom cleanly ONLY AFTER the Act 2 poetry curtain dissolves (zero overlap, matching Act 4!)
-    const act2Clear = 1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08);
-    const spotVis = (camZ < -72.2 && camZ > -92.0 && !inspectingZixiao)
-      ? (1.0 - THREE.MathUtils.smoothstep(camZ, -74.2, -72.2)) * THREE.MathUtils.smoothstep(camZ, -92.0, -88.5) * act2Clear
-      : 0.0;
-    const hoveredSpotId = state.hoveredObj && state.hoveredObj.userData && state.hoveredObj.userData.kind === 'zixiao_hotspot'
-      ? state.hoveredObj.userData.spot.id : null;
-    for (const he of hotspotEntries) {
-      const wantH = hoveredSpotId === he.spot.id ? 1.0 : 0.0;
-      he.hoverVal = THREE.MathUtils.lerp(he.hoverVal, wantH, Math.min(1, dt * 8.0));
-      he.ringMat.uniforms.uTime.value = t;
-      he.ringMat.uniforms.uHover.value = he.hoverVal;
-      he.ringMat.uniforms.uOpacity.value = spotVis * (0.80 + 0.20 * he.hoverVal);
-      he.ringMesh.visible = spotVis > 0.01;
-    }
-
-    // Macro detail loupe plane animation (Song ink-to-color bloom)
-    const wantDetail = inspectingZixiao && activeUsesOverlay ? 1.0 : 0.0;
-    detailAlphaVal = THREE.MathUtils.lerp(detailAlphaVal, wantDetail, Math.min(1, dt * 6.5));
-    if (wantDetail > 0.5 && detailAnimVal < 1.0) {
-      detailAnimVal = Math.min(1.0, detailAnimVal + dt * 0.46);
-    }
-    const showDetail = detailAlphaVal > 0.012;
-    detailPlane.visible = showDetail;
-    detailBackdrop.visible = showDetail;
-    if (showDetail) {
-      detailMat.uniforms.uTime.value = t;
-      detailMat.uniforms.uAlpha.value = detailAlphaVal;
-      detailMat.uniforms.uAnim.value = detailAnimVal;
-      detailMatBack.opacity = detailAlphaVal * 0.80;
-    }
+    hotspots.update({ t, dt, camZ, inspectingZixiao, state });
   }
 
   function dispose() {
-    for (const tex of detailTextures.values()) tex?.dispose?.();
-    detailTextures.clear();
+    hotspots.dispose();
+    for (const tex of lazyLoadedTexs) tex?.dispose?.();
+    lazyLoadedTexs.length = 0;
+    blankTex.dispose();
     blenderAssets.dispose?.();
   }
   return {

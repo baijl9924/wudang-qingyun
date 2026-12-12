@@ -23,10 +23,25 @@ function checkSyntax(rel) {
   execFileSync(process.execPath, ['--check', path.join(ROOT, rel)], { stdio: 'pipe' });
 }
 
+function walkJsFiles(relDir) {
+  const out = [];
+  const walk = (dir) => {
+    const abs = path.join(ROOT, dir);
+    if (!fs.existsSync(abs)) return;
+    for (const ent of fs.readdirSync(abs, { withFileTypes: true })) {
+      const childRel = path.posix.join(dir, ent.name);
+      if (ent.isDirectory()) walk(childRel);
+      else if (ent.name.endsWith('.js')) out.push(childRel);
+    }
+  };
+  walk(relDir);
+  return out.sort();
+}
+
 function parseRelativeImports(rel) {
   const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const out = [];
-  const rx = /from\s+['"](\.[^'"]+)['"]/g;
+  const rx = /(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g;
   let m;
   while ((m = rx.exec(txt)) !== null) {
     out.push(m[1].split('?')[0]);
@@ -197,47 +212,45 @@ async function testFullPhase() {
   const openingLines = readLines('web/js/v7-opening.js').length;
   assert.ok(openingLines <= 950, `v7-opening.js must be <= 950 lines, got ${openingLines}`);
 
-  for (const f of fs.readdirSync(path.join(ROOT, 'web/js'))) {
-    if (f.endsWith('.js')) checkSyntax(path.posix.join('web/js', f));
-  }
-  for (const f of fs.readdirSync(path.join(ROOT, 'web/js/opening'))) {
-    if (f.endsWith('.js')) checkSyntax(path.posix.join('web/js/opening', f));
-  }
-  // Guard against GLSL ES UB inverted smoothstep(high, low, x), mismatched ?v= URLs, and legacy terms
+  const allJsFiles = walkJsFiles('web/js');
+  // Global anti-monolith gate + syntax + GLSL ES UB smoothstep + consistent ?v= query strings across ALL web/js/**/*.js
   const importQsByTarget = new Map();
-  for (const dirRel of ['web/js', 'web/js/opening']) {
-    for (const f of fs.readdirSync(path.join(ROOT, dirRel))) {
-      if (!f.endsWith('.js')) continue;
-      const abs = path.join(ROOT, dirRel, f);
-      const txt = fs.readFileSync(abs, 'utf8');
-      assert.ok(!txt.includes('时辰帖'), `Legacy term "时辰帖" found in ${dirRel}/${f}`);
-      txt.split('\n').forEach((ln, idx) => {
-        if (ln.includes('MathUtils.smoothstep') || ln.includes('function smoothstep')) return;
-        const rx = /smoothstep\(\s*([^,]+),\s*([^,]+),/g;
-        let m;
-        while ((m = rx.exec(ln)) !== null) {
-          const a = m[1].trim(), b = m[2].trim();
-          const na = Number(a), nb = Number(b);
-          if (!Number.isNaN(na) && !Number.isNaN(nb)) {
-            assert.ok(na < nb, `Inverted GLSL smoothstep at ${dirRel}/${f}:${idx + 1}: ${ln.trim()}`);
-          }
-          const ma = a.match(/^([a-zA-Z_]\w*)\s*([+-])\s*([\d.]+)$/);
-          const mb = b.match(/^([a-zA-Z_]\w*)\s*([+-])\s*([\d.]+)$/);
-          if (ma && mb && ma[1] === mb[1]) {
-            const va = (ma[2] === '-' ? -1 : 1) * Number(ma[3]);
-            const vb = (mb[2] === '-' ? -1 : 1) * Number(mb[3]);
-            assert.ok(va < vb, `Inverted GLSL smoothstep at ${dirRel}/${f}:${idx + 1}: ${ln.trim()}`);
-          }
+  let maxJsLines = 0;
+  let maxJsFile = '';
+  for (const rel of allJsFiles) {
+    checkSyntax(rel);
+    const abs = path.join(ROOT, rel);
+    const txt = fs.readFileSync(abs, 'utf8');
+    const lineCount = txt.split('\n').length;
+    if (lineCount > maxJsLines) { maxJsLines = lineCount; maxJsFile = rel; }
+    assert.ok(lineCount <= 950, `Anti-monolith gate failed: ${rel} has ${lineCount} lines (max 950)`);
+    assert.ok(!txt.includes('时辰帖'), `Legacy term "时辰帖" found in ${rel}`);
+    txt.split('\n').forEach((ln, idx) => {
+      if (ln.includes('MathUtils.smoothstep') || ln.includes('function smoothstep')) return;
+      const rx = /smoothstep\(\s*([^,]+),\s*([^,]+),/g;
+      let m;
+      while ((m = rx.exec(ln)) !== null) {
+        const a = m[1].trim(), b = m[2].trim();
+        const na = Number(a), nb = Number(b);
+        if (!Number.isNaN(na) && !Number.isNaN(nb)) {
+          assert.ok(na < nb, `Inverted GLSL smoothstep at ${rel}:${idx + 1}: ${ln.trim()}`);
         }
-      });
-      const impRx = /from\s+['"](\.[^'"]+)['"]/g;
-      let im;
-      while ((im = impRx.exec(txt)) !== null) {
-        const [relSpec, qs = ''] = im[1].split('?');
-        const target = path.relative(ROOT, path.resolve(path.dirname(abs), relSpec));
-        if (!importQsByTarget.has(target)) importQsByTarget.set(target, new Set());
-        importQsByTarget.get(target).add(qs);
+        const ma = a.match(/^([a-zA-Z_]\w*)\s*([+-])\s*([\d.]+)$/);
+        const mb = b.match(/^([a-zA-Z_]\w*)\s*([+-])\s*([\d.]+)$/);
+        if (ma && mb && ma[1] === mb[1]) {
+          const va = (ma[2] === '-' ? -1 : 1) * Number(ma[3]);
+          const vb = (mb[2] === '-' ? -1 : 1) * Number(mb[3]);
+          assert.ok(va < vb, `Inverted GLSL smoothstep at ${rel}:${idx + 1}: ${ln.trim()}`);
+        }
       }
+    });
+    const impRx = /(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g;
+    let im;
+    while ((im = impRx.exec(txt)) !== null) {
+      const [relSpec, qs = ''] = im[1].split('?');
+      const target = path.relative(ROOT, path.resolve(path.dirname(abs), relSpec));
+      if (!importQsByTarget.has(target)) importQsByTarget.set(target, new Set());
+      importQsByTarget.get(target).add(qs);
     }
   }
   for (const [target, qsSet] of importQsByTarget.entries()) {
@@ -248,9 +261,9 @@ async function testFullPhase() {
   assert.ok(htmlFull.includes('id="shichenQiStage"') && htmlFull.includes('id="shichenSealBloom"') && htmlFull.includes('id="wudangInkBleed"'), 'web/v7-opening.html must declare the 1.2s gather-qi stage and cinnabar ink-bleed seal bloom');
   const epiCss = fs.readFileSync(path.join(ROOT, 'public/css/epilogue-shichen.css'), 'utf8');
   assert.ok(epiCss.includes('.sh-qi-stage') && epiCss.includes('.sh-seal-chop') && epiCss.includes('.shichen-modal.from-seal'), 'epilogue-shichen.css must define gather-qi stage and cinnabar seal bloom styles');
-  assertAcyclic(['web/js/v7-opening.js']);
+  assertAcyclic(allJsFiles);
   await testOpeningFactoriesRuntime();
-  console.log(`[PASS] full phase (v7-opening.js=${openingLines} lines, v7-opening.html=${readLines('web/v7-opening.html').length} lines)`);
+  console.log(`[PASS] full phase (${allJsFiles.length} JS modules, max=${maxJsLines}L at ${maxJsFile}, v7-opening.js=${openingLines}L, v7-opening.html=${readLines('web/v7-opening.html').length}L)`);
 }
 
 let runtimeHooksRegistered = false;

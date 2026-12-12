@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=9';
+import { TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=10';
 import {
   createSongInkCloudMaterial,
   createTaijiQiRibbonMaterial,
@@ -72,36 +72,41 @@ export function buildCloudIpApparitions({
     qi: createTaijiQiRibbonMaterial({ fogColor: fogAct1 })
   };
 
-  gltfLoader.load('./models/wudang_taiji_master.glb', (gltf) => {
-    if (!gltf || !gltf.scene) return;
-    if (isDisposed) { disposeObjectTree(gltf.scene); return; }
-    const model = gltf.scene;
-    let matchedAny = false;
-    model.traverse((obj) => {
-      if (!obj.isMesh || !obj.geometry) return;
-      const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
-      if (obj.name === 'Master_Figure' && hasBaked) {
-        obj.material = masterMaterials.figure;
-        obj.renderOrder = 2;
-        matchedAny = true;
-      } else if (obj.name === 'Master_Sashes' && hasBaked) {
-        obj.material = masterMaterials.sash;
-        obj.renderOrder = 3;
-        matchedAny = true;
-      } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
-        obj.material = masterMaterials.cliff;
-        obj.renderOrder = 1;
-        matchedAny = true;
-      } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
-        obj.material = masterMaterials.qi;
-        obj.renderOrder = 4;
-        matchedAny = true;
+  let masterLoadStarted = false;
+  function ensureMasterLoaded() {
+    if (masterLoadStarted || isDisposed) return;
+    masterLoadStarted = true;
+    deferredGltfLoader.load('./models/wudang_taiji_master.glb', (gltf) => {
+      if (!gltf || !gltf.scene) return;
+      if (isDisposed) { disposeObjectTree(gltf.scene); return; }
+      const model = gltf.scene;
+      let matchedAny = false;
+      model.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
+        if (obj.name === 'Master_Figure' && hasBaked) {
+          obj.material = masterMaterials.figure;
+          obj.renderOrder = 2;
+          matchedAny = true;
+        } else if (obj.name === 'Master_Sashes' && hasBaked) {
+          obj.material = masterMaterials.sash;
+          obj.renderOrder = 3;
+          matchedAny = true;
+        } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
+          obj.material = masterMaterials.cliff;
+          obj.renderOrder = 1;
+          matchedAny = true;
+        } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
+          obj.material = masterMaterials.qi;
+          obj.renderOrder = 4;
+          matchedAny = true;
+        }
+      });
+      if (matchedAny) {
+        masterVignette.add(model);
       }
-    });
-    if (matchedAny) {
-      masterVignette.add(model);
-    }
-  }, undefined, () => {});
+    }, undefined, () => {});
+  }
 
   const masterHit = new THREE.Mesh(
     new THREE.BoxGeometry(8.2, 7.6, 4.2),
@@ -119,13 +124,20 @@ export function buildCloudIpApparitions({
   let masterQiPhase = 0;
 
   function triggerTaijiMasterPulse() {
+    ensureMasterLoaded();
     masterPulse = 1.0;
     markUnlocked('taiji_cloud');
   }
 
-  function updateMasterVignette(t, dt, camera, curFog, inspectKind) {
+  function updateMasterVignette(t, dt, gateActive, camera, curFog, inspectKind) {
     const inAct1View = camera.position.z > -44.0 && camera.position.z < 12.0;
     const isInspecting = inspectKind === 'taiji_master';
+    if ((gateActive && inAct1View) || isInspecting) ensureMasterLoaded();
+    if (!inAct1View && !isInspecting && masterOpacity < 0.005) {
+      masterVignette.visible = false;
+      masterHit.visible = false;
+      return;
+    }
     masterPulse = Math.max(0, masterPulse - dt * 0.38);
     // Monotonic phase integration prevents wave reversal on pulse decay!
     masterSashPhase += dt * (0.95 + masterPulse * 0.55);
@@ -467,7 +479,7 @@ export function buildCloudIpApparitions({
 
   function update({ t, dt, gateActive, camera, raycaster, mouseNdc, currentP, summitMix, curFog, inspectKind = null }) {
     if (isDisposed) return;
-    updateMasterVignette(t, dt, camera, curFog, inspectKind);
+    updateMasterVignette(t, dt, gateActive, camera, curFog, inspectKind);
     updateArchPortalTaiji({ t, dt, gateActive, camera, raycaster, mouseNdc });
     updateFeishu(t, dt, gateActive, currentP, camera, curFog, inspectKind);
     updateXuanwu(t, dt, gateActive, camera, currentP, summitMix, curFog, inspectKind);
