@@ -12,6 +12,8 @@
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
+import { attachTianzhuGoldenHall3D } from '../opening/summit-golden-hall.js?v=13';
+
 export function buildAct4Jinding({
   THREE, root, shared, TERRACE4_Y = 16.0, STAIR3_Z1 = -184.0, interactables = [], onPlayFoley = null
 }) {
@@ -45,6 +47,8 @@ export function buildAct4Jinding({
     const aMid = ((i + 0.5) / rimSegs) * Math.PI * 2;
     // Leave clean 7.6m entry opening on south side (+Z) connecting from Three-Heaven-Gates steps
     if (Math.cos(aMid) > 0.945 && Math.abs(Math.sin(aMid)) < 0.24) continue;
+    // Leave clean northern arrival opening (-Z) where the 3D Golden Hall marble Danbi stairs dock flush!
+    if (Math.cos(aMid) < -0.985 && Math.abs(Math.sin(aMid)) < 0.14) continue;
     rimAngles.push(aMid);
   }
   // Exact non-overlapping chord length + InstancedMesh batching (114 boxes -> 3 draw calls, ZERO seam Z-fighting!)
@@ -311,10 +315,12 @@ export function buildAct4Jinding({
     `
   });
   fogAwareMats.push(outerScrollMat);
+  let outerScrollLoaded = false;
   act4DeferredTexBindings.push({
     url: '/real_v3/rotunda_ancient_scroll_360.jpg',
     opts: { srgb: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping },
-    mat: outerScrollMat
+    mat: outerScrollMat,
+    onLoad: () => { outerScrollLoaded = true; }
   });
 
   const outerHorizonRing = new THREE.Mesh(new THREE.CylinderGeometry(54.0, 54.0, 22.0, 72, 1, true), outerScrollMat);
@@ -384,13 +390,12 @@ export function buildAct4Jinding({
 
   function addCurvedPanoramicPanel({
     texUrl, centerTheta, arcRad, height, yCenter, radiusOffset = 0, renderOrder = 2,
-    clickableKind = null, hitHeight = null, hitYCenter = null, ...matOpts
+    clickableKind = null, hitHeight = null, hitYCenter = null, deferLoad = true, ...matOpts
   }) {
     const mat = makePanoramicPhotoMat(photoFallbackTex, {
       flipX: true, edgeSoftX: 0.18, edgeSoftY: 0.05, topAlphaSoft: 0.26,
-      warmTint: [1.05, 1.00, 0.92], fogScale: 0.24, opacity: 0.98, depthWrite: false, ...matOpts
+      warmTint: [1.05, 1.00, 0.92], fogScale: 0.24, opacity: 0.0, depthWrite: false, ...matOpts
     });
-    act4DeferredTexBindings.push({ url: texUrl, opts: { srgb: true }, mat });
 
     const rUse = ARC_R + radiusOffset;
     const thetaStart = centerTheta - arcRad * 0.5;
@@ -399,10 +404,11 @@ export function buildAct4Jinding({
     mesh.renderOrder = renderOrder;
     sanctuaryArcRoot.add(mesh);
 
+    let hitMesh = null;
     if (clickableKind) {
       const hUse = typeof hitHeight === 'number' ? hitHeight : height;
       const yUse = typeof hitYCenter === 'number' ? hitYCenter : yCenter;
-      const hitMesh = new THREE.Mesh(
+      hitMesh = new THREE.Mesh(
         new THREE.CylinderGeometry(rUse - 0.10, rUse - 0.10, hUse, 20, 1, true, thetaStart, arcRad),
         new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
       );
@@ -411,28 +417,59 @@ export function buildAct4Jinding({
       sanctuaryArcRoot.add(hitMesh);
       interactables.push(hitMesh);
     }
-    return { mesh, mat };
+    const panel = { mesh, mat, hitMesh, loaded: false, texUrl };
+    if (deferLoad && texUrl) {
+      act4DeferredTexBindings.push({
+        url: texUrl,
+        opts: { srgb: true },
+        mat,
+        onLoad: () => { panel.loaded = true; }
+      });
+    }
+    return panel;
   }
 
-  // Left & Right Overlapping Dawn Mountain Wings (veiled smoothly in summit clouds until approached!)
+  // Left & Right Grand Overlapping Dawn/Sunset Real-Photo Mountain Scrolls (enlarged + positioned cleanly behind 3D Golden Hall!)
   const wingBaseOpts = {
-    arcRad: 1.02, height: 8.6, yCenter: 4.35, radiusOffset: 0.35,
-    edgeSoftX: 0.34, edgeSoftY: 0.11, topAlphaSoft: 0.38, warmTint: [1.08, 0.97, 0.85],
-    skyKeyStrength: 0.38, skyKeyMinY: 0.56, shadowLift: 0.28,
-    cloudVeilNear: 34.0, cloudVeilFar: 68.0, cloudVeilFade: 0.82, fogScale: 0.34, renderOrder: 1
+    arcRad: 1.18, height: 15.2, yCenter: 7.55, radiusOffset: 11.4,
+    edgeSoftX: 0.30, edgeSoftY: 0.10, topAlphaSoft: 0.36, warmTint: [1.08, 0.97, 0.85],
+    skyKeyStrength: 0.36, skyKeyMinY: 0.56, shadowLift: 0.28,
+    cloudVeilNear: 44.0, cloudVeilFar: 78.0, cloudVeilFade: 0.84, fogScale: 0.24, renderOrder: 1
   };
-  const leftWingPanel = addCurvedPanoramicPanel({ ...wingBaseOpts, texUrl: '/real_v7/photos/sunrise_wudang.jpg', centerTheta: Math.PI + 0.68 });
-  const rightWingPanel = addCurvedPanoramicPanel({ ...wingBaseOpts, texUrl: '/real_v7/photos/sunset_wudang_a.jpg', centerTheta: Math.PI - 0.68 });
+  const leftWingPanel = addCurvedPanoramicPanel({ ...wingBaseOpts, texUrl: '/real_v7/photos/sunrise_wudang.jpg', centerTheta: Math.PI + 0.72 });
+  const rightWingPanel = addCurvedPanoramicPanel({ ...wingBaseOpts, texUrl: '/real_v7/photos/sunset_wudang_a.jpg', centerTheta: Math.PI - 0.72 });
 
-  // Center Hero Curved Panoramic Canvas: 4K 2025 Real Ming Copper-Gilded Golden Hall
+  // Strict Error-Only Fallback Center Hero Canvas: stays hidden & un-fetched (saves 624 KiB!) unless 3D tianzhu_golden_hall.glb fails!
   const centerHeroPanel = addCurvedPanoramicPanel({
-    texUrl: '/gallery_real/jindian_2025_b.jpg', centerTheta: Math.PI, arcRad: 0.86, height: 9.0, yCenter: 4.55,
+    texUrl: '/gallery_real/jindian_2025_b.jpg', deferLoad: false, centerTheta: Math.PI, arcRad: 0.86, height: 9.0, yCenter: 4.55,
     radiusOffset: 0.0, edgeSoftX: 0.28, edgeSoftY: 0.07, topAlphaSoft: 0.32, warmTint: [1.05, 0.93, 0.78],
     skyKeyStrength: 0.92, skyKeyMinY: 0.44, dawnGrade: 0.74,
     cloudVeilNear: 34.0, cloudVeilFar: 68.0, cloudVeilFade: 0.78, fogScale: 0.26, renderOrder: 2,
     clickableKind: 'golden_hall', hitHeight: 4.8, hitYCenter: 2.45
   });
-  const summitPanels = [leftWingPanel, rightWingPanel, centerHeroPanel];
+  centerHeroPanel.mesh.visible = false;
+  const summitWingPanels = [leftWingPanel, rightWingPanel];
+  let centerFallbackRequested = false;
+  const summitGoldenHall = attachTianzhuGoldenHall3D({
+    THREE,
+    root,
+    centerHeroPanel,
+    centerHeroHit: centerHeroPanel.hitMesh,
+    interactables,
+    puffTexs,
+    registerPuffUniform,
+    TERRACE4_Y,
+    fogColor: baseFogColor,
+    onFallbackNeeded: () => {
+      if (centerFallbackRequested) return;
+      centerFallbackRequested = true;
+      loadDeferredTex('/gallery_real/jindian_2025_b.jpg', { srgb: true }, (tex) => {
+        centerHeroPanel.mat.uniforms.uMap.value = tex;
+        centerHeroPanel.loaded = true;
+        centerHeroPanel.mesh.visible = true;
+      });
+    }
+  });
   goldenHallGroup.visible = false;
 
   // Subtle Golden Dawn Dust Motes drifting peacefully over the 1612m sky-mirror
@@ -716,9 +753,11 @@ export function buildAct4Jinding({
     act4AssetsLoaded = true;
     ensureKarstTexturesLoaded();
     ensureCloudFallbacksLoaded();
+    summitGoldenHall.ensureLoaded();
     for (const item of act4DeferredTexBindings) {
       loadDeferredTex(item.url, item.opts, (tex) => {
         item.mat.uniforms.uMap.value = tex;
+        item.onLoad?.(tex);
       });
     }
   }
@@ -726,6 +765,7 @@ export function buildAct4Jinding({
   function setFarHidden() {
     summitRimGroup.visible = false;
     goldenHallGroup.visible = false;
+    summitGoldenHall.setFarHidden();
     cloudSeaMesh.visible = false;
     for (const sc of summitCloudRing) sc.mesh.visible = false;
     dawnHalo.visible = false;
@@ -735,16 +775,18 @@ export function buildAct4Jinding({
     summitCranesGroup.visible = false;
   }
 
-  function update(t, camZ, { summitMix = 0 } = {}) {
+  function update(t, dt, camZ, { summitMix = 0, currentP = 0, inspectKind = null } = {}) {
     // Act 4 Golden Summit: ALWAYS physically present behind Three-Heaven-Gates clouds — ZERO distance pop-in!
     const inSummitRimRange = camZ < -108.0;
     const inSummitZone = camZ < -140.0;
     summitRimGroup.visible = inSummitRimRange;
     goldenHallGroup.visible = camZ < -115.0;
-    for (const sp of summitPanels) {
+    for (const sp of summitWingPanels) {
       sp.mat.uniforms.uTime.value = t;
-      sp.mat.uniforms.uOpacity.value = 0.98;
+      sp.mat.uniforms.uOpacity.value = sp.loaded ? 0.98 : 0.0;
     }
+    centerHeroPanel.mat.uniforms.uTime.value = t;
+    summitGoldenHall.update({ t, dt, camZ, summitMix, currentP, inspectKind });
 
     cloudSeaMat.uniforms.uTime.value = t;
     cloudSeaMat.uniforms.uSummitMix.value = summitMix;
@@ -761,7 +803,7 @@ export function buildAct4Jinding({
     dawnHaloMat.uniforms.uSummitMix.value = summitMix;
     dawnHalo.visible = summitMix > 0.005;
     outerScrollMat.uniforms.uSummitMix.value = summitMix;
-    outerHorizonRing.visible = summitMix > 0.005;
+    outerHorizonRing.visible = outerScrollLoaded && summitMix > 0.005;
     taijiCanopyMat.uniforms.uTime.value = t;
     taijiCanopyMat.uniforms.uSummitMix.value = summitMix;
     taijiCanopy.visible = summitMix > 0.18;
@@ -798,5 +840,15 @@ export function buildAct4Jinding({
     }
   }
 
-  return { goldenHallGroup, SUMMIT_CENTER_Z, RIM_RADIUS, ensureAct4AssetsLoaded, setFarHidden, update };
+  return {
+    goldenHallGroup,
+    goldenHallAnchor: summitGoldenHall.hallAnchor,
+    summitGoldenHall,
+    SUMMIT_CENTER_Z,
+    RIM_RADIUS,
+    setFog: (color) => summitGoldenHall.setFog(color),
+    ensureAct4AssetsLoaded,
+    setFarHidden,
+    update
+  };
 }

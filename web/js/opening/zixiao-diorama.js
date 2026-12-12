@@ -275,8 +275,8 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   });
 
   const deferredTexLoader = new THREE.TextureLoader();
-  const loadLazyTex = (url, srgb = true) => {
-    const t = deferredTexLoader.load(url);
+  const loadLazyTex = (url, srgb = true, onLoad = null) => {
+    const t = deferredTexLoader.load(url, onLoad || undefined);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
@@ -285,6 +285,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   blankTex.needsUpdate = true;
   const lazyLoadedTexs = [];
   let backdropLoaded = false;
+  let hallTexLoaded = false;
 
   const hallTex = blankTex;
   const hallDepthTex = blankTex;
@@ -618,7 +619,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   function ensureBackdropTextures() {
     if (backdropLoaded) return;
     backdropLoaded = true;
-    const ht = loadLazyTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp?v=5', true);
+    const ht = loadLazyTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp?v=5', true, () => { hallTexLoaded = true; });
     const hdt = loadLazyTex('/real_v7/zixiao_diorama/zixiao_hall_depth.webp?v=5', false);
     const ctl = loadLazyTex('/real_v7/zixiao_diorama/zixiao_cypress_l.webp?v=3', true);
     const ctr = loadLazyTex('/real_v7/zixiao_diorama/zixiao_cypress_r.webp?v=3', true);
@@ -697,9 +698,9 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     const approachFade = 1.0 - THREE.MathUtils.smoothstep(camZ, -60.0, -24.0);
     const preArchFog = THREE.MathUtils.smoothstep(camZ, -68.0, -44.0);
 
-    const showHall = !usingBlenderHall && camZ < -20.0 && camZ > -95.32;
+    const showHall = !usingBlenderHall && hallTexLoaded && camZ < -20.0 && camZ > -95.32;
     const showRearBackdrop = camZ < -23.5 && camZ > -99.5 && approachFade > 0.004;
-    const showVestibule = !usingBlenderHall && camZ < -20.0 && camZ > -116.0;
+    const showVestibule = !usingBlenderHall && hallTexLoaded && camZ < -20.0 && camZ > -116.0;
     hallMesh.visible = showHall;
     midMistMesh.visible = showRearBackdrop;
     peakMesh.visible = showRearBackdrop;

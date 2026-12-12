@@ -256,7 +256,7 @@ export function buildCloudIpApparitions({
         Half-submerged in rolling 1612m sunrise clouds behind the Golden Hall
         ('云深半藏 · 若隐若现 · 水火既济') + Northern Seven Mansions (玄武七宿).
      ========================================================================== */
-  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 8.95, -241.0);
+  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 10.95, -241.0);
   const xuanwuMesh = new THREE.Group();
   xuanwuMesh.name = 'TianzhuMonumentalXuanwu';
   xuanwuMesh.position.copy(XUANWU_POS);
@@ -422,10 +422,10 @@ export function buildCloudIpApparitions({
     const isInspecting = inspectKind === 'xuanwu';
     // Strict demand-driven load: only fetched after user reaches mid-ascent (p >= 0.62) or inspects!
     if ((gateActive && currentP >= 0.62) || isInspecting) ensureXuanwuLoaded();
-    const inSummitView = camera.position.z < -176.0 && (summitMix > 0.20 || isInspecting);
+    const inSummitView = (camera.position.z < -191.5 && summitMix > 0.58) || isInspecting;
     xuanwuInspectMix = THREE.MathUtils.damp(xuanwuInspectMix, isInspecting ? 1.0 : 0.0, 4.0, dt);
 
-    if ((currentP >= 0.82 || isInspecting) && !xuanwuTriggered) {
+    if ((currentP >= 0.858 || isInspecting) && !xuanwuTriggered) {
       xuanwuTriggered = true;
       xuanwuHoldClock = 0;
       if (typeof onPlayFoley === 'function') onPlayFoley('xuanwu_breath', {});
@@ -441,7 +441,7 @@ export function buildCloudIpApparitions({
         : (xuanwuHoldClock < 5.5
           ? 0.92 * breath
           : THREE.MathUtils.lerp(0.92, 0.86, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
-      const summitRamp = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(summitMix, 0.22, 0.72);
+      const summitRamp = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(summitMix, 0.58, 0.96);
       const targetStr = holdPhase * summitRamp;
       xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, 4.8, dt);
     } else {

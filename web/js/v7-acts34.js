@@ -20,8 +20,8 @@
 
 import { createActs34SharedCraft } from './acts34/shared-craft.js';
 import { buildAct3Nanyan } from './acts34/act3-nanyan.js';
-import { buildThreeHeavenGates } from './acts34/three-heaven-gates.js';
-import { buildAct4Jinding } from './acts34/act4-jinding.js';
+import { buildThreeHeavenGates } from './acts34/three-heaven-gates.js?v=2';
+import { buildAct4Jinding } from './acts34/act4-jinding.js?v=4';
 
 export function buildActs3And4({
   THREE,
@@ -90,7 +90,10 @@ export function buildActs3And4({
 
   function ensureAssetsForProgress(p) {
     if (typeof p !== 'number' || Number.isNaN(p)) return;
-    if (p >= 0.36) act3.ensureAct3AssetsLoaded();
+    if (p >= 0.36) {
+      act3.ensureAct3AssetsLoaded();
+      act4.summitGoldenHall?.ensureLoaded?.();
+    }
     if (p >= 0.60) act4.ensureAct4AssetsLoaded();
   }
 
@@ -112,6 +115,7 @@ export function buildActs3And4({
     }
     if (root.visible) {
       shared.syncFog(lastFogColor, lastFogDensity);
+      act4.setFog(lastFogColor);
       fogDirty = false;
     } else {
       fogDirty = true;
@@ -120,7 +124,7 @@ export function buildActs3And4({
 
   let farCulled = false;
 
-  function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0 } = {}) {
+  function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0, currentP = 0, inspectKind = null } = {}) {
     const camZ = camPos ? camPos.z : 0;
 
     // 1. Progressive deferred asset hydration well ahead of player arrival
@@ -133,6 +137,7 @@ export function buildActs3And4({
     root.visible = showRoot;
     if (showRoot && fogDirty) {
       shared.syncFog(lastFogColor, lastFogDensity);
+      act4.setFog(lastFogColor);
       fogDirty = false;
     }
 
@@ -157,7 +162,7 @@ export function buildActs3And4({
     // 5. Submodule per-frame updates
     act3.update(t, dt, camPos, camZ, { nanyanMix, mistGateMix });
     gates.update(t, camZ, { mistGateMix, summitMix });
-    act4.update(t, camZ, { summitMix });
+    act4.update(t, dt, camZ, { summitMix, currentP, inspectKind });
   }
 
   return {
@@ -165,6 +170,8 @@ export function buildActs3And4({
     update,
     dragonArtifactGroup: act3.dragonArtifactGroup,
     goldenHallGroup: act4.goldenHallGroup,
+    goldenHallAnchor: act4.goldenHallAnchor,
+    summitGoldenHall: act4.summitGoldenHall,
     SUMMIT_CENTER_Z: act4.SUMMIT_CENTER_Z,
     RIM_RADIUS: act4.RIM_RADIUS,
     triggerDragonIncense: act3.triggerDragonIncense,
