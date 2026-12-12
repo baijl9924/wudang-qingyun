@@ -491,7 +491,7 @@ body.lightbox-open .bagua-cursor {
   position: fixed;
   left: 50%;
   top: clamp(64px, 8.6vh, 84px);
-  z-index: 46;
+  z-index: 56;
   transform: translate(-50%, -10px);
   padding: 8px 20px;
   border-radius: 999px;

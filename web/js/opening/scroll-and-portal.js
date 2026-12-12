@@ -412,7 +412,7 @@ export function createScrollAndPortalController({
 
   const interlude = createWudangInterlude({
     frameCount: 360,
-    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=6',
+    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=7',
     onReveal3D: () => {
       if (preReplayP !== null) {
         restoreProgressAfterReplay(preReplayP);

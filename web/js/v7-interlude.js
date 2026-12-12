@@ -45,19 +45,21 @@ const DEFAULT_SHOTS = [
     chapter: 'ch1',
     kind: 'img',
     src: '/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.jpg',
+    credit: '明 · 宋旭《武当山图》（PD 公有领域）',
     startFrame: 0,
     endFrame: 62,
     grade: 'map',
-    panFrom: [0.36, 0.49],
-    panTo: [0.68, 0.46],
-    zoomFrom: 1.24,
-    zoomTo: 1.36
+    panFrom: [0.752, 0.54],
+    panTo: [0.758, 0.43],
+    zoomFrom: 2.04,
+    zoomTo: 2.22
   },
   {
     id: 'ch1_02_wudang_xianshan_panorama',
     chapter: 'ch1',
     kind: 'img',
     src: '/real_v7/official/wudang_xianshan_panorama.jpg',
+    credit: '摄影 · 刘国胜《武当仙山全景图》 · 武当山官方宣传图库',
     startFrame: 55,
     endFrame: 122,
     grade: 'cool_ink',
@@ -71,6 +73,7 @@ const DEFAULT_SHOTS = [
     chapter: 'ch2',
     kind: 'img',
     src: '/real_v7/official/zixiao_taichi_dawn.jpg',
+    credit: '摄影 · 邓丽芬《晨练》 · 武当山官方宣传图库',
     startFrame: 115,
     endFrame: 164,
     grade: 'cool_ink',
@@ -84,6 +87,7 @@ const DEFAULT_SHOTS = [
     chapter: 'ch2',
     kind: 'img',
     src: '/real_v7/official/wudang_kungfu_fuchen.jpg',
+    credit: '摄影 · 杨晓宁《武当功夫》 · 武当山官方宣传图库',
     startFrame: 157,
     endFrame: 202,
     grade: 'cool_ink',
@@ -97,6 +101,7 @@ const DEFAULT_SHOTS = [
     chapter: 'ch2',
     kind: 'img',
     src: '/real_v7/photos/taizipo_a.jpg',
+    credit: '摄影 · liuzr99（Wikimedia Commons · CC BY-SA 2.0）',
     startFrame: 195,
     endFrame: 242,
     grade: 'redwall',
@@ -110,6 +115,7 @@ const DEFAULT_SHOTS = [
     chapter: 'ch3',
     kind: 'img',
     src: '/opening_candidates/ancient_maps/map_06_jilue_tianzhu_jinding.jpg',
+    credit: '清乾隆九年《大岳太和山纪略》（PD 公有领域）',
     startFrame: 235,
     endFrame: 278,
     grade: 'map_gold',
@@ -123,6 +129,7 @@ const DEFAULT_SHOTS = [
     chapter: 'ch3',
     kind: 'img',
     src: '/real_v7/photos/sunrise_wudang.jpg',
+    credit: '摄影 · liuzr99（Wikimedia Commons · CC BY-SA 2.0）',
     startFrame: 271,
     endFrame: 316,
     grade: 'dawn_gold',
@@ -136,6 +143,7 @@ const DEFAULT_SHOTS = [
     chapter: 'ch3',
     kind: 'img',
     src: '/gallery_real/jindian_2025_a.jpg',
+    credit: '摄影 · Yumeto（Wikimedia Commons · CC BY-SA 4.0）',
     startFrame: 308,
     endFrame: 334,
     grade: 'summit_gold',
@@ -149,6 +157,7 @@ const DEFAULT_SHOTS = [
     chapter: 'ch3',
     kind: 'img',
     src: '/real_v7/official/yunwai_qingdu_cloudsea.jpg',
+    credit: '摄影 · 陆国庆《云外清都》 · 武当山官方宣传图库',
     startFrame: 325,
     endFrame: 359,
     grade: 'mirror_handoff',
@@ -169,21 +178,21 @@ const VIRTUAL_HEAD_FRAMES = 48;      // Hero odometer contract with v7-opening.j
 
 const GRADE_PROFILES = {
   map: {
-    desat: 0.32,
-    mulR: 174, mulG: 152, mulB: 118, mulA: 0.76,
-    inkA: 0.30,
-    topSkyA: 0.10,
-    glowR: 212, glowG: 175, glowB: 106, glowA: 0.0,
-    vigA: 0.92,
+    desat: 0.22,
+    mulR: 204, mulG: 184, mulB: 150, mulA: 0.38,
+    inkA: 0.13,
+    topSkyA: 0.08,
+    glowR: 212, glowG: 175, glowB: 106, glowA: 0.03,
+    vigA: 0.44,
     celadonA: 0.0
   },
   map_gold: {
-    desat: 0.22,
-    mulR: 192, mulG: 164, mulB: 118, mulA: 0.72,
-    inkA: 0.28,
-    topSkyA: 0.10,
-    glowR: 212, glowG: 175, glowB: 106, glowA: 0.04,
-    vigA: 0.90,
+    desat: 0.18,
+    mulR: 212, mulG: 186, mulB: 144, mulA: 0.42,
+    inkA: 0.14,
+    topSkyA: 0.08,
+    glowR: 212, glowG: 175, glowB: 106, glowA: 0.05,
+    vigA: 0.46,
     celadonA: 0.0
   },
   cool_ink: {
@@ -290,6 +299,7 @@ function normalizeShot(raw, fallback) {
     chapter: raw.chapter || base.chapter,
     kind: raw.kind || 'img',
     src: raw.src || base.src,
+    credit: raw.credit || base.credit || '',
     startFrame: Number.isFinite(raw.startFrame) ? raw.startFrame : base.startFrame,
     endFrame: Number.isFinite(raw.endFrame) ? raw.endFrame : base.endFrame,
     grade: raw.grade || base.grade,
@@ -618,15 +628,48 @@ function injectInterludeStyles() {
       white-space: nowrap;
     }
     .wdi-hint.wdi-dim {
-      opacity: 0.32;
+      opacity: 0.54;
+    }
+    .wdi-shot-credit {
+      margin-top: 12px;
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      color: rgba(246, 241, 231, 0.74);
+      text-shadow: 0 1px 8px rgba(8, 12, 18, 0.92);
+      font-family: "Noto Sans SC", system-ui, sans-serif;
     }
 
     .wdi-controls {
       display: flex;
       justify-content: flex-end;
       align-items: center;
+      gap: 10px;
       padding-bottom: 4px;
       pointer-events: auto;
+    }
+    .wdi-btn-sound {
+      background: rgba(14, 19, 26, 0.52);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(246, 241, 231, 0.28);
+      border-radius: 999px;
+      color: rgba(246, 241, 231, 0.90);
+      font-family: "Noto Sans SC", system-ui, sans-serif;
+      font-size: 11.5px;
+      letter-spacing: 2px;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: border-color 0.25s, color 0.25s, background 0.25s;
+      white-space: nowrap;
+    }
+    .wdi-btn-sound:hover,
+    .wdi-btn-sound.is-on {
+      border-color: rgba(212, 175, 106, 0.72);
+      color: #ebd094;
+      background: rgba(16, 22, 30, 0.72);
+    }
+    .wdi-btn-sound:focus-visible {
+      outline: 2px solid #D4AF6A;
+      outline-offset: 3px;
     }
     .wdi-btn-skip {
       background: transparent;
@@ -687,6 +730,7 @@ function createInterludeAudio() {
   let lastChIdx = -1;
   let lastPos = 0;
   let ch2BellPlayed = false;
+  let unmuteBootstrapping = false;
 
   function ensureDeferredWind() {
     if (windRequested) return;
@@ -748,6 +792,17 @@ function createInterludeAudio() {
 
   function setSound(on) {
     soundOn = !!on;
+    if (soundOn && running && !wudangAudio.loops?.prologue) {
+      if (unmuteBootstrapping) return;
+      unmuteBootstrapping = true;
+      wudangAudio.startPrologue({ withSound: true, playWelcomeQing: lastChIdx <= 0 }).then(() => {
+        unmuteBootstrapping = false;
+        if (!running || !soundOn) return;
+        wudangAudio.updatePrologueMix(lastPos, DISSOLVE_START, MAX_POS);
+        if (lastPos >= 0.85 || lastChIdx >= 1) ensureDeferredWind();
+      }).catch(() => { unmuteBootstrapping = false; });
+      return;
+    }
     wudangAudio.setSoundEnabled(soundOn, 0.32);
   }
 
@@ -774,7 +829,7 @@ function createInterludeAudio() {
  */
 export function createWudangInterlude({
   frameCount = 360,
-  manifestUrl = '/real_v7/prologue_mix/manifest.json?v=6',
+  manifestUrl = '/real_v7/prologue_mix/manifest.json?v=7',
   shots: initialShots = null,
   onReveal3D = () => {},
   onComplete = () => {},
@@ -975,6 +1030,9 @@ export function createWudangInterlude({
   let counterKickerEl = null;
   let storyTagEl = null;
   let subtitleEl = null;
+  let shotCreditEl = null;
+  let lastShotCredit = '';
+  let soundBtnEl = null;
   let hintEl = null;
   let barItems = [];
   let barFills = [];
@@ -1084,6 +1142,7 @@ export function createWudangInterlude({
           <div class="wdi-story-block">
             <div class="wdi-story-tag">壹 · 敕建</div>
             <p class="wdi-subtitle"></p>
+            <div class="wdi-shot-credit"></div>
           </div>
         </div>
         <div class="wdi-bottom">
@@ -1097,6 +1156,7 @@ export function createWudangInterlude({
           </div>
           <div class="wdi-hint">滚轮可自主控制进度</div>
           <div class="wdi-controls">
+            <button type="button" class="wdi-btn-sound" aria-label="切换序幕声景">声景 · 静</button>
             <button type="button" class="wdi-btn-skip" aria-label="跳过序幕">跳过序幕<span class="wdi-skip-arrow" aria-hidden="true">→</span></button>
           </div>
         </div>
@@ -1116,6 +1176,8 @@ export function createWudangInterlude({
     counterKickerEl = rootEl.querySelector('.wdi-counter-kicker');
     storyTagEl = rootEl.querySelector('.wdi-story-tag');
     subtitleEl = rootEl.querySelector('.wdi-subtitle');
+    shotCreditEl = rootEl.querySelector('.wdi-shot-credit');
+    soundBtnEl = rootEl.querySelector('.wdi-btn-sound');
     hintEl = rootEl.querySelector('.wdi-hint');
     barItems = Array.from(rootEl.querySelectorAll('.wdi-bar-item'));
     barFills = Array.from(rootEl.querySelectorAll('.wdi-bar-fill'));
@@ -1127,6 +1189,13 @@ export function createWudangInterlude({
         seek(ch + 0.06);
       });
     });
+
+    if (soundBtnEl) {
+      soundBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setSound(!audio.isSoundOn());
+      });
+    }
 
     rootEl.querySelector('.wdi-btn-skip').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1395,6 +1464,14 @@ export function createWudangInterlude({
     }
 
     applyGradeAndFinish(finalGrade, cw, ch);
+    if (shotCreditEl) {
+      const creditShot = (shotB && entryB && frameFloat >= (shotB.startFrame + shotA.endFrame) * 0.5) ? shotB : (shotA || shotB);
+      const crText = (creditShot && creditShot.credit) || '';
+      if (crText !== lastShotCredit) {
+        lastShotCredit = crText;
+        shotCreditEl.textContent = crText;
+      }
+    }
   }
 
   function updateUIAt(curPos) {
@@ -1644,6 +1721,7 @@ export function createWudangInterlude({
 
     attachListeners();
     audio.start(withSound);
+    syncSoundButton(audio.isSoundOn());
     try { onSoundChange(audio.isSoundOn()); } catch (_) {}
 
     renderFrameAt(0);
@@ -1704,8 +1782,16 @@ export function createWudangInterlude({
     });
   }
 
+  function syncSoundButton(on) {
+    if (!soundBtnEl) return;
+    soundBtnEl.classList.toggle('is-on', !!on);
+    soundBtnEl.textContent = on ? '声景 · 开' : '声景 · 静';
+    soundBtnEl.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
   function setSound(on) {
     audio.setSound(!!on);
+    syncSoundButton(audio.isSoundOn());
     try { onSoundChange(audio.isSoundOn()); } catch (_) {}
   }
 

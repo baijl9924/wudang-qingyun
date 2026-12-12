@@ -112,4 +112,4 @@ python3 scripts/remaster_audio.py
 - **古舆图与古画**：明·宋旭《武当山图》、清乾隆《大岳太和山纪略》、北宋·王希孟《千里江山图》（Public Domain）。
 - **材质与环境光**：Poly Haven（CC0 1.0）。
 - **配乐与自然声景**：Kevin MacLeod（incompetech.com，CC BY 4.0：*Meditation Impromptu 01* / *Ripples* / *Meditation Impromptu 02* / *Eastern Thought* / *Water Lily*）与 Wikimedia Commons（CC0 1.0），叠加 Web Audio 物理建模古琴泛音、洞箫、道观钟磬与海拔生态声景。
-- **字体**：自托管开源字库子集（SIL Open Font License 1.1，见 `public/fonts/OFL.txt`）。
+- **字体**：自托管开源字库子集（Noto Serif CJK SC — SIL Open Font License 1.1，见 `public/fonts/OFL.txt`；AR PL UKai CN — Arphic Public License，见 `public/fonts/ARPHICPL.txt` 与 `public/fonts/NOTICE.txt`）。

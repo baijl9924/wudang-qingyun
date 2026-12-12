@@ -1,0 +1,17 @@
+Self-Hosted Web Font Attribution & Modification Notices — 《青云问道 · 武当》
+=============================================================================
+
+1. wudang-serif-regular.woff2 / wudang-serif-bold.woff2
+   - Upstream font: Noto Serif CJK SC (Google / Adobe)
+   - License: SIL Open Font License 1.1 (verbatim text in ./OFL.txt)
+   - Modification: Subsetted to Simplified Chinese & typography glyphs used on-site
+     and converted to WOFF2 on 2026-12-10.
+
+2. wudang-kai.woff2
+   - Upstream font: AR PL UKai CN (CJK Unifonts), derived from Arphic Technology Co., Ltd.
+     "AR PL KaitiM GB" and "AR PL KaitiM Big5".
+   - Copyright (c) 1994-1999, Arphic Technology Co., Ltd.
+   - Modifications (c) Copyright 2003-2007, Arne Goetje <arne@ubuntu.com> (CJK Unifonts).
+   - License: Arphic Public License (1999) (verbatim unaltered text in ./ARPHICPL.txt).
+   - Modification notice per Section 2(a): Web WOFF2 glyph subset created on 2026-12-10
+     for 《青云问道 · 武当》.

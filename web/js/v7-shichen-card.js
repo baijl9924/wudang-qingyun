@@ -413,7 +413,7 @@ export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') 
 
   // 明《大统历》昼夜百刻制（自夜半子正 00:00 武当 111°E 真太阳时起第 1 刻）
   // 1 昼夜 = 86,400s = 100 刻（1 刻 = 864s = 14m24s）；每整刻整除 135 息（1 息 = 6.4s），昼夜总计 13,500 息
-  // 每时辰（7,200s = 8 又 1/3 刻）分初/正两半：各含 1/6 刻初刻（144s ≈ 22.5 息）与 4 整刻（3,456s），与 breathIndex 严格同相
+  // 十二时辰初/正两半（shichenHalf）与连续昼夜百刻（ke100Num）严格同相零漂移
   const totalSecDay = hour * 3600 + minute * 60 + second + ms * 0.001;
   const shiftedSec = (totalSecDay + 3600) % 86400; // 十二时辰自子初（23:00）划分
   const shichenIdx = Math.floor(shiftedSec / 7200) % 12;
@@ -423,22 +423,23 @@ export function computeDaoistTimestamp(dateInput = new Date(), hexChar = '丰') 
   const isZheng = inShichenSec >= 3600;
   const secInHalf = isZheng ? (inShichenSec - 3600) : inShichenSec;
   const subKeIdx = secInHalf < 144 ? 0 : Math.min(4, Math.floor((secInHalf - 144) / 864) + 1);
-  const shichenKe = `${shichenChar}${isZheng ? '正' : '初'}${SUB_KE_LABELS[subKeIdx]}刻`;
+  const shichenHalf = `${shichenChar}${isZheng ? '正' : '初'}`;
+  const shichenKe = `${shichenHalf}${SUB_KE_LABELS[subKeIdx]}刻`;
 
   const ke100Idx = Math.min(99, Math.floor(totalSecDay / 864));
   const ke100Num = ke100Idx + 1; // 昼夜百刻第 1..100 刻（自夜半子正 00:00 起算）
 
-  const breathIndex = secInHalf < 144
-    ? Math.min(23, Math.max(1, Math.floor(secInHalf / 6.4) + 1))
-    : Math.min(135, Math.max(1, Math.floor(((secInHalf - 144) % 864) / 6.4) + 1));
-  const totalBreathDay = Math.min(13500, Math.max(1, Math.floor(totalSecDay / 6.4) + 1)); // 昼夜累计 1..13,500 息
+  // 严格同相连续百刻格：totalBreathDay === (ke100Num - 1) * 135 + breathIndex，绝无正初刻跨界错相！
+  const secInKe100 = totalSecDay - ke100Idx * 864;
+  const breathIndex = Math.min(135, Math.max(1, Math.floor(secInKe100 / 6.4) + 1));
+  const totalBreathDay = Math.min(13500, Math.max(1, ke100Idx * 135 + breathIndex)); // 昼夜累计 1..13,500 息
   const breathText = `${toChineseUpperNum(breathIndex)}息`;
 
   const cleanHex = String(hexChar || '丰').trim() || '丰';
   return {
-    ganzhiYear, solarTerm, shichenKe, ke100Num, breathIndex, totalBreathDay, breathText, hexChar: cleanHex,
+    ganzhiYear, solarTerm, shichenHalf, shichenKe, ke100Num, breathIndex, totalBreathDay, breathText, hexChar: cleanHex,
     eotMin: Number(eotMin.toFixed(2)),
-    code: `${ganzhiYear} · ${solarTerm} · ${shichenKe} · ${breathText} · ${cleanHex}`,
+    code: `${ganzhiYear} · ${solarTerm} · ${shichenHalf} · 百刻第${ke100Num}刻${breathText} · ${cleanHex}`,
     shortBand: `${ganzhiYear}·${solarTerm}`,
     isoDateStr: `${year}.${String(month).padStart(2, '0')}.${String(day).padStart(2, '0')}`,
     clockStr: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} 111°E真太阳时`,
@@ -1042,9 +1043,9 @@ function drawCircularPostmark(ctx, cx, cy, radius, config, pal, seed) {
   });
 
   octx.font = `700 ${Math.round(radius * 0.128)}px ${FONT_SERIF}`;
-  octx.fillText(`${daoist.shortBand}·${daoist.shichenKe}`, ox, oy - radius * 0.058);
+  octx.fillText(`${daoist.shortBand}·${daoist.shichenHalf}第${daoist.ke100Num}刻`, ox, oy - radius * 0.058, radius * 1.16);
   octx.font = `500 ${Math.round(radius * 0.112)}px ${FONT_SANS}`;
-  octx.fillText(`${daoist.isoDateStr}·${daoist.breathText}`, ox, oy + radius * 0.115);
+  octx.fillText(`${daoist.isoDateStr}·${daoist.breathText}`, ox, oy + radius * 0.115, radius * 1.16);
 
   octx.lineWidth = Math.max(1.3, radius * 0.023);
   const waveStart = ox + radius * 1.08;
@@ -1378,7 +1379,7 @@ export function renderPostcardFront(canvas, config, onAsyncReady = null) {
 
   ctx.fillStyle = pal.goldMid;
   ctx.font = `500 ${Math.round(14 * sc)}px ${FONT_SERIF}`;
-  drawVerticalText(ctx, `${daoist.ganzhiYear}${daoist.solarTerm}${daoist.shichenKe}`, subX, cartY + Math.round(256 * sc), Math.round(21 * sc));
+  drawVerticalText(ctx, `${daoist.ganzhiYear}${daoist.solarTerm}${daoist.shichenHalf}第${daoist.ke100Num}刻`, subX, cartY + Math.round(256 * sc), Math.round(21 * sc));
   ctx.restore();
 
   const sealSize = Math.round(88 * sc);
@@ -1584,32 +1585,33 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
   const stampY = m + Math.round(34 * sc);
   drawColorPhotoStamp(ctx, stampX, stampY, stampW, stampH, stamp, onAsyncReady);
 
-  const pmR = Math.round(86 * sc);
-  const pmCx = stampX - Math.round(52 * sc);
-  const pmCy = stampY + stampH - Math.round(38 * sc);
+  const pmR = Math.round(78 * sc);
+  const pmCx = stampX - Math.round(62 * sc);
+  const pmCy = stampY + stampH - Math.round(64 * sc);
   drawCircularPostmark(ctx, pmCx, pmCy, pmR, config, pal, seed);
 
   const rLeft = midX + Math.round(46 * sc);
   const rRight = W - m - Math.round(44 * sc);
-  const rTopY = stampY + stampH + Math.round(138 * sc);
-  const rStep = Math.round(76 * sc);
-
   const unlockedWonders = Array.isArray(config.unlockedWonders) ? config.unlockedWonders : [];
+  const rTopY = stampY + stampH + Math.round((unlockedWonders.length ? 196 : 138) * sc);
+  const rStep = Math.round((unlockedWonders.length ? 68 : 76) * sc);
+
   if (ed.id === 'jinding_dawn' || unlockedWonders.includes('xuanwu_summit')) {
-    drawXuanwuWatermark(ctx, (rLeft + rRight) * 0.5 + Math.round(92 * sc), rTopY + Math.round(96 * sc), Math.round(118 * sc), pal);
+    drawXuanwuWatermark(ctx, (rLeft + rRight) * 0.5 + Math.round(92 * sc), rTopY + Math.round(88 * sc), Math.round(112 * sc), pal);
   }
   if (unlockedWonders.length) {
-    drawCloudWonderCachets(ctx, rLeft + Math.round(34 * sc), stampY + Math.round(112 * sc), sc, unlockedWonders);
+    // Dedicated collector cachet row strictly below postmark/stamp with generous clearance above FROM header!
+    drawCloudWonderCachets(ctx, rLeft + Math.round(38 * sc), stampY + stampH + Math.round(48 * sc), sc, unlockedWonders);
   }
 
   ctx.fillStyle = pal.accentColor;
-  ctx.font = `700 ${Math.round(13.5 * sc)}px ${FONT_SANS}`;
+  ctx.font = `700 ${Math.round(14.5 * sc)}px ${FONT_SANS}`;
   ctx.textAlign = 'left';
-  ctx.fillText('FROM  ·  湖北十堰武当山', rLeft, rTopY - Math.round(70 * sc));
+  ctx.fillText('FROM  ·  湖北十堰武当山', rLeft, rTopY - Math.round(62 * sc));
 
   const postalLines = [
     { label: '此行驻足', text: `${ed.placeTag} · ALT ${ed.alt}M`, font: `700 ${Math.round(23 * sc)}px ${FONT_SERIF}`, color: '#1A2029' },
-    { label: '四重纪时（武当 111°E 真太阳时 · 明百刻制 1刻=135息）', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenKe} · ${daoist.breathText}`, font: `400 ${Math.round(19.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
+    { label: '四重纪时（武当 111°E 真太阳时 · 明百刻制 1刻=135息）', text: `${daoist.ganzhiYear}年 · ${daoist.solarTerm} · ${daoist.shichenHalf} · 百刻第${daoist.ke100Num}刻${daoist.breathText}`, font: `400 ${Math.round(18.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' },
     { label: '山赐雅号', text: `${ed.mountainTitle}  ｜  本卦 · ${ed.hexName}`, font: `400 ${Math.round(20.5 * sc)}px ${FONT_SERIF}`, color: '#2B323C' }
   ];
 

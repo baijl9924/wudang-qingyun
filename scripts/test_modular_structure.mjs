@@ -640,6 +640,8 @@ async function testCfPhase() {
     'data/wudang-routes.json',
     'data/wudang-figurines.json',
     'fonts/OFL.txt',
+    'fonts/ARPHICPL.txt',
+    'fonts/NOTICE.txt',
     'fonts/wudang-serif-regular.woff2',
     'fonts/wudang-kai.woff2',
     'soundtrack/oss_act1_ripples.mp3',
@@ -684,14 +686,54 @@ async function testCfPhase() {
       `dist/${rel} must match public/${rel} byte-for-byte`
     );
   }
-  for (const rel of [
-    'js/v7-opening.js', 'js/v7-figurine-shop.js', 'js/opening/materials.js', 'js/opening/mirror-water.js',
-    'data/wudang-routes.json', 'data/wudang-figurines.json'
-  ]) {
+  // Full byte-for-byte parity across ALL web/js/**/*.js, web/data/*.json, and public/real_v7/**/*.json
+  function collectFiles(baseDir, relPrefix = '') {
+    const out = [];
+    for (const ent of fs.readdirSync(baseDir, { withFileTypes: true })) {
+      const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+      const full = path.join(baseDir, ent.name);
+      if (ent.isDirectory()) out.push(...collectFiles(full, rel));
+      else out.push(rel);
+    }
+    return out;
+  }
+  for (const rel of collectFiles(path.join(ROOT, 'web/js'), 'js').filter((f) => f.endsWith('.js'))) {
     assert.ok(
       fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'web', rel))),
       `dist/${rel} must match web/${rel} byte-for-byte`
     );
+  }
+  for (const rel of collectFiles(path.join(ROOT, 'web/data'), 'data').filter((f) => f.endsWith('.json'))) {
+    assert.ok(
+      fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'web', rel))),
+      `dist/${rel} must match web/${rel} byte-for-byte`
+    );
+  }
+  for (const rel of collectFiles(path.join(ROOT, 'public/real_v7'), 'real_v7').filter((f) => f.endsWith('.json'))) {
+    assert.ok(
+      fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'public', rel))),
+      `dist/${rel} must match public/${rel} byte-for-byte`
+    );
+  }
+
+  // Cross-check Prologue shot credits against canonical wudang_atlas.json
+  const atlasData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/real_v7/wudang_atlas.json'), 'utf8'));
+  const atlasByImg = new Map((atlasData.items || []).map((it) => [it.img, it]));
+  const prologueManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/real_v7/prologue_mix/manifest.json'), 'utf8'));
+  for (const shot of prologueManifest.shots || []) {
+    const match = atlasByImg.get(shot.src);
+    if (match && match.artist) {
+      assert.ok(
+        String(shot.credit || '').includes(match.artist),
+        `Prologue shot ${shot.id} (${shot.src}) credit "${shot.credit}" must match atlas artist "${match.artist}"`
+      );
+    }
+    if (match && match.license) {
+      assert.ok(
+        String(shot.credit || '').includes(match.license),
+        `Prologue shot ${shot.id} (${shot.src}) credit "${shot.credit}" must match atlas license "${match.license}"`
+      );
+    }
   }
 
   // Validate wrangler.jsonc parses as valid JSONC and targets ./dist

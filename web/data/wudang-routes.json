@@ -301,9 +301,9 @@
         "aiStatus": "实景摄影 · 公版古图"
       },
       {
-        "layer": "三维古建、悬崖浮岛与雕塑模型",
-        "source": "Poly Haven CC0 建筑材质、天空球与 1K HDRI 环境光 + Blender 程序化建模的紫霄大殿、青云浮岛、五云楼「一柱十二梁」榫卯示意模型及三尊武当文化三维雕塑（云海太极宗师、南岩红白鼯鼠、天柱玄武龟蛇）与 WebGL2 / GLSL 着色器",
-        "aiStatus": "程序化建模 · CC0 材质"
+        "layer": "三维古建、悬崖浮岛、字库与雕塑模型",
+        "source": "Poly Haven CC0 建筑材质、天空球与 1K HDRI 环境光 + 自托管字库（Noto Serif CJK SC [SIL OFL 1.1] 与 AR PL UKai CN [Arphic Public License，见 fonts/ARPHICPL.txt & NOTICE.txt]）+ Blender 程序化建模的紫霄大殿、青云浮岛、五云楼「一柱十二梁」榫卯示意模型及三尊武当文化三维雕塑（云海太极宗师、南岩红白鼯鼠、天柱玄武龟蛇）与 WebGL2 / GLSL 着色器",
+        "aiStatus": "程序化建模 · CC0/OFL/Arphic"
       },
       {
         "layer": "五幕空间声景",

@@ -254,7 +254,8 @@ class WudangAudioEngine {
     this._ecoStep = 0;
     this._pinkNoiseBuffer = null;
 
-    // Background / lockscreen lifecycle suspend & smooth resume
+    // Background / lockscreen lifecycle suspend & smooth resume + mid-3D bootstrap lock
+    this.bootstrappingScene3D = false;
     this._wasRunningBeforeHidden = false;
     this._visibilityAttached = false;
     this._onVisibilityChange = () => this._handleVisibilityChange();
@@ -271,6 +272,16 @@ class WudangAudioEngine {
     }
   }
 
+  _holdParam(param, now) {
+    if (!param) return;
+    if (typeof param.cancelAndHoldAtTime === 'function') {
+      param.cancelAndHoldAtTime(now);
+    } else {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(param.value, now);
+    }
+  }
+
   _handleVisibilityChange() {
     if (typeof document === 'undefined' || !this.ctx) return;
     if (document.hidden) {
@@ -279,15 +290,15 @@ class WudangAudioEngine {
         try {
           if (this.masterGain) {
             const now = this.ctx.currentTime;
-            this.masterGain.gain.cancelScheduledValues(now);
-            this.masterGain.gain.setTargetAtTime(EPS_FLOOR, now, 0.022);
+            this._holdParam(this.masterGain.gain, now);
+            this.masterGain.gain.linearRampToValueAtTime(0.0, now + 0.07);
           }
           clearTimeout(this._visSuspendTimer);
           this._visSuspendTimer = setTimeout(() => {
             if (document.hidden && this.ctx && this.ctx.state === 'running') {
               this.ctx.suspend().catch(() => {});
             }
-          }, 75);
+          }, 90);
         } catch (_) {}
       }
     } else {
@@ -299,8 +310,10 @@ class WudangAudioEngine {
         try {
           if (this.masterGain) {
             const now = this.ctx.currentTime;
-            this.masterGain.gain.cancelScheduledValues(now);
-            this.masterGain.gain.setValueAtTime(EPS_FLOOR, now);
+            this._holdParam(this.masterGain.gain, now);
+            if (this.ctx.state === 'suspended') {
+              this.masterGain.gain.setValueAtTime(EPS_FLOOR, now);
+            }
             this.masterGain.gain.setTargetAtTime(MASTER_NOMINAL_GAIN, now, 0.08);
           }
           this.ctx.resume().catch(() => {});
@@ -660,24 +673,34 @@ class WudangAudioEngine {
     this.paramState.delete(`lpf:${key}`);
     this.paramState.delete(`pan:${key}`);
     const now = this.ctx.currentTime;
+    const stopAt = now + Math.max(0.06, fadeSec) + 0.04;
     try {
-      entry.gain.gain.cancelScheduledValues(now);
-      entry.gain.gain.setTargetAtTime(EPS_FLOOR, now, Math.max(0.05, fadeSec * 0.3));
+      this._holdParam(entry.gain.gain, now);
+      entry.gain.gain.linearRampToValueAtTime(0.0, stopAt - 0.02);
     } catch (_) {}
-    setTimeout(() => {
+    const cleanup = () => {
+      if (entry._cleanedUp) return;
+      entry._cleanedUp = true;
       if (this.loops[key] && this.loops[key].genId !== stopGen && this.loops[key].src === entry.src) {
         return;
       }
       if (this.loops[key] === entry) {
         delete this.loops[key];
       }
-      try { entry.src.stop(); } catch (_) {}
-      try { entry.src.disconnect(); } catch (_) {}
+      try { entry.src?.disconnect(); } catch (_) {}
       try { entry.gain.disconnect(); } catch (_) {}
       if (entry.filter) { try { entry.filter.disconnect(); } catch (_) {} }
       if (entry.hallLpf) { try { entry.hallLpf.disconnect(); } catch (_) {} }
       if (entry.panner) { try { entry.panner.disconnect(); } catch (_) {} }
-    }, Math.round(fadeSec * 1000) + 120);
+    };
+    if (entry.src) {
+      try {
+        entry.src.onended = cleanup;
+        entry.src.stop(stopAt);
+        return;
+      } catch (_) {}
+    }
+    cleanup();
   }
 
   /**
@@ -699,7 +722,7 @@ class WudangAudioEngine {
     }
     const now = this.ctx.currentTime;
     const target = this.soundOn ? MASTER_NOMINAL_GAIN : EPS_FLOOR;
-    this.masterGain.gain.cancelScheduledValues(now);
+    this._holdParam(this.masterGain.gain, now);
     this.masterGain.gain.setTargetAtTime(target, now, Math.max(0.06, fadeSec * 0.38));
     this.paramState.set('master', { val: target, ts: performance.now() });
     if (!this.soundOn) {
@@ -737,7 +760,7 @@ class WudangAudioEngine {
     const duckLin = clamp(dbToLinear(duckDb), 0.45, 1.0);
     try {
       const g = this.musicDuckBus.gain;
-      g.cancelScheduledValues(now);
+      this._holdParam(g, now);
       g.setTargetAtTime(duckLin, now, 0.035);
       g.setTargetAtTime(1.0, now + holdSec, releaseSec * 0.45);
       this.lastDuckUntil = now + holdSec + releaseSec;
@@ -788,19 +811,24 @@ class WudangAudioEngine {
      PROLOGUE MIXING (WudangInterlude — 3 Chapters + Seamless 3D Handoff)
      ========================================================================== */
 
-  async startPrologue({ withSound = true } = {}) {
+  async startPrologue({ withSound = true, playWelcomeQing = true } = {}) {
     this.sceneMode = 'prologue';
     this.targetMusicKey = 'prologue';
     this.actSwitchGen += 1;
     const switchGen = this.actSwitchGen;
+    if (!withSound) {
+      await this.setSoundEnabled(false, 0.25);
+      for (const k of Object.keys(this.loops)) this.stopLoop(k, 0.25);
+      return;
+    }
     this.ensureContext();
     this.setInspectDucking(false);
-    await this.setSoundEnabled(withSound, 0.75);
+    await this.setSoundEnabled(true, 0.75);
     this.setAltitudeAcoustics(600);
 
     // Priority 1: Prologue theme + continuous mountain brook + Daoist qing + Ming bell
     await this.loadBuffers(['prologue', 'stream', 'qing', 'bell']);
-    if (this.sceneMode !== 'prologue' || switchGen !== this.actSwitchGen) return;
+    if (!this.soundOn || this.sceneMode !== 'prologue' || switchGen !== this.actSwitchGen) return;
 
     // Fade down any 3D-only tracks once prologue is ready (zero dead-air replay!)
     for (const k of ['act1', 'act23', 'act3', 'act4']) {
@@ -812,20 +840,22 @@ class WudangAudioEngine {
     const pLoop = this.ensureLoop('prologue', EPS_FLOOR);
     const sLoop = this.ensureLoop('stream', EPS_FLOOR);
     if (pLoop) this.setSmoothParam('loop:prologue', pLoop.gain.gain, 0.62, 0.45, 0.001, true);
-    if (sLoop) this.setSmoothParam('loop:stream', sLoop.gain.gain, 0.14, 0.45, 0.001, true);
+    if (sLoop) this.setSmoothParam('loop:stream', sLoop.gain.gain, playWelcomeQing ? 0.14 : EPS_FLOOR, 0.45, 0.001, true);
 
     if (this.buffers.wind) {
       const wLoop = this.ensureLoop('wind', EPS_FLOOR);
       if (wLoop) this.setSmoothParam('loop:wind', wLoop.gain.gain, 0.04, 0.45, 0.001, true);
     }
 
-    // Warm welcome Daoist qing shimmer
-    this.playDaoistQing({ gain: 0.24, rate: PENTATONIC_RATES.QING_G4, pan: 0.08 });
+    // Warm welcome Daoist qing shimmer (only on Ch1 start, omitted when unmuting mid-Prologue Ch2/Ch3!)
+    if (playWelcomeQing) {
+      this.playDaoistQing({ gain: 0.24, rate: PENTATONIC_RATES.QING_G4, pan: 0.08 });
+    }
   }
 
   async ensurePrologueWind() {
     await this.loadBuffer('wind');
-    if (this.sceneMode !== 'prologue') return;
+    if (!this.soundOn || this.sceneMode !== 'prologue') return;
     this.ensureLoop('wind', EPS_FLOOR);
     // Warm Act 1 Ripples quietly in background so Prologue -> Act 1 crossfade has 0ms decode lag!
     setTimeout(() => {
@@ -880,8 +910,14 @@ class WudangAudioEngine {
     if (this.loops.prologue) {
       this.stopLoop('prologue', fadeSec);
     }
-    if (!keepStream && this.loops.stream) {
+    if ((!keepStream || !this.soundOn) && this.loops.stream) {
       this.stopLoop('stream', fadeSec);
+    }
+    if (!this.soundOn && this.loops.wind) {
+      this.stopLoop('wind', fadeSec);
+    }
+    if (this.sceneMode === 'prologue') {
+      this.sceneMode = 'scene3d';
     }
   }
 
@@ -892,41 +928,54 @@ class WudangAudioEngine {
   async startScene3D({ fadeSec = 1.4, playEntryBell = true, currentP = 0, inEpilogue = false } = {}) {
     this.sceneMode = inEpilogue ? 'epilogue' : 'scene3d';
     this.currentProgress = currentP;
+    this.bootstrappingScene3D = true;
     this.actSwitchGen += 1;
     const switchGen = this.actSwitchGen;
     this.targetMusicKey = inEpilogue
       ? 'act23'
       : (currentP >= 0.75 ? 'act4' : (currentP >= 0.58 ? 'act3' : (currentP >= 0.40 ? 'act23' : 'act1')));
-    this.ensureContext();
-    await this.setSoundEnabled(true, fadeSec);
-    if (!this.ctx || switchGen !== this.actSwitchGen || (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue')) return;
+    try {
+      this.ensureContext();
+      await this.setSoundEnabled(true, fadeSec);
+      if (!this.soundOn || !this.ctx || switchGen !== this.actSwitchGen || (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue')) return;
 
-    // Priority 1: Act 1 Ripples + seamless brook + core SFX (keep prologue alive until act1 decodes!)
-    await this.loadBuffers(['act1', 'stream', 'bell', 'qing']);
-    if (!this.ctx || switchGen !== this.actSwitchGen || (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue')) return;
+      // Priority 1: Load actual current act's stem & ambience directly (ZERO Act 1 blip when unmuting mid-mountain!)
+      const primaryMusic = this.targetMusicKey;
+      const primaryAmb = (!inEpilogue && currentP >= 0.45) ? 'wind' : 'stream';
+      await this.loadBuffers([primaryMusic, primaryAmb, 'bell', 'qing']);
+      if (!this.soundOn || !this.ctx || switchGen !== this.actSwitchGen || (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue')) return;
 
-    const act1Loop = this.ensureLoop('act1', EPS_FLOOR);
-    const streamLoop = this.ensureLoop('stream', EPS_FLOOR);
+      const mainLoop = this.ensureLoop(primaryMusic, EPS_FLOOR);
+      const ambLoop = this.ensureLoop(primaryAmb, EPS_FLOOR);
 
-    // Smoothly dissolve prologue stem AFTER act1 is ready so handoff has 0ms dead air
-    if (this.loops.prologue) {
-      this.stopLoop('prologue', Math.max(0.8, fadeSec));
+      // Smoothly dissolve prologue stem AFTER current act stem is ready (0ms dead air!)
+      if (this.loops.prologue) {
+        this.stopLoop('prologue', Math.max(0.8, fadeSec));
+      }
+
+      if (mainLoop) {
+        const initMain = inEpilogue ? 0.36 : 0.62;
+        this.setSmoothParam(`loop:${primaryMusic}`, mainLoop.gain.gain, initMain, 0.55, 0.001, true);
+      }
+      if (ambLoop) {
+        const initAmb = inEpilogue ? EPS_FLOOR : (primaryAmb === 'wind' ? 0.14 : 0.14);
+        this.setSmoothParam(`loop:${primaryAmb}`, ambLoop.gain.gain, initAmb, 0.50, 0.001, true);
+      }
+
+      if (playEntryBell && !inEpilogue) {
+        this.playDaoistQing({ gain: 0.22, rate: PENTATONIC_RATES.QING_G4, pan: -0.06 });
+      }
+
+      // Preload tactile foley silently in the background (wood/seal/paper ~50 KB total!)
+      this.ensureTactileFoley();
+    } finally {
+      this.bootstrappingScene3D = false;
     }
-
-    if (act1Loop) {
-      const initAct1 = inEpilogue ? 0.24 : (currentP < 0.45 || (!this.loops.act23 && !this.loops.act4) ? 0.62 : EPS_FLOOR);
-      this.setSmoothParam('loop:act1', act1Loop.gain.gain, initAct1, 0.55, 0.001, true);
+    if (this.sceneMode === 'scene3d' && this.lastMixArgs && this.soundOn) {
+      this.updateScene3DMix(this.lastMixArgs);
+    } else if (this.sceneMode === 'epilogue' && this.soundOn) {
+      this.updateEpilogueMix(Math.max(0.5, this.lastEpilogueFrac || 1));
     }
-    if (streamLoop) {
-      this.setSmoothParam('loop:stream', streamLoop.gain.gain, inEpilogue ? EPS_FLOOR : 0.14, 0.50, 0.001, true);
-    }
-
-    if (playEntryBell && !inEpilogue) {
-      this.playDaoistQing({ gain: 0.22, rate: PENTATONIC_RATES.QING_G4, pan: -0.06 });
-    }
-
-    // Preload tactile foley silently in the background (wood/seal/paper ~50 KB total!)
-    this.ensureTactileFoley();
   }
 
   ensureTactileFoley() {
@@ -1069,7 +1118,7 @@ class WudangAudioEngine {
       ? 'act4'
       : (wAct3 >= wAct23 && wAct3 >= wAct1 ? 'act3' : (wAct23 >= wAct1 ? 'act23' : 'act1'));
 
-    if (modeChanged || desiredPrimary !== this.targetMusicKey) {
+    if (!this.bootstrappingScene3D && (modeChanged || desiredPrimary !== this.targetMusicKey)) {
       this.targetMusicKey = desiredPrimary;
       this.actSwitchGen += 1;
       const switchGen = this.actSwitchGen;

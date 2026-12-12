@@ -13,6 +13,8 @@ import {
   V7_MOTIFS,
   CURATED_SEAL_CHARS,
   CLOUD_WONDER_META,
+  POSTCARD_STAMPS,
+  ensureArtworkImage,
   preloadShichenArtworks,
   computeDaoistTimestamp,
   resolveShichenDestiny,
@@ -848,8 +850,9 @@ export function initV7Epilogue({
     if (modalClockTimer) clearInterval(modalClockTimer);
     modalClockTimer = setInterval(() => {
       if (!modalOpen || !activeConfig) return;
+      const prevKe100 = activeConfig.daoist?.ke100Num;
       activeConfig.daoist = computeDaoistTimestamp(new Date(), activeConfig.hexChar || activeConfig.motif?.hexChar || '丰');
-      redrawShichenPreview({ backOnly: true });
+      redrawShichenPreview({ backOnly: activeConfig.daoist.ke100Num === prevKe100 });
     }, 6400);
     return getState();
   }
@@ -937,9 +940,27 @@ export function initV7Epilogue({
     if (figurineShop && typeof figurineShop.wakeLoop === 'function') figurineShop.wakeLoop();
   }
 
-  function exportShichen(format = 'postcard') {
+  function exportShichen(format = 'postcard', _imgAwaited = false) {
     ensureEpiloguePreloaded();
     if (!activeConfig) activeConfig = buildResolvedConfig();
+    if (!_imgAwaited) {
+      const pending = [];
+      const motifImg = activeConfig?.motif?.img;
+      if (motifImg && !ensureArtworkImage(motifImg)) pending.push(motifImg);
+      if (format !== 'wallpaper') {
+        const stampObj = POSTCARD_STAMPS[activeConfig?.stampId || activeConfig?.motif?.stampId] || POSTCARD_STAMPS.jinding;
+        if (stampObj?.img && !ensureArtworkImage(stampObj.img)) pending.push(stampObj.img);
+      }
+      if (pending.length) {
+        let left = pending.length;
+        const done = () => {
+          left -= 1;
+          if (left <= 0) exportShichen(format, true);
+        };
+        pending.forEach((u) => ensureArtworkImage(u, done));
+        return;
+      }
+    }
     const res = renderShichenExport(activeConfig, format, { includeDataUrl: false });
     const label = format === 'wallpaper'
       ? '9:16 鎏金锁屏壁纸（1080×1920）'
