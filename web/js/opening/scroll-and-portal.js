@@ -3,7 +3,7 @@ import {
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=10';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=6';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=7';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -126,12 +126,14 @@ export function createScrollAndPortalController({
     }
   }
 
+  let virtualSyncRaf = 0;
   function syncWindowScroll(y, guardMs = 360) {
     isVirtualScrollSync = true;
     lastSyncedScrollY = Math.round(y);
     virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + guardMs);
     window.scrollTo(0, y);
-    requestAnimationFrame(() => { isVirtualScrollSync = false; });
+    if (virtualSyncRaf) cancelAnimationFrame(virtualSyncRaf);
+    virtualSyncRaf = requestAnimationFrame(() => { virtualSyncRaf = 0; isVirtualScrollSync = false; });
   }
 
   function getTrackMaxScroll() {
@@ -140,8 +142,8 @@ export function createScrollAndPortalController({
 
   let epilogue = null;
 
-  function syncEpilogueScrollState() {
-    if (!state.entered || state.interludeActive || state.portalZooming || isVirtualScrollSync) return;
+  function syncEpilogueScrollState(force = false) {
+    if (!state.entered || state.interludeActive || state.portalZooming || (!force && isVirtualScrollSync)) return;
     const maxS = getTrackMaxScroll();
     const sy = window.scrollY || window.pageYOffset || 0;
     const over = sy - maxS;
@@ -519,13 +521,13 @@ export function createScrollAndPortalController({
       const destY = Math.max(epilogueSectionEl.offsetTop, thresholdY);
       if (instant || prefersReduced) {
         syncWindowScroll(destY, 320);
-        syncEpilogueScrollState();
+        syncEpilogueScrollState(true);
       } else {
         virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + 800);
         if ((window.scrollY || 0) < thresholdY) {
           syncWindowScroll(thresholdY, 750);
         }
-        syncEpilogueScrollState();
+        syncEpilogueScrollState(true);
         if (epilogue && typeof epilogue.scrollToEpilogue === 'function') {
           epilogue.scrollToEpilogue();
         } else {

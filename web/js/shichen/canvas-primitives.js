@@ -12,8 +12,8 @@ import {
   FONT_SERIF,
   FONT_SANS,
   ensureArtworkImage
-} from './shichen-data.js';
-import { makeRng, hashString } from './daoist-calendar.js';
+} from './shichen-data.js?v=2';
+import { makeRng, hashString } from './daoist-calendar.js?v=2';
 
 // --- Metallic Gold-Foil Linear Gradient Helper ---
 export function makeGoldFoilGradient(ctx, x0, y0, x1, y1, pal) {
@@ -349,7 +349,17 @@ export function drawGoldLeadSeal(ctx, cx, cy, w, h, text, pal) {
   ctx.strokeStyle = g;
   ctx.lineWidth = Math.max(1.4, w * 0.085);
   ctx.beginPath();
-  ctx.roundRect(-w * 0.5, -h * 0.5, w, h, w * 0.46);
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(-w * 0.5, -h * 0.5, w, h, w * 0.46);
+  } else {
+    const x = -w * 0.5, y = -h * 0.5, r = Math.min(w * 0.46, w * 0.5, h * 0.5);
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
   ctx.stroke();
   ctx.fillStyle = g;
   ctx.font = `700 ${Math.round(w * 0.52)}px ${FONT_SERIF}`;

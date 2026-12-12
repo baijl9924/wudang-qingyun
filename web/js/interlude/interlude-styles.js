@@ -2,7 +2,7 @@
  * WudangInterlude — Scoped Overlay Styles, DOM Template Builder & Spatial Web Audio Adapter
  */
 
-import { wudangAudio, PENTATONIC_RATES } from '../v7-audio-engine.js?v=6';
+import { wudangAudio, PENTATONIC_RATES } from '../v7-audio-engine.js?v=7';
 import { CHAPTERS, DISSOLVE_START, MAX_POS, clamp01 } from './interlude-config.js?v=1';
 
 let stylesInjected = false;
@@ -83,7 +83,7 @@ export function injectInterludeStyles() {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      padding: 22px clamp(20px, 3.2vw, 44px) clamp(22px, 3.2vh, 36px);
+      padding: calc(22px + env(safe-area-inset-top, 0px)) max(clamp(20px, 3.2vw, 44px), calc(16px + env(safe-area-inset-right, 0px))) calc(clamp(22px, 3.2vh, 36px) + env(safe-area-inset-bottom, 0px)) max(clamp(20px, 3.2vw, 44px), calc(16px + env(safe-area-inset-left, 0px)));
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -344,6 +344,7 @@ export function injectInterludeStyles() {
     }
     .wdi-btn-sound {
       background: rgba(14, 19, 26, 0.52);
+      -webkit-backdrop-filter: blur(6px);
       backdrop-filter: blur(6px);
       border: 1px solid rgba(246, 241, 231, 0.28);
       border-radius: 999px;

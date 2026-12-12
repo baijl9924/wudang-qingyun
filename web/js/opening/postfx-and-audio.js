@@ -14,11 +14,15 @@ export function createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr 
   let activeDpr = curDpr || 1;
 
   if (!isMobile) {
+    const hasHalfFloatRT = Boolean(
+      renderer.extensions?.has?.('EXT_color_buffer_half_float') ||
+      renderer.extensions?.has?.('EXT_color_buffer_float')
+    );
     composerTarget = new THREE.WebGLRenderTarget(
       Math.max(1, Math.floor(window.innerWidth * activeDpr)),
       Math.max(1, Math.floor(window.innerHeight * activeDpr)),
       {
-        type: THREE.HalfFloatType,
+        type: hasHalfFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType,
         samples: renderer.capabilities.isWebGL2 ? 4 : 0
       }
     );

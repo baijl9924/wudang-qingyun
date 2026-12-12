@@ -4,7 +4,7 @@ import {
   createFeishuSharedAnimUniforms,
   createFeishuVelvetMaterial,
   patchFeishuDetailMaterial
-} from './ip-shaders.js?v=9';
+} from './ip-shaders.js?v=10';
 
 /**
  * Act 3 Nanyan Dynamic Flying Squirrel Ecosystem (南岩小飞鼠 · 红白鼯鼠 · 灵鼯掠云)

@@ -3,29 +3,29 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=22';
-import { buildActs3And4 } from './v7-acts34.js?v=44';
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=6';
+import { createWudangInterlude } from './v7-interlude.js?v=23';
+import { buildActs3And4 } from './v7-acts34.js?v=45';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
 } from './opening/scene-data.js?v=10';
-import { createOpeningMaterials } from './opening/materials.js?v=12';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=13';
-import { buildMountainEnvironment } from './opening/environment.js?v=18';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=15';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=27';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=14';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=25';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=30';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=18';
-import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=2';
+import { createOpeningMaterials } from './opening/materials.js?v=13';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=14';
+import { buildMountainEnvironment } from './opening/environment.js?v=19';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=16';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=28';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=15';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=26';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=31';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=19';
+import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=2';
-import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=1';
+import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
 
 let epilogueModPromise = null;
-const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=23')));
+const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=24')));
 function initLazyV7Epilogue(opts) {
   let real = null, pendTrig = false, pendScroll = false;
   const ensure = () => loadEpilogueMod().then((m) => {
@@ -195,7 +195,7 @@ const adaptiveQuality = createAdaptiveQualityController({ isMobile, maxDpr });
 let curDpr = maxDpr, renderer = null, scene = null, camera = null, pmremGen = null;
 let envFallbackRt = null, envDawnRt = null, envSunriseRt = null;
 let envFallbackTex = null, envDawnTex = null, envSunriseTex = null, activeEnvKey = 'fallback';
-let dawnHdriRequested = false, sunriseHdriRequested = false;
+let dawnHdriRequested = false, sunriseHdriRequested = false, iblGen = 0;
 let sunriseHdriTimer = 0, assetsFallbackTimer = 0, preloadTimeoutTimer = 0;
 let hdrLoader = null, loadMgr = null, texLoader = null, deferredTexLoader = null, maxAniso = 4;
 
@@ -252,26 +252,25 @@ function ensureDawnHdri() {
   ensureEnvironmentIbl();
   if (!pmremGen) return;
   dawnHdriRequested = true;
-  pmremGen.compileEquirectangularShader();
+  pmremGen.compileEquirectangularShader(); const g = iblGen;
   hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
-    if (pageDisposed || !pmremGen) { hdr.dispose(); return; }
+    if (pageDisposed || !pmremGen || g !== iblGen) { hdr.dispose(); return; }
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     envDawnRt = pmremGen.fromEquirectangular(hdr);
     envDawnTex = envDawnRt.texture;
     hdr.dispose();
-    if (activeEnvKey === 'fallback' && scene) { scene.environment = envDawnTex; activeEnvKey = 'dawn'; }
+    if (activeEnvKey === 'fallback' && scene) { scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; activeEnvKey = 'dawn'; }
   }, undefined, () => {});
 }
 
 function ensureSunriseHdri() {
-  if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
   if (sunriseHdriRequested || pageDisposed || !hdrLoader || !renderer) return;
   ensureEnvironmentIbl();
   if (!pmremGen) return;
   sunriseHdriRequested = true;
-  pmremGen.compileEquirectangularShader();
+  pmremGen.compileEquirectangularShader(); const g = iblGen;
   hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
-    if (pageDisposed || !pmremGen) { hdr.dispose(); return; }
+    if (pageDisposed || !pmremGen || g !== iblGen) { hdr.dispose(); return; }
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     envSunriseRt = pmremGen.fromEquirectangular(hdr);
     envSunriseTex = envSunriseRt.texture;
@@ -280,10 +279,10 @@ function ensureSunriseHdri() {
 }
 
 function rebuildIblAfterContextRestore() {
-  const wantDawn = dawnHdriRequested, wantSunrise = sunriseHdriRequested;
+  iblGen += 1; const wantDawn = dawnHdriRequested, wantSunrise = sunriseHdriRequested;
   envFallbackRt?.dispose?.(); envDawnRt?.dispose?.(); envSunriseRt?.dispose?.(); pmremGen?.dispose?.();
   pmremGen = envFallbackRt = envDawnRt = envSunriseRt = envFallbackTex = envDawnTex = envSunriseTex = null;
-  dawnHdriRequested = sunriseHdriRequested = false; activeEnvKey = 'fallback';
+  dawnHdriRequested = sunriseHdriRequested = false; activeEnvKey = 'fallback'; if (scene) scene.environmentRotation.y = 0.0;
   ensureEnvironmentIbl();
   if (wantDawn) ensureDawnHdri();
   if (wantSunrise) ensureSunriseHdri();
@@ -354,7 +353,7 @@ function mainAnimationTick() {
       const py = state.mouseSmooth.y * 10;
       gateArchWrap.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(1.0000)`;
       gatePeaks.style.transform = `translate3d(${(px * 0.4).toFixed(1)}px, ${(py * 0.4).toFixed(1)}px, 0) scale(1.0000)`;
-      gateCloudBand.style.transform = `translate3d(${(-px * 1.3 + Math.sin(t * 0.35) * 20).toFixed(1)}px, 0.0px, 0)`;
+      gateCloudBand.style.transform = `translate3d(${(-px * 1.3 + (prefersReduced ? 0 : Math.sin(t * 0.35) * 20)).toFixed(1)}px, 0.0px, 0)`;
       gateLayer.style.opacity = '1.000';
     }
   }
@@ -689,7 +688,7 @@ async function bootOpeningExperience() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   stageEl.appendChild(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; }, false);
-  renderer.domElement.addEventListener('webglcontextrestored', () => { rebuildIblAfterContextRestore(); state.glPaused = false; }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => { rebuildIblAfterContextRestore(); if (!state.interludeActive) state.glPaused = false; }, false);
 
   scene = new THREE.Scene();
   scene.background = FOG_ACT1.clone();

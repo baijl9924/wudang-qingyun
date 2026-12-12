@@ -344,29 +344,31 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
         vec2 uvX = vW.zy * uUvScale, uvY = vW.xz * uUvScale, uvZ = vW.xy * uUvScale;
-        vec2 uvDom = tw.x >= tw.y ? (tw.x >= tw.z ? uvX : uvZ) : (tw.y >= tw.z ? uvY : uvZ);
-        vec3 tx = vec3(0.0), worldPerturb = vec3(0.0);
-        float roughAcc = 0.0;
+        vec3 tx = vec3(0.0), txFar = vec3(0.0), txUltra = vec3(0.0), worldPerturb = vec3(0.0);
+        float roughAcc = 0.0, wSum = 0.0;
         if (tw.x > 0.01) {
           tx += texture2D(uMap, uvX).rgb * tw.x;
+          txFar += texture2D(uMap, uvX * 0.27 + vec2(0.31, 0.17)).rgb * tw.x; txUltra += texture2D(uMap, uvX * 0.085 + vec2(0.61, 0.43)).rgb * tw.x;
           vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
           worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
-          roughAcc += texture2D(uRoughMap, uvX).r * tw.x;
+          roughAcc += texture2D(uRoughMap, uvX).r * tw.x; wSum += tw.x;
         }
         if (tw.y > 0.01) {
           tx += texture2D(uMap, uvY).rgb * tw.y;
+          txFar += texture2D(uMap, uvY * 0.27 + vec2(0.31, 0.17)).rgb * tw.y; txUltra += texture2D(uMap, uvY * 0.085 + vec2(0.61, 0.43)).rgb * tw.y;
           vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
           worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
-          roughAcc += texture2D(uRoughMap, uvY).r * tw.y;
+          roughAcc += texture2D(uRoughMap, uvY).r * tw.y; wSum += tw.y;
         }
         if (tw.z > 0.01) {
           tx += texture2D(uMap, uvZ).rgb * tw.z;
+          txFar += texture2D(uMap, uvZ * 0.27 + vec2(0.31, 0.17)).rgb * tw.z; txUltra += texture2D(uMap, uvZ * 0.085 + vec2(0.61, 0.43)).rgb * tw.z;
           vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
           worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
-          roughAcc += texture2D(uRoughMap, uvZ).r * tw.z;
+          roughAcc += texture2D(uRoughMap, uvZ).r * tw.z; wSum += tw.z;
         }
-        vec3 txFar = texture2D(uMap, uvDom * 0.27 + vec2(0.31, 0.17)).rgb;
-        vec3 txUltra = texture2D(uMap, uvDom * 0.085 + vec2(0.61, 0.43)).rgb;
+        float invW = 1.0 / max(wSum, 0.0001);
+        tx *= invW; txFar *= invW; txUltra *= invW; worldPerturb *= invW; roughAcc *= invW;
         float rough = clamp(roughAcc, 0.26, 0.96);
         vec3 N = normalize(N0 + worldPerturb * uBumpGain);
 

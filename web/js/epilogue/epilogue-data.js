@@ -6,7 +6,7 @@ import {
   V7_MOTIFS,
   computeDaoistTimestamp,
   resolveShichenDestiny
-} from '../v7-shichen-card.js?v=16';
+} from '../v7-shichen-card.js?v=17';
 
 // Built-in stop catalog mirroring all active 3D windows & Zixiao hotspots so behavior memory resolves cleanly
 export const DEFAULT_STOP_CATALOG = [

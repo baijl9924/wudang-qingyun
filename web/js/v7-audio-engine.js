@@ -36,8 +36,8 @@ import {
   computeScene3DMixWeights,
   applyZeroDeadAirGuard
 } from './audio/audio-constants.js';
-import { audioSfxMethods } from './audio/audio-sfx.js';
-import { audioEcologyMethods } from './audio/audio-ecology.js';
+import { audioSfxMethods } from './audio/audio-sfx.js?v=2';
+import { audioEcologyMethods } from './audio/audio-ecology.js?v=2';
 
 class WudangAudioEngine {
   constructor() {
@@ -545,7 +545,7 @@ class WudangAudioEngine {
         this.streamRequested = true;
         this.loadBuffer('stream').then((b) => {
           this.streamRequested = false;
-          if (b && this.ctx && this.soundOn && this.sceneMode === 'scene3d' && !this.loops.stream) {
+          if (b && this.ctx && this.soundOn && this.sceneMode === 'prologue' && !this.loops.stream) {
             this.ensureLoop('stream', EPS_FLOOR);
           }
         });

@@ -8,7 +8,7 @@ import {
   computeDaoistTimestamp,
   renderPostcardFront,
   renderPostcardBack
-} from '../v7-shichen-card.js?v=16';
+} from '../v7-shichen-card.js?v=17';
 import { markOwned } from './vitrine-materials.js?v=1';
 
 export function buildPostcardConfig(motifId, unlockedWonders, timestampMs, sealCharOverride = null) {

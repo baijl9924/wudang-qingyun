@@ -341,8 +341,8 @@ export function attachZixiaoBlenderAssets({
                diffuseColor.rgb = mix(baseRock, mossCol * (0.62 + 0.54 * cAo), cMoss * 0.66);`
             )
             .replace(
-              '#include <fog_fragment>',
-              `// Organic rolling cloud-mist veiling in linear space BEFORE fog/tonemapping/sRGB (zero mobile dark band!)
+              '#include <tonemapping_fragment>',
+              `// Organic rolling cloud-mist veiling in linear space BEFORE tonemapping/sRGB/fog (zero mobile dark band!)
                float mistMask = clamp(vCliffMeta.b, 0.0, 1.0);
                float mistWave = 0.5 + 0.5 * sin(vCliffWorld.x * 0.22 - uCliffTime * 0.18 + vCliffWorld.z * 0.16);
                float rootMist = smoothstep(0.08, 0.92, mistMask + (mistWave - 0.5) * 0.22 * mistMask);
@@ -351,10 +351,10 @@ export function attachZixiaoBlenderAssets({
                float rootAlpha = 1.0 - smoothstep(0.62, 0.98, rootMist);
                if (rootAlpha < 0.03) discard;
                gl_FragColor.a *= rootAlpha;
-               #include <fog_fragment>`
+               #include <tonemapping_fragment>`
             );
         };
-        m.customProgramCacheKey = () => 'wudang_cliff_island_v10';
+        m.customProgramCacheKey = () => 'wudang_cliff_island_v11';
         m.needsUpdate = true;
       }
     });

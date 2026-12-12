@@ -43,10 +43,11 @@ function resolveAssetPath(rawUrl) {
   } catch {
     return { status: 400, filePath: null };
   }
+  if (urlPath.includes('\\')) return { status: 403, filePath: null };
   const clean = path.posix.normalize(urlPath);
   if (clean.includes('..')) return { status: 403, filePath: null };
 
-  if (clean === '/' || clean === '/index.html' || clean === '/v7-opening.html') {
+  if (clean === '/' || clean === '/index.html' || clean === '/v7-opening' || clean === '/v7-opening.html') {
     return { status: 200, filePath: path.join(ROOT, 'web', 'v7-opening.html') };
   }
   if (clean.startsWith('/js/')) {

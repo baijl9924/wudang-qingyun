@@ -11,7 +11,7 @@ import {
   sanitizeGlbUrl, isReducedMotion, createPlinthTopTexture,
   createVitrinePbrMaps, buildFigurineMaterials, disposeObjectResources
 } from './vitrine-materials.js?v=1';
-import { create3DPostcardExhibit } from './vitrine-postcard-3d.js?v=1';
+import { create3DPostcardExhibit } from './vitrine-postcard-3d.js?v=2';
 
 export function createVitrineStudio({
   state, getActiveItem, getSelectedFinish, getUnlockedWonders, getLiveShichenState = () => null,
@@ -292,8 +292,10 @@ export function createVitrineStudio({
       orbit.lastY = e.clientY;
       orbit.lastTs = performance.now();
       orbit.velY = 0;
-      canvasWrap.classList.add('is-dragging');
-      try { canvasWrap.setPointerCapture(e.pointerId); } catch (_) {}
+      if (orbit.axisLocked) {
+        canvasWrap.classList.add('is-dragging');
+        try { canvasWrap.setPointerCapture(e.pointerId); } catch (_) {}
+      }
       wakeLoop();
     });
 
@@ -303,11 +305,17 @@ export function createVitrineStudio({
         const adx = Math.abs(e.clientX - orbit.startX);
         const ady = Math.abs(e.clientY - orbit.startY);
         if (adx < 5 && ady < 5) return;
-        if (ady > adx * 1.15) return;
+        if (ady > adx * 1.15) {
+          orbit.dragging = false;
+          orbit.pointerId = null;
+          return;
+        }
         orbit.axisLocked = true;
         orbit.lastX = e.clientX;
         orbit.lastY = e.clientY;
         orbit.lastTs = performance.now();
+        canvasWrap.classList.add('is-dragging');
+        try { canvasWrap.setPointerCapture(e.pointerId); } catch (_) {}
         return;
       }
       const dx = e.clientX - orbit.lastX;

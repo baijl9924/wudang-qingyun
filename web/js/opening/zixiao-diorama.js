@@ -7,8 +7,8 @@ import {
   buildMingCloisterWings
 } from './zixiao-craft.js?v=9';
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=6';
-import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=10';
-import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=8';
+import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=11';
+import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=9';
 import { buildZixiaoHotspotsAndLoupe } from './zixiao-hotspots.js?v=2';
 
 /**
@@ -679,11 +679,12 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     if (camZ < -72.0) hotspots.warmOverlayDetails();
     const inspectingZixiao = Boolean(state.inspecting && state.inspecting.kind === 'zixiao_hotspot');
     if ((camZ > -16.0 || camZ < -128.0) && !inspectingZixiao) {
-      if (wasAct2Active) {
+      const showGate = camZ > -128.0;
+      if (wasAct2Active || gateFacade.group.visible !== showGate) {
         wasAct2Active = false;
         plazaGroup.visible = false;
         censer.group.visible = false;
-        gateFacade.group.visible = camZ > -128.0;
+        gateFacade.group.visible = showGate;
         hallMesh.visible = false;
         midMistMesh.visible = false;
         peakMesh.visible = false;

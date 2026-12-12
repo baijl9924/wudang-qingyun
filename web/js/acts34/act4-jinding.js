@@ -12,7 +12,7 @@
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
-import { attachTianzhuGoldenHall3D } from '../opening/summit-golden-hall.js?v=14';
+import { attachTianzhuGoldenHall3D } from '../opening/summit-golden-hall.js?v=15';
 
 export function buildAct4Jinding({
   THREE, root, shared, TERRACE4_Y = 16.0, STAIR3_Z1 = -184.0, interactables = [], onPlayFoley = null

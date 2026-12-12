@@ -29,12 +29,12 @@ import {
   FONT_SANS,
   ensureArtworkImage,
   preloadShichenArtworks
-} from './shichen/shichen-data.js';
+} from './shichen/shichen-data.js?v=2';
 import {
   computeDaoistTimestamp,
   resolveShichenDestiny,
   getCardSeed
-} from './shichen/daoist-calendar.js';
+} from './shichen/daoist-calendar.js?v=2';
 import {
   makeGoldFoilGradient,
   getBrocadeTile,
@@ -51,7 +51,7 @@ import {
   drawCircularPostmark,
   drawQinglvGoldLandscape,
   wrapCharsToLines
-} from './shichen/canvas-primitives.js';
+} from './shichen/canvas-primitives.js?v=2';
 
 export {
   CURATED_SEAL_CHARS,

@@ -18,10 +18,10 @@
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
-import { createActs34SharedCraft } from './acts34/shared-craft.js';
-import { buildAct3Nanyan } from './acts34/act3-nanyan.js?v=2';
+import { createActs34SharedCraft } from './acts34/shared-craft.js?v=2';
+import { buildAct3Nanyan } from './acts34/act3-nanyan.js?v=3';
 import { buildThreeHeavenGates } from './acts34/three-heaven-gates.js?v=2';
-import { buildAct4Jinding } from './acts34/act4-jinding.js?v=5';
+import { buildAct4Jinding } from './acts34/act4-jinding.js?v=6';
 
 export function buildActs3And4({
   THREE,

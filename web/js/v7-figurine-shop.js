@@ -3,17 +3,17 @@
  * 《青云问道 · 武当》终章 · 「武当造物 · 文创概念展馆」
  *
  * 100% Zero AI Images · Zero Form Inputs · Zero E-Commerce Chrome:
- *   01. 天柱玄武 · 水火既济镇山塑     (/models/wudang_xuanwu.glb)
- *   02. 云深见势 · 武当太极宗师       (/models/wudang_taiji_master.glb)
- *   03. 一柱十二梁 · 纯木榫卯文创模型 (/twelve_beams_baked.glb?v=5)
- *   04. 南岩小飞鼠 · 福临云崖         (/models/wudang_feishu.glb)
+ *   01. 天柱玄武 · 水火既济镇山塑     (/models/vitrine_xuanwu.glb?v=3)
+ *   02. 云深见势 · 武当太极宗师       (/models/vitrine_taiji_master.glb?v=2)
+ *   03. 一柱十二梁 · 纯木榫卯文创模型 (/models/vitrine_twelve_beams.glb?v=2)
+ *   04. 南岩小飞鼠 · 福临云崖         (/models/wudang_feishu.glb?v=6)
  *   05. 武当云海时辰笺 · 宫墙鎏金明信片 (Live 3D double-sided gilded-edge card on easel)
  */
 
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=6';
-import { V7_MOTIFS } from './v7-shichen-card.js?v=16';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
+import { V7_MOTIFS } from './v7-shichen-card.js?v=17';
 import { escapeHtml, sanitizeHex, isReducedMotion } from './shop/vitrine-materials.js?v=1';
-import { createVitrineStudio } from './shop/vitrine-studio.js?v=1';
+import { createVitrineStudio } from './shop/vitrine-studio.js?v=2';
 
 export function initWudangFigurineShop({
   mountEl,

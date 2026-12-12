@@ -287,6 +287,7 @@ summary:focus-visible,
   border-radius: 50%;
   border: 1px solid rgba(246, 241, 231, 0.45);
   background: radial-gradient(circle, rgba(20, 25, 32, 0.56) 0%, rgba(20, 25, 32, 0.28) 72%, rgba(212, 175, 106, 0.09) 100%);
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   color: var(--paper);
   font-family: var(--serif);
@@ -923,6 +924,7 @@ body.inspecting .brand-tag::before {
   padding: 4px 16px;
   border-radius: 999px;
   background: rgba(11, 16, 24, 0.56);
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   border: 1px solid rgba(212, 175, 106, 0.28);
   text-shadow: 0 1px 8px rgba(8, 12, 18, 0.96);

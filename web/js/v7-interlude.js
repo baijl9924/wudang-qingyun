@@ -17,14 +17,14 @@ import {
 import {
   createInterludeRootDOM, createInterludeAudio,
   createGrainPattern, createCanvasGradients, applyGradeAndFinish
-} from './interlude/interlude-styles.js?v=2';
+} from './interlude/interlude-styles.js?v=3';
 
 /**
  * Main Factory: createWudangInterlude
  */
 export function createWudangInterlude({
   frameCount = 360,
-  manifestUrl = '/real_v7/prologue_mix/manifest.json?v=7',
+  manifestUrl = '/real_v7/prologue_mix/manifest.json?v=8',
   shots: initialShots = null,
   onReveal3D = () => {},
   onComplete = () => {},

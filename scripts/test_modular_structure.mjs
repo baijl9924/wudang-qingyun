@@ -465,6 +465,17 @@ async function testOpeningFactoriesRuntime() {
     });
     assert.equal(zixiaoDiorama.hotspotEntries.length, 3, 'Zixiao diorama must expose 3 direct on-hall architectural hotspots');
     zixiaoDiorama.update({ t: 2.0, dt: 0.016, camera, curFog: fogAct1, curFogDensity: 0.004, state });
+    // Regression (3A-1): Jumping from Act 4 (camZ=-140) straight back to Act 1 (camZ=-5) must restore Zixiao gateFacade visibility!
+    const zixiaoGateObj = zixiaoDiorama.root.getObjectByName('ZixiaoMountainGateFacade');
+    assert.ok(zixiaoGateObj, 'Zixiao diorama must contain ZixiaoMountainGateFacade');
+    const savedCamZ = camera.position.z;
+    camera.position.z = -140.0;
+    zixiaoDiorama.update({ t: 2.1, dt: 0.016, camera, curFog: fogAct1, curFogDensity: 0.004, state });
+    assert.equal(zixiaoGateObj.visible, false, 'Zixiao gateFacade must hide when camera is deep in Act 4 (camZ=-140)');
+    camera.position.z = -5.0;
+    zixiaoDiorama.update({ t: 2.2, dt: 0.016, camera, curFog: fogAct1, curFogDensity: 0.004, state });
+    assert.equal(zixiaoGateObj.visible, true, 'Zixiao gateFacade must restore visibility when jumping directly from Act 4 back to Act 1');
+    camera.position.z = savedCamZ;
 
     // Regression: Act 2->3 rear courtyard & Stairway 2 must already be visible through Zixiao Hall open doorway at camZ=-84
     const { buildActs3And4 } = await import(pathToFileURL(path.join(ROOT, 'web/js/v7-acts34.js')).href);
@@ -861,6 +872,27 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(trapDialogFocus(mockDlg, { shiftKey: false, preventDefault: () => { trappedPrevented = true; } }), true);
     assert.equal(trappedPrevented, true, 'trapDialogFocus must call preventDefault()');
     assert.equal(focusedId, 'shichenCloseBtn', 'trapDialogFocus must cycle onto position:fixed close button (offsetParent===null)');
+
+    // Regression (3B P1-1): drawGoldLeadSeal must fall back cleanly when ctx.roundRect is unavailable (Safari < 15.4 / legacy WebView)
+    const { drawGoldLeadSeal } = await import(pathToFileURL(path.join(ROOT, 'web/js/shichen/canvas-primitives.js')).href);
+    let arcToCalls = 0;
+    const legacyCtx = {
+      save() {}, restore() {}, translate() {}, beginPath() {}, moveTo() {}, closePath() {}, stroke() {}, fillText() {},
+      arcTo() { arcToCalls += 1; },
+      createLinearGradient: () => ({ addColorStop() {} })
+    };
+    drawGoldLeadSeal(legacyCtx, 100, 100, 40, 72, '太和', { goldHi: '#fff', goldMid: '#d4af6a', goldLo: '#8b682c' });
+    assert.equal(arcToCalls, 4, 'drawGoldLeadSeal must draw 4 rounded corners via arcTo when ctx.roundRect is missing');
+
+    // Regression (3A-4): Zixiao cliff island shader mist hook must anchor before #include <tonemapping_fragment> (linear space)
+    const zixiaoBlenderSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/zixiao-blender-assets.js'), 'utf8');
+    assert.ok(zixiaoBlenderSrc.includes("'#include <tonemapping_fragment>'"), 'zixiao-blender-assets must inject linear mist before #include <tonemapping_fragment>');
+    assert.ok(!zixiaoBlenderSrc.includes("'#include <fog_fragment>'"), 'zixiao-blender-assets must not inject linear mist after sRGB at #include <fog_fragment>');
+
+    // Regression (3B P2-5): dev_server must reject backslash traversal and map /v7-opening
+    const devSrvSrc = fs.readFileSync(path.join(ROOT, 'scripts/dev_server.mjs'), 'utf8');
+    assert.ok(devSrvSrc.includes("urlPath.includes('\\\\')"), 'dev_server must reject backslash traversal');
+    assert.ok(devSrvSrc.includes("clean === '/v7-opening'"), 'dev_server must serve /v7-opening cleanly');
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;

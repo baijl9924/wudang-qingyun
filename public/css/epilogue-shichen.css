@@ -32,6 +32,7 @@
   border-radius: 50%;
   border: 1px solid rgba(212, 175, 106, 0.56);
   background: radial-gradient(circle, rgba(20, 25, 32, 0.80) 0%, rgba(20, 25, 32, 0.58) 70%, rgba(140, 45, 35, 0.24) 100%);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   color: var(--paper);
   cursor: pointer;
@@ -153,6 +154,7 @@
   padding: 5px 16px;
   border-radius: 999px;
   background: rgba(20, 25, 32, 0.68);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(212, 175, 106, 0.30);
   text-shadow: 0 1px 10px rgba(10, 14, 20, 0.9);
@@ -381,6 +383,7 @@
   padding: 5px 16px;
   border-radius: 999px;
   background: rgba(14, 19, 27, 0.68);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(212, 175, 106, 0.24);
 }
@@ -428,6 +431,7 @@ body.lightbox-open {
   inset: 0;
   z-index: 75;
   display: flex;
+  align-items: flex-start;
   align-items: safe center;
   justify-content: center;
   overflow-y: auto;
@@ -457,6 +461,7 @@ body.lightbox-open {
   right: calc(clamp(16px, 3vw, 34px) + env(safe-area-inset-right, 0px));
   z-index: 5;
   background: rgba(14, 19, 25, 0.62);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(246, 241, 231, 0.20);
   color: var(--paper);
@@ -791,6 +796,8 @@ body.lightbox-open {
   --epi-ink-24: rgba(246, 241, 231, 0.24);
   --epi-line: rgba(246, 241, 231, 0.13);
   --epi-gutter: clamp(22px, 4.4vw, 68px);
+  --epi-gutter-l: max(var(--epi-gutter), calc(16px + env(safe-area-inset-left, 0px)));
+  --epi-gutter-r: max(var(--epi-gutter), calc(16px + env(safe-area-inset-right, 0px)));
   position: relative;
   z-index: 25;
   background: var(--epi-bg);
@@ -818,7 +825,7 @@ body.lightbox-open {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: calc(clamp(22px, 3vh, 34px) + env(safe-area-inset-top, 0px)) var(--epi-gutter) 0;
+  padding: calc(clamp(22px, 3vh, 34px) + env(safe-area-inset-top, 0px)) var(--epi-gutter-r) 0 var(--epi-gutter-l);
   font-size: 11px;
   letter-spacing: 2.6px;
   color: var(--epi-ink-48);
@@ -884,7 +891,7 @@ body.lightbox-open {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: clamp(56px, 9vh, 110px) var(--epi-gutter) clamp(44px, 7vh, 80px);
+  padding: clamp(56px, 9vh, 110px) var(--epi-gutter-r) clamp(44px, 7vh, 80px) var(--epi-gutter-l);
   background: radial-gradient(56% 52% at 50% 100%, rgba(212, 175, 106, 0.065) 0%, transparent 72%);
 }
 .epi-poem-kicker {
@@ -1002,7 +1009,7 @@ body.lightbox-open {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: clamp(16px, 3.2vw, 52px);
   align-items: start;
-  padding: 0 var(--epi-gutter);
+  padding: 0 var(--epi-gutter-r) 0 var(--epi-gutter-l);
   margin-bottom: clamp(14px, 2vh, 22px);
 }
 .wcat-alt-wrap {
@@ -1217,6 +1224,7 @@ body.lightbox-open {
   border-radius: 50%;
   border: 1px solid rgba(246, 241, 231, 0.16);
   background: rgba(9, 12, 16, 0.48);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   color: var(--epi-ink-70);
   font-size: 16px;
@@ -1242,7 +1250,7 @@ body.lightbox-open {
 .wcat-ruler-wrap {
   position: relative;
   z-index: 5;
-  padding: 6px calc(var(--epi-gutter) + 12px) 0;
+  padding: 6px calc(var(--epi-gutter-r) + 12px) 0 calc(var(--epi-gutter-l) + 12px);
 }
 .wcat-ruler {
   --ch: 58px;
@@ -1356,7 +1364,7 @@ body.lightbox-open {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 12px var(--epi-gutter) 0;
+  padding: 12px var(--epi-gutter-r) 0 var(--epi-gutter-l);
   font-size: 10.5px;
   letter-spacing: 2.2px;
   color: rgba(246, 241, 231, 0.68);
@@ -1364,7 +1372,7 @@ body.lightbox-open {
 
 /* ----- STAGE 3: 1PX ARCHITECTURAL HAIRLINE TRAVEL INDEX ----- */
 .epi-index-section {
-  padding: clamp(68px, 10vh, 118px) var(--epi-gutter) clamp(56px, 8vh, 92px);
+  padding: clamp(68px, 10vh, 118px) var(--epi-gutter-r) clamp(56px, 8vh, 92px) var(--epi-gutter-l);
   border-top: 1px solid var(--epi-line);
 }
 .epi-index-head {
@@ -1601,7 +1609,7 @@ body.lightbox-open {
 
 /* ----- MINIMALIST 3-COLUMN ARCHITECTURAL FOOTER (.epi-fin) ----- */
 .epi-fin {
-  padding: clamp(40px, 6vh, 64px) var(--epi-gutter) calc(34px + env(safe-area-inset-bottom, 0px));
+  padding: clamp(40px, 6vh, 64px) var(--epi-gutter-r) calc(34px + env(safe-area-inset-bottom, 0px)) var(--epi-gutter-l);
   border-top: 1px solid var(--epi-line);
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 1fr);
@@ -1708,6 +1716,7 @@ body.lightbox-open {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   display: flex;
+  align-items: flex-start;
   align-items: safe center;
   justify-content: center;
   overflow-y: auto;
@@ -1734,6 +1743,7 @@ body.lightbox-open {
 }
 .epi-lb-inner img {
   max-width: 100%;
+  max-height: min(72vh, calc(100vh - 150px));
   max-height: min(72dvh, calc(100dvh - 150px));
   min-height: 0;
   flex: 0 1 auto;
@@ -1795,10 +1805,15 @@ body.lightbox-open {
 }
 @media (max-height: 520px) {
   .sh-gallery-stage { gap: 10px; padding-top: 34px; }
-  .sh-card-stage { max-width: min(440px, 64vw, 60dvh); }
+  .sh-card-stage { max-width: min(440px, 64vw, 60vh); max-width: min(440px, 64vw, 60dvh); }
   .sh-memory { display: none; }
 }
+@media (max-width: 640px), (pointer: coarse) {
+  .epi-link-btn, .wcat-ch-btn, .sh-quick-btn, .epi-lb-nav button { min-height: 36px; display: inline-flex; align-items: center; }
+}
 @media (max-width: 640px) {
+  .sh-quick-row { gap: 8px; padding: 2px 14px; flex-wrap: nowrap; white-space: nowrap; max-width: calc(100vw - 24px); }
+  .sh-quick-btn { font-size: 11px; letter-spacing: 0.6px; white-space: nowrap; }
   .sh-gallery-stage { padding-top: 44px; }
   .sh-export-hint { text-wrap: balance; }
   .sh-dock { gap: 8px; }
@@ -1808,7 +1823,6 @@ body.lightbox-open {
   .wcat-alt-num { font-size: clamp(44px, 12vw, 54px); min-width: auto; }
   .wcat-ruler-lbl { font-size: 9.5px; letter-spacing: 0.6px; }
   .epi-topstrip { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .epi-link-btn, .wcat-ch-btn, .sh-quick-btn, .epi-lb-nav button { min-height: 36px; display: inline-flex; align-items: center; }
   .epi-poem-kicker { letter-spacing: 2.2px; }
   .epi-poem-sub { letter-spacing: 1.4px; }
   .epi-poem-nudge { white-space: normal; width: calc(100% - 32px); text-align: center; letter-spacing: 1.6px; }
@@ -1873,11 +1887,14 @@ body.lightbox-open {
   inset: 0;
   z-index: 95;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  align-items: safe center;
   justify-content: center;
+  overflow-y: auto;
   overscroll-behavior: contain;
   padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px));
   background: rgba(10, 14, 20, 0.86);
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   opacity: 0;
   visibility: hidden;
@@ -1891,7 +1908,10 @@ body.lightbox-open {
 }
 .sh-save-card {
   max-width: min(420px, 92vw);
+  max-height: 88vh;
   max-height: 88dvh;
+  margin: auto;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1925,7 +1945,10 @@ body.lightbox-open {
 .sh-save-img {
   display: block;
   max-width: 100%;
-  max-height: 68dvh;
+  max-height: 62vh;
+  max-height: 62dvh;
+  min-height: 0;
+  object-fit: contain;
   width: auto;
   height: auto;
   border-radius: 3px;

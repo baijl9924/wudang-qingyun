@@ -6,8 +6,8 @@ import {
   createTaijiQiRibbonMaterial,
   createXuanwuMonumentMaterial,
   createXuanwuMistVeilMaterial
-} from './ip-shaders.js?v=9';
-import { buildNanyanFeishuEcosystem } from './feishu-ecosystem.js?v=2';
+} from './ip-shaders.js?v=10';
+import { buildNanyanFeishuEcosystem } from './feishu-ecosystem.js?v=3';
 
 /**
  * Sculpted 3D Wudang Cultural Figures & Celestial Apparitions Module
