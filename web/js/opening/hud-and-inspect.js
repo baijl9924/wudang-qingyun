@@ -4,6 +4,7 @@ import {
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
 } from './scene-data.js?v=10';
 import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=6';
+import { createBaguaCursorController } from './bagua-cursor.js?v=1';
 
 /**
  * Museum-Cinema Inspection Stage, Raycaster Hover/Click, Keyboard Navigation,
@@ -59,6 +60,7 @@ export function createOpeningHudAndInspect({
   let wonderToastTimer = 0;
   let activeStageIdx = -1;
   let inspectReturnFocusEl = null;
+  let baguaCursor = null;
   if (inspectStage) inspectStage.inert = true;
 
   const WONDER_TOAST_MAP = {
@@ -83,8 +85,7 @@ export function createOpeningHudAndInspect({
     state.hoveredObj = null;
     if (hoverPill) hoverPill.classList.remove('show');
     if (renderer && renderer.domElement) renderer.domElement.style.cursor = 'default';
-    const cur = document.getElementById('baguaCursor');
-    if (cur) cur.classList.remove('is-hot', 'visible');
+    if (baguaCursor) baguaCursor.clear();
   }
 
   function wakeAltRuler() {
@@ -795,63 +796,17 @@ export function createOpeningHudAndInspect({
     }
   }
 
-  // Custom Daoist Taiji-Bagua SVG Cursor Controller
-  const baguaCursorEl = document.getElementById('baguaCursor');
-  const bgCoreEl = document.getElementById('bgCore');
-  const bgRingEl = document.getElementById('bgRing');
-  const bgPulseEl = document.getElementById('bgPulse');
-  const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  let bgX = -100;
-  let bgY = -100;
-  let bgRingX = -100;
-  let bgRingY = -100;
-
-  if (finePointer && baguaCursorEl) {
-    document.body.classList.add('bagua-on');
-    window.addEventListener('pointermove', (e) => {
-      if (state.inEpilogue) {
-        if (state.bgVisible) {
-          state.bgVisible = false;
-          baguaCursorEl.classList.remove('visible', 'is-hot');
-        }
-        return;
-      }
-      bgX = e.clientX;
-      bgY = e.clientY;
-      if (!state.bgVisible) {
-        state.bgVisible = true;
-        bgRingX = bgX;
-        bgRingY = bgY;
-        baguaCursorEl.classList.add('visible');
-      }
-      const hotEl = e.target && e.target.closest && e.target.closest('button, a, .alt-stop');
-      const sc = getScrollCtrl();
-      const shichenOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
-      baguaCursorEl.classList.toggle('is-hot', Boolean(state.hoveredObj || hotEl));
-      baguaCursorEl.classList.toggle('is-dark-bg', Boolean(state.interludeActive || !state.entered || state.inspecting || shichenOpen));
-    }, { passive: true });
-    document.addEventListener('mouseleave', () => {
-      state.bgVisible = false;
-      baguaCursorEl.classList.remove('visible');
-    });
-    window.addEventListener('pointerdown', (e) => {
-      if (!bgPulseEl || state.inEpilogue) return;
-      bgPulseEl.style.setProperty('--px', `${e.clientX}px`);
-      bgPulseEl.style.setProperty('--py', `${e.clientY}px`);
-      bgPulseEl.classList.remove('fire');
-      void bgPulseEl.offsetWidth;
-      bgPulseEl.classList.add('fire');
-    }, { passive: true });
-  }
-
-  function updateBaguaCursor(dt) {
-    if (state.bgVisible && bgCoreEl && bgRingEl) {
-      bgCoreEl.style.transform = `translate3d(${bgX}px, ${bgY}px, 0)`;
-      bgRingX += (bgX - bgRingX) * Math.min(1, dt * 11.5);
-      bgRingY += (bgY - bgRingY) * Math.min(1, dt * 11.5);
-      bgRingEl.style.transform = `translate3d(${bgRingX.toFixed(1)}px, ${bgRingY.toFixed(1)}px, 0)`;
-    }
-  }
+  // Custom Daoist Taiji-Bagua SVG Cursor Controller (Yin-Yang counter-rotation + HUD quiet states)
+  baguaCursor = createBaguaCursorController({
+    state,
+    getScrollCtrl,
+    topBarEl,
+    altRulerEl,
+    stageCaption,
+    scrollCue,
+    inspectStage
+  });
+  const updateBaguaCursor = (dt) => baguaCursor.update(dt);
 
   function updateStageUI(p, alt) {
     state.lastKnownAlt = alt;
@@ -874,6 +829,7 @@ export function createOpeningHudAndInspect({
         document.getElementById('capTitle').textContent = st.title;
         document.getElementById('capDesc').textContent = st.desc;
         stageCaption.classList.remove('morphing');
+        if (baguaCursor) baguaCursor.invalidateHudCache();
       }, 220);
     }
   }

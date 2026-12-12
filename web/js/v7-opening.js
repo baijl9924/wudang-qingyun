@@ -18,7 +18,7 @@ import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=25';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=12';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=19';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=26';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=27';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=17';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=1';
 

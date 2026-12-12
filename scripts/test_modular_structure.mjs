@@ -200,6 +200,7 @@ async function testFullPhase() {
 
   for (const [rel, exp] of [
     ['web/js/opening/cloud-ip-apparitions.js', 'export function buildCloudIpApparitions'],
+    ['web/js/opening/bagua-cursor.js', 'export function createBaguaCursorController'],
     ['web/js/opening/hud-and-inspect.js', 'export function createOpeningHudAndInspect'],
     ['web/js/opening/scroll-and-portal.js', 'export function createScrollAndPortalController']
   ]) {
@@ -261,6 +262,8 @@ async function testFullPhase() {
   assert.ok(htmlFull.includes('id="shichenQiStage"') && htmlFull.includes('id="shichenSealBloom"') && htmlFull.includes('id="wudangInkBleed"'), 'web/v7-opening.html must declare the 1.2s gather-qi stage and cinnabar ink-bleed seal bloom');
   const epiCss = fs.readFileSync(path.join(ROOT, 'public/css/epilogue-shichen.css'), 'utf8');
   assert.ok(epiCss.includes('.sh-qi-stage') && epiCss.includes('.sh-seal-chop') && epiCss.includes('.shichen-modal.from-seal'), 'epilogue-shichen.css must define gather-qi stage and cinnabar seal bloom styles');
+  const insCss = fs.readFileSync(path.join(ROOT, 'public/css/inspect-stage.css'), 'utf8');
+  assert.ok(insCss.includes('.is-ui-quiet') && insCss.includes('.is-ui-action') && insCss.includes('.is-idle') && insCss.includes('.is-touch-hidden'), 'inspect-stage.css must define dynamic Taiji-Bagua cursor quiet/action/idle/touch states');
   assertAcyclic(allJsFiles);
   await testOpeningFactoriesRuntime();
   console.log(`[PASS] full phase (${allJsFiles.length} JS modules, max=${maxJsLines}L at ${maxJsFile}, v7-opening.js=${openingLines}L, v7-opening.html=${readLines('web/v7-opening.html').length}L)`);
@@ -502,8 +505,76 @@ async function testOpeningFactoriesRuntime() {
     });
     hud.updateStageUI(0.15, 600);
     hud.updateFloatingArtworkLabels();
+    hud.updateBaguaCursor(0.016);
     hud.trackDwell(0.5, 0.01);
     scrollCtrl.syncEpilogueScrollState();
+
+    // Dynamic Taiji-Bagua cursor state machine & Yin-Yang counter-rotation regression test
+    const { createBaguaCursorController } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/bagua-cursor.js')).href);
+    const curWinListeners = new Map();
+    const curEls = {
+      baguaCursor: makeEl('div'),
+      bgCore: Object.assign(makeEl('div'), { querySelector: () => curEls.coreSvg }),
+      bgRing: Object.assign(makeEl('div'), { querySelector: () => curEls.ringSvg }),
+      bgPulse: makeEl('div'),
+      coreSvg: makeEl('svg'),
+      ringSvg: makeEl('svg')
+    };
+    const mockCaption = Object.assign(makeEl('div'), {
+      getBoundingClientRect: () => ({ left: 20, top: 760, right: 340, bottom: 880, width: 320, height: 120 })
+    });
+    mockCaption.classList.add('visible');
+    const prevGetById = globalThis.document.getElementById;
+    const prevWinAdd = globalThis.window.addEventListener;
+    const prevMatchMedia = globalThis.window.matchMedia;
+    globalThis.document.getElementById = (id) => curEls[id] || makeEl('div');
+    globalThis.window.matchMedia = (q) => ({ matches: q.includes('pointer: fine') });
+    globalThis.window.addEventListener = (evt, fn) => {
+      if (!curWinListeners.has(evt)) curWinListeners.set(evt, []);
+      curWinListeners.get(evt).push(fn);
+    };
+    try {
+      const curState = { entered: true, interludeActive: false, portalZooming: false, inEpilogue: false, inspecting: null, hoveredObj: null, bgVisible: false };
+      const curCtrl = createBaguaCursorController({
+        state: curState,
+        getScrollCtrl: () => scrollCtrl,
+        stageCaption: mockCaption
+      });
+      const emitWin = (evt, payload) => (curWinListeners.get(evt) || []).forEach((fn) => fn(payload));
+      // 1) Normal 3D roam: Yin-Yang counter-rotation
+      emitWin('pointermove', { pointerType: 'mouse', clientX: 700, clientY: 420, target: { closest: () => null } });
+      for (let i = 0; i < 6; i++) curCtrl.update(0.05);
+      const dNorm = curCtrl.getDiagnostics();
+      assert.equal(dNorm.cursorMode, 'normal', 'Open 3D roam must use normal cursor mode');
+      assert.ok(dNorm.coreAngle < 0 && dNorm.ringAngle > 0, 'Inner Taiji core and outer Bagua ring must counter-rotate');
+      assert.ok(String(curEls.coreSvg.style.transform || '').includes('rotate('), 'Inner Taiji SVG must receive rotation transform');
+      // 2) 3D interactable hover -> is-hot bloom
+      curState.hoveredObj = { userData: { kind: 'window' } };
+      emitWin('pointermove', { pointerType: 'mouse', clientX: 720, clientY: 420, target: { closest: () => null } });
+      for (let i = 0; i < 8; i++) curCtrl.update(0.05);
+      assert.equal(curEls.baguaCursor.classList.contains('is-hot'), true, '3D interactable hover must set is-hot');
+      assert.ok(curCtrl.getDiagnostics().ringScale > 1.1, '3D hover must expand outer Bagua ring via scale');
+      // 3) 2D interactive UI button -> is-ui-action (retracts outer ring)
+      emitWin('pointermove', { pointerType: 'mouse', clientX: 1200, clientY: 30, target: { closest: () => ({ tagName: 'BUTTON' }) } });
+      for (let i = 0; i < 10; i++) curCtrl.update(0.05);
+      assert.equal(curEls.baguaCursor.classList.contains('is-ui-action'), true, '2D button hover must set is-ui-action');
+      assert.equal(curEls.baguaCursor.classList.contains('is-hot'), false, '2D button hover must not keep 3D is-hot bloom');
+      assert.ok(curCtrl.getDiagnostics().ringScale < 0.85, '2D button hover must retract outer Bagua ring');
+      // 4) Static HUD caption bounding-box overlap -> is-ui-quiet
+      curState.hoveredObj = null;
+      emitWin('pointermove', { pointerType: 'mouse', clientX: 120, clientY: 820, target: { closest: () => null } });
+      for (let i = 0; i < 10; i++) curCtrl.update(0.05);
+      assert.equal(curEls.baguaCursor.classList.contains('is-ui-quiet'), true, 'Hovering static HUD caption must trigger is-ui-quiet');
+      assert.ok(curCtrl.getDiagnostics().ringScale < 0.75, 'Quiet HUD mode must retract outer Bagua ring');
+      // 5) Touch input immediately hides cursor
+      emitWin('pointerdown', { pointerType: 'touch', clientX: 200, clientY: 300 });
+      assert.equal(curEls.baguaCursor.classList.contains('is-touch-hidden'), true, 'Touch pointer must immediately hide custom cursor');
+      assert.equal(curState.bgVisible, false, 'Touch pointer must clear bgVisible');
+    } finally {
+      globalThis.document.getElementById = prevGetById;
+      globalThis.window.addEventListener = prevWinAdd;
+      globalThis.window.matchMedia = prevMatchMedia;
+    }
 
     // Headless Web Audio engine mix & foley regression test (catches TDZ / AudioParam bugs across Acts 1-5!)
     const mkParam = (v = 0) => ({
@@ -663,6 +734,7 @@ async function testCfPhase() {
     'js/opening/cloud-ip-apparitions.js',
     'js/opening/feishu-ecosystem.js',
     'js/opening/ip-shaders.js',
+    'js/opening/bagua-cursor.js',
     'js/opening/hud-and-inspect.js',
     'js/opening/scroll-and-portal.js',
     'data/wudang-routes.json',
