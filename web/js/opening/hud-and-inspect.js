@@ -2,7 +2,7 @@ import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1,
   WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
-} from './scene-data.js?v=10';
+} from './scene-data.js?v=11';
 import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=7';
 import { createBaguaCursorController } from './bagua-cursor.js?v=2';
 

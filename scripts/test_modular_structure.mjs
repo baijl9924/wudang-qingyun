@@ -437,6 +437,13 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(typeof mirrorWater.dispose, 'function', 'mirrorWater must expose dispose()');
     assert.equal(typeof mirrorWater.setVogelTaps, 'function', 'mirrorWater must expose setVogelTaps()');
     assert.equal(typeof mirrorWater.setReflectionResolution, 'function', 'mirrorWater must expose setReflectionResolution()');
+    // Regression: strict single-Reflector handoff at every bridge/archway transition (prevents dual 1024^2 MSAA Reflector drops at ALT 738M!)
+    for (const testZ of [-10, -55, -59.6, -64.0, -66.2, -76.0, -96.0, -99.0, -140.0, -166.0, -172.0, -206.0]) {
+      mirrorWater.setActiveTerrace(mirrorWater.getActiveTerraceIdx(testZ), testZ);
+      const activeCount = mirrorWater.mirrorTerraces.filter((m) => m.refl.visible).length;
+      assert.equal(activeCount, 1, `Exactly 1 Reflector must be active at camZ=${testZ}, got ${activeCount}`);
+    }
+    mirrorWater.setActiveTerrace(1, 5.4);
     mirrorWater.setVogelTaps(5);
     mirrorWater.setVogelTaps(8);
     mirrorWater.setReflectionResolution(768);

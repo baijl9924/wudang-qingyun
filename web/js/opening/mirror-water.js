@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=10';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=11';
 
 export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime }) {
 /* ============================================================================
@@ -206,13 +206,13 @@ function getActiveMirrorByIdx(idx) {
   return mirrorTerraces[Math.max(0, Math.min(3, idx - 1))];
 }
 function setActiveTerrace(idx, camZ = null) {
-  // Narrow dual-Reflector handoff strictly at stair transitions (minimizes redundant 1024^2 passes)
+  // Strict single-Reflector handoff at mid-bridge/doorway cutoffs (NEVER run 2x 1024^2 MSAA Reflectors simultaneously!)
   const onFlags = [false, false, false, false];
   if (typeof camZ === 'number') {
-    onFlags[0] = camZ > -66.5;
-    onFlags[1] = camZ < -61.5 && camZ > -96.5;
-    onFlags[2] = camZ < -94.0 && camZ > -168.5;
-    onFlags[3] = camZ < -163.0;
+    if (camZ > -59.5) onFlags[0] = true;
+    else if (camZ > -98.0) onFlags[1] = true;
+    else if (camZ > -170.0) onFlags[2] = true;
+    else onFlags[3] = true;
   } else {
     onFlags[Math.max(0, Math.min(3, idx - 1))] = true;
   }

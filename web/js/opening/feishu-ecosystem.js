@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE3_Y } from './scene-data.js?v=10';
+import { TERRACE3_Y } from './scene-data.js?v=11';
 import {
   createFeishuSharedAnimUniforms,
   createFeishuVelvetMaterial,

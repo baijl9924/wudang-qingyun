@@ -13,11 +13,11 @@ import {
   VIRTUAL_HEAD_FRAMES, WAVE1_SHOT_COUNT, WAVE2_DELAY_MS,
   clamp01, smoothstep01, kbEase, lerp, evalGrade, lerpGrade,
   normalizeShot, findActiveShotIndices, isReducedMotion
-} from './interlude/interlude-config.js?v=1';
+} from './interlude/interlude-config.js?v=2';
 import {
   createInterludeRootDOM, createInterludeAudio,
   createGrainPattern, createCanvasGradients, applyGradeAndFinish
-} from './interlude/interlude-styles.js?v=3';
+} from './interlude/interlude-styles.js?v=4';
 
 /**
  * Main Factory: createWudangInterlude

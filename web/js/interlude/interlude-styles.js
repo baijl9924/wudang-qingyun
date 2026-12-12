@@ -3,7 +3,7 @@
  */
 
 import { wudangAudio, PENTATONIC_RATES } from '../v7-audio-engine.js?v=7';
-import { CHAPTERS, DISSOLVE_START, MAX_POS, clamp01 } from './interlude-config.js?v=1';
+import { CHAPTERS, DISSOLVE_START, MAX_POS, clamp01 } from './interlude-config.js?v=2';
 
 let stylesInjected = false;
 

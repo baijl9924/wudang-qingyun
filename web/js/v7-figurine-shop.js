@@ -523,7 +523,7 @@ export function initWudangFigurineShop({
 
   async function bootCatalog() {
     try {
-      const res = await fetch('/data/wudang-figurines.json?v=5');
+      const res = await fetch('/data/wudang-figurines.json?v=6');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!data || !Array.isArray(data.items) || !data.items.length) {

@@ -112,7 +112,7 @@ export function createAtlasAndRoutesController({
       shopObserver = null;
     }
     if (!figurineShopPromise) {
-      figurineShopPromise = import('../v7-figurine-shop.js?v=9')
+      figurineShopPromise = import('../v7-figurine-shop.js?v=10')
         .then((mod) => {
           const initShop = mod?.initWudangFigurineShop;
           if (typeof initShop !== 'function') return null;

@@ -3,29 +3,29 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=23';
-import { buildActs3And4 } from './v7-acts34.js?v=45';
+import { createWudangInterlude } from './v7-interlude.js?v=24';
+import { buildActs3And4 } from './v7-acts34.js?v=46';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=10';
-import { createOpeningMaterials } from './opening/materials.js?v=13';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=14';
-import { buildMountainEnvironment } from './opening/environment.js?v=19';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=16';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=29';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=15';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=27';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=31';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=19';
+} from './opening/scene-data.js?v=11';
+import { createOpeningMaterials } from './opening/materials.js?v=14';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=15';
+import { buildMountainEnvironment } from './opening/environment.js?v=20';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=30';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=28';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=32';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=20';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
 
 let epilogueModPromise = null;
-const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=24')));
+const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=25')));
 function initLazyV7Epilogue(opts) {
   let real = null, pendTrig = false, pendScroll = false;
   const ensure = () => loadEpilogueMod().then((m) => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createWudangGltfLoader } from './gltf-loader.js?v=1';
-import { TERRACE4_Y, WINDOWS, redWallCenterX } from './scene-data.js?v=10';
+import { TERRACE4_Y, WINDOWS, redWallCenterX } from './scene-data.js?v=11';
 import {
   PORTAL_WALL_HALF_T,
   createPortalMaterials,
@@ -769,8 +769,9 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity
     }
   }
 
-  // Restrained meditative museum turn (skip when far past Terrace 1 unless inspecting!)
+  // Restrained meditative museum turn (cull Twelve Beams behind solid Zixiao Archway when inside Act 2+!)
   const isInspectArt = Boolean(state.inspecting && state.inspecting.kind === 'artifact');
+  artifactGroup.visible = camZ > -68.5 || isInspectArt;
   if (camZ < -66.0 && !isInspectArt) return;
   const isHoverArt = state.hoveredObj === artifactHit;
   beamsFocusMix = THREE.MathUtils.damp(beamsFocusMix, (isInspectArt || isHoverArt) ? 1.0 : 0.0, 4.5, dt);

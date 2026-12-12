@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   TERRACE1_Y, TERRACE2_Y, STAIR_Z0, STAIR_Z1, redWallCenterX, WINDOWS
-} from './scene-data.js?v=10';
+} from './scene-data.js?v=11';
 
 export function buildTerrace12Architecture({ scene, fogAct1, materials }) {
   const {
@@ -680,8 +680,11 @@ const archPortalMat = new THREE.ShaderMaterial({
                  mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
     }
     float fbm(vec2 p) {
-      float v = 0.0, a = 0.5;
-      for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(1.7, 3.1); a *= 0.5; }
+      float v = 0.54 * vnoise(p);
+      p = p * 2.03 + vec2(1.7, 3.1);
+      v += 0.30 * vnoise(p);
+      p = p * 2.03 + vec2(1.7, 3.1);
+      v += 0.16 * vnoise(p);
       return v;
     }
     void main() {
@@ -696,24 +699,36 @@ const archPortalMat = new THREE.ShaderMaterial({
       float cDist2 = dot(dc, dc);
       float cMask = exp(-cDist2 * 13.5) * uCursorUv.z;
       float swirlAng = cMask * (1.25 + 1.65 * uVortexVel);
-      mat2 cRot = mat2(cos(swirlAng), -sin(swirlAng), sin(swirlAng), cos(swirlAng));
-      vec2 warpedUv = uCursorUv.xy + cRot * dc;
+      float csA = cos(swirlAng), snA = sin(swirlAng);
+      vec2 warpedUv = uCursorUv.xy + mat2(csA, -snA, snA, csA) * dc;
 
       vec2 cc = vec2((warpedUv.x - 0.5) * 6.0, warpedUv.y * 6.1 - 2.75);
       float r = length(cc / vec2(2.7, 3.0));
+      float openRad = uOpen * 1.65;
+      float taijiFade = 1.0 - smoothstep(0.45, 0.92, uOpen);
+      // Fast-path inside already-parted clear center opening (eliminates full-screen 6-octave FBM overdraw at ALT 738M!)
+      if (uOpen > 0.22 && r < openRad - 0.34 && taijiFade < 0.01 && cMask < 0.02) discard;
+
       float f = fbm(vec2(cc.x, cc.y + 2.75) * 0.52 + vec2(uTime * 0.07, -uTime * 0.05));
-      float ang = r * 2.1 - uTime * 0.16 + cMask * (0.8 + uVortexVel);
-      vec2 rc = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * cc;
-      float sw = fbm(rc * 0.48 + f * 1.3 + vec2(0.0, -uTime * 0.06));
+      float sw = 0.5;
+      if (uOpen <= 0.001 || r >= openRad - 0.30) {
+        float ang = r * 2.1 - uTime * 0.16 + cMask * (0.8 + uVortexVel);
+        float cR = cos(ang), sR = sin(ang);
+        vec2 rc = mat2(cR, -sR, sR, cR) * cc;
+        sw = fbm(rc * 0.48 + f * 1.3 + vec2(0.0, -uTime * 0.06));
+      }
 
       // Half-veiled burnished-gold & Xuan-indigo Taiji-Bagua emblem woven into the swirling mist!
-      float tSpin = uTaijiPhase;
-      vec2 tc = (vUv - vec2(0.5, 0.48)) * vec2(1.32, 1.36) + (vec2(f, sw) - 0.5) * 0.06;
-      vec2 tuv = mat2(cos(tSpin), -sin(tSpin), sin(tSpin), cos(tSpin)) * tc + 0.5;
-      float tIn = step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
-      float taijiA = texture2D(uTaijiTex, clamp(tuv, 0.0, 1.0)).a * tIn
-                   * (0.42 + 0.46 * clamp(uVortexVel, 0.0, 1.2) + 0.26 * cMask)
-                   * (1.0 - smoothstep(0.45, 0.92, uOpen));
+      float taijiA = 0.0;
+      if (taijiFade > 0.005) {
+        float tSpin = uTaijiPhase;
+        vec2 tc = (vUv - vec2(0.5, 0.48)) * vec2(1.32, 1.36) + (vec2(f, sw) - 0.5) * 0.06;
+        float ct = cos(tSpin), st = sin(tSpin);
+        vec2 tuv = mat2(ct, -st, st, ct) * tc + 0.5;
+        float tIn = step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
+        taijiA = texture2D(uTaijiTex, clamp(tuv, 0.0, 1.0)).a * tIn
+               * (0.42 + 0.46 * clamp(uVortexVel, 0.0, 1.2) + 0.26 * cMask) * taijiFade;
+      }
 
       // Yin-Yang Song-celadon mist silk (slate-indigo Yin troughs <-> Xuan-cream Yang billows) + antique bronze-gold Taiji flow
       vec3 mistCol = mix(vec3(0.32, 0.44, 0.56), vec3(0.86, 0.89, 0.91), smoothstep(0.22, 0.80, sw));
@@ -726,7 +741,6 @@ const archPortalMat = new THREE.ShaderMaterial({
       float cursorGlow = exp(-abs(sqrt(cDist2) - 0.24) * 14.0) * uCursorUv.z * (0.18 + 0.34 * clamp(uVortexVel, 0.0, 1.2));
 
       // Radial parting opening as viewer climbs the Taiji Cloud Bridge into Zixiao Terrace 2
-      float openRad = uOpen * 1.65;
       float rr = r + (f - 0.5) * 0.34;
       float baseAlpha = smoothstep(openRad - 0.07, openRad + 0.04, rr) * (0.50 + 0.24 * sw);
       if (uOpen < 0.001) baseAlpha = 0.50 + 0.24 * sw;

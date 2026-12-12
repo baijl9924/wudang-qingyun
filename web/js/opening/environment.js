@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=10';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=11';
 
 export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex = null }) {
 /* ============================================================================
@@ -843,7 +843,7 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
   const archOpen = 1.0 - smooth01(archDist, 1.6, 10.5);
   archPortalMat.uniforms.uTime.value = t;
   archPortalMat.uniforms.uOpen.value = archOpen;
-  archPortalMesh.visible = archOpen < 0.996 && archDist > -2.0;
+  archPortalMesh.visible = archOpen < 0.992 && archDist > -0.6;
   // Visibility-gate rolling cloud-sea strata to active valley range (culls heavy 12-octave FBM planes in Act 4!)
   const camZ = camera.position.z;
   for (const rc of rollingCloudEntries) {

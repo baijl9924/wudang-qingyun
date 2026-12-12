@@ -90,10 +90,8 @@ export function buildActs3And4({
 
   function ensureAssetsForProgress(p) {
     if (typeof p !== 'number' || Number.isNaN(p)) return;
-    if (p >= 0.30) {
-      act3.ensureAct3AssetsLoaded();
-      act4.summitGoldenHall?.ensureLoaded?.();
-    }
+    if (p >= 0.40) act3.ensureAct3AssetsLoaded();
+    if (p >= 0.48) act4.summitGoldenHall?.ensureLoaded?.();
     if (p >= 0.60) act4.ensureAct4AssetsLoaded();
   }
 
@@ -127,13 +125,13 @@ export function buildActs3And4({
   function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0, currentP = 0, inspectKind = null } = {}) {
     const camZ = camPos ? camPos.z : 0;
 
-    // 1. Progressive deferred asset hydration well ahead of player arrival
-    if (camZ < -56.0) act3.ensureAct3AssetsLoaded();
+    // 1. Progressive deferred asset hydration well ahead of player arrival (avoid firing GLB bursts while crossing Zixiao Archway!)
+    if (camZ < -74.0) act3.ensureAct3AssetsLoaded();
     if (camZ < -122.0) act4.ensureAct4AssetsLoaded();
 
-    // 2. Keep Act 2->3 rear courtyard & Stairway 2 visible across the entire Zixiao Plaza / Danbi sightline (camZ <= -62)
+    // 2. Keep Act 2->3 rear courtyard & Stairway 2 visible across the entire Zixiao Plaza / Danbi sightline (camZ <= -68)
     const hasAct34Mix = nanyanMix > 0.005 || mistGateMix > 0.005 || summitMix > 0.005;
-    const showRoot = camZ <= -62.0 || hasAct34Mix;
+    const showRoot = camZ <= -68.0 || hasAct34Mix;
     root.visible = showRoot;
     if (showRoot && fogDirty) {
       shared.syncFog(lastFogColor, lastFogDensity);

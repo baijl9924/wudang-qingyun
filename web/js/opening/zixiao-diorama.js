@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=10';
+import { TERRACE2_Y, STAIR_Z1, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO } from './scene-data.js?v=11';
 import {
   makeDanbiDragonReliefMaps,
   makeCarvedBalustradeMaps,
