@@ -380,7 +380,7 @@ export function buildThreeHeavenGates({
       const distAhead = camZ - cur.z;
       const openVal = distAhead <= 1.0
         ? 1.0
-        : 1.0 - THREE.MathUtils.smoothstep(distAhead, 1.0, 14.5);
+        : 1.0 - THREE.MathUtils.smoothstep(distAhead, 1.0, 11.2);
       cur.mat.uniforms.uOpen.value = openVal;
       cur.mat.uniforms.uDensity.value = cur.baseDensity * (0.86 + 0.22 * mistGateMix);
       // Cloud banks physically part outward & lift as the camera climbs through the Three Heaven Gates!
