@@ -45,24 +45,168 @@ const GLSL_NOISE_CHUNK = /* glsl */ `
 `;
 
 /* ============================================================================
-   1. FEISHU VELVET PLUSH FUR SHADER (武当红白鼯鼠 · 绒毛柔光 + 活翼摆尾)
+   1. FEISHU UNIFIED LIVING ARTICULATION & VELVET PLUSH FUR SHADER
+      (武当红白鼯鼠 · 全身同步关节变形: 栖松直立 / 蓄力起跃 / 振翼滑翔 / 好奇转首 / 眨眼摆尾!)
+      Shared vertex deformation math runs identically on Body_Plush, Wing_Patagium_L/R,
+      Tail_Plume AND Daoist_Robe / Wudang_Charm_Gold / Cord / Eyes / Nose_And_Whiskers
+      so ZERO sleeves, Bagua badges, eyes, or charms EVER detach or tear!
    ============================================================================ */
-export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogColor }) {
+export function createFeishuSharedAnimUniforms(phaseOffset = 0) {
+  return {
+    uTime: { value: 0 },
+    uPhase: { value: phaseOffset },
+    uBank: { value: 0.0 },
+    uPerch: { value: 0.0 },
+    uFlap: { value: 0.0 },
+    uCrouch: { value: 0.0 },
+    uHeadYaw: { value: 0.0 },
+    uHeadPitch: { value: 0.0 },
+    uBlink: { value: 0.0 },
+    uLift: { value: 0.0 },
+    uSpeed: { value: 0.0 }
+  };
+}
+
+const FEISHU_DEFORM_GLSL = /* glsl */ `
+  mat2 feishuRot2(float a) {
+    float c = cos(a), s = sin(a);
+    return mat2(c, -s, s, c);
+  }
+
+  void applyFeishuArticulation(
+    inout vec3 p, inout vec3 n, vec2 uv0, float partKind,
+    float t, float ph, float bank, float perch, float flap,
+    float crouch, float headYaw, float headPitch, float blink,
+    float lift, float speed
+  ) {
+    if (partKind > 1.5 && partKind < 2.5) {
+      // Tail_Plume: lively buoyant S-plume rudder when gliding <-> curled high playful flick when perched!
+      float u = clamp(uv0.x, 0.0, 1.0);
+      float u2 = u * u;
+      float glideX = sin(t * 3.3 + ph - u * 4.4) * 0.16 * u2 - bank * 0.36 * u2;
+      float glideY = cos(t * 2.6 + ph - u * 3.6) * 0.09 * u2 + lift * 0.18 * u2 - speed * 0.08 * u2;
+      // Perched squirrel S-curl tail swept upright behind back with joyful rhythmic wag!
+      float perchFlick = sin(t * 4.6 + ph - u * 3.2) * 0.14 * u2;
+      float perchY = (0.52 * u + 0.14 * sin(u * 3.14159)) * u;
+      float perchZ = 0.36 * u2 - 0.08 * sin(u * 3.14159);
+      p.x += mix(glideX, perchFlick, perch);
+      p.y += mix(glideY, perchY, perch) - crouch * 0.08 * u;
+      p.z += mix(0.0, perchZ, perch);
+      vec2 nyz = feishuRot2(perch * 0.65 * u) * n.yz;
+      n.yz = nyz;
+    } else {
+      float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
+      float armSpan = smoothstep(0.16, 0.56, abs(p.x)) * (1.0 - smoothstep(0.42, 0.54, p.z));
+      float headW = smoothstep(0.28, 0.44, p.z);
+      float chestW = smoothstep(-0.32, 0.24, p.z) * (1.0 - headW) * (1.0 - armSpan);
+      bool isHeadPart = (partKind < 0.5 || partKind > 3.15);
+
+      // 1. Curious head-turn (yaw/pitch) + adorable cheek-blink + ear twitch strictly on cranium/eyes/nose (never bends robe collar or charm!)
+      if (headW > 0.001 && isHeadPart) {
+        vec3 neckPiv = vec3(0.0, 0.145, 0.34);
+        vec3 hp = p - neckPiv;
+        float hy = headYaw * headW;
+        // Full counter-pitch so eyes & nose stay warmly level toward viewer when torso sits upright!
+        float hpitch = (headPitch - perch * 0.46 + crouch * 0.18) * headW;
+        hp.yz = feishuRot2(hpitch) * hp.yz;
+        hp.xz = feishuRot2(hy) * hp.xz;
+        p = neckPiv + hp;
+        n.yz = feishuRot2(hpitch) * n.yz;
+        n.xz = feishuRot2(hy) * n.xz;
+
+        // Cute eye-blink vertical squeeze specifically on eye spheres (partKind == 3.5 -> Eyes/Catchlights)
+        if (partKind > 3.4 && partKind < 3.8 && blink > 0.01) {
+          vec3 eyeCenter = vec3(sideSign * 0.144, 0.218, 0.602);
+          vec3 ec = eyeCenter - neckPiv;
+          ec.yz = feishuRot2(hpitch) * ec.yz;
+          ec.xz = feishuRot2(hy) * ec.xz;
+          vec3 eyeWorldPiv = neckPiv + ec;
+          p.y = mix(p.y, eyeWorldPiv.y, blink * 0.82);
+        }
+
+        // Expressive asynchronous ear twitch & dive pin on Body_Plush (partKind == 0)
+        if (partKind < 0.5) {
+          float earMask = smoothstep(0.30, 0.39, p.y) * smoothstep(0.10, 0.16, abs(p.x));
+          float twitchPulse = pow(max(0.0, sin(t * 1.45 + ph * 2.1)), 10.0) * sin(t * 24.0 + ph);
+          p.x += sideSign * twitchPulse * 0.026 * earMask;
+          p.z -= (0.012 + max(0.0, speed) * 0.032 + crouch * 0.028) * earMask;
+        }
+      }
+
+      // 2. Unified spatial wing+arm+sleeve articulation (Body + Wings + Robe sleeves move in 100% lockstep!)
+      float activeAir = 1.0 - perch;
+      float thermalPump = sin(t * 2.8 + ph) * 0.034 + flap * 0.155;
+      float glideArch = (0.036 + thermalPump + lift * 0.068 - speed * 0.026) * armSpan * activeAir;
+      float bankWarp = bank * 0.095 * armSpan * sideSign * activeAir;
+      p.y += glideArch + bankWarp;
+      p.z -= clamp(speed, -0.4, 0.7) * 0.045 * armSpan * activeAir;
+
+      // Fold patagium wings & forearms smoothly OUTSIDE blue Daoist torso (C1 continuous at |x|=0.28 -> ZERO step seam or robe clip!)
+      if (perch > 0.001) {
+        float foldSpan = smoothstep(0.28, 0.58, abs(p.x)) * (1.0 - smoothstep(0.42, 0.54, p.z));
+        if (foldSpan > 0.001) {
+          float fold = perch * foldSpan;
+          p.x = mix(p.x, sideSign * (0.28 + (abs(p.x) - 0.28) * 0.52), fold);
+          p.y -= 0.078 * fold;
+          p.z += 0.045 * fold;
+        }
+      }
+
+      // Soft parachute membrane billow strictly on Wing_Patagium (partKind == 1)
+      if (partKind > 0.5 && partKind < 1.5) {
+        float midChord = sin(clamp(uv0.y, 0.0, 1.0) * 3.14159);
+        float midSpan = sin(clamp(uv0.x, 0.0, 1.0) * 3.14159);
+        float billow = (0.042 + max(0.0, lift) * 0.050 + max(0.0, -flap) * 0.058 + sin(t * 4.6 + ph - uv0.y * 3.2) * 0.015) * midSpan * midChord * activeAir;
+        float trailRip = sin(t * 7.8 + ph - uv0.y * 5.0 + uv0.x * 2.5) * 0.011 * uv0.x * midChord * activeAir;
+        p.y += billow + trailRip;
+      }
+
+      // 3. Living chest breathing + sash hem breeze
+      p.y += sin(t * (2.6 + perch * 1.1) + ph) * (0.013 + perch * 0.006) * chestW;
+
+      // Perturb wing normal gently from active flap & bank so velvet rim sheen breathes alive!
+      float wingSlope = (thermalPump + bank * 0.10 * sideSign) * armSpan * activeAir * 2.2;
+      n = normalize(n + vec3(-sideSign * wingSlope * 0.35, 0.0, 0.0));
+    }
+
+    // 4. Unified upright perched posture (+26° around hip pivot) + leap crouch on ALL parts including Tail_Plume
+    //    Transform world hipPiv (0, 0, -0.22) into Tail_Plume's local space (node offset [0, 0.052, -0.445]) -> ZERO rump detachment!
+    if (perch > 0.001 || crouch > 0.001) {
+      bool isTail = (partKind > 1.5 && partKind < 2.5);
+      vec3 hipPiv = isTail ? vec3(0.0, -0.052, 0.225) : vec3(0.0, 0.0, -0.22);
+      vec3 rp = p - hipPiv;
+      float bodyPitch = perch * 0.46 - crouch * 0.24;
+      rp.yz = feishuRot2(bodyPitch) * rp.yz;
+      p = hipPiv + rp;
+      n.yz = feishuRot2(bodyPitch) * n.yz;
+      p.y += perch * 0.14 - crouch * 0.08;
+      p.z -= crouch * 0.06;
+    }
+  }
+`;
+
+export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogColor, sharedUniforms = null }) {
+  const animU = sharedUniforms || createFeishuSharedAnimUniforms(phaseOffset);
   return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+    transparent: false,
+    depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
-      uTime: { value: 0 },
-      uPhase: { value: phaseOffset },
+      uTime: animU.uTime,
+      uPhase: animU.uPhase,
       uPartKind: { value: partKind }, // 0=body, 1=wing, 2=tail
-      uBank: { value: 0.0 },
-      uPerch: { value: 0.0 },
-      uLift: { value: 0.0 },
-      uSpeed: { value: 0.0 },
+      uBank: animU.uBank,
+      uPerch: animU.uPerch,
+      uFlap: animU.uFlap,
+      uCrouch: animU.uCrouch,
+      uHeadYaw: animU.uHeadYaw,
+      uHeadPitch: animU.uHeadPitch,
+      uBlink: animU.uBlink,
+      uLift: animU.uLift,
+      uSpeed: animU.uSpeed,
       uInspectMix: { value: 0 },
       uOpacity: { value: 1.0 },
-      uSunDir: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
+      uSunDir: { value: new THREE.Vector3(0.45, 0.62, 0.64).normalize() },
       uFogColor: { value: fogColor ? fogColor.clone() : new THREE.Color(0xc2d5e4) },
       uFogDensity: { value: 0.0042 }
     },
@@ -74,6 +218,11 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
       uniform float uPartKind;
       uniform float uBank;
       uniform float uPerch;
+      uniform float uFlap;
+      uniform float uCrouch;
+      uniform float uHeadYaw;
+      uniform float uHeadPitch;
+      uniform float uBlink;
       uniform float uLift;
       uniform float uSpeed;
       varying vec3 vColor;
@@ -81,6 +230,7 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
       varying vec2 vUv1;
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
+      ${FEISHU_DEFORM_GLSL}
 
       void main() {
         vColor = color;
@@ -89,43 +239,12 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
         vec3 p = position;
         vec3 n = normal;
 
-        if (uPartKind > 1.5) {
-          // Lively buoyant S-plume rudder tail: wind ripple + responsive counter-bank steering + flare lift
-          float u = uv.x;
-          float u2 = u * u;
-          float waveX = sin(uTime * 3.1 + uPhase - u * 4.2) * 0.155 * u2 - uBank * 0.36 * u2;
-          float waveY = cos(uTime * 2.5 + uPhase - u * 3.6) * 0.085 * u2 + uLift * 0.17 * u2 - uSpeed * 0.075 * u2;
-          p.x += waveX;
-          p.y += waveY;
-        } else {
-          // Unified spatial wing+limb aero flex field shared identically by Body_Plush (part 0)
-          // and Wing_Patagium (part 1) so arms/paws/legs and gliding membrane move in 100% lockstep (zero tearing/clipping!)
-          float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
-          float armSpan = smoothstep(0.18, 0.62, abs(p.x)) * (1.0 - smoothstep(0.45, 0.56, p.z));
-          float thermalPump = sin(uTime * 2.5 + uPhase) * 0.032 + sin(uTime * 5.2 + uPhase) * 0.008;
-          float glideArch = (0.036 + thermalPump + uLift * 0.062 - uSpeed * 0.024) * armSpan;
-          float bankWarp = uBank * 0.088 * armSpan * sideSign;
-          p.y += glideArch + bankWarp;
-          p.z -= clamp(uSpeed, -0.4, 0.6) * 0.042 * armSpan;
-
-          if (uPartKind > 0.5) {
-            // Soft parachute billow strictly inside the membrane between forearm (uv.y=0) and hind leg (uv.y=1)
-            float midChord = sin(clamp(uv.y, 0.0, 1.0) * 3.14159);
-            float midSpan = sin(clamp(uv.x, 0.0, 1.0) * 3.14159);
-            float billow = (0.034 + max(0.0, uLift) * 0.042 + sin(uTime * 4.4 + uPhase - uv.y * 3.2) * 0.012) * midSpan * midChord;
-            float trailRip = sin(uTime * 7.5 + uPhase - uv.y * 5.0 + uv.x * 2.5) * 0.009 * uv.x * midChord;
-            p.y += billow + trailRip;
-          } else {
-            // Living chest breath + adorable asynchronous ear twitch & dive sweep (zero distortion on eyes/nose!)
-            float chest = smoothstep(-0.32, 0.24, p.z) * (1.0 - smoothstep(0.24, 0.46, p.z)) * (1.0 - armSpan);
-            p.y += sin(uTime * 2.6 + uPhase) * 0.012 * chest;
-            float earMask = smoothstep(0.31, 0.39, p.y) * smoothstep(0.11, 0.16, abs(p.x))
-                          * smoothstep(0.28, 0.35, p.z) * (1.0 - smoothstep(0.47, 0.53, p.z));
-            float twitchPulse = pow(max(0.0, sin(uTime * 1.15 + uPhase * 2.1)), 12.0) * sin(uTime * 22.0 + uPhase);
-            p.x += sideSign * twitchPulse * 0.018 * earMask;
-            p.z -= (0.012 + max(0.0, uSpeed) * 0.028) * earMask;
-          }
-        }
+        applyFeishuArticulation(
+          p, n, uv, uPartKind,
+          uTime, uPhase, uBank, uPerch, uFlap,
+          uCrouch, uHeadYaw, uHeadPitch, uBlink,
+          uLift, uSpeed
+        );
 
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorldPos = wp.xyz;
@@ -150,39 +269,39 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
 
-        // Harmonize baked fur into restrained Song-ink Wudang palette:
-        // refined cinnabar-russet / warm chestnut ochre (朱砂赭石) + soft Xuan-paper cream belly (云宣素白)
+        // Harmonize baked fur into luminous plush Wudang russet-cinnabar + ivory-cream cheeks (matching studio vitrine!)
         vec3 pCol = sqrt(max(vColor, vec3(0.0)));
         float pLum = dot(pCol, vec3(0.299, 0.587, 0.114));
-        float russetMask = smoothstep(0.18, 0.48, pCol.r - pCol.b) * (1.0 - smoothstep(0.45, 0.72, pCol.b));
-        float creamMask = smoothstep(0.68, 0.88, pCol.b);
-        vec3 pHarm = mix(pCol, vec3(pLum), 0.26 * russetMask + 0.06);
-        pHarm = mix(pHarm, pHarm * vec3(0.84, 0.80, 0.72), russetMask);
-        pHarm = mix(pHarm, vec3(0.90, 0.86, 0.79), creamMask * 0.32);
+        float russetMask = smoothstep(0.16, 0.46, pCol.r - pCol.b) * (1.0 - smoothstep(0.46, 0.72, pCol.b));
+        float creamMask = smoothstep(0.64, 0.86, pCol.b);
+        vec3 pHarm = mix(pCol, vec3(pLum), 0.14 * russetMask + 0.03);
+        pHarm = mix(pHarm, pHarm * vec3(0.95, 0.87, 0.78), russetMask);
+        pHarm = mix(pHarm, vec3(0.96, 0.93, 0.87), creamMask * 0.36);
         vec3 furAlbedo = pHarm * pHarm;
 
-        // Soft plush subsurface-style wrap diffuse (never harsh plastic!)
+        // Soft plush subsurface-style wrap diffuse + gentle front studio fill so cheeks never fall into muddy shadow!
         float ndl = dot(N, L);
-        float wrapDiff = clamp((ndl + 0.42) / 1.42, 0.0, 1.0);
-        float hemi = 0.52 + 0.48 * N.y;
+        float wrapDiff = clamp((ndl + 0.55) / 1.55, 0.0, 1.0);
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float frontFill = (0.40 + 0.60 * ndv) * mix(0.28, 0.52, uInspectMix);
+        float hemi = 0.54 + 0.46 * N.y;
 
-        // Warm sunlit key + cool Song-canyon mountain sky fill + bounce from mist below
-        vec3 keyLight = vec3(1.06, 0.99, 0.89) * wrapDiff * 0.78;
-        vec3 skyFill  = mix(vec3(0.42, 0.50, 0.58), vec3(0.70, 0.80, 0.89), hemi) * 0.54;
-        vec3 col = furAlbedo * (keyLight + skyFill);
+        vec3 keyLight = vec3(1.12, 1.04, 0.94) * wrapDiff * 0.86;
+        vec3 skyFill  = mix(vec3(0.46, 0.54, 0.62), vec3(0.76, 0.84, 0.92), hemi) * 0.56;
+        vec3 warmBounce = vec3(0.98, 0.92, 0.84) * frontFill;
+        vec3 col = furAlbedo * (keyLight + skyFill + warmBounce);
 
         // Tactile peach-fuzz velvet rim sheen along rounded cheeks, ears & plush tail
-        float ndv = clamp(dot(N, V), 0.0, 1.0);
-        float fuzzRim = pow(1.0 - ndv, 2.45);
-        float sunBack = 0.52 + 0.48 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0);
-        vec3 velvetTint = mix(furAlbedo * 1.25 + vec3(0.14, 0.11, 0.08), vec3(0.95, 0.90, 0.80), 0.56);
-        col += velvetTint * fuzzRim * sunBack * 0.38;
+        float fuzzRim = pow(1.0 - ndv, 2.35);
+        float sunBack = 0.58 + 0.42 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 velvetTint = mix(furAlbedo * 1.25 + vec3(0.16, 0.13, 0.09), vec3(0.98, 0.94, 0.86), 0.58);
+        col += velvetTint * fuzzRim * sunBack * 0.40;
 
-        // Natural canyon-mist emergence: veiled softly inside distant chasm clouds, crystal-clear up close & on Hero Inspect
+        // Natural canyon-mist emergence: crystal-clear on Hero Inspect (zero gray wash!)
         float dist = length(cameraPosition - vWorldPos);
-        float farVeil = smoothstep(32.0, 64.0, dist) * (1.0 - uInspectMix * 0.55);
-        float fd = uFogDensity * dist * mix(0.88, 0.24, uInspectMix);
-        float fogF = clamp(max(1.0 - exp(-(fd * fd)), farVeil * 0.88), 0.0, mix(0.92, 0.42, uInspectMix));
+        float farVeil = smoothstep(32.0, 64.0, dist) * (1.0 - uInspectMix * 0.85);
+        float fd = uFogDensity * dist * mix(0.84, 0.12, uInspectMix);
+        float fogF = clamp(max(1.0 - exp(-(fd * fd)), farVeil * 0.84), 0.0, mix(0.90, 0.18, uInspectMix));
         col = mix(col, uFogColor, fogF);
 
         float alpha = clamp(uOpacity * (1.0 - farVeil * 0.65), 0.0, 1.0);
@@ -194,6 +313,89 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
       }
     `
   });
+}
+
+/**
+ * Inject the EXACT SAME Feishu living articulation field onto Standard/Physical/Basic detail materials
+ * (Daoist_Robe, Wudang_Charm_Gold, Wudang_Charm_Cord, Eyes_Obsidian, Eye_Catchlights, Nose_And_Whiskers)
+ * so ZERO sleeves, Bagua emblems, eyes, or whiskers EVER detach or clip through Body_Plush!
+ */
+export function patchFeishuDetailMaterial(mat, sharedUniforms, detailKind = 3.0) {
+  if (!mat) return mat;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = sharedUniforms.uTime;
+    shader.uniforms.uPhase = sharedUniforms.uPhase;
+    shader.uniforms.uBank = sharedUniforms.uBank;
+    shader.uniforms.uPerch = sharedUniforms.uPerch;
+    shader.uniforms.uFlap = sharedUniforms.uFlap;
+    shader.uniforms.uCrouch = sharedUniforms.uCrouch;
+    shader.uniforms.uHeadYaw = sharedUniforms.uHeadYaw;
+    shader.uniforms.uHeadPitch = sharedUniforms.uHeadPitch;
+    shader.uniforms.uBlink = sharedUniforms.uBlink;
+    shader.uniforms.uLift = sharedUniforms.uLift;
+    shader.uniforms.uSpeed = sharedUniforms.uSpeed;
+    shader.uniforms.uDetailPartKind = { value: detailKind };
+
+    // MeshBasicMaterial (e.g., Eye_Catchlights) wraps <beginnormal_vertex> inside #if defined(USE_ENVMAP)||defined(USE_SKINNING),
+    // which is stripped when envMap is absent! Always bypass <beginnormal_vertex> for MeshBasicMaterial so _fPosSync compiles cleanly!
+    const hasNormalChunk = !mat.isMeshBasicMaterial && shader.vertexShader.includes('#include <beginnormal_vertex>');
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>
+         uniform float uTime;
+         uniform float uPhase;
+         uniform float uBank;
+         uniform float uPerch;
+         uniform float uFlap;
+         uniform float uCrouch;
+         uniform float uHeadYaw;
+         uniform float uHeadPitch;
+         uniform float uBlink;
+         uniform float uLift;
+         uniform float uSpeed;
+         uniform float uDetailPartKind;
+         ${FEISHU_DEFORM_GLSL}`
+    );
+    if (hasNormalChunk) {
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+           vec3 _fPosSync = position;
+           vec3 _fNrmSync = objectNormal;
+           applyFeishuArticulation(
+             _fPosSync, _fNrmSync, vec2(0.0), uDetailPartKind,
+             uTime, uPhase, uBank, uPerch, uFlap,
+             uCrouch, uHeadYaw, uHeadPitch, uBlink,
+             uLift, uSpeed
+           );
+           objectNormal = _fNrmSync;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           transformed = _fPosSync;`
+        );
+    } else {
+      // MeshBasicMaterial (e.g., Eye_Catchlights) omits #include <beginnormal_vertex>: compute _fPosSync directly in <begin_vertex>!
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vec3 _fPosSync = position;
+         vec3 _fNrmSync = vec3(0.0, 1.0, 0.0);
+         applyFeishuArticulation(
+           _fPosSync, _fNrmSync, vec2(0.0), uDetailPartKind,
+           uTime, uPhase, uBank, uPerch, uFlap,
+           uCrouch, uHeadYaw, uHeadPitch, uBlink,
+           uLift, uSpeed
+         );
+         transformed = _fPosSync;`
+      );
+    }
+  };
+  mat.customProgramCacheKey = () => `feishu_detail_sync_v2_${detailKind}_${mat.type || 'std'}`;
+  mat.needsUpdate = true;
+  return mat;
 }
 
 /* ============================================================================
@@ -533,17 +735,17 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor, depthPreP
         float cloudCutBase = mix(0.62, 0.84, uInspectMix);
         float cloudCut = cloudCutBase + (1.0 - cloudCutBase) * smoothstep(0.18, 0.78, cloudWisp + headBeacon * 0.28 + ridge * 0.22);
 
-        // Sculptural Xuan-Indigo Ink-Bronze & 1612m Dawn-Gold Monument Palette
-        vec3 skyMist   = mix(uFogColor * 0.84, vec3(0.64, 0.54, 0.46), 0.32);
-        vec3 deepCloud = vec3(0.015, 0.028, 0.056);   // Deep Xuan-indigo ink-bronze shadow core
-        vec3 mistyJade = vec3(0.068, 0.115, 0.168);   // Refined Song celadon-bronze midtone
-        vec3 dawnGold  = vec3(0.98, 0.70, 0.26);      // Crisp sunrise Ming-gold bevels & scute ridges
-        vec3 palePeach = vec3(0.98, 0.80, 0.52);      // Luminous dawn rim halo
+        // Sculptural Xuan-Indigo Ink-Bronze & 1612m Dawn-Gold Monument Palette (bold contrast against bright dawn clouds!)
+        vec3 skyMist   = mix(uFogColor * 0.80, vec3(0.62, 0.52, 0.44), 0.30);
+        vec3 deepCloud = vec3(0.010, 0.020, 0.044);   // Deep Xuan-indigo ink-bronze shadow core
+        vec3 mistyJade = vec3(0.052, 0.098, 0.148);   // Refined Song celadon-bronze midtone
+        vec3 dawnGold  = vec3(1.04, 0.74, 0.28);      // Crisp sunrise Ming-gold bevels & scute ridges
+        vec3 palePeach = vec3(1.00, 0.82, 0.54);      // Luminous dawn rim halo
 
         float topDiff = clamp(dot(N, L_top) * 0.5 + 0.5, 0.0, 1.0);
         float keyDiff = clamp(dot(N, normalize(vec3(-0.35, 0.72, 0.60))) * 0.5 + 0.5, 0.0, 1.0);
         float backGlow = pow(clamp(dot(N, L_back) * 0.5 + 0.5, 0.0, 1.0), 1.5);
-        float maxAlpha = mix(0.88, 0.96, uInspectMix);
+        float maxAlpha = mix(0.92, 0.97, uInspectMix);
 
         vec3 col;
         float alpha;
@@ -554,23 +756,22 @@ export function createXuanwuMonumentMaterial({ partKind = 0, fogColor, depthPreP
           alpha = submergeY * (0.28 + 0.34 * cloudWisp) * (0.68 + 0.32 * fresnel);
         } else {
           // Sculpted Xuanwu Spirit: deep Xuan-indigo core contrast + clear hexagonal scutes/serpent scales + gilded Fresnel bevels
-          vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.16, 0.88, topDiff * 0.42 + keyDiff * 0.34 + ao * 0.30));
-          spiritCore = mix(spiritCore, vColor * (0.72 + 0.40 * keyDiff), (0.52 + 0.16 * uInspectMix) * (0.30 + 0.70 * ao));
+          vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.18, 0.88, topDiff * 0.40 + keyDiff * 0.36 + ao * 0.28));
+          spiritCore = mix(spiritCore, vColor * (0.70 + 0.42 * keyDiff), (0.54 + 0.16 * uInspectMix) * (0.26 + 0.74 * ao));
           // Deepen carved scute sutures & coil undersides for bold sculptural separation against the bright dawn sky
-          spiritCore *= mix(0.50, 1.08, ao);
-          // Restrained dawn-sky infusion (0.14 on vista, 0.05 on inspect) so Xuanwu reads with monumental contrast!
-          float hazeMix = mix(0.14, 0.05, uInspectMix) * (1.0 - 0.55 * headBeacon) * (1.0 - 0.42 * ridge);
+          spiritCore *= mix(0.36, 1.12, ao);
+          float hazeMix = mix(0.04, 0.015, uInspectMix) * (1.0 - 0.62 * headBeacon) * (1.0 - 0.48 * ridge);
           col = mix(spiritCore, skyMist, hazeMix);
 
           // Restrained sunrise gold kissing ONLY raised hexagonal scute bevels, dorsal serpent spines & grazing silhouette edges
-          float crispRidge = pow(ridge, 1.8);
-          float goldMask = clamp(fresnel * (0.28 + 0.62 * crispRidge) + rimSharp * 0.54 + backGlow * crispRidge * 0.34 + crispRidge * 0.24, 0.0, 1.0);
-          col = mix(col, dawnGold, goldMask * (0.60 + 0.14 * uInspectMix));
-          col += palePeach * rimSharp * (0.26 + 0.20 * crispRidge);
+          float crispRidge = pow(ridge, 1.55);
+          float goldMask = clamp(fresnel * (0.30 + 0.68 * crispRidge) + rimSharp * 0.64 + backGlow * crispRidge * 0.40 + crispRidge * 0.34, 0.0, 1.0);
+          col = mix(col, dawnGold, goldMask * (0.72 + 0.14 * uInspectMix));
+          col += palePeach * rimSharp * (0.32 + 0.24 * crispRidge);
 
-          // Crisp sculptural cloud-monument alpha (0.68..0.88 on vista, 0.86..0.96 on close inspection)
-          float interiorA = mix(0.68, 0.86, uInspectMix) * cloudCut;
-          float edgeA = (fresnel * 0.28 + crispRidge * 0.22 + headBeacon * 0.18) * (0.78 + 0.22 * cloudCut);
+          // Crisp sculptural cloud-monument alpha (0.82..0.94 on vista, 0.92..0.97 on close inspection)
+          float interiorA = mix(0.82, 0.92, uInspectMix) * cloudCut;
+          float edgeA = (fresnel * 0.26 + crispRidge * 0.26 + headBeacon * 0.20) * (0.82 + 0.18 * cloudCut);
           alpha = clamp(interiorA + edgeA, 0.0, maxAlpha) * submergeY;
         }
 
@@ -622,10 +823,10 @@ export function createXuanwuMistVeilMaterial({ fogColor, seed = 0.0 }) {
 
       void main() {
         if (uOpacity < 0.006) discard;
-        // Soft elliptical cloud-bank vignette (zero rectangular card edges!)
+        // Ultra-soft feather-out oval vignette (ZERO straight card or diagonal cutoff lines!)
         vec2 c = (vUv - 0.5) * 2.0;
-        float r2 = dot(c * vec2(1.0, 1.25), c * vec2(1.0, 1.25));
-        float env = 1.0 - smoothstep(0.14, 1.0, r2);
+        float r2 = dot(c * vec2(1.08, 1.38), c * vec2(1.08, 1.38));
+        float env = pow(1.0 - smoothstep(0.06, 0.92, r2), 1.65);
         if (env < 0.008) discard;
 
         // Billowing horizontal mountain wind flow across the Golden Summit (single fast 2-octave FBM + swirl)

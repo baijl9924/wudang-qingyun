@@ -21,21 +21,26 @@ import {
   renderShichenExport
 } from './v7-shichen-card.js?v=14';
 
-// Built-in stop catalog mirroring all 13 genuine Wudang 3D windows so behavior memory resolves cleanly
+// Built-in stop catalog mirroring all active 3D windows & Zixiao hotspots so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
   { id: 'taizipo_wall',       title: '九曲黄河墙 · 丹壁随山', altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
   { id: 'taizipo_steps',      title: '太子坡 · 青阶云门',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
   { id: 'fuzhen_gate',        title: '复真观 · 云岩初步',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'zixiao_hall',        title: '紫霄大殿 · 云外清都古匾', altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'twelve_beams',       title: '一柱十二梁 · 榫卯原理示意', altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'taiji_master',       title: '云深见势 · 宗师一招半式', altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'taiji_cloud',        title: '张三丰 · 太极拨云手',   altitudeM: 720,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_plaque',      title: '紫霄大殿 · 云外清都古匾', altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_dougong',     title: '紫霄殿 · 蓝匾彩绘斗拱', altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
   { id: 'zixiao_tiles',       title: '紫霄青瓦 · 孔雀天釉',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_axis',        title: '紫霄御道 · 拱门苍柏',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_censer',      title: '紫霄宝鼎 · 崇台檀香',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
   { id: 'nanyan_dragon',      title: '龙头香远眺 · 俯瞰七十二峰', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
   { id: 'nanyan_overview',    title: '南岩云崖 · 绝壁飞檐',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'feishu_nanyan',      title: '南岩小飞鼠 · 灵鼯掠云', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
   { id: 'nanyan_ancient_path',title: '南岩古神道 · 悬崖暮岚', altitudeM: 1180, actId: 'act3', motifId: 'nanyan_cliff' },
   { id: 'wudang_mists_cliff', title: '大岳太和 · 云海天柱',   altitudeM: 1310, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'jindian_2025',       title: '太和宫金殿 · 铜铸飞檐', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
-  { id: 'jinding_classic',    title: '天柱金殿 · 苍穹龙脊',   altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
-  { id: 'zijincheng_cloud_pavilion', title: '紫金城崖阁 · 云雾群峰', altitudeM: 1600, actId: 'act4', motifId: 'jinding_dawn' }
+  { id: 'dragon_incense',     title: '南岩绝壁 · 天下第一龙头香', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'golden_hall_3d',     title: '天柱金顶 · 大岳太和宫金殿', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
+  { id: 'xuanwu_summit',      title: '玄武龟蛇 · 水火既济云象', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
 ];
 
 const REALM_CHAPTERS = [
@@ -51,8 +56,8 @@ function mapAtlasItemFilter(item) {
   const act = String(item.act || '');
   const id = String(item.id || '').toLowerCase();
   if (cat.includes('金顶') || act.includes('第四境') || id.includes('jindian') || id.includes('jinding') || id.includes('sunrise') || id.includes('taihe') || id.includes('zijincheng')) return 'jinding';
-  if (cat.includes('南岩') || act.includes('第三境') || id.includes('nanyan') || id.includes('qiongtai') || id.includes('sanqing')) return 'nanyan';
-  if (cat.includes('紫霄') || act.includes('第二境') || id.includes('zixiao')) return 'zixiao';
+  if (cat.includes('南岩') || act.includes('第三境') || id.includes('nanyan')) return 'nanyan';
+  if (cat.includes('紫霄') || act.includes('第二境') || act.includes('琼台') || id.includes('zixiao') || id.includes('qiongtai') || id.includes('sanqing')) return 'zixiao';
   if (cat.includes('红墙') || act.includes('第一境') || id.includes('taizipo') || id.includes('fuzhen') || id.includes('yunyan') || id.includes('mozhen') || id.includes('wulong')) return 'redwall';
   return 'gate';
 }
@@ -1339,13 +1344,8 @@ export function initV7Epilogue({
     const it = atlasItems[idx];
     if (!it) return;
     if (wcatAltNumEl && wcatAltUnitEl) {
-      if (it._filter === 'warm') {
-        wcatAltNumEl.textContent = '拾暖';
-        wcatAltUnitEl.textContent = '人文';
-      } else {
-        wcatAltNumEl.textContent = String(it._altM);
-        wcatAltUnitEl.textContent = 'M';
-      }
+      wcatAltNumEl.textContent = String(it._altM);
+      wcatAltUnitEl.textContent = 'M';
     }
     if (wcatTitleEl) wcatTitleEl.textContent = it.title || '';
     if (wcatMetaEl) {
@@ -1645,7 +1645,7 @@ export function initV7Epilogue({
         const it = atlasItems[idx];
         const b = wcatRulerGuideEl.firstElementChild;
         if (b && it) {
-          b.textContent = it._filter === 'warm' ? `拾暖 · ${it.title.split('·')[0].trim()}` : `${it._altM}M · ${it.title.split('·')[0].trim()}`;
+          b.textContent = `${it._altM}M · ${it.title.split('·')[0].trim()}`;
         }
       }
       if (commit) {
@@ -1869,14 +1869,8 @@ export function initV7Epilogue({
       atlasItems = rawItems
         .filter((it) => !!sanitizeImagePath(it.img))
         .map((it) => {
-          let filter = mapAtlasItemFilter(it);
+          const filter = mapAtlasItemFilter(it);
           const altM = parseAltitudeM(it, filter);
-          // Keep monotonic altitude progression along the genuine Wudang mountain ascent
-          if (altM <= 300) filter = 'gate';
-          else if (altM <= 640) filter = 'redwall';
-          else if (altM <= 820) filter = 'zixiao';
-          else if (altM <= 1520) filter = 'nanyan';
-          else filter = 'jinding';
           return {
             ...it,
             img: sanitizeImagePath(it.img),

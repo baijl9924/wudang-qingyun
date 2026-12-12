@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=6';
+import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=8';
 
 export function buildMountainEnvironment({ scene, fogAct1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex = null }) {
 /* ============================================================================
@@ -46,10 +46,10 @@ function makeLightCurtainTexture(line1, line2, sub) {
     ctx.fillRect(-5, -5, 10, 10);
     ctx.restore();
 
-    // Crisp tracked subtitle below the hairline
+    // Crisp bold tracked subtitle below the hairline (high contrast against mist & dark stairs!)
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '500 40px "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
-    drawTrackedText(ctx, sub, W * 0.5, 588, 9);
+    ctx.font = '700 46px "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+    drawTrackedText(ctx, sub, W * 0.5, 592, 9);
   };
 
   paint();
@@ -139,17 +139,17 @@ function makeLightCurtainMaterial(tex, aspect, { warmBack = false } = {}) {
         float keepR = smoothstep(thR, thR + 0.055, rv);
         float rimR = (1.0 - smoothstep(thR + 0.006, thR + 0.10, rv)) * keepR * step(uReveal, 0.992);
 
-        // 2. Fine isotropic Xuan-paper & incense-ash grain erosion as viewer glides through (uDissolve: 0 -> 1)
-        float grain = vnoise(vUv * vec2(92.0, 34.0)) * 0.62 + vnoise(vUv * vec2(230.0, 86.0)) * 0.38;
-        float edgeD = uDissolve * 1.24 - 0.12;
-        float keepD = smoothstep(edgeD, edgeD + 0.032, grain);
-        float burn = step(0.001, uDissolve);
-        float dz = grain - edgeD;
+        // 2. Serene Song ink-mist radial feathering as viewer glides through (ZERO noisy gold confetti dots!)
+        float mistField = fbm(vUv * vec2(uAspect * 1.4, 2.2) + vec2(uTime * 0.08, 1.3)) * 0.52
+                        + (1.0 - length((vUv - vec2(0.5, 0.50)) * vec2(1.05, 1.50))) * 0.48;
+        float edgeD = uDissolve * 1.28 - 0.14;
+        float keepD = smoothstep(edgeD, edgeD + 0.18, mistField) * (1.0 - smoothstep(0.76, 1.0, uDissolve));
+        float mistHalo = step(0.001, uDissolve) * (1.0 - smoothstep(0.0, 0.20, mistField - edgeD)) * keepD;
 
-        // 3. Deep Song Pine-Soot Ink (main verse) & Luminous Cinnabar / Warm Gold Subtitle (adapts to dark red walls!)
+        // 3. Deep Song Pine-Soot Ink (main verse) & Rich Imperial Cinnabar / Antique Gold Subtitle (zero washed-out salmon!)
         float isSub = 1.0 - smoothstep(0.32, 0.38, vUv.y);
-        vec3 subCol = mix(vec3(0.48, 0.075, 0.042), vec3(0.90, 0.76, 0.47), uWarmBack);
-        vec3 inkCol = mix(vec3(0.012, 0.022, 0.038), subCol, isSub);
+        vec3 subCol = mix(vec3(0.36, 0.042, 0.022), vec3(0.96, 0.82, 0.48), uWarmBack);
+        vec3 inkCol = mix(vec3(0.010, 0.018, 0.032), subCol, isSub);
 
         // Sunlit gold-leaf sheen following the Bagua cursor across the calligraphy strokes!
         float spot = exp(-dot(dl, dl) * 6.5) * uLight.z;
@@ -157,21 +157,16 @@ function makeLightCurtainMaterial(tex, aspect, { warmBack = false } = {}) {
         vec3 goldSheen = vec3(1.16, 0.80, 0.24);
         inkCol = mix(inkCol, goldSheen, clamp(spot * 0.75 + band * 0.34, 0.0, 0.88));
 
-        // Reveal warm gold shimmer along condensing mist frontier
-        inkCol = mix(inkCol, vec3(1.22, 0.90, 0.38), clamp(rimR * 1.25, 0.0, 1.0));
+        // Subtle warm gold condensation shimmer & serene ink-mist fade
+        inkCol = mix(inkCol, vec3(1.10, 0.86, 0.44), clamp(rimR * 0.85, 0.0, 0.85));
+        inkCol = mix(inkCol, vec3(0.76, 0.78, 0.80), clamp(mistHalo * 0.58 + uDissolve * 0.36, 0.0, 0.78));
 
-        // Dissolve gilded incense-ember edge (Song ink -> antique bronze -> fine sunlit gold sparks -> mist!)
-        float scorch = burn * max(1.0 - smoothstep(0.06, 0.42, dz), smoothstep(0.0, 0.18, uDissolve));
-        inkCol = mix(inkCol, vec3(0.54, 0.30, 0.08), scorch * 0.82);
-        float ember = burn * (1.0 - smoothstep(0.0, 0.036, dz));
-        inkCol += vec3(1.48, 0.96, 0.28) * ember * 1.42;
-
-        // Subtle zero-at-edges Xuan-mist pillow (boosted gently against deep cinnabar walls for crisp legibility!)
-        float edgeMask = smoothstep(0.0, 0.24, vUv.x) * smoothstep(0.0, 0.24, 1.0 - vUv.x)
-                       * smoothstep(0.0, 0.26, vUv.y) * smoothstep(0.0, 0.26, 1.0 - vUv.y);
-        vec2 vc = (vUv - vec2(0.5, 0.50)) * vec2(1.90, 2.20);
-        float mistVeil = exp(-dot(vc, vc) * 1.80) * edgeMask * mix(0.16, 0.28, uWarmBack) * (1.0 - uDissolve) * uReveal;
-        vec3 auraCol = mix(vec3(0.92, 0.94, 0.95), vec3(0.96, 0.94, 0.89), uWarmBack);
+        // Subtle zero-at-edges Xuan-mist pillow (rich readability behind sky/crimson poetry!)
+        float edgeMask = smoothstep(0.0, 0.22, vUv.x) * smoothstep(0.0, 0.22, 1.0 - vUv.x)
+                       * smoothstep(0.0, 0.24, vUv.y) * smoothstep(0.0, 0.24, 1.0 - vUv.y);
+        vec2 vc = (vUv - vec2(0.5, 0.50)) * vec2(1.80, 2.05);
+        float mistVeil = exp(-dot(vc, vc) * 1.48) * edgeMask * mix(0.40, 0.46, uWarmBack) * (1.0 - uDissolve) * uReveal;
+        vec3 auraCol = mix(vec3(0.95, 0.96, 0.96), vec3(0.97, 0.95, 0.90), uWarmBack);
 
         float strokeA = aGlyph * keepR * keepD;
         float veilBack = mistVeil * (1.0 - strokeA);
@@ -200,20 +195,20 @@ const CURTAIN_SPECS = [
     sub: '五云楼顶层穿斗榫卯示意 · 600M → 780M'
   },
   {
-    x: 0.0, yBase: 2.95, z: -62.5,
+    x: 0.0, yBase: 3.58, z: -62.5,
     inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
     line1: '太极拨云越清岚', line2: '以柔克刚步重天',
     sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
   {
-    x: 0.0, yBase: TERRACE2_Y + 2.35, z: -79.0, warmBack: true,
-    inFar: 16.5, inNear: 9.4, outFar: 7.0, outNear: 3.2,
+    x: 0.0, yBase: TERRACE2_Y + 2.40, z: -71.4, warmBack: true,
+    inFar: 10.0, inNear: 6.2, outFar: 4.8, outNear: 2.2,
     line1: '紫霄崇台映晴空', line2: '重檐歇山出云间',
     sub: '第二境 · 紫霄福地 · ALT 780M'
   },
   {
-    x: -1.2, yBase: TERRACE3_Y + 1.45, z: -132.5,
-    inFar: 17.5, inNear: 9.8, outFar: 7.2, outNear: 3.2,
+    x: -1.1, yBase: TERRACE3_Y + 2.30, z: -128.5,
+    inFar: 16.5, inNear: 9.2, outFar: 7.4, outNear: 3.8,
     line1: '绝壁生观', line2: '云崖问道',
     sub: '第三境 · 南岩绝壁 · ALT 1050M'
   },
@@ -309,19 +304,19 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
         vec3 baseCol = mix(vec3(${peakColA}), vec3(${peakColB}), uMorningMix);
         baseCol *= (0.78 + 0.32 * cliffCrease);
         baseCol = mix(baseCol, baseCol * vec3(1.06, 0.92, 0.80), uDawnMix * 0.58);
-        vec3 mistBase = mix(uFogColor * 0.92, vec3(0.84, 0.89, 0.92), 0.35 + 0.25 * uMorningMix);
-        mistBase = mix(mistBase, vec3(0.92, 0.84, 0.70), uDawnMix * 0.72);
+        vec3 mistBase = mix(uFogColor * 0.86, vec3(0.68, 0.75, 0.80), 0.32 + 0.22 * uMorningMix);
+        mistBase = mix(mistBase, vec3(0.80, 0.70, 0.56), uDawnMix * 0.68);
         vec3 col = mix(mistBase, baseCol, valleyMist);
-        vec3 rimCol = mix(vec3(0.86, 0.85, 0.78), vec3(0.94, 0.90, 0.80), uMorningMix);
-        rimCol = mix(rimCol, vec3(0.96, 0.80, 0.50), uDawnMix);
+        vec3 rimCol = mix(vec3(0.76, 0.75, 0.68), vec3(0.84, 0.80, 0.70), uMorningMix);
+        rimCol = mix(rimCol, vec3(0.88, 0.72, 0.44), uDawnMix);
         col = mix(col, rimCol, ridgeBand * (${rimGain.toFixed(2)} + uDawnMix * 0.12));
 
         // Churning mountain-waist cloud sea ribbon
         float cWave = 0.5 + 0.5 * sin(a * 5.0 + uTime * 0.09 + vUv.y * 14.0);
         float beltD = (vUv.y - 0.30) / 0.14;
         float belt = exp(-(beltD * beltD)) * (0.55 + 0.45 * cWave) * ${cloudBelt.toFixed(2)};
-        vec3 cloudCol = mix(uFogColor * 0.94, vec3(0.86, 0.89, 0.91), 0.40 + 0.20 * uMorningMix);
-        cloudCol = mix(cloudCol, vec3(0.90, 0.80, 0.64), uDawnMix * 0.72);
+        vec3 cloudCol = mix(uFogColor * 0.88, vec3(0.72, 0.77, 0.80), 0.38 + 0.18 * uMorningMix);
+        cloudCol = mix(cloudCol, vec3(0.78, 0.68, 0.54), uDawnMix * 0.68);
         col = mix(col, cloudCol, clamp(belt, 0.0, 0.76));
         col = mix(col, uFogColor, ${(fogBlend).toFixed(2)} * (1.0 - ridgeBand * 0.45));
         // Keep distant peaks deeper than horizon fog so Act 4 skyline reads as layered indigo ridges, not bright cones
@@ -403,7 +398,7 @@ function makeCraggyCliffMat({ seed = 0.0, baseColA = '0.16, 0.27, 0.37', baseCol
         // Rolling valley mist surging around cliff waist
         float mNoise = vn(vec2(x * 1.4 - uTime * 0.08, vUv.y * 4.5));
         float waistMist = (1.0 - smoothstep(0.08, 0.56, vUv.y)) * (0.48 + 0.52 * mNoise);
-        vec3 mistCol = mix(uFogColor * 0.96, vec3(0.90, 0.93, 0.95), 0.45 + 0.20 * uMorningMix);
+        vec3 mistCol = mix(uFogColor * 0.88, vec3(0.76, 0.81, 0.85), 0.40 + 0.18 * uMorningMix);
         vec3 col = mix(rock, mistCol, clamp(waistMist * 0.86, 0.0, 0.92));
         col = mix(col, uFogColor, ${fogMix.toFixed(2)});
         gl_FragColor = vec4(col, mask * edgeFade * ${opacity.toFixed(2)});
@@ -761,7 +756,7 @@ function smooth01(val, edge0, edge1) {
   return x * x * (3 - 2 * x);
 }
 
-function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc, mouseSmooth, archPortalMat, archPortalMesh }) {
+function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc, mouseSmooth, archPortalMat, archPortalMesh, state = null }) {
   const gateTarget = gateActive ? 1 : 0;
   curtainWordGate = gateTarget
     ? Math.min(1, curtainWordGate + dt / 0.9)
@@ -776,8 +771,8 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     const rev = 1.0 - smooth01(dist, c.inNear, c.inFar);
     const rawDis = THREE.MathUtils.clamp((c.outFar - dist) / (c.outFar - c.outNear), 0, 1);
 
-    // Smooth rate-limited dissolve progression for unhurried forward glide-through
-    if (dist < -9.0) c.ov = rawDis;
+    // Smooth rate-limited dissolve progression; snap immediately when camera teleports past curtain (dist < 0)!
+    if (dist < 0.0) c.ov = rawDis;
     else c.ov = rawDis > c.ov ? Math.min(rawDis, c.ov + dt / 0.55) : Math.max(rawDis, c.ov - dt / 0.85);
     const dis = c.ov * c.ov * (3.0 - 2.0 * c.ov);
 
@@ -799,6 +794,7 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     u.uReveal.value = rev;
     u.uDissolve.value = dis;
     u.uOpacity.value = Math.min(1.0, rev * 5.5) * (1.0 - dis * 0.35) * (curtainWordGate * curtainWordGate);
+    c.visAlpha = vis ? (u.uOpacity.value * (1.0 - dis)) : 0.0;
 
     if (vis) {
       const hit = raycaster.intersectObject(c.mesh, false)[0];
@@ -812,6 +808,8 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
       }
     }
   }
+  if (state && curtainEntries[3]) state.act2CurtainVis = curtainEntries[3].visAlpha || 0.0;
+  if (state && curtainEntries[5]) state.act4CurtainVis = curtainEntries[5].visAlpha || 0.0;
 
   // Update Arched Cloud-Light Portal Curtain inside Zixiao Archway (z = -66.56)
   const archDist = camera.position.z - (STAIR_Z1 - 0.36); // >0 approaching from Terrace 1 / Cloud Bridge

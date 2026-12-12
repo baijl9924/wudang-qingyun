@@ -1,8 +1,8 @@
 import {
-  WINDOWS, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
+  WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
-} from './scene-data.js?v=6';
+} from './scene-data.js?v=8';
 import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=3';
 
 /**
@@ -59,9 +59,17 @@ export function createScrollAndPortalController({
       actId: w.actId,
       motifId: w.motifId
     })),
+    ...ZIXIAO_HOTSPOTS.map((sp) => ({
+      id: sp.id,
+      title: sp.title,
+      altitudeM: sp.altitudeM,
+      actId: sp.actId,
+      motifId: sp.motifId
+    })),
     { id: 'twelve_beams', title: TWELVE_BEAMS_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
     { id: TAIJI_MASTER_INFO.id, title: TAIJI_MASTER_INFO.title, altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
     { id: TAIJI_CLOUD_INFO.id, title: TAIJI_CLOUD_INFO.title, altitudeM: 720, actId: 'act2', motifId: 'zixiao_music' },
+    { id: ZIXIAO_CENSER_INFO.id, title: ZIXIAO_CENSER_INFO.title, altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
     { id: FEISHU_INFO.id, title: FEISHU_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
     { id: DRAGON_INFO.id, title: DRAGON_INFO.title, altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
     { id: GOLDEN_HALL_INFO.id, title: GOLDEN_HALL_INFO.title, altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
@@ -404,7 +412,7 @@ export function createScrollAndPortalController({
 
   const interlude = createWudangInterlude({
     frameCount: 360,
-    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=5',
+    manifestUrl: '/real_v7/prologue_mix/manifest.json?v=6',
     onReveal3D: () => {
       if (preReplayP !== null) {
         restoreProgressAfterReplay(preReplayP);
@@ -430,9 +438,9 @@ export function createScrollAndPortalController({
       document.getElementById('stageCaption').classList.add('visible');
       document.getElementById('scrollCue').classList.add('show');
       if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
-      if (state.preferredSound) {
+      if (state.preferredSound && !wudangAudio.isSoundOn()) {
         audioHooks.initAudio({ fadeSec: 1.2, playEntryBell: false });
-      } else {
+      } else if (!state.preferredSound) {
         state.audioOn = false;
         wudangAudio.setSoundEnabled(false, 0.30);
         audioHooks.syncAudioUI();

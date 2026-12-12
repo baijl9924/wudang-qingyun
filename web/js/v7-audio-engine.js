@@ -27,7 +27,7 @@
  *   - Continuous unbroken mountain stream across Prologue -> Act 1 dissolve.
  */
 
-const CACHE_VER = 'v=3';
+const CACHE_VER = 'v=6';
 
 const SOUNDTRACK_URLS = {
   prologue: `/soundtrack/oss_prologue_meditation01_62s.mp3?${CACHE_VER}`,
@@ -67,7 +67,7 @@ export const PENTATONIC_RATES = Object.freeze({
   QING_C5: 1.33484  // +5 st (C5)
 });
 
-const BELL_ALLOWED_RATES = [0.74915, 0.84090, 1.00000, 1.12246, 1.25992];
+const BELL_ALLOWED_RATES = [0.74915, 0.84090, 1.00000, 1.12246];
 const QING_ALLOWED_RATES = [0.74915, 0.84090, 1.00000, 1.12246, 1.33484];
 
 function quantizePentatonicRate(rate, allowed) {
@@ -269,12 +269,19 @@ class WudangAudioEngine {
           if (this.masterGain) {
             const now = this.ctx.currentTime;
             this.masterGain.gain.cancelScheduledValues(now);
-            this.masterGain.gain.setTargetAtTime(EPS_FLOOR, now, 0.025);
+            this.masterGain.gain.setTargetAtTime(EPS_FLOOR, now, 0.022);
           }
-          this.ctx.suspend().catch(() => {});
+          clearTimeout(this._visSuspendTimer);
+          this._visSuspendTimer = setTimeout(() => {
+            if (document.hidden && this.ctx && this.ctx.state === 'running') {
+              this.ctx.suspend().catch(() => {});
+            }
+          }, 75);
         } catch (_) {}
       }
     } else {
+      clearTimeout(this._visSuspendTimer);
+      this._visSuspendTimer = null;
       const shouldResume = this.soundOn && (this._wasRunningBeforeHidden || this.ctx.state === 'suspended');
       this._wasRunningBeforeHidden = false;
       if (shouldResume) {
@@ -292,6 +299,14 @@ class WudangAudioEngine {
   }
 
   dispose() {
+    if (this._muteSuspendTimer) {
+      clearTimeout(this._muteSuspendTimer);
+      this._muteSuspendTimer = null;
+    }
+    if (this._visSuspendTimer) {
+      clearTimeout(this._visSuspendTimer);
+      this._visSuspendTimer = null;
+    }
     if (this._visibilityAttached && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this._onVisibilityChange);
       this._visibilityAttached = false;
@@ -306,12 +321,33 @@ class WudangAudioEngine {
         try { entry.src.disconnect(); } catch (_) {}
         try { entry.gain.disconnect(); } catch (_) {}
         if (entry.filter) { try { entry.filter.disconnect(); } catch (_) {} }
+        if (entry.hallLpf) { try { entry.hallLpf.disconnect(); } catch (_) {} }
         if (entry.panner) { try { entry.panner.disconnect(); } catch (_) {} }
       }
     }
     this.paramState.clear();
+    this.buffers = {};
+    this.loadPromises = {};
+    this.activeOneShotCount = 0;
+    this.activeWaterVoices = 0;
+    this.midRequested = false;
+    this.summitRequested = false;
+    this.sfxRequested = false;
     this._pinkNoiseBuffer = null;
     this._wasRunningBeforeHidden = false;
+    this.masterGain = null;
+    this.reverbReturnGain = null;
+    this.musicReverbSend = null;
+    this.sfxReverbSend = null;
+    this.musicDuckBus = null;
+    this.musicBus = null;
+    this.sfxBus = null;
+    this.ambienceBus = null;
+    this.masterLimiter = null;
+    this.reverbConvolver = null;
+    this.dryBus = null;
+    this.reverbSendHPF = null;
+    this.ambienceReverbSend = null;
     this.soundOn = false;
     this.initialized = false;
     this.sceneMode = 'idle';
@@ -364,39 +400,45 @@ class WudangAudioEngine {
       this.dryBus.gain.setValueAtTime(1.0, ctx.currentTime);
       this.dryBus.connect(master);
 
+      this.reverbSendHPF = ctx.createBiquadFilter();
+      this.reverbSendHPF.type = 'highpass';
+      this.reverbSendHPF.frequency.setValueAtTime(165, ctx.currentTime);
+      this.reverbSendHPF.Q.setValueAtTime(0.707, ctx.currentTime);
+
       this.reverbConvolver = ctx.createConvolver();
       this.reverbConvolver.normalize = false;
       this.reverbConvolver.buffer = buildMountainHallIR(ctx, 3.2);
+      this.reverbSendHPF.connect(this.reverbConvolver);
 
       this.reverbReturnGain = ctx.createGain();
       this.reverbReturnGain.gain.setValueAtTime(0.22, ctx.currentTime);
       this.reverbConvolver.connect(this.reverbReturnGain);
       this.reverbReturnGain.connect(master);
 
-      // 4. Music Bus -> MusicDuckBus -> Dry + Subtle Reverb Send
+      // 4. Music Bus -> MusicDuckBus -> Dry + Subtle Reverb Send (restrained to prevent double-wash!)
       this.musicBus = ctx.createGain();
       this.musicBus.gain.setValueAtTime(1.0, ctx.currentTime);
       this.musicDuckBus = ctx.createGain();
       this.musicDuckBus.gain.setValueAtTime(1.0, ctx.currentTime);
       this.musicReverbSend = ctx.createGain();
-      this.musicReverbSend.gain.setValueAtTime(0.11, ctx.currentTime);
+      this.musicReverbSend.gain.setValueAtTime(0.06, ctx.currentTime);
 
       this.musicBus.connect(this.musicDuckBus);
       this.musicDuckBus.connect(this.dryBus);
       this.musicDuckBus.connect(this.musicReverbSend);
-      this.musicReverbSend.connect(this.reverbConvolver);
+      this.musicReverbSend.connect(this.reverbSendHPF);
 
       // 5. Ambience Bus -> Dry + Natural Glue Reverb Send
       this.ambienceBus = ctx.createGain();
       this.ambienceBus.gain.setValueAtTime(1.0, ctx.currentTime);
       this.ambienceReverbSend = ctx.createGain();
-      this.ambienceReverbSend.gain.setValueAtTime(0.18, ctx.currentTime);
+      this.ambienceReverbSend.gain.setValueAtTime(0.16, ctx.currentTime);
 
       this.ambienceBus.connect(this.dryBus);
       this.ambienceBus.connect(this.ambienceReverbSend);
-      this.ambienceReverbSend.connect(this.reverbConvolver);
+      this.ambienceReverbSend.connect(this.reverbSendHPF);
 
-      // 6. SFX / Foley Bus -> Dry + Lush Altitude-Responsive Reverb Send
+      // 6. SFX / Foley Bus -> Dry + Lush Altitude-Responsive HPF Reverb Send (zero sub-bass reverb mud!)
       this.sfxBus = ctx.createGain();
       this.sfxBus.gain.setValueAtTime(1.0, ctx.currentTime);
       this.sfxReverbSend = ctx.createGain();
@@ -404,7 +446,7 @@ class WudangAudioEngine {
 
       this.sfxBus.connect(this.dryBus);
       this.sfxBus.connect(this.sfxReverbSend);
-      this.sfxReverbSend.connect(this.reverbConvolver);
+      this.sfxReverbSend.connect(this.reverbSendHPF);
 
       this.initialized = true;
       return ctx;
@@ -515,22 +557,26 @@ class WudangAudioEngine {
 
     try {
       const ctx = this.ctx;
+      const buf = this.buffers[key];
       const src = ctx.createBufferSource();
-      src.buffer = this.buffers[key];
+      src.buffer = buf;
       src.loop = true;
+      // Full seamless crossfaded endpoints (mastered wrap_jump < 0.0005; preserve Xing/LAME decoded duration intact!)
+      src.loopStart = 0.0;
+      src.loopEnd = buf.duration;
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(Math.max(EPS_FLOOR, initialGain), ctx.currentTime);
 
       let panner = null;
       let filter = null;
+      let hallLpf = null;
 
       if (key === 'stream') {
-        // Preserve natural crisp water sparkle (removed the old muffled 2200 Hz LPF!)
-        // Only apply a silky 11 kHz air filter + off-axis stereo brook placement
+        // Silky warm mountain brook LPF + off-axis stereo brook placement
         filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(11500, ctx.currentTime);
+        filter.frequency.setValueAtTime(9800, ctx.currentTime);
         filter.Q.setValueAtTime(0.6, ctx.currentTime);
         panner = this.createPanner(-0.34);
         src.connect(filter);
@@ -538,18 +584,23 @@ class WudangAudioEngine {
         gain.connect(panner);
         panner.connect(this.ambienceBus);
       } else if (key === 'wind') {
-        // Altitude-responsive pine wind air shelf + gently drifting stereo field
+        // Warm Wudang pine-wind (松涛) shelf + interior hall occlusion LPF + gently drifting stereo field
         filter = ctx.createBiquadFilter();
         filter.type = 'highshelf';
-        filter.frequency.setValueAtTime(3800, ctx.currentTime);
-        filter.gain.setValueAtTime(-1.5, ctx.currentTime);
+        filter.frequency.setValueAtTime(3600, ctx.currentTime);
+        filter.gain.setValueAtTime(-1.8, ctx.currentTime);
+        hallLpf = ctx.createBiquadFilter();
+        hallLpf.type = 'lowpass';
+        hallLpf.frequency.setValueAtTime(14000, ctx.currentTime);
+        hallLpf.Q.setValueAtTime(0.55, ctx.currentTime);
         panner = this.createPanner(0.18);
         src.connect(filter);
-        filter.connect(gain);
+        filter.connect(hallLpf);
+        hallLpf.connect(gain);
         gain.connect(panner);
         panner.connect(this.ambienceBus);
       } else if (key === 'act23') {
-        // Gentle sheen filter opening with elevation
+        // Gentle sheen filter opening with elevation & warming slightly inside Zixiao Hall
         filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
         filter.frequency.setValueAtTime(14000, ctx.currentTime);
@@ -562,10 +613,10 @@ class WudangAudioEngine {
         gain.connect(this.musicBus);
       }
 
-      src.start(0);
+      src.start(0, 0);
       const genId = (this.loopGen[key] || 0) + 1;
       this.loopGen[key] = genId;
-      const entry = { key, genId, src, gain, panner, filter };
+      const entry = { key, genId, src, gain, panner, filter, hallLpf };
       this.loops[key] = entry;
       return entry;
     } catch (_) {
@@ -580,6 +631,9 @@ class WudangAudioEngine {
     this.loopGen[key] = (this.loopGen[key] || 0) + 1;
     delete this.loops[key];
     this.paramState.delete(`loop:${key}`);
+    this.paramState.delete(`filter:${key}`);
+    this.paramState.delete(`lpf:${key}`);
+    this.paramState.delete(`pan:${key}`);
     const now = this.ctx.currentTime;
     try {
       entry.gain.gain.cancelScheduledValues(now);
@@ -596,6 +650,7 @@ class WudangAudioEngine {
       try { entry.src.disconnect(); } catch (_) {}
       try { entry.gain.disconnect(); } catch (_) {}
       if (entry.filter) { try { entry.filter.disconnect(); } catch (_) {} }
+      if (entry.hallLpf) { try { entry.hallLpf.disconnect(); } catch (_) {} }
       if (entry.panner) { try { entry.panner.disconnect(); } catch (_) {} }
     }, Math.round(fadeSec * 1000) + 120);
   }
@@ -605,6 +660,10 @@ class WudangAudioEngine {
    */
   async setSoundEnabled(on, fadeSec = 0.35) {
     this.soundOn = !!on;
+    if (this._muteSuspendTimer) {
+      clearTimeout(this._muteSuspendTimer);
+      this._muteSuspendTimer = 0;
+    }
     if (!this.ctx) {
       if (this.soundOn) this.ensureContext();
       else return false;
@@ -618,21 +677,30 @@ class WudangAudioEngine {
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setTargetAtTime(target, now, Math.max(0.06, fadeSec * 0.38));
     this.paramState.set('master', { val: target, ts: performance.now() });
+    if (!this.soundOn) {
+      // Suspend AudioContext after fade-out completes so muted playback uses 0% CPU/battery!
+      this._muteSuspendTimer = setTimeout(() => {
+        this._muteSuspendTimer = 0;
+        if (!this.soundOn && this.ctx && this.ctx.state === 'running') {
+          try { this.ctx.suspend().catch(() => {}); } catch (_) {}
+        }
+      }, Math.round((fadeSec + 0.16) * 1000));
+    }
     return this.soundOn;
   }
 
   /**
-   * Smoothly adapt shared mountain/hall reverb tail with elevation (180m -> 1612m).
+   * Smoothly adapt shared mountain/hall reverb tail with elevation (180m -> 1612m) & interior shelter.
    */
-  setAltitudeAcoustics(altitudeM) {
+  setAltitudeAcoustics(altitudeM, hallMix = 0.0) {
     this.currentAltitudeM = altitudeM;
     if (!this.ctx || !this.reverbReturnGain) return;
     const elevFrac = clamp((altitudeM - 450) / (1612 - 450), 0, 1);
-    const wet = lerp(0.18, 0.42, elevFrac);
+    const wet = lerp(lerp(0.18, 0.40, elevFrac), 0.34, clamp(hallMix, 0, 1));
     this.currentReverbWet = wet;
     this.setSmoothParam('reverb:return', this.reverbReturnGain.gain, wet, 0.55, 0.004);
-    this.setSmoothParam('reverb:sfxSend', this.sfxReverbSend.gain, lerp(0.28, 0.52, elevFrac), 0.55, 0.005);
-    this.setSmoothParam('reverb:musicSend', this.musicReverbSend.gain, lerp(0.08, 0.16, elevFrac), 0.55, 0.003);
+    this.setSmoothParam('reverb:sfxSend', this.sfxReverbSend.gain, lerp(0.28, 0.50, elevFrac), 0.55, 0.005);
+    this.setSmoothParam('reverb:musicSend', this.musicReverbSend.gain, lerp(0.045, 0.095, elevFrac), 0.55, 0.003);
   }
 
   /**
@@ -801,7 +869,7 @@ class WudangAudioEngine {
     }
 
     if (act1Loop) {
-      const initAct1 = inEpilogue ? 0.24 : (currentP < 0.45 || !this.loops.act23 ? 0.62 : EPS_FLOOR);
+      const initAct1 = inEpilogue ? 0.24 : (currentP < 0.45 || (!this.loops.act23 && !this.loops.act4) ? 0.62 : EPS_FLOOR);
       this.setSmoothParam('loop:act1', act1Loop.gain.gain, initAct1, 0.55, 0.001, true);
     }
     if (streamLoop) {
@@ -828,9 +896,11 @@ class WudangAudioEngine {
 
   ensureMidTracks({ inEpilogue = false, epilogueFrac = 0 } = {}) {
     if (!this.ctx) return;
-    if (this.buffers.act23 && this.buffers.wind) {
-      this.ensureLoop('act23', EPS_FLOOR);
-      this.ensureLoop('wind', EPS_FLOOR);
+    const epilogueNow = inEpilogue || this.sceneMode === 'epilogue';
+    const summitHolding = !epilogueNow && this.currentProgress > 0.88 && !!this.loops.act4;
+    if (this.buffers.act23 && (epilogueNow || this.buffers.wind)) {
+      if (!summitHolding) this.ensureLoop('act23', EPS_FLOOR);
+      if (!epilogueNow) this.ensureLoop('wind', EPS_FLOOR);
       return;
     }
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -844,9 +914,11 @@ class WudangAudioEngine {
         this.midRetryAfter = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 4000;
       }
       if (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue') return;
-      if (this.buffers.act23) this.ensureLoop('act23', EPS_FLOOR);
-      if (this.buffers.wind) this.ensureLoop('wind', EPS_FLOOR);
-      if (this.sceneMode === 'epilogue' || (inEpilogue && reqGen === this.actSwitchGen)) {
+      const nowEpi = this.sceneMode === 'epilogue' || (inEpilogue && reqGen === this.actSwitchGen);
+      const nowSummitHold = !nowEpi && this.currentProgress > 0.88 && !!this.loops.act4;
+      if (!nowSummitHold && this.buffers.act23) this.ensureLoop('act23', EPS_FLOOR);
+      if (!nowEpi && this.buffers.wind) this.ensureLoop('wind', EPS_FLOOR);
+      if (nowEpi) {
         this.updateEpilogueMix(Math.max(0.5, this.lastEpilogueFrac || epilogueFrac));
       } else if (this.sceneMode === 'scene3d' && this.lastMixArgs) {
         this.updateScene3DMix(this.lastMixArgs);
@@ -885,9 +957,9 @@ class WudangAudioEngine {
    * All tracks are remastered to -16 LUFS & diatonic C/Am/Dm, so sin/cos
    * crossfades hold perceived energy rock-steady with zero Act 4 loudness jump!
    */
-  updateScene3DMix({ currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, elapsedSec = 0 }) {
+  updateScene3DMix({ currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix = 0, elapsedSec = 0 }) {
     this.currentProgress = currentP;
-    this.lastMixArgs = { currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, elapsedSec };
+    this.lastMixArgs = { currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix, elapsedSec };
     if (!this.ctx || !this.soundOn) return;
     const modeChanged = this.sceneMode !== 'scene3d';
     this.sceneMode = 'scene3d';
@@ -895,8 +967,9 @@ class WudangAudioEngine {
     if (currentP >= 0.24) this.ensureMidTracks({ inEpilogue: false });
     if (currentP >= 0.56) this.ensureSummitTrack();
 
-    // Update altitude-adaptive mountain reverb space
-    this.setAltitudeAcoustics(altitudeM);
+    const hallMix = clamp(hallInteriorMix || 0, 0, 1);
+    // Update altitude-adaptive mountain & interior timber-hall reverb space
+    this.setAltitudeAcoustics(altitudeM, hallMix);
 
     // Equal-power crossfade weights — defer fading out previous act until target loop is decoded & running!
     const MUSIC_LEVEL = 0.62;
@@ -930,7 +1003,7 @@ class WudangAudioEngine {
       }
     }
 
-    // Start Act 4 Water Lily cleanly from 0:00 (dead silence already trimmed!) on Summit approach
+    // Start Act 4 Water Lily cleanly from 0:00 on Summit approach
     if (currentP >= 0.72 && this.buffers.act4 && !this.loops.act4) {
       this.ensureLoop('act4', EPS_FLOOR);
     } else if (currentP < 0.50 && this.loops.act4 && (this.loops[desiredPrimary] || this.loops.act1 || this.loops.act23)) {
@@ -961,9 +1034,18 @@ class WudangAudioEngine {
       }
     }
 
-    // Natural spatial ambience (calibrated to -18 LUFS seamless stereo loops)
-    const wStream = lerp(0.15, 0.025, u12) * (1.0 - nanyanEnter * 0.88) * (1.0 - u34 * 0.95);
-    const wWind = 0.008 + nanyanMix * 0.16 + mistGateMix * 0.20 + summitMix * 0.09;
+    // Release faded-out distant act loops cleanly AFTER zero-dead-air guard confirms incoming stem is live!
+    if (currentP > 0.45 && this.loops.act1 && outAct1 <= 0.004 && (this.loops.act23 || this.loops.act4)) {
+      this.stopLoop('act1', 0.8);
+    }
+    if (currentP > 0.88 && this.loops.act23 && outAct23 <= 0.004 && this.loops.act4) {
+      this.stopLoop('act23', 0.8);
+    }
+
+    // Natural spatial ambience (calibrated to mastered seamless stereo loops + Zixiao Hall interior acoustic shelter!)
+    const hallWindDuck = 1.0 - hallMix * 0.62;
+    const wStream = lerp(0.14, 0.022, u12) * (1.0 - nanyanEnter * 0.88) * (1.0 - u34 * 0.95) * (1.0 - hallMix * 0.75);
+    const wWind = (0.008 + nanyanMix * 0.14 + mistGateMix * 0.17 + summitMix * 0.085) * hallWindDuck;
 
     if (this.loops.act1) {
       this.setSmoothParam('loop:act1', this.loops.act1.gain.gain, Math.max(EPS_FLOOR, outAct1), 0.45, 0.003);
@@ -971,8 +1053,9 @@ class WudangAudioEngine {
     if (this.loops.act23) {
       this.setSmoothParam('loop:act23', this.loops.act23.gain.gain, Math.max(EPS_FLOOR, outAct23), 0.45, 0.003);
       if (this.loops.act23.filter) {
-        const cutoff = lerp(12500, 16500, clamp(nanyanEnter, 0, 1));
-        this.setSmoothParam('filter:act23', this.loops.act23.filter.frequency, cutoff, 0.55, 120);
+        const outdoorCut = lerp(12500, 16500, clamp(nanyanEnter, 0, 1));
+        const cutoff = lerp(outdoorCut, 6800, hallMix);
+        this.setSmoothParam('filter:act23', this.loops.act23.filter.frequency, cutoff, 0.45, 120);
       }
     }
     if (this.loops.act4) {
@@ -988,14 +1071,18 @@ class WudangAudioEngine {
     }
     if (this.loops.wind) {
       this.setSmoothParam('loop:wind', this.loops.wind.gain.gain, Math.max(EPS_FLOOR, wWind), 0.40, 0.002);
-      // Slow organic canyon breeze pan drift & high-altitude pine air shelf
+      // Slow organic canyon breeze pan drift + warm pine-wind air shelf + interior hall LPF occlusion
       if (this.loops.wind.panner && this.loops.wind.panner.pan) {
         const windPan = Math.sin(elapsedSec * 0.16) * 0.28;
         this.setSmoothParam('pan:wind', this.loops.wind.panner.pan, windPan, 0.65, 0.02);
       }
       if (this.loops.wind.filter) {
-        const shelfDb = lerp(-2.0, +1.8, clamp((altitudeM - 700) / 900, 0, 1));
+        const shelfDb = lerp(-2.2, 0.2, clamp((altitudeM - 700) / 900, 0, 1));
         this.setSmoothParam('filter:wind', this.loops.wind.filter.gain, shelfDb, 0.65, 0.15);
+      }
+      if (this.loops.wind.hallLpf) {
+        const windLpfHz = lerp(14000, 520, hallMix);
+        this.setSmoothParam('lpf:wind', this.loops.wind.hallLpf.frequency, windLpfHz, 0.35, 60);
       }
     }
   }
@@ -1004,27 +1091,43 @@ class WudangAudioEngine {
     this.lastEpilogueFrac = frac;
     if (!this.ctx || !this.soundOn) return;
     if (frac > 0.02) {
-      if (this.sceneMode !== 'epilogue') {
+      // Preserve Golden Summit climax (act4) when entering Epilogue from Act 4; otherwise rest gently on act23
+      const preferSummit = this.currentProgress >= 0.76 && (!!this.loops.act4 || !!this.buffers.act4);
+      const epiKey = preferSummit ? 'act4' : 'act23';
+      if (this.sceneMode !== 'epilogue' || this.targetMusicKey !== epiKey) {
         this.sceneMode = 'epilogue';
-        this.targetMusicKey = 'act23';
+        this.targetMusicKey = epiKey;
         this.actSwitchGen += 1;
       }
-      this.ensureMidTracks({ inEpilogue: true, epilogueFrac: frac });
-      this.setAltitudeAcoustics(760); // Calm museum gallery acoustics
-      const epiVol = 0.34 * Math.min(1, frac * 1.15);
-      if (this.loops.act23) {
+      if (preferSummit) {
+        if (!this.loops.act4 && this.buffers.act4) this.ensureLoop('act4', EPS_FLOOR);
+      } else {
+        this.ensureMidTracks({ inEpilogue: true, epilogueFrac: frac });
+      }
+      this.setAltitudeAcoustics(preferSummit ? 1612 : 780, 0);
+      if (this.loops.act23 && this.loops.act23.filter) {
+        this.setSmoothParam('filter:act23', this.loops.act23.filter.frequency, 14500, 0.45, 120);
+      }
+      if (this.loops.wind && this.loops.wind.hallLpf) {
+        this.setSmoothParam('lpf:wind', this.loops.wind.hallLpf.frequency, 14000, 0.45, 120);
+      }
+      const epiVol = 0.35 * Math.min(1, frac * 1.15);
+      if (preferSummit && this.loops.act4) {
+        this.setSmoothParam('loop:act4', this.loops.act4.gain.gain, epiVol, 0.55, 0.003);
+        if (this.loops.act1) (frac >= 0.5 ? this.stopLoop('act1', 0.7) : this.setSmoothParam('loop:act1', this.loops.act1.gain.gain, EPS_FLOOR, 0.50, 0.002));
+        if (this.loops.act23) (frac >= 0.5 ? this.stopLoop('act23', 0.7) : this.setSmoothParam('loop:act23', this.loops.act23.gain.gain, EPS_FLOOR, 0.55, 0.002));
+      } else if (this.loops.act23) {
         this.setSmoothParam('loop:act23', this.loops.act23.gain.gain, epiVol, 0.55, 0.003);
-        if (this.loops.act1) this.setSmoothParam('loop:act1', this.loops.act1.gain.gain, EPS_FLOOR, 0.50, 0.002);
-        if (this.loops.act4) this.setSmoothParam('loop:act4', this.loops.act4.gain.gain, EPS_FLOOR, 0.55, 0.002);
+        if (this.loops.act1) (frac >= 0.5 ? this.stopLoop('act1', 0.7) : this.setSmoothParam('loop:act1', this.loops.act1.gain.gain, EPS_FLOOR, 0.50, 0.002));
+        if (this.loops.act4) (frac >= 0.5 ? this.stopLoop('act4', 0.7) : this.setSmoothParam('loop:act4', this.loops.act4.gain.gain, EPS_FLOOR, 0.55, 0.002));
       } else if (this.loops.act1) {
         this.setSmoothParam('loop:act1', this.loops.act1.gain.gain, epiVol * 0.88, 0.55, 0.003);
         if (this.loops.act4) this.setSmoothParam('loop:act4', this.loops.act4.gain.gain, EPS_FLOOR, 0.55, 0.002);
       } else if (this.loops.act4) {
-        // Hold Act 4 softly while Act 2-3 finishes decoding so Epilogue entry has 0ms silence gap
         this.setSmoothParam('loop:act4', this.loops.act4.gain.gain, epiVol * 0.85, 0.55, 0.003);
       }
-      if (this.loops.wind) this.setSmoothParam('loop:wind', this.loops.wind.gain.gain, EPS_FLOOR, 0.45, 0.002);
-      if (this.loops.stream) this.setSmoothParam('loop:stream', this.loops.stream.gain.gain, EPS_FLOOR, 0.45, 0.002);
+      if (this.loops.wind) (frac >= 0.5 ? this.stopLoop('wind', 0.65) : this.setSmoothParam('loop:wind', this.loops.wind.gain.gain, EPS_FLOOR, 0.45, 0.002));
+      if (this.loops.stream) (frac >= 0.5 ? this.stopLoop('stream', 0.65) : this.setSmoothParam('loop:stream', this.loops.stream.gain.gain, EPS_FLOOR, 0.45, 0.002));
     } else if (this.sceneMode === 'epilogue') {
       this.sceneMode = 'scene3d';
     }
@@ -1221,7 +1324,9 @@ class WudangAudioEngine {
         [2.001, 0.022, 0.92], // Octave harmonic overtone
         [3.004, 0.008, 0.36]  // Subtle plucked silk sheen
       ];
-      const stopAt = now + 1.85;
+      let longestOsc = null;
+      const oscNodes = [dropOsc];
+      const auxNodes = [dropBp, dropGain];
       for (const [mult, amp, decaySec] of partials) {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
@@ -1234,15 +1339,22 @@ class WudangAudioEngine {
         g.connect(stringLPF);
         osc.start(now + 0.012);
         osc.stop(now + 0.06 + decaySec);
+        oscNodes.push(osc);
+        auxNodes.push(g);
+        if (!longestOsc) longestOsc = osc; // First partial is longest (1.75s)
       }
 
       this.activeWaterVoices += 1;
-      setTimeout(() => {
-        this.activeWaterVoices = Math.max(0, this.activeWaterVoices - 1);
-        try { stringLPF.disconnect(); } catch (_) {}
-        try { voiceBus.disconnect(); } catch (_) {}
-        try { panner.disconnect(); } catch (_) {}
-      }, Math.round((stopAt - now) * 1000) + 120);
+      if (longestOsc) {
+        longestOsc.onended = () => {
+          this.activeWaterVoices = Math.max(0, this.activeWaterVoices - 1);
+          for (const o of oscNodes) { try { o.disconnect(); } catch (_) {} }
+          for (const n of auxNodes) { try { n.disconnect(); } catch (_) {} }
+          try { stringLPF.disconnect(); } catch (_) {}
+          try { voiceBus.disconnect(); } catch (_) {}
+          try { panner.disconnect(); } catch (_) {}
+        };
+      }
     } catch (_) {}
   }
 
@@ -1373,8 +1485,9 @@ class WudangAudioEngine {
       const peakGain = 0.21 * lvl;
       masterEnv.gain.setValueAtTime(EPS_FLOOR, now);
       masterEnv.gain.exponentialRampToValueAtTime(peakGain, now + 1.15);
-      masterEnv.gain.setTargetAtTime(peakGain * 0.82, now + 1.2, 0.35);
-      masterEnv.gain.setTargetAtTime(EPS_FLOOR, now + 1.95, 0.42);
+      masterEnv.gain.linearRampToValueAtTime(peakGain * 0.82, now + 1.95);
+      masterEnv.gain.setValueAtTime(peakGain * 0.82, now + 1.95);
+      masterEnv.gain.exponentialRampToValueAtTime(EPS_FLOOR, now + dur);
 
       const lpf = ctx.createBiquadFilter();
       lpf.type = 'lowpass';
@@ -1388,22 +1501,28 @@ class WudangAudioEngine {
       masterEnv.connect(panner);
       panner.connect(this.sfxBus);
 
-      // C2 (65.406 Hz) + G2 (97.999 Hz) open fifth — consonant with both C/Am and Dm acts
-      const oscC2 = ctx.createOscillator();
-      const gC2 = ctx.createGain();
-      oscC2.type = 'sine';
-      oscC2.frequency.setValueAtTime(65.406, now);
-      gC2.gain.setValueAtTime(0.66, now);
-      oscC2.connect(gC2);
-      gC2.connect(lpf);
+      // Dynamically lock open-fifth sub-harmonic to active act key:
+      // Act 4 (Water Lily in D minor) -> D2 (73.416 Hz) + A2 (110.000 Hz) [zero C2 vs D2 clash!]
+      // Acts 1-3 (C / Am)             -> C2 (65.406 Hz) + G2 (97.999 Hz)
+      const isAct4Dm = this.targetMusicKey === 'act4' || this.currentProgress >= 0.72;
+      const rootHz = isAct4Dm ? 73.416 : 65.406;
+      const fifthHz = isAct4Dm ? 110.000 : 97.999;
 
-      const oscG2 = ctx.createOscillator();
-      const gG2 = ctx.createGain();
-      oscG2.type = 'sine';
-      oscG2.frequency.setValueAtTime(97.999, now);
-      gG2.gain.setValueAtTime(0.36, now);
-      oscG2.connect(gG2);
-      gG2.connect(lpf);
+      const oscRoot = ctx.createOscillator();
+      const gRoot = ctx.createGain();
+      oscRoot.type = 'sine';
+      oscRoot.frequency.setValueAtTime(rootHz, now);
+      gRoot.gain.setValueAtTime(0.64, now);
+      oscRoot.connect(gRoot);
+      gRoot.connect(lpf);
+
+      const oscFifth = ctx.createOscillator();
+      const gFifth = ctx.createGain();
+      oscFifth.type = 'sine';
+      oscFifth.frequency.setValueAtTime(fifthHz, now);
+      gFifth.gain.setValueAtTime(0.36, now);
+      oscFifth.connect(gFifth);
+      gFifth.connect(lpf);
 
       // Subtle low cloud-wind breath undertone
       let windSrc = null;
@@ -1424,24 +1543,204 @@ class WudangAudioEngine {
         this.duckMusic(-1.8, 0.35, 1.35);
       }
 
-      oscC2.start(now);
-      oscG2.start(now);
-      oscC2.stop(now + dur + 0.08);
-      oscG2.stop(now + dur + 0.08);
-
       this.activeOneShotCount += 1;
-      setTimeout(() => {
+      oscRoot.onended = () => {
         this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        try { oscC2.disconnect(); } catch (_) {}
-        try { oscG2.disconnect(); } catch (_) {}
-        try { gC2.disconnect(); } catch (_) {}
-        try { gG2.disconnect(); } catch (_) {}
+        try { oscRoot.disconnect(); } catch (_) {}
+        try { oscFifth.disconnect(); } catch (_) {}
+        try { gRoot.disconnect(); } catch (_) {}
+        try { gFifth.disconnect(); } catch (_) {}
         if (windSrc) { try { windSrc.disconnect(); } catch (_) {} }
         if (windGain) { try { windGain.disconnect(); } catch (_) {} }
         try { lpf.disconnect(); } catch (_) {}
         try { masterEnv.disconnect(); } catch (_) {}
         try { panner.disconnect(); } catch (_) {}
-      }, Math.round((dur + 0.2) * 1000));
+      };
+      oscRoot.start(now);
+      oscFifth.start(now);
+      oscRoot.stop(now + dur + 0.08);
+      oscFifth.stop(now + dur + 0.08);
+    } catch (_) {}
+  }
+
+  /**
+   * 9. Zero-byte Physical-Modeled Nanyan Flying Squirrel Trill / Chirp (南岩小飞鼠清啼)
+   *    Accepts either ({ pan, intensity, variant }) or positional (pan, intensity).
+   */
+  playFeishuChirp(panOrOpts = {}, intensityArg = 0.65, variantArg = 0) {
+    if (!this.ctx || !this.soundOn) return;
+    let pan = -0.25, intensity = 0.65, variant = 0;
+    if (typeof panOrOpts === 'object' && panOrOpts !== null) {
+      pan = panOrOpts.pan ?? -0.25;
+      intensity = panOrOpts.intensity ?? panOrOpts.gain ?? 0.65;
+      variant = panOrOpts.variant ?? 0;
+    } else {
+      pan = Number.isFinite(Number(panOrOpts)) ? Number(panOrOpts) : -0.25;
+      intensity = Number.isFinite(Number(intensityArg)) ? Number(intensityArg) : 0.65;
+      variant = variantArg || 0;
+    }
+    try {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const lvl = clamp(Number(intensity) || 0.65, 0.15, 1.0);
+      const panner = this.createPanner(clamp(Number(pan) || 0, -0.72, 0.72));
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(3200, now);
+      bp.Q.setValueAtTime(2.2, now);
+      bp.connect(panner);
+      panner.connect(this.sfxBus);
+
+      const chirps = variant % 2 === 0
+        ? [[0.0, 0.085, 2350, 3650, 2900], [0.115, 0.095, 2650, 3980, 3250]]
+        : [[0.0, 0.110, 2550, 3820, 2750]];
+
+      let lastOsc = null;
+      const allNodes = [];
+      for (const [t0, d, f0, fPeak, f1] of chirps) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f0, now + t0);
+        osc.frequency.exponentialRampToValueAtTime(fPeak, now + t0 + d * 0.42);
+        osc.frequency.exponentialRampToValueAtTime(f1, now + t0 + d);
+        g.gain.setValueAtTime(EPS_FLOOR, now + t0);
+        g.gain.exponentialRampToValueAtTime(0.055 * lvl, now + t0 + d * 0.25);
+        g.gain.exponentialRampToValueAtTime(EPS_FLOOR, now + t0 + d);
+        osc.connect(g);
+        g.connect(bp);
+        osc.start(now + t0);
+        osc.stop(now + t0 + d + 0.02);
+        allNodes.push(osc, g);
+        lastOsc = osc;
+      }
+      this.activeOneShotCount += 1;
+      if (lastOsc) {
+        lastOsc.onended = () => {
+          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+          for (const n of allNodes) { try { n.disconnect(); } catch (_) {} }
+          try { bp.disconnect(); } catch (_) {}
+          try { panner.disconnect(); } catch (_) {}
+        };
+      }
+    } catch (_) {}
+  }
+
+  /**
+   * 10. Zero-byte Distant 1612m Auspicious Crane Call (金顶瑞鹤 · 鹤唳九霄)
+   *     Accepts either ({ pan, intensity }) or positional (pan, intensity).
+   *     Uses strict W3C AudioParam ramp sequence (linear -> value anchor -> exponential decay).
+   */
+  playCraneCall(panOrOpts = {}, intensityArg = 0.55) {
+    if (!this.ctx || !this.soundOn) return;
+    let pan = 0.0, intensity = 0.55;
+    if (typeof panOrOpts === 'object' && panOrOpts !== null) {
+      pan = panOrOpts.pan ?? 0.0;
+      intensity = panOrOpts.intensity ?? panOrOpts.gain ?? 0.55;
+    } else {
+      pan = Number.isFinite(Number(panOrOpts)) ? Number(panOrOpts) : 0.0;
+      intensity = Number.isFinite(Number(intensityArg)) ? Number(intensityArg) : 0.55;
+    }
+    try {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const lvl = clamp(Number(intensity) || 0.55, 0.15, 1.0);
+      const dur = 1.15;
+
+      const panner = this.createPanner(clamp(Number(pan) || 0, -0.75, 0.75));
+      const formant = ctx.createBiquadFilter();
+      formant.type = 'bandpass';
+      formant.frequency.setValueAtTime(1450, now);
+      formant.Q.setValueAtTime(3.4, now);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(EPS_FLOOR, now);
+      env.gain.exponentialRampToValueAtTime(0.062 * lvl, now + 0.16);
+      env.gain.linearRampToValueAtTime(0.044 * lvl, now + 0.42);
+      env.gain.setValueAtTime(0.044 * lvl, now + 0.42);
+      env.gain.exponentialRampToValueAtTime(EPS_FLOOR, now + dur);
+
+      formant.connect(env);
+      env.connect(panner);
+      panner.connect(this.sfxBus);
+
+      // Locked to D-minor pentatonic (A5 = 880 -> D6 = 1174.66 -> C6 = 1046.5 Hz)
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(880.0, now);
+      osc1.frequency.exponentialRampToValueAtTime(1174.66, now + 0.26);
+      osc1.frequency.exponentialRampToValueAtTime(1046.5, now + dur);
+
+      const vib = ctx.createOscillator();
+      const vibG = ctx.createGain();
+      vib.frequency.setValueAtTime(6.2, now);
+      vibG.gain.setValueAtTime(18.0, now);
+      vib.connect(vibG);
+      vibG.connect(osc1.frequency);
+
+      osc1.connect(formant);
+      this.activeOneShotCount += 1;
+      osc1.onended = () => {
+        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+        try { osc1.disconnect(); } catch (_) {}
+        try { vib.disconnect(); } catch (_) {}
+        try { vibG.disconnect(); } catch (_) {}
+        try { formant.disconnect(); } catch (_) {}
+        try { env.disconnect(); } catch (_) {}
+        try { panner.disconnect(); } catch (_) {}
+      };
+      osc1.start(now);
+      vib.start(now);
+      osc1.stop(now + dur + 0.04);
+      vib.stop(now + dur + 0.04);
+    } catch (_) {}
+  }
+
+  /**
+   * 11. Zero-byte Warm Sandalwood Incense Ember Crackle & Soft Bronze Hum (紫霄宝鼎燃香)
+   *     Accepts either ({ pan, intensity }) or positional (pan, intensity).
+   */
+  playIncenseCrackle(panOrOpts = {}, intensityArg = 0.65) {
+    if (!this.ctx || !this.soundOn) return;
+    let pan = 0.0, intensity = 0.65;
+    if (typeof panOrOpts === 'object' && panOrOpts !== null) {
+      pan = panOrOpts.pan ?? 0.0;
+      intensity = panOrOpts.intensity ?? panOrOpts.gain ?? 0.65;
+    } else {
+      pan = Number.isFinite(Number(panOrOpts)) ? Number(panOrOpts) : 0.0;
+      intensity = Number.isFinite(Number(intensityArg)) ? Number(intensityArg) : 0.65;
+    }
+    const noiseBuf = this._getPinkNoiseBuffer();
+    if (!noiseBuf) return;
+    try {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const lvl = clamp(Number(intensity) || 0.65, 0.15, 1.0);
+      const dur = 0.82;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(2600, now);
+      hp.Q.setValueAtTime(1.8, now);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(EPS_FLOOR, now);
+      env.gain.exponentialRampToValueAtTime(0.08 * lvl, now + 0.08);
+      env.gain.exponentialRampToValueAtTime(0.03 * lvl, now + 0.35);
+      env.gain.exponentialRampToValueAtTime(EPS_FLOOR, now + dur);
+      const panner = this.createPanner(clamp(Number(pan) || 0, -0.65, 0.65));
+      src.connect(hp);
+      hp.connect(env);
+      env.connect(panner);
+      panner.connect(this.sfxBus);
+      this.activeOneShotCount += 1;
+      src.onended = () => {
+        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+        try { src.disconnect(); } catch (_) {}
+        try { hp.disconnect(); } catch (_) {}
+        try { env.disconnect(); } catch (_) {}
+        try { panner.disconnect(); } catch (_) {}
+      };
+      src.start(now, Math.random() * 0.6, dur + 0.03);
     } catch (_) {}
   }
 

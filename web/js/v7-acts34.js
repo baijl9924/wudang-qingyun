@@ -15,6 +15,8 @@
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
 export function buildActs3And4({
   THREE,
   scene,
@@ -26,6 +28,7 @@ export function buildActs3And4({
   TERRACE3_Y = 9.2,
   TERRACE4_Y = 16.0,
   interactables = [],
+  onPlayFoley = null,
   windowMeta // eslint-disable-line no-unused-vars
 }) {
   const root = new THREE.Group();
@@ -75,14 +78,192 @@ export function buildActs3And4({
   });
 
   const amberLanternMat = new THREE.MeshStandardMaterial({
-    color: 0xffdfa0,
-    emissive: new THREE.Color(0xff9c34),
-    emissiveIntensity: 1.45,
-    roughness: 0.36,
-    metalness: 0.05
+    color: 0xf4c77e,
+    emissive: new THREE.Color(0xd87b22),
+    emissiveIntensity: 0.88,
+    roughness: 0.42,
+    metalness: 0.04
   });
 
   const fogAwareMats = [];
+
+  /* --------------------------------------------------------------------------
+     Helper: Song Shanshui Sculpted Wudang Quartzite Karst Cliff Shader & Builder
+     High-detail faceted ax-cut Song 斧劈皴 quartzite rock formations dissolving cleanly into cloud sea!
+     -------------------------------------------------------------------------- */
+  const karstCliffMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uFogColor: { value: baseFogColor.clone() },
+      uFogDensity: { value: 0.0042 },
+      uSunDir: { value: new THREE.Vector3(0.36, 0.68, 0.64).normalize() }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 aMeta; // x = crevice AO, y = moss crevice mask, z = root mist dissolve
+      varying vec3 vW;
+      varying vec3 vN;
+      varying vec3 vMeta;
+      void main() {
+        vMeta = aMeta;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform vec3 uSunDir;
+      varying vec3 vW;
+      varying vec3 vN;
+      varying vec3 vMeta;
+
+      float kHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float kNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(kHash(i), kHash(i + vec2(1.0, 0.0)), f.x),
+                   mix(kHash(i + vec2(0.0, 1.0)), kHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        // Balanced geological facet blend (0.36) -> organic Song 斧劈皴 rock planes without harsh low-poly drum bands!
+        vec3 dpdx = dFdx(vW);
+        vec3 dpdy = dFdy(vW);
+        vec3 faceN = normalize(cross(dpdx, dpdy));
+        if (dot(faceN, vN) < 0.0) faceN = -faceN;
+        vec3 N = normalize(mix(normalize(vN), faceN, 0.36));
+        vec3 L = normalize(uSunDir);
+        float ndl = max(dot(N, L), 0.0);
+        float wrapNdl = clamp((dot(N, L) + 0.35) / 1.35, 0.0, 1.0);
+        float hemi = 0.48 + 0.52 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+
+        // World-space Song 斧劈皴 horizontal strata + sharp vertical fracture lines (ZERO UV stretching!)
+        float nMacro = kNoise(vW.xz * 0.28 + vW.y * 0.14);
+        float nFine = kNoise(vec2(vW.x * 1.15 - vW.z * 0.95, vW.y * 0.85));
+        float nStrata = 0.5 + 0.5 * tanh(sin(vW.y * 4.4 + nMacro * 3.8) * 2.6);
+        float nCrack = kNoise(vec2(vW.x * 1.65 + vW.z * 1.35, vW.y * 0.52));
+        float fissure = 1.0 - smoothstep(0.14, 0.30, nCrack);
+
+        // Cohesive sunlit Wudang ink-slate & weathered limestone harmonizing directly with Act 2 cliff island!
+        vec3 deepInk = vec3(0.088, 0.112, 0.132);
+        vec3 blueQuartz = vec3(0.245, 0.288, 0.324);
+        vec3 warmIron = vec3(0.305, 0.268, 0.212);
+        vec3 rockAlbedo = mix(deepInk, blueQuartz, nStrata * 0.58 + nFine * 0.28 + nMacro * 0.14);
+        rockAlbedo = mix(rockAlbedo, warmIron, smoothstep(0.56, 0.86, nMacro) * nStrata * 0.30);
+        rockAlbedo *= (1.0 - fissure * 0.38) * (0.50 + 0.58 * clamp(vMeta.x, 0.24, 1.0));
+
+        // Subtle dark pine-emerald moss strictly tucked into crevice ledges (never flat olive disks!)
+        float slopeShelf = smoothstep(0.55, 0.92, N.y);
+        float mossMask = clamp(vMeta.y, 0.0, 1.0) * slopeShelf * smoothstep(0.42, 0.78, nMacro);
+        rockAlbedo = mix(rockAlbedo, vec3(0.055, 0.125, 0.082), mossMask * 0.48);
+
+        vec3 skyFill = mix(vec3(0.32, 0.40, 0.48), uFogColor * 0.84, 0.52) * hemi * 0.76;
+        vec3 sunKey = vec3(1.06, 0.98, 0.88) * (ndl * 0.56 + wrapNdl * 0.44) * 0.84;
+        vec3 col = rockAlbedo * (skyFill + sunKey);
+
+        // Linear-space distance fog + organic lower karst root dissolution into rolling cloud sea
+        float dist = length(cameraPosition - vW);
+        float fd = uFogDensity * dist * 0.72;
+        float distFog = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.78);
+        float mistWave = 0.5 + 0.5 * sin(vW.x * 0.24 - uTime * 0.14 + vW.z * 0.20);
+        float rootMist = smoothstep(0.12, 0.96, vMeta.z + (mistWave - 0.5) * 0.22 * vMeta.z);
+        vec3 cloudCol = mix(uFogColor * 0.88, vec3(0.76, 0.82, 0.88), 0.32);
+
+        col = mix(col, uFogColor, distFog);
+        col = mix(col, cloudCol, rootMist * 0.86);
+        float alpha = 1.0 - smoothstep(0.68, 0.99, rootMist);
+        if (alpha < 0.03) discard;
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  fogAwareMats.push(karstCliffMat);
+
+  function addSculptedKarstCrag(parent, {
+    cx, cz, rx, rz, yTop, yBot, segs = 26, tiers = 10, seed = 1.0, taperPow = 0.98, rectPow = 2.0, skewX = 0, skewZ = 0
+  }) {
+    const h = Math.max(0.5, yTop - yBot);
+    const ringPts = [];
+    const ringMeta = [];
+    for (let ti = 0; ti <= tiers; ti++) {
+      const t = ti / tiers;
+      const yBase = yTop - h * Math.pow(t, 1.02);
+      // Organic stepped Song cliff spire silhouette (tapered crown -> broad terraced crag shoulder -> tapering roots; ZERO flat planter-box lids!)
+      const crownIn = ti === 0 ? 0.64 : (ti === 1 ? 0.88 : 1.0);
+      const brow = 0.08 * Math.sin(Math.min(1.0, t / 0.42) * Math.PI);
+      const shelf = 0.085 * Math.tanh(Math.sin(t * Math.PI * 4.8 + seed * 0.7) * 2.6) * (1.0 - t * 0.48);
+      const radScale = ti === 0 ? crownIn : Math.max(0.14, (0.20 + 0.78 * Math.pow(1.0 - t, taperPow)) * crownIn + brow + shelf);
+      const pts = [];
+      const metas = [];
+      for (let s = 0; s < segs; s++) {
+        const ang = (s / segs) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const pExp = 2.0 + (rectPow - 2.0) * Math.max(0, 1.0 - t * 1.55);
+        const den = Math.pow(Math.pow(Math.abs(ca), pExp) + Math.pow(Math.abs(sa), pExp), 1.0 / pExp);
+        const ux = ca / Math.max(1e-4, den);
+        const uz = sa / Math.max(1e-4, den);
+        // Multi-frequency carved vertical cliff ridges strictly bounded (max <= 1.12x) for exact obstacle clearance!
+        const rib = 1.0 + 0.09 * Math.sin(ang * 3.0 + seed * 1.7) + 0.06 * Math.cos(ang * 5.0 - seed * 2.1) + 0.035 * Math.sin(ang * 7.0 + t * 5.0 + seed);
+        const n = Math.sin((cx + ux * rx) * 0.52 + seed + yBase * 0.76) * Math.cos((cz + uz * rz) * 0.52 - seed);
+        const amp = ti === 0 ? 0.05 : 0.15 * Math.sin(t * Math.PI * 0.9 + 0.16);
+        const radialF = Math.min(1.12, radScale * rib * (1.0 + n * amp));
+        const wx = cx + ux * rx * radialF + skewX * Math.pow(t, 1.30);
+        const wz = cz + uz * rz * radialF + skewZ * Math.pow(t, 1.30);
+        // Uneven organic crown drop so top edge never forms a razor-straight horizontal shelf!
+        const crownDrop = ti === 0 ? (0.14 + 0.18 * (0.5 + 0.5 * Math.sin(ang * 3.0 + seed * 1.3))) : 0;
+        const wy = Math.min(yTop, yBase - crownDrop + (ti === 0 || ti === tiers ? 0 : n * 0.28 * Math.sin(t * Math.PI)));
+        pts.push(wx, wy, wz);
+        const ao = THREE.MathUtils.clamp(0.52 + (1.0 - t) * 0.30 + n * 0.22, 0.24, 1.0);
+        const moss = ti <= 2 ? THREE.MathUtils.clamp(0.52 + n * 0.35, 0, 0.80) : 0.0;
+        const mistRaw = THREE.MathUtils.clamp((t - 0.54) / 0.45, 0, 1);
+        const mist = mistRaw * mistRaw * (3.0 - 2.0 * mistRaw);
+        metas.push(ao, moss, mist);
+      }
+      ringPts.push(pts);
+      ringMeta.push(metas);
+    }
+    const pos = [];
+    const meta = [];
+    const pushTri = (a, b, c, ma, mb, mc) => {
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      meta.push(ma[0], ma[1], ma[2], mb[0], mb[1], mb[2], mc[0], mc[1], mc[2]);
+    };
+    const gp = (ti, s) => [ringPts[ti][s * 3], ringPts[ti][s * 3 + 1], ringPts[ti][s * 3 + 2]];
+    const gm = (ti, s) => [ringMeta[ti][s * 3], ringMeta[ti][s * 3 + 1], ringMeta[ti][s * 3 + 2]];
+    for (let ti = 0; ti < tiers; ti++) {
+      for (let s = 0; s < segs; s++) {
+        const sn = (s + 1) % segs;
+        const p00 = gp(ti, s), p10 = gp(ti + 1, s), p11 = gp(ti + 1, sn), p01 = gp(ti, sn);
+        const m00 = gm(ti, s), m10 = gm(ti + 1, s), m11 = gm(ti + 1, sn), m01 = gm(ti, sn);
+        pushTri(p00, p01, p11, m00, m01, m11);
+        pushTri(p00, p11, p10, m00, m11, m10);
+      }
+    }
+    // Slightly terraced craggy crown (never a flat olive lid!)
+    const topC = [cx, yTop - 0.04, cz];
+    const topM = [0.68, 0.18, 0.0];
+    const botC = [cx + skewX, yBot - 0.35, cz + skewZ];
+    const botM = [0.32, 0.0, 1.0];
+    for (let s = 0; s < segs; s++) {
+      const sn = (s + 1) % segs;
+      pushTri(topC, gp(0, sn), gp(0, s), topM, gm(0, sn), gm(0, s));
+      pushTri(botC, gp(tiers, s), gp(tiers, sn), botM, gm(tiers, s), gm(tiers, sn));
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('aMeta', new THREE.Float32BufferAttribute(meta, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, karstCliffMat);
+    parent.add(mesh);
+    return mesh;
+  }
 
   function loadPhotoTex(url) {
     if (typeof loadTex === 'function') {
@@ -328,78 +509,69 @@ export function buildActs3And4({
   }
 
   /* ==========================================================================
-     1. ZIXIAO EXIT ARCHWAY (紫霄出云门, z = -101.2, y = TERRACE2_Y)
-        + 22-STEP MINIMALIST CLOUD STAIRWAY (y = +3.6m -> +9.2m)
+     1. ZIXIAO REAR SUNLIT MOUNTAIN COURTYARD (紫霄后庭云台, z = -103.5 -> -108.8, y = 5.32m)
+        + MONOTONIC 14-STEP CLOUD STAIRWAY (z = -108.8 -> -121.2, y = +5.32m -> +9.20m)
+        Generous 5.3m open-air sunlit mountain terrace directly behind Zixiao Rear Portico
+        (ZERO fog wall, ZERO door-in-door!) leading smoothly up to Nanyan Cliff!
      ========================================================================== */
-  const ZIXIAO_EXIT_Z = -101.2;
-  const STAIR2_Z0 = -101.2;
+  const ZIXIAO_REAR_Y = TERRACE2_Y + 1.72; // 5.32m — flush with Zixiao Main Hall sanctuary floor!
+  const REAR_DECK_Z0 = -103.52; // Strictly flush behind zixiao_main_hall.glb floor (-103.48) -> ZERO coplanar Z-fighting!
+  const STAIR2_Z0 = -108.8;
   const STAIR2_Z1 = -121.2;
 
-  const exitShape = new THREE.Shape();
-  exitShape.moveTo(-6.6, 0);
-  exitShape.lineTo(6.6, 0);
-  exitShape.lineTo(6.6, 5.85);
-  exitShape.lineTo(-6.6, 5.85);
-  exitShape.closePath();
+  // Expansive 5.3m sunlit open-air Rear Mountain Courtyard (紫霄后庭云台)
+  const rearDeckLen = REAR_DECK_Z0 - STAIR2_Z0; // 5.28m generous sunlit mountain deck!
+  const rearDeckMidZ = (REAR_DECK_Z0 + STAIR2_Z0) * 0.5;
+  const rearDeckTop = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.34, rearDeckLen), stoneMat);
+  rearDeckTop.position.set(0, ZIXIAO_REAR_Y - 0.17, rearDeckMidZ);
+  rearDeckTop.receiveShadow = true;
+  // Compact upper stone cornice under rear deck (sculpted Zixiao cliff island massif supports everything below!)
+  const rearDeckPodium = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.72, rearDeckLen), basaltWallMat || slateWallMat);
+  rearDeckPodium.position.set(0, ZIXIAO_REAR_Y - 0.68, rearDeckMidZ);
+  const rearDeckTrim = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.028, 0.042), gildedHairlineMat);
+  rearDeckTrim.position.set(0, ZIXIAO_REAR_Y + 0.012, STAIR2_Z0 + 0.04);
+  root.add(rearDeckTop, rearDeckPodium, rearDeckTrim);
 
-  const exitHole = new THREE.Path();
-  exitHole.moveTo(-2.9, 0);
-  exitHole.lineTo(-2.9, 3.05);
-  exitHole.absarc(0, 3.05, 2.9, Math.PI, 0, true);
-  exitHole.lineTo(2.9, 0);
-  exitHole.closePath();
-  exitShape.holes.push(exitHole);
+  // Clean inlaid bronze stone runner lines continuing the palace central axis onto the sunlit terrace
+  for (const sd of [-1, 1]) {
+    const rRun = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.014, rearDeckLen - 0.2), gildedHairlineMat);
+    rRun.position.set(sd * 1.48, ZIXIAO_REAR_Y + 0.007, rearDeckMidZ);
+    root.add(rRun);
 
-  const zixiaoExitArch = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(exitShape, {
-      depth: 0.72,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.035,
-      bevelSegments: 2
-    }),
-    redWallMat
-  );
-  zixiaoExitArch.position.set(0, TERRACE2_Y, ZIXIAO_EXIT_Z - 0.72);
-  zixiaoExitArch.castShadow = true;
-  zixiaoExitArch.receiveShadow = true;
-  root.add(zixiaoExitArch);
+    // Sculpted Ming stone side parapets + return walls cleanly docked INTO Stairway 2 newel piers (ZERO coplanar overlap with rParapet!)
+    const rParapet = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.64, rearDeckLen), slateWallMat);
+    rParapet.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.32, rearDeckMidZ);
+    const rCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.042, rearDeckLen + 0.04), gildedHairlineMat);
+    rCap.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.66, rearDeckMidZ);
+    // Exact flush parapet corner miter (rParapet inner |x|=5.120, rCap inner |x|=5.090 -> ZERO Z-fighting & ZERO 1cm slit!)
+    const rReturn = new THREE.Mesh(new THREE.BoxGeometry(2.03, 0.64, 0.26), slateWallMat);
+    rReturn.position.set(sd * 4.105, ZIXIAO_REAR_Y + 0.32, STAIR2_Z0 + 0.12);
+    const rReturnCap = new THREE.Mesh(new THREE.BoxGeometry(1.99, 0.042, 0.32), gildedHairlineMat);
+    rReturnCap.position.set(sd * 4.095, ZIXIAO_REAR_Y + 0.66, STAIR2_Z0 + 0.12);
+    root.add(rParapet, rCap, rReturn, rReturnCap);
 
-  if (typeof addCurvedArchRoof === 'function') {
-    addCurvedArchRoof(root, {
-      width: 14.2,
-      halfSpanZ: 1.08,
-      rise: 0.74,
-      yBase: TERRACE2_Y + 5.92,
-      zCenter: ZIXIAO_EXIT_Z - 0.36,
-      castShadow: true
-    });
-  } else {
-    const exitCap = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.24, 1.08), glazedTileMat);
-    exitCap.position.set(0, TERRACE2_Y + 5.98, ZIXIAO_EXIT_Z - 0.36);
-    const exitGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(13.3, 0.05, 0.14), gildedHairlineMat);
-    exitGoldTrim.position.set(0, TERRACE2_Y + 6.13, ZIXIAO_EXIT_Z - 0.36);
-    root.add(exitCap, exitGoldTrim);
+    for (const pz of [-104.6, -106.7, -108.65]) {
+      const pPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.84, 0.24), basaltWallMat || slateWallMat);
+      pPost.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.42, pz);
+      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.28), gildedHairlineMat);
+      pCap.position.set(sd * 5.25, ZIXIAO_REAR_Y + 0.86, pz);
+      root.add(pPost, pCap);
+    }
+    buildMinimalLantern(sd * 3.55, ZIXIAO_REAR_Y + 0.02, STAIR2_Z0 + 0.42, 0.82, true);
   }
 
-  const exitPlaque = new THREE.Mesh(
-    new THREE.BoxGeometry(2.15, 0.72, 0.08),
-    makePlaqueMaterial('紫霄出云门', '780M · 赴南岩绝壁')
-  );
-  exitPlaque.position.set(0, TERRACE2_Y + 5.18, ZIXIAO_EXIT_Z + 0.05);
-  root.add(exitPlaque);
-
-  // 22 Broad Minimalist Bluestone Cloud Steps (z = -101.2 -> -121.2, y = +3.6 -> +9.2m)
-  const STEP2_COUNT = 22;
+  // 14 Broad Monotonic Bluestone Cloud Steps (z = -108.8 -> -121.2, y = +5.32m -> +9.20m)
+  const STEP2_COUNT = 14;
   const step2Run = (STAIR2_Z0 - STAIR2_Z1) / STEP2_COUNT;
-  const step2Rise = (TERRACE3_Y - TERRACE2_Y) / STEP2_COUNT;
+  const step2Rise = (TERRACE3_Y - ZIXIAO_REAR_Y) / STEP2_COUNT;
 
   for (let i = 0; i < STEP2_COUNT; i++) {
-    const yTop = TERRACE2_Y + (i + 1) * step2Rise;
+    const yTop = ZIXIAO_REAR_Y + (i + 1) * step2Rise;
     const zMid = STAIR2_Z0 - (i + 0.5) * step2Run;
-    const stepH = step2Rise + 0.42;
-    const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, stepH, step2Run + 0.06), stoneMat);
+    const stepH = step2Rise + 0.48;
+    const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, stepH, step2Run + 0.04), stoneMat);
     stepMesh.position.set(0, yTop - stepH * 0.5, zMid);
+    stepMesh.receiveShadow = true;
     root.add(stepMesh);
 
     if (i % 4 === 0 || i === STEP2_COUNT - 1) {
@@ -408,8 +580,8 @@ export function buildActs3And4({
       root.add(riser);
     }
 
-    // Slender bronze handrail stanchions along open left cliff & right ascent (zero chunky trench walls!)
-    if (i % 5 === 0 || i === STEP2_COUNT - 1) {
+    // Intermediate bronze handrail stanchions cleanly inside start/end newels
+    if (i === 4 || i === 8) {
       for (const sd of [-1, 1]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), darkBronzeMat);
         post.position.set(sd * 2.94, yTop + 0.39, zMid);
@@ -420,20 +592,54 @@ export function buildActs3And4({
     }
   }
 
-  // Sleek continuous inclined low stone curbs + gilded bronze handrails (leaves entire left cliff vista wide open!)
-  const s2Len = Math.hypot(STAIR2_Z0 - STAIR2_Z1, TERRACE3_Y - TERRACE2_Y);
-  const s2Ang = Math.atan2(TERRACE3_Y - TERRACE2_Y, STAIR2_Z0 - STAIR2_Z1);
-  const s2YMid = (TERRACE2_Y + TERRACE3_Y) * 0.5;
+  // Solid sloped masonry spine beneath Stairway 2 + exact-fit curbs & bronze handrails docked cleanly into start/end newels!
+  // ZERO dangling handrails overhanging Terrace 3 or clipping rear parapet rReturn!
+  const s2Len = Math.hypot(STAIR2_Z0 - STAIR2_Z1, TERRACE3_Y - ZIXIAO_REAR_Y);
+  const s2Ang = Math.atan2(TERRACE3_Y - ZIXIAO_REAR_Y, STAIR2_Z0 - STAIR2_Z1);
+  const s2YMid = (ZIXIAO_REAR_Y + TERRACE3_Y) * 0.5;
   const s2ZMid = (STAIR2_Z0 + STAIR2_Z1) * 0.5;
+
+  const s2SpineGrp = new THREE.Group();
+  s2SpineGrp.position.set(0, s2YMid - 0.86, s2ZMid);
+  s2SpineGrp.rotation.x = s2Ang;
+  s2SpineGrp.add(new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.48, s2Len - 0.12), basaltWallMat || slateWallMat));
+  root.add(s2SpineGrp);
+
+  // Stepped quartzite cliff buttresses strictly tucked UNDER Stairway 2's sloped underside (ZERO tread/courtyard protrusion!)
+  addSculptedKarstCrag(root, { cx: 0.0, cz: -112.4, rx: 4.1, rz: 2.7, yTop: ZIXIAO_REAR_Y - 0.85, yBot: 1.0, segs: 18, tiers: 7, seed: 31.4, taperPow: 1.05 });
+  addSculptedKarstCrag(root, { cx: 0.0, cz: -118.4, rx: 4.3, rz: 2.7, yTop: ZIXIAO_REAR_Y + 1.05, yBot: 1.2, segs: 18, tiers: 7, seed: 35.9, taperPow: 1.08 });
+
   for (const sd of [-1, 1]) {
-    const lowCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, s2Len + 0.6), slateWallMat);
-    lowCurb.position.set(sd * 2.94, s2YMid + 0.06, s2ZMid);
+    // Tilt-compensated lengths/offsets so BOTH South & North top corners dock solidly inside s2BotNewel/s2TopNewel (0.0cm air gap!)
+    const lowCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, s2Len - 0.12), slateWallMat);
+    lowCurb.position.set(sd * 2.94, s2YMid + 0.06, s2ZMid - 0.04);
     lowCurb.rotation.x = s2Ang;
-    const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, s2Len + 0.6), gildedHairlineMat);
-    handrail.position.set(sd * 2.94, s2YMid + 0.82, s2ZMid);
+    const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, s2Len - 0.10), gildedHairlineMat);
+    handrail.position.set(sd * 2.94, s2YMid + 0.78, s2ZMid - 0.03);
     handrail.rotation.x = s2Ang;
     root.add(lowCurb, handrail);
+
+    // Grounded start newel pier at Rear Courtyard threshold (z = -108.84)
+    const s2BotNewel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.88, 0.32), slateWallMat);
+    s2BotNewel.position.set(sd * 2.94, ZIXIAO_REAR_Y + 0.44, STAIR2_Z0 + 0.04);
+    const s2BotCap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.048, 0.36), gildedHairlineMat);
+    s2BotCap.position.set(sd * 2.94, ZIXIAO_REAR_Y + 0.90, STAIR2_Z0 + 0.04);
+
+    // Grounded terminal newel pier cleanly meeting Terrace 3 dry entry landing (z = -121.22)
+    const s2TopNewel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.88, 0.34), slateWallMat);
+    s2TopNewel.position.set(sd * 2.94, TERRACE3_Y + 0.44, STAIR2_Z1 - 0.06);
+    const s2TopCap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.048, 0.38), gildedHairlineMat);
+    s2TopCap.position.set(sd * 2.94, TERRACE3_Y + 0.90, STAIR2_Z1 - 0.06);
+    root.add(s2BotNewel, s2BotCap, s2TopNewel, s2TopCap);
   }
+
+  // Dry bluestone entry threshold apron at top of Stairway 2 bridging seamlessly into mirrorTerrace3 (-121.55)
+  const nanyanEntryApron = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.28, 0.56), stoneMat);
+  nanyanEntryApron.position.set(0.08, TERRACE3_Y + 0.015, STAIR2_Z1 - 0.16);
+  nanyanEntryApron.receiveShadow = true;
+  const nanyanEntryGold = new THREE.Mesh(new THREE.BoxGeometry(5.88, 0.028, 0.04), gildedHairlineMat);
+  nanyanEntryGold.position.set(0.0, TERRACE3_Y + 0.16, STAIR2_Z1 - 0.43);
+  root.add(nanyanEntryApron, nanyanEntryGold);
 
   /* ==========================================================================
      2. ACT 3: NANYAN CLIFF MIRROR GALLERY (南岩绝壁 · 1050M, y = +9.2m)
@@ -488,31 +694,80 @@ export function buildActs3And4({
     root.add(pil);
   }
 
-  // Right & Left clean minimalist stone walkways flanking mirrorTerrace3
-  const nanyanWalkR = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.28, ACT3_LEN + 0.6), stoneMat);
-  nanyanWalkR.position.set(5.04, TERRACE3_Y + 0.02, ACT3_ZMID);
-  const nanyanWalkL = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.28, ACT3_LEN + 0.6), stoneMat);
-  nanyanWalkL.position.set(-4.88, TERRACE3_Y + 0.02, ACT3_ZMID);
+  // Right & Left clean minimalist stone walkways flanking mirrorTerrace3 (end strictly at z=-161.95 -> ZERO overlap with gateQuayDeck!)
+  const nanyanWalkLen = 41.04;
+  const nanyanWalkMidZ = -141.43;
+  const nanyanWalkR = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.28, nanyanWalkLen), stoneMat);
+  nanyanWalkR.position.set(5.04, TERRACE3_Y + 0.02, nanyanWalkMidZ);
+  const nanyanWalkL = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.28, nanyanWalkLen), stoneMat);
+  nanyanWalkL.position.set(-4.88, TERRACE3_Y + 0.02, nanyanWalkMidZ);
   root.add(nanyanWalkR, nanyanWalkL);
 
-  // Monumental Ming Cliffside Masonry Retaining Podium anchoring Terrace 3 & Nanyan Red Wall (triplanar chiseled basalt — ZERO UV stretching!)
+  // Sculpted Song Shanshui Nanyan Quartzite Cliff Precipice Massif (南岩绝壁崖体)
+  // Replaces the ugly pitch-black rectangular boxes with dramatic terraced Wudang cliff rock plunging into valley clouds!
   const nanyanBasaltMat = basaltWallMat || new THREE.MeshStandardMaterial({
     color: 0x45525f,
     roughness: 0.72,
     metalness: 0.08
   });
-  const podiumUnderSlab = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.72, ACT3_LEN + 1.0), nanyanBasaltMat);
-  podiumUnderSlab.position.set(0.35, TERRACE3_Y - 0.48, ACT3_ZMID);
-  const podiumRetainR = new THREE.Mesh(new THREE.BoxGeometry(1.95, 6.2, ACT3_LEN + 0.8), nanyanBasaltMat);
-  podiumRetainR.position.set(5.78, TERRACE3_Y - 3.22, ACT3_ZMID);
-  const podiumRetainL = new THREE.Mesh(new THREE.BoxGeometry(1.35, 5.4, ACT3_LEN + 0.8), nanyanBasaltMat);
-  podiumRetainL.position.set(-5.05, TERRACE3_Y - 2.82, ACT3_ZMID);
-  // Stepped front retaining apron under Terrace 3 landing facing Stairway 2
-  const podiumFrontApron = new THREE.Mesh(new THREE.BoxGeometry(12.2, 5.8, 0.75), nanyanBasaltMat);
-  podiumFrontApron.position.set(0.35, TERRACE3_Y - 3.05, ACT3_Z0 - 0.22);
-  const podiumGoldCourse = new THREE.Mesh(new THREE.BoxGeometry(12.3, 0.045, 0.82), gildedHairlineMat);
-  podiumGoldCourse.position.set(0.35, TERRACE3_Y - 0.82, ACT3_Z0 - 0.22);
-  root.add(podiumUnderSlab, podiumRetainR, podiumRetainL, podiumFrontApron, podiumGoldCourse);
+  // Crisp compact architectural stone coping cornice crowning the sculpted raw cliff rock!
+  const podiumUnderSlab = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.56, ACT3_LEN + 0.6), nanyanBasaltMat);
+  podiumUnderSlab.position.set(0.35, TERRACE3_Y - 0.38, ACT3_ZMID);
+  const podiumGoldCourse = new THREE.Mesh(new THREE.BoxGeometry(12.3, 0.045, 0.56), gildedHairlineMat);
+  podiumGoldCourse.position.set(0.35, TERRACE3_Y - 0.68, ACT3_Z0 - 0.22);
+  root.add(podiumUnderSlab, podiumGoldCourse);
+
+  // Monumental multi-tiered organic Nanyan karst precipice crags cradling Terrace 3 (staggered irregular peaks — ZERO flat trapezoid box lips!)
+  const nanyanCliffSpecs = [
+    // Asymmetric stepped front cliff shoulders beneath Terrace 3 (recessed organically behind Stair 2 landing!)
+    { cx: -4.4, cz: -123.6, rx: 2.55, rz: 2.8, yTop: TERRACE3_Y - 0.62, yBot: 2.0, segs: 26, tiers: 10, seed: 41.2, rectPow: 1.75, skewX: -0.75 },
+    { cx:  4.9, cz: -123.4, rx: 2.65, rz: 2.9, yTop: TERRACE3_Y - 0.58, yBot: 1.8, segs: 26, tiers: 10, seed: 43.7, rectPow: 1.75, skewX:  0.80 },
+    { cx: -6.8, cz: -125.0, rx: 2.10, rz: 2.6, yTop: TERRACE3_Y - 1.55, yBot: 1.6, segs: 24, tiers: 9, seed: 44.3, rectPow: 1.65, skewX: -1.10 },
+    { cx:  7.2, cz: -124.8, rx: 2.20, rz: 2.8, yTop: TERRACE3_Y - 1.42, yBot: 1.5, segs: 24, tiers: 9, seed: 44.9, rectPow: 1.65, skewX:  1.15 },
+    { cx:  0.2, cz: -126.2, rx: 5.80, rz: 4.6, yTop: TERRACE3_Y - 0.64, yBot: 1.2, segs: 26, tiers: 9, seed: 45.1, rectPow: 2.10 },
+    // Left sheer cliffside precipice (绝壁) plunging down into the Nanyan cloud abyss!
+    { cx: -6.0, cz: -133.2, rx: 3.2, rz: 6.8, yTop: TERRACE3_Y - 0.58, yBot: 1.2, segs: 26, tiers: 10, seed: 47.9, rectPow: 1.80, skewX: -1.0 },
+    { cx: -6.4, cz: -144.6, rx: 3.4, rz: 4.4, yTop: TERRACE3_Y - 0.52, yBot: 1.0, segs: 26, tiers: 10, seed: 51.3, rectPow: 1.75, skewX: -1.15 },
+    { cx: -5.8, cz: -155.4, rx: 3.1, rz: 6.6, yTop: TERRACE3_Y - 0.58, yBot: 1.4, segs: 26, tiers: 10, seed: 54.6, rectPow: 1.80, skewX: -0.9 },
+    // Right mountainside rock core anchoring Nanyan Cinnabar Gallery Wall
+    { cx:  6.5, cz: -136.5, rx: 3.8, rz: 11.8, yTop: TERRACE3_Y - 0.56, yBot: 1.2, segs: 26, tiers: 9, seed: 58.2, rectPow: 1.90, skewX: 0.9 },
+    { cx:  6.5, cz: -152.5, rx: 3.8, rz: 9.8, yTop: TERRACE3_Y - 0.56, yBot: 1.4, segs: 26, tiers: 9, seed: 61.8, rectPow: 1.90, skewX: 0.9 }
+  ];
+  for (const nc of nanyanCliffSpecs) addSculptedKarstCrag(root, nc);
+
+  // Blender-Sculpted Ancient Song Cliffside Pine (`南岩栖松`, exact Feishu perch saddle at world (-7.65, TERRACE3_Y + 1.88, -135.75))!
+  // Root crag strictly OUTSIDE left parapet (max X = -7.35 + 1.40*1.12 = -5.78m < -5.62m parapet outer face, ZERO walkway intrusion!)
+  addSculptedKarstCrag(root, { cx: -7.35, cz: -135.8, rx: 1.40, rz: 1.45, yTop: TERRACE3_Y - 0.12, yBot: TERRACE3_Y - 3.4, segs: 22, tiers: 8, seed: 66.2, rectPow: 1.65, skewX: -0.45 });
+  const feishuPinePerch = new THREE.Group();
+  feishuPinePerch.name = 'NanyanFeishuPinePerch';
+  feishuPinePerch.position.set(-5.95, TERRACE3_Y - 0.10, -135.8);
+  root.add(feishuPinePerch);
+  const pineLoader = new GLTFLoader();
+  pineLoader.load('/models/nanyan_cliff_pine.glb?v=4', (gltf) => {
+    if (!gltf || !gltf.scene) return;
+    gltf.scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!m || !m.isMeshStandardMaterial) continue;
+        m.envMapIntensity = 0.24;
+        m.needsUpdate = true;
+      }
+    });
+    feishuPinePerch.add(gltf.scene);
+  }, undefined, () => {
+    // Graceful sculpted fallback strictly outside parapet if GLB unavailable
+    const perchBarkMat = new THREE.MeshStandardMaterial({ color: 0x2c2119, roughness: 0.92, metalness: 0.02 });
+    const boughCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.08, 0.12, 0.0),
+      new THREE.Vector3(-0.75, 1.10, -0.06),
+      new THREE.Vector3(-1.70, 1.92, 0.05),
+      new THREE.Vector3(-2.65, 2.15, 0.18)
+    ]);
+    feishuPinePerch.add(new THREE.Mesh(new THREE.TubeGeometry(boughCurve, 16, 0.12, 8, false), perchBarkMat));
+  });
 
   // Open Left Cliffside Minimalist Slate Parapet (cleanly split for the cantilevered Dragon Incense viewing bay z = -142.0..-147.2!)
   for (const [segLen, segZ] of [[20.8, -131.6], [14.8, -154.6]]) {
@@ -530,12 +785,13 @@ export function buildActs3And4({
     root.add(post, cap);
   }
 
-  // Cantilevered Cliffside Bluestone Viewing Balcony rooting the Dragon Incense Shrine strictly outside mirrorTerrace3!
-  const dragonBalconyDeck = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.28, 5.24), stoneMat);
-  dragonBalconyDeck.position.set(-5.65, TERRACE3_Y + 0.02, -144.6);
+  // Cantilevered Cliffside Bluestone Viewing Balcony strictly OUTSIDE nanyanWalkL (x ∈ [-7.13, -5.59] -> ZERO coplanar Z-fighting!)
+  const dragonBalconyDeck = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.28, 5.24), stoneMat);
+  dragonBalconyDeck.position.set(-6.36, TERRACE3_Y + 0.02, -144.6);
   dragonBalconyDeck.receiveShadow = true;
-  const dragonBalconyPier = new THREE.Mesh(new THREE.BoxGeometry(2.84, 5.4, 5.04), nanyanBasaltMat);
-  dragonBalconyPier.position.set(-5.70, TERRACE3_Y - 2.82, -144.6);
+  // Compact architectural corbel below balcony (sculpted karst crag above carries the sheer cliff drop!)
+  const dragonBalconyPier = new THREE.Mesh(new THREE.BoxGeometry(2.84, 0.68, 5.04), nanyanBasaltMat);
+  dragonBalconyPier.position.set(-5.70, TERRACE3_Y - 0.46, -144.6);
   const dragonBalconyTrim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 5.26), gildedHairlineMat);
   dragonBalconyTrim.position.set(-7.11, TERRACE3_Y + 0.16, -144.6);
   root.add(dragonBalconyDeck, dragonBalconyPier, dragonBalconyTrim);
@@ -1209,14 +1465,16 @@ export function buildActs3And4({
 
   for (const sd of [-1, 1]) {
     const cheekGrp = new THREE.Group();
-    cheekGrp.position.set(sd * 2.92, s3YMid + 0.06, s3ZMid);
+    cheekGrp.position.set(sd * 2.92, s3YMid + 0.04, s3ZMid);
     cheekGrp.rotation.x = s3Ang;
 
-    const cheekBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.18, s3Len - 0.08), slateWallMat);
-    const cheekCap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, s3Len - 0.04), nanyanBasaltMat);
-    cheekCap.position.set(0, 0.62, 0);
-    const cheekGold = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.034, s3Len - 0.14), gildedHairlineMat);
-    cheekGold.position.set(0, 0.672, 0);
+    // Exact +s3Ang tilt-compensated local Z offsets so BOTH South (startNewel) & North (endNewel) dock solidly inside piers (0.0cm air gap!)
+    const cheekBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.12, s3Len - 0.08), slateWallMat);
+    cheekBody.position.set(0, 0, -0.06);
+    const cheekCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, s3Len - 0.16), nanyanBasaltMat);
+    cheekCap.position.set(0, 0.58, -0.175);
+    const cheekGold = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.032, s3Len - 0.16), gildedHairlineMat);
+    cheekGold.position.set(0, 0.63, -0.195);
     cheekGrp.add(cheekBody, cheekCap, cheekGold);
     root.add(cheekGrp);
 
@@ -1270,10 +1528,10 @@ export function buildActs3And4({
       const cinnabarStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, pierH - 0.45, 0.24), redWallMat);
       cinnabarStrip.position.set(sd * (span - 0.34), pierH * 0.5, 0);
 
-      // Sculpted Ming stone plinth collar + gilded necking band + deep grounded masonry pier foundation!
-      const plinthCollar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, 0.92), slateWallMat);
+      // Sculpted Ming stone plinth collar + gilded necking band cleanly fitted inside pier silhouette (no abrupt edge behind stair cheek wall!)
+      const plinthCollar = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, 0.86), slateWallMat);
       plinthCollar.position.set(sd * span, 0.06, 0);
-      const plinthGold = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.038, 0.96), gildedHairlineMat);
+      const plinthGold = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.036, 0.84), gildedHairlineMat);
       plinthGold.position.set(sd * span, 0.155, 0);
       const plinthBlock = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.54, 1.08), nanyanBasaltMat);
       plinthBlock.position.set(sd * span, -0.26, 0);
@@ -1317,9 +1575,19 @@ export function buildActs3And4({
     return g;
   }
 
+  // Authentic Wudang Three Heaven Gates elevation sequence (一天门 1334M -> 二天门 1400M -> 三天门 1440M -> 太和宫 1560M -> 金顶 1612M!)
   buildMinimalHeavenGate(-164.0, TERRACE3_Y + 0.62, '一 天 门', '1334M · 过朝天宫入天门');
-  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1420M · 穿云渐明');
-  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1500M · 过太和问鼎');
+  buildMinimalHeavenGate(-172.0, TERRACE3_Y + 3.08, '二 天 门', '1400M · 穿云渐明');
+  buildMinimalHeavenGate(-180.0, TERRACE3_Y + 5.56, '三 天 门', '1440M · 过太和问鼎');
+
+  // Slender sculpted multi-tier Wudang karst mountain spires strictly OUTSIDE Stairway 3 cheek-walls (min |x| >= 4.05m -> ZERO clipping & ZERO blocky drums!)
+  for (const sd of [-1, 1]) {
+    addSculptedKarstCrag(root, { cx: sd * 6.08, cz: -165.0, rx: 1.72, rz: 2.15, yTop: TERRACE3_Y - 0.35, yBot: 1.8, segs: 26, tiers: 10, seed: 71.1 + sd * 3, taperPow: 0.88, rectPow: 1.55, skewX: sd * 1.15 });
+    addSculptedKarstCrag(root, { cx: sd * 7.85, cz: -166.4, rx: 1.65, rz: 2.25, yTop: TERRACE3_Y - 1.55, yBot: 1.4, segs: 24, tiers: 9, seed: 73.2 + sd * 4, taperPow: 0.92, rectPow: 1.50, skewX: sd * 1.45 });
+    addSculptedKarstCrag(root, { cx: sd * 6.24, cz: -172.4, rx: 1.82, rz: 2.55, yTop: TERRACE3_Y + 2.02, yBot: 3.0, segs: 26, tiers: 10, seed: 75.4 + sd * 3, taperPow: 0.88, rectPow: 1.55, skewX: sd * 1.30 });
+    addSculptedKarstCrag(root, { cx: sd * 8.15, cz: -173.8, rx: 1.75, rz: 2.40, yTop: TERRACE3_Y + 0.75, yBot: 2.4, segs: 24, tiers: 9, seed: 77.6 + sd * 4, taperPow: 0.92, rectPow: 1.50, skewX: sd * 1.55 });
+    addSculptedKarstCrag(root, { cx: sd * 6.42, cz: -180.2, rx: 1.88, rz: 2.75, yTop: TERRACE3_Y + 4.45, yBot: 4.6, segs: 26, tiers: 10, seed: 79.8 + sd * 3, taperPow: 0.88, rectPow: 1.55, skewX: sd * 1.40 });
+  }
 
   // Real Photographic Parting Sunlit Cloud Wings around Three-Heaven-Gates
   // Includes smooth uFloorY dissolution above stone stair treads -> ZERO hard mid-stair cutoff line!
@@ -1504,7 +1772,7 @@ export function buildActs3And4({
   summitRimGroup.add(instRimBlock, instRimSkirt, instRimGold);
 
   // Ceremonial Flared Summit Entry Wings seamlessly connecting Stairway 3 top newels (±2.92, z=-184.0)
-  // smoothly northward (-Z) into the circular Golden Summit rim (±6.80, z=-185.28) -> ZERO backward Z-hook or water slice!
+  // smoothly northward (-Z) into the circular Golden Summit rim (±6.80, z=-185.28) + solid deck infill sealing 51cm voids!
   const summitEntryApron = new THREE.Mesh(new THREE.BoxGeometry(6.32, 0.24, 0.92), stoneMat);
   summitEntryApron.position.set(0.0, TERRACE4_Y - 0.105, STAIR3_Z1 - 0.42);
   const summitEntryGold = new THREE.Mesh(new THREE.BoxGeometry(5.84, 0.028, 0.04), gildedHairlineMat);
@@ -1523,6 +1791,23 @@ export function buildActs3And4({
     const wingMidX = (x0 + x1) * 0.5;
     const wingMidZ = (z0 + z1) * 0.5;
     const wingRotY = Math.atan2(x1 - x0, z1 - z0);
+
+    // Solid bluestone triangular deck slab starting strictly outside summitEntryApron (|x| >= 3.16) & curved along RIM_RADIUS (ZERO Z-fighting or pool intrusion!)
+    const fillShape = new THREE.Shape();
+    fillShape.moveTo(sd * 3.16, -STAIR3_Z1 + 0.04);
+    fillShape.lineTo(sd * (rimEndX + 0.12), -rimEndZ);
+    const arcSteps = 5;
+    for (let ai = 0; ai <= arcSteps; ai++) {
+      const xArc = THREE.MathUtils.lerp(rimEndX + 0.04, 3.16, ai / arcSteps);
+      const zArc = SUMMIT_CENTER_Z + Math.sqrt(Math.max(1.0, (RIM_RADIUS - 0.12) * (RIM_RADIUS - 0.12) - xArc * xArc));
+      fillShape.lineTo(sd * xArc, -zArc);
+    }
+    fillShape.closePath();
+    const fillGeo = new THREE.ExtrudeGeometry(fillShape, { depth: 0.24, bevelEnabled: false });
+    fillGeo.rotateX(-Math.PI / 2);
+    const fillDeck = new THREE.Mesh(fillGeo, stoneMat);
+    fillDeck.position.set(0, TERRACE4_Y - 0.232, 0);
+    summitRimGroup.add(fillDeck);
 
     const sWing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.58, wingLen), slateWallMat);
     sWing.position.set(wingMidX, TERRACE4_Y + 0.27, wingMidZ);
@@ -1543,6 +1828,22 @@ export function buildActs3And4({
     cornerPierGold.position.set(x1, TERRACE4_Y + 0.79, z1);
 
     summitRimGroup.add(sWing, sWingSkirt, sWingGold, cornerPier, cornerPierCap, cornerPierGold);
+  }
+
+  // Sculpted Tianzhu Peak Rocky Cliff Massif cradling Terrace 4's circular summit rim (skipping southern Stairway 3 entry aperture -> ZERO tread clipping!)
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    // Skip southern stair entry wedge (|angle| < 26 deg around +Z) so summit cliff rock NEVER intrudes on Stairway 3 top treads!
+    if (Math.cos(a) > 0.88 && Math.abs(Math.sin(a)) < 0.45) continue;
+    const isNearEntry = Math.cos(a) > 0.65;
+    const radSpan = isNearEntry ? 4.4 : 5.8;
+    const px = Math.sin(a) * (RIM_RADIUS - 1.1);
+    const pz = SUMMIT_CENTER_Z + Math.cos(a) * (RIM_RADIUS - 1.1);
+    addSculptedKarstCrag(summitRimGroup, {
+      cx: px, cz: pz, rx: radSpan, rz: radSpan,
+      yTop: TERRACE4_Y - 0.72, yBot: TERRACE4_Y - 9.2,
+      segs: 18, tiers: 7, seed: 90.0 + k * 2.3, taperPow: 1.12, rectPow: 2.2
+    });
   }
 
   // Subtle low architectural bollard lanterns spacing gently around the southern rim
@@ -2283,11 +2584,13 @@ export function buildActs3And4({
     }
   }
 
+  let nextCraneCallT = 6.0;
   function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0 } = {}) {
     const camZ = camPos ? camPos.z : 0;
 
-    // Subtle warm lantern flame breathing
-    amberLanternMat.emissiveIntensity = 1.38 + 0.14 * Math.sin(t * 1.8);
+    // Subtle warm Ming amber lantern breathing + sculpted karst cliff rolling mist
+    amberLanternMat.emissiveIntensity = 0.84 + 0.10 * Math.sin(t * 1.8);
+    karstCliffMat.uniforms.uTime.value = t;
 
     // 1. Living Dragon-Head Incense cliff window parallax + dual-layer curling smoke
     if (dragonPulse > 0.001) {
@@ -2332,10 +2635,10 @@ export function buildActs3And4({
     }
 
     // 4. Act 4 Golden Summit: Real 360° 3D Cloud-Sea, Summit Cloud Billows, Dawn Halo & Celestial Taiji
-    // Gate summitRimGroup behind 一天门 (-164.0) so distant circular summit parapet never floats behind Gate 1 from Nanyan!
-    const inSummitRimRange = camZ < -163.5;
+    // Reveal summitRimGroup smoothly behind 一天门 mist curtain (-165.5) so zero sudden pop-in occurs at 二天门/三天门!
+    const inSummitRimRange = camZ < -165.5;
     const inSummitZone = camZ < -154.0;
-    const arcFade = THREE.MathUtils.smoothstep(-camZ, 156.0, 178.0);
+    const arcFade = THREE.MathUtils.smoothstep(-camZ, 158.0, 179.0);
     summitRimGroup.visible = inSummitRimRange;
     goldenHallGroup.visible = arcFade > 0.004;
     for (const sp of summitPanels) {
@@ -2391,6 +2694,13 @@ export function buildActs3And4({
         cr.grp.rotateZ(Math.sign(s.speed) * -0.22);
         cr.wingMat.uniforms.uTime.value = t;
         cr.wingMat.uniforms.uOpacity.value = craneOp;
+      }
+      // Occasional distant spatial red-crowned crane call (鹤唳九霄) at 1612m Golden Summit!
+      if (summitMix > 0.65 && t >= nextCraneCallT && typeof onPlayFoley === 'function') {
+        nextCraneCallT = t + 14.0 + Math.random() * 10.0;
+        const lead = summitCranes[Math.floor(Math.random() * summitCranes.length)];
+        const pan = lead ? THREE.MathUtils.clamp(lead.grp.position.x * 0.04, -0.68, 0.68) : 0.0;
+        onPlayFoley('crane_call', { pan, intensity: 0.56 });
       }
     }
   }

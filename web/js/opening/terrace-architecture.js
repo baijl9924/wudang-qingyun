@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   TERRACE1_Y, TERRACE2_Y, STAIR_Z0, STAIR_Z1, redWallCenterX, WINDOWS
-} from './scene-data.js?v=6';
+} from './scene-data.js?v=8';
 
 export function buildTerrace12Architecture({ scene, fogAct1, materials }) {
   const {
@@ -371,10 +371,10 @@ for (let i = 0; i < CLOUD_STEP_COUNT; i++) {
   const u = (i + 0.5) / CLOUD_STEP_COUNT;
   const yBase = TERRACE1_Y + (i + 1) * stepRise;
   const zMid = STAIR_Z0 - (i + 0.5) * stepRun;
-  // Subtle graceful Taiji S-curve alignment & rhythmic organic width tapering (feels ethereal, NOT a rigid box staircase!)
-  const sWaveX = Math.sin(u * Math.PI * 2.0) * 0.42;
-  const slabW = 4.35 - Math.sin(u * Math.PI) * 0.85;
-  const slabD = stepRun * 0.72;
+  // Subtle graceful Taiji S-curve alignment & rhythmic organic width tapering aligned cleanly atop structural twin ribs!
+  const sWaveX = Math.sin(u * Math.PI * 2.0) * 0.20;
+  const slabW = 4.28 - Math.sin(u * Math.PI) * 0.56;
+  const slabD = stepRun * 0.74;
 
   const stepGrp = new THREE.Group();
   stepGrp.position.set(sWaveX, yBase, zMid);
@@ -399,45 +399,95 @@ for (let i = 0; i < CLOUD_STEP_COUNT; i++) {
   floatingSteps.push({ grp: stepGrp, baseY: yBase, phase: i * 0.45 });
 }
 
-// Sculptural Ming Ceremonial Bridge Pillars rising straight out of the mirror water (zero awkward floating column stubs!)
+// Grounded Ming Ceremonial Bridge Pillars rising from deep submerged cliffstone piers + matching step incline!
+// Eliminates floating black cone bases in white air AND aligns handrail slope parallel to the floating steps!
 const bridgeRailCollarGeo = new THREE.TorusGeometry(0.152, 0.022, 8, 16);
 const bridgeCapSeatGeo = new THREE.CylinderGeometry(0.145, 0.155, 0.05, 14);
+const bridgePierMat = slateWallMat;
+const bridgeStepSlope = (TERRACE2_Y - TERRACE1_Y) / (STAIR_Z0 - STAIR_Z1); // exact 0.225 step incline!
+
 for (const sd of [-1, 1]) {
+  const railPts = [];
   for (let p = 0; p < 3; p++) {
     const frac = p / 2;
-    const pz = STAIR_Z0 - 1.5 - frac * 13.0;
-    const pyTop = TERRACE1_Y + frac * TERRACE2_Y + 3.45 - frac * 0.15;
-    const colH = pyTop - 0.12;
-    const colBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.42, 12), stoneMat);
-    colBase.position.set(sd * 3.85, 0.12, pz);
+    const pz = STAIR_Z0 - 1.3 - frac * 13.2; // -51.5 -> -58.1 -> -64.7
+    const stepYAtP = TERRACE1_Y + (STAIR_Z0 - pz) * bridgeStepSlope;
+    const railY = stepYAtP + 0.98; // consistent comfortable waist height across entire climb!
+    const pyTop = railY + 1.85;
+    const baseDeckY = stepYAtP - 0.22;
+    const pierDepth = 6.8; // plunges solidly deep below valley mist & cloud apron — ZERO floating bases!
+
+    // Tapered carved Ming stone chasm pier plunging down into clouds beneath each pillar
+    const deepPier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.56, pierDepth, 10), bridgePierMat);
+    deepPier.position.set(sd * 3.85, baseDeckY - pierDepth * 0.5, pz);
+    scene.add(deepPier);
+
+    const colBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.42, 12), stoneMat);
+    colBase.position.set(sd * 3.85, baseDeckY + 0.12, pz);
     scene.add(colBase);
+
+    const colH = pyTop - (baseDeckY + 0.24);
     const colShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.148, colH, 12), redPillarMat);
-    colShaft.position.set(sd * 3.85, 0.22 + colH * 0.5, pz);
+    colShaft.position.set(sd * 3.85, baseDeckY + 0.24 + colH * 0.5, pz);
     scene.add(colShaft);
+
     const capSeat = new THREE.Mesh(bridgeCapSeatGeo, bronzeMat);
-    capSeat.position.set(sd * 3.85, pyTop + 0.10, pz);
+    capSeat.position.set(sd * 3.85, pyTop + 0.08, pz);
     scene.add(capSeat);
     const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 18), bronzeMat);
     capRing.rotation.x = Math.PI / 2;
-    capRing.position.set(sd * 3.85, pyTop + 0.10, pz);
+    capRing.position.set(sd * 3.85, pyTop + 0.08, pz);
     scene.add(capRing);
     const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), bronzeMat);
     lotus.scale.set(1, 1.4, 1);
-    lotus.position.set(sd * 3.85, pyTop + 0.21, pz);
+    lotus.position.set(sd * 3.85, pyTop + 0.19, pz);
     scene.add(lotus);
+
     const railCollar = new THREE.Mesh(bridgeRailCollarGeo, bronzeMat);
     railCollar.rotation.x = Math.PI / 2;
-    railCollar.position.set(sd * 3.85, 1.45 + frac * TERRACE2_Y, pz);
+    railCollar.position.set(sd * 3.85, railY, pz);
     scene.add(railCollar);
+    railPts.push(new THREE.Vector3(sd * 3.85, railY, pz));
   }
-  // Slender inclined antique-gold ceremonial cloud-rail docked cleanly between bridge pillar centers!
-  const railCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(sd * 3.85, 1.45, STAIR_Z0 - 1.5),
-    new THREE.Vector3(sd * 3.85, 1.45 + TERRACE2_Y * 0.5, (STAIR_Z0 + STAIR_Z1) * 0.5),
-    new THREE.Vector3(sd * 3.85, 1.45 + TERRACE2_Y, STAIR_Z0 - 14.5)
-  ]);
-  scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 18, 0.032, 6, false), bronzeMat));
+  // Gently sagged ceremonial bronze cloud-cable docking SOLIDLY into sculpted bronze wall rosette cleanly ABOVE dadoGold (Y=4.84m, +10cm above dadoGold 4.576m -> ZERO clipping!)
+  const midPt = railPts[1].clone();
+  const s1 = railPts[0].clone().lerp(midPt, 0.5); s1.y -= 0.08;
+  const s2 = midPt.clone().lerp(railPts[2], 0.5); s2.y -= 0.08;
+  const endDock = new THREE.Vector3(sd * 3.88, TERRACE2_Y + 1.24, STAIR_Z1 + 0.03);
+  const railCurve = new THREE.CatmullRomCurve3([railPts[0], s1, midPt, s2, railPts[2], endDock]);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 30, 0.032, 8, false), bronzeMat));
+  const jambRosette = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.155, 0.08, 16), bronzeMat);
+  jambRosette.rotation.x = Math.PI / 2;
+  jambRosette.position.set(sd * 3.88, TERRACE2_Y + 1.24, STAIR_Z1 + 0.04);
+  scene.add(jambRosette);
+
+  // Twin structural bronze-inlaid stone bridge stringer ribs positioned CLEANLY UNDERNEATH every floating step (|x|=1.18m < min half-slab 1.66m!)
+  const archSpan = STAIR_Z0 - STAIR_Z1;
+  const archLen = Math.hypot(archSpan, TERRACE2_Y - TERRACE1_Y);
+  const archAng = Math.atan2(TERRACE2_Y - TERRACE1_Y, archSpan);
+  const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, archLen - 0.35), bridgePierMat);
+  stringer.position.set(sd * 1.18, (TERRACE1_Y + TERRACE2_Y) * 0.5 - 0.30, (STAIR_Z0 + STAIR_Z1) * 0.5);
+  stringer.rotation.x = archAng;
+  const stringerGold = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.032, archLen - 0.45), bronzeMat);
+  stringerGold.position.set(sd * 1.26, (TERRACE1_Y + TERRACE2_Y) * 0.5 - 0.24, (STAIR_Z0 + STAIR_Z1) * 0.5);
+  stringerGold.rotation.x = archAng;
+  scene.add(stringer, stringerGold);
 }
+
+// Sculpted bluestone transverse tie-beams anchoring left/right chasm piers to the twin stair stringers (ZERO floating posts in mist!)
+for (let p = 0; p < 3; p++) {
+  const pz = STAIR_Z0 - 1.3 - (p / 2) * 13.2;
+  const stepYAtP = TERRACE1_Y + (STAIR_Z0 - pz) * bridgeStepSlope;
+  const tieBeam = new THREE.Mesh(new THREE.BoxGeometry(7.72, 0.22, 0.30), bridgePierMat);
+  tieBeam.position.set(0, stepYAtP - 0.38, pz);
+  const tieTrim = new THREE.Mesh(new THREE.BoxGeometry(7.76, 0.032, 0.34), bronzeMat);
+  tieTrim.position.set(0, stepYAtP - 0.27, pz);
+  scene.add(tieBeam, tieTrim);
+}
+// Solid stone threshold riser apron tucked cleanly north of floating Step 13 (z in [-66.55,-66.13], +78mm clear at all bob phases!)
+const bridgeTopSillRiser = new THREE.Mesh(new THREE.BoxGeometry(5.68, 0.36, 0.42), bridgePierMat);
+bridgeTopSillRiser.position.set(0, TERRACE2_Y - 0.18, STAIR_Z1 - 0.14);
+scene.add(bridgeTopSillRiser);
 
 // Soft sculpted cloud-bank apron veiling the underside of the elevated Zixiao sanctuary (so it floats on clouds!)
 const underCloudMat = new THREE.ShaderMaterial({
@@ -459,15 +509,16 @@ const underCloudMat = new THREE.ShaderMaterial({
       vec2 p = vUv * vec2(4.2, 2.0) + vec2(uTime * 0.06, 0.0);
       float f = n(p) * 0.62 + n(p * 2.2 + 3.0) * 0.38;
       vec2 c = (vUv - 0.5) * 2.0;
-      float mask = (1.0 - smoothstep(0.15, 0.98, dot(c, c))) * smoothstep(0.24, 0.78, f);
-      gl_FragColor = vec4(vec3(0.87, 0.91, 0.94), mask * 0.86);
+      float edgeY = smoothstep(0.0, 0.34, vUv.y) * smoothstep(0.0, 0.34, 1.0 - vUv.y);
+      float mask = pow(1.0 - smoothstep(0.08, 0.94, dot(c, c)), 1.6) * edgeY * smoothstep(0.24, 0.80, f);
+      gl_FragColor = vec4(vec3(0.84, 0.88, 0.92), mask * 0.34);
     }
   `
 });
 const underClouds = [
-  [0, TERRACE2_Y - 0.45, STAIR_Z1 + 0.8, 17.5, 4.2],
-  [-4.6, TERRACE2_Y - 0.6, STAIR_Z1 - 1.2, 11.5, 3.8],
-  [4.6,  TERRACE2_Y - 0.6, STAIR_Z1 - 1.2, 11.5, 3.8]
+  [0, TERRACE2_Y - 1.15, STAIR_Z1 + 0.8, 12.5, 3.0],
+  [-4.2, TERRACE2_Y - 1.35, STAIR_Z1 - 0.8, 8.2, 2.8],
+  [4.2,  TERRACE2_Y - 1.35, STAIR_Z1 - 0.8, 8.2, 2.8]
 ];
 for (const [ux, uy, uz, uw, uh] of underClouds) {
   const um = new THREE.Mesh(new THREE.PlaneGeometry(uw, uh), underCloudMat);
@@ -512,15 +563,15 @@ const cascadeMat = new THREE.ShaderMaterial({
       float edgeFade = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
       float vertFade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));
       vec3 col = mix(vec3(0.84, 0.90, 0.94), vec3(0.98, 0.97, 0.94), threads * 0.7);
-      float alpha = (0.06 + threads * 0.16) * edgeFade * vertFade;
+      float alpha = (0.015 + threads * 0.045) * edgeFade * vertFade;
       gl_FragColor = vec4(col, alpha);
     }
   `
 });
-// Soft thin floating cloud-veil curtains flanking the levitating cloud steps (zero solid weir cubes!)
+// Whisper-subtle cloud wisps flanking the levitating cloud steps (never streaking over sculpted cliff rock!)
 for (const sd of [-1, 1]) {
-  const spill = new THREE.Mesh(new THREE.PlaneGeometry(4.6, TERRACE2_Y + 0.6), cascadeMat);
-  spill.position.set(sd * 5.2, TERRACE2_Y * 0.5, STAIR_Z1 + 1.8);
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(3.4, TERRACE2_Y * 0.65), cascadeMat);
+  spill.position.set(sd * 4.5, TERRACE2_Y * 0.42, STAIR_Z1 + 1.8);
   scene.add(spill);
 }
 
@@ -654,11 +705,11 @@ const T2_Z_END = -101.24;           // tucked inside front face of zixiaoExitArc
 const T2_LEN = T2_Z_START - T2_Z_END; // 34.36m
 const T2_Z_MID = (T2_Z_START + T2_Z_END) * 0.5; // -84.06
 
-// Solid carved Sumeru bluestone bastion piers grounded cleanly in front of z = -66.88 (zero intrusion into Terrace 2 pool!)
+// Compact carved Sumeru bluestone corbel sills under zixiaoArch flanks (sculpted floating cliff island carries the rock mass below!)
 const BASTION_Z = T2_Z_START + 0.52; // -66.36 -> bCap back face sits exactly at -66.88
 for (const sd of [-1, 1]) {
-  const bastion = new THREE.Mesh(new THREE.BoxGeometry(3.2, TERRACE2_Y + 0.12, 0.92), slateWallMat);
-  bastion.position.set(sd * 5.05, TERRACE2_Y * 0.5 - 0.04, BASTION_Z);
+  const bastion = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.58, 0.92), slateWallMat);
+  bastion.position.set(sd * 5.05, TERRACE2_Y - 0.28, BASTION_Z);
   bastion.castShadow = true;
   bastion.receiveShadow = true;
   const bCap = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.16, 1.04), copingMat);
@@ -676,132 +727,10 @@ addCurvedArchRoof(scene, {
   castShadow: true
 });
 
-// Warm amber glowing palace lantern core material for Zixiao cloister bays
-const zixiaoLanternGlowMat = new THREE.MeshStandardMaterial({
-  color: 0xffdea0,
-  emissive: new THREE.Color(0xff9c34),
-  emissiveIntensity: 1.5,
-  roughness: 0.34,
-  metalness: 0.04
-});
-
-// TERRACE 2: OPEN-AIR MING IMPERIAL CLOISTER COURTYARD (紫霄崇台露天井庭 — clamped strictly to T2_LEN between both arches!)
-for (const sd of [-1, 1]) {
-  // Lower carved Sumeru bluestone plinth dado (须弥座石基)
-  const dado = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.96, T2_LEN), slateWallMat);
-  dado.position.set(sd * 6.14, TERRACE2_Y + 0.48, T2_Z_MID);
-  dado.receiveShadow = true;
-  scene.add(dado);
-  const dadoCap = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.10, T2_LEN), copingMat);
-  dadoCap.position.set(sd * 6.14, TERRACE2_Y + 0.99, T2_Z_MID);
-  scene.add(dadoCap);
-
-  // Rich Ming Cinnabar Imperial Courtyard Wall above Sumeru dado
-  const uw = new THREE.Mesh(new THREE.BoxGeometry(0.66, 4.52, T2_LEN), redWallMat);
-  uw.position.set(sd * 6.16, TERRACE2_Y + 3.26, T2_Z_MID);
-  uw.castShadow = true;
-  uw.receiveShadow = true;
-  scene.add(uw);
-
-  // Carved timber eave tie-beam (额枋, y = 5.08..5.30 resting squarely atop columns) + gold frieze band flush to wall
-  const friezeTimber = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, T2_LEN), timberMat);
-  friezeTimber.position.set(sd * 5.64, TERRACE2_Y + 5.19, T2_Z_MID);
-  friezeTimber.castShadow = true;
-  scene.add(friezeTimber);
-  const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, T2_LEN - 0.04), bronzeMat);
-  goldTrim.position.set(sd * 5.79, TERRACE2_Y + 4.92, T2_Z_MID);
-  scene.add(goldTrim);
-
-  // Sculpted lacquered cinnabar columns + tangent drum plinths (x = ±5.56) + non-overlapping brackets & anchored lanterns!
-  for (const pz of [-71.2, -80.0, -88.8, -96.8]) {
-    const cPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.22, 14), copingMat);
-    cPlinth.position.set(sd * 5.56, TERRACE2_Y + 0.27, pz);
-    const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.148, 4.74, 16), redPillarMat);
-    colMesh.position.set(sd * 5.56, TERRACE2_Y + 2.73, pz);
-    colMesh.castShadow = true;
-    colMesh.receiveShadow = true;
-    const cCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.08, 14), bronzeMat);
-    cCollar.position.set(sd * 5.56, TERRACE2_Y + 5.04, pz);
-    // Orthogonally projecting timber dougong bracket (|x| ∈ [4.78, 5.45], clear of friezeTimber [5.45, 5.83] & eave soffit)
-    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.67, 0.14, 0.24), timberMat);
-    bracket.position.set(sd * 5.115, TERRACE2_Y + 5.26, pz);
-    bracket.castShadow = true;
-    scene.add(cPlinth, colMesh, cCollar, bracket);
-
-    // Warm octagonal Ming palace lantern with rod (top 5.22) solidly anchored into bracket (5.19..5.33)!
-    if (pz === -71.2 || pz === -88.8) {
-      const lx = sd * 5.05;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.62, 6), bronzeMat);
-      rod.position.set(lx, TERRACE2_Y + 4.91, pz);
-      const lRoof = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.14, 8), glazedTileMat);
-      lRoof.position.set(lx, TERRACE2_Y + 4.58, pz);
-      const lCore = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.30, 8), zixiaoLanternGlowMat);
-      lCore.position.set(lx, TERRACE2_Y + 4.38, pz);
-      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.05, 8), bronzeMat);
-      lBase.position.set(lx, TERRACE2_Y + 4.21, pz);
-      scene.add(rod, lRoof, lCore, lBase);
-    }
-  }
-
-  // Twin Inward-Cantilevered Curved Peacock-Blue Glazed Cloister Eaves strictly within both arches (+0.08m max!)
-  const clEaveIn = new THREE.Mesh(
-    makeMingCurvedEaveGeo(T2_LEN + 0.08, 1.88, 0.68, 0.075, 0.09, -sd),
-    glazedEaveMats
-  );
-  clEaveIn.position.set(sd * 6.08, TERRACE2_Y + 5.28, T2_Z_MID);
-  clEaveIn.castShadow = true;
-  clEaveIn.receiveShadow = true;
-  scene.add(clEaveIn);
-  const clEaveOut = new THREE.Mesh(
-    makeMingCurvedEaveGeo(T2_LEN + 0.08, 0.85, 0.68, 0.05, 0.09, sd),
-    glazedEaveMats
-  );
-  clEaveOut.position.set(sd * 6.08, TERRACE2_Y + 5.28, T2_Z_MID);
-  scene.add(clEaveOut);
-  const clRidge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, T2_LEN + 0.08), bronzeMat);
-  clRidge.position.set(sd * 6.08, TERRACE2_Y + 6.00, T2_Z_MID);
-  scene.add(clRidge);
-
-  const walkway2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, T2_LEN), stoneMat);
-  walkway2.position.set(sd * 5.05, TERRACE2_Y + 0.02, T2_Z_MID);
-  walkway2.receiveShadow = true;
-  scene.add(walkway2);
-}
-// Open north end of Terrace 2 (z = -101.2) hands off cleanly to buildActs3And4's sculpted 「紫霄出云门」 archway!
-
-// Delicate real photographic sunlit cloud veil drifting across the Zixiao bronze skylight (letting real Pure Skies shine through!)
-const skylightCloudMat = new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  side: THREE.DoubleSide,
-  uniforms: { uMap: { value: cloudSeaRealTex }, uTime: { value: 0 }, uMorningMix: { value: 0 } },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D uMap;
-    uniform float uTime;
-    uniform float uMorningMix;
-    varying vec2 vUv;
-    void main() {
-      vec2 uv1 = vUv * vec2(1.4, 2.8) + vec2(uTime * 0.012, uTime * 0.009);
-      vec2 uv2 = vUv * vec2(2.4, 4.4) - vec2(uTime * 0.008, -uTime * 0.011);
-      float c1 = texture2D(uMap, uv1).r;
-      float c2 = texture2D(uMap, uv2).r;
-      float cloud = smoothstep(0.68, 0.94, c1 * 0.65 + c2 * 0.35);
-      vec3 cldCol = mix(vec3(0.95, 0.97, 0.99), vec3(1.00, 0.98, 0.93), uMorningMix);
-      float edgeFade = sin(vUv.x * 3.14159) * sin(vUv.y * 3.14159);
-      gl_FragColor = vec4(cldCol, cloud * edgeFade * 0.22);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }
-  `
-});
-const zixiaoCloudCanopy = new THREE.Mesh(new THREE.PlaneGeometry(13.2, T2_LEN), skylightCloudMat);
-zixiaoCloudCanopy.rotation.x = Math.PI / 2;
-zixiaoCloudCanopy.position.set(0, TERRACE2_Y + 6.35, T2_Z_MID);
-scene.add(zixiaoCloudCanopy);
+// Open-air Terrace 2 Imperial Plaza & 2.5D Zixiao Main Hall Diorama are constructed by zixiao-diorama.js!
+// Retain a lightweight uniform container so v7-opening.js atmospheric updates remain cleanly decoupled.
+const skylightCloudMat = { uniforms: { uTime: { value: 0 }, uMorningMix: { value: 0 } } };
+const zixiaoCloudCanopy = null;
 
 // Volumetric Diagonal Morning Sunbeams (丁达尔晨光斜射光束 — soft Fresnel-faded, zero hard edges!)
 const sunbeamMat = new THREE.ShaderMaterial({

@@ -218,6 +218,13 @@ def build_museum_plinth_and_clouds():
 
     plinth = join_objects(plinth_parts, "Plinth_Base", smooth=False)
     clouds = join_objects(cloud_parts, "Cloud_Throne", smooth=True)
+    # Decimate dense Ruyi cloud throne (~46.5k -> ~10k tris) for rapid WebGL/vitrine loading with zero silhouette loss!
+    dec_c = clouds.modifiers.new("DecimateCloud", 'DECIMATE')
+    dec_c.ratio = 0.22
+    bpy.ops.object.select_all(action='DESELECT')
+    clouds.select_set(True)
+    bpy.context.view_layer.objects.active = clouds
+    bpy.ops.object.modifier_apply(modifier=dec_c.name)
     return plinth, clouds, brass_parts
 
 

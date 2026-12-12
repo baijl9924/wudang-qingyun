@@ -8,7 +8,7 @@
       "id": "xuanwu_bronze",
       "no": "01",
       "kind": "glb",
-      "glbUrl": "/models/vitrine_xuanwu.glb",
+      "glbUrl": "/models/vitrine_xuanwu.glb?v=2",
       "wonderId": "xuanwu_summit",
       "wonderGift": "已解锁天柱云海奇观 · 企划附「玄武既济」铜印书签",
       "realm": "第四境 · 天柱峰金顶",
@@ -52,12 +52,12 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.24,
+        "scaleTarget": 2.52,
         "elevY": 0.0,
         "initRotY": -0.32,
         "initPitch": 0.22,
-        "dist": 5.55,
-        "lookY": 0.56,
+        "dist": 4.92,
+        "lookY": 0.48,
         "flightStand": false,
         "explodable": false
       }
@@ -181,16 +181,16 @@
       "id": "feishu_plush",
       "no": "04",
       "kind": "glb",
-      "glbUrl": "/models/wudang_feishu.glb",
+      "glbUrl": "/models/wudang_feishu.glb?v=5",
       "wonderId": "feishu_nanyan",
-      "wonderGift": "已解锁南岩飞鼠奇观 · 企划附「蝠临南岩」朱砂藏书票",
+      "wonderGift": "已解锁南岩飞鼠奇观 · 企划附「福鼠临崖」朱砂藏书票",
       "realm": "第三境 · 南岩绝壁",
       "altitudeM": 1050,
       "badge": "生态萌宠 · 潮玩手办",
-      "title": "南岩小飞鼠 · 福临云崖",
-      "subtitle": "红白鼯鼠 · 定制青黛道袍与立体太极八卦滑翔潮玩手办",
+      "title": "南岩小飞鼠 · 福鼠临崖",
+      "subtitle": "红白鼯鼠（国家“三有”保护野生动物）· 交领右衽青黛道袍与太极八卦滑翔潮玩手办",
       "sealChar": "福",
-      "quote": "栖居南岩峭壁苍松间的武当“翼装精灵”，栗红斗篷展膜凌云，谐音「蝠（福）」而化作案头赐福萌物。",
+      "quote": "栖居南岩峭壁苍松间的红白鼯鼠（古称「飞生」），栗红斗篷展膜凌云，成为武当人气生态文创案头萌物。",
       "specs": {
         "size": "高 115mm × 翼展 142mm（含磁吸支杆展台）",
         "material": "环保植绒树脂 / 滴胶亮眼 / 黄铜挂坠与支杆",
@@ -225,12 +225,13 @@
         }
       ],
       "camera": {
-        "scaleTarget": 2.04,
-        "elevY": 0.62,
-        "initRotY": 0.54,
-        "initPitch": 0.28,
-        "dist": 5.55,
-        "lookY": 0.64,
+        "scaleTarget": 2.48,
+        "elevY": 0.568,
+        "zOffset": -0.44,
+        "initRotY": 0.42,
+        "initPitch": 0.21,
+        "dist": 4.65,
+        "lookY": 0.56,
         "flightStand": true,
         "explodable": false
       }
