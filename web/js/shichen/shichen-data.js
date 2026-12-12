@@ -232,32 +232,188 @@ export const FONT_SANS = '"Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Mi
 
 const imgCache = new Map();
 
-export function ensureArtworkImage(url, onReady) {
+export function ensureArtworkImage(url, onReady, { forceRetry = false } = {}) {
   if (!url || typeof Image === 'undefined') return null;
   let rec = imgCache.get(url);
   if (rec) {
     if (rec.status === 'ready') return rec.img;
-    if (rec.status === 'loading' && typeof onReady === 'function') rec.listeners.add(onReady);
-    return null;
+    if (!forceRetry && rec.status === 'loading') {
+      if (typeof onReady === 'function') rec.listeners.add(onReady);
+      return null;
+    }
+    rec.stale = true;
+    try { rec.img.onload = rec.img.onerror = null; } catch (_) {}
+    rec.listeners.clear();
+    if (imgCache.get(url) === rec) imgCache.delete(url);
   }
   const img = new Image();
   img.crossOrigin = 'anonymous';
-  rec = { img, status: 'loading', listeners: new Set() };
+  rec = { img, status: 'loading', stale: false, listeners: new Set() };
   if (typeof onReady === 'function') rec.listeners.add(onReady);
   imgCache.set(url, rec);
   img.onload = () => {
+    if (rec.stale || imgCache.get(url) !== rec) return;
+    const ok = (img.naturalWidth || img.width || 0) > 0;
+    if (!ok) {
+      rec.status = 'error';
+      imgCache.delete(url);
+      for (const fn of rec.listeners) { try { fn(null); } catch (_) {} }
+      rec.listeners.clear();
+      return;
+    }
     rec.status = 'ready';
     for (const fn of rec.listeners) { try { fn(img); } catch (_) {} }
     rec.listeners.clear();
   };
   img.onerror = () => {
+    if (rec.stale || imgCache.get(url) !== rec) return;
     rec.status = 'error';
-    if (imgCache.get(url) === rec) imgCache.delete(url);
+    imgCache.delete(url);
     for (const fn of rec.listeners) { try { fn(null); } catch (_) {} }
     rec.listeners.clear();
   };
   img.src = url;
   return null;
+}
+
+export function snapshotShichenConfig(cfg) {
+  if (!cfg) return null;
+  const motif = cfg.motif ? { ...cfg.motif } : (cfg.edition ? { ...cfg.edition } : null);
+  return {
+    ...cfg,
+    motif,
+    edition: motif,
+    daoist: cfg.daoist ? { ...cfg.daoist } : cfg.daoist,
+    unlockedWonders: Array.isArray(cfg.unlockedWonders) ? [...cfg.unlockedWonders] : [],
+    sealTimestampMs: cfg.sealTimestampMs ?? Date.now()
+  };
+}
+
+export function getRequiredExportArtworks(cfg, format = 'postcard') {
+  const motifUrl = cfg?.motif?.img || cfg?.edition?.img || null;
+  let stampUrl = null;
+  if (format !== 'wallpaper') {
+    const stampObj = POSTCARD_STAMPS[cfg?.stampId || cfg?.motif?.stampId] || POSTCARD_STAMPS.jinding_gold;
+    stampUrl = stampObj?.img || null;
+  }
+  return { motifUrl, stampUrl };
+}
+
+export function getShichenMissingAssetHint(missingMotif, missingStamp) {
+  if (missingMotif) return '山景还没载入。印记已保留，请重试。';
+  if (missingStamp) return '邮票还没载入。可以重试，也可以先保存壁纸。';
+  return null;
+}
+
+export function getReadyArtworkImage(url) {
+  if (!url) return null;
+  const rec = imgCache.get(url);
+  return rec && rec.status === 'ready' ? rec.img : null;
+}
+
+export function waitForShichenExportAssets({
+  motifUrl = null,
+  stampUrl = null,
+  forceRetry = false,
+  timeoutMs = 6000,
+  fontTimeoutMs = 1200,
+  isStale = () => false
+} = {}) {
+  let fontTimer = 0;
+  let resolveFontTimer = null;
+  const clearFontTimer = () => {
+    if (fontTimer) { clearTimeout(fontTimer); fontTimer = 0; }
+    if (resolveFontTimer) { const r = resolveFontTimer; resolveFontTimer = null; r(); }
+  };
+  const awaitFonts = () => {
+    if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') {
+      return Promise.resolve();
+    }
+    const specs = ['400 32px "WudangSerif"', '600 32px "WudangSerif"', '400 32px "WudangKai"'];
+    const loads = Promise.allSettled(
+      specs.map((spec) => Promise.resolve().then(() => document.fonts.load(spec)))
+    );
+    const timeoutP = new Promise((resolve) => {
+      resolveFontTimer = resolve;
+      fontTimer = setTimeout(() => { fontTimer = 0; resolveFontTimer = null; resolve(); }, fontTimeoutMs);
+    });
+    return Promise.race([loads, timeoutP]).finally(clearFontTimer);
+  };
+
+  const reqUrls = [...new Set([motifUrl, stampUrl].filter(Boolean))];
+  if (typeof Image === 'undefined' || !reqUrls.length) {
+    const needFont = typeof document !== 'undefined' && document.fonts && document.fonts.status !== 'loaded';
+    return {
+      needsWait: Boolean(needFont),
+      waitKind: needFont ? 'font' : 'none',
+      cancel: clearFontTimer,
+      promise: (needFont ? awaitFonts() : Promise.resolve()).then(() => ({
+        ok: !isStale(), stale: isStale(), missingMotif: false, missingStamp: false
+      }))
+    };
+  }
+
+  const pending = reqUrls.filter((u) => !getReadyArtworkImage(u));
+  if (!pending.length) {
+    const needFont = typeof document !== 'undefined' && document.fonts && document.fonts.status !== 'loaded';
+    return {
+      needsWait: Boolean(needFont),
+      waitKind: needFont ? 'font' : 'none',
+      cancel: clearFontTimer,
+      promise: (needFont ? awaitFonts() : Promise.resolve()).then(() => {
+        if (isStale()) return { ok: false, stale: true, missingMotif: false, missingStamp: false };
+        const missingMotif = Boolean(motifUrl && !getReadyArtworkImage(motifUrl));
+        const missingStamp = Boolean(stampUrl && !getReadyArtworkImage(stampUrl));
+        return { ok: !missingMotif && !missingStamp, stale: false, missingMotif, missingStamp };
+      })
+    };
+  }
+
+  let waitTimer = 0;
+  let resolveWait = null;
+  let settled = false;
+  const finish = (cancelled = false) => {
+    if (settled) return;
+    settled = true;
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = 0; }
+    if (cancelled) clearFontTimer();
+    resolveWait?.(cancelled);
+  };
+
+  const imgPromise = new Promise((resolve) => {
+    resolveWait = resolve;
+    waitTimer = setTimeout(() => finish(false), timeoutMs);
+    let left = pending.length;
+    const onSettled = () => { left -= 1; if (left <= 0) finish(false); };
+    for (const u of pending) {
+      const readyNow = ensureArtworkImage(u, onSettled, { forceRetry });
+      if (readyNow) onSettled();
+    }
+  });
+
+  const promise = imgPromise.then((cancelled) => {
+    if (cancelled || isStale()) return { ok: false, stale: true, missingMotif: false, missingStamp: false };
+    const missingMotif = Boolean(motifUrl && !getReadyArtworkImage(motifUrl));
+    const missingStamp = Boolean(stampUrl && !getReadyArtworkImage(stampUrl));
+    if (missingMotif || missingStamp) return { ok: false, stale: false, missingMotif, missingStamp };
+    return awaitFonts().then(() => {
+      if (isStale()) return { ok: false, stale: true, missingMotif: false, missingStamp: false };
+      const m2 = Boolean(motifUrl && !getReadyArtworkImage(motifUrl));
+      const s2 = Boolean(stampUrl && !getReadyArtworkImage(stampUrl));
+      return { ok: !m2 && !s2, stale: false, missingMotif: m2, missingStamp: s2 };
+    });
+  });
+
+  return { needsWait: true, waitKind: 'image', cancel: () => finish(true), promise };
+}
+
+export function clearArtworkImageCacheForTest() {
+  for (const rec of imgCache.values()) {
+    rec.stale = true;
+    try { rec.img.onload = rec.img.onerror = null; } catch (_) {}
+    rec.listeners.clear();
+  }
+  imgCache.clear();
 }
 
 export function preloadShichenArtworks(onAnyReady = null) {

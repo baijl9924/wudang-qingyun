@@ -3,9 +3,9 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=27';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=28';
 import { buildActs3And4 } from './v7-acts34.js?v=46';
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
+import { wudangAudio, PENTATONIC_RATES, resolveTerraceChimeTransition } from './v7-audio-engine.js?v=8';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
@@ -18,14 +18,14 @@ import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=29';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=33';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=21';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=34';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=22';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
 
 let epilogueModPromise = null;
-const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=25')));
+const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=26')));
 function initLazyV7Epilogue(opts) {
   let real = null, pendTrig = false, pendScroll = false;
   const ensure = () => loadEpilogueMod().then((m) => {
@@ -448,7 +448,9 @@ function mainAnimationTick() {
 
   // 5. 5-Act Atmospheric Progression, Sun, Dynamic Shadow Frustum & Dual HDRI Swap
   const targetAtmoP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
-  state.atmoP = typeof state.atmoP === 'number' ? state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt)) : targetAtmoP;
+  state.atmoP = (prefersReduced || typeof state.atmoP !== 'number')
+    ? targetAtmoP
+    : state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt));
   const morningMix = THREE.MathUtils.smoothstep(state.atmoP, 0.34, 0.48);
   const nanyanEnter = THREE.MathUtils.smoothstep(state.atmoP, 0.54, 0.64);
   const summitMix = THREE.MathUtils.smoothstep(state.atmoP, 0.735, 0.875);
@@ -609,6 +611,11 @@ function mainAnimationTick() {
     );
   }
 
+  const chimeRes = resolveTerraceChimeTransition(lastChimeTerrace, {
+    atmoP: state.currentP,
+    audioOn: state.audioOn, inEpilogue: state.inEpilogue
+  });
+  lastChimeTerrace = chimeRes.nextTier;
   if (state.audioOn && !state.inEpilogue) {
     try {
       const hallIn = THREE.MathUtils.smoothstep(-camera.position.z, 93.8, 95.8) * (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 102.6, 104.6));
@@ -624,18 +631,8 @@ function mainAnimationTick() {
         elapsedSec: t
       });
     } catch (_) {}
-
-    if (morningMix > 0.52 && lastChimeTerrace < 1) {
-      lastChimeTerrace = 1;
-      wudangAudio.playZixiaoRevealChord?.();
-    } else if (summitMix > 0.46 && lastChimeTerrace < 2) {
-      lastChimeTerrace = 2;
-      wudangAudio.playSummitCloudBreakClimax?.();
-    } else if (state.atmoP < 0.20) {
-      lastChimeTerrace = 0;
-    } else if (state.atmoP < 0.62 && lastChimeTerrace >= 2) {
-      lastChimeTerrace = 1;
-    }
+    if (chimeRes.cue === 'zixiao') wudangAudio.playZixiaoRevealChord?.();
+    else if (chimeRes.cue === 'summit') wudangAudio.playSummitCloudBreakClimax?.();
   }
 
   if (cinePass) {

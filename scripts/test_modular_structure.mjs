@@ -82,7 +82,8 @@ async function testCssPhase() {
     '/css/base-hud.css',
     '/css/inspect-stage.css',
     '/css/epilogue-shichen.css',
-    '/css/figurine-shop.css'
+    '/css/figurine-shop.css',
+    '/css/prologue.css'
   ];
   let lastIdx = -1;
   for (const href of expectedCss) {
@@ -945,6 +946,7 @@ async function testCfPhase() {
     'css/inspect-stage.css',
     'css/epilogue-shichen.css',
     'css/figurine-shop.css',
+    'css/prologue.css',
     'js/v7-opening.js',
     'js/v7-acts34.js',
     'js/v7-audio-engine.js',
@@ -1018,7 +1020,7 @@ async function testCfPhase() {
   assert.ok(distIndex.toString('utf8').trimStart().startsWith('<!DOCTYPE html>'), 'dist/index.html must contain real HTML');
   assert.ok(distIndex.equals(webHtml), 'dist/index.html must match web/v7-opening.html byte-for-byte');
   assert.ok(fs.readFileSync(path.join(distDir, 'v7-opening.html')).equals(webHtml), 'dist/v7-opening.html must match web/v7-opening.html');
-  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css', 'css/figurine-shop.css']) {
+  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css', 'css/figurine-shop.css', 'css/prologue.css']) {
     assert.ok(
       fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'public', rel))),
       `dist/${rel} must match public/${rel} byte-for-byte`

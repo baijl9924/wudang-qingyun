@@ -525,7 +525,10 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   color: var(--pr-ivory);
   line-break: strict;
   word-break: normal;
-  text-wrap: balance;
+}
+.wdi-clause {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 /* Bottom film transport & chapter track */

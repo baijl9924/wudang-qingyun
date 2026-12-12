@@ -19,7 +19,7 @@ import {
   lerp,
   computePanFrom3D,
   buildPinkNoiseBuffer
-} from './audio-constants.js';
+} from './audio-constants.js?v=2';
 
 export const audioSfxMethods = {
   /**
@@ -388,13 +388,15 @@ export const audioSfxMethods = {
       // Ceremonial Release Cadence: Shoushan Stone Seal Stamp -> Xuan Paper Bloom -> Resonant Qing + Summit Bell
       this.playSealStamp({ gain: 0.62, pan: 0 });
       this.playPaperFlip({ gain: 0.30, pan: 0.06 });
+      const cueGen = this._cueGen || 0;
       const cid = setTimeout(() => {
-        this._sfxTimers?.delete(cid);
-        if (!this.ctx || !this.soundOn) return;
+        this._cueTimers?.delete(cid);
+        if (!this.ctx || !this.soundOn || cueGen !== (this._cueGen || 0)) return;
         this.playDaoistQing({ gain: 0.34, rate: PENTATONIC_RATES.QING_C5, pan: -0.08 });
         this.playTempleBell({ gain: 0.46, rate: PENTATONIC_RATES.BELL_D3, pan: 0.05, duckDb: -2.6 });
       }, 68);
-      this._sfxTimers?.add(cid);
+      if (!this._cueTimers) this._cueTimers = new Set();
+      this._cueTimers.add(cid);
     }
   },
 
@@ -411,6 +413,8 @@ export const audioSfxMethods = {
     if (this.activeWaterVoices >= MAX_WATER_VOICES) return;
     this.lastWaterDropTs = nowMs;
 
+    const oscNodes = [];
+    const allNodes = [];
     try {
       const ctx = this.ctx;
       const now = ctx.currentTime;
@@ -436,8 +440,9 @@ export const audioSfxMethods = {
         : clamp(wx * 0.09, -0.62, 0.62);
 
       const voiceBus = ctx.createGain();
-      voiceBus.gain.setValueAtTime(vel, now);
       const panner = this.createPanner(pan);
+      allNodes.push(voiceBus, panner);
+      voiceBus.gain.setValueAtTime(vel, now);
       voiceBus.connect(panner);
       panner.connect(this.sfxBus);
 
@@ -445,6 +450,7 @@ export const audioSfxMethods = {
       const dropOsc = ctx.createOscillator();
       const dropBp = ctx.createBiquadFilter();
       const dropGain = ctx.createGain();
+      allNodes.push(dropOsc, dropBp, dropGain);
       dropOsc.type = 'sine';
       dropOsc.frequency.setValueAtTime(baseHz * 0.78, now);
       dropOsc.frequency.exponentialRampToValueAtTime(baseHz * 1.18, now + 0.036);
@@ -458,10 +464,12 @@ export const audioSfxMethods = {
       dropBp.connect(dropGain);
       dropGain.connect(voiceBus);
       dropOsc.start(now);
+      oscNodes.push(dropOsc);
       dropOsc.stop(now + 0.13);
 
       // B. Silk-string Guqin harmonic (泛音: 3 damped partials through warm dynamic LPF)
       const stringLPF = ctx.createBiquadFilter();
+      allNodes.push(stringLPF);
       stringLPF.type = 'lowpass';
       stringLPF.frequency.setValueAtTime(Math.min(4800, baseHz * 4.5), now + 0.012);
       stringLPF.frequency.exponentialRampToValueAtTime(Math.max(680, baseHz * 1.35), now + 1.45);
@@ -474,11 +482,11 @@ export const audioSfxMethods = {
         [3.004, 0.008, 0.36]  // Subtle plucked silk sheen
       ];
       let longestOsc = null;
-      const oscNodes = [dropOsc];
-      const auxNodes = [dropBp, dropGain];
+      let longestEnd = -Infinity;
       for (const [mult, amp, decaySec] of partials) {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
+        allNodes.push(osc, g);
         osc.type = 'sine';
         osc.frequency.setValueAtTime(baseHz * mult, now + 0.012);
         g.gain.setValueAtTime(EPS_FLOOR, now + 0.012);
@@ -486,25 +494,30 @@ export const audioSfxMethods = {
         g.gain.exponentialRampToValueAtTime(EPS_FLOOR, now + 0.032 + decaySec);
         osc.connect(g);
         g.connect(stringLPF);
+        const stopAt = now + 0.06 + decaySec;
         osc.start(now + 0.012);
-        osc.stop(now + 0.06 + decaySec);
         oscNodes.push(osc);
-        auxNodes.push(g);
-        if (!longestOsc) longestOsc = osc; // First partial is longest (1.75s)
+        osc.stop(stopAt);
+        if (stopAt > longestEnd) {
+          longestEnd = stopAt;
+          longestOsc = osc;
+        }
       }
 
-      this.activeWaterVoices += 1;
       if (longestOsc) {
+        this.activeWaterVoices += 1;
+        let cleaned = false;
         longestOsc.onended = () => {
+          if (cleaned) return;
+          cleaned = true;
           this.activeWaterVoices = Math.max(0, this.activeWaterVoices - 1);
-          for (const o of oscNodes) { try { o.disconnect(); } catch (_) {} }
-          for (const n of auxNodes) { try { n.disconnect(); } catch (_) {} }
-          try { stringLPF.disconnect(); } catch (_) {}
-          try { voiceBus.disconnect(); } catch (_) {}
-          try { panner.disconnect(); } catch (_) {}
+          for (const n of allNodes) { try { n.disconnect(); } catch (_) {} }
         };
       }
-    } catch (_) {}
+    } catch (_) {
+      for (const o of oscNodes) { try { o.stop(); } catch (_) {} }
+      for (const n of allNodes) { try { n.disconnect(); } catch (_) {} }
+    }
   },
 
   /**

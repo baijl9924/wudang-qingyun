@@ -7,10 +7,10 @@
  *   -> { setSummitTriggerVisible(v), openShichenModal(opts), closeShichenModal(), scrollToEpilogue(), exportShichen(format), ensureEpiloguePreloaded(), getState() }
  */
 
-import { preloadShichenArtworks } from './v7-shichen-card.js?v=17';
-import { trapDialogFocus } from './epilogue/epilogue-data.js?v=2';
-import { createSealAndModalController } from './epilogue/seal-ritual.js?v=2';
-import { createAtlasAndRoutesController } from './epilogue/atlas-and-routes.js?v=3';
+import { preloadShichenArtworks } from './v7-shichen-card.js?v=18';
+import { trapDialogFocus } from './epilogue/epilogue-data.js?v=3';
+import { createSealAndModalController } from './epilogue/seal-ritual.js?v=3';
+import { createAtlasAndRoutesController } from './epilogue/atlas-and-routes.js?v=4';
 
 export function initV7Epilogue({
   onReturnTo3D = () => {},

@@ -3,7 +3,7 @@ import {
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=11';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=7';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=8';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -148,6 +148,7 @@ export function createScrollAndPortalController({
     const sy = window.scrollY || window.pageYOffset || 0;
     const over = sy - maxS;
     if (over > 0) {
+      if (!state.inEpilogue) wudangAudio.cancelPendingCues?.({ stopActiveVoices: true });
       epilogue?.ensureLoaded?.();
       const frac = THREE.MathUtils.clamp(over / Math.max(1, window.innerHeight * 0.64), 0, 1);
       state.inEpilogue = true;
@@ -276,6 +277,8 @@ export function createScrollAndPortalController({
     syncWindowScroll(clamped * maxS, 420);
     state.targetP = clamped;
     state.currentP = clamped;
+    state.prevP = clamped;
+    state.atmoP = clamped;
     const s = sampleRoute(clamped);
     state.camCurPos.copy(s.pos);
     state.camCurLook.copy(s.look);
@@ -316,6 +319,8 @@ export function createScrollAndPortalController({
     if (prefersReduced) {
       state.targetP = clamped;
       state.currentP = clamped;
+      state.prevP = clamped;
+      state.atmoP = clamped;
       syncWindowScroll(clamped * getTrackMaxScroll(), 260);
       return;
     }
@@ -370,6 +375,7 @@ export function createScrollAndPortalController({
     state.targetP = pStart;
     state.currentP = pStart;
     state.prevP = pStart;
+    state.atmoP = pStart;
 
     const s0 = sampleRoute(pStart);
     state.camCurPos.copy(s0.pos);
@@ -417,6 +423,7 @@ export function createScrollAndPortalController({
     state.targetP = clamped;
     state.currentP = clamped;
     state.prevP = clamped;
+    state.atmoP = clamped;
     const s0 = sampleRoute(clamped);
     state.camCurPos.copy(s0.pos);
     state.camCurLook.copy(s0.look);
@@ -522,9 +529,12 @@ export function createScrollAndPortalController({
     closeDrawer();
     clear3DHoverChrome();
     if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
+    wudangAudio.cancelPendingCues?.({ stopActiveVoices: true });
     state.bgVisible = false;
     state.targetP = 1.0;
     state.currentP = 1.0;
+    state.prevP = 1.0;
+    state.atmoP = 1.0;
     state.inEpilogue = true;
     document.body.classList.add('in-epilogue');
     syncLayerInert({ entered: true, interludeActive: false, inEpilogue: true });

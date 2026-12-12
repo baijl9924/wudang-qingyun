@@ -8,7 +8,7 @@ import {
   computeDaoistTimestamp,
   renderPostcardFront,
   renderPostcardBack
-} from '../v7-shichen-card.js?v=17';
+} from '../v7-shichen-card.js?v=18';
 import { markOwned } from './vitrine-materials.js?v=1';
 
 export function buildPostcardConfig(motifId, unlockedWonders, timestampMs, sealCharOverride = null) {
@@ -92,14 +92,14 @@ export function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRe
     const sealOverride = liveSt && liveSt.sealChar && (!liveSt.motifId || liveSt.motifId === mId) ? liveSt.sealChar : null;
     const cfg = buildPostcardConfig(mId, wonders, Date.now(), sealOverride);
 
-    renderPostcardFront(frontCv, cfg, () => {
-      if (disposed || seq !== paintSeq) return;
+    renderPostcardFront(frontCv, cfg, (img) => {
+      if (!img || disposed || seq !== paintSeq) return;
       renderPostcardFront(frontCv, cfg);
       frontTex.needsUpdate = true;
       notifyRedrawn();
     });
-    renderPostcardBack(backCv, cfg, () => {
-      if (disposed || seq !== paintSeq) return;
+    renderPostcardBack(backCv, cfg, (img) => {
+      if (!img || disposed || seq !== paintSeq) return;
       renderPostcardBack(backCv, cfg);
       backTex.needsUpdate = true;
       notifyRedrawn();
