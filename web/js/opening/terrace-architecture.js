@@ -5,7 +5,7 @@ import {
 
 export function buildTerrace12Architecture({ scene, fogAct1, materials }) {
   const {
-    redWallMat, slateWallMat, stoneMat, copingMat,
+    redWallMat, slateWallMat, stoneMat, bridgePierMistMat, copingMat,
     glazedTileMat, emeraldTileMat, eaveSoffitMat, glazedEaveMats, emeraldEaveMats,
     bronzeMat, timberMat, redPillarMat, lampGlowMat,
     cloudSeaRealTex, taijiArrayTex,
@@ -404,6 +404,7 @@ for (let i = 0; i < CLOUD_STEP_COUNT; i++) {
 const bridgeRailCollarGeo = new THREE.TorusGeometry(0.152, 0.022, 8, 16);
 const bridgeCapSeatGeo = new THREE.CylinderGeometry(0.145, 0.155, 0.05, 14);
 const bridgePierMat = slateWallMat;
+const bridgeDeepPierMat = bridgePierMistMat || slateWallMat;
 const bridgeStepSlope = (TERRACE2_Y - TERRACE1_Y) / (STAIR_Z0 - STAIR_Z1); // exact 0.225 step incline!
 
 for (const sd of [-1, 1]) {
@@ -415,12 +416,23 @@ for (const sd of [-1, 1]) {
     const railY = stepYAtP + 0.98; // consistent comfortable waist height across entire climb!
     const pyTop = railY + 1.85;
     const baseDeckY = stepYAtP - 0.22;
-    const pierDepth = 6.8; // plunges solidly deep below valley mist & cloud apron — ZERO floating bases!
+    const pierDepth = 16.0; // tall monumental stone chasm piers plunging deep & vanishing seamlessly into valley clouds!
 
-    // Tapered carved Ming stone chasm pier plunging down into clouds beneath each pillar
-    const deepPier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.56, pierDepth, 10), bridgePierMat);
+    // Elongated slender carved Ming stone chasm pier dissolving organically into rolling valley cloud sea
+    const deepPier = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.42, pierDepth, 14), bridgeDeepPierMat);
     deepPier.position.set(sd * 3.85, baseDeckY - pierDepth * 0.5, pz);
     scene.add(deepPier);
+
+    // Sculpted stone capital drum & antique-bronze structural waist hoop giving tall piers authentic Ming craft
+    const pierCapital = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.30, 0.24, 14), bridgePierMat);
+    pierCapital.position.set(sd * 3.85, baseDeckY - 0.12, pz);
+    scene.add(pierCapital);
+    if (p > 0) {
+      const waistHoop = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.026, 8, 20), bronzeMat);
+      waistHoop.rotation.x = Math.PI / 2;
+      waistHoop.position.set(sd * 3.85, baseDeckY - 1.05, pz);
+      scene.add(waistHoop);
+    }
 
     const colBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.42, 12), stoneMat);
     colBase.position.set(sd * 3.85, baseDeckY + 0.12, pz);

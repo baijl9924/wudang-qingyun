@@ -239,9 +239,11 @@ for (let i = 0; i < MAX_SPOTS; i++) {
 const curSunDir = new THREE.Vector3(-0.56, 0.58, 0.34).normalize();
 const curSunColor = new THREE.Color(1.06, 0.94, 0.78);
 
-function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale = 0.24, bumpGain = 0.42, isWall = 1.0, spotGain = 1.0 }) {
+function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale = 0.24, bumpGain = 0.42, isWall = 1.0, spotGain = 1.0, cloudSink = false }) {
   return new THREE.ShaderMaterial({
     lights: true,
+    transparent: Boolean(cloudSink),
+    depthWrite: true,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       uMap: { value: texMap },
@@ -260,7 +262,9 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       uFogColor: { value: fogAct1.clone() },
       uFogDensity: { value: 0.0108 },
       uMorningMix: { value: 0.0 },
-      uDawnMix: { value: 0.0 }
+      uDawnMix: { value: 0.0 },
+      uCloudSink: { value: cloudSink ? 1.0 : 0.0 },
+      uCloudTime: { value: 0.0 }
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -306,6 +310,8 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
       uniform float uFogDensity;
       uniform float uMorningMix;
       uniform float uDawnMix;
+      uniform float uCloudSink;
+      uniform float uCloudTime;
       varying vec3 vW;
       varying vec3 vN;
 
@@ -490,7 +496,20 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         float fd = uFogDensity * dist * heightMist;
         float fogF = 1.0 - exp(-(fd * fd));
         col = mix(col, uFogColor, clamp(fogF * 0.85, 0.0, 0.85));
-        gl_FragColor = vec4(col, 1.0);
+        float outAlpha = 1.0;
+        if (uCloudSink > 0.5) {
+          float mistWave = 0.26 * sin(vW.x * 0.42 + uCloudTime * 0.22)
+                         + 0.22 * cos(vW.z * 0.34 - uCloudTime * 0.17)
+                         + 0.14 * sin((vW.x - vW.z) * 0.72 + uCloudTime * 0.14);
+          float effY = vW.y + mistWave;
+          float veilMix = 1.0 - smoothstep(-3.10, 0.25, effY);
+          veilMix = veilMix * veilMix * (3.0 - 2.0 * veilMix);
+          vec3 cloudCol = mix(uFogColor * 0.96, vec3(0.95, 0.97, 0.99), 0.54);
+          col = mix(col, cloudCol, veilMix * 0.96);
+          outAlpha = smoothstep(-5.20, -1.95, effY);
+          if (outAlpha < 0.02) discard;
+        }
+        gl_FragColor = vec4(col, outAlpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -502,7 +521,8 @@ const redWallMat = makeArchitecturalMat({ baseColorHex: 0x822c23, texMap: plaste
 const slateWallMat = makeArchitecturalMat({ baseColorHex: 0x707e8a, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.32, bumpGain: 0.50, isWall: 1.0, spotGain: 0.95 });
 const basaltWallMat = makeArchitecturalMat({ baseColorHex: 0x3e4b57, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.34, bumpGain: 0.56, isWall: 1.0, spotGain: 0.35 });
 const stoneMat = makeArchitecturalMat({ baseColorHex: 0x5c6975, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.42, bumpGain: 0.58, isWall: 0.0, spotGain: 0.82 });
-const archMats = [redWallMat, slateWallMat, basaltWallMat, stoneMat];
+const bridgePierMistMat = makeArchitecturalMat({ baseColorHex: 0x707e8a, texMap: stoneDiff, norMap: stoneNor, roughMap: stoneRough, uvScale: 0.32, bumpGain: 0.50, isWall: 1.0, spotGain: 0.45, cloudSink: true });
+const archMats = [redWallMat, slateWallMat, basaltWallMat, stoneMat, bridgePierMistMat];
 
 const copingMat = new THREE.MeshStandardMaterial({ map: stoneDiff, normalMap: stoneNor, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: stoneRough, color: 0x677582, roughness: 0.66, metalness: 0.06, envMapIntensity: 0.9 });
 const glazedTileMat = new THREE.MeshPhysicalMaterial({
@@ -888,7 +908,7 @@ const taijiArrayTex = makeTaijiArrayTexture();
     MAX_SPOTS, spotPosArr, spotSizeArr, spotLiftArr,
     curSunDir, curSunColor,
     makeArchitecturalMat,
-    redWallMat, slateWallMat, basaltWallMat, stoneMat, archMats,
+    redWallMat, slateWallMat, basaltWallMat, stoneMat, bridgePierMistMat, archMats,
     copingMat, glazedTileMat, emeraldTileMat, eaveSoffitMat, glazedEaveMats, emeraldEaveMats,
     bronzeMat, timberMat, redPillarMat, lampGlowMat,
     hemiLight, dirLight, artifactSpot,

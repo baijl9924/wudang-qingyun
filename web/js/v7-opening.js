@@ -16,11 +16,11 @@ import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
 } from './opening/scene-data.js?v=8';
-import { createOpeningMaterials } from './opening/materials.js?v=8';
+import { createOpeningMaterials } from './opening/materials.js?v=9';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=10';
 import { buildMountainEnvironment } from './opening/environment.js?v=12';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=12';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=21';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=13';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=22';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=8';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=17';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=23';
@@ -799,6 +799,7 @@ renderer.setAnimationLoop(() => {
     am.uniforms.uDawnMix.value = summitMix;
     am.uniforms.uSunDir.value.copy(curSunDir);
     am.uniforms.uSunColor.value.copy(curSunColor);
+    if (am.uniforms.uCloudTime) am.uniforms.uCloudTime.value = t;
   }
   cascadeMat.uniforms.uTime.value = t;
   underCloudMat.uniforms.uTime.value = t;

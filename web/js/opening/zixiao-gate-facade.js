@@ -364,7 +364,7 @@ export function buildZixiaoMountainGateFacade({
     });
     const seaFloor = new THREE.Mesh(new THREE.PlaneGeometry(86.0, 44.0), seaFloorMat);
     seaFloor.rotation.x = -Math.PI / 2;
-    seaFloor.position.set(0, -2.85, -68.5);
+    seaFloor.position.set(0, -3.65, -68.5);
     seaFloor.renderOrder = 1;
     grp.add(seaFloor);
     animatedCloudMats.push(seaFloorMat);
@@ -385,12 +385,19 @@ export function buildZixiaoMountainGateFacade({
       // Deep lower valley cloud-bank enveloping the pointed 8.5m floating-island stalactite tips!
       { x: -13.5, y: -3.65, z: -68.2, w: 26.0, h: 6.0, op: 0.95, spd:  0.20, ti: 2 },
       { x:  13.5, y: -3.65, z: -68.2, w: 26.0, h: 6.0, op: 0.95, spd: -0.20, ti: 3 },
-      // Foreground chasm cloud waves rolling softly well below levitating steps & floating satellite islets
+      // Foreground chasm cloud waves rolling softly well below levitating steps & wrapping around elongated bridge piers!
       { x: -11.8, y: -2.45, z: -58.6, w: 16.5, h: 3.6, op: 0.78, spd:  0.28, ti: 2 },
       { x:  11.8, y: -2.45, z: -58.6, w: 16.5, h: 3.6, op: 0.78, spd: -0.28, ti: 3 },
-      { x:   0.0, y: -1.45, z: -64.4, w: 13.2, h: 3.4, op: 0.78, spd:  0.18, ti: 2 },
-      { x:   0.0, y: -1.85, z: -59.6, w: 12.2, h: 3.0, op: 0.66, spd: -0.20, ti: 3 },
-      { x:   0.0, y: -2.05, z: -54.8, w: 11.0, h: 2.6, op: 0.52, spd:  0.16, ti: 0 },
+      { x:   0.0, y: -2.05, z: -64.4, w: 13.8, h: 3.4, op: 0.78, spd:  0.18, ti: 2 },
+      { x:   0.0, y: -2.25, z: -59.6, w: 12.8, h: 3.0, op: 0.68, spd: -0.20, ti: 3 },
+      { x:   0.0, y: -2.35, z: -54.8, w: 11.6, h: 2.6, op: 0.56, spd:  0.16, ti: 0 },
+      // Dedicated wispy cloud-collar tendrils curling right around the lower submerged bridge pier shafts (石柱隐入云海!)
+      { x:  -3.9, y: -2.05, z: -52.2, w:  6.2, h: 2.4, op: 0.44, spd:  0.19, ti: 1 },
+      { x:   3.9, y: -2.05, z: -52.2, w:  6.2, h: 2.4, op: 0.44, spd: -0.19, ti: 0 },
+      { x:  -3.9, y: -2.15, z: -57.8, w:  7.2, h: 2.8, op: 0.54, spd: -0.21, ti: 2 },
+      { x:   3.9, y: -2.15, z: -57.8, w:  7.2, h: 2.8, op: 0.54, spd:  0.21, ti: 3 },
+      { x:  -3.9, y: -2.10, z: -64.4, w:  7.6, h: 3.0, op: 0.58, spd:  0.17, ti: 0 },
+      { x:   3.9, y: -2.10, z: -64.4, w:  7.6, h: 3.0, op: 0.58, spd: -0.17, ti: 1 },
       // Tier 2: Delicate translucent mist ribbons weaving poetically BETWEEN main cliff and foreground satellite islets!
       { x: -14.5, y: -1.05, z: -64.0, w: 11.5, h: 2.8, op: 0.34, spd:  0.30, ti: 1 },
       { x:  14.8, y: -1.00, z: -64.0, w: 11.5, h: 2.8, op: 0.34, spd: -0.30, ti: 0 },
