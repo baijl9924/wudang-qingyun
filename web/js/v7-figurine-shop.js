@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=4';
 import {
   V7_MOTIFS,
   computeDaoistTimestamp,

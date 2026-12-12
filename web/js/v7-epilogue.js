@@ -7,8 +7,8 @@
  *   -> { setSummitTriggerVisible(v), openShichenModal(opts), closeShichenModal(), scrollToEpilogue(), exportShichen(format), getState() }
  */
 
-import { wudangAudio } from './v7-audio-engine.js?v=3';
-import { initWudangFigurineShop } from './v7-figurine-shop.js?v=6';
+import { wudangAudio } from './v7-audio-engine.js?v=4';
+import { initWudangFigurineShop } from './v7-figurine-shop.js?v=7';
 import {
   V7_MOTIFS,
   CURATED_SEAL_CHARS,
@@ -831,6 +831,7 @@ export function initV7Epilogue({
       modalEl.setAttribute('aria-hidden', 'false');
     }
     document.body.classList.add('shichen-open');
+    wudangAudio?.setInspectDucking?.(true);
     if (closeBtn) requestAnimationFrame(() => { if (modalOpen) closeBtn.focus({ preventScroll: true }); });
 
     redrawShichenPreview();
@@ -928,6 +929,7 @@ export function initV7Epilogue({
       modalEl.setAttribute('aria-hidden', 'true');
     }
     document.body.classList.remove('shichen-open');
+    if (lightboxIdx < 0) wudangAudio?.setInspectDucking?.(false);
     if (modalReturnFocusEl && modalReturnFocusEl.isConnected && typeof modalReturnFocusEl.focus === 'function') {
       try { modalReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
     }
@@ -1213,6 +1215,7 @@ export function initV7Epilogue({
     lightboxEl.inert = false;
     lightboxEl.setAttribute('aria-hidden', 'false');
     document.body.classList.add('lightbox-open');
+    wudangAudio?.setInspectDucking?.(true);
     if (lbCloseBtn) requestAnimationFrame(() => lbCloseBtn.focus({ preventScroll: true }));
   }
 
@@ -1223,6 +1226,7 @@ export function initV7Epilogue({
     lightboxEl.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('lightbox-open');
     lightboxIdx = -1;
+    if (!modalOpen) wudangAudio?.setInspectDucking?.(false);
     if (lbReturnFocusEl && lbReturnFocusEl.isConnected && typeof lbReturnFocusEl.focus === 'function') {
       try { lbReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
     }
@@ -1857,7 +1861,7 @@ export function initV7Epilogue({
     try {
       const [atlasRes, routesRes] = await Promise.all([
         fetch('/real_v7/wudang_atlas.json?v=6'),
-        fetch('/data/wudang-routes.json?v=6')
+        fetch('/data/wudang-routes.json?v=7')
       ]);
 
       let rawItems = [];

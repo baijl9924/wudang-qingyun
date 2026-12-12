@@ -3,7 +3,7 @@ import {
   WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
 } from './scene-data.js?v=9';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=3';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=4';
 
 /**
  * Museum-Cinema Inspection Stage, Raycaster Hover/Click, Keyboard Navigation,
@@ -145,6 +145,7 @@ export function createOpeningHudAndInspect({
     inspectStage.classList.add('open');
     inspectStage.inert = false;
     inspectStage.setAttribute('aria-hidden', 'false');
+    wudangAudio?.setInspectDucking?.(true);
     requestAnimationFrame(() => {
       const btn = document.getElementById('insCloseBtn');
       if (btn && state.inspecting) btn.focus({ preventScroll: true });
@@ -367,6 +368,7 @@ export function createOpeningHudAndInspect({
     inspectStage.classList.remove('open');
     inspectStage.inert = true;
     inspectStage.setAttribute('aria-hidden', 'true');
+    if (wasOpen) wudangAudio?.setInspectDucking?.(false);
     if (wasOpen && inspectReturnFocusEl && inspectReturnFocusEl.isConnected && typeof inspectReturnFocusEl.focus === 'function') {
       try { inspectReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
     }

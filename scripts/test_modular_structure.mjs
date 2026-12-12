@@ -510,6 +510,7 @@ async function testOpeningFactoriesRuntime() {
     wudangAudio.soundOn = true;
     wudangAudio.musicBus = mkNode(); wudangAudio.ambienceBus = mkNode(); wudangAudio.sfxBus = mkNode();
     wudangAudio.reverbReturnGain = mkNode(); wudangAudio.sfxReverbSend = mkNode(); wudangAudio.musicReverbSend = mkNode(); wudangAudio.musicDuckBus = mkNode();
+    wudangAudio.inspectDuckGain = mkNode(); wudangAudio.inspectLpf = mkNode();
     wudangAudio.buffers = { act1: { duration: 195 }, act23: { duration: 240 }, act4: { duration: 118 }, stream: { duration: 18 }, wind: { duration: 33 } };
     wudangAudio.ensureLoop('act1', 0.5); wudangAudio.ensureLoop('act23', 0.2); wudangAudio.ensureLoop('act4', 0.1);
     for (const stepP of [0.05, 0.35, 0.52, 0.68, 0.80, 0.92]) {
@@ -542,6 +543,36 @@ async function testOpeningFactoriesRuntime() {
     wudangAudio.playCraneCall({ pan: 0.1, intensity: 0.6 });
     wudangAudio.playIncenseCrackle({ pan: 0, intensity: 0.6 });
     wudangAudio.playCelestialSubBreath({ intensity: 0.7 });
+    // Dedicated Act 3 Eastern Thought stem + climax cues + sustained inspect ducking verification
+    wudangAudio.buffers.act3 = { duration: 256 };
+    wudangAudio.sceneMode = 'scene3d';
+    wudangAudio.updateScene3DMix({
+      currentP: 0.64, altitudeM: 1050, morningMix: 1, nanyanEnter: 1, nanyanMix: 1,
+      mistGateMix: 0, summitMix: 0, hallInteriorMix: 0, elapsedSec: 40.0
+    });
+    assert.ok(wudangAudio.loops.act3, 'Dedicated Act 3 Eastern Thought loop must activate when act3 buffer is loaded in Act 3');
+    assert.equal(wudangAudio.targetMusicKey, 'act3', 'Act 3 targetMusicKey must resolve to act3');
+    wudangAudio.updateScene3DMix({
+      currentP: 0.92, altitudeM: 1612, morningMix: 1, nanyanEnter: 1, nanyanMix: 0,
+      mistGateMix: 0, summitMix: 1, hallInteriorMix: 0, elapsedSec: 40.5
+    });
+    assert.ok(!wudangAudio.loops.act3 && wudangAudio.loops.act4, 'Reaching Golden Summit must cleanly release act3 and hold act4');
+    const srcBeforeSummitAct3 = createdSourceCount;
+    for (let k = 0; k < 10; k++) {
+      wudangAudio.updateScene3DMix({
+        currentP: 0.92, altitudeM: 1612, morningMix: 1, nanyanEnter: 1, nanyanMix: 0,
+        mistGateMix: 0, summitMix: 1, hallInteriorMix: 0, elapsedSec: 40.5 + k * 0.05
+      });
+    }
+    assert.equal(createdSourceCount, srcBeforeSummitAct3, 'Holding Golden Summit with act3 loaded must not recreate act3/act23 AudioBufferSourceNodes');
+    wudangAudio.playZixiaoRevealChord();
+    wudangAudio.playSummitCloudBreakClimax();
+    wudangAudio.setInspectDucking(true);
+    assert.equal(wudangAudio.getDiagnostics().inspectDuckActive, true, 'setInspectDucking(true) must activate inspect ducking');
+    assert.equal(wudangAudio.getDiagnostics().hasInspectDuckBus, true, 'Diagnostics must report hasInspectDuckBus=true');
+    assert.equal(wudangAudio.getDiagnostics().hasDedicatedAct3Stem, true, 'Diagnostics must report hasDedicatedAct3Stem=true');
+    wudangAudio.setInspectDucking(false);
+    assert.equal(wudangAudio.getDiagnostics().inspectDuckActive, false, 'setInspectDucking(false) must release inspect ducking');
 
     // Regression: patchFeishuDetailMaterial must compile cleanly for MeshBasicMaterial even when ShaderLib.basic has #if-wrapped <beginnormal_vertex>!
     const { patchFeishuDetailMaterial, createFeishuSharedAnimUniforms } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/ip-shaders.js')).href);
@@ -612,6 +643,7 @@ async function testCfPhase() {
     'fonts/wudang-serif-regular.woff2',
     'fonts/wudang-kai.woff2',
     'soundtrack/oss_act1_ripples.mp3',
+    'soundtrack/oss_act3_eastern_thought.mp3',
     'twelve_beams_baked.glb',
     'models/zixiao_cliff_island.glb',
     'models/zixiao_main_hall.glb',

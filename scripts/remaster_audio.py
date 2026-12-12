@@ -41,9 +41,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import wave
 import numpy as np
-from scipy import signal
-from scipy.io import wavfile
+try:
+    from scipy import signal
+    from scipy.io import wavfile
+except Exception:
+    signal = None
+    wavfile = None
 
 SR = 44100
 
@@ -61,13 +66,50 @@ def run_cmd(cmd, capture=False):
     return res if capture else None
 
 
+def read_wav_float64(path):
+    """Read PCM16/PCM32/float32 WAV cleanly without requiring SciPy."""
+    if wavfile is not None:
+        sr, data = wavfile.read(path)
+        if data.dtype != np.float64:
+            if np.issubdtype(data.dtype, np.integer):
+                data = data.astype(np.float64) / float(np.iinfo(data.dtype).max)
+            else:
+                data = data.astype(np.float64)
+        if data.ndim == 1:
+            data = np.stack([data, data], axis=1)
+        return sr, data
+    with wave.open(path, 'rb') as wv:
+        sr = wv.getframerate()
+        ch = wv.getnchannels()
+        sw = wv.getsampwidth()
+        raw = wv.readframes(wv.getnframes())
+    if sw == 2:
+        arr = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+    elif sw == 4:
+        arr = np.frombuffer(raw, dtype=np.int32).astype(np.float64) / 2147483648.0
+    else:
+        raise ValueError(f'Unsupported WAV sample width: {sw}')
+    if ch == 1:
+        arr = np.stack([arr, arr], axis=1)
+    else:
+        arr = arr.reshape(-1, ch)[:, :2]
+    return sr, arr
+
+
 def write_wav_stereo(path, audio_lr, sr=SR):
-    """Write float64 stereo array (N, 2) in [-1, 1] as 24-bit/16-bit PCM WAV."""
+    """Write float64 stereo array (N, 2) in [-1, 1] as 16-bit PCM WAV."""
     peak = np.max(np.abs(audio_lr)) + 1e-12
     if peak > 0.999:
         audio_lr = audio_lr * (0.999 / peak)
     pcm = np.clip(np.round(audio_lr * 32767.0), -32768, 32767).astype(np.int16)
-    wavfile.write(path, sr, pcm)
+    if wavfile is not None:
+        wavfile.write(path, sr, pcm)
+    else:
+        with wave.open(path, 'wb') as wv:
+            wv.setnchannels(2)
+            wv.setsampwidth(2)
+            wv.setframerate(sr)
+            wv.writeframes(pcm.tobytes())
 
 
 def encode_mp3(wav_path, mp3_path, bitrate='160k', title=None, artist=None, comment=None):
@@ -106,12 +148,27 @@ def measure_ebur128(path):
     )
 
 
+def _estimate_true_peak(audio):
+    if signal is not None:
+        up = signal.resample_poly(audio, 4, 1, axis=0)
+        return float(np.max(np.abs(up)))
+    # Fast 4x cubic Catmull-Rom inter-sample peak estimator (pure NumPy fallback)
+    a0 = np.roll(audio, 1, axis=0)
+    a1 = audio
+    a2 = np.roll(audio, -1, axis=0)
+    a3 = np.roll(audio, -2, axis=0)
+    tp = float(np.max(np.abs(audio)))
+    for t in (0.25, 0.5, 0.75):
+        t2, t3 = t * t, t * t * t
+        interp = 0.5 * ((2 * a1) + (-a0 + a2) * t + (2 * a0 - 5 * a1 + 4 * a2 - a3) * t2 + (-a0 + 3 * a1 - 3 * a2 + a3) * t3)
+        tp = max(tp, float(np.max(np.abs(interp))))
+    return tp
+
+
 def soft_true_peak_limit(audio, ceiling_db=-1.5):
     """Oversampled gentle soft-clipper / brickwall limiter protecting true peaks."""
     ceiling = 10.0 ** (ceiling_db / 20.0)
-    # 4x oversample peak estimate
-    up = signal.resample_poly(audio, 4, 1, axis=0)
-    tp = np.max(np.abs(up))
+    tp = _estimate_true_peak(audio)
     if tp <= ceiling:
         return audio
     # Soft-knee tanh limiting only above threshold (ceiling * 0.86)
@@ -123,8 +180,7 @@ def soft_true_peak_limit(audio, ceiling_db=-1.5):
         headroom = ceiling - thresh
         out[over] = np.sign(out[over]) * (thresh + headroom * np.tanh((mag[over] - thresh) / headroom))
     # Final safety guard on 4x oversampled true peak
-    up2 = signal.resample_poly(out, 4, 1, axis=0)
-    tp2 = np.max(np.abs(up2))
+    tp2 = _estimate_true_peak(out)
     if tp2 > ceiling:
         out *= (ceiling / tp2) * 0.995
     return out
@@ -179,18 +235,11 @@ def remaster_soundtrack(src_path, dst_path, semitones, target_lufs=-16.0,
             '-i', src_path,
             '-af', ','.join(af_parts),
             '-ac', '2', '-ar', str(SR),
-            '-c:a', 'pcm_f32le',
+            '-c:a', 'pcm_s16le',
             raw_wav,
         ])
 
-        sr, data = wavfile.read(raw_wav)
-        if data.dtype != np.float64:
-            if np.issubdtype(data.dtype, np.integer):
-                data = data.astype(np.float64) / float(np.iinfo(data.dtype).max)
-            else:
-                data = data.astype(np.float64)
-        if data.ndim == 1:
-            data = np.stack([data, data], axis=1)
+        sr, data = read_wav_float64(raw_wav)
 
         trimmed = trim_silence_and_fade(data, sr=sr)
 
@@ -705,12 +754,24 @@ def main():
     parser.add_argument('--originals-dir', default='', help='Folder containing untouched source MP3s')
     parser.add_argument('--sfx-only', action='store_true', help='Only regenerate procedural SFX files')
     parser.add_argument('--stream-src', default='', help='Only rebuild stream_lite.mp3 from the given mono source MP3')
+    parser.add_argument('--act3-src', default='', help='Only build dedicated Act 3 Nanyan Cliff stem (oss_act3_eastern_thought.mp3)')
     args = parser.parse_args()
 
     repo = args.repo_root
     orig = args.originals_dir
     st_dir = os.path.join(repo, 'public', 'soundtrack')
     lite_dir = os.path.join(repo, 'public', 'opening_candidates', 'audio_lite')
+
+    if args.act3_src:
+        print('=== Building Dedicated Act 3 Nanyan Cliff Stem (Eastern Thought, D Dorian/Am, -16 LUFS) ===')
+        remaster_soundtrack(
+            args.act3_src,
+            os.path.join(st_dir, 'oss_act3_eastern_thought.mp3'),
+            semitones=0, target_lufs=-16.0, target_tp=-1.5, bitrate='112k',
+            title='Eastern Thought (Act 3 Nanyan Cliff Remaster - D Dorian / Am)',
+        )
+        print('\nDone! Built oss_act3_eastern_thought.mp3 cleanly.')
+        return
 
     if args.stream_src:
         print('=== Rebuilding Comb-Free Stereo Mountain Brook Loop (All-Pass + 180ms Velvet Noise) ===')

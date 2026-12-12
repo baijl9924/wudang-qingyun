@@ -3,7 +3,7 @@ import {
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=9';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=3';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=4';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,

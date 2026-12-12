@@ -7,10 +7,10 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=18';
+import { createWudangInterlude } from './v7-interlude.js?v=19';
 import { buildActs3And4 } from './v7-acts34.js?v=29';
-import { initV7Epilogue } from './v7-epilogue.js?v=20';
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
+import { initV7Epilogue } from './v7-epilogue.js?v=21';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=4';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
@@ -23,8 +23,8 @@ import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=23';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=9';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=18';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=24';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=14';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=25';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=15';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -480,13 +480,15 @@ async function initAudio({ fadeSec = 1.6, playEntryBell = true } = {}) {
       wudangAudio.ensureMidTracks({ inEpilogue: state.inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
     }, 1500);
   }
+  if (state.currentP >= 0.42) wudangAudio.ensureAct3Track?.();
   if (state.currentP >= 0.56) {
     wudangAudio.ensureSummitTrack();
   } else if (!summitDeferTimer) {
     summitDeferTimer = setTimeout(() => {
       summitDeferTimer = 0;
+      wudangAudio.ensureAct3Track?.();
       wudangAudio.ensureSummitTrack();
-    }, 3200);
+    }, 2800);
   }
 }
 
@@ -884,11 +886,16 @@ renderer.setAnimationLoop(() => {
       });
     } catch (_) {}
 
-    if (morningMix > 0.65 && lastChimeTerrace < 1) {
+    if (morningMix > 0.52 && lastChimeTerrace < 1) {
       lastChimeTerrace = 1;
-      wudangAudio.playDaoistQing({ gain: 0.26, rate: PENTATONIC_RATES.QING_G4, pan: 0.12 });
+      wudangAudio.playZixiaoRevealChord?.();
+    } else if (summitMix > 0.46 && lastChimeTerrace < 2) {
+      lastChimeTerrace = 2;
+      wudangAudio.playSummitCloudBreakClimax?.();
     } else if (state.atmoP < 0.20) {
       lastChimeTerrace = 0;
+    } else if (state.atmoP < 0.62 && lastChimeTerrace >= 2) {
+      lastChimeTerrace = 1;
     }
   }
 
