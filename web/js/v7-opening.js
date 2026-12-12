@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=21';
-import { buildActs3And4 } from './v7-acts34.js?v=43';
+import { buildActs3And4 } from './v7-acts34.js?v=32';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=6';
 
 import {
@@ -15,10 +15,10 @@ import { createOpeningMaterials } from './opening/materials.js?v=11';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=12';
 import { buildMountainEnvironment } from './opening/environment.js?v=17';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=15';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=26';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=25';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=12';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=25';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=29';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=19';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=26';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=17';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=1';
 
@@ -550,10 +550,6 @@ renderer.setAnimationLoop(() => {
 
   const desiredPos = state.inspecting ? desiredPosTmp.copy(state.inspecting.camPos) : desiredPosTmp.copy(sample.pos);
   const desiredLook = state.inspecting ? desiredLookTmp.copy(state.inspecting.lookPos) : desiredLookTmp.copy(sample.look);
-  if (state.inspecting?.orbitCenter && !prefersReduced) {
-    const oa = Math.sin((t - (state.inspecting.orbitT0 || 0)) * 0.24) * (state.inspecting.orbitAmp || 0.28);
-    desiredPos.set(state.inspecting.orbitCenter.x + Math.sin(oa) * state.inspecting.orbitRadius, state.inspecting.orbitY, state.inspecting.orbitCenter.z + Math.cos(oa) * state.inspecting.orbitRadius);
-  }
   if (state.portalZooming) {
     desiredPos.set(0, 1.42 + state.portalProgress * 0.06, 5.4 - state.portalProgress * 7.2);
     desiredLook.set(0.0, 1.74, -26.0);
@@ -680,12 +676,14 @@ renderer.setAnimationLoop(() => {
     envSystem.ensureDistantPeakPhotos?.();
     winBeams.ensureAct1Ready?.();
   }
-  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.38 || state.targetP >= 0.38 || state.atmoP >= 0.38)) ensureSunriseHdri();
+  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.48 || state.targetP >= 0.48 || state.atmoP >= 0.48)) ensureSunriseHdri();
   if (state.entered && (state.currentP >= 0.28 || state.targetP >= 0.28)) epilogue?.ensureLoaded?.();
-  if (summitMix >= 0.06 && envSunriseTex && activeEnvKey !== 'sunrise') {
-    scene.environment = envSunriseTex; scene.environmentRotation.y = 2.38; activeEnvKey = 'sunrise';
-  } else if (summitMix < 0.03 && envDawnTex && activeEnvKey !== 'dawn') {
-    scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; activeEnvKey = 'dawn';
+  if (summitMix >= 0.48 && envSunriseTex && activeEnvKey !== 'sunrise') {
+    scene.environment = envSunriseTex;
+    activeEnvKey = 'sunrise';
+  } else if (summitMix < 0.42 && envDawnTex && activeEnvKey !== 'dawn') {
+    scene.environment = envDawnTex;
+    activeEnvKey = 'dawn';
   }
   scene.environmentIntensity = THREE.MathUtils.lerp(0.84, 1.18, summitMix);
 
@@ -727,7 +725,7 @@ renderer.setAnimationLoop(() => {
     const inspKind = state.inspecting?.kind;
     if (!acts34Primed || camera.position.z < -78.0 || inspKind === 'dragon' || inspKind === 'golden_hall') {
       acts34Primed = true;
-      acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix, currentP: state.atmoP, inspectKind: inspKind || null });
+      acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix });
       acts34.setFog?.(curFog, finalDensity);
     }
   }
@@ -819,7 +817,7 @@ window.addEventListener('pagehide', (e) => {
   try {
     renderer.setAnimationLoop(null);
     if (sunriseHdriTimer) { clearTimeout(sunriseHdriTimer); sunriseHdriTimer = 0; }
-    for (const d of [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, postFx, audioAdapter, mirrorWater, zixiaoDiorama, acts34?.summitGoldenHall, cloudIp, wudangAudio]) d?.dispose?.();
+    for (const d of [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, postFx, audioAdapter, mirrorWater, zixiaoDiorama, cloudIp, wudangAudio]) d?.dispose?.();
     const disposedTex = new Set();
     const disposeTex = (tx) => { if (tx?.isTexture && !disposedTex.has(tx)) { disposedTex.add(tx); tx.dispose(); } };
     if (bluestoneMaps) { disposeTex(bluestoneMaps.diff); disposeTex(bluestoneMaps.nor); disposeTex(bluestoneMaps.rough); }

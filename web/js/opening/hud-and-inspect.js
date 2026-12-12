@@ -251,20 +251,23 @@ export function createOpeningHudAndInspect({
   }
 
   function inspectGoldenHall() {
-    const c = (acts34?.goldenHallAnchor || acts34?.goldenHallGroup?.position || new THREE.Vector3(0, TERRACE4_Y, -232.8)).clone();
+    const grp = acts34 && acts34.goldenHallGroup;
+    const c = grp ? grp.position.clone() : new THREE.Vector3(0, TERRACE4_Y, -226.8);
     pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
     state.inspecting = {
-      kind: 'golden_hall', viewP: 0.92,
-      camPos: new THREE.Vector3(c.x, c.y + 4.85, c.z + 18.6),
-      lookPos: new THREE.Vector3(c.x, c.y + 4.70, c.z),
-      orbitCenter: c.clone(), orbitRadius: 18.6, orbitY: c.y + 4.85, orbitAmp: 0.30, orbitT0: state.simTime || 0
+      kind: 'golden_hall',
+      viewP: 0.90,
+      camPos: new THREE.Vector3(c.x, c.y + 4.55, c.z + 19.5),
+      lookPos: new THREE.Vector3(c.x, c.y + 4.65, c.z)
     };
     populateInspectStage(GOLDEN_HALL_INFO, { kind: 'golden_hall' });
     hoverPill.classList.remove('show');
     wudangAudio.playTempleBell({
-      gain: 0.62, rate: PENTATONIC_RATES.BELL_G2,
-      pan: wudangAudio.computePanFrom3D(c.x, c.z, camera), duckDb: -3.4
+      gain: 0.62,
+      rate: PENTATONIC_RATES.BELL_G2,
+      pan: wudangAudio.computePanFrom3D(c.x, c.z, camera),
+      duckDb: -3.4
     });
   }
 
@@ -497,8 +500,8 @@ export function createOpeningHudAndInspect({
       if (h.distance >= maxDist) break;
       if (!isObjectWorldVisible(h.object)) continue;
       const k = h.object.userData && h.object.userData.kind;
-      if (k === 'golden_hall' && camera.position.z > -184.0) continue;
-      if (k === 'xuanwu' && camera.position.z > -184.0) continue;
+      if (k === 'golden_hall' && camera.position.z > -165.0) continue;
+      if (k === 'xuanwu' && camera.position.z > -168.0) continue;
       if ((k === 'zixiao_censer' || k === 'zixiao_hotspot') && (camera.position.z > -71.8 || camera.position.z < -94.5)) continue;
       return h;
     }
@@ -701,10 +704,10 @@ export function createOpeningHudAndInspect({
         projVec.set(dp.x, dp.y + 2.82, dp.z);
         maxDist = 29.0;
       } else if (item.kind === 'golden_hall') {
-        if (camera.position.z > -184.0) { hideTag(item.el); continue; }
-        const hp = acts34?.goldenHallAnchor || acts34?.goldenHallGroup?.position || new THREE.Vector3(0, TERRACE4_Y, -232.8);
-        projVec.set(hp.x - 8.4, hp.y + 6.8, hp.z);
-        maxDist = 44.0;
+        if (camera.position.z > -166.0) { hideTag(item.el); continue; }
+        const hp = acts34 && acts34.goldenHallGroup ? acts34.goldenHallGroup.position : new THREE.Vector3(0, TERRACE4_Y, -226.8);
+        projVec.set(hp.x - 8.2, hp.y + 5.6, hp.z);
+        maxDist = 38.0;
       } else if (item.kind === 'taiji_master') {
         if (!cloudIp || !cloudIp.masterVignette || !cloudIp.masterVignette.visible) { hideTag(item.el); continue; }
         projVec.set(-15.2, 6.85, -41.5);
@@ -911,7 +914,7 @@ export function createOpeningHudAndInspect({
       const lms = [
         ['twelve_beams', artifactGroup.position, 14.0],
         [DRAGON_INFO.id, acts34?.dragonArtifactGroup?.position, 16.0],
-        [GOLDEN_HALL_INFO.id, acts34?.goldenHallAnchor || acts34?.goldenHallGroup?.position, 34.0],
+        [GOLDEN_HALL_INFO.id, acts34?.goldenHallGroup?.position, 28.0],
         [TAIJI_MASTER_INFO.id, cloudIp?.MASTER_POS, 26.0],
         [FEISHU_INFO.id, cloudIp?.FEISHU_PERCH_POS, 22.0],
         [XUANWU_INFO.id, cloudIp?.XUANWU_POS, 38.0],
