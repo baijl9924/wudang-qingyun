@@ -3,7 +3,7 @@ import {
   WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO, STAGES
 } from './scene-data.js?v=11';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=7';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=8';
 import { createBaguaCursorController } from './bagua-cursor.js?v=2';
 
 /**
@@ -341,8 +341,8 @@ export function createOpeningHudAndInspect({
     openStaticInspect({
       kind: 'xuanwu', viewP: 0.895, info: XUANWU_INFO,
       camPos: new THREE.Vector3(0.0, TERRACE4_Y + 3.45, -197.5),
-      lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 10.4, -241.0),
-      onEnter: () => cloudIp?.replayXuanwuApparition?.(),
+      lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 10.4, cloudIp?.XUANWU_POS?.z ?? -246.5),
+      onEnter: () => cloudIp?.replayXuanwuApparition?.({ forceReset: false }),
       playSound: () => wudangAudio.playTempleBell({ gain: 0.56, rate: PENTATONIC_RATES.BELL_G2, pan: 0, duckDb: -3.2 })
     });
   }
@@ -532,7 +532,7 @@ export function createOpeningHudAndInspect({
     for (let i = 0; i < interactables.length; i++) {
       if (isObjectWorldVisible(interactables[i])) visibleInteractables.push(interactables[i]);
     }
-    const firstHit = findFirstVisibleHit(raycaster.intersectObjects(visibleInteractables, false), 48);
+    const firstHit = findFirstVisibleHit(raycaster.intersectObjects(visibleInteractables, false), 52);
     if (firstHit) {
       state.hoveredObj = firstHit.object;
       renderer.domElement.style.cursor = 'pointer';
@@ -753,8 +753,8 @@ export function createOpeningHudAndInspect({
         minDist = 5.0;
       } else if (item.kind === 'xuanwu') {
         if (!cloudIp || !cloudIp.xuanwuMesh || !cloudIp.xuanwuMesh.visible || camera.position.z > -166.0) { hideTag(item); continue; }
-        projVec.set(7.4, TERRACE4_Y + 12.2, -241.0);
-        maxDist = 56.0;
+        projVec.set(7.4, TERRACE4_Y + 12.2, cloudIp?.XUANWU_POS?.z ?? -246.5);
+        maxDist = 62.0;
       } else if (item.kind === 'zixiao_censer') {
         if (!zixiaoDiorama || !zixiaoDiorama.censerPos || camera.position.z > -72.2 || camera.position.z < -83.2) { hideTag(item); continue; }
         const cp = zixiaoDiorama.censerPos;
@@ -910,7 +910,7 @@ export function createOpeningHudAndInspect({
         [GOLDEN_HALL_INFO.id, acts34?.goldenHallAnchor || acts34?.goldenHallGroup?.position, 34.0],
         [TAIJI_MASTER_INFO.id, cloudIp?.MASTER_POS, 26.0],
         [FEISHU_INFO.id, cloudIp?.FEISHU_PERCH_POS, 22.0],
-        [XUANWU_INFO.id, cloudIp?.XUANWU_POS, 38.0],
+        [XUANWU_INFO.id, cloudIp?.XUANWU_POS, 47.0],
         [ZIXIAO_CENSER_INFO.id, zixiaoDiorama?.censerPos, 16.0]
       ];
       for (const [id, pos, maxD] of lms) {

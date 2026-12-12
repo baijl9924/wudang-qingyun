@@ -649,8 +649,7 @@ export function createActs34SharedCraft({
           float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.44);
           if (uCloudVeil.y > uCloudVeil.x + 0.1) {
             float veil = smoothstep(uCloudVeil.x, uCloudVeil.y, dist);
-            vec3 mistCol = mix(uFogColor, vec3(0.95, 0.90, 0.80), 0.28);
-            col = mix(col, mistCol, clamp(max(fogF, veil * 0.94), 0.0, 0.96));
+            col = mix(col, uFogColor, clamp(max(fogF, veil * 0.94), 0.0, 0.96));
             alpha *= (1.0 - veil * veil * uCloudVeil.z);
           } else {
             col = mix(col, uFogColor, fogF);

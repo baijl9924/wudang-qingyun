@@ -12,7 +12,7 @@
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
-import { attachTianzhuGoldenHall3D } from '../opening/summit-golden-hall.js?v=15';
+import { attachTianzhuGoldenHall3D } from '../opening/summit-golden-hall.js?v=17';
 
 export function buildAct4Jinding({
   THREE, root, shared, TERRACE4_Y = 16.0, STAIR3_Z1 = -184.0, interactables = [], onPlayFoley = null
@@ -146,6 +146,8 @@ export function buildAct4Jinding({
       uMap: { value: realCloudSeaTex },
       uTime: { value: 0 },
       uSummitMix: { value: 0.0 },
+      uWarmMix: { value: 0.0 },
+      uRimWarm: { value: 0.0 },
       uFogColor: { value: baseFogColor.clone() }
     },
     vertexShader: /* glsl */ `
@@ -190,6 +192,8 @@ export function buildAct4Jinding({
       uniform sampler2D uMap;
       uniform float uTime;
       uniform float uSummitMix;
+      uniform float uWarmMix;
+      uniform float uRimWarm;
       uniform vec3 uFogColor;
       varying vec2 vUv;
       varying vec3 vW;
@@ -209,15 +213,16 @@ export function buildAct4Jinding({
         float texBillow = smoothstep(0.28, 0.85, c1 * 0.65 + c2 * 0.35);
         float billows = clamp(mix(texBillow, vCrest, 0.38), 0.0, 1.0);
 
-        // Directional golden dawn sun scattering across the 3D displaced cloud ridges!
+        // Directional golden dawn sun scattering across the 3D displaced cloud ridges:
+        // Stage 2 warms sun-facing wave crests first (uRimWarm) while troughs remain cool slate until uWarmMix rises!
         vec3 sunDir = normalize(vec3(-0.22, 0.44, -0.87));
         float sunFace = clamp(dot(normalize(vBillowN), sunDir) * 0.5 + 0.5, 0.0, 1.0);
         float sunAngle = clamp((-centered.y + 0.58) * 0.72, 0.0, 1.0);
-        vec3 troughCol = mix(vec3(0.20, 0.30, 0.42), vec3(0.32, 0.23, 0.22), uSummitMix);
-        vec3 pillowCol = mix(vec3(0.88, 0.92, 0.96), vec3(1.02, 0.88, 0.66), uSummitMix);
+        vec3 troughCol = mix(vec3(0.20, 0.30, 0.42), vec3(0.32, 0.23, 0.22), uWarmMix);
+        vec3 pillowCol = mix(vec3(0.84, 0.89, 0.94), vec3(1.00, 0.84, 0.60), uWarmMix);
         vec3 col = mix(troughCol, pillowCol, clamp(billows * (0.72 + 0.42 * sunFace), 0.0, 1.0));
         // Radiant sunlit golden rim grazing the 3D wave crests toward dawn (-Z)
-        col += vec3(0.34, 0.19, 0.06) * sunAngle * billows * sunFace * uSummitMix;
+        col += vec3(0.32, 0.17, 0.05) * sunAngle * billows * sunFace * max(uWarmMix, uRimWarm * 0.72);
 
         float innerFade = smoothstep(0.14, 0.28, r);
         float outerFade = 1.0 - smoothstep(0.56, 0.98, r);
@@ -274,8 +279,10 @@ export function buildAct4Jinding({
         float horizonScatter = exp(-r2 * 2.6) * 0.24 + exp(-r2 * 9.5) * 0.12;
         float shimmer = 0.94 + 0.06 * sin(uTime * 0.35);
         float alpha = horizonScatter * shimmer * (smoothstep(0.0, 0.70, uSummitMix) * 0.70) * (1.0 - smoothstep(0.68, 1.0, r));
-        vec3 col = mix(vec3(0.94, 0.68, 0.34), vec3(1.00, 0.86, 0.58), exp(-r2 * 5.0));
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
+        vec3 col = mix(vec3(0.92, 0.50, 0.14), vec3(1.00, 0.72, 0.32), exp(-r2 * 5.0));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.32));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -367,8 +374,10 @@ export function buildAct4Jinding({
         float haloGlow = exp(-r * r * 3.2) * 0.16;
         float intensity = (ringOuter + ringInner + ringCore + sector8 * 0.38 + taijiArc + eyeA + eyeB + haloGlow)
                         * (1.0 - smoothstep(0.84, 1.0, r)) * (smoothstep(0.20, 0.82, uSummitMix) * 0.72);
-        vec3 col = mix(vec3(0.88, 0.72, 0.42), vec3(0.96, 0.86, 0.66), clamp(ringOuter + taijiArc, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(intensity * 0.30, 0.0, 0.20));
+        vec3 col = mix(vec3(0.86, 0.54, 0.18), vec3(0.98, 0.74, 0.38), clamp(ringOuter + taijiArc, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(intensity * 0.28, 0.0, 0.19));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -466,7 +475,7 @@ export function buildAct4Jinding({
       loadDeferredTex('/gallery_real/jindian_2025_b.webp', { srgb: true }, (tex) => {
         centerHeroPanel.mat.uniforms.uMap.value = tex;
         centerHeroPanel.loaded = true;
-        centerHeroPanel.mesh.visible = true;
+        if (!summitGoldenHall.has3D()) centerHeroPanel.mesh.visible = true;
       });
     }
   });
@@ -516,7 +525,9 @@ export function buildAct4Jinding({
       void main() {
         float d = length(gl_PointCoord - 0.5);
         float disc = 1.0 - smoothstep(0.14, 0.5, d);
-        gl_FragColor = vec4(1.0, 0.90, 0.66, disc * vAlpha * (smoothstep(0.16, 0.78, uSummitMix) * 0.72));
+        gl_FragColor = vec4(1.0, 0.74, 0.34, disc * vAlpha * (smoothstep(0.16, 0.78, uSummitMix) * 0.70));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -742,7 +753,7 @@ export function buildAct4Jinding({
   });
 
   const _craneNextPos = new THREE.Vector3();
-  let nextCraneCallT = 6.0;
+  let nextCraneCallT = -1.0;
 
   /* --------------------------------------------------------------------------
      Idempotent Deferred Asset Loader + Per-Frame Update
@@ -775,44 +786,68 @@ export function buildAct4Jinding({
     summitCranesGroup.visible = false;
   }
 
-  function update(t, dt, camZ, { summitMix = 0, currentP = 0, inspectKind = null } = {}) {
+  let tierDecorScale = 1.0;
+  let lowTierScale = 1.0;
+
+  function update(t, dt, camZ, { summitMix = 0, currentP = 0, inspectKind = null, dawn = null, routeBodyLit = null, lowTier = false, reducedMotion = false } = {}) {
     // Act 4 Golden Summit: ALWAYS physically present behind Three-Heaven-Gates clouds — ZERO distance pop-in!
     const inSummitRimRange = camZ < -108.0;
     const inSummitZone = camZ < -140.0;
+    const coldMist = dawn ? dawn.coldMistMix : 0.0;
+    const rimWarm = dawn ? dawn.cloudRimMix : summitMix;
+    const ridgeLit = dawn ? dawn.ridgeGlintMix : summitMix;
+    const bodyLit = dawn ? dawn.hallBodyMix : summitMix;
+    const warmMix = ridgeLit * 0.38 + bodyLit * 0.62;
+    const haloDrive = Math.min(1.0, rimWarm * 0.42 + ridgeLit * 0.30 + bodyLit * 0.28);
+    const animT = reducedMotion ? 0.0 : t;
+    const wantDecor = (lowTier || reducedMotion) ? 0.0 : 1.0;
+    tierDecorScale = reducedMotion ? wantDecor : THREE.MathUtils.damp(tierDecorScale, wantDecor, 4.0, dt);
+    lowTierScale = reducedMotion ? (lowTier ? 0.0 : 1.0) : THREE.MathUtils.damp(lowTierScale, lowTier ? 0.0 : 1.0, 4.0, dt);
+
     summitRimGroup.visible = inSummitRimRange;
     goldenHallGroup.visible = camZ < -115.0;
+    // Keep sunrise/sunset mountain wing panoramas hidden during 72%–82% cold mist & rim-only stages!
+    const wingVis = inspectKind === 'golden_hall'
+      ? 0.98
+      : THREE.MathUtils.smoothstep(Math.max(ridgeLit * 0.45, bodyLit), 0.06, 0.78) * (1.0 - coldMist * 0.94) * 0.98;
     for (const sp of summitWingPanels) {
-      sp.mat.uniforms.uTime.value = t;
-      sp.mat.uniforms.uOpacity.value = sp.loaded ? 0.98 : 0.0;
+      sp.mat.uniforms.uTime.value = animT;
+      sp.mat.uniforms.uOpacity.value = sp.loaded ? wingVis : 0.0;
     }
-    centerHeroPanel.mat.uniforms.uTime.value = t;
-    summitGoldenHall.update({ t, dt, camZ, summitMix, currentP, inspectKind });
+    centerHeroPanel.mat.uniforms.uTime.value = animT;
+    summitGoldenHall.update({ t, dt, camZ, summitMix, currentP, inspectKind, dawn, lowTier, reducedMotion });
 
-    cloudSeaMat.uniforms.uTime.value = t;
-    cloudSeaMat.uniforms.uSummitMix.value = summitMix;
-    cloudSeaMesh.visible = summitMix > 0.005 && camZ < -145.0;
+    cloudSeaMat.uniforms.uTime.value = animT;
+    cloudSeaMat.uniforms.uSummitMix.value = summitMix * lowTierScale;
+    cloudSeaMat.uniforms.uWarmMix.value = warmMix;
+    cloudSeaMat.uniforms.uRimWarm.value = rimWarm * lowTierScale;
+    cloudSeaMesh.visible = lowTierScale > 0.02 && (summitMix > 0.005 || rimWarm > 0.005) && camZ < -145.0;
+    const showCloudRing = lowTierScale > 0.02 && (warmMix > 0.005 || rimWarm > 0.04);
     for (const sc of summitCloudRing) {
-      const a = sc.baseAng + t * 0.012;
+      sc.mesh.visible = showCloudRing;
+      if (!showCloudRing) continue;
+      const a = sc.baseAng + animT * 0.012;
       sc.mesh.position.x = Math.sin(a) * sc.rad;
       sc.mesh.position.z = SUMMIT_CENTER_Z + Math.cos(a) * sc.rad;
       sc.mesh.lookAt(0, TERRACE4_Y + 1.5, SUMMIT_CENTER_Z);
-      sc.mat.uniforms.uStrength.value = 0.62 * THREE.MathUtils.smoothstep(summitMix, 0.02, 0.62);
-      sc.mesh.visible = summitMix > 0.005;
+      sc.mat.uniforms.uWarm.value = 0.08 + 0.77 * warmMix;
+      sc.mat.uniforms.uStrength.value = 0.62 * lowTierScale * THREE.MathUtils.smoothstep(Math.max(warmMix, rimWarm * 0.35), 0.02, 0.72);
     }
-    dawnHaloMat.uniforms.uTime.value = t;
-    dawnHaloMat.uniforms.uSummitMix.value = summitMix;
-    dawnHalo.visible = summitMix > 0.005;
-    outerScrollMat.uniforms.uSummitMix.value = summitMix;
-    outerHorizonRing.visible = outerScrollLoaded && summitMix > 0.005;
-    taijiCanopyMat.uniforms.uTime.value = t;
-    taijiCanopyMat.uniforms.uSummitMix.value = summitMix;
-    taijiCanopy.visible = summitMix > 0.18;
-    moteMat.uniforms.uTime.value = t;
-    moteMat.uniforms.uSummitMix.value = summitMix;
-    summitMotes.visible = summitMix > 0.14;
+    const haloScale = lowTier ? tierDecorScale : (reducedMotion ? 0.42 : 1.0);
+    dawnHaloMat.uniforms.uTime.value = animT;
+    dawnHaloMat.uniforms.uSummitMix.value = haloDrive * haloScale;
+    dawnHalo.visible = (haloDrive * haloScale) > 0.005;
+    outerScrollMat.uniforms.uSummitMix.value = warmMix * lowTierScale;
+    outerHorizonRing.visible = outerScrollLoaded && lowTierScale > 0.02 && warmMix > 0.005;
+    taijiCanopyMat.uniforms.uTime.value = animT;
+    taijiCanopyMat.uniforms.uSummitMix.value = bodyLit * tierDecorScale;
+    taijiCanopy.visible = tierDecorScale > 0.02 && bodyLit > 0.22;
+    moteMat.uniforms.uTime.value = animT;
+    moteMat.uniforms.uSummitMix.value = bodyLit * tierDecorScale;
+    summitMotes.visible = tierDecorScale > 0.02 && bodyLit > 0.18;
 
-    // Update gliding Song-ink Cloud Cranes (emerging smoothly out of the golden summit mist!)
-    const craneOp = THREE.MathUtils.smoothstep(-camZ, 168.0, 188.0) * THREE.MathUtils.smoothstep(summitMix, 0.22, 0.68);
+    // Update gliding Song-ink Cloud Cranes (emerging smoothly once bronze hall receives warm light!)
+    const craneOp = THREE.MathUtils.smoothstep(-camZ, 174.0, 194.0) * THREE.MathUtils.smoothstep(Math.max(ridgeLit * 0.55, bodyLit), 0.18, 0.76);
     summitCranesGroup.visible = inSummitZone && craneOp > 0.005;
     if (summitCranesGroup.visible) {
       craneWhiteMat.opacity = craneOp;
@@ -821,21 +856,29 @@ export function buildAct4Jinding({
       craneBeakMat.opacity = craneOp;
       for (const cr of summitCranes) {
         const s = cr.spec;
-        const ang = s.phase + t * s.speed;
+        const ang = s.phase + animT * s.speed;
         const angNext = ang + Math.sign(s.speed) * 0.06;
         cr.grp.position.set(Math.sin(ang) * s.rx, s.yBase + Math.sin(ang * 2.0 + cr.idx) * s.yAmp, s.cz + Math.cos(ang) * s.rz);
         _craneNextPos.set(Math.sin(angNext) * s.rx, s.yBase + Math.sin(angNext * 2.0 + cr.idx) * s.yAmp, s.cz + Math.cos(angNext) * s.rz);
         cr.grp.lookAt(_craneNextPos);
         cr.grp.rotateZ(Math.sign(s.speed) * -0.22);
-        cr.wingMat.uniforms.uTime.value = t;
+        cr.wingMat.uniforms.uTime.value = animT;
         cr.wingMat.uniforms.uOpacity.value = craneOp;
       }
-      // Occasional distant spatial red-crowned crane call (鹤唳九霄) at 1612m Golden Summit!
-      if (summitMix > 0.65 && t >= nextCraneCallT && typeof onPlayFoley === 'function') {
-        nextCraneCallT = t + 14.0 + Math.random() * 10.0;
-        const lead = summitCranes[Math.floor(Math.random() * summitCranes.length)];
-        const pan = lead ? THREE.MathUtils.clamp(lead.grp.position.x * 0.04, -0.68, 0.68) : 0.0;
-        onPlayFoley('crane_call', { pan, intensity: 0.56 });
+      // Occasional distant spatial red-crowned crane call (鹤唳九霄) at 1612m Golden Summit:
+      // gated strictly by route progress (never inspect viewP) and lazily armed so it never blasts right at 88.4%!
+      const routeLitNow = typeof routeBodyLit === 'number' ? routeBodyLit : bodyLit;
+      if (routeLitNow < 0.45) {
+        nextCraneCallT = -1.0;
+      } else if (!inspectKind && routeLitNow > 0.65 && typeof onPlayFoley === 'function') {
+        if (nextCraneCallT < 0.0) {
+          nextCraneCallT = t + 18.0 + Math.random() * 8.0;
+        } else if (t >= nextCraneCallT) {
+          nextCraneCallT = t + 18.0 + Math.random() * 10.0;
+          const lead = summitCranes[Math.floor(Math.random() * summitCranes.length)];
+          const pan = lead ? THREE.MathUtils.clamp(lead.grp.position.x * 0.04, -0.68, 0.68) : 0.0;
+          onPlayFoley('crane_call', { pan, intensity: 0.48 });
+        }
       }
     }
   }

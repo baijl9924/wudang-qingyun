@@ -85,7 +85,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
         // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
         float glint = 0.0;
         float inkTrough = 0.0;
-        if (t - uLastRippleTime < 3.7) {
+        if (t >= uLastRippleTime && t - uLastRippleTime < 3.7) {
           for (int i = 0; i < 12; i++) {
             vec4 rp = uRipples[i];
             float age = t - rp.z;

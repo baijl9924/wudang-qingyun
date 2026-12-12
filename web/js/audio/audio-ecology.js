@@ -11,9 +11,32 @@ import {
   PENTATONIC_RATES,
   EPS_FLOOR,
   clamp
-} from './audio-constants.js';
+} from './audio-constants.js?v=2';
 
 export const audioEcologyMethods = {
+  _registerActiveOneShot(endNode, nodes = []) {
+    if (!endNode) return;
+    const stopEntry = {
+      done: false,
+      stop: () => {
+        if (stopEntry.done) return;
+        stopEntry.done = true;
+        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+        for (const n of nodes) {
+          try { if (typeof n.stop === 'function') n.stop(); } catch (_) {}
+          try { n.disconnect(); } catch (_) {}
+        }
+      }
+    };
+    if (!this._climaxVoices) this._climaxVoices = new Set();
+    this._climaxVoices.add(stopEntry);
+    this.activeOneShotCount += 1;
+    endNode.onended = () => {
+      this._climaxVoices?.delete?.(stopEntry);
+      stopEntry.stop();
+    };
+  },
+
   /**
    * 9. Zero-byte Physical-Modeled Nanyan Flying Squirrel Trill / Chirp (南岩小飞鼠清啼)
    *    Accepts either ({ pan, intensity, variant }) or positional (pan, intensity).
@@ -65,14 +88,8 @@ export const audioEcologyMethods = {
         allNodes.push(osc, g);
         lastOsc = osc;
       }
-      this.activeOneShotCount += 1;
       if (lastOsc) {
-        lastOsc.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of allNodes) { try { n.disconnect(); } catch (_) {} }
-          try { bp.disconnect(); } catch (_) {}
-          try { panner.disconnect(); } catch (_) {}
-        };
+        this._registerActiveOneShot(lastOsc, [...allNodes, bp, panner]);
       }
     } catch (_) {}
   },
@@ -129,16 +146,7 @@ export const audioEcologyMethods = {
       vibG.connect(osc1.frequency);
 
       osc1.connect(formant);
-      this.activeOneShotCount += 1;
-      osc1.onended = () => {
-        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        try { osc1.disconnect(); } catch (_) {}
-        try { vib.disconnect(); } catch (_) {}
-        try { vibG.disconnect(); } catch (_) {}
-        try { formant.disconnect(); } catch (_) {}
-        try { env.disconnect(); } catch (_) {}
-        try { panner.disconnect(); } catch (_) {}
-      };
+      this._registerActiveOneShot(osc1, [osc1, vib, vibG, formant, env, panner]);
       osc1.start(now);
       vib.start(now);
       osc1.stop(now + dur + 0.04);
@@ -216,13 +224,7 @@ export const audioEcologyMethods = {
         nodes.push(ns, bp, ng);
       }
 
-      if (longestOsc) {
-        this.activeOneShotCount += 1;
-        longestOsc.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-        };
-      }
+      if (longestOsc) this._registerActiveOneShot(longestOsc, nodes);
     } catch (_) {}
   },
 
@@ -321,11 +323,7 @@ export const audioEcologyMethods = {
         nodes.push(ns, bp, ng);
       }
 
-      this.activeOneShotCount += 1;
-      osc1.onended = () => {
-        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-      };
+      this._registerActiveOneShot(osc1, nodes);
       lfo.start(t0);
       osc1.start(t0);
       osc2.start(t0);
@@ -333,6 +331,13 @@ export const audioEcologyMethods = {
       osc1.stop(t0 + totalDur + 0.92);
       osc2.stop(t0 + totalDur + 0.92);
     } catch (_) {}
+  },
+
+  _climaxCleanup() {
+    if (!this._climaxVoices || !this._climaxVoices.size) return;
+    const list = Array.from(this._climaxVoices);
+    this._climaxVoices.clear();
+    for (const v of list) { try { v.stop(); } catch (_) {} }
   },
 
   /**
@@ -351,29 +356,35 @@ export const audioEcologyMethods = {
     this._playGuqinHarmonicNote(783.99, { delaySec: 0.30, gain: 0.14, pan: -0.08, dur: 3.2 }); // G5
     this._playGuqinHarmonicNote(880.00, { delaySec: 0.52, gain: 0.12, pan:  0.14, dur: 3.0 }); // A5
     this._playGuqinHarmonicNote(1174.66, { delaySec: 0.78, gain: 0.10, pan: 0.32, dur: 3.6 }); // D6
-    setTimeout(() => {
-      if (this.soundOn && this.sceneMode === 'scene3d') {
+    const tId = setTimeout(() => {
+      this._climaxTimers?.delete?.(tId);
+      if (this.soundOn && this.sceneMode === 'scene3d' && this.currentProgress < 0.72) {
         this.playDaoistQing({ gain: 0.22, rate: PENTATONIC_RATES.QING_G4, pan: 0.12 });
       }
     }, 460);
+    this._climaxTimers?.add?.(tId);
   },
 
   /**
    * Act 4 Signature Climax Cue（「破云见金殿 · 大岳破晓」）:
-   * Triggered when breaking out of the Three Heaven Gates mist onto the 1612m Golden Summit.
+   * Triggered once when breaking out of Three Heaven Gates mist onto the copper ridge.
    */
   playSummitCloudBreakClimax() {
-    if (!this.ctx || !this.soundOn) return;
+    if (!this.ctx || !this.soundOn || this.sceneMode !== 'scene3d') return;
     const now = this.ctx.currentTime;
     if (now - this.lastSummitClimaxTs < 12.0) return;
     this.lastSummitClimaxTs = now;
+    // Give the 88%–92% quiet Xuanwu viewing zone generous breathing room after the cloud-break phrase
+    this.nextEcologyAtSec = Math.max(this.nextEcologyAtSec || 0, Math.max(0, this._lastEcoUpdateSec || 0) + 18.0);
 
     this.playTempleBell({ gain: 0.50, rate: PENTATONIC_RATES.BELL_G2, pan: -0.05, duckDb: -3.2 });
-    setTimeout(() => {
-      if (this.soundOn && this.sceneMode === 'scene3d') {
+    const tBell = setTimeout(() => {
+      this._climaxTimers?.delete?.(tBell);
+      if (this.soundOn && this.sceneMode === 'scene3d' && this.currentProgress >= 0.76) {
         this.playTempleBell({ gain: 0.25, rate: PENTATONIC_RATES.BELL_D3, pan: 0.18, duckDb: 0 });
       }
     }, 640);
+    this._climaxTimers?.add?.(tBell);
 
     // D-minor pentatonic Guqin shimmer + lyrical high-mountain Bamboo Xiao ascent (100% locked to Water Lily Dm!)
     this._playGuqinHarmonicNote(587.33, { delaySec: 0.22, gain: 0.12, pan: -0.34, dur: 3.8 }); // D5
@@ -386,11 +397,13 @@ export const audioEcologyMethods = {
       { hz: 1174.66, dur: 1.85, vel: 0.96 }  // D6
     ], { baseGain: 0.088, pan: -0.10 });
 
-    setTimeout(() => {
-      if (this.soundOn && this.sceneMode === 'scene3d') {
+    const tCrane = setTimeout(() => {
+      this._climaxTimers?.delete?.(tCrane);
+      if (this.soundOn && this.sceneMode === 'scene3d' && this.currentProgress >= 0.78) {
         this.playCraneCall({ pan: 0.46, intensity: 0.34 });
       }
     }, 1850);
+    this._climaxTimers?.add?.(tCrane);
   },
 
   /**
@@ -426,13 +439,7 @@ export const audioEcologyMethods = {
         nodes.push(osc, eg);
         lastOsc = osc;
       }
-      if (lastOsc) {
-        this.activeOneShotCount += 1;
-        lastOsc.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-        };
-      }
+      if (lastOsc) this._registerActiveOneShot(lastOsc, nodes);
     } catch (_) {}
   },
 
@@ -471,13 +478,7 @@ export const audioEcologyMethods = {
         nodes.push(osc, bp, eg);
         lastOsc = osc;
       }
-      if (lastOsc) {
-        this.activeOneShotCount += 1;
-        lastOsc.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-        };
-      }
+      if (lastOsc) this._registerActiveOneShot(lastOsc, nodes);
     } catch (_) {}
   },
 
@@ -512,11 +513,7 @@ export const audioEcologyMethods = {
       bp.connect(env);
       env.connect(panner);
       panner.connect(this.sfxBus);
-      this.activeOneShotCount += 1;
-      src.onended = () => {
-        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        for (const n of [src, bp, env, panner]) { try { n.disconnect(); } catch (_) {} }
-      };
+      this._registerActiveOneShot(src, [src, bp, env, panner]);
       src.start(t0, Math.random() * 0.8, dur + 0.05);
     } catch (_) {}
   },
@@ -548,7 +545,7 @@ export const audioEcologyMethods = {
       if (hallMix > 0.45) return;
       if (this._ecoStep % 2 === 0) this._playDistantTempleMuyu(side * 0.48);
       else this._playMountainBirdCall(side * 0.54);
-    } else if (altitudeM < 1460 || currentP < 0.80) {
+    } else if (altitudeM < 1600 || currentP < 0.88) {
       // Act 3: Nanyan Cliff & Ancient Cliff Trail
       if (this._ecoStep % 2 === 0) this._playPineSwell(side);
       else this.playCraneCall({ pan: side * 0.52, intensity: 0.30 });

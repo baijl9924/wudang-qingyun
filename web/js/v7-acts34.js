@@ -18,10 +18,10 @@
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe
  */
 
-import { createActs34SharedCraft } from './acts34/shared-craft.js?v=2';
+import { createActs34SharedCraft } from './acts34/shared-craft.js?v=3';
 import { buildAct3Nanyan } from './acts34/act3-nanyan.js?v=3';
-import { buildThreeHeavenGates } from './acts34/three-heaven-gates.js?v=2';
-import { buildAct4Jinding } from './acts34/act4-jinding.js?v=6';
+import { buildThreeHeavenGates } from './acts34/three-heaven-gates.js?v=4';
+import { buildAct4Jinding } from './acts34/act4-jinding.js?v=8';
 
 export function buildActs3And4({
   THREE,
@@ -122,7 +122,7 @@ export function buildActs3And4({
 
   let farCulled = false;
 
-  function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0, currentP = 0, inspectKind = null } = {}) {
+  function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0, currentP = 0, inspectKind = null, dawn = null, routeBodyLit = null, lowTier = false, reducedMotion = false } = {}) {
     const camZ = camPos ? camPos.z : 0;
 
     // 1. Progressive deferred asset hydration well ahead of player arrival (avoid firing GLB bursts while crossing Zixiao Archway!)
@@ -153,14 +153,16 @@ export function buildActs3And4({
     farCulled = false;
 
     // 4. Shared lantern breathing + sculpted karst cliff rolling mist
-    shared.amberLanternMat.emissiveIntensity = 0.84 + 0.10 * Math.sin(t * 1.8);
-    shared.karstCliffMat.uniforms.uTime.value = t;
-    shared.karstCliffMat.uniforms.uDawnMix.value = summitMix;
+    const animT = reducedMotion ? 0.0 : t;
+    const warmMix = dawn ? (dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62) : summitMix;
+    shared.amberLanternMat.emissiveIntensity = reducedMotion ? 0.86 : (0.84 + 0.10 * Math.sin(t * 1.8));
+    shared.karstCliffMat.uniforms.uTime.value = animT;
+    shared.karstCliffMat.uniforms.uDawnMix.value = warmMix;
 
     // 5. Submodule per-frame updates
     act3.update(t, dt, camPos, camZ, { nanyanMix, mistGateMix });
-    gates.update(t, camZ, { mistGateMix, summitMix });
-    act4.update(t, dt, camZ, { summitMix, currentP, inspectKind });
+    gates.update(t, camZ, { mistGateMix, summitMix, dawn, reducedMotion, lowTier });
+    act4.update(t, dt, camZ, { summitMix, currentP, inspectKind, dawn, routeBodyLit, lowTier, reducedMotion });
   }
 
   return {

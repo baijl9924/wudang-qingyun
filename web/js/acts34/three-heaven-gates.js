@@ -248,10 +248,10 @@ export function buildThreeHeavenGates({
           float corrClear = (uClipRightX < 500.0 ? (1.0 - smoothstep(uClipRightX - 2.2, uClipRightX, vW.x)) : 1.0)
                           * (uClipLeftX > -500.0 ? smoothstep(uClipLeftX, uClipLeftX + 2.2, vW.x) : 1.0);
           float topSun = smoothstep(0.14, 0.90, vUv.y);
-          // Luminous backlit mountain-sea clouds warming toward golden dawn as veil parts
-          vec3 belly = vec3(0.62, 0.69, 0.76);
-          vec3 goldRim = mix(vec3(1.04, 1.00, 0.94), vec3(1.10, 0.94, 0.72), clamp(uWarmGlow + 0.36 * uOpen, 0.0, 1.0));
-          vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.90)) * mix(belly, goldRim, 0.38 + 0.62 * topSun);
+          // Linear-space cold slate belly in 72%–78% mist; warms ONLY upper cloud rim as dawn rim appears (78%–82%)
+          vec3 belly = vec3(0.24, 0.33, 0.43);
+          vec3 goldRim = mix(vec3(0.46, 0.56, 0.66), vec3(0.96, 0.64, 0.28), clamp(uWarmGlow, 0.0, 1.0));
+          vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.90)) * mix(belly, goldRim, 0.24 + 0.76 * topSun);
           float alpha = s.a * uDensity * (1.0 - uOpen * 0.88) * nearFade * faceFade * uvEdge * stairClear * corrClear;
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
@@ -296,6 +296,7 @@ export function buildThreeHeavenGates({
       varying vec2 vUv;
       varying vec3 vW;
       void main() {
+        if (uIntensity < 0.004) discard;
         float h = sin(vUv.x * 3.14159);
         float v = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
         float sh = 0.74 + 0.26 * sin(vUv.x * 10.0 + uTime * 0.45);
@@ -303,12 +304,15 @@ export function buildThreeHeavenGates({
         float stairY = mix(uTerrace3Y, uTerrace4Y, stairT);
         float stairClear = smoothstep(stairY + 0.45, stairY + 3.0, vW.y);
         float nearFade = smoothstep(2.4, 8.5, length(cameraPosition - vW));
-        gl_FragColor = vec4(1.0, 0.88, 0.64, h * h * v * sh * stairClear * nearFade * uIntensity * 0.24);
+        gl_FragColor = vec4(1.0, 0.68, 0.28, h * h * v * sh * stairClear * nearFade * uIntensity * 0.22);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
 
   // Positioned cleanly in the clear bays BETWEEN gate piers (zero pier clipping!)
+  const gateRayMeshes = [];
   for (const [gx, gy, gz, rotZ] of [
     [-0.9, TERRACE3_Y + 7.4, -175.8, -0.22],
     [ 1.0, TERRACE3_Y + 8.6, -182.2,  0.20],
@@ -317,7 +321,9 @@ export function buildThreeHeavenGates({
     const ray = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 11.2), gateRayMat);
     ray.position.set(gx, gy, gz);
     ray.rotation.set(0.14, 0, rotZ);
+    ray.visible = false;
     root.add(ray);
+    gateRayMeshes.push(ray);
   }
 
   const gateMistCurtains = [];
@@ -362,30 +368,36 @@ export function buildThreeHeavenGates({
     root.add(mesh);
     gateMistCurtains.push({
       mesh, mat: mMat, z: vs.cz, baseX: vs.baseX, baseY: vs.cy,
-      side: vs.side, spread: vs.spread, lift: vs.lift, baseDensity: vs.density
+      side: vs.side, spread: vs.spread, lift: vs.lift, baseDensity: vs.density, baseWarm: vs.warm
     });
   }
 
   function setFarHidden() {
-    for (const cur of gateMistCurtains) {
-      cur.mesh.visible = false;
-    }
+    for (const cur of gateMistCurtains) cur.mesh.visible = false;
+    for (const ray of gateRayMeshes) ray.visible = false;
   }
 
-  function update(t, camZ, { mistGateMix = 0, summitMix = 0 } = {}) {
-    gateRayMat.uniforms.uTime.value = t;
-    gateRayMat.uniforms.uIntensity.value = 0.34 + 0.44 * Math.max(mistGateMix, summitMix);
+  function update(t, camZ, { mistGateMix = 0, summitMix = 0, dawn = null, reducedMotion = false, lowTier = false } = {}) {
+    const rimWarm = dawn ? dawn.cloudRimMix : summitMix;
+    const ridgeLit = dawn ? dawn.ridgeGlintMix : summitMix;
+    const driftScale = reducedMotion ? 0.0 : 1.0;
+    const rayIntensity = (lowTier || reducedMotion) ? 0.0 : (0.44 * rimWarm + 0.22 * ridgeLit);
+    gateRayMat.uniforms.uTime.value = reducedMotion ? 0.0 : t;
+    gateRayMat.uniforms.uIntensity.value = rayIntensity;
+    const showRays = rayIntensity > 0.004 && camZ < -145.0 && camZ > -194.0;
+    for (const ray of gateRayMeshes) ray.visible = showRays;
     for (const cur of gateMistCurtains) {
-      cur.mat.uniforms.uTime.value = t;
+      cur.mat.uniforms.uTime.value = reducedMotion ? 0.0 : t;
       const distAhead = camZ - cur.z;
       const openVal = distAhead <= 1.0
         ? 1.0
         : 1.0 - THREE.MathUtils.smoothstep(distAhead, 1.0, 11.2);
       cur.mat.uniforms.uOpen.value = openVal;
       cur.mat.uniforms.uDensity.value = cur.baseDensity * (0.86 + 0.22 * mistGateMix);
+      cur.mat.uniforms.uWarmGlow.value = cur.baseWarm * rimWarm + 0.24 * ridgeLit * openVal;
       // Cloud banks physically part outward & lift as the camera climbs through the Three Heaven Gates!
-      cur.mesh.position.x = cur.baseX + cur.side * openVal * cur.spread + Math.sin(t * 0.22 + cur.z) * 0.55;
-      cur.mesh.position.y = cur.baseY + openVal * cur.lift + Math.cos(t * 0.18 + cur.z * 0.7) * 0.18;
+      cur.mesh.position.x = cur.baseX + cur.side * openVal * cur.spread + Math.sin(t * 0.22 + cur.z) * 0.55 * driftScale;
+      cur.mesh.position.y = cur.baseY + openVal * cur.lift + Math.cos(t * 0.18 + cur.z * 0.7) * 0.18 * driftScale;
       cur.mesh.visible = openVal < 0.995 && camZ < -120.0;
     }
   }

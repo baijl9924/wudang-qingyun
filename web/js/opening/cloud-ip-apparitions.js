@@ -260,7 +260,7 @@ export function buildCloudIpApparitions({
         Half-submerged in rolling 1612m sunrise clouds behind the Golden Hall
         ('云深半藏 · 若隐若现 · 水火既济') + Northern Seven Mansions (玄武七宿).
      ========================================================================== */
-  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 10.95, -241.0);
+  const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 10.95, -246.5);
   const xuanwuMesh = new THREE.Group();
   xuanwuMesh.name = 'TianzhuMonumentalXuanwu';
   xuanwuMesh.position.copy(XUANWU_POS);
@@ -346,13 +346,13 @@ export function buildCloudIpApparitions({
 
   // Delicate 3D Northern Seven Mansions Constellation Arc (北方玄武七宿：斗、牛、女、虚、危、室、壁) arching above Xuanwu
   const constellationPts = [
-    [-5.4, 3.80, -0.75], // 斗宿
-    [-3.6, 4.58, -0.45], // 牛宿
-    [-1.8, 4.96, -0.20], // 女宿
-    [ 0.0, 5.14, -0.08], // 虚宿
-    [ 1.8, 4.92, -0.22], // 危宿
-    [ 3.6, 4.52, -0.48], // 室宿
-    [ 5.3, 3.75, -0.78]  // 壁宿
+    [-5.4, 3.15, -0.75], // 斗宿
+    [-3.6, 3.93, -0.45], // 牛宿
+    [-1.8, 4.31, -0.20], // 女宿
+    [ 0.0, 4.49, -0.08], // 虚宿
+    [ 1.8, 4.27, -0.22], // 危宿
+    [ 3.6, 3.87, -0.48], // 室宿
+    [ 5.3, 3.10, -0.78]  // 壁宿
   ];
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(constellationPts.flat(), 3));
@@ -412,35 +412,54 @@ export function buildCloudIpApparitions({
   interactables.push(xuanwuHit);
 
   let xuanwuTriggered = false, xuanwuReveal = 0, xuanwuHoldClock = 0, xuanwuStrength = 0, xuanwuInspectMix = 0, xuanwuIsReplay = false;
+  let lastXuanwuBreathTs = -99, xuanwuClock = 0;
 
-  function replayXuanwuApparition() {
-    ensureXuanwuLoaded();
-    xuanwuTriggered = true;
-    xuanwuIsReplay = true;
-    xuanwuReveal = 0.06;
-    xuanwuHoldClock = 0;
-    markUnlocked('xuanwu_summit');
-    if (typeof onPlayFoley === 'function') onPlayFoley('xuanwu_breath', {});
+  function playXuanwuBreathCooled(force = false) {
+    if (typeof onPlayFoley !== 'function') return;
+    if (!force && (xuanwuClock - lastXuanwuBreathTs) < 14.0) return;
+    lastXuanwuBreathTs = xuanwuClock;
+    onPlayFoley('xuanwu_breath', {});
   }
 
-  function updateXuanwu(t, dt, gateActive, camera, currentP, summitMix, curFog, inspectKind) {
-    const isInspecting = inspectKind === 'xuanwu';
-    // Strict demand-driven load: only fetched after user reaches mid-ascent (p >= 0.62) or inspects!
-    if ((gateActive && currentP >= 0.62) || isInspecting) ensureXuanwuLoaded();
-    // Begin ethereal silhouette emergence right as Act 4 calligraphy curtain ('七十二峰朝大顶') enters final fade-out
-    const inSummitView = (camera.position.z < -187.2 && summitMix > 0.58) || isInspecting;
-    xuanwuInspectMix = THREE.MathUtils.damp(xuanwuInspectMix, isInspecting ? 1.0 : 0.0, 4.0, dt);
+  function replayXuanwuApparition({ forceReset = true } = {}) {
+    ensureXuanwuLoaded();
+    xuanwuTriggered = true;
+    markUnlocked('xuanwu_summit');
+    if (forceReset || xuanwuReveal < 0.70) {
+      xuanwuIsReplay = true;
+      xuanwuReveal = forceReset ? 0.06 : Math.max(0.06, xuanwuReveal);
+      xuanwuHoldClock = 0;
+      playXuanwuBreathCooled(forceReset);
+    }
+  }
 
-    if ((currentP >= 0.818 || camera.position.z < -187.4 || isInspecting) && !xuanwuTriggered) {
+  function updateXuanwu(t, dt, gateActive, camera, currentP, summitMix, curFog, inspectKind, { routeP = currentP, dawn = null, reducedMotion = false, lowTier = false, programmaticJump = false } = {}) {
+    xuanwuClock = t;
+    const isInspecting = inspectKind === 'xuanwu';
+    const progressP = isInspecting ? currentP : routeP;
+    const dawnXuanwu = dawn ? dawn.xuanwuMix : THREE.MathUtils.smoothstep(progressP, 0.858, 0.908);
+    const dawnQuiet = dawn ? dawn.quietSummitMix : THREE.MathUtils.smoothstep(progressP, 0.896, 0.920);
+    // Strict demand-driven load: only fetched after user reaches mid-ascent (p >= 0.62) or inspects!
+    if ((gateActive && progressP >= 0.62) || isInspecting) ensureXuanwuLoaded();
+    // Emerge in Stage 4 (86%–90%) AFTER copper ridge & bronze hall light up; stable across 88%–92% quiet viewing zone!
+    const inSummitView = (progressP >= 0.858 && camera.position.z < -191.5) || isInspecting;
+    xuanwuInspectMix = reducedMotion
+      ? (isInspecting ? 1.0 : 0.0)
+      : THREE.MathUtils.damp(xuanwuInspectMix, isInspecting ? 1.0 : 0.0, 4.0, dt);
+
+    if ((inSummitView || isInspecting) && !xuanwuTriggered) {
       xuanwuTriggered = true;
       xuanwuIsReplay = isInspecting;
       xuanwuHoldClock = 0;
-      if (typeof onPlayFoley === 'function') onPlayFoley('xuanwu_breath', {});
+      if (!programmaticJump || isInspecting) playXuanwuBreathCooled(false);
     }
-    if (!isInspecting && camera.position.z > -184.5 && currentP < 0.805) {
+    if (!isInspecting && xuanwuIsReplay && xuanwuReveal >= 0.98) {
+      xuanwuIsReplay = false;
+    }
+    if (!isInspecting && (progressP < 0.842 || camera.position.z > -189.0)) {
       xuanwuTriggered = false;
       xuanwuIsReplay = false;
-      xuanwuReveal = THREE.MathUtils.damp(xuanwuReveal, 0.0, 3.2, dt);
+      xuanwuReveal = reducedMotion ? 0.0 : THREE.MathUtils.damp(xuanwuReveal, 0.0, 3.4, dt);
     }
 
     if (!inSummitView && xuanwuStrength < 0.012 && !xuanwuTriggered) {
@@ -455,66 +474,74 @@ export function buildCloudIpApparitions({
     xuanwuWasVis = true;
 
     if (inSummitView && xuanwuTriggered) {
-      // Prolonged ethereal-to-solid condensation (~5.4s normal ascent, ~3.2s on explicit inspect replay)
-      const revealDur = (isInspecting || xuanwuIsReplay) ? 3.2 : 5.4;
+      // Allow Xuanwu to condense peacefully in place after a fast flick without advancing the climber!
+      const revealDur = reducedMotion ? 0.35 : ((isInspecting || xuanwuIsReplay) ? 3.0 : 4.2);
       xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / revealDur);
       if (xuanwuReveal >= 0.72 && xuanwuStrength >= 0.35) markUnlocked('xuanwu_summit');
       if (xuanwuReveal >= 0.98) xuanwuHoldClock += dt;
-      const breath = 0.94 + 0.06 * Math.sin(t * 0.45);
+      const breath = reducedMotion ? 0.96 : (0.94 + 0.06 * Math.sin(t * 0.45));
       const holdPhase = isInspecting
-        ? 0.96 + 0.03 * Math.sin(t * 0.45)
+        ? 0.96 + (reducedMotion ? 0.0 : 0.03 * Math.sin(t * 0.45))
         : (xuanwuHoldClock < 5.5
           ? 0.92 * breath
-          : THREE.MathUtils.lerp(0.92, 0.86, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
-      const approachRamp = THREE.MathUtils.lerp(0.46, 1.0, THREE.MathUtils.smoothstep(summitMix, 0.58, 0.96));
-      const timeRamp = THREE.MathUtils.lerp(0.48, 1.0, THREE.MathUtils.smoothstep(xuanwuReveal, 0.05, 0.88));
-      const summitRamp = isInspecting ? 1.0 : Math.max(approachRamp * 0.82, Math.min(1.0, approachRamp * 0.55 + timeRamp * 0.48));
+          : THREE.MathUtils.lerp(0.92, 0.88, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
+      const approachRamp = THREE.MathUtils.lerp(0.28, 1.0, dawnXuanwu);
+      const timeRamp = THREE.MathUtils.lerp(0.32, 1.0, THREE.MathUtils.smoothstep(xuanwuReveal, 0.04, 0.88));
+      // Scroll progress caps maximum visibility at low 86% while time allows full in-place condensation once at 88%–92%!
+      const summitRamp = isInspecting
+        ? 1.0
+        : (approachRamp * (0.42 + 0.58 * timeRamp));
       const targetStr = holdPhase * summitRamp;
-      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, isInspecting ? 3.2 : 1.55, dt);
+      xuanwuStrength = reducedMotion
+        ? targetStr
+        : THREE.MathUtils.damp(xuanwuStrength, targetStr, isInspecting ? 3.2 : 1.85, dt);
     } else {
-      xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, 0.0, 3.6, dt);
+      xuanwuStrength = reducedMotion ? 0.0 : THREE.MathUtils.damp(xuanwuStrength, 0.0, 3.6, dt);
     }
 
+    const animT = reducedMotion ? 0.0 : t;
     if (!xuanwuMatList) xuanwuMatList = [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)];
     for (const m of xuanwuMatList) {
-      m.uniforms.uTime.value = t;
+      m.uniforms.uTime.value = animT;
       m.uniforms.uReveal.value = xuanwuReveal;
       m.uniforms.uStrength.value = xuanwuStrength;
       m.uniforms.uInspectMix.value = xuanwuInspectMix;
       if (curFog) m.uniforms.uFogColor.value.copy(curFog);
     }
 
-    const veilVis = THREE.MathUtils.smoothstep(summitMix, 0.18, 0.68) * Math.max(xuanwuStrength, 0.22 * summitMix);
+    const veilVis = lowTier ? 0.0 : (THREE.MathUtils.smoothstep(summitMix, 0.28, 0.78) * Math.max(xuanwuStrength, 0.14 * dawnXuanwu));
     const showVeils = veilVis > 0.008;
     for (const v of xuanwuVeils) {
       v.mesh.visible = showVeils;
       if (showVeils) {
-        v.mat.uniforms.uTime.value = t;
+        v.mat.uniforms.uTime.value = animT;
         v.mat.uniforms.uOpacity.value = v.baseOp * veilVis * (1.0 - xuanwuInspectMix * 0.72);
         if (curFog) v.mat.uniforms.uFogColor.value.copy(curFog);
-        v.mesh.position.x = v.baseX + Math.sin(t * 0.18 + v.seed) * v.driftAmp;
+        v.mesh.position.x = v.baseX + (reducedMotion ? 0.0 : Math.sin(t * 0.18 + v.seed) * v.driftAmp);
       }
     }
 
-    const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.58, 1.0) * xuanwuStrength * 0.84;
-    starMat.uniforms.uTime.value = t;
+    // Northern Seven Stars: subtle quiet shimmer in 88%–92% (never flashes or jumps)
+    const starGate = isInspecting ? 1.0 : THREE.MathUtils.lerp(0.55, 1.0, dawnQuiet);
+    const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.52, 1.0) * xuanwuStrength * starGate * 0.72;
+    starMat.uniforms.uTime.value = animT;
     starMat.uniforms.uOpacity.value = starOp;
-    lineMat.opacity = starOp * 0.30;
+    lineMat.opacity = starOp * 0.26;
 
-    xuanwuMesh.position.y = XUANWU_POS.y + Math.sin(t * 0.38) * 0.18;
-    xuanwuMesh.rotation.y = Math.sin(t * 0.20) * 0.04;
+    xuanwuMesh.position.y = XUANWU_POS.y + (reducedMotion ? 0.0 : Math.sin(t * 0.38) * 0.18);
+    xuanwuMesh.rotation.y = reducedMotion ? 0.0 : Math.sin(t * 0.20) * 0.04;
 
     const vis = xuanwuStrength > 0.012;
     xuanwuMesh.visible = vis;
     xuanwuHit.visible = vis;
   }
 
-  function update({ t, dt, gateActive, camera, raycaster, mouseNdc, currentP, summitMix, curFog, inspectKind = null }) {
+  function update({ t, dt, gateActive, camera, raycaster, mouseNdc, currentP, routeP = currentP, summitMix, dawn = null, reducedMotion = false, lowTier = false, programmaticJump = false, curFog, inspectKind = null }) {
     if (isDisposed) return;
     updateMasterVignette(t, dt, gateActive, camera, curFog, inspectKind);
     updateArchPortalTaiji({ t, dt, gateActive, camera, raycaster, mouseNdc });
     updateFeishu(t, dt, gateActive, currentP, camera, curFog, inspectKind);
-    updateXuanwu(t, dt, gateActive, camera, currentP, summitMix, curFog, inspectKind);
+    updateXuanwu(t, dt, gateActive, camera, currentP, summitMix, curFog, inspectKind, { routeP, dawn, reducedMotion, lowTier, programmaticJump });
   }
 
   function dispose() {

@@ -212,8 +212,9 @@ const CURTAIN_SPECS = [
   },
   {
     id: 'act4_summit',
-    x: 0.0, yBase: TERRACE4_Y + 2.65, z: -196.0,
-    inFar: 18.0, inNear: 11.2, outFar: 9.2, outNear: 5.5,
+    x: 0.0, yBase: TERRACE4_Y + 2.65, z: -191.5,
+    inFar: 13.5, inNear: 8.8, outFar: 7.4, outNear: 4.5,
+    snappyDissolve: true,
     line1: '七十二峰朝大顶', line2: '二十四涧水长流',
     sub: '第四境 · 天柱峰紫金城 · 永乐金殿 · 1612M'
   }
@@ -258,7 +259,8 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
       uTime: { value: 0 },
       uFogColor: { value: fogAct1.clone() },
       uMorningMix: { value: 0.0 },
-      uDawnMix: { value: 0.0 }
+      uDawnMix: { value: 0.0 },
+      uColdMist: { value: 0.0 }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -269,6 +271,7 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
       uniform vec3 uFogColor;
       uniform float uMorningMix;
       uniform float uDawnMix;
+      uniform float uColdMist;
       varying vec2 vUv;
       float hash1(float n) { return fract(sin(n) * 43758.5453123); }
       float noise1(float x) {
@@ -318,7 +321,7 @@ function makeMountainRing({ radius, height, yPos, seed, baseH, amp, peakColA, pe
         vec3 cloudCol = mix(uFogColor * 0.88, vec3(0.72, 0.77, 0.80), 0.38 + 0.18 * uMorningMix);
         cloudCol = mix(cloudCol, vec3(0.78, 0.68, 0.54), uDawnMix * 0.68);
         col = mix(col, cloudCol, clamp(belt, 0.0, 0.76));
-        col = mix(col, uFogColor, ${(fogBlend).toFixed(2)} * (1.0 - ridgeBand * 0.45));
+        col = mix(col, uFogColor, max(${(fogBlend).toFixed(2)} * (1.0 - ridgeBand * 0.45), uColdMist * 0.94));
         // Keep distant peaks deeper than horizon fog so Act 4 skyline reads as layered indigo ridges, not bright cones
         col = min(col, mix(vec3(0.96), uFogColor * 0.92 + vec3(0.06, 0.04, 0.01) * ridgeBand, uDawnMix));
 
@@ -775,11 +778,11 @@ function smooth01(val, edge0, edge1) {
   return x * x * (3 - 2 * x);
 }
 
-function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc, mouseSmooth, archPortalMat, archPortalMesh, state = null }) {
+function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc, mouseSmooth, archPortalMat, archPortalMesh, state = null, reducedMotion = false }) {
   const gateTarget = gateActive ? 1 : 0;
-  curtainWordGate = gateTarget
-    ? Math.min(1, curtainWordGate + dt / 0.9)
-    : Math.max(0, curtainWordGate - dt / 0.35);
+  curtainWordGate = reducedMotion
+    ? gateTarget
+    : (gateTarget ? Math.min(1, curtainWordGate + dt / 0.9) : Math.max(0, curtainWordGate - dt / 0.35));
 
   const aspectScale = Math.min(1.0, camera.aspect / 1.48) * (camera.aspect < 1 ? 1.38 : 1.0);
   raycaster.setFromCamera(mouseNdc, camera);
@@ -790,28 +793,28 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     const rev = 1.0 - smooth01(dist, c.inNear, c.inFar);
     const rawDis = THREE.MathUtils.clamp((c.outFar - dist) / (c.outFar - c.outNear), 0, 1);
 
-    // Smooth rate-limited dissolve progression; snap immediately when camera teleports past curtain (dist < 0)!
+    // Smooth rate-limited dissolve progression; snap immediately when camera teleports past curtain or reduced-motion!
     const riseDiv = c.snappyDissolve ? 0.34 : 0.55;
     const fallDiv = c.snappyDissolve ? 0.45 : 0.85;
-    if (dist < 0.0) c.ov = rawDis;
+    if (dist < 0.0 || reducedMotion) c.ov = rawDis;
     else c.ov = rawDis > c.ov ? Math.min(rawDis, c.ov + dt / riseDiv) : Math.max(rawDis, c.ov - dt / fallDiv);
     const dis = c.ov * c.ov * (3.0 - 2.0 * c.ov);
 
     // Gently rides slightly ahead during dissolve so strokes disperse cleanly before camera clipping
     c.mesh.position.z = Math.min(c.z, camera.position.z - (c.outFar - c.ov * (c.outFar - c.outNear)));
     // Rises smoothly out of the mirror water as mist condenses into calligraphy
-    c.mesh.position.y = c.baseY - (1.0 - rev) * (1.0 - rev) * 0.85 + Math.sin(t * 0.85 + c.idx * 1.4) * 0.04;
+    c.mesh.position.y = c.baseY - (1.0 - rev) * (1.0 - rev) * 0.85 + (reducedMotion ? 0.0 : Math.sin(t * 0.85 + c.idx * 1.4) * 0.04);
 
-    // Subtle weightless 3D silk tilt following cursor NDC
-    c.tx = THREE.MathUtils.damp(c.tx, mouseSmooth.x, 3.2, dt);
-    c.ty = THREE.MathUtils.damp(c.ty, mouseSmooth.y, 3.2, dt);
+    // Subtle weightless 3D silk tilt following cursor NDC (frozen under reduced-motion)
+    c.tx = reducedMotion ? 0 : THREE.MathUtils.damp(c.tx, mouseSmooth.x, 3.2, dt);
+    c.ty = reducedMotion ? 0 : THREE.MathUtils.damp(c.ty, mouseSmooth.y, 3.2, dt);
     c.mesh.rotation.set(-c.ty * 0.055, c.tx * 0.095, 0);
 
     const vis = curtainWordGate > 0.005 && rev > 0.003 && dis < 0.995 && dist > -3.0;
     c.mesh.visible = vis;
 
     const u = c.mat.uniforms;
-    u.uTime.value = t;
+    u.uTime.value = reducedMotion ? 0.0 : t;
     u.uReveal.value = rev;
     u.uDissolve.value = dis;
     const disFade = c.snappyDissolve ? (1.0 - dis * 0.85) : (1.0 - dis * 0.35);

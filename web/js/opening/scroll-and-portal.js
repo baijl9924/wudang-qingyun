@@ -3,7 +3,8 @@ import {
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=11';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=7';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=8';
+import { computeSummitCameraFov } from './summit-dawn.js?v=1';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -107,12 +108,14 @@ export function createScrollAndPortalController({
   let entryRippleTimer = 0;
   let preReplayP = null;
   let epilogueHandoffUntil = 0;
+  let inspectCloseGuardUntil = 0;
 
   function cancelScrollTween() {
     if (activeScrollTween) {
       activeScrollTween.kill();
       activeScrollTween = null;
     }
+    state.jumpTargetP = null;
   }
 
   function cancelEntryGlide() {
@@ -170,6 +173,8 @@ export function createScrollAndPortalController({
       state.epiloguePaused = false;
       if (wasInEpilogue && state.targetP > 0.92) {
         state.targetP = 0.91;
+        state.jumpTargetP = 0.91;
+        syncWindowScroll(0.91 * maxS, 360);
       }
       audioHooks.updateEpilogueAudio(0);
       document.body.classList.remove('in-epilogue');
@@ -204,7 +209,7 @@ export function createScrollAndPortalController({
   // Single-source-of-truth wheel & native-touch scroll engine
   window.addEventListener('wheel', (e) => {
     if (!state.entered || state.interludeActive || state.portalZooming) return;
-    if (performance.now() < epilogueHandoffUntil) {
+    if (performance.now() < epilogueHandoffUntil || performance.now() < inspectCloseGuardUntil) {
       e.preventDefault();
       return;
     }
@@ -220,6 +225,7 @@ export function createScrollAndPortalController({
       if (insRight && insRight.scrollHeight > insRight.clientHeight + 2) return;
       e.preventDefault();
       if (performance.now() - state.wheelExitGuard > 450 && Math.abs(e.deltaY) > 12) {
+        inspectCloseGuardUntil = performance.now() + 420;
         closeDrawer();
       }
       return;
@@ -235,7 +241,7 @@ export function createScrollAndPortalController({
       return;
     }
     e.preventDefault();
-    const onSummitTail = state.currentP >= 0.85 && dy > 0;
+    const onSummitTail = state.currentP >= 0.92 && dy > 0;
     dy = THREE.MathUtils.clamp(dy, -90, 90);
     const stepMul = onSummitTail ? 0.00026 : 0.00015;
     const leadCap = onSummitTail ? 0.045 : 0.031;
@@ -265,6 +271,7 @@ export function createScrollAndPortalController({
     const clamped = THREE.MathUtils.clamp(p, 0, 1);
     state.inEpilogue = false;
     state.epiloguePaused = false;
+    audioHooks.updateEpilogueAudio(0);
     document.body.classList.remove('in-epilogue');
     clear3DHoverChrome();
     stageEl.style.opacity = '';
@@ -276,11 +283,16 @@ export function createScrollAndPortalController({
     syncWindowScroll(clamped * maxS, 420);
     state.targetP = clamped;
     state.currentP = clamped;
+    state.prevP = clamped;
+    state.atmoP = clamped;
+    state.jumpTargetP = clamped;
     const s = sampleRoute(clamped);
     state.camCurPos.copy(s.pos);
     state.camCurLook.copy(s.look);
     camera.position.copy(state.camCurPos);
     camera.lookAt(state.camCurLook);
+    camera.fov = computeSummitCameraFov(clamped, { aspect: camera.aspect, inspecting: false, sealChargeCur: 0, vel: 0, reducedMotion: prefersReduced });
+    camera.updateProjectionMatrix();
     setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
     updateStageUI(clamped, s.alt);
     wakeAltRuler();
@@ -312,10 +324,16 @@ export function createScrollAndPortalController({
       syncWindowScroll(THREE.MathUtils.clamp(p, 0, 1) * getTrackMaxScroll(), 260);
     }
     const clamped = THREE.MathUtils.clamp(p, 0, 1);
+    const prevP = state.currentP;
+    if (Math.abs(clamped - prevP) > 0.02) {
+      state.jumpTargetP = clamped;
+    }
     wakeAltRuler();
     if (prefersReduced) {
       state.targetP = clamped;
       state.currentP = clamped;
+      state.prevP = clamped;
+      state.atmoP = clamped;
       syncWindowScroll(clamped * getTrackMaxScroll(), 260);
       return;
     }
@@ -417,11 +435,14 @@ export function createScrollAndPortalController({
     state.targetP = clamped;
     state.currentP = clamped;
     state.prevP = clamped;
+    state.atmoP = clamped;
     const s0 = sampleRoute(clamped);
     state.camCurPos.copy(s0.pos);
     state.camCurLook.copy(s0.look);
     camera.position.copy(state.camCurPos);
     camera.lookAt(state.camCurLook);
+    camera.fov = computeSummitCameraFov(clamped, { aspect: camera.aspect, inspecting: false, sealChargeCur: 0, vel: 0, reducedMotion: prefersReduced });
+    camera.updateProjectionMatrix();
     setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
     updateStageUI(clamped, s0.alt);
     renderOne3DFrame();
@@ -525,6 +546,7 @@ export function createScrollAndPortalController({
     state.bgVisible = false;
     state.targetP = 1.0;
     state.currentP = 1.0;
+    state.jumpTargetP = 1.0;
     state.inEpilogue = true;
     document.body.classList.add('in-epilogue');
     syncLayerInert({ entered: true, interludeActive: false, inEpilogue: true });

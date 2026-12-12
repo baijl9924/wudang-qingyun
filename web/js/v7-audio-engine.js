@@ -35,9 +35,9 @@ import {
   computePrologueMixCurve,
   computeScene3DMixWeights,
   applyZeroDeadAirGuard
-} from './audio/audio-constants.js';
-import { audioSfxMethods } from './audio/audio-sfx.js?v=2';
-import { audioEcologyMethods } from './audio/audio-ecology.js?v=2';
+} from './audio/audio-constants.js?v=2';
+import { audioSfxMethods } from './audio/audio-sfx.js?v=3';
+import { audioEcologyMethods } from './audio/audio-ecology.js?v=3';
 
 class WudangAudioEngine {
   constructor() {
@@ -52,6 +52,7 @@ class WudangAudioEngine {
     this.loadPromises = Object.create(null);
     this.loops = Object.create(null);
     this.loopGen = Object.create(null);
+    this._climaxTimers = new Set();
 
     // Monotonic act-switch token, last mix snapshots & throttled AudioParam map
     this.actSwitchGen = 0;
@@ -78,7 +79,7 @@ class WudangAudioEngine {
     this._sealCharge = null;
     this.sealChargeActive = false;
     this.bootstrappingScene3D = false;
-    this.streamRequested = false;
+    this.streamRequested = false; this.windRequested = false;
     this._sfxTimers = new Set();
 
     // Background / lockscreen lifecycle suspend & smooth resume
@@ -162,7 +163,15 @@ class WudangAudioEngine {
     if (entry.panner) { try { entry.panner.disconnect(); } catch (_) {} }
   }
 
+  _clearClimaxTimers() {
+    this._climaxCleanup?.();
+    if (!this._climaxTimers) return;
+    for (const id of this._climaxTimers) clearTimeout(id);
+    this._climaxTimers.clear();
+  }
+
   dispose() {
+    this._clearClimaxTimers();
     if (this._muteSuspendTimer) {
       clearTimeout(this._muteSuspendTimer);
       this._muteSuspendTimer = null;
@@ -175,7 +184,7 @@ class WudangAudioEngine {
       for (const tid of this._sfxTimers) clearTimeout(tid);
       this._sfxTimers.clear();
     }
-    this.streamRequested = false;
+    this.streamRequested = false; this.windRequested = false;
     if (this._visibilityAttached && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this._onVisibilityChange);
       this._visibilityAttached = false;
@@ -370,6 +379,7 @@ class WudangAudioEngine {
     this.paramState.delete(`filter:${key}`);
     this.paramState.delete(`lpf:${key}`);
     this.paramState.delete(`pan:${key}`);
+    if (fadeSec <= 0) { this._disconnectLoopEntry(entry, true); return; }
     const now = this.ctx.currentTime;
     const stopAt = now + Math.max(0.06, fadeSec) + 0.04;
     try {
@@ -400,6 +410,7 @@ class WudangAudioEngine {
    */
   async setSoundEnabled(on, fadeSec = 0.35) {
     this.soundOn = !!on;
+    if (!this.soundOn) this._clearClimaxTimers();
     if (this._muteSuspendTimer) {
       clearTimeout(this._muteSuspendTimer);
       this._muteSuspendTimer = 0;
@@ -480,6 +491,7 @@ class WudangAudioEngine {
      ========================================================================== */
 
   async startPrologue({ withSound = true, playWelcomeQing = true } = {}) {
+    this._clearClimaxTimers();
     this.sceneMode = 'prologue';
     this.targetMusicKey = 'prologue';
     this.actSwitchGen += 1;
@@ -544,7 +556,7 @@ class WudangAudioEngine {
       } else if (!this.streamRequested) {
         this.streamRequested = true;
         this.loadBuffer('stream').then((b) => {
-          this.streamRequested = false;
+          this.streamRequested = false; this.windRequested = false;
           if (b && this.ctx && this.soundOn && this.sceneMode === 'prologue' && !this.loops.stream) {
             this.ensureLoop('stream', EPS_FLOOR);
           }
@@ -573,11 +585,12 @@ class WudangAudioEngine {
   async startScene3D({ fadeSec = 1.4, playEntryBell = true, currentP = 0, inEpilogue = false } = {}) {
     this.sceneMode = inEpilogue ? 'epilogue' : 'scene3d';
     this.currentProgress = currentP;
+    if (this.lastMixArgs && Math.abs((this.lastMixArgs.currentP ?? currentP) - currentP) > 0.05) this.lastMixArgs = null;
     this.bootstrappingScene3D = true;
     this.actSwitchGen += 1;
     const switchGen = this.actSwitchGen;
     this.targetMusicKey = inEpilogue
-      ? 'act23'
+      ? (currentP >= 0.76 ? 'act4' : 'act23')
       : (currentP >= 0.75 ? 'act4' : (currentP >= 0.58 ? 'act3' : (currentP >= 0.40 ? 'act23' : 'act1')));
     try {
       this.ensureContext();
@@ -586,15 +599,16 @@ class WudangAudioEngine {
 
       // Priority 1: Load actual current act's stem & ambience directly (ZERO Act 1 blip when unmuting mid-mountain!)
       const primaryMusic = this.targetMusicKey;
-      const primaryAmb = (!inEpilogue && currentP >= 0.45) ? 'wind' : 'stream';
-      await this.loadBuffers([primaryMusic, primaryAmb, 'bell', 'qing']);
+      const primaryAmb = inEpilogue ? null : (currentP >= 0.45 ? 'wind' : 'stream');
+      await this.loadBuffers(primaryAmb ? [primaryMusic, primaryAmb, 'bell', 'qing'] : [primaryMusic, 'bell', 'qing']);
       if (!this.soundOn || !this.ctx || switchGen !== this.actSwitchGen || (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue')) return;
 
       const mainLoop = this.ensureLoop(primaryMusic, EPS_FLOOR);
-      const ambLoop = this.ensureLoop(primaryAmb, EPS_FLOOR);
+      const ambLoop = primaryAmb ? this.ensureLoop(primaryAmb, EPS_FLOOR) : null;
 
-      // Smoothly dissolve prologue stem AFTER current act stem is ready (0ms dead air!)
+      // Smoothly dissolve prologue stem & stale brook ambience AFTER current act stem is ready (0ms dead air!)
       if (this.loops.prologue) this.stopLoop('prologue', Math.max(0.8, fadeSec));
+      if ((inEpilogue || currentP >= 0.45) && this.loops.stream) this.stopLoop('stream', Math.min(0.6, fadeSec));
 
       if (mainLoop) {
         this.setSmoothParam(`loop:${primaryMusic}`, mainLoop.gain.gain, inEpilogue ? 0.36 : 0.62, 0.55, 0.001, true);
@@ -621,7 +635,7 @@ class WudangAudioEngine {
   ensureMidTracks({ inEpilogue = false, epilogueFrac = 0 } = {}) {
     if (!this.ctx || !this.soundOn) return;
     const epilogueNow = inEpilogue || this.sceneMode === 'epilogue';
-    const summitHolding = !epilogueNow && this.currentProgress >= 0.86 && !!this.loops.act4;
+    const summitHolding = !epilogueNow && (this.currentProgress >= 0.80 || this.targetMusicKey === 'act4');
     const needAct23 = epilogueNow
       || (!summitHolding && this.currentProgress <= 0.71)
       || (!this.loops.act3 && !this.loops.act4);
@@ -642,7 +656,7 @@ class WudangAudioEngine {
       }
       if (!this.soundOn || (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue')) return;
       const nowEpi = this.sceneMode === 'epilogue' || (inEpilogue && reqGen === this.actSwitchGen);
-      const nowSummitHold = !nowEpi && this.currentProgress >= 0.86 && !!this.loops.act4;
+      const nowSummitHold = !nowEpi && (this.currentProgress >= 0.80 || this.targetMusicKey === 'act4');
       const nowNeedAct23 = nowEpi
         || (!nowSummitHold && this.currentProgress <= 0.71)
         || (!this.loops.act3 && !this.loops.act4);
@@ -658,7 +672,7 @@ class WudangAudioEngine {
 
   _ensureActTrack({ key, reqField, retryField, syncMinP, asyncMinP, blockAtSummit }) {
     if (!this.ctx || !this.soundOn) return;
-    const isSummitHeld = () => blockAtSummit && this.currentProgress >= 0.86 && !!this.loops.act4;
+    const isSummitHeld = () => blockAtSummit && (this.currentProgress >= 0.80 || this.targetMusicKey === 'act4');
     if (this.buffers[key]) {
       if (!isSummitHeld() && this.sceneMode === 'scene3d' && this.currentProgress >= syncMinP && !this.loops[key]) {
         this.ensureLoop(key, EPS_FLOOR);
@@ -703,22 +717,24 @@ class WudangAudioEngine {
    * All tracks are remastered to -16 LUFS & diatonic C/Am/Dm, so sin/cos
    * crossfades hold perceived energy rock-steady with zero Act 4 loudness jump!
    */
-  updateScene3DMix({ currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix = 0, elapsedSec = 0 }) {
+  updateScene3DMix({ currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix = 0, windScale = 1.0, elapsedSec = 0 }) {
     this.currentProgress = currentP;
-    this.lastMixArgs = { currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix, elapsedSec };
+    this.lastMixArgs = { currentP, altitudeM, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix, windScale, elapsedSec };
     if (!this.ctx || !this.soundOn) return;
     const modeChanged = this.sceneMode !== 'scene3d';
     this.sceneMode = 'scene3d';
 
-    if (currentP >= 0.24) this.ensureMidTracks({ inEpilogue: false });
-    if (currentP >= 0.42) this.ensureAct3Track();
-    if (currentP >= 0.56) this.ensureSummitTrack();
+    if (!this.bootstrappingScene3D) {
+      if (currentP >= 0.24 && currentP < 0.80) this.ensureMidTracks({ inEpilogue: false });
+      if (currentP >= 0.42 && currentP < 0.80) this.ensureAct3Track();
+      if (currentP >= 0.56) this.ensureSummitTrack();
+    }
 
     const hasAct3 = Boolean(this.buffers.act3 || this.loops.act3);
     const {
       hallMix, wAct1, wAct23, wAct3, wAct4, desiredPrimary, wStream, wWind
     } = computeScene3DMixWeights({
-      currentP, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix, hasAct3
+      currentP, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix, hasAct3, windScale
     });
 
     // Update altitude-adaptive mountain & interior timber-hall reverb space
@@ -741,14 +757,14 @@ class WudangAudioEngine {
     }
 
     // Start dedicated Act 3 Nanyan Eastern Thought smoothly from 0:00 on cliff approach
-    if (currentP >= 0.50 && currentP < 0.86 && this.buffers.act3 && !this.loops.act3) {
+    if (!this.bootstrappingScene3D && currentP >= 0.50 && currentP < 0.75 && this.buffers.act3 && !this.loops.act3) {
       this.ensureLoop('act3', EPS_FLOOR);
     } else if (currentP < 0.38 && this.loops.act3 && (this.loops.act1 || this.loops.act23)) {
       this.stopLoop('act3', 0.9);
     }
 
     // Start Act 4 Water Lily cleanly from 0:00 on Summit approach
-    if (currentP >= 0.72 && this.buffers.act4 && !this.loops.act4) {
+    if (!this.bootstrappingScene3D && currentP >= 0.72 && this.buffers.act4 && !this.loops.act4) {
       this.ensureLoop('act4', EPS_FLOOR);
     } else if (currentP < 0.50 && this.loops.act4 && (this.loops[desiredPrimary] || this.loops.act1 || this.loops.act23 || this.loops.act3)) {
       this.stopLoop('act4', 0.9);
@@ -792,19 +808,15 @@ class WudangAudioEngine {
     if (this.loops.act4) {
       this.setSmoothParam('loop:act4', this.loops.act4.gain.gain, Math.max(EPS_FLOOR, outAct4), 0.45, 0.003);
     }
-    if (wStream > 0.008 && !this.loops.stream) {
-      if (this.buffers.stream) {
-        this.ensureLoop('stream', EPS_FLOOR);
-      } else if (!this.streamRequested) {
-        this.streamRequested = true;
-        this.loadBuffer('stream').then((b) => {
-          this.streamRequested = false;
-          if (b && this.ctx && this.soundOn && this.sceneMode === 'scene3d' && !this.loops.stream) {
-            this.ensureLoop('stream', EPS_FLOOR);
-          }
-        });
-      }
-    }
+    const ensureAmb = (k, reqKey, w) => {
+      if (this.bootstrappingScene3D || w <= 0.008 || this.loops[k]) return;
+      if (this.buffers[k]) { this.ensureLoop(k, EPS_FLOOR); return; }
+      if (this[reqKey]) return;
+      this[reqKey] = true;
+      this.loadBuffer(k).then((b) => { this[reqKey] = false; if (b && this.ctx && this.soundOn && this.sceneMode === 'scene3d' && !this.loops[k]) this.ensureLoop(k, EPS_FLOOR); });
+    };
+    ensureAmb('stream', 'streamRequested', wStream);
+    ensureAmb('wind', 'windRequested', wWind);
     if (this.loops.stream) {
       this.setSmoothParam('loop:stream', this.loops.stream.gain.gain, Math.max(EPS_FLOOR, wStream), 0.40, 0.002);
       if (this.loops.stream.panner && this.loops.stream.panner.pan) {
@@ -840,6 +852,7 @@ class WudangAudioEngine {
     const preferSummit = this.currentProgress >= 0.76 && (!!this.loops.act4 || !!this.buffers.act4);
     const epiKey = preferSummit ? 'act4' : 'act23';
     if (this.sceneMode !== 'epilogue' || this.targetMusicKey !== epiKey) {
+      this._clearClimaxTimers();
       this.sceneMode = 'epilogue';
       this.targetMusicKey = epiKey;
       this.actSwitchGen += 1;
