@@ -24,7 +24,7 @@
   </script>
   <link rel="stylesheet" href="/css/base-hud.css?v=13" />
   <link rel="stylesheet" href="/css/inspect-stage.css?v=9" />
-  <link rel="stylesheet" href="/css/epilogue-shichen.css?v=9" />
+  <link rel="stylesheet" href="/css/epilogue-shichen.css?v=10" />
   <link rel="stylesheet" href="/css/figurine-shop.css?v=4" />
 </head>
 <body class="locked">
@@ -246,9 +246,19 @@
     <span class="scroll-cue-line"></span>
   </div>
 
-  <!-- ACT 4 FLOATING 1-SECOND PRESS-AND-HOLD TAIJI TRIGGER -->
+  <!-- ACT 4 FLOATING 1.2-SECOND GATHER-QI & RELEASE-TO-SEAL TAIJI TRIGGER -->
   <div class="shichen-trigger" id="shichenTrigger" aria-hidden="true" inert>
-    <button class="sh-hold-btn" id="shichenHoldBtn" type="button" aria-label="长按太极1秒，落印求取武当云海时辰笺">
+    <button class="sh-hold-btn" id="shichenHoldBtn" type="button" aria-label="长按太极1.2秒蓄势聚气，松手朱砂落印求取武当云海时辰笺">
+      <span class="sh-qi-aura" aria-hidden="true"></span>
+      <svg class="sh-bagua-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="36" fill="none" stroke="rgba(212,175,106,0.34)" stroke-width="0.9" stroke-dasharray="6 4.5" />
+        <g stroke="rgba(246,241,231,0.52)" stroke-width="1.2" stroke-linecap="round">
+          <line x1="50" y1="8" x2="50" y2="13" /><line x1="50" y1="87" x2="50" y2="92" />
+          <line x1="8" y1="50" x2="13" y2="50" /><line x1="87" y1="50" x2="92" y2="50" />
+          <line x1="20.3" y1="20.3" x2="23.8" y2="23.8" /><line x1="76.2" y1="76.2" x2="79.7" y2="79.7" />
+          <line x1="79.7" y1="20.3" x2="76.2" y2="23.8" /><line x1="23.8" y1="76.2" x2="20.3" y2="79.7" />
+        </g>
+      </svg>
       <svg class="sh-hold-ring" viewBox="0 0 100 100" aria-hidden="true">
         <circle class="sh-hold-track" cx="50" cy="50" r="44" />
         <circle class="sh-hold-arc" id="shichenHoldArc" cx="50" cy="50" r="44" />
@@ -262,11 +272,30 @@
         </svg>
       </span>
     </button>
-    <div class="sh-hold-status sans" id="shichenHoldStatus">长按太极 1 秒 · 落印求取云海时辰笺</div>
+    <div class="sh-hold-status sans" id="shichenHoldStatus">长按太极 1.2 秒 · 聚气松手落印取笺</div>
     <div class="sh-quick-row sans">
       <button class="sh-quick-btn" id="shichenQuickBtn" type="button">轻点直览时辰笺</button>
       <span class="sh-quick-sep" aria-hidden="true">·</span>
       <button class="sh-quick-btn sh-epilogue-btn" id="shichenEpilogueBtn" type="button">步入终章画册与行旅志 ↓</button>
+    </div>
+  </div>
+
+  <!-- CEREMONIAL GATHER-QI CLOUD CONVERGENCE & CINNABAR SEAL INK-BLOOM LAYER -->
+  <div class="sh-qi-stage" id="shichenQiStage" aria-hidden="true">
+    <svg class="sh-qi-defs" width="0" height="0" focusable="false">
+      <defs>
+        <filter id="wudangInkBleed" x="-25%" y="-25%" width="150%" height="150%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="3" seed="11" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="20" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
+    <div class="sh-qi-mist-veil"></div>
+    <div class="sh-qi-converge"><span class="sh-qi-ring sh-qi-ring-a"></span><span class="sh-qi-ring sh-qi-ring-b"></span></div>
+    <div class="sh-seal-bloom" id="shichenSealBloom">
+      <div class="sh-seal-wash sh-seal-wash-outer"></div>
+      <div class="sh-seal-wash sh-seal-wash-inner"></div>
+      <div class="sh-seal-chop" id="shichenSealChop"><span class="sh-seal-glyph">太武<br />和当</span></div>
     </div>
   </div>
 
@@ -454,6 +483,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/v7-opening.js?v=97"></script>
+  <script type="module" src="/js/v7-opening.js?v=98"></script>
 </body>
 </html>

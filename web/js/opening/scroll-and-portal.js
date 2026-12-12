@@ -3,7 +3,7 @@ import {
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=9';
-import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=4';
+import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=5';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -286,6 +286,7 @@ export function createScrollAndPortalController({
     onReturnToGate: () => restore3DFromEpilogue(0.0),
     onToggleAudio: () => audioHooks.toggleAudio(),
     onPlayBell: () => wudangAudio.playTempleBell({ gain: 0.54, rate: PENTATONIC_RATES.BELL_C3, pan: 0, duckDb: -3.0 }),
+    onSealChargeChange: (u) => { state.sealCharge = u; },
     getBehaviorStats
   });
 

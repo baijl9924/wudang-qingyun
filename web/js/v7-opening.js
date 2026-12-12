@@ -7,10 +7,10 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=19';
+import { createWudangInterlude } from './v7-interlude.js?v=20';
 import { buildActs3And4 } from './v7-acts34.js?v=30';
-import { initV7Epilogue } from './v7-epilogue.js?v=21';
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=4';
+import { initV7Epilogue } from './v7-epilogue.js?v=22';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=5';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
@@ -23,8 +23,8 @@ import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=23';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=9';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=18';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=25';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=15';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=26';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=16';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -250,7 +250,7 @@ const state = {
   hoveredObj: null,
   bgVisible: false,
   lastKnownAlt: 180,
-  wheelExitGuard: 0,
+  wheelExitGuard: 0, sealCharge: 0, sealChargeCur: 0,
   simTime: 0,
   dwellByWindow: Object.create(null),
   dwellByStage: Object.create(null),
@@ -685,8 +685,9 @@ renderer.setAnimationLoop(() => {
   update3DLightCurtains(t, dt);
   updateFloatingArtworkLabels();
 
+  state.sealChargeCur = prefersReduced ? (state.sealCharge || 0) : THREE.MathUtils.damp(state.sealChargeCur, state.sealCharge || 0, 7.5, dt);
   const cliffFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.54, 0.64) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.73, 0.80)) * 2.4;
-  const summitFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.92) * 5.8;
+  const summitFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.92) * 5.8 - state.sealChargeCur * 2.6;
   const targetFov = state.inspecting ? 38.0 : (44.5 + cliffFovBoost + summitFovBoost + Math.min(vel * 6.5, 2.0));
   if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov = prefersReduced ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
@@ -905,8 +906,8 @@ renderer.setAnimationLoop(() => {
     const heavenMist = mistGateMix * 0.24;
     const focusBreath = Math.sin(Math.PI * THREE.MathUtils.clamp(focusMixGlobal, 0, 1)) * 0.24;
     cinePass.uniforms.uTime.value = t;
-    cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath);
-    cinePass.uniforms.uInspectVig.value = focusMixGlobal;
+    cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath, state.sealChargeCur * 0.44);
+    cinePass.uniforms.uInspectVig.value = Math.max(focusMixGlobal, state.sealChargeCur * 0.36);
   }
   renderOne3DFrame();
 });

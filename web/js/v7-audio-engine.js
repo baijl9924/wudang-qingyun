@@ -253,6 +253,8 @@ class WudangAudioEngine {
     this._lastEcoUpdateSec = -1;
     this._ecoStep = 0;
     this._pinkNoiseBuffer = null;
+    this._sealCharge = null;
+    this.sealChargeActive = false;
 
     // Background / lockscreen lifecycle suspend & smooth resume
     this._wasRunningBeforeHidden = false;
@@ -323,6 +325,7 @@ class WudangAudioEngine {
       this._visibilityAttached = false;
     }
     this.actSwitchGen += 1;
+    this.releaseSealCharge({ completed: false, immediate: true });
     for (const key of Object.keys(this.loops)) {
       const entry = this.loops[key];
       this.loopGen[key] = (this.loopGen[key] || 0) + 1;
@@ -703,6 +706,7 @@ class WudangAudioEngine {
     this.masterGain.gain.setTargetAtTime(target, now, Math.max(0.06, fadeSec * 0.38));
     this.paramState.set('master', { val: target, ts: performance.now() });
     if (!this.soundOn) {
+      if (this._sealCharge) this.releaseSealCharge({ completed: false, immediate: true });
       // Suspend AudioContext after fade-out completes so muted playback uses 0% CPU/battery!
       this._muteSuspendTimer = setTimeout(() => {
         this._muteSuspendTimer = 0;
@@ -1362,6 +1366,221 @@ class WudangAudioEngine {
       pan,
       duckDb: 0
     });
+  }
+
+  /**
+   * 5B. Golden Summit 1.2s Gather-Qi Bronze Qing Swell & Cinnabar Seal Release Ritual
+   *     (金顶长按聚气 · 铜罄余韵渐涨 + 聚雾山风 + 松手朱砂落纸印响)
+   *     - Locked strictly to Act 4 D-minor pentatonic (D4/A4/D5 + bronze singing-bowl partial)
+   *     - Graceful fade-out on cancel; layered stone seal + Xuan paper + qing + bell bloom on commit
+   */
+  startSealCharge() {
+    this.releaseSealCharge({ completed: false, immediate: true });
+    if (!this.ctx || !this.soundOn || !this.sfxBus) return false;
+    try {
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      this.ensureTactileFoley();
+
+      // Feather-soft wooden mallet kiss on bronze qing rim at touch-down
+      this.playDaoistQing({ gain: 0.09, rate: PENTATONIC_RATES.QING_G4, pan: -0.05 });
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(EPS_FLOOR, now);
+      masterGain.gain.linearRampToValueAtTime(0.016, now + 0.08);
+
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.Q.setValueAtTime(1.1, now);
+      lpf.frequency.setValueAtTime(460, now);
+
+      // Gentle singing-bowl tremolo LFO (2.2 Hz -> 5.2 Hz as qi intensifies)
+      const bowlAmp = ctx.createGain();
+      bowlAmp.gain.setValueAtTime(0.84, now);
+      const lfo = ctx.createOscillator();
+      const lfoDepth = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(2.2, now);
+      lfoDepth.gain.setValueAtTime(0.14, now);
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(bowlAmp.gain);
+
+      // 4 Dm-pentatonic bronze qing bowl partials (D4, A4, D5, luminous bronze overtone ~1486Hz)
+      const partialSpecs = [
+        [293.66, 0.44, 'sine'],
+        [440.00, 0.24, 'sine'],
+        [587.33, 0.22, 'sine'],
+        [1486.0, 0.10, 'sine']
+      ];
+      const oscNodes = [];
+      const gainNodes = [];
+      for (const [hz, amp, type] of partialSpecs) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(hz, now);
+        g.gain.setValueAtTime(amp, now);
+        osc.connect(g);
+        g.connect(bowlAmp);
+        osc.start(now);
+        oscNodes.push(osc);
+        gainNodes.push(g);
+      }
+
+      // Subtle converging summit cloud-mist breath (bandpass pink noise rising with charge)
+      let windSrc = null;
+      let windBp = null;
+      let windGain = null;
+      const noiseBuf = this._getPinkNoiseBuffer();
+      if (noiseBuf) {
+        windSrc = ctx.createBufferSource();
+        windSrc.buffer = noiseBuf;
+        windSrc.loop = true;
+        windBp = ctx.createBiquadFilter();
+        windBp.type = 'bandpass';
+        windBp.frequency.setValueAtTime(300, now);
+        windBp.Q.setValueAtTime(1.55, now);
+        windGain = ctx.createGain();
+        windGain.gain.setValueAtTime(0.01, now);
+        windSrc.connect(windBp);
+        windBp.connect(windGain);
+        windGain.connect(masterGain);
+        windSrc.start(now, Math.random() * 0.6);
+      }
+
+      bowlAmp.connect(lpf);
+      lpf.connect(masterGain);
+      masterGain.connect(this.sfxBus);
+      lfo.start(now);
+
+      // Gently hush summit music bed while qi gathers
+      if (this.musicDuckBus) {
+        try {
+          const mg = this.musicDuckBus.gain;
+          mg.cancelScheduledValues(now);
+          mg.setTargetAtTime(0.70, now, 0.20);
+        } catch (_) {}
+      }
+
+      this._sealCharge = {
+        masterGain,
+        lpf,
+        bowlAmp,
+        lfo,
+        lfoDepth,
+        oscNodes,
+        gainNodes,
+        windSrc,
+        windBp,
+        windGain,
+        midShimmerPlayed: false,
+        peakShimmerPlayed: false,
+        lastUpdateMs: 0,
+        cleanupTimer: 0
+      };
+      this.sealChargeActive = true;
+      return true;
+    } catch (_) {
+      this._sealCharge = null;
+      this.sealChargeActive = false;
+      return false;
+    }
+  }
+
+  updateSealCharge(progress = 0) {
+    const ch = this._sealCharge;
+    if (!ch || !this.ctx || !this.soundOn) return;
+    const u = clamp(Number(progress) || 0, 0, 1);
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (u < 0.995 && (nowMs - ch.lastUpdateMs) < 28) return;
+    ch.lastUpdateMs = nowMs;
+
+    try {
+      const now = this.ctx.currentTime;
+      const curve = Math.pow(u, 1.32);
+      const targetGain = 0.016 + curve * 0.155;
+      const targetLpf = 460 + Math.pow(u, 1.18) * 2180;
+      const targetLfoHz = 2.2 + u * 3.1;
+
+      ch.masterGain.gain.setTargetAtTime(targetGain, now, 0.055);
+      ch.lpf.frequency.setTargetAtTime(targetLpf, now, 0.06);
+      ch.lfo.frequency.setTargetAtTime(targetLfoHz, now, 0.07);
+      // Subtle acoustic tension lift on upper bronze partial (+0 -> +9 cents)
+      if (ch.oscNodes[3]) {
+        ch.oscNodes[3].frequency.setTargetAtTime(1486.0 * (1 + u * 0.0052), now, 0.06);
+      }
+      if (ch.windBp && ch.windGain) {
+        ch.windBp.frequency.setTargetAtTime(300 + u * 720, now, 0.06);
+        ch.windGain.gain.setTargetAtTime(0.012 + curve * 0.095, now, 0.06);
+      }
+
+      // Mid-charge harmonic bloom (~56%) & full-charge crystalline chime cue (100%)
+      if (!ch.midShimmerPlayed && u >= 0.56) {
+        ch.midShimmerPlayed = true;
+        this.playDaoistQing({ gain: 0.13, rate: PENTATONIC_RATES.QING_A4, pan: 0.12 });
+      }
+      if (!ch.peakShimmerPlayed && u >= 0.995) {
+        ch.peakShimmerPlayed = true;
+        this.playDaoistQing({ gain: 0.20, rate: PENTATONIC_RATES.QING_C5, pan: -0.06 });
+      }
+    } catch (_) {}
+  }
+
+  releaseSealCharge({ completed = false, immediate = false } = {}) {
+    const ch = this._sealCharge;
+    this._sealCharge = null;
+    this.sealChargeActive = false;
+
+    if (ch && this.ctx) {
+      try {
+        const now = this.ctx.currentTime;
+        const fadeSec = immediate ? 0.03 : (completed ? 0.24 : 0.36);
+        ch.masterGain.gain.cancelScheduledValues(now);
+        ch.masterGain.gain.setTargetAtTime(EPS_FLOOR, now, Math.max(0.015, fadeSec * 0.34));
+        if (ch.windGain) {
+          ch.windGain.gain.cancelScheduledValues(now);
+          ch.windGain.gain.setTargetAtTime(EPS_FLOOR, now, Math.max(0.015, fadeSec * 0.28));
+        }
+        const teardown = () => {
+          for (const o of ch.oscNodes) {
+            try { o.stop(); } catch (_) {}
+            try { o.disconnect(); } catch (_) {}
+          }
+          for (const g of ch.gainNodes) { try { g.disconnect(); } catch (_) {} }
+          try { ch.lfo.stop(); } catch (_) {}
+          try { ch.lfo.disconnect(); } catch (_) {}
+          try { ch.lfoDepth.disconnect(); } catch (_) {}
+          try { ch.bowlAmp.disconnect(); } catch (_) {}
+          try { ch.lpf.disconnect(); } catch (_) {}
+          try { ch.masterGain.disconnect(); } catch (_) {}
+          if (ch.windSrc) { try { ch.windSrc.stop(); } catch (_) {} try { ch.windSrc.disconnect(); } catch (_) {} }
+          if (ch.windBp) { try { ch.windBp.disconnect(); } catch (_) {} }
+          if (ch.windGain) { try { ch.windGain.disconnect(); } catch (_) {} }
+        };
+        if (immediate) teardown();
+        else setTimeout(teardown, Math.round((fadeSec + 0.14) * 1000));
+      } catch (_) {}
+    }
+
+    // Restore music duck smoothly unless a new seal/bell duck overrides right below
+    if (this.ctx && this.musicDuckBus && !completed) {
+      try {
+        const now = this.ctx.currentTime;
+        this.musicDuckBus.gain.cancelScheduledValues(now);
+        this.musicDuckBus.gain.setTargetAtTime(1.0, now, 0.22);
+      } catch (_) {}
+    }
+
+    if (completed && this.ctx && this.soundOn) {
+      // Ceremonial Release Cadence: Shoushan Stone Seal Stamp -> Xuan Paper Bloom -> Resonant Qing + Summit Bell
+      this.playSealStamp({ gain: 0.62, pan: 0 });
+      this.playPaperFlip({ gain: 0.30, pan: 0.06 });
+      setTimeout(() => {
+        if (!this.ctx || !this.soundOn) return;
+        this.playDaoistQing({ gain: 0.34, rate: PENTATONIC_RATES.QING_C5, pan: -0.08 });
+        this.playTempleBell({ gain: 0.46, rate: PENTATONIC_RATES.BELL_D3, pan: 0.05, duckDb: -2.6 });
+      }, 68);
+    }
   }
 
   /**
@@ -2283,6 +2502,7 @@ class WudangAudioEngine {
       hasMusicDuckBus: !!this.musicDuckBus,
       hasInspectDuckBus: !!this.inspectDuckGain,
       inspectDuckActive: this.inspectDuckActive,
+      sealChargeActive: this.sealChargeActive,
       hasDedicatedAct3Stem: true,
       loadedBuffers: Object.keys(this.buffers).sort(),
       activeLoops: Object.keys(this.loops).sort(),

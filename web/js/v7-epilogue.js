@@ -7,7 +7,7 @@
  *   -> { setSummitTriggerVisible(v), openShichenModal(opts), closeShichenModal(), scrollToEpilogue(), exportShichen(format), getState() }
  */
 
-import { wudangAudio } from './v7-audio-engine.js?v=4';
+import { wudangAudio } from './v7-audio-engine.js?v=5';
 import { initWudangFigurineShop } from './v7-figurine-shop.js?v=7';
 import {
   V7_MOTIFS,
@@ -96,6 +96,7 @@ export function initV7Epilogue({
   onReturnToGate = null,
   onToggleAudio = null,
   onPlayBell = () => {},
+  onSealChargeChange = null,
   getBehaviorStats = () => ({}),
   captureLive3DSnapshot = null
 } = {}) {
@@ -110,6 +111,8 @@ export function initV7Epilogue({
   const holdArc = document.getElementById('shichenHoldArc');
   const holdStatusEl = document.getElementById('shichenHoldStatus');
   const quickBtn = document.getElementById('shichenQuickBtn');
+  const qiStageEl = document.getElementById('shichenQiStage');
+  const sealBloomEl = document.getElementById('shichenSealBloom');
 
   const modalEl = document.getElementById('shichenModal');
   const modalBackdrop = document.getElementById('shichenBackdrop');
@@ -200,12 +203,22 @@ export function initV7Epilogue({
   let catStageW = 1280;
   let catStageH = 460;
 
-  // Press-and-hold 1.0s Taiji ring state
-  const HOLD_DURATION_MS = 1000;
+  // Press-and-hold 1.2s Gather-Qi & Release-to-Cinnabar-Seal state machine
+  // Phases: 'idle' -> 'charging' (0..1.2s) -> 'ready' (hold peak, awaiting release) -> 'stamping' (ink bloom)
+  const HOLD_DURATION_MS = 1200;
+  const AUTO_COMMIT_AFTER_FULL_MS = 1150;
+  const HOLD_DEFAULT_TEXT = '长按太极 1.2 秒 · 聚气松手落印取笺';
   const ARC_CIRCUMFERENCE = 2 * Math.PI * 44; // r = 44 in SVG viewBox 0 0 100 100
-  let holdActive = false;
+  let holdPhase = 'idle';
+  let holdProgressVal = 0;
   let holdStartTs = 0;
   let holdRaf = 0;
+  let holdMidVibrated = false;
+  let holdAutoCommitTimer = 0;
+  let holdHintResetTimer = 0;
+  let sealOpenTimer = 0;
+  let sealResetTimer = 0;
+  let holdBtnSealedTimer = 0;
   let holdPressX = 0.5;
   let holdPressY = 0.5;
 
@@ -221,8 +234,31 @@ export function initV7Epilogue({
   if (lightboxEl) lightboxEl.inert = true;
 
   /* ==========================================================================
-     1. ACT 4 FLOATING 1-SECOND PRESS-AND-HOLD TAIJI TRIGGER
+     1. ACT 4 FLOATING 1.2-SECOND GATHER-QI & RELEASE-TO-SEAL TAIJI RITUAL
      ========================================================================== */
+  function clearHoldTimers() {
+    if (holdRaf) { cancelAnimationFrame(holdRaf); holdRaf = 0; }
+    if (holdAutoCommitTimer) { clearTimeout(holdAutoCommitTimer); holdAutoCommitTimer = 0; }
+    if (holdHintResetTimer) { clearTimeout(holdHintResetTimer); holdHintResetTimer = 0; }
+  }
+
+  function syncQiStageOrigin() {
+    if (!qiStageEl || !holdBtn) return;
+    const rect = holdBtn.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      qiStageEl.style.setProperty('--qi-x', `${(rect.left + rect.width * 0.5).toFixed(1)}px`);
+      qiStageEl.style.setProperty('--qi-y', `${(rect.top + rect.height * 0.5).toFixed(1)}px`);
+    }
+  }
+
+  function setHoldStatusText(text, mode = '') {
+    if (!holdStatusEl) return;
+    holdStatusEl.textContent = text;
+    holdStatusEl.classList.toggle('is-holding', mode === 'charging');
+    holdStatusEl.classList.toggle('is-charged', mode === 'ready');
+    holdStatusEl.classList.toggle('is-hint', mode === 'hint');
+  }
+
   function setSummitTriggerVisible(visible) {
     if (visible) ensureEpiloguePreloaded();
     const next = !!visible && !modalOpen;
@@ -233,57 +269,182 @@ export function initV7Epilogue({
       triggerEl.inert = !triggerVisible;
       triggerEl.setAttribute('aria-hidden', triggerVisible ? 'false' : 'true');
     }
-    if (!triggerVisible && holdActive) cancelHold();
+    if (!triggerVisible && (holdPhase === 'charging' || holdPhase === 'ready')) {
+      cancelHold({ early: false });
+    }
   }
 
   function setHoldProgress(u) {
     const clamped = Math.max(0, Math.min(1, u));
+    holdProgressVal = clamped;
+    const eased = clamped * clamped * (3 - 2 * clamped);
     if (holdArc) {
       holdArc.style.strokeDashoffset = `${(ARC_CIRCUMFERENCE * (1 - clamped)).toFixed(2)}`;
     }
     if (holdBtn) {
       holdBtn.style.setProperty('--hold-p', clamped.toFixed(3));
+      holdBtn.style.setProperty('--taiji-rot', `${(eased * 360).toFixed(1)}deg`);
+      holdBtn.style.setProperty('--bagua-rot', `${(-clamped * 180).toFixed(1)}deg`);
+    }
+    if (qiStageEl) {
+      qiStageEl.style.setProperty('--qi', eased.toFixed(3));
+    }
+    try { onSealChargeChange?.(eased, holdPhase); } catch (_) {}
+  }
+
+  function cancelHold({ early = false } = {}) {
+    const wasActive = holdPhase === 'charging' || holdPhase === 'ready';
+    clearHoldTimers();
+    holdPhase = 'idle';
+    holdMidVibrated = false;
+    if (holdBtn) holdBtn.classList.remove('is-holding', 'is-charged');
+    if (qiStageEl) qiStageEl.classList.remove('is-active', 'is-charged');
+    setHoldProgress(0);
+    if (wasActive) {
+      try { wudangAudio?.releaseSealCharge?.({ completed: false }); } catch (_) {}
+    }
+    if (early) {
+      setHoldStatusText('气未蓄满 · 长按 1.2 秒聚气后松手', 'hint');
+      holdHintResetTimer = setTimeout(() => {
+        holdHintResetTimer = 0;
+        if (holdPhase === 'idle') setHoldStatusText(HOLD_DEFAULT_TEXT, '');
+      }, 1500);
+    } else {
+      setHoldStatusText(HOLD_DEFAULT_TEXT, '');
     }
   }
 
-  function cancelHold() {
-    holdActive = false;
-    if (holdRaf) {
-      cancelAnimationFrame(holdRaf);
-      holdRaf = 0;
+  function commitCinnabarSealBloom({ pressX = holdPressX, pressY = holdPressY, quick = false } = {}) {
+    if (holdPhase === 'stamping' || modalOpen) return;
+    clearHoldTimers();
+    if (sealOpenTimer) { clearTimeout(sealOpenTimer); sealOpenTimer = 0; }
+    if (sealResetTimer) { clearTimeout(sealResetTimer); sealResetTimer = 0; }
+
+    const hadCharge = holdPhase === 'ready' || holdPhase === 'charging';
+    holdPhase = 'stamping';
+    syncQiStageOrigin();
+
+    if (holdBtn) {
+      if (holdBtnSealedTimer) { clearTimeout(holdBtnSealedTimer); holdBtnSealedTimer = 0; }
+      holdBtn.classList.remove('is-holding', 'is-charged');
+      holdBtn.classList.add('is-sealed');
+      holdBtnSealedTimer = setTimeout(() => {
+        holdBtnSealedTimer = 0;
+        holdBtn.classList.remove('is-sealed');
+      }, 650);
     }
-    if (holdBtn) holdBtn.classList.remove('is-holding');
-    setHoldProgress(0);
-    if (holdStatusEl) holdStatusEl.textContent = '长按太极 1 秒 · 落印求取云海时辰笺';
+    setHoldStatusText('朱砂落纸 · 启笺', 'ready');
+
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate(24); } catch (_) {}
+    }
+
+    if (hadCharge && typeof wudangAudio?.releaseSealCharge === 'function') {
+      try { wudangAudio.releaseSealCharge({ completed: true }); } catch (_) {}
+    } else {
+      try { wudangAudio?.playSealStamp?.({ gain: 0.58, pan: 0 }); } catch (_) {}
+      try { wudangAudio?.playPaperFlip?.({ gain: 0.28, pan: 0.05 }); } catch (_) {}
+      try { onPlayBell(); } catch (_) {}
+    }
+
+    // Release 3D camera breath cleanly as cinnabar ink blooms outward
+    try { onSealChargeChange?.(0, 'stamped'); } catch (_) {}
+
+    if (isReducedMotion()) {
+      if (qiStageEl) qiStageEl.classList.remove('is-active', 'is-charged', 'is-stamping');
+      setHoldProgress(0);
+      setHoldStatusText(HOLD_DEFAULT_TEXT, '');
+      holdPhase = 'idle';
+      openShichenModal({ pressX, pressY, fromSealBloom: true });
+      return;
+    }
+
+    if (qiStageEl) {
+      qiStageEl.classList.remove('is-active', 'is-charged', 'is-stamping');
+      if (sealBloomEl) void sealBloomEl.offsetWidth; // restart keyframe cleanly on repeat stamps
+      qiStageEl.classList.add('is-stamping');
+    }
+
+    const openDelayMs = quick ? 170 : 215;
+    sealOpenTimer = setTimeout(() => {
+      sealOpenTimer = 0;
+      setHoldProgress(0);
+      setHoldStatusText(HOLD_DEFAULT_TEXT, '');
+      openShichenModal({ pressX, pressY, fromSealBloom: true });
+    }, openDelayMs);
+
+    sealResetTimer = setTimeout(() => {
+      sealResetTimer = 0;
+      if (qiStageEl) qiStageEl.classList.remove('is-stamping');
+      if (holdPhase === 'stamping') holdPhase = 'idle';
+    }, 760);
   }
 
   function tickHold(now) {
-    if (!holdActive) return;
+    if (holdPhase !== 'charging') return;
     const elapsed = now - holdStartTs;
     const u = Math.min(1, elapsed / HOLD_DURATION_MS);
     setHoldProgress(u);
-    if (holdStatusEl) {
-      holdStatusEl.textContent = u < 0.99 ? `凝息落印中 · ${Math.round(u * 100)}%` : '太极印成 · 启笺';
+    try { wudangAudio?.updateSealCharge?.(u); } catch (_) {}
+
+    if (!holdMidVibrated && u >= 0.55) {
+      holdMidVibrated = true;
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        try { navigator.vibrate(8); } catch (_) {}
+      }
     }
+
+    if (u < 0.36) {
+      setHoldStatusText(`凝息聚气 · 云岚初聚 ${Math.round(u * 100)}%`, 'charging');
+    } else if (u < 0.74) {
+      setHoldStatusText(`铜罄渐鸣 · 灵气归元 ${Math.round(u * 100)}%`, 'charging');
+    } else if (u < 1.0) {
+      setHoldStatusText(`朱砂欲成 · 势满将发 ${Math.round(u * 100)}%`, 'charging');
+    }
+
     if (u >= 1) {
-      holdActive = false;
+      holdPhase = 'ready';
       holdRaf = 0;
       if (holdBtn) {
         holdBtn.classList.remove('is-holding');
-        holdBtn.classList.add('is-sealed');
-        setTimeout(() => holdBtn.classList.remove('is-sealed'), 650);
+        holdBtn.classList.add('is-charged');
       }
+      if (qiStageEl) qiStageEl.classList.add('is-charged');
+      setHoldStatusText('势满印成 · 松手落纸启笺', 'ready');
+      try { onSealChargeChange?.(1.0, 'ready'); } catch (_) {}
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        try { navigator.vibrate(20); } catch (_) {}
+        try { navigator.vibrate([14, 28, 18]); } catch (_) {}
       }
-      try { onPlayBell(); } catch (_) {}
-      setTimeout(() => {
-        setHoldProgress(0);
-        if (holdStatusEl) holdStatusEl.textContent = '长按太极 1 秒 · 落印求取云海时辰笺';
-        openShichenModal({ pressX: holdPressX, pressY: holdPressY });
-      }, 140);
+      // Graceful safety auto-commit if user continues holding past peak without lifting finger
+      holdAutoCommitTimer = setTimeout(() => {
+        holdAutoCommitTimer = 0;
+        if (holdPhase === 'ready') {
+          commitCinnabarSealBloom({ pressX: holdPressX, pressY: holdPressY, quick: false });
+        }
+      }, AUTO_COMMIT_AFTER_FULL_MS);
       return;
     }
+    holdRaf = requestAnimationFrame(tickHold);
+  }
+
+  function beginHoldCharge(clientX, clientY) {
+    if (holdPhase !== 'idle' || modalOpen) return;
+    clearHoldTimers();
+    holdPressX = Math.max(0.05, Math.min(0.95, clientX / Math.max(1, window.innerWidth)));
+    holdPressY = Math.max(0.05, Math.min(0.95, clientY / Math.max(1, window.innerHeight)));
+    holdPhase = 'charging';
+    holdMidVibrated = false;
+    holdStartTs = performance.now();
+    syncQiStageOrigin();
+    if (holdBtn) {
+      if (holdBtnSealedTimer) { clearTimeout(holdBtnSealedTimer); holdBtnSealedTimer = 0; }
+      holdBtn.classList.remove('is-sealed');
+      holdBtn.classList.add('is-holding');
+    }
+    if (qiStageEl) qiStageEl.classList.add('is-active');
+    setHoldStatusText('凝息聚气 · 云岚初聚 0%', 'charging');
+    try { wudangAudio?.startSealCharge?.(); } catch (_) {}
+    setHoldProgress(0.01);
     holdRaf = requestAnimationFrame(tickHold);
   }
 
@@ -291,38 +452,50 @@ export function initV7Epilogue({
     holdBtn.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
-      holdPressX = Math.max(0.05, Math.min(0.95, e.clientX / Math.max(1, window.innerWidth)));
-      holdPressY = Math.max(0.05, Math.min(0.95, e.clientY / Math.max(1, window.innerHeight)));
-      holdActive = true;
-      holdStartTs = performance.now();
-      holdBtn.classList.add('is-holding');
       if (holdBtn.setPointerCapture && e.pointerId !== undefined) {
         try { holdBtn.setPointerCapture(e.pointerId); } catch (_) {}
       }
-      if (holdRaf) cancelAnimationFrame(holdRaf);
-      holdRaf = requestAnimationFrame(tickHold);
+      if (isReducedMotion()) {
+        holdPressX = Math.max(0.05, Math.min(0.95, e.clientX / Math.max(1, window.innerWidth)));
+        holdPressY = Math.max(0.05, Math.min(0.95, e.clientY / Math.max(1, window.innerHeight)));
+        commitCinnabarSealBloom({ pressX: holdPressX, pressY: holdPressY, quick: true });
+        return;
+      }
+      beginHoldCharge(e.clientX, e.clientY);
     });
-    holdBtn.addEventListener('pointerup', () => { if (holdActive) cancelHold(); });
-    holdBtn.addEventListener('pointercancel', () => { if (holdActive) cancelHold(); });
+    holdBtn.addEventListener('pointerup', (e) => {
+      if (holdBtn.releasePointerCapture && e.pointerId !== undefined) {
+        try { if (holdBtn.hasPointerCapture?.(e.pointerId)) holdBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+      if (holdPhase === 'ready') {
+        commitCinnabarSealBloom({ pressX: holdPressX, pressY: holdPressY, quick: false });
+      } else if (holdPhase === 'charging') {
+        cancelHold({ early: true });
+      }
+    });
+    holdBtn.addEventListener('pointercancel', () => {
+      if (holdPhase === 'charging' || holdPhase === 'ready') cancelHold({ early: false });
+    });
     holdBtn.addEventListener('pointerleave', (e) => {
-      if (holdActive && (!holdBtn.hasPointerCapture || !holdBtn.hasPointerCapture(e.pointerId))) {
-        cancelHold();
+      if ((holdPhase === 'charging' || holdPhase === 'ready') && (!holdBtn.hasPointerCapture || !holdBtn.hasPointerCapture(e.pointerId))) {
+        cancelHold({ early: holdPhase === 'charging' });
       }
     });
-    // Keyboard Enter/Space accessibility fallback
+    // Keyboard Enter/Space accessibility: quick press blooms seal cleanly
     holdBtn.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
         e.preventDefault();
-        try { onPlayBell(); } catch (_) {}
-        openShichenModal({ pressX: 0.5, pressY: 0.48 });
+        commitCinnabarSealBloom({ pressX: 0.5, pressY: 0.48, quick: true });
       }
+    });
+    window.addEventListener('blur', () => {
+      if (holdPhase === 'charging' || holdPhase === 'ready') cancelHold({ early: false });
     });
   }
 
   if (quickBtn) {
     quickBtn.addEventListener('click', () => {
-      try { onPlayBell(); } catch (_) {}
-      openShichenModal({ pressX: 0.52, pressY: 0.44 });
+      commitCinnabarSealBloom({ pressX: 0.52, pressY: 0.44, quick: true });
     });
   }
 
@@ -826,6 +999,7 @@ export function initV7Epilogue({
     }
 
     if (modalEl) {
+      modalEl.classList.toggle('from-seal', Boolean(opts.fromSealBloom));
       modalEl.classList.add('open');
       modalEl.inert = false;
       modalEl.setAttribute('aria-hidden', 'false');
@@ -924,7 +1098,7 @@ export function initV7Epilogue({
       modalClockTimer = 0;
     }
     if (modalEl) {
-      modalEl.classList.remove('open');
+      modalEl.classList.remove('open', 'from-seal');
       modalEl.inert = true;
       modalEl.setAttribute('aria-hidden', 'true');
     }
@@ -2012,6 +2186,9 @@ export function initV7Epilogue({
     return {
       triggerVisible,
       modalOpen,
+      holdPhase,
+      holdProgress: Math.round(holdProgressVal * 1000) / 1000,
+      holdDurationMs: HOLD_DURATION_MS,
       shopState,
       isCardBack,
       cardRotY: Math.round(card3D.renderRotY * 10) / 10,

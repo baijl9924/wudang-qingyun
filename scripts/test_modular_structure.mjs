@@ -245,6 +245,9 @@ async function testFullPhase() {
   }
   const htmlFull = fs.readFileSync(path.join(ROOT, 'web/v7-opening.html'), 'utf8');
   assert.ok(!htmlFull.includes('时辰帖'), 'Legacy term "时辰帖" found in web/v7-opening.html');
+  assert.ok(htmlFull.includes('id="shichenQiStage"') && htmlFull.includes('id="shichenSealBloom"') && htmlFull.includes('id="wudangInkBleed"'), 'web/v7-opening.html must declare the 1.2s gather-qi stage and cinnabar ink-bleed seal bloom');
+  const epiCss = fs.readFileSync(path.join(ROOT, 'public/css/epilogue-shichen.css'), 'utf8');
+  assert.ok(epiCss.includes('.sh-qi-stage') && epiCss.includes('.sh-seal-chop') && epiCss.includes('.shichen-modal.from-seal'), 'epilogue-shichen.css must define gather-qi stage and cinnabar seal bloom styles');
   assertAcyclic(['web/js/v7-opening.js']);
   await testOpeningFactoriesRuntime();
   console.log(`[PASS] full phase (v7-opening.js=${openingLines} lines, v7-opening.html=${readLines('web/v7-opening.html').length} lines)`);
@@ -573,6 +576,18 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(wudangAudio.getDiagnostics().hasDedicatedAct3Stem, true, 'Diagnostics must report hasDedicatedAct3Stem=true');
     wudangAudio.setInspectDucking(false);
     assert.equal(wudangAudio.getDiagnostics().inspectDuckActive, false, 'setInspectDucking(false) must release inspect ducking');
+
+    // Act 4 1.2s gather-qi bronze qing swell & cinnabar release lifecycle verification
+    wudangAudio.startSealCharge();
+    assert.equal(wudangAudio.getDiagnostics().sealChargeActive, true, 'startSealCharge() must activate sealChargeActive');
+    wudangAudio.updateSealCharge(0.58);
+    wudangAudio.updateSealCharge(1.0);
+    wudangAudio.releaseSealCharge({ completed: true });
+    assert.equal(wudangAudio.getDiagnostics().sealChargeActive, false, 'releaseSealCharge({ completed: true }) must cleanly release sealChargeActive');
+    wudangAudio.startSealCharge();
+    wudangAudio.updateSealCharge(0.32);
+    wudangAudio.releaseSealCharge({ completed: false });
+    assert.equal(wudangAudio.getDiagnostics().sealChargeActive, false, 'Early releaseSealCharge({ completed: false }) must cleanly release sealChargeActive');
 
     // Regression: patchFeishuDetailMaterial must compile cleanly for MeshBasicMaterial even when ShaderLib.basic has #if-wrapped <beginnormal_vertex>!
     const { patchFeishuDetailMaterial, createFeishuSharedAnimUniforms } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/ip-shaders.js')).href);
