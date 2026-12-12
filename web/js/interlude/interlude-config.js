@@ -1,6 +1,6 @@
 /** Pure edit decisions. Times are 24 fps film marks, NOT a sequence of JPEGs.
  * Position 0..3 retains the public chapter/seek and audio contracts. */
-export const MANIFEST_URL = '/real_v7/prologue_mix/manifest.json?v=9';
+export const MANIFEST_URL = '/real_v7/prologue_mix/manifest.json?v=10';
 export const DISSOLVE_START = 3;
 export const MAX_POS = 3.45;
 export const HEAD_FRAMES = 48;
@@ -24,7 +24,7 @@ export function readEdit(data) {
   for (const [i, ch] of chapters.entries()) {
     if (!ch.verse || !ch.title || ch.startFrame !== i * timelineFrames / 3) return null;
   }
-  for (const [i, id] of ['tianzhu', 'zixiao', 'sleeve', 'mirror'].entries()) {
+  for (const [i, id] of ['tianzhu', 'scroll', 'zixiao', 'mirror'].entries()) {
     const s = shots[i];
     if (s.id !== id || !localPicture(s.src) || !s.credit || !s.byline ||
         !s.focus?.every(Number.isFinite) || !s.zoom?.every(Number.isFinite) ||
@@ -67,7 +67,7 @@ export function lens(shot, frame, aspect, plateAspect, vertical, reduced = false
   const zoom = reduced ? 1.03 : mix(shot.zoom[0], shot.zoom[1], glide);
   const w = Math.min(1, aspect / plateAspect) / zoom;
   const h = Math.min(1, plateAspect / aspect) / zoom;
-  const shift = shot.id === 'tianzhu' ? .35 : shot.id === 'sleeve' ? -.17 : .055;
+  const shift = shot.id === 'tianzhu' ? .35 : shot.id === 'scroll' ? -.14 : .055;
   const anchor = reduced ? fx : clamp01(fx + shift * glide);
   return [(1-w) * anchor, (1-h) * fy, w, h];
 }

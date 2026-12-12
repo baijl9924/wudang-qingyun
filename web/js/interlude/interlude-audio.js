@@ -1,7 +1,7 @@
 /** One transport for three short visual phrases. The stream and its panner
  * survive the cut. startScene3D owns the final crossfade, not a second player. */
 import { wudangAudio as shared, PENTATONIC_RATES as notes } from '../v7-audio-engine.js?v=7';
-import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=3';
+import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=4';
 
 export function createInterludeAudio(audio = shared) {
   let playing = false;
@@ -32,9 +32,9 @@ export function createInterludeAudio(audio = shared) {
       }
       if (!scrubbing && pos >= last) {
         cue('bell', .11, pos, () => audio.playTempleBell({ gain: .42, rate: notes.BELL_C3, pan: .22, duckDb: -2.6 }), 'bell');
-        cue('arm', .96, pos, () => audio.playSilkWindSwish({ intensity: .41, pan: -.34 }));
-        cue('silk', 1.46, pos, () => audio.playSilkWindSwish({ intensity: .68, pan: .35 }));
-        cue('drop', 2.08, pos, () => audio.playWaterDropChime(-1.2, -3));
+        cue('scroll', .96, pos, () => audio.playSilkWindSwish({ intensity: .40, pan: -.28 }));
+        cue('arm', 1.48, pos, () => audio.playSilkWindSwish({ intensity: .64, pan: .32 }));
+        cue('drop', 2.05, pos, () => audio.playWaterDropChime(-1.2, -3));
         cue('gate', 2.45, pos, () => audio.playDaoistQing({ gain: .18, rate: notes.QING_G4, pan: -.12 }), 'qing');
       }
     }

@@ -1,53 +1,57 @@
 {
-  "title": "青云问道 · 武当｜序 · 一息入山",
+  "title": "青云问道 · 武当｜序 · 古图破云 · 一息入山",
   "mode": "breathing-plates",
   "fps": 24,
   "timelineFrames": 432,
   "shotCount": 4,
   "handoffSeconds": 2.7,
   "chapters": [
-    { "id": "cloud", "startFrame": 0,   "title": "望山", "place": "天柱峰 · 太和宫", "verse": "山门未启，钟声先到了。" },
-    { "id": "wind",  "startFrame": 144, "title": "起势", "place": "紫霄宫 · 晨练",   "verse": "一袖清风，接住了回声。" },
-    { "id": "water", "startFrame": 288, "title": "入境", "place": "玄岳门 · 180 m",  "verse": "这一池天光，等你落脚。" }
+    { "id": "cloud", "startFrame": 0,   "title": "望山", "era": "1,612 m", "place": "天柱峰 · 太和宫", "verse": "山门未启，钟声先到了。" },
+    { "id": "wind",  "startFrame": 144, "title": "问道", "era": "1412 · 明永乐", "place": "宋旭《武当山图》 · 紫霄演武", "verse": "六百载古图生烟，一袖清风接住回声。" },
+    { "id": "water", "startFrame": 288, "title": "入境", "era": "180 m", "place": "玄岳石坊 · 第一山门", "verse": "这一池天光，等你落脚。" }
   ],
   "shots": [
     {
-      "id": "tianzhu", "chapter": "cloud", "startFrame": 0, "endFrame": 161,
+      "id": "tianzhu", "chapter": "cloud", "startFrame": 0, "endFrame": 154,
       "src": "/real_v7/prologue_mix/tianzhu.webp",
       "field": "/real_v7/prologue_mix/tianzhu-field.webp",
       "portrait": "/real_v7/prologue_mix/tianzhu-tall.webp",
       "portraitField": "/real_v7/prologue_mix/tianzhu-tall-field.webp",
       "negative": "p10_dayue_taihe_lujialiang.jpg", "atlasId": "dayue_taihe_cloudsea",
+      "era": "1,612 m", "place": "天柱峰 · 太和宫", "verse": "山门未启，钟声先到了。",
       "credit": "卢家亮《大岳太和》、陆国庆《云外清都》 · 武当山官方宣传图库",
       "byline": "卢家亮、陆国庆", "caption": "天柱峰上，第一缕晨光穿过云海，照亮朱墙。",
-      "focus": [0.68, 0.42], "tallFocus": [0.55, 0.35], "zoom": [1.03, 1.24]
+      "focus": [0.68, 0.42], "tallFocus": [0.55, 0.35], "zoom": [1.03, 1.23]
     },
     {
-      "id": "zixiao", "chapter": "wind", "startFrame": 126, "endFrame": 221,
+      "id": "scroll", "chapter": "wind", "startFrame": 132, "endFrame": 224,
+      "src": "/real_v7/prologue_mix/scroll.webp",
+      "field": "/real_v7/prologue_mix/scroll-field.webp",
+      "portrait": "/real_v7/prologue_mix/scroll-tall.webp",
+      "portraitField": "/real_v7/prologue_mix/scroll-tall-field.webp",
+      "negative": "map_01_songxu_ming_wudang.webp",
+      "era": "1412 · 明永乐", "place": "宋旭《武当山图》 · 敕建八宫二观", "verse": "古图六百载，顺山就势不毁一峰。",
+      "credit": "明 · 宋旭《武当山图》、杨文骢题诗（PD 公有领域）",
+      "byline": "明 · 宋旭（PD）", "caption": "明代《武当山图》在云气中徐徐展开，墨峦与题诗映照六百载敕建文脉。",
+      "focus": [0.64, 0.44], "tallFocus": [0.50, 0.42], "zoom": [1.03, 1.18]
+    },
+    {
+      "id": "zixiao", "chapter": "wind", "startFrame": 202, "endFrame": 300,
       "src": "/real_v7/prologue_mix/zixiao.webp",
       "field": "/real_v7/prologue_mix/zixiao-field.webp",
       "portrait": "/real_v7/prologue_mix/zixiao-tall.webp",
       "portraitField": "/real_v7/prologue_mix/zixiao-tall-field.webp",
       "negative": "p03_chenlian_denglifen.jpg", "atlasId": "zixiao_taichi_dawn",
+      "era": "780 m", "place": "紫霄宫 · 辰时演武", "verse": "一袖清风起势，接住了山间回声。",
       "credit": "邓丽芬《晨练》 · 武当山官方宣传图库",
       "byline": "邓丽芬", "caption": "紫霄殿前，一人领势，满庭白衣。",
       "focus": [0.48, 0.54], "tallFocus": [0.47, 0.55], "zoom": [1.04, 1.17]
     },
     {
-      "id": "sleeve", "chapter": "wind", "startFrame": 210, "endFrame": 305,
-      "src": "/real_v7/prologue_mix/sleeve.webp",
-      "field": "/real_v7/prologue_mix/sleeve-field.webp",
-      "portrait": "/real_v7/prologue_mix/sleeve-tall.webp",
-      "portraitField": "/real_v7/prologue_mix/sleeve-tall-field.webp",
-      "negative": "p29_wudang_gongfu_2_yangxiaoning.jpg", "atlasId": "wudang_kungfu_fuchen",
-      "credit": "杨晓宁《武当功夫》组照之二 · 武当山官方宣传图库",
-      "byline": "杨晓宁", "caption": "逆光里，晨练者展袖，拂尘划过石阶。",
-      "focus": [0.61, 0.43], "tallFocus": [0.53, 0.46], "zoom": [1.20, 1.035]
-    },
-    {
-      "id": "mirror", "chapter": "water", "startFrame": 270, "endFrame": 431,
+      "id": "mirror", "chapter": "water", "startFrame": 274, "endFrame": 431,
       "src": "/real_v7/prologue_mix/mirror.webp",
       "negative": "p04_xianshan_panorama_liuguosheng.jpg",
+      "era": "180 m", "place": "玄岳石坊 · 第一山门", "verse": "这一池天光，等你落脚。",
       "credit": "刘国胜《武当仙山全景图》 · 武当山官方宣传图库；石坊摄影 Gisling · Wikimedia Commons · CC BY 3.0",
       "byline": "刘国胜", "caption": "群山倒映如镜。玄岳石坊浮现，门洞通向一池天光。",
       "focus": [0.46, 0.59], "zoom": [1.12, 1.00]
@@ -67,7 +71,6 @@
     },
     "birds": { "src": "/real_v7/prologue_mix/geese.svg", "credit": "本作原创剪影与振翅动画" },
     "wisp": { "src": "/real_v7/prologue_mix/wisp.webp", "credit": "陆国庆《云外清都》 · 武当山官方宣传图库；云层明度蒙版" },
-    "identity": { "src": "/real_v7/prologue_mix/wudang.svg", "credit": "武当文旅 VI · 01_wudang_vi_logo.ai · 第一画板横式组合反白" },
-    "lettering": { "src": "/real_v7/prologue_mix/qingyun.webp", "credit": "青云问道 · 本作原创笔迹" }
+    "identity": { "src": "/real_v7/prologue_mix/wudang.svg", "credit": "武当文旅 VI · 01_wudang_vi_logo.ai · 第一画板横式组合反白" }
   }
 }

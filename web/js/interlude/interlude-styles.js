@@ -1,6 +1,6 @@
 /** The projectionist's desk. All text comes from the same cut as the
  * photographs. Keep controls and captions native, not painted onto a canvas. */
-import { clamp01, ramp } from './interlude-config.js?v=3';
+import { clamp01, ramp } from './interlude-config.js?v=4';
 
 export function bindFullscreen() {
   const btn = document.getElementById('entryScreen');
@@ -45,7 +45,7 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
         </div>
       </header>
       <div class="wdi-story-block">
-        <div class="wdi-story"><i aria-hidden="true"></i><span></span></div>
+        <div class="wdi-story"><i aria-hidden="true"></i><em class="wdi-era"></em><span class="wdi-place"></span></div>
         <p class="wdi-subtitle"></p>
       </div>
       <div class="wdi-bottom">
@@ -62,7 +62,8 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
   const find = (s) => root.querySelector(s);
   const hud = find('.wdi-hud');
   const story = find('.wdi-story-block');
-  const kicker = find('.wdi-story span');
+  const eraEl = find('.wdi-era');
+  const kicker = find('.wdi-place');
   const verse = find('.wdi-subtitle');
   const credit = find('.wdi-shot-credit');
   const hint = find('.wdi-hint span');
@@ -98,17 +99,23 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
   function update(cut, pos, gateVisible, reduced) {
     const i = cut.chapter;
     const chapter = edit.chapters[i];
+    const shot = edit.shots[cut.primary];
     if (cut.primary !== lastShot || i !== lastChapter) {
       lastChapter = i;
       lastShot = cut.primary;
-      kicker.textContent = chapter.place;
-      verse.textContent = chapter.verse;
-      const shot = edit.shots[cut.primary];
-      status.textContent = `${chapter.title}。${chapter.verse} ${shot?.caption || ''} ${shot?.credit || ''}`;
+      const eraText = shot?.era || chapter.era || '';
+      const placeText = shot?.place || chapter.place;
+      const verseText = shot?.verse || chapter.verse;
+      if (eraEl) {
+        eraEl.textContent = eraText;
+        eraEl.hidden = !eraText;
+      }
+      kicker.textContent = placeText;
+      verse.textContent = verseText;
+      status.textContent = `${chapter.title}。${verseText} ${shot?.caption || ''} ${shot?.credit || ''}`;
       for (const [j, { item }] of bars.entries()) item.setAttribute('aria-current', String(i === j));
       root.dataset.chapter = chapter.id;
     }
-    const shot = edit.shots[cut.primary];
     const line = shot ? (gateVisible && cut.primary === 3 ? `${shot.byline}、${edit.layers.gate.byline}` : shot.byline) : '';
     if (line !== lastCredit) {
       lastCredit = line;
@@ -119,8 +126,10 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
       const transform = `scaleX(${clamp01(pos-j).toFixed(4)})`;
       if (fill.style.transform !== transform) fill.style.transform = transform;
     }
-    const t = pos-i;
-    const amount = reduced || paused ? 1 : ramp(.012,.155,t)*(1-ramp(.87,.997,t));
+    // Smooth per-shot verse envelope so mid-chapter scroll->zixiao cross-dissolve breathes without text snap
+    const span = shot ? Math.max(1, shot.endFrame - shot.startFrame) : 144;
+    const shotT = shot ? clamp01((cut.frame - shot.startFrame) / span) : (pos - i);
+    const amount = reduced || paused ? 1 : ramp(.04, .18, shotT) * (1 - ramp(.84, .98, shotT));
     story.style.opacity = amount.toFixed(3);
     story.style.transform = `translate3d(0,${(9*(1-amount)).toFixed(2)}px,0)`;
     if (!interacted && pos > .91) { interacted = true; hint.textContent = '轻触画面，听水声'; }

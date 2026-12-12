@@ -44,6 +44,9 @@ export const fragmentShader = /* glsl */`
       uv += strait * vec2(wave.x * .014, (wave.x + wave.y) * .027);
       vec3 col = texture2D(photo, uv).rgb;
       col += vec3(1.,.84,.61)*strait*smoothstep(.21,.39,wave.y)*.087;
+      // Soft alpine morning-vapor band hugging the mirror horizon dissolves any flip seam
+      float horizonMist = exp(-pow((uv.y - .632) / .042, 2.0));
+      col = mix(col, vec3(.80, .86, .87), horizonMist * (.15 + .18 * cloud.r) * (1. - uExit * .7));
       return col;
     }
     vec3 depth = texture2D(field, uv).rgb;
@@ -63,6 +66,15 @@ export const fragmentShader = /* glsl */`
       col += vec3(1.,.70,.39) * light * (.033 + .18*cloud.b*cloud.b + .1*ridge);
       // Light hits the wet keylines first when the viewer parts the cloud.
       col += vec3(.83,.60,.34) * ridge * trail * .64;
+    } else if (shot < 1.5) {
+      // Living Ming handscroll: pale mountain vapour breathes through painted silk valleys
+      // while warm dawn gold catches the actual brushed ink mountain contours on gesture.
+      float driftMist = (lifting * .34 + .22 * cloud.g) * depth.g * smoothstep(.08, .92, uv.y + cloud.b * .14);
+      vec3 paperVapour = mix(vec3(.76, .75, .69), vec3(.95, .86, .69), smoothstep(.25, .85, uv.x));
+      col = mix(col, paperVapour, sat(driftMist * .62 * (1.0 - opening)));
+      float glowSweep = smoothstep(.20, .88, uv.x - .25 * uv.y + .18 * sin(uTime * .28));
+      col += vec3(.92, .72, .42) * ridge * (.065 * glowSweep + .58 * trail);
+      col += vec3(.96, .82, .56) * depth.g * (.045 * lifting + .11 * trail);
     } else {
       // A slanted wash of courtyard light stays off faces, robe and masonry.
       float band = length(vec2((p.x+.41*p.y-.97)*1.3, p.y*.53));
@@ -85,9 +97,12 @@ export const fragmentShader = /* glsl */`
     float inBounds = step(.0, uv.x)*step(uv.x,1.)*step(.0,uv.y)*step(uv.y,1.);
     float foot = smoothstep(.55,.986,uv.y);
     float smoke = (.42*cloud.r+.47*cloud.g)*(.29+.71*foot);
-    float lit = smoothstep(.23,.73,cloud.b) * (1.-reflected);
-    vec3 stone = arch.rgb + lit*vec3(.095,.065,.038)*(.46+arch.r);
-    stone = mix(stone,vec3(.39,.57,.66),reflected*(.31+.54*smoothstep(.0,.42,delta.y)));
+    float lit = smoothstep(.20,.72,cloud.b) * (1.-reflected);
+    vec3 stone = arch.rgb + lit*vec3(.135,.098,.055)*(.52+arch.r);
+    // Morning-mist aerial perspective lifts dark stone shadows so the gate emerges from vapour naturally
+    float aerialLift = (1. - uExit) * (.15 + .22 * foot) * (1. - reflected * .42);
+    stone = mix(stone, vec3(.60, .74, .80), aerialLift);
+    stone = mix(stone,vec3(.42,.60,.69),reflected*(.31+.54*smoothstep(.0,.42,delta.y)));
     float density = arch.a * uArch.w * inBounds * (1. - reflected*.37);
     float spread = length(vec2((uv.x-.5)*2.6,(uv.y-.747)*1.65));
     if (uExit > .0) {
@@ -102,9 +117,9 @@ export const fragmentShader = /* glsl */`
       density *= 1.-smoothstep(.65,.98,uExit);
     }
     vec3 col = mix(plate,stone,density);
-    float edge = 1.-smoothstep(.0,.09,abs(delta.y));
-    float bank = (.43*smoke+.22*edge*cloud.g) * uArch.w;
-    col = mix(col,vec3(.8,.87,.89),bank * (1.-uExit));
+    float edge = 1.-smoothstep(.0,.085,abs(delta.y));
+    float bank = (.42*smoke + edge*(.18 + .28*cloud.g)) * uArch.w;
+    col = mix(col,vec3(.80,.87,.89),sat(bank) * (1.-uExit));
     return col;
   }
 
@@ -131,7 +146,7 @@ export const fragmentShader = /* glsl */`
       float arc = length((p-vec2(.22,1.19))*vec2(.83,.72));
       float line = uTo < 1.5 ? .71*(1.-p.x)+.29*(1.-p.y) : arc-.26;
       if (uTo > 1.5 && uTo < 2.5) line = .61*p.x+.39*p.y;
-      float feather = uTo > 1.5 && uTo < 2.5 ? .24 : .49;
+      float feather = uTo > 1.5 && uTo < 2.5 ? .34 : .49;
       float bias = (drift+.68*(line-.5))*4.*uMix*(1.-uMix);
       float edge = uMix - .5 - bias;
       float spread = smoothstep(-feather,feather,edge);

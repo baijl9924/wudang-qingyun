@@ -1,8 +1,8 @@
 /** Reuse the main WebGL2 renderer. The contact print remains in the DOM
  * under the controls so lack/loss of GL never strands a visitor in darkness. */
 import * as THREE from 'three';
-import { vertexShader, fragmentShader } from './film-shader.js?v=1';
-import { gatePose, lens, ramp } from './interlude-config.js?v=3';
+import { vertexShader, fragmentShader } from './film-shader.js?v=2';
+import { gatePose, lens, ramp } from './interlude-config.js?v=4';
 
 export function createFilmStage({ renderer, media, reduced, software, gateLayer, onLoss }) {
   const base = gateLayer.querySelector('.gate-peaks');

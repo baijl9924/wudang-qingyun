@@ -10,11 +10,11 @@
 import {
   MANIFEST_URL, DISSOLVE_START, MAX_POS, clamp01,
   motionQuery, cutAt, gatePose
-} from './interlude/interlude-config.js?v=3';
-import { createPlateStore } from './interlude/interlude-media.js?v=2';
-import { createFilmStage } from './interlude/film-stage.js?v=2';
-import { createInterludeAudio } from './interlude/interlude-audio.js?v=2';
-import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=5';
+} from './interlude/interlude-config.js?v=4';
+import { createPlateStore } from './interlude/interlude-media.js?v=3';
+import { createFilmStage } from './interlude/film-stage.js?v=3';
+import { createInterludeAudio } from './interlude/interlude-audio.js?v=3';
+import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=6';
 
 export { bindFullscreen };
 
