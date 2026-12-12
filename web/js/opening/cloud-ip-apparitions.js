@@ -522,6 +522,7 @@ export function buildCloudIpApparitions({
     root, masterVignette, masterHit, MASTER_POS,
     feishuGroup, feishuFlock, feishuHit, FEISHU_PERCH_POS,
     xuanwuMesh, xuanwuHit, XUANWU_POS,
+    ensureAct1Loaded: () => ensureMasterLoaded(),
     triggerTaijiMasterPulse, triggerTaijiCloudPulse, triggerFeishuGlide, replayXuanwuApparition,
     getUnlockedWonders: () => Array.from(unlocked),
     update,

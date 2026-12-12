@@ -15,13 +15,13 @@ import { createOpeningMaterials } from './opening/materials.js?v=13';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=14';
 import { buildMountainEnvironment } from './opening/environment.js?v=19';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=16';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=28';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=29';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=15';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=26';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=27';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=31';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=19';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
-import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=2';
+import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
 
 let epilogueModPromise = null;
@@ -138,13 +138,14 @@ function getInterludeHeadRatio() {
 
 function triggerSilentPreloadAndCompile() {
   if (!pass1Preloaded && interlude) { pass1Preloaded = true; interlude.preloadPass1(); }
-  if (!dawnHdriRequested && heroReady && renderer && scene && !pageDisposed && !sunriseHdriTimer) {
+  if (!postHeroPreloaded && heroReady && renderer && scene && !pageDisposed && !sunriseHdriTimer) {
+    postHeroPreloaded = true;
     sunriseHdriTimer = setTimeout(() => {
       sunriseHdriTimer = 0;
       if (pageDisposed) return;
-      ensureDawnHdri(); envSystem?.ensureDistantPeakPhotos?.(1); winBeams?.ensureAct1Ready?.();
-      try { renderer.compileAsync?.(scene, camera)?.catch?.(() => {}); } catch (_) {}
-    }, 280);
+      ensureDawnHdri(); envSystem?.ensureDistantPeakPhotos?.(2); zixiaoDiorama?.ensurePreloaded?.();
+      if (!isMobile && (!state.entered || state.interludeActive)) { ensureSunriseHdri(); acts34?.ensureAssetsForProgress?.(0.35); }
+    }, 600);
   }
 }
 
@@ -195,7 +196,7 @@ const adaptiveQuality = createAdaptiveQualityController({ isMobile, maxDpr });
 let curDpr = maxDpr, renderer = null, scene = null, camera = null, pmremGen = null;
 let envFallbackRt = null, envDawnRt = null, envSunriseRt = null;
 let envFallbackTex = null, envDawnTex = null, envSunriseTex = null, activeEnvKey = 'fallback';
-let dawnHdriRequested = false, sunriseHdriRequested = false, iblGen = 0;
+let dawnHdriRequested = false, dawnHdriReady = false, sunriseHdriRequested = false, postHeroPreloaded = false, iblGen = 0;
 let sunriseHdriTimer = 0, assetsFallbackTimer = 0, preloadTimeoutTimer = 0;
 let hdrLoader = null, loadMgr = null, texLoader = null, deferredTexLoader = null, maxAniso = 4;
 
@@ -254,13 +255,14 @@ function ensureDawnHdri() {
   dawnHdriRequested = true;
   pmremGen.compileEquirectangularShader(); const g = iblGen;
   hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
+    dawnHdriReady = true;
     if (pageDisposed || !pmremGen || g !== iblGen) { hdr.dispose(); return; }
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     envDawnRt = pmremGen.fromEquirectangular(hdr);
     envDawnTex = envDawnRt.texture;
     hdr.dispose();
     if (activeEnvKey === 'fallback' && scene) { scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; activeEnvKey = 'dawn'; }
-  }, undefined, () => {});
+  }, undefined, () => { dawnHdriReady = true; });
 }
 
 function ensureSunriseHdri() {
@@ -282,7 +284,7 @@ function rebuildIblAfterContextRestore() {
   iblGen += 1; const wantDawn = dawnHdriRequested, wantSunrise = sunriseHdriRequested;
   envFallbackRt?.dispose?.(); envDawnRt?.dispose?.(); envSunriseRt?.dispose?.(); pmremGen?.dispose?.();
   pmremGen = envFallbackRt = envDawnRt = envSunriseRt = envFallbackTex = envDawnTex = envSunriseTex = null;
-  dawnHdriRequested = sunriseHdriRequested = false; activeEnvKey = 'fallback'; if (scene) scene.environmentRotation.y = 0.0;
+  dawnHdriRequested = dawnHdriReady = sunriseHdriRequested = false; activeEnvKey = 'fallback'; if (scene) scene.environmentRotation.y = 0.0;
   ensureEnvironmentIbl();
   if (wantDawn) ensureDawnHdri();
   if (wantSunrise) ensureSunriseHdri();
@@ -731,7 +733,7 @@ async function bootOpeningExperience() {
     copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat,
     cloudPuffTexs, cloudSeaRealTex, makeMingCurvedEaveGeo, addCurvedArchRoof
   } = materials;
-  await yieldToPaint(1);
+  await yieldToPaint(2);
   if (pageDisposed) return;
 
   // Step 3: Mirror water system & Terrace 1-2 architecture
@@ -752,7 +754,7 @@ async function bootOpeningExperience() {
     cascadeMat, archPortalMat, archPortalMesh,
     skylightCloudMat, sunbeamMat
   } = archSystem);
-  await yieldToPaint(1);
+  await yieldToPaint(2);
   if (pageDisposed) return;
 
   // Step 4: Mountain environment & Act 1 gallery windows / Twelve Beams
@@ -765,13 +767,13 @@ async function bootOpeningExperience() {
   } = envSystem);
   winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1: FOG_ACT1, materials, deferBeams: true });
   ({ interactables, windowEntries, artifactGroup, updateWindowsAndBeams } = winBeams);
-  await yieldToPaint(1);
+  await yieldToPaint(2);
   if (pageDisposed) return;
 
   // Step 5: Act 2 Zixiao Royal Plaza diorama
   preloader.setPhase('build', 0.76, '正在筑起紫霄宫重檐崇台……');
   zixiaoDiorama = buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1: FOG_ACT1, materials, interactables });
-  await yieldToPaint(1);
+  await yieldToPaint(2);
   if (pageDisposed) return;
 
   // Step 6: Acts 3-4 sanctuaries & cloud-sea IP apparitions
@@ -874,17 +876,19 @@ async function bootOpeningExperience() {
     return;
   }
 
-  // Step 8: Wait smoothly for core textures + Ch1 interlude images with soft safety timeouts
+  // Step 8: Hydrate Act 1 essentials + Act 2 Zixiao + Dawn HDRI + Ch1 interlude while preloader glides calmly
+  ensureEnvironmentIbl(); ensureDawnHdri();
+  envSystem.ensureDistantPeakPhotos?.(1); winBeams.ensureAct1Ready?.(); cloudIp.ensureAct1Loaded?.(); zixiaoDiorama.ensurePreloaded?.();
   assetsFallbackTimer = setTimeout(() => {
     assetsFallbackTimer = 0;
     if (!assetsReady) { rawLoadProgress = 1.0; assetsReady = true; preloader.setPhase('assets', 1.0); }
-  }, 4500);
+  }, 5500);
   preloadTimeoutTimer = setTimeout(() => {
     preloadTimeoutTimer = 0;
     if (!heroReady) preloadTimedOut = true;
-  }, 8000);
+  }, 9500);
 
-  while (!pageDisposed && !preloader.isCompleted() && !((assetsReady && isInterludeHeadReady()) || preloadTimedOut)) {
+  while (!pageDisposed && !preloader.isCompleted() && !((assetsReady && isInterludeHeadReady() && (dawnHdriReady || isMobile)) || preloadTimedOut)) {
     preloader.setPhase('assets', rawLoadProgress);
     preloader.setPhase('interlude', getInterludeHeadRatio());
     await yieldToPaint(1);
@@ -895,18 +899,16 @@ async function bootOpeningExperience() {
   preloader.setPhase('assets', 1.0);
   preloader.setPhase('interlude', 1.0);
 
-  // Step 9: Non-blocking visible texture upload ONLY (defer heavy shader compile & 4xMSAA FBO until entering 3D!)
+  // Step 9: Full time-sliced GPU warmup (IBL + textures + ALL Acts 1-4 shaders + 1 hidden render frame)
   if (!preloader.isCompleted()) {
     await warmUpSceneIncrementally({
-      renderer,
-      scene,
-      camera,
-      renderOne3DFrame: null,
-      compileShaders: false,
+      renderer, scene, camera, renderOne3DFrame,
+      beforeCompile: () => { ensureEnvironmentIbl(); },
+      compileShaders: true, includeHiddenMaterials: true,
       getPageDisposed: () => pageDisposed || preloader.isCompleted(),
       onProgress: (f) => preloader.setPhase('warmup', f),
       onNote: (n) => preloader.setNote(n),
-      texturesPerFrame: isMobile ? 2 : 3
+      texturesPerFrame: isMobile ? 3 : 4, materialsPerBatch: isMobile ? 2 : 4
     });
   }
   if (pageDisposed) return;

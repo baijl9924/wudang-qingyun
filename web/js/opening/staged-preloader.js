@@ -29,10 +29,10 @@ export function yieldToPaint(frames = 1) {
 }
 
 const PHASE_WEIGHTS = {
-  build: 0.30,
-  assets: 0.30,
-  interlude: 0.15,
-  warmup: 0.25
+  build: 0.22,
+  assets: 0.24,
+  interlude: 0.12,
+  warmup: 0.42
 };
 
 function clamp01(v) {
@@ -49,6 +49,7 @@ export function createStagedPreloader({
   heroVeilEl = null,
   entryMistVeilEl = null,
   prefersReduced = false,
+  minDurationSec = null,
   onComplete = null
 } = {}) {
   const phases = {
@@ -58,7 +59,9 @@ export function createStagedPreloader({
     warmup: 0
   };
 
+  const settleSec = minDurationSec !== null ? Math.max(0, Number(minDurationSec) || 0) : (prefersReduced ? 0 : 3.4);
   let pct = 0;
+  let elapsedSec = 0;
   let readyForReveal = false;
   let completed = false;
   let lastShownInt = -1;
@@ -89,14 +92,19 @@ export function createStagedPreloader({
   }
 
   function computeTargetPct() {
-    if (readyForReveal) return 100.0;
+    if (readyForReveal) {
+      if (settleSec > 0 && elapsedSec < settleSec) {
+        return Math.min(96.0, 6.0 + (elapsedSec / settleSec) * 90.0);
+      }
+      return 100.0;
+    }
     const weighted =
       phases.build * PHASE_WEIGHTS.build +
       phases.assets * PHASE_WEIGHTS.assets +
       phases.interlude * PHASE_WEIGHTS.interlude +
       phases.warmup * PHASE_WEIGHTS.warmup;
-    // Smoothly cap at 98.5% until warmup + GPU drain explicitly unlocks reveal
-    return Math.min(98.5, 2.0 + weighted * 96.5);
+    // Smoothly cap at 97.5% until full warmup + GPU drain explicitly unlocks reveal
+    return Math.min(97.5, 2.0 + weighted * 95.5);
   }
 
   function setPhase(name, frac, note) {
@@ -142,18 +150,23 @@ export function createStagedPreloader({
     ticks += 1;
     // Strictly clamp dt so a single slower frame can never teleport the odometer
     const dt = Math.max(0.001, Math.min(0.034, Number.isFinite(rawDt) ? rawDt : 0.016));
+    elapsedSec += dt;
     const target = computeTargetPct();
     const gap = Math.max(0, target - pct);
+    const settling = readyForReveal && elapsedSec >= settleSec;
     if (gap > 0.001) {
-      // Measured chase while loading; snappy smooth finish once all assets & warmup are ready (avoids 2s wait on cached visits)
-      const minRate = readyForReveal ? 115.0 : 10.0;
-      const maxRate = readyForReveal ? 190.0 : 44.0;
-      const gain = readyForReveal ? 8.5 : 3.8;
+      // Unhurried, ceremonial glide during real build/warmup; dignified smooth finish once GPU settles
+      const minRate = settling ? 26.0 : 10.0;
+      const maxRate = settling ? 42.0 : 28.0;
+      const gain = settling ? 3.0 : 2.4;
       const rate = Math.max(minRate, Math.min(maxRate, gap * gain));
       pct = Math.min(target, pct + rate * dt);
     }
+    if (readyForReveal && !completed) {
+      setNote(pct < 82 ? '正在预热五幕云岚光影与着色管线……' : '云台初成，正在静候第一缕晓雾……');
+    }
     syncDom(pct);
-    if (readyForReveal && pct >= 99.6) {
+    if (settling && pct >= 99.6) {
       completeNow();
       return true;
     }
@@ -205,25 +218,39 @@ function collectTexturesFromMaterial(mat, outSet) {
  *   - `textures`: unique ready textures used by visible materials
  *   - `compileTargets`: one representative renderable object per unique material
  */
-export function collectVisibleWarmupTargets(root) {
+function getMaterialProgramKey(m) {
+  const customKey = typeof m.customProgramCacheKey === 'function' ? m.customProgramCacheKey() : '';
+  if (m.isShaderMaterial || m.isRawShaderMaterial) {
+    const vs = m.vertexShader || '';
+    const fs = m.fragmentShader || '';
+    return `${m.type}|${customKey}|${vs.length}:${vs.slice(0, 64)}|${fs.length}:${fs.slice(-64)}|${!!m.fog}|${!!m.transparent}|${m.side}|${!!m.toneMapped}`;
+  }
+  const obc = m.onBeforeCompile && m.onBeforeCompile !== Object.getPrototypeOf(m)?.onBeforeCompile
+    ? String(m.onBeforeCompile).length
+    : 0;
+  return `${m.type}|${customKey}|${obc}|${+!!m.map}${+!!m.normalMap}${+!!m.roughnessMap}${+!!m.metalnessMap}${+!!m.emissiveMap}${+!!m.alphaMap}${+!!m.aoMap}${+!!m.bumpMap}${+!!m.vertexColors}${+!!m.fog}${+!!m.transparent}${+!!m.flatShading}${+(m.clearcoat > 0)}|${m.side}`;
+}
+
+function collectWarmupTargets(root, includeHidden = false) {
   const texSet = new Set();
-  const seenMaterials = new Set();
+  const seenPrograms = new Set();
   const compileTargets = [];
 
   function walk(obj) {
-    if (!obj || obj.visible === false) return;
+    if (!obj || (!includeHidden && obj.visible === false)) return;
     if (obj.material && (obj.isMesh || obj.isPoints || obj.isLine || obj.isSprite)) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      let hasNewMat = false;
+      let hasNewProg = false;
       for (const m of mats) {
-        if (!m) continue;
+        if (!m || m.visible === false) continue;
         collectTexturesFromMaterial(m, texSet);
-        if (!seenMaterials.has(m)) {
-          seenMaterials.add(m);
-          hasNewMat = true;
+        const key = getMaterialProgramKey(m);
+        if (!seenPrograms.has(key)) {
+          seenPrograms.add(key);
+          hasNewProg = true;
         }
       }
-      if (hasNewMat) compileTargets.push(obj);
+      if (hasNewProg) compileTargets.push(obj);
     }
     const children = obj.children;
     if (children && children.length) {
@@ -238,17 +265,24 @@ export function collectVisibleWarmupTargets(root) {
   };
 }
 
+export function collectVisibleWarmupTargets(root) {
+  return collectWarmupTargets(root, false);
+}
+
 /**
- * Incrementally uploads visible textures and compiles visible shaders in tiny
- * per-frame micro-batches, then renders one hidden warmup frame and yields two
- * drain frames so the GPU command queue settles before the Hero mist lifts.
+ * Incrementally uploads textures and compiles unique shaders (optionally across
+ * culled Acts 2-4 subtrees too) in tiny per-frame micro-batches, then renders
+ * one hidden warmup frame and yields two drain frames so the GPU command queue
+ * settles before the Hero mist lifts.
  */
 export async function warmUpSceneIncrementally({
   renderer,
   scene,
   camera,
   renderOne3DFrame = null,
+  beforeCompile = null,
   compileShaders = true,
+  includeHiddenMaterials = false,
   getPageDisposed = () => false,
   onProgress = () => {},
   onNote = () => {},
@@ -257,11 +291,18 @@ export async function warmUpSceneIncrementally({
 } = {}) {
   if (!renderer || !scene || !camera || getPageDisposed()) return;
 
+  if (typeof beforeCompile === 'function') {
+    onNote('正在凝练武当晨岚天光与环境反射……');
+    try { await beforeCompile(); } catch (_) {}
+    await yieldToPaint(1);
+    if (getPageDisposed()) return;
+  }
+
   scene.updateMatrixWorld?.(true);
-  const { textures, compileTargets } = collectVisibleWarmupTargets(scene);
+  const { textures, compileTargets } = collectWarmupTargets(scene, includeHiddenMaterials);
 
   // Stage A: Micro-batched GPU texture uploads (lightweight VRAM upload without shader stall)
-  const texWeight = compileShaders ? 0.35 : 0.90;
+  const texWeight = compileShaders ? 0.28 : 0.90;
   onNote('正在温润青石纹理与水镜倒影……');
   if (typeof renderer.initTexture === 'function' && textures.length > 0) {
     const step = Math.max(1, texturesPerFrame | 0);
@@ -278,9 +319,9 @@ export async function warmUpSceneIncrementally({
     onProgress(texWeight);
   }
 
-  // Stage B (optional): Micro-batched visible shader compilation (targetScene = scene)
+  // Stage B (optional): Micro-batched shader compilation (targetScene = scene)
   if (compileShaders) {
-    onNote('正在点染云岚光影与着色管线……');
+    onNote('正在预热五幕云岚光影与着色管线……');
     if (compileTargets.length > 0) {
       const step = Math.max(1, materialsPerBatch | 0);
       const hasAsync = typeof renderer.compileAsync === 'function';
@@ -289,20 +330,35 @@ export async function warmUpSceneIncrementally({
         if (getPageDisposed()) return;
         const end = Math.min(compileTargets.length, i + step);
         const batch = compileTargets.slice(i, end);
-        if (hasAsync) {
-          const jobs = [];
+        const restored = [];
+        if (includeHiddenMaterials) {
           for (const obj of batch) {
-            try {
-              jobs.push(renderer.compileAsync(obj, camera, scene).catch(() => {}));
-            } catch (_) {}
-          }
-          if (jobs.length) await Promise.all(jobs);
-        } else if (hasSync) {
-          for (const obj of batch) {
-            try { renderer.compile(obj, camera, scene); } catch (_) {}
+            for (let cur = obj; cur && cur !== scene; cur = cur.parent) {
+              if (cur.visible === false) {
+                restored.push(cur);
+                cur.visible = true;
+              }
+            }
           }
         }
-        onProgress(0.35 + 0.49 * (end / compileTargets.length));
+        try {
+          if (hasAsync) {
+            const jobs = [];
+            for (const obj of batch) {
+              try {
+                jobs.push(renderer.compileAsync(obj, camera, scene).catch(() => {}));
+              } catch (_) {}
+            }
+            if (jobs.length) await Promise.all(jobs);
+          } else if (hasSync) {
+            for (const obj of batch) {
+              try { renderer.compile(obj, camera, scene); } catch (_) {}
+            }
+          }
+        } finally {
+          for (let r = restored.length - 1; r >= 0; r--) restored[r].visible = false;
+        }
+        onProgress(texWeight + 0.56 * (end / compileTargets.length));
         await yieldToPaint(1);
       }
     } else {

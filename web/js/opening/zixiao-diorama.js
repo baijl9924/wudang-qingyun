@@ -774,6 +774,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   return {
     root, hallMesh, hallMat, peakMesh,
     censerGroup: censer.group, censerPos: censer.group.position,
+    ensurePreloaded: () => { ensureBackdropTextures(); blenderAssets.ensureLoaded(); },
     hotspotEntries, showDetailForHotspot, replayDetailInk, triggerCenserPlume, update, dispose
   };
 }

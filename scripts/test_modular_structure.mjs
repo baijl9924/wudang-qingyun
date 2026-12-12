@@ -605,15 +605,17 @@ async function testOpeningFactoriesRuntime() {
     const visTex = new THREE.Texture({ width: 16, height: 16 });
     const hidTex = new THREE.Texture({ width: 16, height: 16 });
     const visMat = new THREE.MeshBasicMaterial({ map: visTex });
-    const hidMat = new THREE.MeshBasicMaterial({ map: hidTex });
+    const visCloneMat = visMat.clone();
+    const hidMat = new THREE.MeshStandardMaterial({ map: hidTex });
     const visMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), visMat);
+    const visCloneMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), visCloneMat);
     const hidGroup = new THREE.Group();
     hidGroup.visible = false;
     hidGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hidMat));
-    warmScene.add(visMesh, hidGroup);
+    warmScene.add(visMesh, visCloneMesh, hidGroup);
     const targets = collectVisibleWarmupTargets(warmScene);
     assert.equal(targets.textures.length, 1, 'Visible warmup must collect only visible textures');
-    assert.equal(targets.compileTargets.length, 1, 'Visible warmup must skip hidden subtrees');
+    assert.equal(targets.compileTargets.length, 1, 'Visible warmup must skip hidden subtrees and deduplicate identical cloned shader programs');
     let initTexCalls = 0, compileAsyncCalls = 0, warmRenderCalls = 0;
     const prevRafWarm = globalThis.requestAnimationFrame;
     globalThis.requestAnimationFrame = undefined;
@@ -637,6 +639,29 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(initTexCalls, 1, 'Warmup must upload visible textures via initTexture');
     assert.equal(compileAsyncCalls, 1, 'Warmup must compile visible materials via compileAsync');
     assert.equal(warmRenderCalls, 1, 'Warmup must execute 1 hidden renderOne3DFrame before reveal');
+    // Full-scene pre-warming (includeHiddenMaterials: true) must precompile hidden Acts 2-4 shaders AND restore visible=false before rendering
+    let fullCompileCalls = 0, hiddenWasRestoredBeforeRender = false;
+    globalThis.requestAnimationFrame = undefined;
+    try {
+      await warmUpSceneIncrementally({
+        renderer: {
+          initTexture: () => {},
+          compileAsync: async (obj, _c, targetSc) => {
+            assert.equal(targetSc, warmScene, 'Full-scene compileAsync must pass targetScene');
+            assert.equal(obj.visible, true, 'Target mesh must be visible during compileAsync');
+            fullCompileCalls += 1;
+          }
+        },
+        scene: warmScene,
+        camera,
+        includeHiddenMaterials: true,
+        renderOne3DFrame: () => { hiddenWasRestoredBeforeRender = (hidGroup.visible === false); }
+      });
+    } finally {
+      globalThis.requestAnimationFrame = prevRafWarm;
+    }
+    assert.equal(fullCompileCalls, 2, 'Full-scene warmup must compile both visible and hidden-act materials');
+    assert.equal(hiddenWasRestoredBeforeRender, true, 'Full-scene warmup must restore hidGroup.visible=false before hidden warmup frame');
     pre.markReadyForReveal();
     for (let i = 0; i < 160 && !pre.isCompleted(); i++) pre.tick(0.032);
     assert.equal(pCompleted, true, 'Preloader must smoothly reach 100% and invoke onComplete');
