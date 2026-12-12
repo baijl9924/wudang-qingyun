@@ -6,7 +6,7 @@
  *   墨黛 #141920 | 云宣 #F6F1E7 | 朱墙 #8C2D23 | 鎏金 #D4AF6A
  */
 
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=4';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=5';
 
 const CHAPTERS = [
   {
