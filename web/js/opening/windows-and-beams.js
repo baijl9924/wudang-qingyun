@@ -1,11 +1,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE4_Y, WINDOWS } from './scene-data.js?v=9';
+import { TERRACE4_Y, WINDOWS, redWallCenterX } from './scene-data.js?v=9';
+import {
+  PORTAL_WALL_HALF_T,
+  createPortalMaterials,
+  createWindowSpotConeMaterial,
+  createWindowVistaMaterial,
+  buildAct1PortalAssembly,
+  applyMingBifoldPose
+} from './portal-windows.js?v=1';
 
 export function buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1, materials }) {
   const {
     slateWallMat, basaltWallMat, stoneMat, bronzeMat, timberMat, lampGlowMat, MAX_SPOTS, spotLiftArr,
-    stoneDiff, stoneNor, stoneRough, woodDiff, woodNor, woodRough
+    stoneDiff, stoneNor, stoneRough, woodDiff, woodNor, woodRough,
+    emeraldTileMat, glazedTileMat, redPillarMat, eaveSoffitMat
   } = materials;
 
 /* ============================================================================
@@ -19,249 +28,121 @@ const lampHardwareMat = new THREE.MeshStandardMaterial({
   metalness: 0.78,
   envMapIntensity: 0.95
 });
+const portalMats = createPortalMaterials({
+  stoneDiff, stoneNor, stoneRough, woodDiff, woodNor, woodRough,
+  emeraldTileMat, glazedTileMat, redPillarMat, eaveSoffitMat
+});
 
 WINDOWS.forEach((win, winIdx) => {
-  const grp = new THREE.Group();
-  grp.position.set(win.pos[0], win.pos[1], win.pos[2]);
-  grp.rotation.y = win.rotY;
+  const isAct1Portal = win.actId === 'act1';
+  const WALL_HALF_T = PORTAL_WALL_HALF_T;
 
-  // Hollow 4-rail bronze museum frame (own cloned material so focused painting frame softly glows!)
+  // Compute exact wall-centerline portal alignment matching terrace-architecture.js's punched hole!
+  let portalCenterX = win.pos[0];
+  let portalRotY = win.rotY;
+  if (isAct1Portal) {
+    const az = win.pos[2];
+    const halfBay = win.w * 0.5 + 0.28;
+    const zA = az + halfBay;
+    const zB = az - halfBay;
+    const xA = redWallCenterX(zA);
+    const xB = redWallCenterX(zB);
+    portalCenterX = (xA + xB) * 0.5;
+    portalRotY = Math.atan2(-(zA - zB), xA - xB);
+  }
+
+  const grp = new THREE.Group();
+  const mountGrp = new THREE.Group();
+  if (isAct1Portal) {
+    // mountGrp centered dead-on inside the 62cm punched red wall hole (z = +0.31 courtyard face, z = -0.31 back face)
+    mountGrp.position.set(portalCenterX, win.pos[1], win.pos[2]);
+    mountGrp.rotation.y = portalRotY;
+    // grp holds the recessed 2.5D parallax diorama vista inside the chamber
+    grp.position.set(portalCenterX, win.pos[1], win.pos[2]);
+    grp.rotation.y = portalRotY;
+  } else {
+    grp.position.set(win.pos[0], win.pos[1], win.pos[2]);
+    grp.rotation.y = win.rotY;
+    mountGrp.position.set(win.pos[0], win.pos[1], win.pos[2]);
+    mountGrp.rotation.y = win.rotY;
+  }
+
+  // Hollow 4-rail bronze frame (in Act 1 Portal: clean stepped threshold fillet at z = +0.345 -> ZERO coplanar overlap!)
   const frameMat = bronzeMat.clone();
-  const border = 0.075;
-  const fDepth = 0.09;
+  const border = isAct1Portal ? 0.026 : 0.075;
+  const fDepth = isAct1Portal ? 0.032 : 0.09;
+  const railZ = isAct1Portal ? WALL_HALF_T + 0.042 : 0.02;
   const topRail = new THREE.Mesh(new THREE.BoxGeometry(win.w + border * 2, border, fDepth), frameMat);
-  topRail.position.set(0, (win.h + border) * 0.5, 0.02);
+  topRail.position.set(0, (win.h + border) * 0.5, railZ);
   const botRail = new THREE.Mesh(new THREE.BoxGeometry(win.w + border * 2, border, fDepth), frameMat);
-  botRail.position.set(0, -(win.h + border) * 0.5, 0.02);
+  botRail.position.set(0, -(win.h + border) * 0.5, railZ);
   const leftRail = new THREE.Mesh(new THREE.BoxGeometry(border, win.h, fDepth), frameMat);
-  leftRail.position.set(-(win.w + border) * 0.5, 0, 0.02);
+  leftRail.position.set(-(win.w + border) * 0.5, 0, railZ);
   const rightRail = new THREE.Mesh(new THREE.BoxGeometry(border, win.h, fDepth), frameMat);
-  rightRail.position.set((win.w + border) * 0.5, 0, 0.02);
+  rightRail.position.set((win.w + border) * 0.5, 0, railZ);
   for (const r of [topRail, botRail, leftRail, rightRail]) {
     r.castShadow = true;
     r.receiveShadow = true;
   }
-  grp.add(topRail, botRail, leftRail, rightRail);
-
-  // Wall-anchored static mount group for cantilevered museum picture-lamp, arms & spotlight cone
-  // (stays firmly bolted to the wall when the painting glides forward +0.36m during close inspection!)
-  const mountGrp = new THREE.Group();
-  mountGrp.position.set(win.pos[0], win.pos[1], win.pos[2]);
-  mountGrp.rotation.y = win.rotY;
-
-  const lampW = win.w * 0.46;
-  const lampY = win.h * 0.5 + 0.30;
-  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(lampW, 0.032, 0.056), lampHardwareMat);
-  lampBar.position.set(0, lampY, 0.30);
-  lampBar.castShadow = true;
-  const lampFilament = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.86, 0.012, 0.028), lampGlowMat);
-  lampFilament.position.set(0, lampY - 0.018, 0.30);
-  for (const ax of [-lampW * 0.34, lampW * 0.34]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.020, 0.30), lampHardwareMat);
-    arm.position.set(ax, lampY + 0.006, 0.15);
-    const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.020, 10), lampHardwareMat);
-    rosette.rotation.x = Math.PI / 2;
-    rosette.position.set(ax, lampY + 0.006, 0.01);
-    mountGrp.add(arm, rosette);
+  if (isAct1Portal) {
+    mountGrp.add(topRail, botRail, leftRail, rightRail);
+  } else {
+    grp.add(topRail, botRail, leftRail, rightRail);
   }
-  // Soft overhead warm-gold gallery spotlight wash cone (signals clickable artwork from afar!)
-  const spotConeMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: {
-      uTime: { value: 0 },
-      uIntensity: { value: 0.25 }
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uIntensity;
-      varying vec2 vUv;
-      void main() {
-        float y = 1.0 - vUv.y; // 0 at lamp -> 1 at bottom of frame
-        float halfW = mix(0.20, 0.50, y);
-        float x = abs(vUv.x - 0.5);
-        float cone = (1.0 - smoothstep(halfW * 0.35, halfW, x)) * smoothstep(0.0, 0.08, y) * (1.0 - smoothstep(0.28, 1.0, y));
-        float pulse = 0.88 + 0.12 * sin(uTime * 1.6);
-        float a = cone * uIntensity * pulse;
-        if (a < 0.003) discard;
-        gl_FragColor = vec4(vec3(1.0, 0.84, 0.48), a);
-      }
-    `
-  });
-  const spotCone = new THREE.Mesh(new THREE.PlaneGeometry(win.w * 1.38, win.h * 1.32), spotConeMat);
-  spotCone.position.set(0, 0.14, 0.14);
-  spotCone.renderOrder = 4;
-  mountGrp.add(lampBar, lampFilament, spotCone);
+
+  // Soft overhead warm-gold wash cone (Act 1 Portal: volumetric slanted dawn sunbeam shafts inside chamber!)
+  const spotConeMat = createWindowSpotConeMaterial(isAct1Portal);
+
+  let leftBifold = null;
+  let rightBifold = null;
+  let portalMistMat = null;
+  let hitPlane = null;
+
+  if (isAct1Portal) {
+    const built = buildAct1PortalAssembly({
+      win,
+      winIdx,
+      grp,
+      mountGrp,
+      spotConeMat,
+      bronzeMat,
+      portalMats
+    });
+    leftBifold = built.leftBifold;
+    rightBifold = built.rightBifold;
+    portalMistMat = built.portalMistMat;
+    hitPlane = built.hitPlane;
+  } else {
+    const lampW = win.w * 0.46;
+    const lampY = win.h * 0.5 + 0.30;
+    const lampBar = new THREE.Mesh(new THREE.BoxGeometry(lampW, 0.032, 0.056), lampHardwareMat);
+    lampBar.position.set(0, lampY, 0.30);
+    lampBar.castShadow = true;
+    const lampFilament = new THREE.Mesh(new THREE.BoxGeometry(lampW * 0.86, 0.012, 0.028), lampGlowMat);
+    lampFilament.position.set(0, lampY - 0.018, 0.30);
+    for (const ax of [-lampW * 0.34, lampW * 0.34]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.020, 0.30), lampHardwareMat);
+      arm.position.set(ax, lampY + 0.006, 0.15);
+      const rosette = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.020, 10), lampHardwareMat);
+      rosette.rotation.x = Math.PI / 2;
+      rosette.position.set(ax, lampY + 0.006, 0.01);
+      mountGrp.add(arm, rosette);
+    }
+    const spotCone = new THREE.Mesh(new THREE.PlaneGeometry(win.w * 1.38, win.h * 1.32), spotConeMat);
+    spotCone.position.set(0, 0.14, 0.14);
+    spotCone.renderOrder = 4;
+    mountGrp.add(lampBar, lampFilament, spotCone);
+  }
   scene.add(mountGrp);
 
   const tex = loadTex(win.img, true);
-  // LIVING PALACE PAINTING SHADER:
-  // Corridor: subtle living cloud/foliage breath + overhead museum spotlight
-  // Focused Click: Song Xuan-paper ink-line blueprint (白描) -> mineral brushwork bloom (丹青) -> sunlit photo + cursor loupe!
-  const mat = new THREE.ShaderMaterial({
-    uniforms: {
-      uMap: { value: tex },
-      uTime: { value: 0 },
-      uHover: { value: 0 },
-      uLit: { value: 0.45 },
-      uInspect: { value: 0 },
-      uAnim: { value: 1.0 },
-      uCurUv: { value: new THREE.Vector3(0.5, 0.5, 0.0) },
-      uAspect: { value: win.w / win.h },
-      uParallax: { value: new THREE.Vector2(0, 0) },
-      uFogColor: { value: fogAct1.clone() },
-      uFogDensity: { value: 0.0085 }
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vW;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vW = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uMap;
-      uniform float uTime;
-      uniform float uHover;
-      uniform float uLit;
-      uniform float uInspect;
-      uniform float uAnim;
-      uniform vec3 uCurUv;
-      uniform float uAspect;
-      uniform vec2 uParallax;
-      uniform vec3 uFogColor;
-      uniform float uFogDensity;
-      varying vec2 vUv;
-      varying vec3 vW;
+  const mat = createWindowVistaMaterial({ tex, win, isPortal: isAct1Portal, fogAct1 });
 
-      float ph(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float pn(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(ph(i), ph(i + vec2(1.0, 0.0)), f.x),
-                   mix(ph(i + vec2(0.0, 1.0)), ph(i + vec2(1.0, 1.0)), f.x), f.y);
-      }
-      float fbm(vec2 p) { return pn(p) * 0.56 + pn(p * 2.1 + 3.1) * 0.30 + pn(p * 4.2 + 7.4) * 0.14; }
-
-      void main() {
-        float t = uTime;
-        float live = 0.42 + 0.58 * max(max(uHover, uInspect), uLit * 0.72);
-        vec2 q = vUv * vec2(uAspect, 1.0);
-
-        // 1. Organic flowing brushwork motion + subtle museum-loupe magnification right under Bagua cursor!
-        vec2 fl = vec2(
-          fbm(q * 2.4 + vec2(t * 0.085, 0.0)) - 0.5,
-          fbm(q * 2.4 + vec2(5.2, 1.7) - vec2(0.0, t * 0.065)) - 0.5
-        );
-        float skyWeight = smoothstep(0.12, 0.88, vUv.y) * 0.85 + 0.15;
-        float breath = 1.0 - 0.016 * (0.5 + 0.5 * sin(t * 0.55 + vW.z * 0.25)) * live;
-        vec2 pUv = (vUv - 0.5) * breath + 0.5
-                 + uParallax * (0.011 * skyWeight * (1.0 - uInspect * 0.5))
-                 + fl * (0.009 * live * skyWeight);
-
-        // Subtle tactile 1.06x optical loupe zoom + sunlit gallery spot under Bagua cursor during inspection!
-        vec2 cd = (vUv - uCurUv.xy) * vec2(uAspect, 1.0);
-        float cr2 = dot(cd, cd);
-        float loupe = exp(-cr2 * 16.0) * uCurUv.z * uInspect;
-        pUv -= (cd / vec2(uAspect, 1.0)) * loupe * 0.042;
-        pUv = clamp(pUv, vec2(0.006), vec2(0.994));
-
-        vec3 img = texture2D(uMap, pUv).rgb;
-        vec3 paintDab = texture2D(uMap, clamp(pUv + fl * 0.007, vec2(0.006), vec2(0.994))).rgb;
-        vec3 col = mix(img, paintDab, 0.22 * live * (1.0 - uInspect * 0.55));
-
-        // 2. LIVE SONG-DYNASTY WET-INK XUAN-PAPER DIFFUSION (界画白描墨稿 -> 宣纸水墨晕染 -> 丹青实景武当!)
-        if (uInspect > 0.005 && uAnim < 0.998) {
-          // 4-neighbor architectural fine-line ink drawing (界画白描) on warm woven Xuan paper
-          vec2 px = vec2(0.0020, 0.0020 * uAspect);
-          float lL = dot(texture2D(uMap, clamp(pUv - vec2(px.x, 0.0), 0.004, 0.996)).rgb, vec3(0.299, 0.587, 0.114));
-          float lR = dot(texture2D(uMap, clamp(pUv + vec2(px.x, 0.0), 0.004, 0.996)).rgb, vec3(0.299, 0.587, 0.114));
-          float lD = dot(texture2D(uMap, clamp(pUv - vec2(0.0, px.y), 0.004, 0.996)).rgb, vec3(0.299, 0.587, 0.114));
-          float lU = dot(texture2D(uMap, clamp(pUv + vec2(0.0, px.y), 0.004, 0.996)).rgb, vec3(0.299, 0.587, 0.114));
-          float edgeInk = smoothstep(0.032, 0.18, abs(lR - lL) + abs(lU - lD));
-          float lum = dot(img, vec3(0.299, 0.587, 0.114));
-          float paperFiber = 0.935 + 0.065 * (pn(vUv * vec2(380.0, 280.0)) * 0.65 + pn(vUv * vec2(90.0, 70.0)) * 0.35);
-
-          // Authentic Song monochrome Xuan-paper sketch (warm cream paper + fine pine-soot ink + light ink wash)
-          vec3 xuanPaper = vec3(0.86, 0.82, 0.74) * paperFiber;
-          vec3 inkWash = mix(xuanPaper, vec3(0.11, 0.15, 0.19), clamp((1.0 - lum) * 0.42 + edgeInk * 0.78, 0.0, 0.92));
-
-          // Domain-warped organic wet-on-wet ink diffusion (水墨晕染 — ZERO grid/dots, pure flowing Xuan wash!)
-          vec2 warp = vec2(
-            fbm(q * 2.1 + vec2(1.4, 3.2)),
-            fbm(q * 2.1 + vec2(5.8, 2.7))
-          ) - 0.5;
-          float cloudWash = fbm((q + warp * 0.58) * 2.35 + vec2(0.8, -0.4));
-          float fineBleed = fbm((q + warp * 0.35) * 6.8 + vec2(3.1, 7.4));
-
-          // Blooms organically from center plaque/architecture outward along curved Xuan paper grain
-          float rad = length((vUv - vec2(0.5, 0.50)) * vec2(0.88, 1.05));
-          float field = rad * 0.54 + cloudWash * 0.38 + fineBleed * 0.14;
-          float front = uAnim * 1.24 - 0.06;
-
-          // Smooth wet-paper pigment saturation + subtle wet-water absorption halo ahead of color
-          float colorMask = smoothstep(field - 0.08, field + 0.06, front);
-          float wetRim = smoothstep(field - 0.14, field - 0.01, front) * (1.0 - smoothstep(field - 0.01, field + 0.08, front));
-          float fadeEnd = 1.0 - smoothstep(0.84, 1.0, uAnim);
-
-          // Slightly desaturated mineral-celadon intermediate wash that blooms into full crisp color
-          vec3 mineralTone = mix(vec3(lum) * vec3(0.76, 0.86, 0.85), col, smoothstep(0.28, 0.88, colorMask));
-          vec3 revealCol = mix(inkWash, mineralTone, colorMask);
-          // Subtle wet-paper ink edge + whisper-fine sunlit gold leaf glint right at the blooming boundary
-          revealCol = mix(revealCol, revealCol * vec3(0.84, 0.82, 0.78) + vec3(0.56, 0.40, 0.14) * 0.42, wetRim * fadeEnd * 0.85);
-          col = mix(col, revealCol, uInspect);
-        }
-
-        // 3. Drifting sunlight, silky periodic diagonal gallery-glass highlight sweep (高光扫掠 -> invites click!) & cursor beam
-        float sunWave = fbm(q * 1.6 + vec2(-t * 0.11, t * 0.04));
-        float mistRibbon = smoothstep(0.46, 0.84, sunWave) * smoothstep(0.28, 0.96, vUv.y);
-        col += vec3(0.96, 0.94, 0.88) * mistRibbon * (0.08 + 0.04 * live) * (1.0 - uInspect * 0.45);
-
-        // Periodic aristocratic warm-gold sheen gliding diagonally across nearby clickable paintings!
-        float sweepCycle = mod(t * 0.22 + vW.z * 0.07, 1.35);
-        float diagCoord = vUv.x * 0.72 + vUv.y * 0.52;
-        float sheenBand = exp(-pow((diagCoord - (sweepCycle - 0.12)) / 0.095, 2.0));
-        float sheenAmt = sheenBand * smoothstep(0.25, 0.85, uLit) * (1.0 - uInspect) * (0.16 + 0.14 * uHover);
-        // Subtle warm golden inner border shimmer when approaching or hovering
-        float borderDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-        float goldEdgeGlint = (1.0 - smoothstep(0.0, 0.055, borderDist)) * (0.14 * smoothstep(0.35, 0.9, uLit) + 0.28 * uHover) * (1.0 - uInspect);
-        col += vec3(1.0, 0.91, 0.68) * (sheenAmt + goldEdgeGlint);
-        col *= 1.0 + loupe * 0.14 + uHover * (1.0 - uInspect) * 0.10;
-
-        // 4. Fine archival silk-canvas weave grain + real overhead gallery spotlight ellipse!
-        float weave = 0.97 + 0.045 * ph(floor(vUv * vec2(780.0, 560.0)));
-        vec2 sq = vUv - vec2(0.5, 1.04);
-        float spot = exp(-dot(sq * vec2(1.15, 0.92), sq * vec2(1.15, 0.92)) * 1.45);
-        vec3 lampTint = mix(vec3(0.84, 0.88, 0.92), vec3(1.07, 1.03, 0.96), mix(0.35 + 0.65 * spot, 0.95, max(uHover, uInspect)));
-        col *= lampTint * weave * mix(0.82, 1.04, max(uLit, uInspect));
-
-        // Soft recessed museum inner-bevel edge shadow
-        float edge = smoothstep(0.0, 0.04, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
-        col *= mix(0.78, 1.0, edge);
-        col = min(col, vec3(0.98));
-
-        // Clear atmospheric fog away completely when inspecting close up!
-        float dist = length(cameraPosition - vW);
-        float fd = uFogDensity * dist * (1.0 - uInspect * 0.92);
-        col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.72));
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  });
-
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(win.w, win.h), mat);
-  plane.position.z = 0.05;
+  const planeGeo = isAct1Portal
+    ? new THREE.PlaneGeometry(win.w * 1.92, win.h * 1.44, 56, 40)
+    : new THREE.PlaneGeometry(win.w, win.h);
+  const plane = new THREE.Mesh(planeGeo, mat);
+  plane.position.z = isAct1Portal ? 0.0 : 0.05;
   plane.userData = { kind: 'window', win, group: grp };
   grp.add(plane);
 
@@ -281,22 +162,42 @@ WINDOWS.forEach((win, winIdx) => {
   }
 
   scene.add(grp);
-  interactables.push(plane);
-  const basePos = grp.position.clone();
-  const baseQuat = grp.quaternion.clone();
+  interactables.push(isAct1Portal && hitPlane ? hitPlane : plane);
+
+  const baseQuat = mountGrp.quaternion.clone();
   const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(baseQuat).normalize();
+  const rightVec = new THREE.Vector3(1, 0, 0).applyQuaternion(baseQuat).normalize();
+  // For Act 1 Portal, basePos anchors cleanly on the courtyard threshold (z = +0.31) so labels, audio & inspect camera align!
+  const basePos = isAct1Portal
+    ? mountGrp.position.clone().addScaledVector(normal, WALL_HALF_T)
+    : grp.position.clone();
+  if (isAct1Portal) {
+    grp.position.copy(basePos).addScaledVector(normal, -1.04);
+  }
+
   windowEntries.push({
     win,
     winIdx,
+    isPortal: isAct1Portal,
     group: grp,
     mountGrp,
     plane,
+    hitPlane: hitPlane || plane,
     mat,
     frameMat,
     spotConeMat,
+    portalMistMat,
+    leftBifold,
+    rightBifold,
+    portalOpenT: 0.24,
+    inspectStartOpenT: 0.24,
+    wasFocused: false,
+    prevAnimVal: 1.0,
+    replayingCloseOpen: false,
     basePos,
     baseQuat,
     normal,
+    rightVec,
     hoverVal: 0,
     litVal: 0.45,
     inspectMix: 0,
@@ -668,6 +569,7 @@ let beamsFocusMix = 0.0;
 const tmpEuler = new THREE.Euler();
 const tmpQuat = new THREE.Quaternion();
 const tmpTargetQuat = new THREE.Quaternion();
+const tmpToCam = new THREE.Vector3();
 
 function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity, state }) {
   if (state.inspecting && state.inspecting.kind === 'window') {
@@ -675,7 +577,7 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity
   }
   for (const we of windowEntries) {
     const isFocused = Boolean(state.inspecting && state.inspecting.kind === 'window' && state.inspecting.win === we.win);
-    const targetH = (state.hoveredObj === we.plane || isFocused) ? 1.0 : 0.0;
+    const targetH = (state.hoveredObj === we.hitPlane || state.hoveredObj === we.plane || isFocused) ? 1.0 : 0.0;
     we.hoverVal += (targetH - we.hoverVal) * Math.min(1, dt * 5.0);
     we.inspectMix = THREE.MathUtils.damp(we.inspectMix, isFocused ? 1.0 : 0.0, 5.2, dt);
 
@@ -685,28 +587,105 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity
       we.animVal = 1.0;
     }
 
-    const lift = we.inspectMix * 0.36;
     if (typeof we.winIdx === 'number' && we.winIdx < MAX_SPOTS) {
       spotLiftArr[we.winIdx] = we.inspectMix;
     }
-    we.group.position.copy(we.basePos).addScaledVector(we.normal, lift);
-    const targetTX = isFocused ? state.mouseSmooth.x * 0.062 : 0.0;
-    const targetTY = isFocused ? -state.mouseSmooth.y * 0.042 : 0.0;
-    we.tiltX = THREE.MathUtils.damp(we.tiltX, targetTX, 5.5, dt);
-    we.tiltY = THREE.MathUtils.damp(we.tiltY, targetTY, 5.5, dt);
-    tmpEuler.set(we.tiltY, we.tiltX, 0);
-    tmpQuat.setFromEuler(tmpEuler);
-    tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
-    we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
 
-    const distW = Math.hypot(camera.position.x - we.win.pos[0], camera.position.z - we.win.pos[2]);
+    const distW = Math.hypot(camera.position.x - we.basePos.x, camera.position.z - we.basePos.z);
     const nearBeacon = (1.0 - THREE.MathUtils.smoothstep(distW, 12.0, 25.0)) * (1.0 - we.inspectMix);
-    const frameBreath = 0.5 + 0.5 * Math.sin(t * 2.1 + we.win.pos[2] * 0.4);
-    const glowAmt = Math.max(nearBeacon * (0.36 + 0.34 * frameBreath), we.hoverVal * 0.95, we.inspectMix * 0.72);
-    we.frameMat.emissive.setHex(0xe2b155);
-    we.frameMat.emissiveIntensity = glowAmt * 0.56;
-    we.spotConeMat.uniforms.uTime.value = t;
-    we.spotConeMat.uniforms.uIntensity.value = (nearBeacon * 0.24 + we.hoverVal * 0.16) * (1.0 - we.inspectMix);
+
+    if (we.isPortal) {
+      if (isFocused && !we.wasFocused) {
+        we.inspectStartOpenT = we.portalOpenT;
+        we.replayingCloseOpen = false;
+      } else if (isFocused && we.animVal < we.prevAnimVal - 0.15) {
+        we.replayingCloseOpen = true;
+      }
+      if (!isFocused || we.animVal >= 0.96) {
+        we.replayingCloseOpen = false;
+      }
+      we.wasFocused = isFocused;
+      we.prevAnimVal = we.animVal;
+
+      // 1. Outward-folding 4-leaf Ming bifold shutter choreography (ZERO clipping with recessed 2.5D vista!):
+      const walkOpen = 1.0 - THREE.MathUtils.smoothstep(distW, 8.0, 22.0);
+      let targetOpenT;
+      if (isFocused) {
+        if (we.replayingCloseOpen) {
+          // Ceremonial replay ("推窗拨云"): smooth close (0.00..0.22) -> dramatic bifold throw-open (0.22..0.72) synced with parting clouds!
+          if (we.animVal < 0.22) {
+            targetOpenT = 0.04;
+          } else {
+            const u = THREE.MathUtils.clamp((we.animVal - 0.22) / 0.50, 0, 1);
+            targetOpenT = 0.04 + (u * u * (3.0 - 2.0 * u)) * 0.96;
+          }
+        } else {
+          // Initial click from corridor: exact S-curve from current corridor angle straight to 100% open!
+          const u = THREE.MathUtils.clamp(we.animVal / 0.50, 0, 1);
+          targetOpenT = THREE.MathUtils.lerp(we.inspectStartOpenT, 1.0, u * u * (3.0 - 2.0 * u));
+        }
+      } else {
+        targetOpenT = Math.min(0.82, Math.max(0.22 + walkOpen * 0.44, 0.22 + we.hoverVal * 0.56));
+      }
+      const openRate = we.replayingCloseOpen && we.animVal < 0.22 ? 9.5 : 5.2;
+      we.portalOpenT = THREE.MathUtils.damp(we.portalOpenT, targetOpenT, openRate, dt);
+      applyMingBifoldPose(we.leftBifold, we.rightBifold, we.portalOpenT);
+
+      // 2. Recessed 2.5D relief vista sits deeply behind the 62cm wall (huge corridor parallax!) and frames full edge-to-edge on inspect!
+      const recessOffset = THREE.MathUtils.lerp(-1.04, -0.34, we.inspectMix);
+      we.group.position.copy(we.basePos).addScaledVector(we.normal, recessOffset);
+      const scaleX = THREE.MathUtils.lerp(1.0, 0.555, we.inspectMix); // 1.92 * 0.555 = 1.065 (clean uncropped full width!)
+      const scaleY = THREE.MathUtils.lerp(1.0, 0.735, we.inspectMix); // 1.44 * 0.735 = 1.058 (clean edge-to-edge height!)
+      we.group.scale.set(scaleX, scaleY, 1.0);
+
+      // Subtle tilt inside open portal during close inspection
+      const targetTX = isFocused ? state.mouseSmooth.x * 0.045 : 0.0;
+      const targetTY = isFocused ? -state.mouseSmooth.y * 0.032 : 0.0;
+      we.tiltX = THREE.MathUtils.damp(we.tiltX, targetTX, 5.5, dt);
+      we.tiltY = THREE.MathUtils.damp(we.tiltY, targetTY, 5.5, dt);
+      tmpEuler.set(we.tiltY, we.tiltX, 0);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
+      we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
+
+      // Compute camera view-angle relative to portal plane for live 2.5D tangent-space depth parallax!
+      tmpToCam.subVectors(camera.position, we.basePos).normalize();
+      const vx = THREE.MathUtils.clamp(tmpToCam.dot(we.rightVec), -0.85, 0.85);
+      const vy = THREE.MathUtils.clamp(tmpToCam.y, -0.5, 0.5);
+      we.mat.uniforms.uViewShift.value.set(vx, vy);
+
+      // Update mid-chamber mist veil & dawn sunbeams (clear away gently on close inspect!)
+      if (we.portalMistMat) {
+        we.portalMistMat.uniforms.uTime.value = t;
+        we.portalMistMat.uniforms.uOpacity.value = (0.18 + 0.08 * walkOpen) * (1.0 - we.inspectMix * 0.92);
+      }
+      we.spotConeMat.uniforms.uTime.value = t;
+      we.spotConeMat.uniforms.uIntensity.value = (0.14 + walkOpen * 0.22 + we.hoverVal * 0.14) * (1.0 - we.inspectMix * 0.82);
+    } else {
+      const lift = we.inspectMix * 0.36;
+      we.group.position.copy(we.basePos).addScaledVector(we.normal, lift);
+      const targetTX = isFocused ? state.mouseSmooth.x * 0.062 : 0.0;
+      const targetTY = isFocused ? -state.mouseSmooth.y * 0.042 : 0.0;
+      we.tiltX = THREE.MathUtils.damp(we.tiltX, targetTX, 5.5, dt);
+      we.tiltY = THREE.MathUtils.damp(we.tiltY, targetTY, 5.5, dt);
+      tmpEuler.set(we.tiltY, we.tiltX, 0);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
+      we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
+      we.spotConeMat.uniforms.uTime.value = t;
+      we.spotConeMat.uniforms.uIntensity.value = (nearBeacon * 0.24 + we.hoverVal * 0.16) * (1.0 - we.inspectMix);
+    }
+
+    if (we.isPortal) {
+      // Calm, steady antique-gold patina on Act 1 palace portals — ZERO flashing/blinking!
+      we.frameMat.emissive.setHex(0xc89a46);
+      we.frameMat.emissiveIntensity = 0.04 + we.hoverVal * 0.20 + we.inspectMix * 0.14;
+    } else {
+      const frameBreath = 0.5 + 0.5 * Math.sin(t * 2.1 + we.win.pos[2] * 0.4);
+      const glowAmt = Math.max(nearBeacon * (0.36 + 0.34 * frameBreath), we.hoverVal * 0.95, we.inspectMix * 0.72);
+      we.frameMat.emissive.setHex(0xe2b155);
+      we.frameMat.emissiveIntensity = glowAmt * 0.56;
+    }
 
     const cv = we.mat.uniforms.uCurUv.value;
     if (isFocused) {

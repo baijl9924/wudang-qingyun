@@ -93,7 +93,7 @@ export function createOpeningHudAndInspect({
     clearTimeout(altWakeTimer);
     altWakeTimer = setTimeout(() => {
       if (altRulerEl) altRulerEl.classList.remove('awake');
-    }, 1900);
+    }, 1350);
   }
 
   function wakeStageCaption() {
@@ -132,12 +132,13 @@ export function createOpeningHudAndInspect({
     document.getElementById('insMeta').textContent = info.meta;
     document.getElementById('insIndexLabel').textContent = idxLabel;
     document.getElementById('insIndexNum').textContent = idxNum;
-    document.getElementById('insHint').innerHTML = hint;
+    const isAct1Win = kind === 'window' && info.actId === 'act1';
+    document.getElementById('insHint').innerHTML = isAct1Win ? '推开雕花格扇拨云见山，移动八卦光标可察 2.5D 景深<br />左右键切换画窗 · 轻滚或 ESC 返回' : hint;
 
     insPrevBtn.style.display = (kind === 'window' || kind === 'zixiao_hotspot') ? 'inline-flex' : 'none';
     insNextBtn.style.display = (kind === 'window' || kind === 'zixiao_hotspot') ? 'inline-flex' : 'none';
     insRepaintBtn.style.display = actionLabel ? 'inline-flex' : 'none';
-    if (actionLabel) insRepaintBtn.textContent = actionLabel;
+    if (actionLabel) insRepaintBtn.textContent = isAct1Win ? '推窗拨云' : actionLabel;
     insExplodeBtn.style.display = kind === 'artifact' ? 'inline-flex' : 'none';
 
     if (!inspectStage.classList.contains('open')) inspectReturnFocusEl = document.activeElement;
@@ -177,7 +178,8 @@ export function createOpeningHudAndInspect({
       maxCorridorDist,
       Math.max(win.h / (2 * tanHalf * hFrac), win.w / (2 * tanHalf * camera.aspect * wFrac))
     );
-    const focusCenter = entry.basePos.clone().addScaledVector(entry.normal, 0.36);
+    const focusCenter = entry.basePos.clone().addScaledVector(entry.normal, entry.isPortal ? -0.10 : 0.36);
+    const camDist = entry.isPortal ? dist * 1.15 : dist;
 
     pauseWalkForInspect();
     if (replayInk) {
@@ -190,7 +192,7 @@ export function createOpeningHudAndInspect({
       entry,
       winIdx,
       viewP: typeof win.stopP === 'number' ? win.stopP : state.currentP,
-      camPos: focusCenter.clone().addScaledVector(entry.normal, dist),
+      camPos: focusCenter.clone().addScaledVector(entry.normal, camDist),
       lookPos: focusCenter.clone()
     };
     populateInspectStage(win, { kind: 'window', winIdx });
@@ -621,7 +623,7 @@ export function createOpeningHudAndInspect({
     const shortTitle = we.win.shortLabel || we.win.title.split('·')[0].trim();
     const altMatch = we.win.tag.match(/(\d+M)/);
     const altStr = altMatch ? altMatch[1] : `${we.win.altitudeM || 720}M`;
-    const subLine = we.win.shortLabel ? '点击入画细赏远眺实景' : `点击入画细赏 · ${altStr}`;
+    const subLine = we.win.shortLabel ? '点击入画细赏远眺实景' : `${we.isPortal ? '推窗' : '点击'}入画细赏 · ${altStr}`;
     el.innerHTML = `<em>${shortTitle}</em><small><i class="fl-dot"></i>${subLine}</small>`;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -855,7 +857,7 @@ export function createOpeningHudAndInspect({
     state.lastKnownAlt = alt;
     altReadoutNum.textContent = `ALT ${alt}M`;
     altFill.style.height = `${Math.round(THREE.MathUtils.clamp(p, 0, 1) * 100)}%`;
-    if (p > 0.16 && scrollCue) scrollCue.classList.remove('show');
+    if (p > 0.045 && scrollCue) scrollCue.classList.remove('show');
 
     const st = STAGES.find((s) => p <= s.maxP) || STAGES[STAGES.length - 1];
     if (st.idx !== activeStageIdx) {

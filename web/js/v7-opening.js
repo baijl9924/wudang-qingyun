@@ -18,12 +18,12 @@ import {
 } from './opening/scene-data.js?v=9';
 import { createOpeningMaterials } from './opening/materials.js?v=10';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=11';
-import { buildMountainEnvironment } from './opening/environment.js?v=14';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=14';
+import { buildMountainEnvironment } from './opening/environment.js?v=15';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=15';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=23';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=9';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=10';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=18';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=25';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=26';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=15';
 
 gsap.registerPlugin(ScrollTrigger);

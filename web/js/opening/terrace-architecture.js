@@ -73,21 +73,44 @@ function buildMiteredRedWallRibbon(zStart, zEnd, steps = 10) {
   scene.add(mesh);
 }
 
-// Partition Nine-Bend Red Wall (+4.0 .. -51.0) into seamless non-overlapping curved spans + 3 real punched moon-window bays!
-const solidWallSpans = [
-  [4.0, MOON_WIN_ZS[0] + MOON_HALF_W, 10],
-  [MOON_WIN_ZS[0] - MOON_HALF_W, MOON_WIN_ZS[1] + MOON_HALF_W, 10],
-  [MOON_WIN_ZS[1] - MOON_HALF_W, MOON_WIN_ZS[2] + MOON_HALF_W, 10],
-  [MOON_WIN_ZS[2] - MOON_HALF_W, -51.0, 12]
-];
-for (const [zs, ze, st] of solidWallSpans) {
-  buildMiteredRedWallRibbon(zs, ze, st);
+// Partition Nine-Bend Red Wall (+4.0 .. -51.0) into seamless non-overlapping curved spans +
+// 3 punched circular moon-window bays + 3 punched rectangular Act 1 Ming portal-window bays!
+const act1PortalBays = WINDOWS
+  .filter((w) => w.actId === 'act1')
+  .map((win) => ({
+    kind: 'portal',
+    z: win.pos[2],
+    halfW: win.w * 0.5 + 0.28,
+    // Punch hole 14cm wider/taller than clear aperture so red-wall cut edges stay buried cleanly behind the timber reveal (0 Z-fighting!)
+    holeW: win.w + 0.14,
+    holeH: win.h + 0.14,
+    holeY: win.pos[1],
+    win
+  }));
+
+const allWallBays = [
+  ...MOON_WIN_ZS.map((z) => ({ kind: 'moon', z, halfW: MOON_HALF_W })),
+  ...act1PortalBays
+].sort((a, b) => b.z - a.z);
+
+let spanCursorZ = 4.0;
+for (const bay of allWallBays) {
+  const bayTopZ = bay.z + bay.halfW;
+  const bayBotZ = bay.z - bay.halfW;
+  if (spanCursorZ - bayTopZ > 0.12) {
+    const steps = Math.max(4, Math.min(12, Math.round((spanCursorZ - bayTopZ) * 1.4)));
+    buildMiteredRedWallRibbon(spanCursorZ, bayTopZ, steps);
+  }
+  spanCursorZ = bayBotZ;
+}
+if (spanCursorZ - (-51.0) > 0.12) {
+  buildMiteredRedWallRibbon(spanCursorZ, -51.0, 12);
 }
 
-// 3 REAL Punched-Through Circular Ming Moon-Lattice Windows (红墙真穿洞月洞漏窗 — real sky & 72 peaks visible through hole!)
-for (const az of MOON_WIN_ZS) {
-  const zA = az + MOON_HALF_W;
-  const zB = az - MOON_HALF_W;
+// Build all 6 REAL Punched-Through Wall Bays (3 Circular Moon-Lattice Windows + 3 Act 1 Rectangular Portal Windows!)
+for (const bay of allWallBays) {
+  const zA = bay.z + bay.halfW;
+  const zB = bay.z - bay.halfW;
   const xA = redWallCenterX(zA);
   const xB = redWallCenterX(zB);
   const vx = xA - xB;
@@ -107,13 +130,24 @@ for (const az of MOON_WIN_ZS) {
   panelShape.closePath();
 
   const hole = new THREE.Path();
-  hole.absarc(0, MOON_CENTER_Y, MOON_RADIUS, 0, Math.PI * 2, true);
+  if (bay.kind === 'moon') {
+    hole.absarc(0, MOON_CENTER_Y, MOON_RADIUS, 0, Math.PI * 2, true);
+  } else {
+    const hw = bay.holeW * 0.5;
+    const hh = bay.holeH * 0.5;
+    const cy = bay.holeY;
+    hole.moveTo(-hw, cy - hh);
+    hole.lineTo(-hw, cy + hh);
+    hole.lineTo(hw, cy + hh);
+    hole.lineTo(hw, cy - hh);
+    hole.closePath();
+  }
   panelShape.holes.push(hole);
 
   const panelGeo = new THREE.ExtrudeGeometry(panelShape, {
     depth: WALL_HALF_T * 2,
     bevelEnabled: false,
-    curveSegments: 32
+    curveSegments: bay.kind === 'moon' ? 32 : 4
   });
   panelGeo.translate(0, 0, -WALL_HALF_T);
   const panelMesh = new THREE.Mesh(panelGeo, redWallMat);
@@ -121,34 +155,36 @@ for (const az of MOON_WIN_ZS) {
   panelMesh.receiveShadow = true;
   winGrp.add(panelMesh);
 
-  // Carved bronze circular reveal liner + twin molding rings + delicate Ming moon-window lattice (ZERO blue-sky sticker!)
-  const revealLiner = new THREE.Mesh(
-    new THREE.CylinderGeometry(MOON_RADIUS - 0.008, MOON_RADIUS - 0.008, WALL_HALF_T * 2 + 0.012, 32, 1, true),
-    bronzeMat
-  );
-  revealLiner.rotation.x = Math.PI / 2;
-  revealLiner.position.set(0, MOON_CENTER_Y, 0);
-  revealLiner.material = bronzeMat.clone();
-  revealLiner.material.side = THREE.BackSide;
+  if (bay.kind === 'moon') {
+    // Carved bronze circular reveal liner + twin molding rings + delicate Ming moon-window lattice (ZERO blue-sky sticker!)
+    const revealLiner = new THREE.Mesh(
+      new THREE.CylinderGeometry(MOON_RADIUS - 0.008, MOON_RADIUS - 0.008, WALL_HALF_T * 2 + 0.012, 32, 1, true),
+      bronzeMat
+    );
+    revealLiner.rotation.x = Math.PI / 2;
+    revealLiner.position.set(0, MOON_CENTER_Y, 0);
+    revealLiner.material = bronzeMat.clone();
+    revealLiner.material.side = THREE.BackSide;
 
-  const ringFront = new THREE.Mesh(new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.048, 10, 32), bronzeMat);
-  ringFront.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.01);
-  const ringBack = new THREE.Mesh(new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.042, 10, 32), bronzeMat);
-  ringBack.position.set(0, MOON_CENTER_Y, -WALL_HALF_T - 0.01);
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.024, 8, 24), bronzeMat);
-  innerRing.position.set(0, MOON_CENTER_Y, 0.0);
-  const barH = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.96, 0.028, 0.036), bronzeMat);
-  barH.position.set(0, MOON_CENTER_Y, 0.0);
-  const barV = new THREE.Mesh(new THREE.BoxGeometry(0.028, MOON_RADIUS * 1.96, 0.036), bronzeMat);
-  barV.position.set(0, MOON_CENTER_Y, 0.0);
-  const diag1 = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026), bronzeMat);
-  diag1.position.set(0, MOON_CENTER_Y, 0.0);
-  diag1.rotation.z = Math.PI / 4;
-  const diag2 = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026), bronzeMat);
-  diag2.position.set(0, MOON_CENTER_Y, 0.0);
-  diag2.rotation.z = -Math.PI / 4;
+    const ringFront = new THREE.Mesh(new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.048, 10, 32), bronzeMat);
+    ringFront.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.01);
+    const ringBack = new THREE.Mesh(new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.042, 10, 32), bronzeMat);
+    ringBack.position.set(0, MOON_CENTER_Y, -WALL_HALF_T - 0.01);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.024, 8, 24), bronzeMat);
+    innerRing.position.set(0, MOON_CENTER_Y, 0.0);
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.96, 0.028, 0.036), bronzeMat);
+    barH.position.set(0, MOON_CENTER_Y, 0.0);
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.028, MOON_RADIUS * 1.96, 0.036), bronzeMat);
+    barV.position.set(0, MOON_CENTER_Y, 0.0);
+    const diag1 = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026), bronzeMat);
+    diag1.position.set(0, MOON_CENTER_Y, 0.0);
+    diag1.rotation.z = Math.PI / 4;
+    const diag2 = new THREE.Mesh(new THREE.BoxGeometry(MOON_RADIUS * 1.38, 0.018, 0.026), bronzeMat);
+    diag2.position.set(0, MOON_CENTER_Y, 0.0);
+    diag2.rotation.z = -Math.PI / 4;
 
-  winGrp.add(revealLiner, ringFront, ringBack, innerRing, barH, barV, diag1, diag2);
+    winGrp.add(revealLiner, ringFront, ringBack, innerRing, barH, barV, diag1, diag2);
+  }
   scene.add(winGrp);
 }
 

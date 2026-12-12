@@ -184,22 +184,18 @@ function makeLightCurtainMaterial(tex, aspect, { warmBack = false } = {}) {
 const CURTAIN_SPECS = [
   {
     id: 'act1_wall',
-    x: 0.0, yBase: 1.45, z: -22.5,
-    inFar: 16.5, inNear: 9.2, outFar: 7.0, outNear: 3.1,
+    x: 0.0, yBase: 1.98, z: -16.2, scale: 0.78,
+    inFar: 14.5, inNear: 11.2, outFar: 9.2, outNear: 6.8,
+    snappyDissolve: true,
     line1: '一轴青云道', line2: '九曲入复真',
     sub: '第一境 · 太子坡复真观 · 600M'
   },
-  {
-    id: 'act1_beams',
-    x: 0.0, yBase: 1.15, z: -47.0,
-    inFar: 15.0, inNear: 8.8, outFar: 6.8, outNear: 3.1,
-    line1: '孤柱擎十二', line2: '无钉锁重楼',
-    sub: '五云楼顶层榫卯示意 · 600M'
-  },
+  // act1_beams intentionally omitted (keeps sightline from Twelve Beams into the Zixiao archway clean before bridge_taiji).
   {
     id: 'bridge_taiji',
     x: 0.0, yBase: 3.58, z: -62.5,
-    inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
+    inFar: 13.0, inNear: 9.8, outFar: 7.4, outNear: 5.0,
+    snappyDissolve: true,
     line1: '拨云开古道', line2: '以柔见紫霄',
     sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
@@ -207,8 +203,9 @@ const CURTAIN_SPECS = [
   // 「紫霄福地」 archway reveals the double-eave hall, four golden plaques & doorway 100% unobstructed!
   {
     id: 'act3_nanyan',
-    x: -1.1, yBase: TERRACE3_Y + 2.30, z: -128.5,
-    inFar: 16.5, inNear: 9.2, outFar: 7.4, outNear: 3.8,
+    x: 0.0, yBase: TERRACE3_Y + 1.28, z: -126.5, scale: 0.76,
+    inFar: 13.8, inNear: 10.6, outFar: 8.6, outNear: 6.4,
+    snappyDissolve: true,
     line1: '绝壁生丹观', line2: '悬崖探石龙',
     sub: '第三境 · 南岩独阳岩 · 1050M'
   },
@@ -227,7 +224,8 @@ const curtainEntries = CURTAIN_SPECS.map((spec, idx) => {
   const tex = makeLightCurtainTexture(spec.line1, spec.line2, spec.sub);
   const mat = makeLightCurtainMaterial(tex, 2048 / 768, { warmBack: !!spec.warmBack });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(CURTAIN_W, CURTAIN_H), mat);
-  const baseY = spec.yBase + CURTAIN_H * 0.5;
+  const baseScale = spec.scale || 1.0;
+  const baseY = spec.yBase + CURTAIN_H * baseScale * 0.5;
   mesh.position.set(spec.x, baseY, spec.z);
   mesh.renderOrder = 6;
   mesh.visible = false;
@@ -767,14 +765,16 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
   raycaster.setFromCamera(mouseNdc, camera);
 
   for (const c of curtainEntries) {
-    c.mesh.scale.setScalar(aspectScale);
+    c.mesh.scale.setScalar(aspectScale * (c.scale || 1.0));
     const dist = camera.position.z - c.z; // positive when camera is in front of curtain (approaching)
     const rev = 1.0 - smooth01(dist, c.inNear, c.inFar);
     const rawDis = THREE.MathUtils.clamp((c.outFar - dist) / (c.outFar - c.outNear), 0, 1);
 
     // Smooth rate-limited dissolve progression; snap immediately when camera teleports past curtain (dist < 0)!
+    const riseDiv = c.snappyDissolve ? 0.34 : 0.55;
+    const fallDiv = c.snappyDissolve ? 0.45 : 0.85;
     if (dist < 0.0) c.ov = rawDis;
-    else c.ov = rawDis > c.ov ? Math.min(rawDis, c.ov + dt / 0.55) : Math.max(rawDis, c.ov - dt / 0.85);
+    else c.ov = rawDis > c.ov ? Math.min(rawDis, c.ov + dt / riseDiv) : Math.max(rawDis, c.ov - dt / fallDiv);
     const dis = c.ov * c.ov * (3.0 - 2.0 * c.ov);
 
     // Gently rides slightly ahead during dissolve so strokes disperse cleanly before camera clipping
@@ -787,14 +787,15 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     c.ty = THREE.MathUtils.damp(c.ty, mouseSmooth.y, 3.2, dt);
     c.mesh.rotation.set(-c.ty * 0.055, c.tx * 0.095, 0);
 
-    const vis = curtainWordGate > 0.005 && rev > 0.003 && dis < 0.998 && dist > -3.0;
+    const vis = curtainWordGate > 0.005 && rev > 0.003 && dis < 0.995 && dist > -3.0;
     c.mesh.visible = vis;
 
     const u = c.mat.uniforms;
     u.uTime.value = t;
     u.uReveal.value = rev;
     u.uDissolve.value = dis;
-    u.uOpacity.value = Math.min(1.0, rev * 5.5) * (1.0 - dis * 0.35) * (curtainWordGate * curtainWordGate);
+    const disFade = c.snappyDissolve ? (1.0 - dis * 0.85) : (1.0 - dis * 0.35);
+    u.uOpacity.value = Math.min(1.0, rev * 5.5) * disFade * (curtainWordGate * curtainWordGate);
     c.visAlpha = vis ? (u.uOpacity.value * (1.0 - dis)) : 0.0;
 
     if (vis) {
