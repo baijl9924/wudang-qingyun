@@ -93,7 +93,7 @@ export function createOpeningHudAndInspect({
     clearTimeout(altWakeTimer);
     altWakeTimer = setTimeout(() => {
       if (altRulerEl) altRulerEl.classList.remove('awake');
-    }, 1900);
+    }, 1350);
   }
 
   function wakeStageCaption() {
@@ -855,7 +855,7 @@ export function createOpeningHudAndInspect({
     state.lastKnownAlt = alt;
     altReadoutNum.textContent = `ALT ${alt}M`;
     altFill.style.height = `${Math.round(THREE.MathUtils.clamp(p, 0, 1) * 100)}%`;
-    if (p > 0.16 && scrollCue) scrollCue.classList.remove('show');
+    if (p > 0.045 && scrollCue) scrollCue.classList.remove('show');
 
     const st = STAGES.find((s) => p <= s.maxP) || STAGES[STAGES.length - 1];
     if (st.idx !== activeStageIdx) {

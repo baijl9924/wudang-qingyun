@@ -662,7 +662,7 @@ body.inspecting .brand-tag::before {
   flex-direction: column;
   align-items: flex-end;
   gap: 14px;
-  padding: 16px 4px 16px 42px;
+  padding: 16px 4px 16px 26px;
   background: none;
   border: none;
   box-shadow: none;
@@ -673,16 +673,16 @@ body.inspecting .brand-tag::before {
 .alt-ruler::before {
   content: "";
   position: absolute;
-  left: -86px;
+  left: -68px;
   right: -36px;
-  top: -72px;
-  bottom: -72px;
+  top: -78px;
+  bottom: -78px;
   z-index: -1;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.45s ease;
-  /* Strict <50% vertical ellipse radius so alpha reaches exact 0.000 INSIDE top/bottom bounds — ZERO 1px cut-off edge! */
-  background: radial-gradient(ellipse 56% 44% at 68% 50%, rgba(8, 12, 19, 0.68) 0%, rgba(8, 12, 19, 0.32) 44%, rgba(8, 12, 19, 0.06) 74%, rgba(8, 12, 19, 0) 96%);
+  /* Strict <50% vertical ellipse radius so alpha reaches exact 0.000 INSIDE top/bottom bounds — ZERO 1px cut-off edge; deeper ink backing prevents bright Act 2 mist washout! */
+  background: radial-gradient(ellipse 62% 48% at 70% 50%, rgba(7, 11, 18, 0.84) 0%, rgba(7, 11, 18, 0.54) 48%, rgba(7, 11, 18, 0.16) 76%, rgba(7, 11, 18, 0) 96%);
 }
 .alt-ruler.awake::before,
 .alt-ruler:hover::before,
@@ -704,18 +704,18 @@ body.inspecting .brand-tag::before {
 }
 .alt-num {
   font-size: 12px;
-  letter-spacing: 2.2px;
+  letter-spacing: 2px;
   color: #F6F1E7;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 4px rgba(8, 12, 19, 0.92), 0 0 14px rgba(8, 12, 19, 0.65);
+  text-shadow: 0 1px 2px rgba(5, 9, 15, 0.98), 0 1px 6px rgba(6, 10, 17, 0.95), 0 0 16px rgba(6, 10, 17, 0.78);
 }
 .alt-place {
   font-size: 10.5px;
-  letter-spacing: 2px;
-  color: rgba(246, 241, 231, 0.88);
+  letter-spacing: 1.6px;
+  color: rgba(246, 241, 231, 0.92);
   margin-top: 2px;
-  text-shadow: 0 1px 8px rgba(20, 28, 38, 0.75);
+  text-shadow: 0 1px 2px rgba(5, 9, 15, 0.98), 0 1px 8px rgba(6, 10, 17, 0.92);
   opacity: 0;
   transform: translateX(6px);
   transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
@@ -757,14 +757,17 @@ body.inspecting .brand-tag::before {
   position: relative;
   background: none;
   border: none;
-  color: rgba(248, 244, 236, 0.90);
+  color: rgba(248, 244, 236, 0.84);
   font-family: var(--sans);
-  font-size: 11px;
-  letter-spacing: 1.5px;
+  font-size: 10.8px;
+  letter-spacing: 0.8px;
   cursor: pointer;
   padding: 2px 6px 2px 0;
   text-align: right;
-  text-shadow: 0 1px 8px rgba(8, 12, 19, 0.96), 0 0 16px rgba(8, 12, 19, 0.78);
+  text-shadow:
+    0 1px 2px rgba(5, 9, 15, 0.98),
+    0 1px 6px rgba(6, 10, 17, 0.96),
+    0 0 14px rgba(6, 10, 17, 0.88);
   opacity: 0;
   transform: translateX(10px);
   transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s;
@@ -772,7 +775,8 @@ body.inspecting .brand-tag::before {
 .alt-ruler.awake .alt-stop,
 .alt-ruler:hover .alt-stop,
 .alt-ruler:focus-within .alt-stop {
-  opacity: 0.90;
+  /* Keep identical opacity: 1 across inactive & active stops so toggling .active never triggers a Chromium compositor opacity animation flicker! */
+  opacity: 1;
   transform: translateX(0);
 }
 .alt-ruler.awake .alt-stop.active,
@@ -781,7 +785,7 @@ body.inspecting .brand-tag::before {
 .alt-ruler:focus-within .alt-stop.active,
 .alt-stop:focus-visible {
   opacity: 1;
-  color: #ffffff;
+  color: #f5dc9c;
   font-weight: 600;
 }
 .alt-stop:focus-visible {
