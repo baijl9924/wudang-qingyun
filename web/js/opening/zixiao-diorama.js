@@ -9,7 +9,7 @@ import {
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=6';
 import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=11';
 import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=9';
-import { buildZixiaoHotspotsAndLoupe } from './zixiao-hotspots.js?v=2';
+import { buildZixiaoHotspotsAndLoupe } from './zixiao-hotspots.js?v=3';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Courtyard + 3D Zixiao Hall Diorama + 展旗峰）
@@ -676,7 +676,7 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
   function update({ t, dt, camera, curFog, curFogDensity, state }) {
     const camZ = camera.position.z;
     if (camZ < -12.0) ensureBackdropTextures();
-    if (camZ < -72.0) hotspots.warmOverlayDetails();
+    if (camZ < -58.0) hotspots.warmOverlayDetails();
     const inspectingZixiao = Boolean(state.inspecting && state.inspecting.kind === 'zixiao_hotspot');
     if ((camZ > -16.0 || camZ < -128.0) && !inspectingZixiao) {
       const showGate = camZ > -128.0;

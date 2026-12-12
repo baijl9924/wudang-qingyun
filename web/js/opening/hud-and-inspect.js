@@ -488,7 +488,8 @@ export function createOpeningHudAndInspect({
       const k = h.object.userData && h.object.userData.kind;
       if (k === 'golden_hall' && camera.position.z > -184.0) continue;
       if (k === 'xuanwu' && camera.position.z > -184.0) continue;
-      if ((k === 'zixiao_censer' || k === 'zixiao_hotspot') && (camera.position.z > -71.8 || camera.position.z < -94.5)) continue;
+      if (k === 'zixiao_hotspot' && (camera.position.z > -60.5 || camera.position.z < -94.5)) continue;
+      if (k === 'zixiao_censer' && (camera.position.z > -68.5 || camera.position.z < -94.5)) continue;
       return h;
     }
     return null;
@@ -761,11 +762,10 @@ export function createOpeningHudAndInspect({
         maxDist = 24.0;
         minDist = 3.5;
       } else if (item.kind === 'zixiao_hotspot') {
-        if (camera.position.z > -72.2 || camera.position.z < -91.5) { hideTag(item); continue; }
+        if (camera.position.z > -60.5 || camera.position.z < -91.5) { hideTag(item); continue; }
         const wp = item.he.worldPos;
-        const yOff = item.he.spot.id === 'zixiao_plaque' ? 0.92 : -1.35;
-        projVec.set(wp.x, wp.y + yOff, wp.z);
-        maxDist = 42.0;
+        projVec.set(wp.x, wp.y + 0.18, wp.z);
+        maxDist = 50.0;
         minDist = 4.5;
       } else {
         const w = item.we.win;
@@ -784,7 +784,7 @@ export function createOpeningHudAndInspect({
       const halfW = Math.max(70, item.cachedW * scVal * 0.5);
       const labelTopY = sy - item.cachedH * scVal;
       const isFarWonder = item.kind === 'taiji_master' || item.kind === 'feishu' || item.kind === 'xuanwu';
-      const safeTop = item.kind === 'zixiao_hotspot' ? (topBarSafeY + 8) : topBarSafeY;
+      const safeTop = topBarSafeY;
       if (sy < 96 || labelTopY < safeTop || sy > window.innerHeight - 95) {
         hideTag(item);
         continue;
@@ -806,9 +806,9 @@ export function createOpeningHudAndInspect({
       // Act 2 & Act 4 labels bloom ONLY AFTER their respective poetry curtains dissolve (zero text collision!)
       const isAct2Tag = item.kind === 'zixiao_censer' || item.kind === 'zixiao_hotspot';
       const isAct4Tag = item.kind === 'xuanwu' || item.kind === 'golden_hall';
-      const act2Gate = isAct2Tag
-        ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -74.0, -72.2)) * (1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08))
-        : 1.0;
+      const act2Gate = item.kind === 'zixiao_hotspot'
+        ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -66.5, -60.5)) * (1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08))
+        : (isAct2Tag ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -74.0, -72.2)) * (1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08)) : 1.0);
       const act4Gate = isAct4Tag
         ? (1.0 - THREE.MathUtils.smoothstep(state.act4CurtainVis || 0, 0.0, 0.08))
         : 1.0;

@@ -18,9 +18,9 @@ export function buildZixiaoHotspotsAndLoupe({
   onHotspotInspectStart
 }) {
   const HALL_3D_HOTSPOT_POS = {
-    zixiao_plaque:  [ 0.00, 10.52, -94.30], // Flush in front of 3D 「紫霄殿 / 云外清都」 plaques!
-    zixiao_dougong: [ 5.85, 11.45, -93.62], // Flush on lower-right 3D Ming Dougong bracket frieze!
-    zixiao_tiles:   [-7.10, 11.88, -93.12]  // Flush on lower-left sweeping peacock-blue glazed flying eave!
+    zixiao_plaque:  [ 0.00, 10.52, -94.08], // Cleanly +42cm in front of 3D 「云外清都」 plaque (front face z=-94.50)
+    zixiao_dougong: [ 5.65, 11.06, -92.85], // Cleanly +56cm in front of right 3D Dougong & lower eave lip (z=-93.41)
+    zixiao_tiles:   [-5.65, 11.54, -92.75]  // Cleanly +66cm in front of left peacock-blue glazed roof slope (z=-93.41)
   };
 
   const hotspotRingGeo = new THREE.PlaneGeometry(0.86, 0.86);
@@ -110,7 +110,7 @@ export function buildZixiaoHotspotsAndLoupe({
     if (detailsWarmed) return;
     detailsWarmed = true;
     for (const spot of ZIXIAO_HOTSPOTS) {
-      if (!spot.directZoom && spot.detailImg) getOrLoadDetailTex(spot);
+      if (spot.detailImg) getOrLoadDetailTex(spot);
     }
   }
 
@@ -197,7 +197,7 @@ export function buildZixiaoHotspotsAndLoupe({
     if (!entry) return null;
     hallMat.uniforms.uInspectFocusUv.value.set(spot.uv[0], spot.uv[1]);
 
-    if (spot.directZoom) {
+    if (spot.directZoom && !spot.detailImg) {
       activeUsesOverlay = false;
       inspectDirectVal = 1.0;
       detailAlphaVal = 0.0;
@@ -236,8 +236,8 @@ export function buildZixiaoHotspotsAndLoupe({
 
   function update({ t, dt, camZ, inspectingZixiao, state }) {
     const act2Clear = 1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08);
-    const spotVis = (camZ < -72.2 && camZ > -92.0 && !inspectingZixiao)
-      ? (1.0 - THREE.MathUtils.smoothstep(camZ, -74.2, -72.2)) * THREE.MathUtils.smoothstep(camZ, -92.0, -88.5) * act2Clear
+    const spotVis = (camZ < -60.5 && camZ > -92.0 && !inspectingZixiao)
+      ? (1.0 - THREE.MathUtils.smoothstep(camZ, -66.5, -60.5)) * THREE.MathUtils.smoothstep(camZ, -92.0, -88.5) * act2Clear
       : 0.0;
     const hoveredSpotId = state.hoveredObj && state.hoveredObj.userData && state.hoveredObj.userData.kind === 'zixiao_hotspot'
       ? state.hoveredObj.userData.spot.id : null;
