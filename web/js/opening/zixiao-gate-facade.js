@@ -368,6 +368,7 @@ export function buildZixiaoMountainGateFacade({
     seaFloor.renderOrder = 1;
     grp.add(seaFloor);
     animatedCloudMats.push(seaFloorMat);
+    animatedPuffs.seaFloorMesh = seaFloor;
   }
 
   // 4B. Two-Tier Photographic Cloud Sea Wrapping the Deep Floating-Island Karst Roots & Satellite Islets:
@@ -455,11 +456,15 @@ export function buildZixiaoMountainGateFacade({
   return {
     group: grp,
     update(t, curFog, camZ) {
-      // Gently drift cloud sea & fade bridge-front clouds once camera enters Act 2 plaza (z < -66.5)
-      const bridgeVis = THREE.MathUtils.smoothstep(camZ, -71.0, -65.2);
-      for (const m of animatedCloudMats) {
-        m.uniforms.uTime.value = t;
-        if (curFog) m.uniforms.uFogColor.value.copy(curFog);
+      // Gently drift cloud sea & gate bridge-front clouds strictly when approaching Taiji Cloud Bridge (z < -22 -> -71)
+      const seaVis = camZ < -22.0 && camZ > -118.0;
+      if (animatedPuffs.seaFloorMesh) animatedPuffs.seaFloorMesh.visible = seaVis;
+      const bridgeVis = THREE.MathUtils.smoothstep(camZ, -71.0, -65.2) * (1.0 - THREE.MathUtils.smoothstep(camZ, -36.0, -22.0));
+      if (seaVis) {
+        for (const m of animatedCloudMats) {
+          m.uniforms.uTime.value = t;
+          if (curFog) m.uniforms.uFogColor.value.copy(curFog);
+        }
       }
       for (const ap of animatedPuffs) {
         ap.mesh.visible = bridgeVis > 0.01;

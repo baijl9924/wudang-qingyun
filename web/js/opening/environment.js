@@ -557,6 +557,7 @@ function makeRollingCloudSeaMat({ speed = 0.055, scaleX = 5.2, scaleY = 2.6, see
 }
 
 // 5 staggered rolling volumetric cloud-sea strata across Act 1, Cloud Bridge, Terrace 2 & Act 3 Nanyan chasm!
+const rollingCloudEntries = [];
 for (const [cx, cy, cz, cw, ch, rotX, rotY, speed, scX, seed, op] of [
   [-15.2, 0.8,  -28.0, 74, 9.5,  -0.22, Math.PI / 2 - 0.06, 0.075, 5.4, 0.4, 0.76],
   [-22.5, 2.4,  -38.0, 96, 13.5, -0.14, Math.PI / 2 - 0.05, 0.052, 6.2, 2.7, 0.70],
@@ -571,6 +572,7 @@ for (const [cx, cy, cz, cw, ch, rotX, rotY, speed, scX, seed, op] of [
   cMesh.renderOrder = 1;
   scene.add(cMesh);
   mountainMats.push(cMat);
+  rollingCloudEntries.push({ mesh: cMesh, cz });
 }
 
 // Interactive Cursor-Pushed Floating Pine Needles & Ginkgo Leaves (water-surface drift physics)
@@ -817,6 +819,7 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
     c.visAlpha = vis ? (u.uOpacity.value * (1.0 - dis)) : 0.0;
 
     if (vis) {
+      c.mesh.updateMatrixWorld();
       const hit = raycaster.intersectObject(c.mesh, false)[0];
       const lv = u.uLight.value;
       if (hit && hit.uv) {
@@ -841,9 +844,27 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
   archPortalMat.uniforms.uTime.value = t;
   archPortalMat.uniforms.uOpen.value = archOpen;
   archPortalMesh.visible = archOpen < 0.996 && archDist > -2.0;
+  // Visibility-gate rolling cloud-sea strata to active valley range (culls heavy 12-octave FBM planes in Act 4!)
+  const camZ = camera.position.z;
+  for (const rc of rollingCloudEntries) {
+    rc.mesh.visible = Math.abs(camZ - rc.cz) < 92.0;
+  }
 }
 
+let leavesWereVisible = true;
 function updateFloatingLeaves({ t, dt, activeTIdx, cursorWorld, camera, vel }) {
+  const showLeaves = activeTIdx <= 2;
+  if (!showLeaves) {
+    if (leavesWereVisible) {
+      leavesWereVisible = false;
+      for (const lf of floatingLeaves) lf.mesh.visible = false;
+    }
+    return;
+  }
+  if (!leavesWereVisible) {
+    leavesWereVisible = true;
+    for (const lf of floatingLeaves) lf.mesh.visible = true;
+  }
   for (const lf of floatingLeaves) {
     const p = lf.mesh.position;
     if ((lf.isUpper && activeTIdx === 2) || (!lf.isUpper && activeTIdx === 1)) {

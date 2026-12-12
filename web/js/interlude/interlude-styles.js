@@ -243,7 +243,6 @@ export function injectInterludeStyles() {
       filter: blur(8px);
       transform: translateY(6px);
       transition: opacity 0.36s ease, filter 0.42s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-      will-change: opacity, filter, transform;
     }
     .wdi-char.wdi-vis {
       opacity: 1;
@@ -307,9 +306,10 @@ export function injectInterludeStyles() {
     }
     .wdi-bar-fill {
       height: 100%;
-      width: 0%;
+      width: 100%;
+      transform: scaleX(0);
+      transform-origin: left center;
       background: linear-gradient(90deg, #8C2D23 0%, #D4AF6A 100%);
-      transition: width 0.08s linear;
     }
 
     .wdi-hint {

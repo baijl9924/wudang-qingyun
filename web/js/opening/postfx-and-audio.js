@@ -1,41 +1,40 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 /**
- * 4x MSAA Half-Float Post-Processing Pipeline (OutputPass BEFORE sRGB-space cinePass)
+ * Single-Target 4x MSAA Half-Float Post-Processing Pipeline
+ * Fuses ACESFilmic tone-mapping + sRGB OETF + cinematic mist/vignette/grain into 1 fullscreen pass
+ * (eliminates EffectComposer's duplicate 4x MSAA HalfFloat target & redundant OutputPass resolve blit!)
  */
 export function createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr }) {
-  let composer = null;
   let composerTarget = null;
+  let cineMat = null;
+  let fsQuad = null;
   let cinePass = null;
+  let activeDpr = curDpr || 1;
 
   if (!isMobile) {
     composerTarget = new THREE.WebGLRenderTarget(
-      Math.max(1, Math.floor(window.innerWidth * curDpr)),
-      Math.max(1, Math.floor(window.innerHeight * curDpr)),
+      Math.max(1, Math.floor(window.innerWidth * activeDpr)),
+      Math.max(1, Math.floor(window.innerHeight * activeDpr)),
       {
         type: THREE.HalfFloatType,
         samples: renderer.capabilities.isWebGL2 ? 4 : 0
       }
     );
-    composer = new EffectComposer(renderer, composerTarget);
-    composer.setPixelRatio(curDpr);
-    composer.setSize(window.innerWidth, window.innerHeight);
-    composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new OutputPass());
-    cinePass = new ShaderPass({
+    cineMat = new THREE.ShaderMaterial({
+      toneMapped: true,
+      depthTest: false,
+      depthWrite: false,
       uniforms: {
-        tDiffuse: { value: null },
+        tDiffuse: { value: composerTarget.texture },
         uTime: { value: 0 },
         uPortalMist: { value: 0 },
         uInspectVig: { value: 0 }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+        void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
       `,
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse;
@@ -45,7 +44,10 @@ export function createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr 
         varying vec2 vUv;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         void main() {
-          vec3 col = texture2D(tDiffuse, vUv).rgb;
+          gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          vec3 col = gl_FragColor.rgb;
           vec2 c = vUv - 0.5;
           float r2 = dot(c, c);
 
@@ -65,29 +67,45 @@ export function createOpeningPostFx({ renderer, scene, camera, isMobile, curDpr 
         }
       `
     });
-    composer.addPass(cinePass);
+    fsQuad = new FullScreenQuad(cineMat);
+    cinePass = { uniforms: cineMat.uniforms };
   }
 
   return {
-    composer,
+    composer: null,
     composerTarget,
     cinePass,
     renderOne3DFrame() {
-      if (cinePass) composer.render();
-      else renderer.render(scene, camera);
+      if (composerTarget && fsQuad) {
+        renderer.setRenderTarget(composerTarget);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        fsQuad.render(renderer);
+      } else {
+        renderer.render(scene, camera);
+      }
     },
     resize(w, h) {
-      if (composer) composer.setSize(w, h);
+      if (composerTarget) {
+        composerTarget.setSize(
+          Math.max(1, Math.floor(w * activeDpr)),
+          Math.max(1, Math.floor(h * activeDpr))
+        );
+      }
     },
     setPixelRatio(dpr) {
-      if (composer) {
-        composer.setPixelRatio(dpr);
-        composer.setSize(window.innerWidth, window.innerHeight);
+      activeDpr = dpr || 1;
+      if (composerTarget) {
+        composerTarget.setSize(
+          Math.max(1, Math.floor(window.innerWidth * activeDpr)),
+          Math.max(1, Math.floor(window.innerHeight * activeDpr))
+        );
       }
     },
     dispose() {
+      fsQuad?.dispose?.();
+      cineMat?.dispose?.();
       composerTarget?.dispose?.();
-      composer?.dispose?.();
     }
   };
 }

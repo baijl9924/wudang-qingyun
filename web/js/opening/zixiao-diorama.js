@@ -95,8 +95,9 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     basaltMat, darkBronzeMat, amberLanternMat, carvedBalMat
   });
 
+  // Mount Mountain Gate Facade directly on root so it stays visible from Act 1 sightline while interior courtyard culls cleanly!
   const gateFacade = buildZixiaoMountainGateFacade({
-    plazaGroup, TERRACE2_Y, STAIR_Z1, materials, fogAct1,
+    plazaGroup: root, TERRACE2_Y, STAIR_Z1, materials, fogAct1,
     basaltMat, darkBronzeMat, amberLanternMat, carvedBalMat
   });
 
@@ -680,6 +681,9 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
     if ((camZ > -16.0 || camZ < -128.0) && !inspectingZixiao) {
       if (wasAct2Active) {
         wasAct2Active = false;
+        plazaGroup.visible = false;
+        censer.group.visible = false;
+        gateFacade.group.visible = camZ > -128.0;
         hallMesh.visible = false;
         midMistMesh.visible = false;
         peakMesh.visible = false;
@@ -693,6 +697,10 @@ export function buildZixiaoRoyalPlaza({ scene, loadTex, fogAct1, materials, inte
       return;
     }
     wasAct2Active = true;
+    const showInterior = (camZ < -36.0 && camZ > -128.0) || inspectingZixiao;
+    plazaGroup.visible = showInterior;
+    censer.group.visible = showInterior;
+    gateFacade.group.visible = camZ > -128.0;
     const inRange = camZ < -20.0 && camZ > -118.0;
     const usingBlenderHall = blenderAssets.state.hasHall;
     const approachFade = 1.0 - THREE.MathUtils.smoothstep(camZ, -60.0, -24.0);

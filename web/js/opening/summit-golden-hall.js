@@ -42,17 +42,18 @@ export function attachTianzhuGoldenHall3D({
   hall3DRoot.add(hitMesh3D);
   interactables.push(hitMesh3D);
 
-  // Soft elevated front morning skylight fill (zero shadow cost, keeps matte roof soffits deeply sculpted!)
+  // Soft elevated front morning skylight fill (hoisted to top scene, visible=true permanently -> ZERO NUM_DIR_LIGHTS recompile!)
+  const lightHost = root.parent || root;
   const bounceTarget = new THREE.Object3D();
   bounceTarget.position.set(0.0, TERRACE4_Y + 4.2, GOLDEN_HALL_WORLD_Z);
-  root.add(bounceTarget);
+  lightHost.add(bounceTarget);
 
   const summitBounceLight = new THREE.DirectionalLight(0xffcb8c, 0.0);
   summitBounceLight.position.set(0.0, TERRACE4_Y + 9.6, -206.0);
   summitBounceLight.castShadow = false;
   summitBounceLight.target = bounceTarget;
-  summitBounceLight.visible = false;
-  root.add(summitBounceLight);
+  summitBounceLight.visible = true;
+  lightHost.add(summitBounceLight);
 
   // Focused warm burnt-amber 600-year Eternal Lamp glow inside the ajar central bronze lattice doors
   const lampHaloMat = new THREE.ShaderMaterial({
@@ -338,7 +339,7 @@ export function attachTianzhuGoldenHall3D({
       (gltf) => {
         if (!gltf || !gltf.scene) { onFallbackNeeded?.(); return; }
         if (state.isDisposed) { disposeObjectTree(gltf.scene); return; }
-        if (!configureGoldenHallModel(gltf.scene)) { onFallbackNeeded?.(); return; }
+        if (!configureGoldenHallModel(gltf.scene)) { disposeObjectTree(gltf.scene); onFallbackNeeded?.(); return; }
         hall3DRoot.add(gltf.scene);
         state.model = gltf.scene;
         state.has3D = true;
@@ -360,7 +361,7 @@ export function attachTianzhuGoldenHall3D({
 
   function setFarHidden() {
     hall3DRoot.visible = false;
-    summitBounceLight.visible = false;
+    summitBounceLight.intensity = 0.0;
     for (const c of hallCloudCurtains) c.mesh.visible = false;
     for (const w of pedestalMistWisps) w.mesh.visible = false;
   }
@@ -417,8 +418,7 @@ export function attachTianzhuGoldenHall3D({
       lampHaloMat.uniforms.uStrength.value = THREE.MathUtils.smoothstep(summitMix, 0.18, 0.74) * clearReveal * (isInspecting ? 1.05 : 0.78);
 
       const bounceStr = Math.max(THREE.MathUtils.smoothstep(summitMix, 0.18, 0.78) * clearReveal, isInspecting ? 1.0 : 0.0);
-      summitBounceLight.visible = inRange && bounceStr > 0.01;
-      summitBounceLight.intensity = bounceStr * (isInspecting ? 0.78 : 0.62);
+      summitBounceLight.intensity = inRange ? bounceStr * (isInspecting ? 0.78 : 0.62) : 0.0;
     } else if (centerHeroPanel && centerHeroPanel.mat && centerHeroPanel.mat.uniforms && centerHeroPanel.mat.uniforms.uOpacity) {
       centerHeroPanel.mat.uniforms.uOpacity.value = centerHeroPanel.loaded ? 0.98 : 0.0;
     }

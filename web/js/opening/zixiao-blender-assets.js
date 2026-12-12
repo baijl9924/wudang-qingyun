@@ -41,6 +41,7 @@ export function attachZixiaoBlenderAssets({
     hasCenser: false,
     hasCliffIsland: false,
     hallGroup: null,
+    hallWarmLight: null,
     censerModel: null,
     censerEmberMat: null,
     cliffIsland: null,
@@ -49,6 +50,12 @@ export function attachZixiaoBlenderAssets({
     haloMeshes: [],
     sunSweepVal: 0.0
   };
+
+  // Pre-register sanctuary PointLight permanently on root (intensity=0 until inside Act 2) so NUM_POINT_LIGHTS never mutates mid-walk!
+  const hallWarmLight = new THREE.PointLight(0xffb462, 0.0, 11.5, 1.6);
+  hallWarmLight.position.set(0.0, hallBaseY + 3.2, HALL_Z - 4.25);
+  root.add(hallWarmLight);
+  state.hallWarmLight = hallWarmLight;
 
   const cliffUniforms = {
     uTime: { value: 0 },
@@ -98,18 +105,12 @@ export function attachZixiaoBlenderAssets({
       }
     });
 
-    if (!validHall) return;
+    if (!validHall) { disposeTree(model); return; }
 
     const hallGroup = new THREE.Group();
     hallGroup.name = 'ZixiaoMainHallBlender3D';
     hallGroup.position.set(0.0, hallBaseY, HALL_Z);
     hallGroup.add(model);
-
-    // Warm sanctuary interior candlelight pool lighting the gilded altars & pillars!
-    const hallWarmLight = new THREE.PointLight(0xffb462, 6.2, 11.5, 1.6);
-    hallWarmLight.position.set(0.0, 3.2, -4.25);
-    hallGroup.add(hallWarmLight);
-    state.hallWarmLight = hallWarmLight;
 
     // Billboarding zero-seam warm candlelight glow halos around the 4 interior hexagonal palace lanterns
     const haloMat = new THREE.ShaderMaterial({
@@ -187,7 +188,7 @@ export function attachZixiaoBlenderAssets({
         m.needsUpdate = true;
       }
     });
-    if (!validCenser || !censer || !censer.group) return;
+    if (!validCenser || !censer || !censer.group) { disposeTree(model); return; }
 
     for (const ch of censer.group.children) {
       const isWisp = ch.material === censer.incenseMat;
@@ -340,9 +341,8 @@ export function attachZixiaoBlenderAssets({
                diffuseColor.rgb = mix(baseRock, mossCol * (0.62 + 0.54 * cAo), cMoss * 0.66);`
             )
             .replace(
-              '#include <dithering_fragment>',
-              `#include <dithering_fragment>
-               // Organic rolling cloud-mist veiling strictly on deep lower karst spire roots (z_bl < -4.2m -> world Y < -0.6m)
+              '#include <fog_fragment>',
+              `// Organic rolling cloud-mist veiling in linear space BEFORE fog/tonemapping/sRGB (zero mobile dark band!)
                float mistMask = clamp(vCliffMeta.b, 0.0, 1.0);
                float mistWave = 0.5 + 0.5 * sin(vCliffWorld.x * 0.22 - uCliffTime * 0.18 + vCliffWorld.z * 0.16);
                float rootMist = smoothstep(0.08, 0.92, mistMask + (mistWave - 0.5) * 0.22 * mistMask);
@@ -350,14 +350,15 @@ export function attachZixiaoBlenderAssets({
                gl_FragColor.rgb = mix(gl_FragColor.rgb, cloudCol, rootMist * 0.88);
                float rootAlpha = 1.0 - smoothstep(0.62, 0.98, rootMist);
                if (rootAlpha < 0.03) discard;
-               gl_FragColor.a *= rootAlpha;`
+               gl_FragColor.a *= rootAlpha;
+               #include <fog_fragment>`
             );
         };
-        m.customProgramCacheKey = () => 'wudang_cliff_island_v9';
+        m.customProgramCacheKey = () => 'wudang_cliff_island_v10';
         m.needsUpdate = true;
       }
     });
-    if (!validIsland) return;
+    if (!validIsland) { disposeTree(model); return; }
 
     model.name = 'ZixiaoCliffIslandBlender3D';
     model.position.set(0.0, TERRACE2_Y, -66.52);
@@ -377,20 +378,23 @@ export function attachZixiaoBlenderAssets({
       if (camZ < -16.0) ensureLoaded();
       state.sunSweepVal = Math.max(0, state.sunSweepVal - dt * 0.55);
       if (state.hallGroup) {
-        state.hallGroup.visible = camZ > -122.0;
-        if (state.haloMat) {
+        const showHall3D = camZ < -36.0 && camZ > -122.0;
+        state.hallGroup.visible = showHall3D;
+        if (state.haloMat && showHall3D) {
           state.haloMat.uniforms.uTime.value = t;
           state.haloMat.uniforms.uBoost.value = state.sunSweepVal;
         }
-        if (state.hallWarmLight) {
-          state.hallWarmLight.intensity = 6.2 + Math.sin(t * 2.1) * 0.45 + state.sunSweepVal * 4.5;
-        }
         // Billboard all 4 palace lantern glow halos smoothly toward camera (zero oblique flat-card collapse!)
-        if (camera && state.haloMeshes.length) {
+        if (showHall3D && camera && state.haloMeshes.length) {
           for (const hm of state.haloMeshes) {
             hm.lookAt(camera.position);
           }
         }
+      }
+      if (state.hallWarmLight) {
+        state.hallWarmLight.intensity = (state.hasHall && camZ < -42.0 && camZ > -122.0)
+          ? (6.2 + Math.sin(t * 2.1) * 0.45 + state.sunSweepVal * 4.5)
+          : 0.0;
       }
       if (state.censerEmberMat) {
         state.censerEmberMat.emissiveIntensity = 1.65 + Math.sin(t * 2.8) * 0.25 + censerBoost * 2.8;

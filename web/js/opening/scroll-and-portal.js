@@ -412,10 +412,19 @@ export function createScrollAndPortalController({
     renderOne3DFrame();
   }
 
+  function killPortalTween() {
+    if (portalTween) {
+      portalTween.kill();
+      portalTween = null;
+      if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+    }
+  }
+
   const interlude = createWudangInterlude({
     frameCount: 360,
     manifestUrl: '/real_v7/prologue_mix/manifest.json?v=8',
     onReveal3D: () => {
+      killPortalTween();
       if (preReplayP !== null) {
         restoreProgressAfterReplay(preReplayP);
       } else {
@@ -426,6 +435,7 @@ export function createScrollAndPortalController({
       }
     },
     onComplete: () => {
+      killPortalTween();
       if (preReplayP !== null) {
         restoreProgressAfterReplay(preReplayP);
         preReplayP = null;

@@ -516,9 +516,11 @@ export function createOpeningHudAndInspect({
     zixiao_censer: ['紫霄宝鼎 · 崇台清烟', '点击细赏明代皇家道观丹墀礼序']
   };
 
-  window.addEventListener('pointermove', (e) => {
-    state.mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
-    state.mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  const visibleInteractables = [];
+  const pendingPointer = { x: 0, y: 0, dirty: false };
+  function processPendingPointer() {
+    if (!pendingPointer.dirty) return;
+    pendingPointer.dirty = false;
     if (!state.entered || state.interludeActive || state.portalZooming || state.inEpilogue) return;
     const sc = getScrollCtrl();
     if (sc && sc.epilogue && sc.epilogue.getState().modalOpen) return;
@@ -535,33 +537,41 @@ export function createOpeningHudAndInspect({
         lastRippleTs = state.simTime;
       }
     }
+    if (state.inspecting) { hoverPill.classList.remove('show'); return; }
 
-    if (state.inspecting) {
-      hoverPill.classList.remove('show');
-      return;
+    visibleInteractables.length = 0;
+    for (let i = 0; i < interactables.length; i++) {
+      if (isObjectWorldVisible(interactables[i])) visibleInteractables.push(interactables[i]);
     }
-    const firstHit = findFirstVisibleHit(raycaster.intersectObjects(interactables, false), 48);
+    const firstHit = findFirstVisibleHit(raycaster.intersectObjects(visibleInteractables, false), 48);
     if (firstHit) {
       state.hoveredObj = firstHit.object;
       renderer.domElement.style.cursor = 'pointer';
       const k = state.hoveredObj.userData.kind;
-      if (HOVER_COPY[k]) {
-        [hoverTitle.textContent, hoverSub.textContent] = HOVER_COPY[k];
-      } else if (k === 'zixiao_hotspot' && state.hoveredObj.userData.spot) {
+      if (HOVER_COPY[k]) [hoverTitle.textContent, hoverSub.textContent] = HOVER_COPY[k];
+      else if (k === 'zixiao_hotspot' && state.hoveredObj.userData.spot) {
         hoverTitle.textContent = state.hoveredObj.userData.spot.title;
         hoverSub.textContent = '点击直接聚焦紫霄大殿该处局部细赏';
       } else if (state.hoveredObj.userData.win) {
         hoverTitle.textContent = state.hoveredObj.userData.win.title;
         hoverSub.textContent = '点击水墨细赏实拍与建筑解读';
       }
-      hoverPill.style.left = `${e.clientX}px`;
-      hoverPill.style.top = `${e.clientY}px`;
+      hoverPill.style.left = `${pendingPointer.x}px`;
+      hoverPill.style.top = `${pendingPointer.y}px`;
       hoverPill.classList.add('show');
     } else {
       state.hoveredObj = null;
       renderer.domElement.style.cursor = 'default';
       hoverPill.classList.remove('show');
     }
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    state.mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+    state.mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    pendingPointer.x = e.clientX;
+    pendingPointer.y = e.clientY;
+    pendingPointer.dirty = true;
   });
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -706,6 +716,7 @@ export function createOpeningHudAndInspect({
 
   const projVec = new THREE.Vector3();
   function updateFloatingArtworkLabels() {
+    processPendingPointer();
     if (!floatLabelsEl) return;
     const sc = getScrollCtrl();
     const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);

@@ -249,7 +249,7 @@ for (let i = 0; i < MAX_SPOTS; i++) {
   const w = WINDOWS[i];
   if (w) {
     spotPosArr.push(new THREE.Vector4(w.pos[0], w.pos[1], w.pos[2], w.rotY));
-    spotSizeArr.push(new THREE.Vector4(w.w * 0.52, w.h * 0.52, 0, 0));
+    spotSizeArr.push(new THREE.Vector4(w.w * 0.52, w.h * 0.52, Math.cos(w.rotY), Math.sin(w.rotY)));
   } else {
     spotPosArr.push(new THREE.Vector4(0, -999, 0, 0));
     spotSizeArr.push(new THREE.Vector4(0, 0, 0, 0));
@@ -343,33 +343,31 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         vec3 tw = pow(an, vec3(5.0));
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
-        vec2 uvX = vW.zy * uUvScale;
-        vec2 uvY = vW.xz * uUvScale;
-        vec2 uvZ = vW.xy * uUvScale;
-
-        vec3 tx = texture2D(uMap, uvX).rgb * tw.x
-                + texture2D(uMap, uvY).rgb * tw.y
-                + texture2D(uMap, uvZ).rgb * tw.z;
-        vec3 txFar = texture2D(uMap, uvX * 0.27 + vec2(0.31, 0.17)).rgb * tw.x
-                   + texture2D(uMap, uvY * 0.27 + vec2(0.31, 0.17)).rgb * tw.y
-                   + texture2D(uMap, uvZ * 0.27 + vec2(0.31, 0.17)).rgb * tw.z;
-        vec3 txUltra = texture2D(uMap, uvX * 0.085 + vec2(0.61, 0.43)).rgb * tw.x
-                     + texture2D(uMap, uvY * 0.085 + vec2(0.61, 0.43)).rgb * tw.y
-                     + texture2D(uMap, uvZ * 0.085 + vec2(0.61, 0.43)).rgb * tw.z;
-        vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
-        vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
-        vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
-        float rough = clamp(
-          texture2D(uRoughMap, uvX).r * tw.x +
-          texture2D(uRoughMap, uvY).r * tw.y +
-          texture2D(uRoughMap, uvZ).r * tw.z,
-          0.26, 0.96
-        );
-
-        // Smooth triplanar world-space normal perturbation
-        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
-                          + vec3(nY.x, 0.0, nY.y) * tw.y
-                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec2 uvX = vW.zy * uUvScale, uvY = vW.xz * uUvScale, uvZ = vW.xy * uUvScale;
+        vec2 uvDom = tw.x >= tw.y ? (tw.x >= tw.z ? uvX : uvZ) : (tw.y >= tw.z ? uvY : uvZ);
+        vec3 tx = vec3(0.0), worldPerturb = vec3(0.0);
+        float roughAcc = 0.0;
+        if (tw.x > 0.01) {
+          tx += texture2D(uMap, uvX).rgb * tw.x;
+          vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
+          roughAcc += texture2D(uRoughMap, uvX).r * tw.x;
+        }
+        if (tw.y > 0.01) {
+          tx += texture2D(uMap, uvY).rgb * tw.y;
+          vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
+          roughAcc += texture2D(uRoughMap, uvY).r * tw.y;
+        }
+        if (tw.z > 0.01) {
+          tx += texture2D(uMap, uvZ).rgb * tw.z;
+          vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
+          roughAcc += texture2D(uRoughMap, uvZ).r * tw.z;
+        }
+        vec3 txFar = texture2D(uMap, uvDom * 0.27 + vec2(0.31, 0.17)).rgb;
+        vec3 txUltra = texture2D(uMap, uvDom * 0.085 + vec2(0.61, 0.43)).rgb;
+        float rough = clamp(roughAcc, 0.26, 0.96);
         vec3 N = normalize(N0 + worldPerturb * uBumpGain);
 
         // 600-year weathered mineral & aged lime-plaster patina (breaks sterile flat wall uniformity!)
@@ -443,11 +441,12 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         // Energy-conserving GGX PBR specular + dynamic 5-act sun direction synced with dirLight!
         vec3 L = normalize(uSunDir);
         vec3 V = normalize(cameraPosition - vW);
-        vec3 H = normalize(L + V);
+        vec3 lv = L + V;
+        vec3 H = dot(lv, lv) > 1e-6 ? normalize(lv) : N;
         float ndl = max(dot(N, L), 0.0);
         float ndv = max(dot(N, V), 0.001);
         float ndh = max(dot(N, H), 0.0);
-        float vdh = max(dot(V, H), 0.0);
+        float vdh = clamp(dot(V, H), 0.0, 1.0);
 
         float effRough = clamp(rough * (1.0 - wetBand * 0.36) + (1.0 - uIsWall) * 0.06, 0.18, 0.96);
         float a2 = effRough * effRough * effRough * effRough;
@@ -456,7 +455,8 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         float k = ((effRough + 1.0) * (effRough + 1.0)) * 0.125;
         float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
         float F0 = mix(0.035, 0.075, wetBand);
-        float F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+        float omv = max(1.0 - vdh, 0.0), omv2 = omv * omv;
+        float F = F0 + (1.0 - F0) * (omv2 * omv2 * omv);
         vec3 specBRDF = uSunColor * ((D * G * F) / max(4.0 * ndv * ndl + 0.001, 0.001)) * ndl * 0.72 * shadowFactor;
 
         float skyWash = mix(0.40, 0.50, uMorningMix) * (0.48 + 0.52 * max(N.y, 0.0));
@@ -480,13 +480,12 @@ function makeArchitecturalMat({ baseColorHex, texMap, norMap, roughMap, uvScale 
         float fShadow = 1.0;
         for (int i = 0; i < ${MAX_SPOTS}; i++) {
           vec3 sp = uSpotPos[i].xyz;
-          float rotY = uSpotPos[i].w;
           vec2 hs = uSpotSize[i].xy;
           vec3 dv = vW - sp;
           if (dot(dv, dv) > 132.0) continue;
 
-          float cR = cos(rotY);
-          float sR = sin(rotY);
+          float cR = uSpotSize[i].z;
+          float sR = uSpotSize[i].w;
           // Transform world delta into painting's exact local frame (localX along width, localZ along normal)
           float lx = dv.x * cR - dv.z * sR;
           float lz = dv.x * sR + dv.z * cR;

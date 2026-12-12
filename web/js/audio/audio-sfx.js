@@ -263,7 +263,7 @@ export const audioSfxMethods = {
       if (this.musicDuckBus) {
         try {
           const mg = this.musicDuckBus.gain;
-          mg.cancelScheduledValues(now);
+          this._holdParam(mg, now);
           mg.setTargetAtTime(0.70, now, 0.20);
         } catch (_) {}
       }
@@ -341,10 +341,10 @@ export const audioSfxMethods = {
       try {
         const now = this.ctx.currentTime;
         const fadeSec = immediate ? 0.03 : (completed ? 0.24 : 0.36);
-        ch.masterGain.gain.cancelScheduledValues(now);
+        this._holdParam(ch.masterGain.gain, now);
         ch.masterGain.gain.setTargetAtTime(EPS_FLOOR, now, Math.max(0.015, fadeSec * 0.34));
         if (ch.windGain) {
-          ch.windGain.gain.cancelScheduledValues(now);
+          this._holdParam(ch.windGain.gain, now);
           ch.windGain.gain.setTargetAtTime(EPS_FLOOR, now, Math.max(0.015, fadeSec * 0.28));
         }
         const teardown = () => {
@@ -363,8 +363,15 @@ export const audioSfxMethods = {
           if (ch.windBp) { try { ch.windBp.disconnect(); } catch (_) {} }
           if (ch.windGain) { try { ch.windGain.disconnect(); } catch (_) {} }
         };
-        if (immediate) teardown();
-        else setTimeout(teardown, Math.round((fadeSec + 0.14) * 1000));
+        if (immediate) {
+          teardown();
+        } else {
+          const tid = setTimeout(() => {
+            this._sfxTimers?.delete(tid);
+            teardown();
+          }, Math.round((fadeSec + 0.14) * 1000));
+          this._sfxTimers?.add(tid);
+        }
       } catch (_) {}
     }
 
@@ -372,7 +379,7 @@ export const audioSfxMethods = {
     if (this.ctx && this.musicDuckBus && !completed) {
       try {
         const now = this.ctx.currentTime;
-        this.musicDuckBus.gain.cancelScheduledValues(now);
+        this._holdParam(this.musicDuckBus.gain, now);
         this.musicDuckBus.gain.setTargetAtTime(1.0, now, 0.22);
       } catch (_) {}
     }
@@ -381,11 +388,13 @@ export const audioSfxMethods = {
       // Ceremonial Release Cadence: Shoushan Stone Seal Stamp -> Xuan Paper Bloom -> Resonant Qing + Summit Bell
       this.playSealStamp({ gain: 0.62, pan: 0 });
       this.playPaperFlip({ gain: 0.30, pan: 0.06 });
-      setTimeout(() => {
+      const cid = setTimeout(() => {
+        this._sfxTimers?.delete(cid);
         if (!this.ctx || !this.soundOn) return;
         this.playDaoistQing({ gain: 0.34, rate: PENTATONIC_RATES.QING_C5, pan: -0.08 });
         this.playTempleBell({ gain: 0.46, rate: PENTATONIC_RATES.BELL_D3, pan: 0.05, duckDb: -2.6 });
       }, 68);
+      this._sfxTimers?.add(cid);
     }
   },
 
@@ -417,7 +426,11 @@ export const audioSfxMethods = {
       // Subtle +/- 5 cents organic tuning variation + velocity humanization
       const centFactor = Math.pow(2, ((Math.random() * 2 - 1) * 5) / 1200);
       const baseHz = scale[idx] * centFactor;
-      const vel = 0.86 + Math.random() * 0.24;
+      const dist3d = camera?.position
+        ? Math.hypot(wx - camera.position.x, wz - camera.position.z)
+        : 6.0;
+      const distGain = 1.0 - clamp((dist3d - 4.0) / 42.0, 0, 1) * 0.58;
+      const vel = (0.86 + Math.random() * 0.24) * distGain;
       const pan = camera
         ? this.computePanFrom3D(wx, wz, camera)
         : clamp(wx * 0.09, -0.62, 0.62);

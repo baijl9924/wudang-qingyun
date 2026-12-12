@@ -295,9 +295,9 @@ export function buildAct3Nanyan({
   // Wall-bracketed minimalist Ming lanterns along Nanyan Cinnabar Gallery (z = -153.8, -159.2, solidly anchored to wall!)
   buildMinimalLantern(5.46, TERRACE3_Y + 3.65, -153.8, 0.92, false, 1);
   buildMinimalLantern(5.46, TERRACE3_Y + 3.65, -159.2, 0.92, false, 1);
-  const teaGlowLight = new THREE.PointLight(0xffcb88, 7.5, 9.5, 1.5);
+  const teaGlowLight = new THREE.PointLight(0xffcb88, 0.0, 9.5, 1.5);
   teaGlowLight.position.set(4.5, TERRACE3_Y + 2.8, -156.5);
-  root.add(teaGlowLight);
+  (root.parent || root).add(teaGlowLight);
 
   /* --------------------------------------------------------------------------
      2B. ARCHITECTURAL CLIFF VIEWING WINDOW: 「两仪殿绝壁石窟洞窗 · 天下第一龙头香」
@@ -723,10 +723,12 @@ export function buildAct3Nanyan({
 
   function setFarHidden() {
     nanyanCloudSea.visible = false;
+    teaGlowLight.intensity = 0.0;
   }
 
   function update(t, dt, camPos, camZ, { nanyanMix = 0, mistGateMix = 0 } = {}) {
     nanyanPineUniforms.uTime.value = t;
+    teaGlowLight.intensity = (camZ < -118.0 && camZ > -176.0) ? 7.5 : 0.0;
 
     // 1. Living Dragon-Head Incense cliff window parallax + dual-layer curling smoke
     if (dragonPulse > 0.001) {

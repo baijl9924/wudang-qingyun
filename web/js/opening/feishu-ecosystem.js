@@ -25,26 +25,27 @@ export function buildNanyanFeishuEcosystem({
   const FEISHU_PERCH_LOOK = new THREE.Vector3(-4.20, TERRACE3_Y + 2.08, -131.60);
 
   function createFeishuDetailMats(sharedU) {
+    // Keep transparent: true permanently with dynamic depthWrite so mid-flight fades NEVER trigger WebGL shader re-init!
     const eye = patchFeishuDetailMaterial(new THREE.MeshPhysicalMaterial({
-      vertexColors: true, transparent: false, opacity: 1.0, depthWrite: true,
+      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true,
       roughness: 0.04, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 0.65
     }), sharedU, 3.5);
     const catchlight = patchFeishuDetailMaterial(new THREE.MeshBasicMaterial({
-      color: 0xfffcf5, transparent: false, opacity: 1.0, depthWrite: true, fog: true
+      color: 0xfffcf5, transparent: true, opacity: 1.0, depthWrite: true, fog: true
     }), sharedU, 3.5);
     // detailKind = 3.25 so Nose_And_Whiskers tracks head yaw/pitch while Daoist_Robe & Charm (3.0) stay locked to torso!
     const nose = patchFeishuDetailMaterial(new THREE.MeshStandardMaterial({
-      vertexColors: true, transparent: false, opacity: 1.0, depthWrite: true, roughness: 0.34, metalness: 0.0
+      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true, roughness: 0.34, metalness: 0.0
     }), sharedU, 3.25);
     const cord = patchFeishuDetailMaterial(new THREE.MeshStandardMaterial({
-      vertexColors: true, transparent: false, opacity: 1.0, depthWrite: true, roughness: 0.56, metalness: 0.04
+      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true, roughness: 0.56, metalness: 0.04
     }), sharedU, 3.0);
     const robe = patchFeishuDetailMaterial(new THREE.MeshPhysicalMaterial({
-      vertexColors: true, transparent: false, opacity: 1.0, depthWrite: true,
+      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true,
       roughness: 0.52, metalness: 0.04, sheen: 0.76, sheenRoughness: 0.42, sheenColor: new THREE.Color(0xc8def4)
     }), sharedU, 3.0);
     const gold = patchFeishuDetailMaterial(new THREE.MeshStandardMaterial({
-      vertexColors: true, transparent: false, opacity: 1.0, depthWrite: true,
+      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true,
       roughness: 0.18, metalness: 0.90, emissive: new THREE.Color(0x4a320c), emissiveIntensity: 0.34
     }), sharedU, 3.0);
     return { eye, catchlight, nose, cord, robe, gold, all: [eye, catchlight, nose, cord, robe, gold] };
@@ -215,15 +216,29 @@ export function buildNanyanFeishuEcosystem({
   });
 
   let feishuLoadStarted = false;
+  function disposeGltfTree(obj, disposeGeo = true) {
+    if (!obj) return;
+    obj.traverse((o) => {
+      if (disposeGeo && o.geometry) o.geometry.dispose();
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of ms) m?.dispose?.();
+    });
+  }
   function ensureFeishuLoaded() {
     if (feishuLoadStarted || isDisposedFn()) return;
     feishuLoadStarted = true;
     deferredGltfLoader.load('./models/wudang_feishu.glb?v=6', (gltf) => {
       if (!gltf || !gltf.scene) return;
-      if (isDisposedFn()) return;
+      if (isDisposedFn()) { disposeGltfTree(gltf.scene, true); return; }
       let hasBody = false;
       gltf.scene.traverse((o) => { if (o.isMesh && o.name === 'Body_Plush' && o.geometry?.attributes?.color) hasBody = true; });
-      if (!hasBody) return;
+      if (!hasBody) { disposeGltfTree(gltf.scene, true); return; }
+      const origMats = new Set();
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const ms = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of ms) if (m) origMats.add(m);
+      });
       feishuFlock.forEach((entry) => {
         const clone = gltf.scene.clone(true);
         const detailMap = {
@@ -241,6 +256,7 @@ export function buildNanyanFeishuEcosystem({
         });
         entry.modelSlot.add(clone);
       });
+      for (const m of origMats) m.dispose?.();
     }, undefined, () => {});
   }
 
@@ -250,6 +266,8 @@ export function buildNanyanFeishuEcosystem({
   let inspectClock = 0;
   let wasInspecting = false;
   let inspectChirpFired = false;
+  const activeGliders = [];
+  const _launchEnd = new THREE.Vector3(), _launchNext = new THREE.Vector3();
   const _fPos = new THREE.Vector3(), _fPrev = new THREE.Vector3(), _fNext = new THREE.Vector3();
   const _fTan = new THREE.Vector3(), _fTanPrev = new THREE.Vector3(), _fSide = new THREE.Vector3(), _fUp = new THREE.Vector3(0, 1, 0);
 
@@ -387,7 +405,7 @@ export function buildNanyanFeishuEcosystem({
     const speedMul = (1.0 + feishuSwoopBoost * 0.42) * THREE.MathUtils.lerp(1.0, 0.78, feishuInspectMix);
 
     // Pass 1: advance 5-state ecological state machine for each glider
-    const activeGliders = [];
+    activeGliders.length = 0;
     feishuFlock.forEach((f, idx) => {
       f._op = 0.0;
       f._showTrail = false;
@@ -429,8 +447,8 @@ export function buildNanyanFeishuEcosystem({
         f.launchT += dt;
         const u = Math.min(1.0, f.launchT / 1.08);
         f._op = feishuAppear;
-        const launchEnd = f.curve.getPoint(0.02);
-        const launchNext = f.curve.getPoint(0.08);
+        const launchEnd = f.curve.getPoint(0.02, _launchEnd);
+        const launchNext = f.curve.getPoint(0.08, _launchNext);
         if (u < 0.46) {
           const cu = u / 0.46;
           f.curPos.copy(FEISHU_PERCH_POS);
@@ -625,11 +643,6 @@ export function buildNanyanFeishuEcosystem({
         if (curFog) fm.uniforms.uFogColor.value.copy(curFog);
       }
       for (const dm of f.detailMats.all) {
-        const needTrans = !isOpaqueSolid;
-        if (dm.transparent !== needTrans) {
-          dm.transparent = needTrans;
-          dm.needsUpdate = true;
-        }
         dm.opacity = isOpaqueSolid ? 1.0 : gliderOp;
         dm.depthWrite = solidDepth;
       }

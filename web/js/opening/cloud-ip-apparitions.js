@@ -129,6 +129,10 @@ export function buildCloudIpApparitions({
     markUnlocked('taiji_cloud');
   }
 
+  const masterMatList = Object.values(masterMaterials);
+  let xuanwuMatList = null;
+  let xuanwuWasVis = true;
+
   function updateMasterVignette(t, dt, gateActive, camera, curFog, inspectKind) {
     const inAct1View = camera.position.z > -44.0 && camera.position.z < 12.0;
     const isInspecting = inspectKind === 'taiji_master';
@@ -150,7 +154,7 @@ export function buildCloudIpApparitions({
     const targetOp = isInspecting ? 1.0 : Math.min(1.0, distFade * breath + masterPulse * 0.25);
     masterOpacity = THREE.MathUtils.damp(masterOpacity, targetOp, 3.4, dt);
 
-    for (const m of Object.values(masterMaterials)) {
+    for (const m of masterMatList) {
       m.uniforms.uTime.value = t;
       m.uniforms.uPulse.value = masterPulse + (isInspecting ? 0.22 : 0.0);
       m.uniforms.uOpacity.value = masterOpacity;
@@ -431,6 +435,17 @@ export function buildCloudIpApparitions({
       if (typeof onPlayFoley === 'function') onPlayFoley('xuanwu_breath', {});
     }
 
+    if (!inSummitView && xuanwuStrength < 0.012 && !xuanwuTriggered) {
+      if (xuanwuWasVis) {
+        xuanwuWasVis = false;
+        xuanwuMesh.visible = false;
+        xuanwuHit.visible = false;
+        for (const v of xuanwuVeils) v.mesh.visible = false;
+      }
+      return;
+    }
+    xuanwuWasVis = true;
+
     if (inSummitView && xuanwuTriggered) {
       xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / 1.15);
       if (xuanwuReveal >= 0.65 && xuanwuStrength >= 0.32) markUnlocked('xuanwu_summit');
@@ -448,7 +463,8 @@ export function buildCloudIpApparitions({
       xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, 0.0, 4.5, dt);
     }
 
-    for (const m of [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)]) {
+    if (!xuanwuMatList) xuanwuMatList = [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)];
+    for (const m of xuanwuMatList) {
       m.uniforms.uTime.value = t;
       m.uniforms.uReveal.value = xuanwuReveal;
       m.uniforms.uStrength.value = xuanwuStrength;
@@ -457,11 +473,15 @@ export function buildCloudIpApparitions({
     }
 
     const veilVis = THREE.MathUtils.smoothstep(summitMix, 0.18, 0.68) * Math.max(xuanwuStrength, 0.22 * summitMix);
+    const showVeils = veilVis > 0.008;
     for (const v of xuanwuVeils) {
-      v.mat.uniforms.uTime.value = t;
-      v.mat.uniforms.uOpacity.value = v.baseOp * veilVis * (1.0 - xuanwuInspectMix * 0.72);
-      if (curFog) v.mat.uniforms.uFogColor.value.copy(curFog);
-      v.mesh.position.x = v.baseX + Math.sin(t * 0.18 + v.seed) * v.driftAmp;
+      v.mesh.visible = showVeils;
+      if (showVeils) {
+        v.mat.uniforms.uTime.value = t;
+        v.mat.uniforms.uOpacity.value = v.baseOp * veilVis * (1.0 - xuanwuInspectMix * 0.72);
+        if (curFog) v.mat.uniforms.uFogColor.value.copy(curFog);
+        v.mesh.position.x = v.baseX + Math.sin(t * 0.18 + v.seed) * v.driftAmp;
+      }
     }
 
     const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.38, 1.0) * xuanwuStrength * 0.84;

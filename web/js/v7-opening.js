@@ -137,9 +137,14 @@ function getInterludeHeadRatio() {
 }
 
 function triggerSilentPreloadAndCompile() {
-  if (!pass1Preloaded && interlude) {
-    pass1Preloaded = true;
-    interlude.preloadPass1();
+  if (!pass1Preloaded && interlude) { pass1Preloaded = true; interlude.preloadPass1(); }
+  if (!dawnHdriRequested && heroReady && renderer && scene && !pageDisposed && !sunriseHdriTimer) {
+    sunriseHdriTimer = setTimeout(() => {
+      sunriseHdriTimer = 0;
+      if (pageDisposed) return;
+      ensureDawnHdri(); envSystem?.ensureDistantPeakPhotos?.(1); winBeams?.ensureAct1Ready?.();
+      try { renderer.compileAsync?.(scene, camera)?.catch?.(() => {}); } catch (_) {}
+    }, 280);
   }
 }
 
@@ -161,16 +166,8 @@ const preloader = createStagedPreloader({
   }
 });
 
-function completeHeroPreloader() {
-  preloader.completeNow();
-}
-
-function stopPreloaderRaf() {
-  if (preloaderRafId) {
-    cancelAnimationFrame(preloaderRafId);
-    preloaderRafId = 0;
-  }
-}
+function completeHeroPreloader() { preloader.completeNow(); }
+function stopPreloaderRaf() { if (preloaderRafId) { cancelAnimationFrame(preloaderRafId); preloaderRafId = 0; } }
 
 function preloaderRafTick(now) {
   if (pageDisposed || mainLoopStarted) {
@@ -196,6 +193,7 @@ if (typeof requestAnimationFrame === 'function') {
 const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 const adaptiveQuality = createAdaptiveQualityController({ isMobile, maxDpr });
 let curDpr = maxDpr, renderer = null, scene = null, camera = null, pmremGen = null;
+let envFallbackRt = null, envDawnRt = null, envSunriseRt = null;
 let envFallbackTex = null, envDawnTex = null, envSunriseTex = null, activeEnvKey = 'fallback';
 let dawnHdriRequested = false, sunriseHdriRequested = false;
 let sunriseHdriTimer = 0, assetsFallbackTimer = 0, preloadTimeoutTimer = 0;
@@ -242,7 +240,10 @@ function loadTex(url, srgb = true, rx = 1, ry = 1) {
 function ensureEnvironmentIbl() {
   if (pageDisposed || !renderer || !scene || envFallbackTex) return;
   pmremGen = new THREE.PMREMGenerator(renderer);
-  envFallbackTex = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
+  const roomEnv = new RoomEnvironment();
+  envFallbackRt = pmremGen.fromScene(roomEnv, 0.04);
+  roomEnv.dispose();
+  envFallbackTex = envFallbackRt.texture;
   if (activeEnvKey === 'fallback') scene.environment = envFallbackTex;
 }
 
@@ -253,9 +254,10 @@ function ensureDawnHdri() {
   dawnHdriRequested = true;
   pmremGen.compileEquirectangularShader();
   hdrLoader.load('/pbr/kiara_1_dawn_1k.hdr', (hdr) => {
-    if (pageDisposed) { hdr.dispose(); return; }
+    if (pageDisposed || !pmremGen) { hdr.dispose(); return; }
     hdr.mapping = THREE.EquirectangularReflectionMapping;
-    envDawnTex = pmremGen.fromEquirectangular(hdr).texture;
+    envDawnRt = pmremGen.fromEquirectangular(hdr);
+    envDawnTex = envDawnRt.texture;
     hdr.dispose();
     if (activeEnvKey === 'fallback' && scene) { scene.environment = envDawnTex; activeEnvKey = 'dawn'; }
   }, undefined, () => {});
@@ -269,11 +271,22 @@ function ensureSunriseHdri() {
   sunriseHdriRequested = true;
   pmremGen.compileEquirectangularShader();
   hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
-    if (pageDisposed) { hdr.dispose(); return; }
+    if (pageDisposed || !pmremGen) { hdr.dispose(); return; }
     hdr.mapping = THREE.EquirectangularReflectionMapping;
-    envSunriseTex = pmremGen.fromEquirectangular(hdr).texture;
+    envSunriseRt = pmremGen.fromEquirectangular(hdr);
+    envSunriseTex = envSunriseRt.texture;
     hdr.dispose();
   }, undefined, () => {});
+}
+
+function rebuildIblAfterContextRestore() {
+  const wantDawn = dawnHdriRequested, wantSunrise = sunriseHdriRequested;
+  envFallbackRt?.dispose?.(); envDawnRt?.dispose?.(); envSunriseRt?.dispose?.(); pmremGen?.dispose?.();
+  pmremGen = envFallbackRt = envDawnRt = envSunriseRt = envFallbackTex = envDawnTex = envSunriseTex = null;
+  dawnHdriRequested = sunriseHdriRequested = false; activeEnvKey = 'fallback';
+  ensureEnvironmentIbl();
+  if (wantDawn) ensureDawnHdri();
+  if (wantSunrise) ensureSunriseHdri();
 }
 
 function update3DLightCurtains(t, dt) {
@@ -306,18 +319,12 @@ const tintAct2 = new THREE.Color(0x6e8fa3);
 const tintAct3 = new THREE.Color(0x4b6374);
 const tintAct4 = new THREE.Color(0x988164);
 
-let heroInitialRendered = false;
-let lastHeroRenderTs = 0;
-let lastHeroMouseX = 0;
-let lastHeroMouseY = 0;
-
 window.addEventListener('resize', () => {
   if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   postFx?.resize(window.innerWidth, window.innerHeight);
-  if (!state.entered) heroInitialRendered = false;
   ScrollTrigger.refresh();
 });
 
@@ -403,9 +410,7 @@ function mainAnimationTick() {
   }
   camera.position.copy(state.camCurPos);
   camera.lookAt(state.camCurLook);
-
-  update3DLightCurtains(t, dt);
-  updateFloatingArtworkLabels();
+  camera.updateMatrixWorld();
 
   state.sealChargeCur = prefersReduced ? (state.sealCharge || 0) : THREE.MathUtils.damp(state.sealChargeCur, state.sealCharge || 0, 7.5, dt);
   const cliffFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.54, 0.64) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.73, 0.80)) * 2.4;
@@ -415,6 +420,9 @@ function mainAnimationTick() {
     camera.fov = prefersReduced ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
     camera.updateProjectionMatrix();
   }
+
+  update3DLightCurtains(t, dt);
+  updateFloatingArtworkLabels();
 
   // 4. Multi-Reflector handoff, mountain rings & water wake ripples
   const activeTIdx = getActiveTerraceIdx(camera.position.z);
@@ -470,6 +478,7 @@ function mainAnimationTick() {
   curWaterTint.lerp(tintAct4, summitMix);
 
   for (const m of mirrorTerraces) {
+    if (!m.refl.visible) continue;
     const u = m.refl.material.uniforms;
     u.uTime.value = t;
     u.uFogColor.value.copy(curFog);
@@ -495,7 +504,7 @@ function mainAnimationTick() {
   );
   dirLight.intensity = THREE.MathUtils.lerp(2.22, 2.42, Math.max(morningMix * 0.45, summitMix));
   hemiLight.intensity = THREE.MathUtils.lerp(1.06, 1.28, Math.max(morningMix * 0.55, summitMix));
-  if (artifactSpot) artifactSpot.visible = camera.position.z > -64.0;
+  if (artifactSpot) artifactSpot.intensity = camera.position.z > -64.0 ? 24.0 : 0.0;
   envSystem.setTaijiInspectFade?.((state.inspecting?.kind || state.inspecting) === 'taiji_master' ? 1 : 0, dt);
 
   const sSnap = 0.25;
@@ -518,12 +527,12 @@ function mainAnimationTick() {
   }
   if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.38 || state.targetP >= 0.38 || state.atmoP >= 0.38)) ensureSunriseHdri();
   if (state.entered && (state.currentP >= 0.58 || state.targetP >= 0.58)) epilogue?.ensureLoaded?.();
-  if (summitMix >= 0.06 && envSunriseTex && activeEnvKey !== 'sunrise') {
+  if (summitMix >= 0.16 && envSunriseTex && activeEnvKey !== 'sunrise') {
     scene.environment = envSunriseTex; scene.environmentRotation.y = 2.38; activeEnvKey = 'sunrise';
-  } else if (summitMix < 0.03 && envDawnTex && activeEnvKey !== 'dawn') {
+  } else if (summitMix < 0.11 && envDawnTex && activeEnvKey !== 'dawn') {
     scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; activeEnvKey = 'dawn';
   }
-  scene.environmentIntensity = THREE.MathUtils.lerp(0.84, 1.18, summitMix);
+  scene.environmentIntensity = THREE.MathUtils.lerp(0.84, 1.18, summitMix) * (1.0 - 0.18 * mistGateMix);
 
   for (const am of archMats) {
     am.uniforms.uFogColor.value.copy(curFog);
@@ -679,7 +688,7 @@ async function bootOpeningExperience() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   stageEl.appendChild(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; }, false);
-  renderer.domElement.addEventListener('webglcontextrestored', () => { state.glPaused = false; }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => { rebuildIblAfterContextRestore(); state.glPaused = false; }, false);
 
   scene = new THREE.Scene();
   scene.background = FOG_ACT1.clone();
@@ -928,7 +937,7 @@ window.addEventListener('pagehide', (e) => {
     disposeSceneGpuResources({
       scene,
       renderer,
-      disposables: [timer, pmremGen, envFallbackTex, envDawnTex, envSunriseTex, postFx, audioAdapter, mirrorWater, zixiaoDiorama, acts34?.summitGoldenHall, cloudIp, wudangAudio],
+      disposables: [timer, interlude, pmremGen, envFallbackRt, envDawnRt, envSunriseRt, postFx, audioAdapter, mirrorWater, zixiaoDiorama, acts34?.summitGoldenHall, cloudIp, wudangAudio],
       extraTextures: [bluestoneMaps?.diff, bluestoneMaps?.nor, bluestoneMaps?.rough, tileMaps?.diff, tileMaps?.nor, tileMaps?.rough, taijiArrayTex]
     });
   } catch (_) {}

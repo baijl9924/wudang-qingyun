@@ -741,6 +741,7 @@ function updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity
 
     const cv = we.mat.uniforms.uCurUv.value;
     if (isFocused) {
+      we.group.updateMatrixWorld(true);
       const pHit = raycaster.intersectObject(we.plane, false)[0];
       if (pHit && pHit.uv) {
         cv.x = THREE.MathUtils.damp(cv.x, pHit.uv.x, 8.5, dt);

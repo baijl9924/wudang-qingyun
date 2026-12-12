@@ -177,7 +177,7 @@ export const audioEcologyMethods = {
         [2.0012, 0.28, dur * 0.62],
         [3.0028, 0.08, dur * 0.36]
       ];
-      let lastOsc = null;
+      let longestOsc = null;
       const nodes = [out, lpf, panner];
       for (const [mul, amp, pdur] of partials) {
         const osc = ctx.createOscillator();
@@ -193,7 +193,7 @@ export const audioEcologyMethods = {
         osc.start(t0);
         osc.stop(t0 + pdur + 0.04);
         nodes.push(osc, eg);
-        lastOsc = osc;
+        if (!longestOsc) longestOsc = osc;
       }
 
       // Subtle silk-finger pluck breath transient
@@ -216,9 +216,9 @@ export const audioEcologyMethods = {
         nodes.push(ns, bp, ng);
       }
 
-      if (lastOsc) {
+      if (longestOsc) {
         this.activeOneShotCount += 1;
-        lastOsc.onended = () => {
+        longestOsc.onended = () => {
           this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
           for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
         };
@@ -271,8 +271,10 @@ export const audioEcologyMethods = {
       env.connect(panner);
       panner.connect(this.sfxBus);
 
-      // Schedule silky legato pentatonic pitch & breath envelope contour
+      // Schedule silky legato pentatonic pitch & breath envelope contour (with explicit sustain anchors!)
       let cursor = t0;
+      let prevFreq = steps[0].hz;
+      let prevLvl = baseGain * (steps[0].vel || 1.0);
       const nodes = [osc1, osc2, g2, lfo, lfoGain, bodyLpf, env, panner];
       steps.forEach((st, idx) => {
         const f = st.hz;
@@ -283,12 +285,18 @@ export const audioEcologyMethods = {
           osc2.frequency.setValueAtTime(f * 2.0, cursor);
           env.gain.linearRampToValueAtTime(lvl, cursor + 0.42);
         } else {
+          osc1.frequency.setValueAtTime(prevFreq, cursor);
           osc1.frequency.exponentialRampToValueAtTime(f, cursor + 0.16);
+          osc2.frequency.setValueAtTime(prevFreq * 2.0, cursor);
           osc2.frequency.exponentialRampToValueAtTime(f * 2.0, cursor + 0.16);
+          env.gain.setValueAtTime(prevLvl, cursor);
           env.gain.linearRampToValueAtTime(lvl, cursor + 0.22);
         }
+        prevFreq = f;
+        prevLvl = lvl;
         cursor += st.dur;
       });
+      env.gain.setValueAtTime(prevLvl, t0 + totalDur);
       env.gain.exponentialRampToValueAtTime(EPS_FLOOR, t0 + totalDur + 0.85);
 
       // Soft airy embouchure breath layer aligned with phrase

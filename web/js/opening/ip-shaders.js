@@ -584,7 +584,7 @@ export function createTaijiQiRibbonMaterial({ fogColor }) {
         if (uOpacity < 0.01) discard;
         vec3 N = normalize(vWorldNormal + vec3(0.0, 0.0002, 0.0));
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float rim = 0.55 + 0.45 * pow(1.0 - abs(dot(N, V)), 1.4);
+        float rim = 0.55 + 0.45 * pow(max(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 0.0), 1.4);
 
         // Serene monotonic Taiji Qi flow traveling smoothly along the 3D cloud-hand arc
         float stream1 = 0.5 + 0.5 * sin(vUv.x * 10.5 - uQiPhase * 1.25 + vUv1.y * 5.0);

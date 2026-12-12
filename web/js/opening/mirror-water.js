@@ -29,7 +29,8 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uFogDensity: { value: 0.0108 },
       uWaterTint: { value: new THREE.Color(0x5c798c) },
       uMorningMix: { value: 0.0 },
-      uVogelTaps: { value: isMobile ? 5.0 : 8.0 }
+      uVogelTaps: { value: isMobile ? 5.0 : 8.0 },
+      uLastRippleTime: { value: -99.0 }
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;
@@ -54,8 +55,20 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uniform vec3 uWaterTint;
       uniform float uMorningMix;
       uniform float uVogelTaps;
+      uniform float uLastRippleTime;
       varying vec4 vUv;
       varying vec3 vWorldPos;
+
+      vec2 vogelDir(int k) {
+        if (k == 0) return vec2(0.70711, 0.00000);
+        if (k == 1) return vec2(-0.90309, 0.82730);
+        if (k == 2) return vec2(0.13823, -1.57508);
+        if (k == 3) return vec2(1.13829, 1.48469);
+        if (k == 4) return vec2(-2.08889, -0.36950);
+        if (k == 5) return vec2(1.97878, -1.25874);
+        if (k == 6) return vec2(-0.66186, 2.46210);
+        return vec2(-1.26225, -2.43038);
+      }
 
       void main() {
         float t = uTime;
@@ -69,42 +82,42 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
         vec2 nMix = n1 * 0.65 + n2 * (0.35 * detailFade);
         vec2 distort = nMix * 0.0085;
 
-        // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe!)
+        // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
         float glint = 0.0;
         float inkTrough = 0.0;
-        for (int i = 0; i < 12; i++) {
-          vec4 rp = uRipples[i];
-          float age = t - rp.z;
-          if (age > 0.0 && age < 3.6 && rp.w > 0.01) {
-            vec2 dv = p - rp.xy;
-            float d = length(dv);
-            float rad = age * 2.75;
-            float dr = (d - rad) * 1.85;
-            float env = exp(-(dr * dr));
-            float fade = exp(-age * 0.78) * rp.w;
-            float waveSin = sin((d - rad) * 13.5);
-            distort += (dv / (d + 0.001)) * env * waveSin * fade * 0.044;
-            float drg = (d - rad) * 2.8;
-            glint += exp(-(drg * drg)) * fade * 0.24;
-            float drt = (d - (rad - 0.18)) * 3.2;
-            inkTrough += exp(-(drt * drt)) * fade * 0.14;
+        if (t - uLastRippleTime < 3.7) {
+          for (int i = 0; i < 12; i++) {
+            vec4 rp = uRipples[i];
+            float age = t - rp.z;
+            if (age > 0.0 && age < 3.6 && rp.w > 0.01) {
+              vec2 dv = p - rp.xy;
+              float d = length(dv);
+              float rad = age * 2.75;
+              float dr = (d - rad) * 1.85;
+              float env = exp(-(dr * dr));
+              float fade = exp(-age * 0.78) * rp.w;
+              float waveSin = sin((d - rad) * 13.5);
+              distort += (dv / (d + 0.001)) * env * waveSin * fade * 0.044;
+              float drg = (d - rad) * 2.8;
+              glint += exp(-(drg * drg)) * fade * 0.24;
+              float drt = (d - (rad - 0.18)) * 3.2;
+              inkTrough += exp(-(drt * drt)) * fade * 0.14;
+            }
           }
         }
 
-        // Adaptive Golden-Angle Vogel Disk softened reflection (8-tap desktop high, 5/4-tap mobile/saver — identical silk radius!)
+        // Adaptive Golden-Angle Vogel Disk softened reflection (precomputed LUT — zero per-pixel cos/sin/sqrt!)
         vec4 baseUv = vUv;
         float wSafe = max(baseUv.w, 0.001);
         baseUv.xy += distort * wSafe;
         vec3 refl = vec3(0.0);
         float blurR = (0.0029 + 0.0024 * (1.0 - detailFade)) * wSafe;
         float tapCount = clamp(uVogelTaps, 4.0, 8.0);
+        float tapScale = blurR * inversesqrt(tapCount);
         for (int k = 0; k < 8; k++) {
-          float fk = float(k);
-          if (fk >= tapCount) break;
-          float ang = fk * 2.3999632;
-          float rr = sqrt((fk + 0.5) / tapCount) * blurR;
+          if (float(k) >= tapCount) break;
           vec4 suv = baseUv;
-          suv.xy += vec2(cos(ang), sin(ang)) * rr;
+          suv.xy += vogelDir(k) * tapScale;
           vec3 tap = texture2DProj(tDiffuse, suv).rgb;
           // IEEE-754 finite guard: prevent any HalfFloat NaN/Inf from poisoning Vogel taps into black blobs!
           if (!(tap.r >= 0.0 && tap.r < 32.0 && tap.g >= 0.0 && tap.g < 32.0 && tap.b >= 0.0 && tap.b < 32.0)) {
@@ -196,10 +209,10 @@ function setActiveTerrace(idx, camZ = null) {
   // Narrow dual-Reflector handoff strictly at stair transitions (minimizes redundant 1024^2 passes)
   const onFlags = [false, false, false, false];
   if (typeof camZ === 'number') {
-    onFlags[0] = camZ > -68.0;
-    onFlags[1] = camZ < -48.0 && camZ > -106.0;
-    onFlags[2] = camZ < -98.0 && camZ > -170.0;
-    onFlags[3] = camZ < -162.5;
+    onFlags[0] = camZ > -66.5;
+    onFlags[1] = camZ < -61.5 && camZ > -96.5;
+    onFlags[2] = camZ < -94.0 && camZ > -168.5;
+    onFlags[3] = camZ < -163.0;
   } else {
     onFlags[Math.max(0, Math.min(3, idx - 1))] = true;
   }
@@ -211,8 +224,9 @@ function setActiveTerrace(idx, camZ = null) {
 setActiveTerrace(1, 5.4);
 
 function triggerRipple(targetMirror, wx, wz, strength, nowSec) {
-  const arr = targetMirror.refl.material.uniforms.uRipples.value;
-  arr[rippleCursor].set(wx, wz, nowSec, strength);
+  const u = targetMirror.refl.material.uniforms;
+  u.uRipples.value[rippleCursor].set(wx, wz, nowSec, strength);
+  if (u.uLastRippleTime) u.uLastRippleTime.value = nowSec;
   rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
 }
 
@@ -295,7 +309,7 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
         vec2 c = vUv - 0.5;
         float r = length(c) * 2.0;
         if (r > 1.0) discard;
-        float ang = atan(c.y, c.x);
+        float ang = r > 1e-4 ? atan(c.y, c.x) : 0.0;
 
         float ease = 1.0 - pow(max(1.0 - uAge, 0.0001), 2.35);
         float lifeFade = (1.0 - smoothstep(0.45, 1.0, uAge)) * smoothstep(0.0, 0.03, uAge);
@@ -606,6 +620,17 @@ function setVogelTaps(taps) {
   }
 }
 
+let curReflSize = isMobile ? 512 : 1024;
+function setReflectionResolution(size) {
+  const sz = Math.max(256, Math.min(1024, Math.round(Number(size) || curReflSize)));
+  if (sz === curReflSize) return;
+  curReflSize = sz;
+  for (const m of mirrorTerraces) {
+    const rt = m.refl?.getRenderTarget?.();
+    if (rt && typeof rt.setSize === 'function') rt.setSize(sz, sz);
+  }
+}
+
   return {
     waterNormalTex,
     MAX_RIPPLES,
@@ -614,6 +639,7 @@ function setVogelTaps(taps) {
     hitPlanes,
     getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
     setVogelTaps,
+    setReflectionResolution,
     triggerRipple,
     WATER_RING_DUR, waterClickRings, waterSplashMat,
     spawnWaterClickFX,

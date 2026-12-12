@@ -35,20 +35,23 @@ export function createAdaptiveQualityController({
       return {
         dpr: maxDpr,
         vogelTaps: 8,
-        shadowInterval: 1
+        shadowInterval: 1,
+        reflSize: isMobile ? 512 : 1024
       };
     }
     if (tierName === 'balanced') {
       return {
         dpr: isMobile ? maxDpr : Math.max(1.25, Math.min(maxDpr, maxDpr - 0.35)),
         vogelTaps: 5,
-        shadowInterval: 1
+        shadowInterval: 1,
+        reflSize: isMobile ? 512 : 768
       };
     }
     return {
       dpr: isMobile ? Math.min(maxDpr, 1.05) : Math.max(1.0, Math.min(1.15, maxDpr)),
       vogelTaps: 4,
-      shadowInterval: 2
+      shadowInterval: 2,
+      reflSize: isMobile ? 384 : 512
     };
   }
 
@@ -71,6 +74,9 @@ export function createAdaptiveQualityController({
     }
     if (activeMirrorWater && typeof activeMirrorWater.setVogelTaps === 'function') {
       activeMirrorWater.setVogelTaps(vogelTaps);
+    }
+    if (activeMirrorWater && typeof activeMirrorWater.setReflectionResolution === 'function') {
+      activeMirrorWater.setReflectionResolution(cfg.reflSize);
     }
   }
 

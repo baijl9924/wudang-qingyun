@@ -131,6 +131,7 @@ export function createActs34SharedCraft({
       undefined,
       () => {
         entry.listeners.length = 0;
+        if (deferredTexCache.get(key) === entry) deferredTexCache.delete(key);
       }
     );
   }

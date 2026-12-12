@@ -341,7 +341,7 @@ export function buildAct4Jinding({
         vec2 p = (vUv - 0.5) * 2.0;
         float r = length(p);
         if (r > 1.0) discard;
-        float ang = atan(p.y, p.x);
+        float ang = r > 1e-4 ? atan(p.y, p.x) : 0.0;
         float rot = uTime * 0.09;
         float ca = cos(rot), sa = sin(rot);
         vec2 pr = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);

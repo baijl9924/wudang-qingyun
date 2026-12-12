@@ -78,6 +78,8 @@ class WudangAudioEngine {
     this._sealCharge = null;
     this.sealChargeActive = false;
     this.bootstrappingScene3D = false;
+    this.streamRequested = false;
+    this._sfxTimers = new Set();
 
     // Background / lockscreen lifecycle suspend & smooth resume
     this._visibilityAttached = false;
@@ -93,6 +95,10 @@ class WudangAudioEngine {
         getDiagnostics: () => this.getDiagnostics()
       };
     }
+  }
+
+  _isContextPaused(ctx = this.ctx) {
+    return !!ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted');
   }
 
   _holdParam(param, now) {
@@ -127,14 +133,15 @@ class WudangAudioEngine {
     } else {
       clearTimeout(this._visSuspendTimer);
       this._visSuspendTimer = null;
-      const shouldResume = this.soundOn && (this._wasRunningBeforeHidden || this.ctx.state === 'suspended');
+      const ctxPaused = this._isContextPaused(this.ctx);
+      const shouldResume = this.soundOn && (this._wasRunningBeforeHidden || ctxPaused);
       this._wasRunningBeforeHidden = false;
       if (shouldResume) {
         try {
           if (this.masterGain) {
             const now = this.ctx.currentTime;
             this._holdParam(this.masterGain.gain, now);
-            if (this.ctx.state === 'suspended') {
+            if (ctxPaused) {
               this.masterGain.gain.setValueAtTime(EPS_FLOOR, now);
             }
             this.masterGain.gain.setTargetAtTime(MASTER_NOMINAL_GAIN, now, 0.08);
@@ -164,6 +171,11 @@ class WudangAudioEngine {
       clearTimeout(this._visSuspendTimer);
       this._visSuspendTimer = null;
     }
+    if (this._sfxTimers && this._sfxTimers.size) {
+      for (const tid of this._sfxTimers) clearTimeout(tid);
+      this._sfxTimers.clear();
+    }
+    this.streamRequested = false;
     if (this._visibilityAttached && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this._onVisibilityChange);
       this._visibilityAttached = false;
@@ -219,14 +231,14 @@ class WudangAudioEngine {
   unlockFromGesture() {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') {
+    if (this._isContextPaused(ctx)) {
       try { ctx.resume().catch(() => {}); } catch (_) {}
     }
   }
 
   async resumeIfNeeded() {
     if (!this.ctx) return false;
-    if (this.ctx.state === 'suspended') {
+    if (this._isContextPaused(this.ctx)) {
       try { await this.ctx.resume(); } catch (_) {}
     }
     return this.ctx.state === 'running';
@@ -243,7 +255,12 @@ class WudangAudioEngine {
       if (Math.abs(target - prev.val) < eps) return;
       if (nowMs - prev.ts < PARAM_MIN_INTERVAL_MS && Math.abs(target - prev.val) < eps * 8) return;
     }
-    this.paramState.set(key, { val: target, ts: nowMs });
+    if (prev) {
+      prev.val = target;
+      prev.ts = nowMs;
+    } else {
+      this.paramState.set(key, { val: target, ts: nowMs });
+    }
     try {
       param.setTargetAtTime(target, this.ctx.currentTime, tau);
     } catch (_) {}
@@ -521,6 +538,19 @@ class WudangAudioEngine {
     if (this.loops.prologue) {
       this.setSmoothParam('loop:prologue', this.loops.prologue.gain.gain, Math.max(EPS_FLOOR, wTheme), 0.30, 0.003);
     }
+    if (wStream > 0.008 && !this.loops.stream) {
+      if (this.buffers.stream) {
+        this.ensureLoop('stream', EPS_FLOOR);
+      } else if (!this.streamRequested) {
+        this.streamRequested = true;
+        this.loadBuffer('stream').then((b) => {
+          this.streamRequested = false;
+          if (b && this.ctx && this.soundOn && this.sceneMode === 'scene3d' && !this.loops.stream) {
+            this.ensureLoop('stream', EPS_FLOOR);
+          }
+        });
+      }
+    }
     if (this.loops.stream) {
       this.setSmoothParam('loop:stream', this.loops.stream.gain.gain, Math.max(EPS_FLOOR, wStream), 0.30, 0.002);
     }
@@ -579,7 +609,7 @@ class WudangAudioEngine {
       // Preload tactile foley silently in the background (wood/seal/paper ~50 KB total!)
       this.ensureTactileFoley();
     } finally {
-      this.bootstrappingScene3D = false;
+      if (switchGen === this.actSwitchGen) this.bootstrappingScene3D = false;
     }
     if (this.sceneMode === 'scene3d' && this.lastMixArgs && this.soundOn) {
       this.updateScene3DMix(this.lastMixArgs);
@@ -589,11 +619,14 @@ class WudangAudioEngine {
   }
 
   ensureMidTracks({ inEpilogue = false, epilogueFrac = 0 } = {}) {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.soundOn) return;
     const epilogueNow = inEpilogue || this.sceneMode === 'epilogue';
     const summitHolding = !epilogueNow && this.currentProgress >= 0.86 && !!this.loops.act4;
+    const needAct23 = epilogueNow
+      || (!summitHolding && this.currentProgress <= 0.71)
+      || (!this.loops.act3 && !this.loops.act4);
     if (this.buffers.act23 && (epilogueNow || this.buffers.wind)) {
-      if (!summitHolding) this.ensureLoop('act23', EPS_FLOOR);
+      if (needAct23) this.ensureLoop('act23', EPS_FLOOR);
       if (!epilogueNow) this.ensureLoop('wind', EPS_FLOOR);
       return;
     }
@@ -607,10 +640,13 @@ class WudangAudioEngine {
         this.midRequested = false;
         this.midRetryAfter = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 4000;
       }
-      if (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue') return;
+      if (!this.soundOn || (this.sceneMode !== 'scene3d' && this.sceneMode !== 'epilogue')) return;
       const nowEpi = this.sceneMode === 'epilogue' || (inEpilogue && reqGen === this.actSwitchGen);
       const nowSummitHold = !nowEpi && this.currentProgress >= 0.86 && !!this.loops.act4;
-      if (!nowSummitHold && this.buffers.act23) this.ensureLoop('act23', EPS_FLOOR);
+      const nowNeedAct23 = nowEpi
+        || (!nowSummitHold && this.currentProgress <= 0.71)
+        || (!this.loops.act3 && !this.loops.act4);
+      if (nowNeedAct23 && this.buffers.act23) this.ensureLoop('act23', EPS_FLOOR);
       if (!nowEpi && this.buffers.wind) this.ensureLoop('wind', EPS_FLOOR);
       if (nowEpi) {
         this.updateEpilogueMix(Math.max(0.5, this.lastEpilogueFrac || epilogueFrac));
@@ -621,7 +657,7 @@ class WudangAudioEngine {
   }
 
   _ensureActTrack({ key, reqField, retryField, syncMinP, asyncMinP, blockAtSummit }) {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.soundOn) return;
     const isSummitHeld = () => blockAtSummit && this.currentProgress >= 0.86 && !!this.loops.act4;
     if (this.buffers[key]) {
       if (!isSummitHeld() && this.sceneMode === 'scene3d' && this.currentProgress >= syncMinP && !this.loops[key]) {
@@ -640,6 +676,7 @@ class WudangAudioEngine {
         this[retryField] = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 4000;
         return;
       }
+      if (!this.soundOn) return;
       if (!isSummitHeld() && this.sceneMode === 'scene3d' && this.currentProgress >= asyncMinP && reqGen === this.actSwitchGen) {
         this.ensureLoop(key, EPS_FLOOR);
         if (this.lastMixArgs) this.updateScene3DMix(this.lastMixArgs);
@@ -694,7 +731,7 @@ class WudangAudioEngine {
       const switchGen = this.actSwitchGen;
       if (!this.loops[desiredPrimary]) {
         this.loadBuffer(desiredPrimary).then((buf) => {
-          if (!buf || !this.ctx || switchGen !== this.actSwitchGen || this.sceneMode !== 'scene3d') return;
+          if (!buf || !this.ctx || !this.soundOn || switchGen !== this.actSwitchGen || this.sceneMode !== 'scene3d') return;
           if (desiredPrimary === 'act4' && this.currentProgress < 0.70) return;
           if (desiredPrimary === 'act3' && this.currentProgress < 0.48) return;
           this.ensureLoop(desiredPrimary, EPS_FLOOR);
@@ -754,6 +791,19 @@ class WudangAudioEngine {
     }
     if (this.loops.act4) {
       this.setSmoothParam('loop:act4', this.loops.act4.gain.gain, Math.max(EPS_FLOOR, outAct4), 0.45, 0.003);
+    }
+    if (wStream > 0.008 && !this.loops.stream) {
+      if (this.buffers.stream) {
+        this.ensureLoop('stream', EPS_FLOOR);
+      } else if (!this.streamRequested) {
+        this.streamRequested = true;
+        this.loadBuffer('stream').then((b) => {
+          this.streamRequested = false;
+          if (b && this.ctx && this.soundOn && this.sceneMode === 'scene3d' && !this.loops.stream) {
+            this.ensureLoop('stream', EPS_FLOOR);
+          }
+        });
+      }
     }
     if (this.loops.stream) {
       this.setSmoothParam('loop:stream', this.loops.stream.gain.gain, Math.max(EPS_FLOOR, wStream), 0.40, 0.002);

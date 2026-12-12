@@ -295,6 +295,7 @@ export function createWudangInterlude({
 
     dom.subtitleEl.innerHTML = '';
     charSpans = [];
+    charSpans._states = [];
     const frag = document.createDocumentFragment();
     for (const char of ch.text) {
       const sp = document.createElement('span');
@@ -302,6 +303,7 @@ export function createWudangInterlude({
       sp.textContent = char;
       frag.appendChild(sp);
       charSpans.push(sp);
+      charSpans._states.push(0);
     }
     dom.subtitleEl.appendChild(frag);
   }
@@ -437,29 +439,26 @@ export function createWudangInterlude({
     const eased = chFrac * chFrac * (3.0 - 2.0 * chFrac);
     dom.counterNumEl.textContent = String(Math.round(ch.fromVal + (ch.toVal - ch.fromVal) * eased));
 
-    // Per-character ink-blur-to-clarity reveal (0.03..0.44) & soft exit dissolve (0.90..0.99)
+    // Per-character ink-blur-to-clarity reveal (0.03..0.44) & soft exit dissolve (0.90..0.99) — dirty-tracked!
     const totalChars = charSpans.length;
+    const states = charSpans._states || [];
     const isExitingCh = chFrac > 0.90;
     const inProg = Math.max(0.06, Math.min(1, (chFrac + 0.02) / 0.40));
     const outProg = Math.max(0, Math.min(1, (chFrac - 0.90) / 0.09));
     for (let i = 0; i < totalChars; i++) {
       const charGate = (i + 0.5) / Math.max(1, totalChars);
+      const nextSt = (isExitingCh && outProg > charGate * 0.75) ? 2 : (inProg >= charGate * 0.88 ? 1 : 0);
+      if (states[i] === nextSt) continue;
+      states[i] = nextSt;
       const sp = charSpans[i];
-      if (isExitingCh && outProg > charGate * 0.75) {
-        sp.classList.remove('wdi-vis');
-        sp.classList.add('wdi-out');
-      } else if (inProg >= charGate * 0.88) {
-        sp.classList.add('wdi-vis');
-        sp.classList.remove('wdi-out');
-      } else {
-        sp.classList.remove('wdi-vis', 'wdi-out');
-      }
+      sp.classList.toggle('wdi-vis', nextSt === 1);
+      sp.classList.toggle('wdi-out', nextSt === 2);
     }
 
-    // 3-bar chapter progress indicators
+    // 3-bar chapter progress indicators (GPU-composited scaleX, zero 60fps layout thrash!)
     for (let i = 0; i < 3; i++) {
-      const fillPct = curPos >= i + 1 ? 100 : (curPos <= i ? 0 : Math.min(100, (curPos - i) * 100));
-      dom.barFills[i].style.width = `${fillPct.toFixed(1)}%`;
+      const fillFrac = curPos >= i + 1 ? 1 : (curPos <= i ? 0 : Math.min(1, curPos - i));
+      dom.barFills[i].style.transform = `scaleX(${fillFrac.toFixed(4)})`;
       dom.barItems[i].classList.toggle('wdi-cur', i === chIdx);
     }
 
@@ -660,6 +659,7 @@ export function createWudangInterlude({
       if (dom?.entryVeilEl && active) dom.entryVeilEl.classList.add('wdi-cleared');
     });
 
+    detachListeners();
     attachListeners();
     audio.start(withSound);
     syncSoundButton(audio.isSoundOn());
@@ -768,5 +768,16 @@ export function createWudangInterlude({
     };
   }
 
-  return { preloadPass1, play, skip, stop, seek, setSound, getState };
+  function dispose() {
+    if (cleanupTimer) { clearTimeout(cleanupTimer); cleanupTimer = 0; }
+    cancelWave2Stream();
+    active = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    detachListeners();
+    audio.stop(0.05);
+    hideOverlayDOM();
+    releaseDecodedMedia();
+  }
+
+  return { preloadPass1, play, skip, stop, seek, setSound, getState, dispose };
 }

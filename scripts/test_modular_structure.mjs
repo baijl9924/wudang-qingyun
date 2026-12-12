@@ -431,8 +431,11 @@ async function testOpeningFactoriesRuntime() {
     assert.ok(archSystem.archPortalMat?.uniforms?.uTaijiPhase, 'archPortalMat must expose uTaijiPhase uniform');
     assert.equal(typeof mirrorWater.dispose, 'function', 'mirrorWater must expose dispose()');
     assert.equal(typeof mirrorWater.setVogelTaps, 'function', 'mirrorWater must expose setVogelTaps()');
+    assert.equal(typeof mirrorWater.setReflectionResolution, 'function', 'mirrorWater must expose setReflectionResolution()');
     mirrorWater.setVogelTaps(5);
     mirrorWater.setVogelTaps(8);
+    mirrorWater.setReflectionResolution(768);
+    mirrorWater.setReflectionResolution(1024);
     const { createAdaptiveQualityController } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/adaptive-quality.js')).href);
     const aqDesktop = createAdaptiveQualityController({ isMobile: false, maxDpr: 2, mirrorWater });
     assert.equal(aqDesktop.getTier(), 'high', 'Desktop must start at high tier preserving visual baseline');
@@ -471,6 +474,7 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(acts34Smoke.group.visible, false, 'Acts 3-4 root must remain hidden at Act 0 Hero (camZ=5.4)');
     acts34Smoke.update(1.0, 0.016, new THREE.Vector3(0, 6.8, -84.0), { nanyanMix: 0, mistGateMix: 0, summitMix: 0 });
     assert.equal(acts34Smoke.group.visible, true, 'Acts 3-4 rear courtyard & Stairway 2 must be visible through Zixiao open doorway at camZ=-84');
+    assert.equal(acts34Smoke.summitGoldenHall?.summitBounceLight?.visible, true, 'summitBounceLight must stay visible=true (intensity-modulated) to prevent NUM_DIR_LIGHTS shader recompiles');
 
     const cloudIp = buildCloudIpApparitions({
       scene,
@@ -766,6 +770,33 @@ async function testOpeningFactoriesRuntime() {
       });
     }
     assert.equal(createdSourceCount, srcBeforeSummitAct3, 'Holding Golden Summit with act3 loaded must not recreate act3/act23 AudioBufferSourceNodes');
+    // Regression (1A-1): Three Heaven Gates ascent (currentP=0.78) must NEVER thrash/recreate act23 loop!
+    wudangAudio.updateScene3DMix({
+      currentP: 0.78, altitudeM: 1380, morningMix: 1, nanyanEnter: 1, nanyanMix: 0.35,
+      mistGateMix: 0.9, summitMix: 0.3, hallInteriorMix: 0, elapsedSec: 41.2
+    });
+    const srcBeforeHeavenGates = createdSourceCount;
+    for (let k = 0; k < 15; k++) {
+      wudangAudio.updateScene3DMix({
+        currentP: 0.78, altitudeM: 1380, morningMix: 1, nanyanEnter: 1, nanyanMix: 0.35,
+        mistGateMix: 0.9, summitMix: 0.3, hallInteriorMix: 0, elapsedSec: 41.3 + k * 0.05
+      });
+    }
+    assert.equal(createdSourceCount, srcBeforeHeavenGates, 'Climbing Three Heaven Gates (p=0.78) must not thrash/recreate act23 AudioBufferSourceNodes');
+    // Regression (1A-6): Returning from Epilogue to Terrace 1 must cleanly revive stopped stream loop!
+    wudangAudio.updateEpilogueMix(1.0);
+    assert.ok(!wudangAudio.loops.stream, 'Epilogue must stop stream loop');
+    wudangAudio.updateScene3DMix({
+      currentP: 0.14, altitudeM: 580, morningMix: 0, nanyanEnter: 0, nanyanMix: 0,
+      mistGateMix: 0, summitMix: 0, hallInteriorMix: 0, elapsedSec: 43.0
+    });
+    assert.ok(wudangAudio.loops.stream, 'Returning to Act 1 from Epilogue must revive mountain stream loop');
+    // Regression (1A-5): iOS Safari interrupted AudioContext must trigger resume()
+    let interruptedResumed = false;
+    wudangAudio.ctx.state = 'interrupted';
+    wudangAudio.ctx.resume = () => { interruptedResumed = true; wudangAudio.ctx.state = 'running'; return Promise.resolve(); };
+    assert.equal(await wudangAudio.resumeIfNeeded(), true, 'resumeIfNeeded must recover iOS interrupted AudioContext');
+    assert.equal(interruptedResumed, true, 'iOS interrupted AudioContext must invoke ctx.resume()');
     wudangAudio.playZixiaoRevealChord();
     wudangAudio.playSummitCloudBreakClimax();
     wudangAudio.setInspectDucking(true);

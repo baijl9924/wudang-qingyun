@@ -107,6 +107,9 @@ if (spanCursorZ - (-51.0) > 0.12) {
   buildMiteredRedWallRibbon(spanCursorZ, -51.0, 12);
 }
 
+const bronzeBackMat = bronzeMat.clone();
+bronzeBackMat.side = THREE.BackSide;
+
 // Build all 6 REAL Punched-Through Wall Bays (3 Circular Moon-Lattice Windows + 3 Act 1 Rectangular Portal Windows!)
 for (const bay of allWallBays) {
   const zA = bay.z + bay.halfW;
@@ -159,12 +162,10 @@ for (const bay of allWallBays) {
     // Carved bronze circular reveal liner + twin molding rings + delicate Ming moon-window lattice (ZERO blue-sky sticker!)
     const revealLiner = new THREE.Mesh(
       new THREE.CylinderGeometry(MOON_RADIUS - 0.008, MOON_RADIUS - 0.008, WALL_HALF_T * 2 + 0.012, 32, 1, true),
-      bronzeMat
+      bronzeBackMat
     );
     revealLiner.rotation.x = Math.PI / 2;
     revealLiner.position.set(0, MOON_CENTER_Y, 0);
-    revealLiner.material = bronzeMat.clone();
-    revealLiner.material.side = THREE.BackSide;
 
     const ringFront = new THREE.Mesh(new THREE.TorusGeometry(MOON_RADIUS + 0.015, 0.048, 10, 32), bronzeMat);
     ringFront.position.set(0, MOON_CENTER_Y, WALL_HALF_T + 0.01);
