@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=17';
-import { buildActs3And4 } from './v7-acts34.js?v=27';
+import { buildActs3And4 } from './v7-acts34.js?v=28';
 import { initV7Epilogue } from './v7-epilogue.js?v=19';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
 
@@ -22,7 +22,7 @@ import { buildMountainEnvironment } from './opening/environment.js?v=12';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=11';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=18';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=8';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=15';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=17';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=23';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=13';
 
@@ -722,19 +722,19 @@ renderer.setAnimationLoop(() => {
   state.atmoP = typeof state.atmoP === 'number' ? state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt)) : targetAtmoP;
   const morningMix = THREE.MathUtils.smoothstep(state.atmoP, 0.34, 0.48);
   const nanyanEnter = THREE.MathUtils.smoothstep(state.atmoP, 0.54, 0.64);
-  const summitMix = THREE.MathUtils.smoothstep(state.atmoP, 0.78, 0.86);
+  const summitMix = THREE.MathUtils.smoothstep(state.atmoP, 0.735, 0.875);
   const nanyanMix = nanyanEnter * (1.0 - summitMix);
-  const mistGateMix = Math.exp(-Math.pow((state.atmoP - 0.765) / 0.042, 2));
+  const mistGateMix = Math.exp(-Math.pow((state.atmoP - 0.768) / 0.046, 2));
 
   curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
   curFog.lerp(FOG_ACT3, nanyanEnter);
   curFog.lerp(FOG_ACT4, summitMix);
-  curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.68);
+  curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.72);
 
   let baseDensity = THREE.MathUtils.lerp(0.0044, 0.0036, morningMix);
   baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0042, nanyanEnter);
   baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0024, summitMix);
-  const finalDensity = THREE.MathUtils.lerp(baseDensity, 0.0068, mistGateMix);
+  const finalDensity = THREE.MathUtils.lerp(baseDensity, 0.0112, mistGateMix);
 
   scene.background.copy(curFog);
   scene.fog.color.copy(curFog);
@@ -894,7 +894,7 @@ renderer.setAnimationLoop(() => {
   if (cinePass) {
     const gateMist = Math.exp(-Math.pow((state.atmoP - 0.09) / 0.045, 2)) * 0.45;
     const stairMist = Math.exp(-Math.pow((state.atmoP - 0.35) / 0.05, 2)) * 0.30;
-    const heavenMist = mistGateMix * 0.16;
+    const heavenMist = mistGateMix * 0.24;
     const focusBreath = Math.sin(Math.PI * THREE.MathUtils.clamp(focusMixGlobal, 0, 1)) * 0.24;
     cinePass.uniforms.uTime.value = t;
     cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath);

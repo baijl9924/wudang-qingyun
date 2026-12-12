@@ -410,10 +410,10 @@ export function buildCloudIpApparitions({
     const isInspecting = inspectKind === 'xuanwu';
     // Strict demand-driven load: only fetched after user reaches mid-ascent (p >= 0.62) or inspects!
     if ((gateActive && currentP >= 0.62) || isInspecting) ensureXuanwuLoaded();
-    const inSummitView = camera.position.z < -164.0 && (summitMix > 0.03 || isInspecting);
+    const inSummitView = camera.position.z < -176.0 && (summitMix > 0.20 || isInspecting);
     xuanwuInspectMix = THREE.MathUtils.damp(xuanwuInspectMix, isInspecting ? 1.0 : 0.0, 4.0, dt);
 
-    if ((currentP >= 0.75 || isInspecting) && !xuanwuTriggered) {
+    if ((currentP >= 0.82 || isInspecting) && !xuanwuTriggered) {
       xuanwuTriggered = true;
       xuanwuHoldClock = 0;
       if (typeof onPlayFoley === 'function') onPlayFoley('xuanwu_breath', {});
@@ -421,7 +421,7 @@ export function buildCloudIpApparitions({
 
     if (inSummitView && xuanwuTriggered) {
       xuanwuReveal = Math.min(1.0, xuanwuReveal + dt / 1.15);
-      if (xuanwuReveal >= 0.65) markUnlocked('xuanwu_summit');
+      if (xuanwuReveal >= 0.65 && xuanwuStrength >= 0.32) markUnlocked('xuanwu_summit');
       if (xuanwuReveal >= 0.98) xuanwuHoldClock += dt;
       const breath = 0.94 + 0.06 * Math.sin(t * 0.45);
       const holdPhase = isInspecting
@@ -429,7 +429,7 @@ export function buildCloudIpApparitions({
         : (xuanwuHoldClock < 5.5
           ? 0.92 * breath
           : THREE.MathUtils.lerp(0.92, 0.86, THREE.MathUtils.clamp((xuanwuHoldClock - 5.5) / 3.5, 0, 1)) * breath);
-      const summitRamp = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(summitMix, 0.04, 0.38);
+      const summitRamp = isInspecting ? 1.0 : THREE.MathUtils.smoothstep(summitMix, 0.22, 0.72);
       const targetStr = holdPhase * summitRamp;
       xuanwuStrength = THREE.MathUtils.damp(xuanwuStrength, targetStr, 4.8, dt);
     } else {
@@ -444,7 +444,7 @@ export function buildCloudIpApparitions({
       if (curFog) m.uniforms.uFogColor.value.copy(curFog);
     }
 
-    const veilVis = THREE.MathUtils.smoothstep(summitMix, 0.06, 0.42) * Math.max(xuanwuStrength, 0.22 * summitMix);
+    const veilVis = THREE.MathUtils.smoothstep(summitMix, 0.18, 0.68) * Math.max(xuanwuStrength, 0.22 * summitMix);
     for (const v of xuanwuVeils) {
       v.mat.uniforms.uTime.value = t;
       v.mat.uniforms.uOpacity.value = v.baseOp * veilVis * (1.0 - xuanwuInspectMix * 0.72);

@@ -387,7 +387,10 @@ export function buildActs3And4({
     skyKeyStrength = 0.0,
     skyKeyMinY = 0.46,
     dawnGrade = 0.0,
-    shadowLift = 0.0
+    shadowLift = 0.0,
+    cloudVeilNear = 0.0,
+    cloudVeilFar = 0.0,
+    cloudVeilFade = 0.0
   } = {}) {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -408,7 +411,8 @@ export function buildActs3And4({
         uSkyKeyStrength: { value: skyKeyStrength },
         uSkyKeyMinY: { value: skyKeyMinY },
         uDawnGrade: { value: dawnGrade },
-        uShadowLift: { value: shadowLift }
+        uShadowLift: { value: shadowLift },
+        uCloudVeil: { value: new THREE.Vector3(cloudVeilNear, cloudVeilFar, cloudVeilFade) }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -436,6 +440,7 @@ export function buildActs3And4({
         uniform float uSkyKeyMinY;
         uniform float uDawnGrade;
         uniform float uShadowLift;
+        uniform vec3 uCloudVeil;
         varying vec2 vUv;
         varying vec3 vW;
 
@@ -488,11 +493,18 @@ export function buildActs3And4({
             col = mix(col, vec3(1.04, 0.86, 0.58), skyMask * 0.35);
           }
 
-          // Restrained aerial distance fog (keeps focal architecture vivid while blending naturally)
+          // Restrained aerial distance fog + summit cloud-sea immersion veil (smooth physical emergence out of clouds!)
           float dist = length(cameraPosition - vW);
           float fd = uFogDensity * uFogScale * dist;
           float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.44);
-          col = mix(col, uFogColor, fogF);
+          if (uCloudVeil.y > uCloudVeil.x + 0.1) {
+            float veil = smoothstep(uCloudVeil.x, uCloudVeil.y, dist);
+            vec3 mistCol = mix(uFogColor, vec3(0.95, 0.90, 0.80), 0.28);
+            col = mix(col, mistCol, clamp(max(fogF, veil * 0.94), 0.0, 0.96));
+            alpha *= (1.0 - veil * veil * uCloudVeil.z);
+          } else {
+            col = mix(col, uFogColor, fogF);
+          }
 
           // Gentle golden glow lift during interactive inspection / blessing pulse
           col += vec3(0.18, 0.13, 0.06) * uPulse * (0.4 + 0.6 * vUv.y);
@@ -1589,9 +1601,14 @@ export function buildActs3And4({
     addSculptedKarstCrag(root, { cx: sd * 6.42, cz: -180.2, rx: 1.88, rz: 2.75, yTop: TERRACE3_Y + 4.45, yBot: 4.6, segs: 26, tiers: 10, seed: 79.8 + sd * 3, taperPow: 0.88, rectPow: 1.55, skewX: sd * 1.40 });
   }
 
-  // Real Photographic Parting Sunlit Cloud Wings around Three-Heaven-Gates
-  // Includes smooth uFloorY dissolution above stone stair treads -> ZERO hard mid-stair cutoff line!
-  function makePartingMistMat(tex, floorY = TERRACE3_Y + 2.0) {
+  // Real Photographic Parting Sunlit Cloud-Sea Veils around Three-Heaven-Gates
+  // Envelops the distant Golden Summit (both central portal AND outer flanks) in billowing clouds, then parts gracefully!
+  function makePartingMistMat(tex, floorY = TERRACE3_Y + 2.0, {
+    baseDensity = 0.68,
+    warmGlow = 0.48,
+    clipRightX = 999.0,
+    clipLeftX = -999.0
+  } = {}) {
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -1600,8 +1617,11 @@ export function buildActs3And4({
         uMap: { value: tex },
         uTime: { value: 0 },
         uOpen: { value: 0.0 },
-        uDensity: { value: 0.58 },
-        uFloorY: { value: floorY }
+        uDensity: { value: baseDensity },
+        uFloorY: { value: floorY },
+        uWarmGlow: { value: warmGlow },
+        uClipRightX: { value: clipRightX },
+        uClipLeftX: { value: clipLeftX }
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -1621,6 +1641,9 @@ export function buildActs3And4({
         uniform float uOpen;
         uniform float uDensity;
         uniform float uFloorY;
+        uniform float uWarmGlow;
+        uniform float uClipRightX;
+        uniform float uClipLeftX;
         varying vec2 vUv;
         varying vec3 vW;
         varying vec3 vN;
@@ -1629,20 +1652,22 @@ export function buildActs3And4({
           if (s.a < 0.015) discard;
           vec3 toCam = cameraPosition - vW;
           float camDist = length(toCam);
-          float nearFade = smoothstep(3.4, 11.2, camDist);
-          float faceFade = pow(abs(dot(normalize(vN), toCam / max(camDist, 0.001))), 0.62);
-          float uvEdge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(0.0, 0.18, 1.0 - vUv.x)
-                       * smoothstep(0.0, 0.24, vUv.y) * smoothstep(0.0, 0.16, 1.0 - vUv.y);
-          // Dissolve gently before meeting stone treads so ZERO harsh Z-buffer cut line appears across stairs!
-          float stairClear = smoothstep(uFloorY + 0.05, uFloorY + 2.15, vW.y);
-          float topSun = smoothstep(0.15, 0.92, vUv.y);
-          // Warm backlit dawn cloud edges revealing clear sky as wings glide apart!
-          vec3 belly = vec3(0.46, 0.55, 0.64);
-          vec3 goldRim = vec3(1.08, 0.92, 0.68);
-          vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, goldRim, topSun * (0.48 + 0.48 * uOpen));
-          float alpha = s.a * uDensity * (1.0 - uOpen * 0.78) * nearFade * faceFade * uvEdge * stairClear;
+          float nearFade = smoothstep(2.2, 8.8, camDist);
+          float faceFade = pow(abs(dot(normalize(vN), toCam / max(camDist, 0.001))), 0.56);
+          float uvEdge = smoothstep(0.0, 0.14, vUv.x) * smoothstep(0.0, 0.14, 1.0 - vUv.x)
+                       * smoothstep(0.0, 0.18, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
+          // Dissolve gently above stone treads (central veils) or softly outside stair cheek-walls (flanking cloud banks)
+          float stairClear = uFloorY > -500.0 ? smoothstep(uFloorY - 0.08, uFloorY + 1.65, vW.y) : 1.0;
+          float corrClear = (uClipRightX < 500.0 ? (1.0 - smoothstep(uClipRightX - 2.2, uClipRightX, vW.x)) : 1.0)
+                          * (uClipLeftX > -500.0 ? smoothstep(uClipLeftX, uClipLeftX + 2.2, vW.x) : 1.0);
+          float topSun = smoothstep(0.14, 0.90, vUv.y);
+          // Luminous backlit mountain-sea clouds warming toward golden dawn as veil parts
+          vec3 belly = vec3(0.62, 0.69, 0.76);
+          vec3 goldRim = mix(vec3(1.04, 1.00, 0.94), vec3(1.10, 0.94, 0.72), clamp(uWarmGlow + 0.36 * uOpen, 0.0, 1.0));
+          vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.90)) * mix(belly, goldRim, 0.38 + 0.62 * topSun);
+          float alpha = s.a * uDensity * (1.0 - uOpen * 0.88) * nearFade * faceFade * uvEdge * stairClear * corrClear;
           if (alpha < 0.008) discard;
-          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.74));
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -1709,22 +1734,50 @@ export function buildActs3And4({
   }
 
   const gateMistCurtains = [];
-  // Twin left/right backlit real cloud banks flanking each Heaven Gate that glide gracefully outward as you ascend!
-  for (const [cz, cy, cw, ch, texIdx] of [
-    [-174.6, TERRACE3_Y + 6.3, 12.5, 6.4, 0],
-    [-178.4, TERRACE3_Y + 7.7, 13.5, 6.8, 2],
-    [-182.0, TERRACE3_Y + 9.0, 14.5, 7.2, 3]
-  ]) {
-    const stairT = THREE.MathUtils.clamp((STAIR3_Z0 - cz) / (STAIR3_Z0 - STAIR3_Z1), 0, 1);
-    const stairFloorY = TERRACE3_Y + stairT * (TERRACE4_Y - TERRACE3_Y);
-    for (const side of [-1, 1]) {
-      const mMat = makePartingMistMat(puffTexs[(texIdx + (side > 0 ? 1 : 0)) % puffTexs.length], stairFloorY);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), mMat);
-      const baseX = side * 4.35;
-      mesh.position.set(baseX, cy, cz);
-      root.add(mesh);
-      gateMistCurtains.push({ mesh, mat: mMat, z: cz, baseX, side });
-    }
+  // Multi-layer Three-Heaven-Gates Cloud-Sea Veil: shrouds BOTH the central portal AND the wide left/right summit flanks
+  // so the Golden Summit rim & hall rest organically inside a rolling sea of clouds until you pierce 三天门!
+  const gateVeilSpecs = [
+    // Tier 1 (behind 二天门): soft overlapping sunlit cloud banks hugging upper gate aperture + wide flank billows
+    { cz: -173.8, cy: TERRACE3_Y + 5.7, cw: 15.2, ch: 7.4, texIdx: 0, baseX: -2.45, side: -1, spread: 6.4, lift: 0.8, density: 0.74, warm: 0.28 },
+    { cz: -174.1, cy: TERRACE3_Y + 5.9, cw: 15.2, ch: 7.4, texIdx: 1, baseX:  2.45, side:  1, spread: 6.4, lift: 0.8, density: 0.74, warm: 0.28 },
+    // Wide flanking cloud banks outside Stairway 3 cheek-walls (|x| > 3.1m) completely shrouding summit rim & karst underside!
+    { cz: -174.4, cy: TERRACE3_Y + 4.2, cw: 24.0, ch: 11.2, texIdx: 2, baseX: -12.2, side: -1, spread: 6.5, lift: -1.6, density: 0.92, warm: 0.30, flank: true },
+    { cz: -174.7, cy: TERRACE3_Y + 4.3, cw: 24.0, ch: 11.2, texIdx: 3, baseX:  12.2, side:  1, spread: 6.5, lift: -1.6, density: 0.92, warm: 0.30, flank: true },
+    // Tier 2 (二天门 -> 三天门): deep billowing cloud veil + high central crown cloud + second flank cloud shelf
+    { cz: -178.2, cy: TERRACE3_Y + 7.2, cw: 16.5, ch: 8.4, texIdx: 2, baseX: -2.15, side: -1, spread: 7.2, lift: 1.1, density: 0.82, warm: 0.42 },
+    { cz: -178.6, cy: TERRACE3_Y + 7.4, cw: 16.5, ch: 8.4, texIdx: 3, baseX:  2.15, side:  1, spread: 7.2, lift: 1.1, density: 0.82, warm: 0.42 },
+    { cz: -179.0, cy: TERRACE3_Y + 8.9, cw: 17.5, ch: 7.0, texIdx: 0, baseX:  0.00, side:  0, spread: 0.0, lift: 4.8, density: 0.76, warm: 0.50 },
+    { cz: -179.2, cy: TERRACE4_Y - 1.2, cw: 28.0, ch: 12.0, texIdx: 1, baseX: -13.8, side: -1, spread: 7.8, lift: -2.2, density: 0.94, warm: 0.46, flank: true },
+    { cz: -179.5, cy: TERRACE4_Y - 1.1, cw: 28.0, ch: 12.0, texIdx: 0, baseX:  13.8, side:  1, spread: 7.8, lift: -2.2, density: 0.94, warm: 0.46, flank: true },
+    // Tier 3 (三天门 -> 金顶入口): final radiant dawn cloud barrier that parts wide to reveal Tianzhu Golden Hall!
+    { cz: -182.4, cy: TERRACE4_Y + 2.5, cw: 18.0, ch: 9.0, texIdx: 1, baseX: -2.35, side: -1, spread: 8.0, lift: 1.2, density: 0.86, warm: 0.58 },
+    { cz: -182.8, cy: TERRACE4_Y + 2.7, cw: 18.0, ch: 9.0, texIdx: 2, baseX:  2.35, side:  1, spread: 8.0, lift: 1.2, density: 0.86, warm: 0.58 },
+    { cz: -183.4, cy: TERRACE4_Y + 4.4, cw: 19.0, ch: 7.4, texIdx: 3, baseX:  0.00, side:  0, spread: 0.0, lift: 5.4, density: 0.78, warm: 0.66 },
+    { cz: -183.8, cy: TERRACE4_Y - 0.5, cw: 28.0, ch: 11.5, texIdx: 3, baseX: -14.6, side: -1, spread: 8.2, lift: -2.4, density: 0.90, warm: 0.60, flank: true },
+    { cz: -184.1, cy: TERRACE4_Y - 0.4, cw: 28.0, ch: 11.5, texIdx: 2, baseX:  14.6, side:  1, spread: 8.2, lift: -2.4, density: 0.90, warm: 0.60, flank: true },
+    // Tier 4 (金顶边缘云带): soft outer cloud flanks docking smoothly into summitCloudRing
+    { cz: -187.2, cy: TERRACE4_Y + 1.8, cw: 20.5, ch: 8.8, texIdx: 0, baseX: -7.80, side: -1, spread: 6.2, lift: -0.8, density: 0.70, warm: 0.74, flank: true },
+    { cz: -187.5, cy: TERRACE4_Y + 1.9, cw: 20.5, ch: 8.8, texIdx: 2, baseX:  7.80, side:  1, spread: 6.2, lift: -0.8, density: 0.70, warm: 0.74, flank: true }
+  ];
+  for (const vs of gateVeilSpecs) {
+    const stairT = THREE.MathUtils.clamp((STAIR3_Z0 - vs.cz) / (STAIR3_Z0 - STAIR3_Z1), 0, 1);
+    const stairFloorY = vs.flank
+      ? -999.0
+      : (vs.cz < STAIR3_Z1 ? (TERRACE4_Y - 0.6) : (TERRACE3_Y + stairT * (TERRACE4_Y - TERRACE3_Y)));
+    const mMat = makePartingMistMat(puffTexs[vs.texIdx % puffTexs.length], stairFloorY, {
+      baseDensity: vs.density,
+      warmGlow: vs.warm,
+      clipRightX: vs.flank && vs.side < 0 ? -3.15 : 999.0,
+      clipLeftX: vs.flank && vs.side > 0 ? 3.15 : -999.0
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(vs.cw, vs.ch), mMat);
+    mesh.position.set(vs.baseX, vs.cy, vs.cz);
+    mesh.renderOrder = 3;
+    root.add(mesh);
+    gateMistCurtains.push({
+      mesh, mat: mMat, z: vs.cz, baseX: vs.baseX, baseY: vs.cy,
+      side: vs.side, spread: vs.spread, lift: vs.lift, baseDensity: vs.density
+    });
   }
 
   /* ==========================================================================
@@ -1830,19 +1883,19 @@ export function buildActs3And4({
     summitRimGroup.add(sWing, sWingSkirt, sWingGold, cornerPier, cornerPierCap, cornerPierGold);
   }
 
-  // Sculpted Tianzhu Peak Rocky Cliff Massif cradling Terrace 4's circular summit rim (skipping southern Stairway 3 entry aperture -> ZERO tread clipping!)
+  // Sculpted Tianzhu Peak Rocky Cliff Massif cradling Terrace 4's circular summit rim (tucked cleanly inside rim & dissolving into clouds!)
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2;
-    // Skip southern stair entry wedge (|angle| < 26 deg around +Z) so summit cliff rock NEVER intrudes on Stairway 3 top treads!
-    if (Math.cos(a) > 0.88 && Math.abs(Math.sin(a)) < 0.45) continue;
-    const isNearEntry = Math.cos(a) > 0.65;
-    const radSpan = isNearEntry ? 4.4 : 5.8;
-    const px = Math.sin(a) * (RIM_RADIUS - 1.1);
-    const pz = SUMMIT_CENTER_Z + Math.cos(a) * (RIM_RADIUS - 1.1);
+    // Skip southern stair entry wedge (|angle| < 32 deg around +Z) so summit cliff rock NEVER protrudes beside Stairway 3!
+    if (Math.cos(a) > 0.82 && Math.abs(Math.sin(a)) < 0.56) continue;
+    const isNearEntry = Math.cos(a) > 0.45;
+    const radSpan = isNearEntry ? 3.1 : 4.2;
+    const px = Math.sin(a) * (RIM_RADIUS - 2.2);
+    const pz = SUMMIT_CENTER_Z + Math.cos(a) * (RIM_RADIUS - 2.2);
     addSculptedKarstCrag(summitRimGroup, {
       cx: px, cz: pz, rx: radSpan, rz: radSpan,
-      yTop: TERRACE4_Y - 0.72, yBot: TERRACE4_Y - 9.2,
-      segs: 18, tiers: 7, seed: 90.0 + k * 2.3, taperPow: 1.12, rectPow: 2.2
+      yTop: TERRACE4_Y - 0.82, yBot: TERRACE4_Y - 8.6,
+      segs: 24, tiers: 10, seed: 90.0 + k * 2.3, taperPow: 1.24, rectPow: 1.65
     });
   }
 
@@ -1943,8 +1996,11 @@ export function buildActs3And4({
 
         float innerFade = smoothstep(0.14, 0.28, r);
         float outerFade = 1.0 - smoothstep(0.56, 0.98, r);
-        float reveal = smoothstep(0.10, 0.70, uSummitMix);
-        float a = innerFade * outerFade * (0.46 + 0.48 * billows) * reveal;
+        // Smooth analytical Stairway 3 corridor clearance so billowing cloud-sea hugs the flanks without hard tread Z-cuts!
+        float inStairZ = smoothstep(-186.5, -183.5, vW.z) * (1.0 - smoothstep(-161.5, -157.5, vW.z));
+        float stairCorridorClear = 1.0 - inStairZ * (1.0 - smoothstep(3.2, 7.2, abs(vW.x)));
+        float reveal = smoothstep(0.02, 0.68, uSummitMix);
+        float a = innerFade * outerFade * stairCorridorClear * (0.46 + 0.48 * billows) * reveal;
         if (a < 0.005) discard;
         col = mix(col, uFogColor, smoothstep(0.62, 0.98, r) * 0.40);
         gl_FragColor = vec4(col, a);
@@ -1997,7 +2053,7 @@ export function buildActs3And4({
         float r = sqrt(r2);
         float horizonScatter = exp(-r2 * 2.6) * 0.24 + exp(-r2 * 9.5) * 0.12;
         float shimmer = 0.94 + 0.06 * sin(uTime * 0.35);
-        float alpha = horizonScatter * shimmer * (0.14 + 0.56 * uSummitMix) * (1.0 - smoothstep(0.68, 1.0, r));
+        float alpha = horizonScatter * shimmer * (smoothstep(0.0, 0.70, uSummitMix) * 0.70) * (1.0 - smoothstep(0.68, 1.0, r));
         vec3 col = mix(vec3(0.94, 0.68, 0.34), vec3(1.00, 0.86, 0.58), exp(-r2 * 5.0));
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
       }
@@ -2094,7 +2150,7 @@ export function buildActs3And4({
 
         float haloGlow = exp(-r * r * 3.2) * 0.16;
         float intensity = (ringOuter + ringInner + ringCore + sector8 * 0.38 + taijiArc + eyeA + eyeB + haloGlow)
-                        * (1.0 - smoothstep(0.84, 1.0, r)) * (0.14 + 0.58 * uSummitMix);
+                        * (1.0 - smoothstep(0.84, 1.0, r)) * (smoothstep(0.20, 0.82, uSummitMix) * 0.72);
         vec3 col = mix(vec3(0.88, 0.72, 0.42), vec3(0.96, 0.86, 0.66), clamp(ringOuter + taijiArc, 0.0, 1.0));
         gl_FragColor = vec4(col, clamp(intensity * 0.30, 0.0, 0.20));
       }
@@ -2131,6 +2187,9 @@ export function buildActs3And4({
     skyKeyMinY = 0.48,
     dawnGrade = 0.0,
     shadowLift = 0.0,
+    cloudVeilNear = 0.0,
+    cloudVeilFar = 0.0,
+    cloudVeilFade = 0.0,
     fogScale = 0.24,
     renderOrder = 2,
     clickableKind = null,
@@ -2150,7 +2209,10 @@ export function buildActs3And4({
       skyKeyStrength,
       skyKeyMinY,
       dawnGrade,
-      shadowLift
+      shadowLift,
+      cloudVeilNear,
+      cloudVeilFar,
+      cloudVeilFade
     });
 
     const rUse = ARC_R + radiusOffset;
@@ -2177,7 +2239,7 @@ export function buildActs3And4({
     return { mesh, mat };
   }
 
-  // Left & Right Overlapping Dawn Mountain Wings (lifted twilight valley mist harmonizing seamlessly with Golden Hall!)
+  // Left & Right Overlapping Dawn Mountain Wings (veiled smoothly in summit clouds until approached!)
   const leftWingPanel = addCurvedPanoramicPanel({
     texUrl: '/real_v7/photos/sunrise_wudang.jpg',
     centerTheta: Math.PI + 0.68,
@@ -2192,6 +2254,9 @@ export function buildActs3And4({
     skyKeyStrength: 0.38,
     skyKeyMinY: 0.56,
     shadowLift: 0.28,
+    cloudVeilNear: 34.0,
+    cloudVeilFar: 68.0,
+    cloudVeilFade: 0.82,
     fogScale: 0.34,
     renderOrder: 1
   });
@@ -2210,12 +2275,15 @@ export function buildActs3And4({
     skyKeyStrength: 0.38,
     skyKeyMinY: 0.56,
     shadowLift: 0.28,
+    cloudVeilNear: 34.0,
+    cloudVeilFar: 68.0,
+    cloudVeilFade: 0.82,
     fogScale: 0.34,
     renderOrder: 1
   });
 
   // Center Hero Curved Panoramic Canvas: 4K 2025 Real Ming Copper-Gilded Golden Hall
-  // Deepened golden-hour shadow anchor + optical sky keying melds seamlessly into the 136° dawn horizon!
+  // Naturally shrouded in Three-Heaven-Gates mountain mist at >34m, then unveiled smoothly as you pierce the clouds!
   const centerHeroPanel = addCurvedPanoramicPanel({
     texUrl: '/gallery_real/jindian_2025_b.jpg',
     centerTheta: Math.PI,
@@ -2230,6 +2298,9 @@ export function buildActs3And4({
     skyKeyStrength: 0.92,
     skyKeyMinY: 0.44,
     dawnGrade: 0.74,
+    cloudVeilNear: 34.0,
+    cloudVeilFar: 68.0,
+    cloudVeilFade: 0.78,
     fogScale: 0.26,
     renderOrder: 2,
     clickableKind: 'golden_hall',
@@ -2283,7 +2354,7 @@ export function buildActs3And4({
       void main() {
         float d = length(gl_PointCoord - 0.5);
         float disc = 1.0 - smoothstep(0.14, 0.5, d);
-        gl_FragColor = vec4(1.0, 0.90, 0.66, disc * vAlpha * (0.14 + 0.58 * uSummitMix));
+        gl_FragColor = vec4(1.0, 0.90, 0.66, disc * vAlpha * (smoothstep(0.16, 0.78, uSummitMix) * 0.72));
       }
     `
   });
@@ -2618,60 +2689,60 @@ export function buildActs3And4({
       rb.mesh.position.x = rb.baseX + Math.sin(t * 0.14 + rb.phase) * 1.85;
     }
 
-    // 3. Three-Heaven-Gates parting backlit cloud wings & golden dawn beams
+    // 3. Three-Heaven-Gates parting backlit cloud-sea veils & golden dawn beams
     gateRayMat.uniforms.uTime.value = t;
     gateRayMat.uniforms.uIntensity.value = 0.34 + 0.44 * Math.max(mistGateMix, summitMix);
     for (const cur of gateMistCurtains) {
       cur.mat.uniforms.uTime.value = t;
       const distAhead = camZ - cur.z;
-      const openVal = distAhead <= 1.2
+      const openVal = distAhead <= 1.0
         ? 1.0
-        : 1.0 - THREE.MathUtils.smoothstep(distAhead, 1.2, 13.5);
+        : 1.0 - THREE.MathUtils.smoothstep(distAhead, 1.0, 14.5);
       cur.mat.uniforms.uOpen.value = openVal;
-      cur.mat.uniforms.uDensity.value = 0.56 + 0.20 * mistGateMix;
-      // Cloud wings physically glide outward to reveal the sunlit golden dawn portal!
-      cur.mesh.position.x = cur.baseX + cur.side * openVal * 5.2 + Math.sin(t * 0.25 + cur.z) * 0.45;
-      cur.mesh.visible = openVal < 0.995 && camZ < -130.0;
+      cur.mat.uniforms.uDensity.value = cur.baseDensity * (0.86 + 0.22 * mistGateMix);
+      // Cloud banks physically part outward & lift as the camera climbs through the Three Heaven Gates!
+      cur.mesh.position.x = cur.baseX + cur.side * openVal * cur.spread + Math.sin(t * 0.22 + cur.z) * 0.55;
+      cur.mesh.position.y = cur.baseY + openVal * cur.lift + Math.cos(t * 0.18 + cur.z * 0.7) * 0.18;
+      cur.mesh.visible = openVal < 0.995 && camZ < -120.0;
     }
 
-    // 4. Act 4 Golden Summit: Real 360° 3D Cloud-Sea, Summit Cloud Billows, Dawn Halo & Celestial Taiji
-    // Reveal summitRimGroup smoothly behind 一天门 mist curtain (-165.5) so zero sudden pop-in occurs at 二天门/三天门!
-    const inSummitRimRange = camZ < -165.5;
-    const inSummitZone = camZ < -154.0;
-    const arcFade = THREE.MathUtils.smoothstep(-camZ, 158.0, 179.0);
+    // 4. Act 4 Golden Summit: ALWAYS physically present behind Three-Heaven-Gates clouds — ZERO distance pop-in!
+    // Unveiled organically by parting cloud curtains + physical distance fog clearing as you climb through 三天门!
+    const inSummitRimRange = camZ < -108.0;
+    const inSummitZone = camZ < -140.0;
     summitRimGroup.visible = inSummitRimRange;
-    goldenHallGroup.visible = arcFade > 0.004;
+    goldenHallGroup.visible = camZ < -115.0;
     for (const sp of summitPanels) {
       sp.mat.uniforms.uTime.value = t;
-      sp.mat.uniforms.uOpacity.value = 0.98 * arcFade;
+      sp.mat.uniforms.uOpacity.value = 0.98;
     }
 
     cloudSeaMat.uniforms.uTime.value = t;
     cloudSeaMat.uniforms.uSummitMix.value = summitMix;
-    cloudSeaMesh.visible = summitMix > 0.05;
+    cloudSeaMesh.visible = summitMix > 0.005 && camZ < -145.0;
     for (const sc of summitCloudRing) {
       const a = sc.baseAng + t * 0.012;
       sc.mesh.position.x = Math.sin(a) * sc.rad;
       sc.mesh.position.z = SUMMIT_CENTER_Z + Math.cos(a) * sc.rad;
       sc.mesh.lookAt(0, TERRACE4_Y + 1.5, SUMMIT_CENTER_Z);
-      sc.mat.uniforms.uStrength.value = 0.62 * THREE.MathUtils.smoothstep(summitMix, 0.06, 0.65);
-      sc.mesh.visible = summitMix > 0.04;
+      sc.mat.uniforms.uStrength.value = 0.62 * THREE.MathUtils.smoothstep(summitMix, 0.02, 0.62);
+      sc.mesh.visible = summitMix > 0.005;
     }
     dawnHaloMat.uniforms.uTime.value = t;
     dawnHaloMat.uniforms.uSummitMix.value = summitMix;
-    dawnHalo.visible = summitMix > 0.04;
+    dawnHalo.visible = summitMix > 0.005;
     outerScrollMat.uniforms.uSummitMix.value = summitMix;
-    outerHorizonRing.visible = summitMix > 0.04;
+    outerHorizonRing.visible = summitMix > 0.005;
     taijiCanopyMat.uniforms.uTime.value = t;
     taijiCanopyMat.uniforms.uSummitMix.value = summitMix;
-    taijiCanopy.visible = summitMix > 0.04;
+    taijiCanopy.visible = summitMix > 0.18;
     moteMat.uniforms.uTime.value = t;
     moteMat.uniforms.uSummitMix.value = summitMix;
-    summitMotes.visible = summitMix > 0.04;
+    summitMotes.visible = summitMix > 0.14;
 
-    // 4B. Update gliding Song-ink Cloud Cranes (strictly gated behind Three-Heaven-Gates!)
-    const craneOp = arcFade * THREE.MathUtils.smoothstep(summitMix, 0.05, 0.45);
-    summitCranesGroup.visible = inSummitZone && craneOp > 0.015;
+    // 4B. Update gliding Song-ink Cloud Cranes (emerging smoothly out of the golden summit mist!)
+    const craneOp = THREE.MathUtils.smoothstep(-camZ, 168.0, 188.0) * THREE.MathUtils.smoothstep(summitMix, 0.22, 0.68);
+    summitCranesGroup.visible = inSummitZone && craneOp > 0.005;
     if (summitCranesGroup.visible) {
       craneWhiteMat.opacity = craneOp;
       craneInkMat.opacity = craneOp;
