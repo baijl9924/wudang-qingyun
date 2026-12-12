@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=8';
+import { TERRACE4_Y, STAIR_Z1 } from './scene-data.js?v=9';
 import {
   createSongInkCloudMaterial,
   createTaijiQiRibbonMaterial,
   createXuanwuMonumentMaterial,
   createXuanwuMistVeilMaterial
 } from './ip-shaders.js?v=9';
-import { buildNanyanFeishuEcosystem } from './feishu-ecosystem.js?v=1';
+import { buildNanyanFeishuEcosystem } from './feishu-ecosystem.js?v=2';
 
 /**
  * Sculpted 3D Wudang Cultural Figures & Celestial Apparitions Module

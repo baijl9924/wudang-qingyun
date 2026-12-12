@@ -8,7 +8,7 @@
  */
 
 import { wudangAudio } from './v7-audio-engine.js?v=3';
-import { initWudangFigurineShop } from './v7-figurine-shop.js?v=5';
+import { initWudangFigurineShop } from './v7-figurine-shop.js?v=6';
 import {
   V7_MOTIFS,
   CURATED_SEAL_CHARS,
@@ -19,7 +19,7 @@ import {
   renderPostcardFront,
   renderPostcardBack,
   renderShichenExport
-} from './v7-shichen-card.js?v=14';
+} from './v7-shichen-card.js?v=15';
 
 // Built-in stop catalog mirroring all active 3D windows & Zixiao hotspots so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
@@ -1856,8 +1856,8 @@ export function initV7Epilogue({
   async function loadEpilogueData() {
     try {
       const [atlasRes, routesRes] = await Promise.all([
-        fetch('/real_v7/wudang_atlas.json?v=5'),
-        fetch('/data/wudang-routes.json?v=5')
+        fetch('/real_v7/wudang_atlas.json?v=6'),
+        fetch('/data/wudang-routes.json?v=6')
       ]);
 
       let rawItems = [];

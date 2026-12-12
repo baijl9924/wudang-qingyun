@@ -18,7 +18,7 @@ import {
   computeDaoistTimestamp,
   renderPostcardFront,
   renderPostcardBack
-} from './v7-shichen-card.js?v=14';
+} from './v7-shichen-card.js?v=15';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -1877,7 +1877,7 @@ export function initWudangFigurineShop({
 
   async function bootCatalog() {
     try {
-      const res = await fetch('/data/wudang-figurines.json?v=4');
+      const res = await fetch('/data/wudang-figurines.json?v=5');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!data || !Array.isArray(data.items) || !data.items.length) {

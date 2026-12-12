@@ -7,24 +7,24 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude } from './v7-interlude.js?v=17';
-import { buildActs3And4 } from './v7-acts34.js?v=28';
-import { initV7Epilogue } from './v7-epilogue.js?v=19';
+import { createWudangInterlude } from './v7-interlude.js?v=18';
+import { buildActs3And4 } from './v7-acts34.js?v=29';
+import { initV7Epilogue } from './v7-epilogue.js?v=20';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=3';
 
 import {
   TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
   sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=8';
-import { createOpeningMaterials } from './opening/materials.js?v=9';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=10';
-import { buildMountainEnvironment } from './opening/environment.js?v=13';
-import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=13';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=22';
-import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=8';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=17';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=23';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=13';
+} from './opening/scene-data.js?v=9';
+import { createOpeningMaterials } from './opening/materials.js?v=10';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=11';
+import { buildMountainEnvironment } from './opening/environment.js?v=14';
+import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=14';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=23';
+import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=9';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=18';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=24';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=14';
 
 gsap.registerPlugin(ScrollTrigger);
 
