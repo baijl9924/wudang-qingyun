@@ -183,36 +183,37 @@ function makeLightCurtainMaterial(tex, aspect, { warmBack = false } = {}) {
 
 const CURTAIN_SPECS = [
   {
+    id: 'act1_wall',
     x: 0.0, yBase: 1.45, z: -22.5,
     inFar: 16.5, inNear: 9.2, outFar: 7.0, outNear: 3.1,
     line1: '一轴青云道', line2: '磨针见武当',
     sub: '第一境 · 磨针砺志 · 太子坡九曲红墙 · ALT 600M'
   },
   {
+    id: 'act1_beams',
     x: 0.0, yBase: 1.15, z: -47.0,
     inFar: 15.0, inNear: 8.8, outFar: 6.8, outNear: 3.1,
     line1: '一柱凌空十二梁', line2: '全木榫卯无钉成',
     sub: '五云楼顶层穿斗榫卯示意 · 600M → 780M'
   },
   {
+    id: 'bridge_taiji',
     x: 0.0, yBase: 3.58, z: -62.5,
     inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
     line1: '太极拨云越清岚', line2: '以柔克刚步重天',
     sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
+  // Act 2 (紫霄广场) intentionally omits an overhead floating 3D poem curtain so passing through the
+  // 「紫霄福地」 archway reveals the double-eave hall, four golden plaques & doorway 100% unobstructed!
   {
-    x: 0.0, yBase: TERRACE2_Y + 2.40, z: -71.4, warmBack: true,
-    inFar: 10.0, inNear: 6.2, outFar: 4.8, outNear: 2.2,
-    line1: '紫霄崇台映晴空', line2: '重檐歇山出云间',
-    sub: '第二境 · 紫霄福地 · ALT 780M'
-  },
-  {
+    id: 'act3_nanyan',
     x: -1.1, yBase: TERRACE3_Y + 2.30, z: -128.5,
     inFar: 16.5, inNear: 9.2, outFar: 7.4, outNear: 3.8,
     line1: '绝壁生观', line2: '云崖问道',
     sub: '第三境 · 南岩绝壁 · ALT 1050M'
   },
   {
+    id: 'act4_summit',
     x: 0.0, yBase: TERRACE4_Y + 2.65, z: -196.0,
     inFar: 18.0, inNear: 11.2, outFar: 9.2, outNear: 5.5,
     line1: '祈福胜地', line2: '太极武当',
@@ -808,8 +809,12 @@ function update3DLightCurtains({ t, dt, gateActive, camera, raycaster, mouseNdc,
       }
     }
   }
-  if (state && curtainEntries[3]) state.act2CurtainVis = curtainEntries[3].visAlpha || 0.0;
-  if (state && curtainEntries[5]) state.act4CurtainVis = curtainEntries[5].visAlpha || 0.0;
+  if (state) {
+    const act2C = curtainEntries.find((c) => c.id === 'act2_zixiao');
+    const act4C = curtainEntries.find((c) => c.id === 'act4_summit');
+    state.act2CurtainVis = act2C ? (act2C.visAlpha || 0.0) : 0.0;
+    state.act4CurtainVis = act4C ? (act4C.visAlpha || 0.0) : 0.0;
+  }
 
   // Update Arched Cloud-Light Portal Curtain inside Zixiao Archway (z = -66.56)
   const archDist = camera.position.z - (STAIR_Z1 - 0.36); // >0 approaching from Terrace 1 / Cloud Bridge

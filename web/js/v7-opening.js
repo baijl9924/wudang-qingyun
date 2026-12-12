@@ -18,7 +18,7 @@ import {
 } from './opening/scene-data.js?v=8';
 import { createOpeningMaterials } from './opening/materials.js?v=9';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=10';
-import { buildMountainEnvironment } from './opening/environment.js?v=12';
+import { buildMountainEnvironment } from './opening/environment.js?v=13';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=13';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=22';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=8';
