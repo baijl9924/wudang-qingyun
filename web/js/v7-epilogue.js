@@ -23,24 +23,24 @@ import {
 
 // Built-in stop catalog mirroring all active 3D windows & Zixiao hotspots so behavior memory resolves cleanly
 const DEFAULT_STOP_CATALOG = [
-  { id: 'taizipo_wall',       title: '九曲黄河墙 · 丹壁随山', altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'taizipo_steps',      title: '太子坡 · 青阶云门',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'fuzhen_gate',        title: '复真观 · 云岩初步',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'twelve_beams',       title: '一柱十二梁 · 榫卯原理示意', altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'taiji_master',       title: '云深见势 · 宗师一招半式', altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
-  { id: 'taiji_cloud',        title: '张三丰 · 太极拨云手',   altitudeM: 720,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_plaque',      title: '紫霄大殿 · 云外清都古匾', altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_dougong',     title: '紫霄殿 · 蓝匾彩绘斗拱', altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_tiles',       title: '紫霄青瓦 · 孔雀天釉',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'zixiao_censer',      title: '紫霄宝鼎 · 崇台檀香',   altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
-  { id: 'nanyan_dragon',      title: '龙头香远眺 · 俯瞰七十二峰', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'nanyan_overview',    title: '南岩云崖 · 绝壁飞檐',   altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'feishu_nanyan',      title: '南岩小飞鼠 · 灵鼯掠云', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'nanyan_ancient_path',title: '南岩古神道 · 悬崖暮岚', altitudeM: 1180, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'wudang_mists_cliff', title: '大岳太和 · 云海天柱',   altitudeM: 1310, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'dragon_incense',     title: '南岩绝壁 · 天下第一龙头香', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
-  { id: 'golden_hall_3d',     title: '天柱金顶 · 大岳太和宫金殿', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
-  { id: 'xuanwu_summit',      title: '玄武龟蛇 · 水火既济云象', altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
+  { id: 'taizipo_wall',       title: '九曲黄河墙 · 丹壁随山行', altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'taizipo_steps',      title: '一里四门 · 青阶云道',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'fuzhen_gate',        title: '复真仪门 · 云岩初步',     altitudeM: 600,  actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'twelve_beams',       title: '一柱十二梁 · 全木榫卯构', altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'taiji_master',       title: '云深见势 · 孤崖云手',     altitudeM: 600, actId: 'act1', motifId: 'taizipo_redwall' },
+  { id: 'taiji_cloud',        title: '太极拨云 · 以柔克刚',     altitudeM: 720,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_plaque',      title: '紫霄大殿 · 云外清都',     altitudeM: 780, actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_dougong',     title: '紫霄古殿 · 彩绘斗拱',     altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_tiles',       title: '紫霄青瓦 · 孔雀蓝釉',     altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'zixiao_censer',      title: '紫霄宝鼎 · 崇台清烟',     altitudeM: 780,  actId: 'act2', motifId: 'zixiao_music' },
+  { id: 'nanyan_dragon',      title: '龙头香远眺 · 俯看万峰低', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'nanyan_overview',    title: '南岩云崖 · 绝壁飞檐',     altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'feishu_nanyan',      title: '南岩小飞鼠 · 灵鼯掠云壑', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'nanyan_ancient_path',title: '南岩古道 · 悬崖暮岚',     altitudeM: 1180, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'wudang_mists_cliff', title: '大岳太和 · 云海天柱',     altitudeM: 1310, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'dragon_incense',     title: '元代龙头香 · 绝壁悬石梁', altitudeM: 1050, actId: 'act3', motifId: 'nanyan_cliff' },
+  { id: 'golden_hall_3d',     title: '天柱金顶 · 永乐铜殿',     altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' },
+  { id: 'xuanwu_summit',      title: '玄武龟蛇 · 水火既济',     altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
 ];
 
 const REALM_CHAPTERS = [
@@ -1751,12 +1751,12 @@ export function initV7Epilogue({
         <details class="epi-acc-item">
           <summary>
             <span class="epi-acc-num">03</span>
-            <span class="epi-acc-title">山上朝山 · 山下沉浸与全域康养</span>
-            <span class="epi-acc-summary">《武当一梦》 · 太极之夜 · 太极康养 · 神武峡黄金走廊</span>
+            <span class="epi-acc-title">山上访古 · 山下夜游</span>
+            <span class="epi-acc-summary">《武当一梦》 · 太极之夜 · 太极康养 · 神武峡走廊</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
-            <p class="epi-acc-lead sans">白天沿明代古道祈福问道，入夜于山下剧场与太极街区沉浸漫游，构成山上山下联动的当代武当全域文旅生态。</p>
+            <p class="epi-acc-lead sans">白日沿明代古道登高访殿，入夜于山脚剧场与太极街区漫行，让一座山的气息从白昼延入夜色。</p>
             <div class="epi-cols-grid">${ecoHtml}</div>
           </div>
         </details>
@@ -1786,7 +1786,7 @@ export function initV7Epilogue({
         <details class="epi-acc-item">
           <summary>
             <span class="epi-acc-num">04</span>
-            <span class="epi-acc-title">高铁 · 票务 · 四季与官方分时预约</span>
+            <span class="epi-acc-title">交通票务 · 四时预约</span>
             <span class="epi-acc-summary">武当山西站 301 路约 40 分钟（打车约 20–25 分钟）直达山门 · 联票 · 四时赏景贴士</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
@@ -1813,12 +1813,12 @@ export function initV7Epilogue({
         <details class="epi-acc-item">
           <summary>
             <span class="epi-acc-num">05</span>
-            <span class="epi-acc-title">武当五境 · 文博谱系与世界回响</span>
+            <span class="epi-acc-title">武当五境 · 文脉回响</span>
             <span class="epi-acc-summary">张三丰太极 · 玄武龟蛇 · 武当小飞鼠 · 武当博物馆 · 跨文化当代回响</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
-            <p class="epi-acc-lead sans">从明代皇家仙山与真武玄武图腾，到武当博物馆东方玄幻文创、南岩红白鼯鼠萌宠及跨越国界的武当文化回响，勾勒一座世界级文化地标的古今脉络。</p>
+            <p class="epi-acc-lead sans">自明代敕建古观与玄武图腾，到武当博物馆藏品、南岩红白鼯鼠，再到跨越国界的武侠与太极回响。</p>
             <div class="epi-cols-grid">${ipHtml}</div>
           </div>
         </details>

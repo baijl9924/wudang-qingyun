@@ -111,14 +111,14 @@ export const V7_MOTIFS = [
     paletteId: 'crimson',
     stampId: 'jinding_gold',
     shortTitle: '九曲丹壁',
-    title: '太子坡 · 九曲黄河墙',
-    fullTitle: '太子坡 · 九曲黄河墙',
+    title: '九曲丹壁 · 复真红墙',
+    fullTitle: '九曲丹壁 · 复真红墙',
     verticalTitle: '九曲丹壁',
     verticalSub: '太子坡红墙翠瓦',
     leadSeal: '太和',
     eraYear: '明永乐建',
-    place: '太子坡 · 九曲黄河墙',
-    placeTag: '太子坡 · 九曲黄河墙',
+    place: '太子坡 · 复真观',
+    placeTag: '太子坡 · 复真观',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
     coords: "32°26'45\"N  111°03'30\"E",
     img: '/real_v7/photos/taizipo_a.jpg',
@@ -127,7 +127,7 @@ export const V7_MOTIFS = [
     hexName: '地山谦',
     mountainTitle: '访古客',
     salutation: '见山有信',
-    letter: '九曲丹壁随山就势，翠瓦映苍松。见山如晤，愿你顺势而为，岁岁从容。'
+    letter: '墙随孤脊九曲，木借一柱承重。昔年磨针回心处，今朝丹壁收山风。愿君行缓而志定。'
   },
   {
     id: 'zixiao_music',
@@ -135,14 +135,14 @@ export const V7_MOTIFS = [
     paletteId: 'peacock',
     stampId: 'zixiao_tiles',
     shortTitle: '紫霄福地',
-    title: '紫霄福地 · 皇家道观',
-    fullTitle: '紫霄福地 · 皇家道观',
+    title: '紫霄福地 · 展旗崇台',
+    fullTitle: '紫霄福地 · 展旗崇台',
     verticalTitle: '紫霄福地',
     verticalSub: '展旗峰重檐歇山',
     leadSeal: '清韵',
     eraYear: '皇家敕建',
-    place: '展旗峰 · 紫霄崇台',
-    placeTag: '展旗峰 · 紫霄崇台',
+    place: '紫霄宫 · 展旗峰',
+    placeTag: '紫霄宫 · 展旗峰',
     photoCredit: '实景摄影：邓丽芬 · 武当山官方宣传图库',
     coords: "32°25'36\"N  111°01'21\"E",
     img: '/real_v7/official/zixiao_taichi_dawn.jpg',
@@ -151,7 +151,7 @@ export const V7_MOTIFS = [
     hexName: '风地观',
     mountainTitle: '问道客',
     salutation: '展信如晤',
-    letter: '展旗峰下紫霄重檐歇山映苍松，孔雀青瓦接流云。愿你于喧嚣浮世间，常留一隅清欢。'
+    letter: '展旗峰前青瓦接云，三层石台托起六百年清寂。浮世多声，且留半日听松，听见自己。'
   },
   {
     id: 'nanyan_cliff',
@@ -159,14 +159,14 @@ export const V7_MOTIFS = [
     paletteId: 'emerald',
     stampId: 'sunrise_wudang',
     shortTitle: '南岩云崖',
-    title: '南岩绝壁 · 元代龙头香',
-    fullTitle: '南岩绝壁 · 元代龙头香',
+    title: '南岩云崖 · 独阳绝壁',
+    fullTitle: '南岩云崖 · 独阳绝壁',
     verticalTitle: '南岩云崖',
     verticalSub: '三十六岩悬崖绝胜',
     leadSeal: '云崖',
     eraYear: '元代雕凿',
-    place: '独阳岩 · 南岩龙头香',
-    placeTag: '独阳岩 · 南岩龙头香',
+    place: '南岩宫 · 独阳岩',
+    placeTag: '南岩宫 · 独阳岩',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
     coords: "32°25'24\"N  111°00'42\"E",
     img: '/real_v7/photos/nanyan_dragon_hd.jpg',
@@ -175,7 +175,7 @@ export const V7_MOTIFS = [
     hexName: '地天泰',
     mountainTitle: '云崖客',
     salutation: '绝壁寄云',
-    letter: '殿依绝壁生，元代石梁凌云壑，苍松接长风。心有定力，行至险峰亦坦途。'
+    letter: '石殿生于绝壁，龙梁探入深壑。昔人立碑禁险，原为护生。心定之时，险崖亦是坦途。'
   },
   {
     id: 'jinding_dawn',
@@ -183,14 +183,14 @@ export const V7_MOTIFS = [
     paletteId: 'obsidian',
     stampId: 'taizipo_wall',
     shortTitle: '天柱金顶',
-    title: '天柱金顶 · 太和宫金殿',
-    fullTitle: '天柱金顶 · 太和宫金殿',
+    title: '天柱金顶 · 永乐铜殿',
+    fullTitle: '天柱金顶 · 永乐铜殿',
     verticalTitle: '天柱金顶',
     verticalSub: '永乐十四年铜殿',
     leadSeal: '问鼎',
     eraYear: '永乐鎏金',
-    place: '天柱峰 · 太和宫金殿',
-    placeTag: '天柱峰 · 太和宫金殿',
+    place: '天柱峰 · 紫金城',
+    placeTag: '天柱峰 · 紫金城',
     photoCredit: '实景摄影：liuzr99 · CC BY-SA 2.0',
     coords: "32°24'03\"N  111°00'14\"E",
     img: '/gallery_real/jinding_classic.jpg',
@@ -199,7 +199,7 @@ export const V7_MOTIFS = [
     hexName: '雷火丰',
     mountainTitle: '问鼎客',
     salutation: '金顶寄君',
-    letter: '登临海拔一六一二米天柱金顶，朝晖映铜殿，云海绕紫金城。愿你前路澄明顺遂。'
+    letter: '七十二峰低伏云底，永乐铜殿历六百载雷火犹明。晨光破暗之际，山岳与前路皆豁然。'
   }
 ];
 
@@ -207,7 +207,7 @@ export const POSTCARD_STAMPS = {
   jinding_gold: {
     id: 'jinding_gold',
     name: '天柱金殿',
-    value: '云海珍藏',
+    value: '永乐铜铸',
     bandColor: '#7B241C',
     goldColor: '#F3D792',
     img: '/gallery_real/jinding_classic.jpg',
@@ -216,7 +216,7 @@ export const POSTCARD_STAMPS = {
   zixiao_tiles: {
     id: 'zixiao_tiles',
     name: '孔雀琉璃',
-    value: '云海珍藏',
+    value: '孔雀蓝釉',
     bandColor: '#154A58',
     goldColor: '#F3D792',
     img: '/gallery_real/zixiao_tiles.jpg',
@@ -225,7 +225,7 @@ export const POSTCARD_STAMPS = {
   sunrise_wudang: {
     id: 'sunrise_wudang',
     name: '仙山破晓',
-    value: '云海珍藏',
+    value: '天柱破晓',
     bandColor: '#1E463E',
     goldColor: '#F3D792',
     img: '/real_v7/photos/sunrise_wudang.jpg',
@@ -234,7 +234,7 @@ export const POSTCARD_STAMPS = {
   taizipo_wall: {
     id: 'taizipo_wall',
     name: '九曲红墙',
-    value: '云海珍藏',
+    value: '九曲丹墙',
     bandColor: '#7B241C',
     goldColor: '#F3D792',
     img: '/real_v7/photos/taizipo_a.jpg',
@@ -458,18 +458,30 @@ export function resolveShichenDestiny(behavior = {}, dateInput = new Date(), sto
   let customMemory = null;
 
   if (topStop) {
-    if (topStop.actId === 'act1' || topStop.altitudeM <= 640 || topStop.motifId === 'taizipo_redwall') {
+    if (topStop.id === 'taiji_master') {
       editionId = 'taizipo_redwall';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，丹墙翠瓦与此刻武当时辰已为你鎏金封缄。`;
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，孤崖墨松间的云手山岚，已随此刻真太阳时落入此笺。`;
+    } else if (topStop.id === 'twelve_beams') {
+      editionId = 'taizipo_redwall';
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前细察最久，五云楼孤柱承十二梁的榫卯筋骨，已随丹墙晨色入笺。`;
+    } else if (topStop.id === 'feishu_nanyan') {
+      editionId = 'nanyan_cliff';
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前停留最久，南岩绝壁间红白鼯鼠掠云之姿，已与山风一并封缄。`;
+    } else if (topStop.id === 'xuanwu_summit') {
+      editionId = 'jinding_dawn';
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前久久仰望，天柱云穹的玄武双映与破晓金殿，已随此刻百刻时辰落印。`;
+    } else if (topStop.actId === 'act1' || topStop.altitudeM <= 640 || topStop.motifId === 'taizipo_redwall') {
+      editionId = 'taizipo_redwall';
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，九曲丹墙与磨针回心处的一缕晨光，已为你落印封缄。`;
     } else if (topStop.actId === 'act2' || (topStop.altitudeM > 640 && topStop.altitudeM <= 820) || topStop.motifId === 'zixiao_music') {
       editionId = 'zixiao_music';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，展旗峰重檐歇山与孔雀青瓦已为你化入此笺。`;
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，展旗峰重檐歇山与孔雀蓝釉瓦色，已随清韵化入此笺。`;
     } else if (topStop.actId === 'act3' || (topStop.altitudeM > 820 && topStop.altitudeM <= 1520) || topStop.motifId === 'nanyan_cliff') {
       editionId = 'nanyan_cliff';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前凝望最久，绝壁元代龙头香与云海松风已为你入笺。`;
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前凝望最久，独阳绝壁的元代石龙与百丈松风，已为你封入此笺。`;
     } else {
       editionId = 'jinding_dawn';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前久久驻足，天柱峰太和宫金殿与紫金城云海已为你落印封缄。`;
+      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前久久驻足，天柱峰永乐铜殿与紫金城晨光，已为你落印封缄。`;
     }
   } else if (currentAlt <= 660) {
     editionId = 'taizipo_redwall';
@@ -1295,7 +1307,7 @@ export function renderPostcardFront(canvas, config, onAsyncReady = null) {
   ctx.font = `500 ${Math.round(15 * sc)}px ${FONT_SANS}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(`祈福胜地 · 太极武当  ｜  ${ed.placeTag}`, wx + Math.round(28 * sc), capY);
+  ctx.fillText(`大岳太和 · 太极武当  ｜  ${ed.placeTag}`, wx + Math.round(28 * sc), capY);
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(246, 224, 170, 0.68)';
   ctx.fillText(`ALT ${ed.alt}M  ·  ${ed.coords}`, wx + ww - Math.round(14 * sc), capY);
@@ -1457,7 +1469,7 @@ export function renderPostcardBack(canvas, config, onAsyncReady = null) {
   ctx.font = `500 ${Math.round(13.5 * sc)}px ${FONT_SANS}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('武当山云海时辰纪念笺  ·  湖北十堰', zipX, zipY + boxH + Math.round(25 * sc));
+  ctx.fillText('武当山时辰纪念笺  ·  湖北十堰', zipX, zipY + boxH + Math.round(25 * sc));
 
   const midX = Math.round(W * 0.538);
   const divTop = m + Math.round(48 * sc);
@@ -1683,7 +1695,7 @@ export function renderShichenExport(config, format = 'postcard', { includeDataUr
     ctx.fillStyle = 'rgba(248, 228, 176, 0.72)';
     ctx.font = `500 20px ${FONT_SANS}`;
     ctx.textAlign = 'left';
-    ctx.fillText('祈福胜地 · 太极武当', m + 44, m + 54);
+    ctx.fillText('大岳太和 · 太极武当', m + 44, m + 54);
     ctx.textAlign = 'right';
     ctx.fillText(`ALT ${ed.alt}M`, W - m - 44, m + 54);
 
@@ -1814,7 +1826,7 @@ export function renderShichenExport(config, format = 'postcard', { includeDataUr
   ctx.fillStyle = 'rgba(246, 241, 231, 0.46)';
   ctx.font = `400 14px ${FONT_SANS}`;
   ctx.textAlign = 'center';
-  ctx.fillText(`祈福胜地 · 太极武当  ｜  ${pal.name}`, W * 0.5, H - 40);
+  ctx.fillText(`大岳太和 · 武当云海时辰笺  ｜  ${pal.name}`, W * 0.5, H - 40);
 
   return {
     canvas,

@@ -62,9 +62,9 @@ export function createOpeningHudAndInspect({
   if (inspectStage) inspectStage.inert = true;
 
   const WONDER_TOAST_MAP = {
-    taiji_cloud: '云海奇观 · 「太极拨云」印记已入时辰笺',
-    feishu_nanyan: '云海奇观 · 「福鼠临崖」朱砂小印已入时辰笺',
-    xuanwu_summit: '云海奇观 · 「玄武既济」鎏金暗纹已入时辰笺'
+    taiji_cloud: '已得云印 ·「太极拨云」云海印记落笺',
+    feishu_nanyan: '已得云印 ·「福鼠临崖」朱砂小印落笺',
+    xuanwu_summit: '已得云印 ·「玄武既济」鎏金暗纹落笺'
   };
 
   function showWonderToast(id) {
@@ -107,14 +107,14 @@ export function createOpeningHudAndInspect({
 
   const INSPECT_META = {
     artifact:       ['构', '榫卯力学原理示意', '3D · 全木榫卯', '点击下方可动态拆解十二道全木交错梁枋<br />轻滚滚轮或按 ESC 返回云道', ''],
-    dragon:         ['香', '元代绝壁石雕圣迹', '实景 · 龙头香', '已为你引燃绝壁青烟，近赏元代悬崖雕龙石梁<br />轻滚滚轮或按 ESC 返回云道', '再引绝壁青烟'],
-    golden_hall:    ['鼎', '大岳太和宫金殿', '金殿 · 天柱绝顶', '近观永乐铜铸鎏金重檐庑殿金殿与金顶云海<br />轻滚滚轮或按 ESC 返回云道', ''],
-    taiji_master:   ['势', '云海借景 · 太极宗师', '云海 · 云深见势', '回望游廊左侧云崖墨松间宗师一招半式，点击下方可再引云手山岚<br />轻滚滚轮或按 ESC 返回云道', '再观宗师云手'],
+    dragon:         ['香', '元代绝壁石雕圣迹', '实景 · 元代龙梁', '绝壁岚烟渐起，近观元代悬崖雕龙石梁<br />轻滚滚轮或按 ESC 返回云道', '再起绝壁云烟'],
+    golden_hall:    ['鼎', '大岳太和宫金殿', '金殿 · 天柱绝顶', '近观永乐铜铸鎏金重檐庑殿与金顶云海<br />轻滚滚轮或按 ESC 返回云道', ''],
+    taiji_master:   ['势', '云海借景 · 太极宗师', '云海 · 云深见势', '回望游廊左侧孤崖墨松间宗师起势，点击下方可再引云手山岚<br />轻滚滚轮或按 ESC 返回云道', '再观宗师云手'],
     taiji_cloud:    ['极', '非遗武当 · 太极拨云', '云幕 · 太极拨云', '移动八卦光标可旋开拱门云幕、感悟以柔克刚<br />轻滚滚轮或按 ESC 返回云道', '轻拨太极云幕'],
     feishu:         ['福', '红白鼯鼠 · 灵鼯掠云', '生灵 · 福鼠临崖', '红白鼯鼠正于南岩绝壁苍松间栖息跃翔，点击下方可再引灵鼯掠云<br />轻滚滚轮或按 ESC 返回云道', '再引灵鼯掠云'],
-    xuanwu:         ['玄', '真武护山 · 玄墨云海龟蛇', '云穹 · 玄武既济', '仰观浓淡玄墨云塑龟蛇与天镜倒影水火既济<br />轻滚滚轮或按 ESC 返回云道', '再观玄武云显'],
+    xuanwu:         ['玄', '真武护山 · 玄墨龟蛇', '云穹 · 玄武既济', '仰观浓淡玄墨云塑龟蛇与天镜倒影水火既济<br />轻滚滚轮或按 ESC 返回云道', '再观玄武云显'],
     zixiao_hotspot: ['殿', '紫霄大殿 · 局部精赏', '', '已聚焦大殿建筑局部并展开高清细部实拍<br />左右切换殿宇三景 · 轻滚或 ESC 返回广场', '重绘丹青'],
-    zixiao_censer:  ['鼎', '紫霄崇台 · 丹墀宝鼎', '广场 · 崇台宝鼎', '已为你引动崇台檀香青烟，仰望重檐紫霄大殿<br />轻滚滚轮或按 ESC 返回广场', '再引崇台檀香'],
+    zixiao_censer:  ['鼎', '紫霄崇台 · 丹墀宝鼎', '广场 · 崇台宝鼎', '崇台清烟徐徐升起，仰望重檐紫霄大殿<br />轻滚滚轮或按 ESC 返回广场', '再起崇台清烟'],
     window:         ['赏', '武当实景鉴赏', '', '移动八卦光标可微倾画框并流光细察<br />左右键切换画窗 · 轻滚或 ESC 返回', '重绘丹青']
   };
 
@@ -505,13 +505,13 @@ export function createOpeningHudAndInspect({
   }
 
   const HOVER_COPY = {
-    artifact:      ['一柱十二梁 · 榫卯原理示意', '点击近观并拆解十二道全木榫卯梁枋'],
-    dragon:        ['南岩绝壁 · 天下第一龙头香', '点击引香细赏元代实景画境'],
-    golden_hall:   ['天柱金顶 · 永乐铜铸金殿', '点击近观明永乐十四年铜铸鎏金金殿'],
-    taiji_master:  ['云深见势 · 宗师一招半式', '点击远观云崖墨松间太极云手气韵'],
-    feishu:        ['南岩小飞鼠 · 灵鼯掠云', '点击引动红白鼯鼠栖松跃翔 · 解锁福印'],
-    xuanwu:        ['玄武龟蛇 · 玄墨云海双映', '点击细赏北方七宿玄武水火既济云象'],
-    zixiao_censer: ['紫霄宝鼎 · 崇台檀香', '点击引香细赏皇家道观丹墀礼序']
+    artifact:      ['一柱十二梁 · 全木榫卯构', '点击近观并拆解十二道全木榫卯梁枋'],
+    dragon:        ['元代龙头香 · 绝壁悬石梁', '点击近观元代绝壁龙梁实景'],
+    golden_hall:   ['天柱金顶 · 永乐铜殿', '点击细赏明永乐十四年铜铸鎏金金殿'],
+    taiji_master:  ['云深见势 · 孤崖云手', '点击远观云崖墨松间太极云手气韵'],
+    feishu:        ['南岩小飞鼠 · 灵鼯掠云壑', '点击引动红白鼯鼠栖松跃翔 · 解锁福印'],
+    xuanwu:        ['玄武龟蛇 · 水火既济', '点击细赏北方七宿玄武水火既济云象'],
+    zixiao_censer: ['紫霄宝鼎 · 崇台清烟', '点击细赏明代皇家道观丹墀礼序']
   };
 
   window.addEventListener('pointermove', (e) => {
@@ -633,14 +633,14 @@ export function createOpeningHudAndInspect({
 
   if (floatLabelsEl) {
     const landmarkLabelSpecs = [
-      ['artifact', '一柱十二梁', '点击拆解 3D 榫卯', inspectArtifact],
-      ['dragon', '南岩龙头香', '点击细赏元代绝壁实景 · 1050M', inspectDragon],
+      ['artifact', '一柱十二梁', '点击拆解 3D 榫卯 · 600M', inspectArtifact],
+      ['dragon', '南岩龙头香', '近观元代绝壁龙梁 · 1050M', inspectDragon],
       ['golden_hall', '天柱金殿', '明永乐铜铸金殿 · 1612M', inspectGoldenHall],
-      ['taiji_master', '云深见势 · 宗师一招半式', '远观云崖太极云手 · 600M', inspectTaijiMaster],
-      ['taiji_cloud', '张三丰 · 太极拨云', '轻划云幕推手或点击细赏 · 720M', inspectTaijiCloud],
-      ['feishu', '南岩小飞鼠 · 灵鼯掠云', '轻点引动红白鼯鼠滑翔 · 解锁福印', inspectFeishu],
-      ['xuanwu', '玄武龟蛇 · 水火既济', '点击细赏破晓云穹显象 · 1612M', inspectXuanwu],
-      ['zixiao_censer', '紫霄宝鼎 · 崇台檀香', '轻点引香细赏 · 780M', inspectZixiaoCenser]
+      ['taiji_master', '云深见势', '孤崖墨松 · 宗师起势 · 600M', inspectTaijiMaster],
+      ['taiji_cloud', '太极拨云', '轻划云幕推雾见宫 · 720M', inspectTaijiCloud],
+      ['feishu', '南岩小飞鼠', '轻点引灵鼯掠云 · 1050M', inspectFeishu],
+      ['xuanwu', '玄武龟蛇', '水火既济云穹显象 · 1612M', inspectXuanwu],
+      ['zixiao_censer', '紫霄宝鼎', '崇台丹墀清烟 · 780M', inspectZixiaoCenser]
     ];
     for (const [kind, title, sub, onClick] of landmarkLabelSpecs) {
       const el = document.createElement('button');

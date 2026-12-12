@@ -186,21 +186,21 @@ const CURTAIN_SPECS = [
     id: 'act1_wall',
     x: 0.0, yBase: 1.45, z: -22.5,
     inFar: 16.5, inNear: 9.2, outFar: 7.0, outNear: 3.1,
-    line1: '一轴青云道', line2: '磨针见武当',
-    sub: '第一境 · 磨针砺志 · 太子坡九曲红墙 · ALT 600M'
+    line1: '一轴青云道', line2: '九曲入复真',
+    sub: '第一境 · 太子坡复真观 · 600M'
   },
   {
     id: 'act1_beams',
     x: 0.0, yBase: 1.15, z: -47.0,
     inFar: 15.0, inNear: 8.8, outFar: 6.8, outNear: 3.1,
-    line1: '一柱凌空十二梁', line2: '全木榫卯无钉成',
-    sub: '五云楼顶层穿斗榫卯示意 · 600M → 780M'
+    line1: '孤柱擎十二', line2: '无钉锁重楼',
+    sub: '五云楼顶层榫卯示意 · 600M'
   },
   {
     id: 'bridge_taiji',
     x: 0.0, yBase: 3.58, z: -62.5,
     inFar: 14.5, inNear: 8.4, outFar: 6.8, outNear: 3.1,
-    line1: '太极拨云越清岚', line2: '以柔克刚步重天',
+    line1: '拨云开古道', line2: '以柔见紫霄',
     sub: '太极云桥 · 张三丰太极拨云 · 600M → 780M'
   },
   // Act 2 (紫霄广场) intentionally omits an overhead floating 3D poem curtain so passing through the
@@ -209,15 +209,15 @@ const CURTAIN_SPECS = [
     id: 'act3_nanyan',
     x: -1.1, yBase: TERRACE3_Y + 2.30, z: -128.5,
     inFar: 16.5, inNear: 9.2, outFar: 7.4, outNear: 3.8,
-    line1: '绝壁生观', line2: '云崖问道',
-    sub: '第三境 · 南岩绝壁 · ALT 1050M'
+    line1: '绝壁生丹观', line2: '悬崖探石龙',
+    sub: '第三境 · 南岩独阳岩 · 1050M'
   },
   {
     id: 'act4_summit',
     x: 0.0, yBase: TERRACE4_Y + 2.65, z: -196.0,
     inFar: 18.0, inNear: 11.2, outFar: 9.2, outNear: 5.5,
-    line1: '祈福胜地', line2: '太极武当',
-    sub: '第四境 · 世界文化遗产天柱金顶 · ALT 1612M'
+    line1: '七十二峰朝大顶', line2: '二十四涧水长流',
+    sub: '第四境 · 天柱峰紫金城 · 永乐金殿 · 1612M'
   }
 ];
 

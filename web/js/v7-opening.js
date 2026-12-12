@@ -166,7 +166,7 @@ function completeHeroPreloader() {
   odoPct = 100.0;
   syncOdoDom(100.0);
   if (odoTagEl) odoTagEl.textContent = '云台已备';
-  if (loadNote) loadNote.textContent = '武当古图实拍序幕与四重水镜云台已就绪';
+  if (loadNote) loadNote.textContent = '云开雾散，山门已启';
   if (enterBtn) enterBtn.disabled = false;
   if (enterMutedBtn) enterMutedBtn.disabled = false;
   if (heroVeilEl) heroVeilEl.classList.add('ready');
@@ -196,7 +196,7 @@ const loadMgr = new THREE.LoadingManager(
     if (!heroReady) {
       odoPct = Math.max(odoPct, getPreloaderTarget(false));
       syncOdoDom(odoPct);
-      if (loadNote) loadNote.textContent = `正在铺展武当实拍与序幕帧序（${l} / ${t}）...`;
+      if (loadNote) loadNote.textContent = `正在铺展武当古图与云台实景（${l} / ${t}）……`;
     }
   }
 );
