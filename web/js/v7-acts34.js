@@ -89,14 +89,27 @@ export function buildActs3And4({
 
   /* --------------------------------------------------------------------------
      Helper: Song Shanshui Sculpted Wudang Quartzite Karst Cliff Shader & Builder
-     High-detail faceted ax-cut Song 斧劈皴 quartzite rock formations dissolving cleanly into cloud sea!
+     Shared 1024px domain-warped Wudang blue-grey quartzite albedo + Scharr triplanar normal map
+     & sharp ax-cut Song 斧劈皴 faceted rock spires harmonized 1:1 with Act 2 Zixiao Floating Island!
      -------------------------------------------------------------------------- */
+  const _rockFallbackDiff = new THREE.DataTexture(new Uint8Array([92, 108, 118, 255]), 1, 1);
+  _rockFallbackDiff.needsUpdate = true;
+  const _rockFallbackNor = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+  _rockFallbackNor.needsUpdate = true;
+  const karstRockDiff = typeof loadTex === 'function' ? loadTex('/pbr/wudang_quartzite_diff.jpg?v=1', true, 1, 1) : _rockFallbackDiff;
+  const karstRockNor = typeof loadTex === 'function' ? loadTex('/pbr/wudang_quartzite_nor.jpg?v=1', false, 1, 1) : _rockFallbackNor;
+  karstRockDiff.wrapS = karstRockDiff.wrapT = THREE.RepeatWrapping;
+  karstRockNor.wrapS = karstRockNor.wrapT = THREE.RepeatWrapping;
+
   const karstCliffMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
       uTime: { value: 0 },
+      uDawnMix: { value: 0 },
+      uRockMap: { value: karstRockDiff },
+      uRockNor: { value: karstRockNor },
       uFogColor: { value: baseFogColor.clone() },
       uFogDensity: { value: 0.0042 },
       uSunDir: { value: new THREE.Vector3(0.36, 0.68, 0.64).normalize() }
@@ -116,6 +129,9 @@ export function buildActs3And4({
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uDawnMix;
+      uniform sampler2D uRockMap;
+      uniform sampler2D uRockNor;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       uniform vec3 uSunDir;
@@ -131,40 +147,57 @@ export function buildActs3And4({
                    mix(kHash(i + vec2(0.0, 1.0)), kHash(i + vec2(1.0, 1.0)), f.x), f.y);
       }
       void main() {
-        // Balanced geological facet blend (0.36) -> organic Song 斧劈皴 rock planes without harsh low-poly drum bands!
-        vec3 dpdx = dFdx(vW);
-        vec3 dpdy = dFdy(vW);
-        vec3 faceN = normalize(cross(dpdx, dpdy));
-        if (dot(faceN, vN) < 0.0) faceN = -faceN;
-        vec3 N = normalize(mix(normalize(vN), faceN, 0.36));
+        // Crisp Song 斧劈皴 chiseled angular rock facet normals + world-space triplanar Scharr normal relief!
+        vec3 N0 = normalize(vN);
+        vec3 an = abs(N0);
+        vec3 tw = pow(an, vec3(5.0));
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
+
+        float rs = 0.22;
+        vec2 uvX = vW.zy * rs;
+        vec2 uvY = vW.xz * rs;
+        vec2 uvZ = vW.xy * rs;
+
+        vec3 rockTex = texture2D(uRockMap, uvX).rgb * tw.x
+                     + texture2D(uRockMap, uvY).rgb * tw.y
+                     + texture2D(uRockMap, uvZ).rgb * tw.z;
+        vec3 nX = texture2D(uRockNor, uvX).rgb * 2.0 - 1.0;
+        vec3 nY = texture2D(uRockNor, uvY).rgb * 2.0 - 1.0;
+        vec3 nZ = texture2D(uRockNor, uvZ).rgb * 2.0 - 1.0;
+        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
+                          + vec3(nY.x, 0.0, nY.y) * tw.y
+                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec3 N = normalize(N0 + worldPerturb * 0.64);
+
         vec3 L = normalize(uSunDir);
         float ndl = max(dot(N, L), 0.0);
-        float wrapNdl = clamp((dot(N, L) + 0.35) / 1.35, 0.0, 1.0);
-        float hemi = 0.48 + 0.52 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+        float wrapNdl = clamp((dot(N, L) + 0.30) / 1.30, 0.0, 1.0);
+        float hemi = 0.44 + 0.56 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
 
-        // World-space Song 斧劈皴 horizontal strata + sharp vertical fracture lines (ZERO UV stretching!)
-        float nMacro = kNoise(vW.xz * 0.28 + vW.y * 0.14);
-        float nFine = kNoise(vec2(vW.x * 1.15 - vW.z * 0.95, vW.y * 0.85));
-        float nStrata = 0.5 + 0.5 * tanh(sin(vW.y * 4.4 + nMacro * 3.8) * 2.6);
-        float nCrack = kNoise(vec2(vW.x * 1.65 + vW.z * 1.35, vW.y * 0.52));
-        float fissure = 1.0 - smoothstep(0.14, 0.30, nCrack);
+        // Non-periodic macro Song ink variation breaking UV repetition cleanly across tall karst faces
+        float cMacro = kNoise(vW.xz * 0.16 + vW.y * 0.11);
+        float cMid = kNoise(vec2(vW.x * 0.55 - vW.z * 0.42, vW.y * 0.65));
+        float cAo = clamp(vMeta.x, 0.20, 1.0);
 
-        // Cohesive sunlit Wudang ink-slate & weathered limestone harmonizing directly with Act 2 cliff island!
-        vec3 deepInk = vec3(0.088, 0.112, 0.132);
-        vec3 blueQuartz = vec3(0.245, 0.288, 0.324);
-        vec3 warmIron = vec3(0.305, 0.268, 0.212);
-        vec3 rockAlbedo = mix(deepInk, blueQuartz, nStrata * 0.58 + nFine * 0.28 + nMacro * 0.14);
-        rockAlbedo = mix(rockAlbedo, warmIron, smoothstep(0.56, 0.86, nMacro) * nStrata * 0.30);
-        rockAlbedo *= (1.0 - fissure * 0.38) * (0.50 + 0.58 * clamp(vMeta.x, 0.24, 1.0));
+        // Authoritative cool Wudang charcoal-blue quartzite harmonized 1:1 with Act 2 Zixiao v6 floating cliffs!
+        vec3 rockTint = mix(vec3(0.68, 0.78, 0.84), vec3(0.92, 1.00, 1.04), cMacro * 0.58 + cMid * 0.42);
+        vec3 rockAlbedo = rockTex * rockTint * (0.40 + 0.68 * cAo);
+        // Crisp cool mineral rim-catchlight on sunlit upward cliff facets
+        float upLit = smoothstep(0.35, 0.88, N.y);
+        rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.10, 1.18, 1.20) + vec3(0.012, 0.016, 0.018), upLit * 0.38);
+        // Deep cool ink-slate overhang shading on downward crags (pure ink-slate, zero mud or turquoise cast!)
+        float underFace = 1.0 - smoothstep(-0.65, 0.05, N.y);
+        rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(0.50, 0.64, 0.72), underFace * 0.54);
 
-        // Subtle dark pine-emerald moss strictly tucked into crevice ledges (never flat olive disks!)
-        float slopeShelf = smoothstep(0.55, 0.92, N.y);
-        float mossMask = clamp(vMeta.y, 0.0, 1.0) * slopeShelf * smoothstep(0.42, 0.78, nMacro);
-        rockAlbedo = mix(rockAlbedo, vec3(0.055, 0.125, 0.082), mossMask * 0.48);
+        // Rich emerald-jade cliff moss strictly tucked into sunlit upper rock ledges
+        float slopeShelf = smoothstep(0.56, 0.90, N.y);
+        float mossMask = clamp(vMeta.y, 0.0, 1.0) * slopeShelf * smoothstep(0.42, 0.80, cMacro);
+        rockAlbedo = mix(rockAlbedo, vec3(0.036, 0.118, 0.062) * (0.62 + 0.52 * cAo), mossMask * 0.48);
 
-        vec3 skyFill = mix(vec3(0.32, 0.40, 0.48), uFogColor * 0.84, 0.52) * hemi * 0.76;
-        vec3 sunKey = vec3(1.06, 0.98, 0.88) * (ndl * 0.56 + wrapNdl * 0.44) * 0.84;
-        vec3 col = rockAlbedo * (skyFill + sunKey);
+        vec3 skyCol = mix(vec3(0.42, 0.52, 0.60), uFogColor * 0.90, 0.48);
+        skyCol = mix(skyCol, vec3(0.68, 0.56, 0.46), uDawnMix * 0.36);
+        vec3 sunCol = mix(vec3(1.16, 1.08, 0.96), vec3(1.32, 1.02, 0.72), uDawnMix * 0.70);
+        vec3 col = rockAlbedo * (skyCol * hemi * 0.82 + sunCol * (ndl * 0.64 + wrapNdl * 0.36) * 1.08);
 
         // Linear-space distance fog + organic lower karst root dissolution into rolling cloud sea
         float dist = length(cameraPosition - vW);
@@ -172,11 +205,11 @@ export function buildActs3And4({
         float distFog = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.78);
         float mistWave = 0.5 + 0.5 * sin(vW.x * 0.24 - uTime * 0.14 + vW.z * 0.20);
         float rootMist = smoothstep(0.12, 0.96, vMeta.z + (mistWave - 0.5) * 0.22 * vMeta.z);
-        vec3 cloudCol = mix(uFogColor * 0.88, vec3(0.76, 0.82, 0.88), 0.32);
+        vec3 cloudCol = mix(uFogColor * 0.90, vec3(0.84, 0.89, 0.94), 0.42);
 
         col = mix(col, uFogColor, distFog);
-        col = mix(col, cloudCol, rootMist * 0.86);
-        float alpha = 1.0 - smoothstep(0.68, 0.99, rootMist);
+        col = mix(col, cloudCol, rootMist * 0.88);
+        float alpha = 1.0 - smoothstep(0.66, 0.99, rootMist);
         if (alpha < 0.03) discard;
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
@@ -187,42 +220,54 @@ export function buildActs3And4({
   fogAwareMats.push(karstCliffMat);
 
   function addSculptedKarstCrag(parent, {
-    cx, cz, rx, rz, yTop, yBot, segs = 26, tiers = 10, seed = 1.0, taperPow = 0.98, rectPow = 2.0, skewX = 0, skewZ = 0
+    cx, cz, rx, rz, yTop, yBot, segs = 16, tiers = 10, seed = 1.0, taperPow = 0.98, rectPow = 2.0, skewX = 0, skewZ = 0
   }) {
     const h = Math.max(0.5, yTop - yBot);
+    // Crisp Song 斧劈皴 angular rock prism facets (14-16 uneven polygonal faces instead of smooth 26-seg drums!)
+    const effSegs = Math.max(12, Math.min(16, segs));
+    const azFacets = [];
+    for (let s = 0; s < effSegs; s++) {
+      const baseAng = (s / effSegs) * Math.PI * 2;
+      const ang = baseAng + 0.24 * ((Math.PI * 2) / effSegs) * Math.sin(s * 2.7 + seed * 3.1);
+      // Sharp triangular-wave columnar rock ribs & vertical cleft notches (bounded cleanly!)
+      const r3 = 1.0 - 2.0 * Math.abs((((ang * 3.0) / (Math.PI * 2) + seed * 0.31) % 1.0 + 1.0) % 1.0 - 0.5);
+      const r5 = 1.0 - 2.0 * Math.abs((((ang * 5.0) / (Math.PI * 2) - seed * 0.47) % 1.0 + 1.0) % 1.0 - 0.5);
+      const notch = Math.pow(Math.max(0.0, Math.sin(ang * 4.0 + seed * 1.7)), 4.0);
+      const rib = 1.0 + 0.16 * r3 + 0.11 * r5 - 0.18 * notch;
+      azFacets.push({ ang, rib });
+    }
+
     const ringPts = [];
     const ringMeta = [];
     for (let ti = 0; ti <= tiers; ti++) {
       const t = ti / tiers;
       const yBase = yTop - h * Math.pow(t, 1.02);
-      // Organic stepped Song cliff spire silhouette (tapered crown -> broad terraced crag shoulder -> tapering roots; ZERO flat planter-box lids!)
       const crownIn = ti === 0 ? 0.64 : (ti === 1 ? 0.88 : 1.0);
-      const brow = 0.08 * Math.sin(Math.min(1.0, t / 0.42) * Math.PI);
-      const shelf = 0.085 * Math.tanh(Math.sin(t * Math.PI * 4.8 + seed * 0.7) * 2.6) * (1.0 - t * 0.48);
-      const radScale = ti === 0 ? crownIn : Math.max(0.14, (0.20 + 0.78 * Math.pow(1.0 - t, taperPow)) * crownIn + brow + shelf);
+      const brow = 0.10 * Math.sin(Math.min(1.0, t / 0.38) * Math.PI);
+      const shelf = 0.11 * Math.tanh(Math.sin(t * Math.PI * 4.8 + seed * 0.7) * 3.6) * (1.0 - t * 0.42);
+      const radScale = ti === 0 ? crownIn : Math.max(0.12, (0.16 + 0.82 * Math.pow(1.0 - t, taperPow)) * crownIn + brow + shelf);
       const pts = [];
       const metas = [];
-      for (let s = 0; s < segs; s++) {
-        const ang = (s / segs) * Math.PI * 2;
+      for (let s = 0; s < effSegs; s++) {
+        const { ang, rib } = azFacets[s];
         const ca = Math.cos(ang), sa = Math.sin(ang);
         const pExp = 2.0 + (rectPow - 2.0) * Math.max(0, 1.0 - t * 1.55);
         const den = Math.pow(Math.pow(Math.abs(ca), pExp) + Math.pow(Math.abs(sa), pExp), 1.0 / pExp);
         const ux = ca / Math.max(1e-4, den);
         const uz = sa / Math.max(1e-4, den);
-        // Multi-frequency carved vertical cliff ridges strictly bounded (max <= 1.12x) for exact obstacle clearance!
-        const rib = 1.0 + 0.09 * Math.sin(ang * 3.0 + seed * 1.7) + 0.06 * Math.cos(ang * 5.0 - seed * 2.1) + 0.035 * Math.sin(ang * 7.0 + t * 5.0 + seed);
-        const n = Math.sin((cx + ux * rx) * 0.52 + seed + yBase * 0.76) * Math.cos((cz + uz * rz) * 0.52 - seed);
-        const amp = ti === 0 ? 0.05 : 0.15 * Math.sin(t * Math.PI * 0.9 + 0.16);
-        const radialF = Math.min(1.12, radScale * rib * (1.0 + n * amp));
+        // Ridged geological displacement strictly bounded (max <= 1.12x) for exact walkway & gate clearance!
+        const rN = 1.0 - Math.abs(Math.sin((cx + ux * rx) * 0.54 + seed + yBase * 0.78) * Math.cos((cz + uz * rz) * 0.54 - seed));
+        const n = rN * rN * 2.0 - 1.0;
+        const amp = ti === 0 ? 0.05 : 0.18 * Math.sin(t * Math.PI * 0.9 + 0.14);
+        const radialF = Math.min(1.12, Math.max(0.10, radScale * rib * (1.0 + n * amp)));
         const wx = cx + ux * rx * radialF + skewX * Math.pow(t, 1.30);
         const wz = cz + uz * rz * radialF + skewZ * Math.pow(t, 1.30);
-        // Uneven organic crown drop so top edge never forms a razor-straight horizontal shelf!
-        const crownDrop = ti === 0 ? (0.14 + 0.18 * (0.5 + 0.5 * Math.sin(ang * 3.0 + seed * 1.3))) : 0;
+        const crownDrop = ti === 0 ? (0.14 + 0.20 * (0.5 + 0.5 * Math.sin(ang * 3.0 + seed * 1.3))) : 0;
         const wy = Math.min(yTop, yBase - crownDrop + (ti === 0 || ti === tiers ? 0 : n * 0.28 * Math.sin(t * Math.PI)));
         pts.push(wx, wy, wz);
-        const ao = THREE.MathUtils.clamp(0.52 + (1.0 - t) * 0.30 + n * 0.22, 0.24, 1.0);
-        const moss = ti <= 2 ? THREE.MathUtils.clamp(0.52 + n * 0.35, 0, 0.80) : 0.0;
-        const mistRaw = THREE.MathUtils.clamp((t - 0.54) / 0.45, 0, 1);
+        const ao = THREE.MathUtils.clamp(0.42 + (1.0 - t) * 0.34 + n * 0.26, 0.20, 1.0);
+        const moss = ti <= 2 ? THREE.MathUtils.clamp(0.56 + n * 0.36, 0, 0.85) : 0.0;
+        const mistRaw = THREE.MathUtils.clamp((t - 0.52) / 0.46, 0, 1);
         const mist = mistRaw * mistRaw * (3.0 - 2.0 * mistRaw);
         metas.push(ao, moss, mist);
       }
@@ -238,21 +283,20 @@ export function buildActs3And4({
     const gp = (ti, s) => [ringPts[ti][s * 3], ringPts[ti][s * 3 + 1], ringPts[ti][s * 3 + 2]];
     const gm = (ti, s) => [ringMeta[ti][s * 3], ringMeta[ti][s * 3 + 1], ringMeta[ti][s * 3 + 2]];
     for (let ti = 0; ti < tiers; ti++) {
-      for (let s = 0; s < segs; s++) {
-        const sn = (s + 1) % segs;
+      for (let s = 0; s < effSegs; s++) {
+        const sn = (s + 1) % effSegs;
         const p00 = gp(ti, s), p10 = gp(ti + 1, s), p11 = gp(ti + 1, sn), p01 = gp(ti, sn);
         const m00 = gm(ti, s), m10 = gm(ti + 1, s), m11 = gm(ti + 1, sn), m01 = gm(ti, sn);
         pushTri(p00, p01, p11, m00, m01, m11);
         pushTri(p00, p11, p10, m00, m11, m10);
       }
     }
-    // Slightly terraced craggy crown (never a flat olive lid!)
     const topC = [cx, yTop - 0.04, cz];
-    const topM = [0.68, 0.18, 0.0];
+    const topM = [0.72, 0.24, 0.0];
     const botC = [cx + skewX, yBot - 0.35, cz + skewZ];
-    const botM = [0.32, 0.0, 1.0];
-    for (let s = 0; s < segs; s++) {
-      const sn = (s + 1) % segs;
+    const botM = [0.28, 0.0, 1.0];
+    for (let s = 0; s < effSegs; s++) {
+      const sn = (s + 1) % effSegs;
       pushTri(topC, gp(0, sn), gp(0, s), topM, gm(0, sn), gm(0, s));
       pushTri(botC, gp(tiers, s), gp(tiers, sn), botM, gm(tiers, s), gm(tiers, sn));
     }
@@ -754,17 +798,56 @@ export function buildActs3And4({
   feishuPinePerch.name = 'NanyanFeishuPinePerch';
   feishuPinePerch.position.set(-5.95, TERRACE3_Y - 0.10, -135.8);
   root.add(feishuPinePerch);
+  const nanyanPineUniforms = { uTime: { value: 0 } };
   const pineLoader = new GLTFLoader();
-  pineLoader.load('/models/nanyan_cliff_pine.glb?v=4', (gltf) => {
+  pineLoader.load('/models/nanyan_cliff_pine.glb?v=5', (gltf) => {
     if (!gltf || !gltf.scene) return;
     gltf.scene.traverse((obj) => {
       if (!obj.isMesh) return;
-      obj.castShadow = true;
+      obj.castShadow = obj.name.includes('Bark');
       obj.receiveShadow = true;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
         if (!m || !m.isMeshStandardMaterial) continue;
+        const mn = m.name || '';
+        if (mn.includes('Needles')) {
+          m.side = THREE.DoubleSide;
+          m.alphaTest = 0.36;
+          m.transparent = false;
+          m.depthWrite = true;
+          m.envMapIntensity = 0.32;
+          m.roughness = 0.82;
+          m.metalness = 0.0;
+          m.vertexColors = true;
+          if (m.map) {
+            m.map.wrapS = THREE.ClampToEdgeWrapping;
+            m.map.wrapT = THREE.ClampToEdgeWrapping;
+            m.map.anisotropy = 4;
+          }
+          // Gentle high-altitude Nanyan cliff breeze sway on radiating pine needle tips (base stays anchored on twig!)
+          m.onBeforeCompile = (shader) => {
+            shader.uniforms.uPineTime = nanyanPineUniforms.uTime;
+            shader.vertexShader = shader.vertexShader
+              .replace('#include <common>', '#include <common>\nuniform float uPineTime;')
+              .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                 float swayW = clamp(uv.y, 0.0, 1.0);
+                 swayW *= swayW;
+                 float ph = position.x * 0.95 + position.z * 0.75 + position.y * 1.15;
+                 transformed.x += sin(uPineTime * 1.50 + ph) * 0.024 * swayW;
+                 transformed.y += cos(uPineTime * 1.18 + ph * 1.3) * 0.014 * swayW;`
+              );
+          };
+          m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v5';
+          m.needsUpdate = true;
+          continue;
+        }
         m.envMapIntensity = 0.24;
+        m.roughness = 0.92;
+        m.metalness = 0.0;
+        m.vertexColors = true;
+        if (m.normalScale) m.normalScale.set(1.30, 1.30);
         m.needsUpdate = true;
       }
     });
@@ -2659,9 +2742,11 @@ export function buildActs3And4({
   function update(t, dt, camPos, { nanyanMix = 0, mistGateMix = 0, summitMix = 0 } = {}) {
     const camZ = camPos ? camPos.z : 0;
 
-    // Subtle warm Ming amber lantern breathing + sculpted karst cliff rolling mist
+    // Subtle warm Ming amber lantern breathing + sculpted karst cliff rolling mist + Nanyan pine breeze
     amberLanternMat.emissiveIntensity = 0.84 + 0.10 * Math.sin(t * 1.8);
     karstCliffMat.uniforms.uTime.value = t;
+    karstCliffMat.uniforms.uDawnMix.value = summitMix;
+    nanyanPineUniforms.uTime.value = t;
 
     // 1. Living Dragon-Head Incense cliff window parallax + dual-layer curling smoke
     if (dragonPulse > 0.001) {

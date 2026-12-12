@@ -190,8 +190,15 @@ def generate_shanshui_rock_textures():
 
     p_base = TEX_DIR / "wudang_quartzite_v6_base.jpg"
     p_nor = TEX_DIR / "wudang_quartzite_v6_nor.jpg"
-    Image.fromarray(np.uint8(np.clip(np.stack([r, g, b], axis=-1), 0, 255)), mode="RGB").save(p_base, quality=92)
-    _height_to_normal(h_norm, strength=10.5).save(p_nor, quality=90)
+    img_base = Image.fromarray(np.uint8(np.clip(np.stack([r, g, b], axis=-1), 0, 255)), mode="RGB")
+    img_nor = _height_to_normal(h_norm, strength=10.5)
+    img_base.save(p_base, quality=92)
+    img_nor.save(p_nor, quality=90)
+    # Also publish shared static PBR maps for Act 3/4 triplanar karst cliff shaders (100% mountain-wide geology unity!)
+    pbr_dir = REPO_ROOT / "public" / "pbr"
+    pbr_dir.mkdir(parents=True, exist_ok=True)
+    img_base.save(pbr_dir / "wudang_quartzite_diff.jpg", quality=88)
+    img_nor.save(pbr_dir / "wudang_quartzite_nor.jpg", quality=86)
     return str(p_base), str(p_nor)
 
 

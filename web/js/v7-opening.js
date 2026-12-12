@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude } from './v7-interlude.js?v=19';
-import { buildActs3And4 } from './v7-acts34.js?v=29';
+import { buildActs3And4 } from './v7-acts34.js?v=30';
 import { initV7Epilogue } from './v7-epilogue.js?v=21';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=4';
 
