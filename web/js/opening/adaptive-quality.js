@@ -8,6 +8,8 @@
  *   recover back up with hysteresis so transient spikes never degrade visual craft.
  */
 
+import { resolveAncientMirrorModeForTier } from './ancient-water-mirror.js?v=1';
+
 const TIER_ORDER = ['saver', 'balanced', 'high'];
 
 export function createAdaptiveQualityController({
@@ -78,6 +80,9 @@ export function createAdaptiveQualityController({
     if (activeMirrorWater && typeof activeMirrorWater.setReflectionResolution === 'function') {
       activeMirrorWater.setReflectionResolution(cfg.reflSize);
     }
+    if (activeMirrorWater && typeof activeMirrorWater.setAncientMirrorMode === 'function') {
+      activeMirrorWater.setAncientMirrorMode(resolveAncientMirrorModeForTier(tierName, isMobile));
+    }
   }
 
   function attachTargets({ renderer: r, postFx: pf, mirrorWater: mw } = {}) {
@@ -140,6 +145,7 @@ export function createAdaptiveQualityController({
       maxDpr,
       vogelTaps,
       shadowInterval,
+      ancientMirrorMode: resolveAncientMirrorModeForTier(TIER_ORDER[tierIdx], isMobile),
       emaMs: Number(emaMs.toFixed(2))
     };
   }

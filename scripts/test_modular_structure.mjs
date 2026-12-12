@@ -161,6 +161,7 @@ async function testDataMatPhase() {
 
 async function testWaterEnvPhase() {
   for (const [rel, exp] of [
+    ['web/js/opening/ancient-water-mirror.js', 'export function createAncientWaterMirrorController'],
     ['web/js/opening/mirror-water.js', 'export function createMirrorWaterSystem'],
     ['web/js/opening/environment.js', 'export function buildMountainEnvironment']
   ]) {
@@ -371,23 +372,37 @@ async function testOpeningFactoriesRuntime() {
   const prevRaf = globalThis.requestAnimationFrame;
   const scheduledTimeouts = [];
   const prevSetTimeout = globalThis.setTimeout;
+  const prevClearTimeout = globalThis.clearTimeout;
+  const docListeners = new Map();
+  const winListeners = new Map();
+  const addL = (map, evt, fn) => { if (!map.has(evt)) map.set(evt, new Set()); map.get(evt).add(fn); };
+  const remL = (map, evt, fn) => { map.get(evt)?.delete(fn); };
   globalThis.document = {
     body: makeEl('body'),
+    hidden: false,
     createElement: (tag) => makeEl(tag),
     createElementNS: (_ns, tag) => makeEl(tag),
     getElementById: () => makeEl('div'),
     querySelectorAll: () => [makeEl('button')],
-    addEventListener() {}
+    addEventListener: (evt, fn) => addL(docListeners, evt, fn),
+    removeEventListener: (evt, fn) => remL(docListeners, evt, fn)
   };
   globalThis.window = {
     innerWidth: 1440, innerHeight: 900, scrollY: 0, pageYOffset: 0,
     matchMedia: () => ({ matches: false }),
-    addEventListener() {}, scrollTo() {}
+    addEventListener: (evt, fn) => addL(winListeners, evt, fn),
+    removeEventListener: (evt, fn) => remL(winListeners, evt, fn),
+    scrollTo() {}
   };
   globalThis.requestAnimationFrame = () => 0;
   globalThis.setTimeout = (fn, ms) => {
-    scheduledTimeouts.push({ fn, ms });
+    const rec = { fn, ms, cleared: false };
+    scheduledTimeouts.push(rec);
     return scheduledTimeouts.length;
+  };
+  globalThis.clearTimeout = (id) => {
+    const rec = scheduledTimeouts[Number(id) - 1];
+    if (rec) rec.cleared = true;
   };
 
   try {
@@ -448,16 +463,232 @@ async function testOpeningFactoriesRuntime() {
     mirrorWater.setVogelTaps(8);
     mirrorWater.setReflectionResolution(768);
     mirrorWater.setReflectionResolution(1024);
+    // Regression (Round 3 P0-1): Per-frame setActiveTerrace() calls between pointerdown and pointerup must NEVER wipe in-flight clicks/taps/pinches!
+    const p0Canvas = makeEl('canvas');
+    mirrorWater.ancientMirror.bindPointerGuards(p0Canvas);
+    const emitW0 = (evt, ev) => { for (const fn of [...(winListeners.get(evt) || [])]) fn(ev); };
+    emitW0('pointerdown', { pointerId: 50, button: 0, isPrimary: true, clientX: 200, clientY: 200, pointerType: 'mouse', target: p0Canvas });
+    for (let f = 0; f < 5; f++) mirrorWater.setActiveTerrace(1, 5.4);
+    assert.equal(mirrorWater.ancientMirror.consumeValidTap({ pointerId: 50, button: 0, clientX: 201, clientY: 201, pointerType: 'mouse', target: p0Canvas }, p0Canvas).valid, true, 'Multi-frame held mouse click on Terrace 1 must remain valid');
+    mirrorWater.setActiveTerrace(2, -76.0);
+    emitW0('pointerdown', { pointerId: 51, isPrimary: true, clientX: 220, clientY: 220, pointerType: 'touch', target: p0Canvas });
+    for (let f = 0; f < 5; f++) mirrorWater.setActiveTerrace(2, -76.0);
+    assert.equal(mirrorWater.ancientMirror.consumeValidTap({ pointerId: 51, clientX: 220, clientY: 221, pointerType: 'touch', target: p0Canvas }, p0Canvas).valid, true, 'Multi-frame held touch tap on Terrace 2 must remain valid');
+    mirrorWater.setActiveTerrace(1, -12.0);
+    emitW0('pointerdown', { pointerId: 52, isPrimary: true, clientX: 100, clientY: 100, pointerType: 'touch', target: p0Canvas });
+    mirrorWater.setActiveTerrace(1, -12.0);
+    emitW0('pointerdown', { pointerId: 53, isPrimary: false, clientX: 160, clientY: 160, pointerType: 'touch', target: p0Canvas });
+    mirrorWater.setActiveTerrace(1, -12.0);
+    assert.equal(mirrorWater.ancientMirror.consumeValidTap({ pointerId: 52, clientX: 100, clientY: 100, pointerType: 'touch', target: p0Canvas }, p0Canvas).valid, false, 'Multi-frame pinch finger 1 must remain cancelled');
+    assert.equal(mirrorWater.ancientMirror.consumeValidTap({ pointerId: 53, clientX: 160, clientY: 160, pointerType: 'touch', target: p0Canvas }, p0Canvas).valid, false, 'Multi-frame pinch finger 2 must remain cancelled');
+    mirrorWater.setActiveTerrace(1, 5.4);
+    // Regression (Issue #33): Ancient Water Mirror strictly scoped to Terrace 1 only + non-stacking / degradation invariants
+    assert.ok(mirrorWater.mirrorTerrace1.refl.material.uniforms.uAncientMap, 'Terrace 1 mirror must declare uAncientMap');
+    assert.equal(mirrorWater.mirrorTerrace1.refl.material.uniforms.uAncientReady.value, 0, 'Terrace 1 ancient map must stay 0 before on-demand load');
+    assert.equal(mirrorWater.mirrorTerrace2.refl.material.uniforms.uAncientMap, undefined, 'Terrace 2 must NOT bind uAncientMap');
+    assert.equal(mirrorWater.mirrorTerrace3.refl.material.uniforms.uAncientMap, undefined, 'Terrace 3 must NOT bind uAncientMap');
+    assert.equal(mirrorWater.mirrorTerrace4.refl.material.uniforms.uAncientMap, undefined, 'Terrace 4 must NOT bind uAncientMap');
+    assert.ok(mirrorWater.ancientMirror, 'mirrorWater must expose ancientMirror controller');
+    const { createAncientWaterMirrorController, resolveAncientMirrorModeForTier, isPointInTerrace1Water } = await import(
+      pathToFileURL(path.join(ROOT, 'web/js/opening/ancient-water-mirror.js')).href
+    );
+    assert.equal(resolveAncientMirrorModeForTier('high', false), 'full');
+    assert.equal(resolveAncientMirrorModeForTier('balanced', false), 'tap-only');
+    assert.equal(resolveAncientMirrorModeForTier('saver', false), 'off');
+    assert.equal(resolveAncientMirrorModeForTier('balanced', true), 'tap-only');
+    assert.equal(isPointInTerrace1Water(0, -10), true);
+    assert.equal(isPointInTerrace1Water(0, -60), false);
+    const mockU = {
+      uAncientMap: { value: null },
+      uAncientReady: { value: 0 },
+      uAncientReduced: { value: 0 },
+      uAncientCrop: { value: new THREE.Vector4(0.553, 0.08, 0.374, 0.72) },
+      uRevealWaves: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) },
+      uLastRevealTime: { value: -99 }
+    };
+    let demoRippleCount = 0;
+    const amState = { entered: true, interludeActive: false, portalZooming: false, inspecting: null, inEpilogue: false, glPaused: false, simTime: 2.0 };
+    const amCtrl = createAncientWaterMirrorController({
+      mirrorTerrace1: { refl: { material: { uniforms: mockU } } },
+      isMobile: false,
+      prefersReduced: false,
+      state: amState,
+      triggerRipple: () => { demoRippleCount += 1; },
+      getActiveTerraceIdx: () => 1,
+      getCameraZ: () => 5.4,
+      textureLoaderFactory: () => ({ load: (_u, ok) => ok(new THREE.Texture()) })
+    });
+    amCtrl.ensureLoaded();
+    assert.equal(mockU.uAncientReady.value, 1, 'Loaded ancient map must activate uAncientReady on Terrace 1');
+    assert.equal(amCtrl.emitReveal(0, -10, 2.0, 'walk'), false, 'Walking ripples must NEVER trigger ancient reveal');
+    assert.equal(amCtrl.emitReveal(0, -10, 2.0, 'click'), true, 'Valid click inside Terrace 1 must emit reveal');
+    assert.equal(mockU.uRevealWaves.value[0].w, 0.40, 'Click maxMix must default to 0.40');
+    // Same-spot rapid click coalesces into slot 0 instead of evicting distant reveals
+    assert.equal(amCtrl.emitReveal(0.1, -10.1, 2.15, 'click'), true);
+    assert.equal(mockU.uRevealWaves.value[1].w, 0, 'Same-spot rapid click (<0.85m, <0.38s) must coalesce into existing slot');
+    // Hover cadence zero-pop floor (>= 0.44s fast move, >= 0.46s slow move)
+    assert.equal(amCtrl.triggerHoverReveal(1.0, -12.0, 2.2), true, 'First desktop hover reveal must emit');
+    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.55), false, 'Hover at 0.35s (<0.44s floor) must be throttled to prevent 6-slot pop');
+    assert.equal(amCtrl.triggerHoverReveal(2.5, -12.0, 2.66), true, 'Hover at 0.46s must emit cleanly');
+    amCtrl.setMode('tap-only');
+    assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'hover'), false, 'Low-end tap-only mode must disable hover reveal');
+    assert.equal(amCtrl.emitReveal(0, -12, 2.7, 'click'), true, 'Low-end tap-only mode must preserve active tap reveal');
+    amCtrl.setMode('off');
+    assert.equal(mockU.uAncientReady.value, 0, 'Saver off mode must fall back cleanly to original reflection');
+    assert.equal(amCtrl.emitReveal(0, -12, 2.8, 'click'), false, 'Saver off mode must block all reveals');
+    // Window-captured pointer guards: chorded mouse button, abandoned off-viewport drag, multi-touch, swipe-and-return
+    const fakeCanvas = makeEl('canvas');
+    const fakeHud = makeEl('div');
+    amCtrl.bindPointerGuards(fakeCanvas);
+    const emitW = (evt, ev) => { for (const fn of [...(winListeners.get(evt) || [])]) fn(ev); };
+    amCtrl.setMode('full');
+    amCtrl.ensureLoaded();
+    for (let ci = 0; ci < 6; ci++) {
+      assert.equal(amCtrl.emitReveal(ci * 1.2 - 3.0, -10 - ci * 2, 6.0 + ci * 0.05, 'click'), true);
+    }
+    assert.equal(amCtrl.emitReveal(0, -12, 6.4, 'hover'), false, 'Hover must NOT clobber 6 live click reveals');
+    // Chorded mouse release (left down -> middle up with buttons=0) must NOT leak pointerId
+    emitW('pointerdown', { pointerId: 20, button: 0, clientX: 100, clientY: 100, pointerType: 'mouse', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 20, button: 1, buttons: 0, clientX: 100, clientY: 100, pointerType: 'mouse', target: fakeCanvas }, fakeCanvas).valid, false);
+    emitW('pointerdown', { pointerId: 21, button: 0, clientX: 100, clientY: 100, pointerType: 'mouse', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 21, button: 0, clientX: 101, clientY: 101, pointerType: 'mouse', target: fakeCanvas }, fakeCanvas).valid, true, 'Tap after chorded mouse release must work');
+    // Abandoned off-viewport mouse press cleaned up on next pointermove with buttons=0
+    emitW('pointerdown', { pointerId: 22, button: 0, clientX: 100, clientY: 100, pointerType: 'mouse', target: fakeCanvas });
+    emitW('pointermove', { pointerId: 22, buttons: 0, clientX: 200, clientY: 200, pointerType: 'mouse', target: fakeCanvas });
+    emitW('pointerdown', { pointerId: 23, button: 0, clientX: 110, clientY: 110, pointerType: 'touch', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 23, clientX: 110, clientY: 110, pointerType: 'touch', target: fakeCanvas }, fakeCanvas).valid, true, 'Abandoned off-viewport mouse drag must not brick next touch tap');
+    // Right-click before tap must NOT leak activePointers
+    emitW('pointerdown', { pointerId: 10, button: 2, clientX: 100, clientY: 100, pointerType: 'mouse', target: fakeCanvas });
+    emitW('pointerdown', { pointerId: 11, button: 0, clientX: 100, clientY: 100, pointerType: 'mouse', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 11, button: 0, clientX: 101, clientY: 101, pointerType: 'mouse', target: fakeCanvas }, fakeCanvas).valid, true, 'Right-click must not leak pointer state or brick next left-click');
+    // Off-canvas release over HUD cleaned up by window pointerup
+    emitW('pointerdown', { pointerId: 12, clientX: 100, clientY: 100, pointerType: 'touch', target: fakeCanvas });
+    emitW('pointerup', { pointerId: 12, clientX: 100, clientY: 100, pointerType: 'touch', target: fakeHud });
+    emitW('pointerdown', { pointerId: 13, clientX: 120, clientY: 120, pointerType: 'touch', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 13, clientX: 121, clientY: 121, pointerType: 'touch', target: fakeCanvas }, fakeCanvas).valid, true, 'Tap after off-canvas release must not be locked out');
+    // Swipe-and-return (>6px excursion returning to origin) must NOT count as tap
+    emitW('pointerdown', { pointerId: 14, clientX: 100, clientY: 100, pointerType: 'touch', target: fakeCanvas });
+    emitW('pointermove', { pointerId: 14, clientX: 100, clientY: 125, pointerType: 'touch', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 14, clientX: 100, clientY: 101, pointerType: 'touch', target: fakeCanvas }, fakeCanvas).valid, false, 'Swipe-and-return gesture must not trigger water tap');
+    // Pinch multi-touch & vertical drag
+    emitW('pointerdown', { pointerId: 1, isPrimary: true, clientX: 100, clientY: 100, pointerType: 'touch', target: fakeCanvas });
+    emitW('pointerdown', { pointerId: 2, isPrimary: false, clientX: 140, clientY: 140, pointerType: 'touch', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 1, clientX: 100, clientY: 100, pointerType: 'touch', target: fakeCanvas }, fakeCanvas).valid, false, 'Pinch multi-touch must not count as water tap');
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 2, clientX: 140, clientY: 140, pointerType: 'touch', target: fakeCanvas }, fakeCanvas).valid, false);
+    // Orphaned touch self-healing: OS swallows pointercancel on finger 60, next primary touch finger 61 still works
+    emitW('pointerdown', { pointerId: 60, isPrimary: true, clientX: 50, clientY: 50, pointerType: 'touch', target: fakeCanvas });
+    emitW('pointerdown', { pointerId: 61, isPrimary: true, clientX: 150, clientY: 150, pointerType: 'touch', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 61, clientX: 151, clientY: 151, pointerType: 'touch', target: fakeCanvas }, fakeCanvas).valid, true, 'New primary touch must self-heal orphaned touch pointerId');
+    emitW('pointerdown', { pointerId: 3, isPrimary: true, clientX: 100, clientY: 100, pointerType: 'touch', target: fakeCanvas });
+    assert.equal(amCtrl.consumeValidTap({ pointerId: 3, clientX: 100, clientY: 120, pointerType: 'touch', target: fakeCanvas }, fakeCanvas).valid, false, 'Vertical touch scroll (>6px) must not count as water tap');
+    // Visibility change during Hero (not entered yet) must NOT kill first-entry demo; once armed on Terrace 1 it MUST cancel
+    const heroDemoState = { entered: false, interludeActive: false, portalZooming: false, inspecting: null, inEpilogue: false, glPaused: false, simTime: 2.0 };
+    const demoU = { uAncientMap: { value: null }, uAncientReady: { value: 0 }, uAncientReduced: { value: 0 }, uAncientCrop: { value: new THREE.Vector4(0.553, 0.08, 0.374, 0.72) }, uRevealWaves: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLastRevealTime: { value: -99 } };
+    const demoCtrl = createAncientWaterMirrorController({
+      mirrorTerrace1: { refl: { material: { uniforms: demoU } } },
+      isMobile: false, prefersReduced: false, state: heroDemoState,
+      triggerRipple: () => { demoRippleCount += 1; },
+      getActiveTerraceIdx: () => 1, getCameraZ: () => 5.4,
+      textureLoaderFactory: () => ({ load: (_u, ok) => ok(new THREE.Texture()) })
+    });
+    globalThis.document.hidden = true;
+    for (const fn of [...(docListeners.get('visibilitychange') || [])]) fn();
+    globalThis.document.hidden = false;
+    assert.equal(demoCtrl.isDemoConsumed(), false, 'Tab switch during Hero preloader must NOT burn first-entry demo');
+    heroDemoState.entered = true;
+    const beforeDemoTimers = scheduledTimeouts.length;
+    demoCtrl.scheduleFirstEntryDemo();
+    for (let ti = beforeDemoTimers; ti < scheduledTimeouts.length; ti++) if (!scheduledTimeouts[ti].cleared) scheduledTimeouts[ti].fn();
+    assert.equal(demoRippleCount, 1, 'First-entry demo must fire exactly once on live Terrace 1');
+    assert.equal(demoU.uRevealWaves.value[0].w, 0.20, 'First-entry demo maxMix must stay <= 0.20');
+    assert.equal(demoCtrl.isDemoConsumed(), true, 'First-entry demo must stay consumed after running once');
+    demoCtrl.dispose();
+    // Regression (Round 3 P2): Offscreen painting-panel crop math (1920x945 -> sx=1062, sy=189, sw=718, sh=680, uAncientCrop=(0,0,1,1)) + mobile saver in-flight discard retry refund
+    const cropCalls = [];
+    const prevCreateEl = globalThis.document.createElement;
+    globalThis.document.createElement = (tag) => {
+      const el = makeEl(tag);
+      if (tag === 'canvas') {
+        const baseCtx = makeCtx2D(512, 512);
+        baseCtx.drawImage = (...args) => { cropCalls.push(args); };
+        el.getContext = () => baseCtx;
+      }
+      return el;
+    };
+    try {
+      const cropU = { uAncientMap: { value: null }, uAncientReady: { value: 0 }, uAncientReduced: { value: 0 }, uAncientCrop: { value: new THREE.Vector4(0.553, 0.08, 0.374, 0.72) }, uRevealWaves: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLastRevealTime: { value: -99 } };
+      const fakeImg = { naturalWidth: 1920, naturalHeight: 945 };
+      const rawTex = Object.assign(new THREE.Texture(), { image: fakeImg });
+      const cropCtrl = createAncientWaterMirrorController({
+        mirrorTerrace1: { refl: { material: { uniforms: cropU } } },
+        isMobile: false, prefersReduced: false, state: amState,
+        triggerRipple: () => {}, getActiveTerraceIdx: () => 1, getCameraZ: () => 5.4,
+        textureLoaderFactory: () => ({ load: (_u, ok) => ok(rawTex) })
+      });
+      cropCtrl.ensureLoaded();
+      assert.equal(cropCalls.length, 1, 'Desktop load with 1920x945 image must invoke offscreen canvas crop');
+      assert.deepEqual(cropCalls[0].slice(1), [1062, 189, 718, 680, 0, 0, 718, 680], 'Offscreen crop rect must isolate clean right-panel painting without borders/seals');
+      assert.deepEqual(cropU.uAncientCrop.value.toArray(), [0, 0, 1, 1], 'Cropped CanvasTexture must switch uAncientCrop to full-UV (0,0,1,1)');
+      cropCtrl.dispose();
+    } finally {
+      globalThis.document.createElement = prevCreateEl;
+    }
+    let pendingOk = null;
+    let discardedCount = 0;
+    const mobU = { uAncientMap: { value: null }, uAncientReady: { value: 0 }, uAncientReduced: { value: 0 }, uAncientCrop: { value: new THREE.Vector4(0.553, 0.08, 0.374, 0.72) }, uRevealWaves: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLastRevealTime: { value: -99 } };
+    const mobCtrl = createAncientWaterMirrorController({
+      mirrorTerrace1: { refl: { material: { uniforms: mobU } } },
+      isMobile: true, prefersReduced: false, state: amState,
+      triggerRipple: () => {}, getActiveTerraceIdx: () => 1, getCameraZ: () => 5.4,
+      textureLoaderFactory: () => ({ load: (_u, ok) => { pendingOk = ok; } })
+    });
+    for (let cycle = 0; cycle < 4; cycle++) {
+      mobCtrl.setMode('tap-only');
+      mobCtrl.ensureLoaded();
+      mobCtrl.setMode('off');
+      pendingOk(Object.assign(new THREE.Texture(), { dispose() { discardedCount += 1; } }));
+    }
+    assert.equal(discardedCount, 4, 'Mobile saver in-flight discard must dispose every discarded texture');
+    mobCtrl.setMode('tap-only');
+    mobCtrl.ensureLoaded();
+    pendingOk(new THREE.Texture());
+    assert.equal(mobCtrl.isLoaded(), true, 'Intentional mobile saver discards must refund loadAttempts and still load upon recovery');
+    mobCtrl.dispose();
+    assert.equal(demoU.uAncientReady.value, 0, 'dispose() must clear uAncientReady to 0');
+    assert.equal(demoU.uAncientMap.value, null, 'dispose() must null uAncientMap reference');
+    // Reduced-motion mode must suppress demo & hover while allowing gentle click reveal
+    const redU = { uAncientMap: { value: null }, uAncientReady: { value: 0 }, uAncientReduced: { value: 0 }, uAncientCrop: { value: new THREE.Vector4(0.553, 0.08, 0.374, 0.72) }, uRevealWaves: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLastRevealTime: { value: -99 } };
+    let redDemoCount = 0;
+    const redCtrl = createAncientWaterMirrorController({
+      mirrorTerrace1: { refl: { material: { uniforms: redU } } },
+      isMobile: false, prefersReduced: true, state: amState,
+      triggerRipple: () => { redDemoCount += 1; },
+      getActiveTerraceIdx: () => 1, getCameraZ: () => 5.4,
+      textureLoaderFactory: () => ({ load: (_u, ok) => ok(new THREE.Texture()) })
+    });
+    redCtrl.scheduleFirstEntryDemo();
+    assert.equal(redDemoCount, 0, 'prefers-reduced-motion must suppress auto demo drop');
+    assert.equal(redCtrl.emitReveal(0, -10, 3.0, 'hover'), false, 'prefers-reduced-motion must disable hover reveal');
+    assert.equal(redCtrl.emitReveal(0, -10, 3.0, 'click'), true, 'prefers-reduced-motion must keep gentle click reveal');
+    assert.equal(redU.uAncientReduced.value, 1, 'prefers-reduced-motion must set uAncientReduced=1');
+    redCtrl.dispose();
+    assert.equal(amCtrl.shouldPlayClickAudio(3.0), true);
+    assert.equal(amCtrl.shouldPlayClickAudio(3.05), false, 'Rapid clicks (<150ms) must throttle audio stacking');
+    assert.equal(amCtrl.shouldPlayClickAudio(3.20), true);
+    amCtrl.dispose();
     const { createAdaptiveQualityController } = await import(pathToFileURL(path.join(ROOT, 'web/js/opening/adaptive-quality.js')).href);
     const aqDesktop = createAdaptiveQualityController({ isMobile: false, maxDpr: 2, mirrorWater });
     assert.equal(aqDesktop.getTier(), 'high', 'Desktop must start at high tier preserving visual baseline');
     assert.equal(aqDesktop.getCurDpr(), 2, 'Desktop high tier must preserve full DPR <= 2');
+    assert.equal(mirrorWater.ancientMirror.getMode(), 'full', 'Desktop high tier must enable full ancient water mirror');
     const aqMobile = createAdaptiveQualityController({ isMobile: true, maxDpr: 1.5, mirrorWater });
     assert.equal(aqMobile.getTier(), 'balanced', 'Mobile must start at balanced tier');
     for (let i = 0; i < 95; i++) aqMobile.sampleFrame(0.042);
     assert.equal(aqMobile.getTier(), 'saver', 'Mobile must step down to saver under sustained >33.5ms frames');
+    assert.equal(mirrorWater.ancientMirror.getMode(), 'off', 'Saver tier must disable ancient water mirror cleanly');
     for (let i = 0; i < 240; i++) aqMobile.sampleFrame(0.014);
     assert.equal(aqMobile.getTier(), 'balanced', 'Mobile must recover back to balanced with hysteresis');
+    assert.equal(mirrorWater.ancientMirror.getMode(), 'tap-only', 'Balanced mobile tier must recover to tap-only');
     envSystem = buildMountainEnvironment({
       scene, fogAct1, cloudPuffTexs: materials.cloudPuffTexs, maxAniso: 4, isMobile: false, curDpr: 1, loadTex
     });
@@ -527,9 +758,9 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(typeof wudangAudio.dispose, 'function', 'wudangAudio must expose dispose()');
     assert.equal(wudangAudio.getDiagnostics().pentatonicQuantized, true, 'wudangAudio diagnostics must confirm pentatonic quantization');
 
-    // Exercise per-frame updates & delayed water-click ripple callback
+    // Exercise per-frame updates & delayed water-click ripple callback (respecting cleared timers!)
     mirrorWater.spawnWaterClickFX(0, 0, -12, mirrorWater.mirrorTerrace1, 1.5);
-    for (const t of scheduledTimeouts) t.fn();
+    for (const t of scheduledTimeouts) if (!t.cleared) t.fn();
     mirrorWater.updateWaterClickRings(2.0, camera, 1);
     envSystem.update3DLightCurtains({
       t: 2.0, dt: 0.016, gateActive: true, camera, raycaster,
@@ -930,6 +1161,7 @@ async function testOpeningFactoriesRuntime() {
     globalThis.window = prevWin;
     globalThis.requestAnimationFrame = prevRaf;
     globalThis.setTimeout = prevSetTimeout;
+    globalThis.clearTimeout = prevClearTimeout;
   }
   console.log('[PASS] runtime factory smoke (all 8 opening modules + GLB + water-click callback)');
 }
@@ -951,7 +1183,9 @@ async function testCfPhase() {
     'js/v7-figurine-shop.js',
     'js/opening/scene-data.js',
     'js/opening/materials.js',
+    'js/opening/ancient-water-mirror.js',
     'js/opening/mirror-water.js',
+    'opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp',
     'js/opening/terrace-architecture.js',
     'js/opening/zixiao-craft.js',
     'js/opening/zixiao-gate-facade.js',

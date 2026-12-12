@@ -12,17 +12,17 @@ import {
   sampleRoute as sampleRoutePure
 } from './opening/scene-data.js?v=11';
 import { createOpeningMaterials } from './opening/materials.js?v=14';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=15';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=16';
 import { buildMountainEnvironment } from './opening/environment.js?v=20';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=29';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=33';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=21';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=34';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=22';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
-import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
+import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=3';
 
 let epilogueModPromise = null;
 const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=25')));
@@ -684,7 +684,7 @@ async function bootOpeningExperience() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   stageEl.appendChild(renderer.domElement);
-  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; }, false);
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; mirrorWater?.ancientMirror?.resetPointerState?.(); }, false);
   renderer.domElement.addEventListener('webglcontextrestored', () => { rebuildIblAfterContextRestore(); if (!state.interludeActive) state.glPaused = false; }, false);
 
   scene = new THREE.Scene();
@@ -734,9 +734,10 @@ async function bootOpeningExperience() {
   // Step 3: Mirror water system & Terrace 1-2 architecture
   preloader.setPhase('build', 0.46, '正在铺展玄岳门叠水天镜……');
   mirrorWater = createMirrorWaterSystem({
-    scene, loadTex, isMobile, fogAct1: FOG_ACT1, curDpr, taijiArrayTex, state,
+    scene, loadTex, isMobile, prefersReduced, fogAct1: FOG_ACT1, curDpr, taijiArrayTex, state,
     getFloatingLeaves: () => (envSystem ? envSystem.floatingLeaves : []),
-    playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz)
+    playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz),
+    getCameraZ: () => (camera ? camera.position.z : 5.4)
   });
   ({
     mirrorTerrace1, mirrorTerraces,

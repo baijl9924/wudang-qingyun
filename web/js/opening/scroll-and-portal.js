@@ -189,12 +189,13 @@ export function createScrollAndPortalController({
     end: 'bottom bottom',
     onUpdate: (self) => {
       const sy = window.scrollY || window.pageYOffset || 0;
-      if (!state.entered || state.inspecting || isVirtualScrollSync || performance.now() < virtualSyncUntil) return;
+      if (!state.entered || state.interludeActive || state.portalZooming || state.inspecting || isVirtualScrollSync || performance.now() < virtualSyncUntil) return;
       if (epilogue && epilogue.getState().modalOpen) return;
       if (document.body.classList.contains('lightbox-open')) return;
       if (Math.abs(sy - lastSyncedScrollY) <= 10) return;
       cancelEntryGlide();
       cancelScrollTween();
+      if (Math.abs(self.progress - state.targetP) > 0.002) mirrorWater.ancientMirror?.markUserInteracted?.();
       state.targetP = self.progress;
       wakeAltRuler();
       syncEpilogueScrollState();
@@ -215,6 +216,7 @@ export function createScrollAndPortalController({
     if (sy > maxS + 4) return;
     cancelEntryGlide();
     cancelScrollTween();
+    mirrorWater.ancientMirror?.cancelDemo?.(true);
     if (state.inspecting) {
       const insRight = e.target && e.target.closest && e.target.closest('.inspect-right');
       if (insRight && insRight.scrollHeight > insRight.clientHeight + 2) return;
@@ -250,7 +252,9 @@ export function createScrollAndPortalController({
   }, { passive: false });
 
   window.addEventListener('touchstart', (e) => {
-    if (!state.entered || state.interludeActive || state.portalZooming || state.inspecting || e.touches.length !== 1) return;
+    if (!state.entered || state.interludeActive || state.portalZooming || state.inspecting) return;
+    mirrorWater.ancientMirror?.markUserInteracted?.();
+    if (e.touches.length !== 1) return;
     if (e.target && e.target.closest && e.target.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) return;
     if (epilogue && epilogue.getState().modalOpen) return;
     if ((window.scrollY || window.pageYOffset || 0) > getTrackMaxScroll() + 4) return;
@@ -259,9 +263,10 @@ export function createScrollAndPortalController({
   }, { passive: true });
 
   function restore3DFromEpilogue(p = 0.88) {
-    if (!state.entered) enterExperience(false);
+    if (!state.entered) enterExperience(false, { silent: true });
     cancelEntryGlide();
     cancelScrollTween();
+    mirrorWater.ancientMirror?.cancelDemo?.(true);
     const clamped = THREE.MathUtils.clamp(p, 0, 1);
     state.inEpilogue = false;
     state.epiloguePaused = false;
@@ -358,13 +363,11 @@ export function createScrollAndPortalController({
       if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
     }
 
+    const pStart = 0.0;
+    syncWindowScroll(0, 260);
     ScrollTrigger.refresh();
     const maxScroll = Math.max(1, trackEl.offsetHeight - window.innerHeight);
     const useGlide = glide && !prefersReduced;
-    // Land cleanly at 180M Xuanyue Gate entrance (p = 0.00, z = +5.4) so visitors get the full
-    // opening mirror-water runway to familiarize themselves with controls before the first gallery window!
-    const pStart = 0.0;
-
     syncWindowScroll(pStart * maxScroll, 240);
 
     state.targetP = pStart;
@@ -378,13 +381,16 @@ export function createScrollAndPortalController({
     camera.lookAt(state.camCurLook);
 
     setActiveTerrace(1, camera.position.z);
-    triggerRipple(mirrorTerrace1, 0.0, -3.5, 0.72, state.simTime);
+    mirrorWater.ancientMirror?.onTerrace1Prepare?.();
+    if (!mirrorWater.ancientMirror && !prefersReduced) {
+      triggerRipple(mirrorTerrace1, 0.0, -3.5, 0.72, state.simTime);
+    }
     updateStageUI(pStart, s0.alt);
     wakeAltRuler();
     renderOne3DFrame();
     syncLayerInert();
 
-    if (useGlide) {
+    if (useGlide && !keepInterludeLayer && !mirrorWater.ancientMirror) {
       entryRippleTimer = setTimeout(() => {
         entryRippleTimer = 0;
         if (!state.interludeActive && !state.glPaused) {
@@ -399,6 +405,7 @@ export function createScrollAndPortalController({
     state.revealed3DForRun = true;
     cancelEntryGlide();
     cancelScrollTween();
+    mirrorWater.ancientMirror?.cancelDemo?.(true);
     state.glPaused = Boolean(keepInterludeLayer);
     state.entered = true;
     document.body.classList.remove('locked');
@@ -457,7 +464,8 @@ export function createScrollAndPortalController({
       state.interludeActive = false;
       state.portalZooming = false;
       state.glPaused = false;
-      if (preReplayP !== null) {
+      const wasReplay = preReplayP !== null;
+      if (wasReplay) {
         restoreProgressAfterReplay(preReplayP, { keepInterludeLayer: false });
         preReplayP = null;
       } else {
@@ -471,6 +479,9 @@ export function createScrollAndPortalController({
       document.getElementById('scrollCue').classList.add('show');
       if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
       renderOne3DFrame();
+      if (!wasReplay && !state.inEpilogue && getActiveTerraceIdx(camera.position.z) === 1) {
+        mirrorWater.ancientMirror?.scheduleFirstEntryDemo?.();
+      }
       if (state.preferredSound && !wudangAudio.isSoundOn()) {
         audioHooks.initAudio({ fadeSec: 1.2, playEntryBell: false });
       } else if (!state.preferredSound) {
@@ -509,6 +520,9 @@ export function createScrollAndPortalController({
       document.getElementById('stageCaption').classList.add('visible');
       document.getElementById('scrollCue').classList.add('show');
       if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
+      if (!state.inEpilogue && getActiveTerraceIdx(camera.position.z) === 1) {
+        mirrorWater.ancientMirror?.scheduleFirstEntryDemo?.();
+      }
     }
   }
 
@@ -519,6 +533,7 @@ export function createScrollAndPortalController({
     if (!state.entered) enterExperience(false, { silent: true });
     cancelEntryGlide();
     cancelScrollTween();
+    mirrorWater.ancientMirror?.cancelDemo?.(true);
     closeDrawer();
     clear3DHoverChrome();
     if (gateLayer) { gateLayer.hidden = true; gateLayer.style.opacity = ''; }
@@ -575,11 +590,13 @@ export function createScrollAndPortalController({
     if (gatePeaks) gatePeaks.style.transform = '';
     document.body.classList.add('interlude-active');
     syncLayerInert({ entered: state.entered, interludeActive: true, inEpilogue: false });
+    mirrorWater.ancientMirror?.onTerrace1Prepare?.();
     interlude.play({ withSound: state.preferredSound, replay: false });
   }
 
   function replayInterlude() {
     if (state.interludeActive || state.portalZooming) return;
+    mirrorWater.ancientMirror?.cancelDemo?.(true);
     closeDrawer();
     preReplayP = state.entered ? THREE.MathUtils.clamp(state.currentP, 0, 0.99) : null;
     state.revealed3DForRun = false;
@@ -614,9 +631,13 @@ export function createScrollAndPortalController({
     document.getElementById('scrollCue').classList.add('show');
     if (replayIntroBtn) replayIntroBtn.style.display = 'inline-flex';
     if (!silent && state.preferredSound) audioHooks.initAudio();
+    syncWindowScroll(0, 260);
     ScrollTrigger.refresh();
     if (autoGlide) {
       scrollToProgress(0.0, 0.8);
+    }
+    if (!silent && !state.inEpilogue && getActiveTerraceIdx(camera.position.z) === 1) {
+      mirrorWater.ancientMirror?.scheduleFirstEntryDemo?.();
     }
   }
 
@@ -631,6 +652,9 @@ export function createScrollAndPortalController({
   document.querySelectorAll('.brand-mark').forEach((link) => {
     link.addEventListener('click', (e) => {
       e.preventDefault();
+      if (state.entered && !state.interludeActive && !state.inEpilogue) {
+        mirrorWater.ancientMirror?.markUserInteracted?.();
+      }
       if (state.interludeActive || state.portalZooming) return;
       if (state.inspecting) closeDrawer();
       if (state.inEpilogue) {
@@ -648,6 +672,7 @@ export function createScrollAndPortalController({
 
   document.querySelectorAll('.alt-stop[data-p]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      mirrorWater.ancientMirror?.cancelDemo?.(true);
       if (state.inspecting) closeDrawer();
       const p = parseFloat(btn.dataset.p || '0');
       if (p >= 0.995 && epilogueSectionEl) {

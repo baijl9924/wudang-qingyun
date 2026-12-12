@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from './scene-data.js?v=11';
+import { ANCIENT_REVEAL_SLOTS, RAW_PAINTING_CROP, createAncientWaterMirrorController } from './ancient-water-mirror.js?v=1';
 
-export function createMirrorWaterSystem({ scene, loadTex, isMobile, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime }) {
+export function createMirrorWaterSystem({ scene, loadTex, isMobile, prefersReduced = false, fogAct1, curDpr, taijiArrayTex, state, getFloatingLeaves, playWaterDropChime, getCameraZ = () => 5.4 }) {
 /* ============================================================================
    4. DUAL-SCROLL FFT NORMAL + 8-TAP VOGEL DISK MIRROR WATER (1 ACTIVE AT A TIME!)
    ============================================================================ */
@@ -12,11 +13,78 @@ waterNormalTex.wrapT = THREE.RepeatWrapping;
 
 const MAX_RIPPLES = 12;
 let rippleCursor = 0;
+const blankAncientTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+blankAncientTex.needsUpdate = true;
 
-function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius = 0) {
+function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius = 0, enableAncientMap = false) {
   const ripples = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -99, 0));
+  const revealWaves = enableAncientMap
+    ? Array.from({ length: ANCIENT_REVEAL_SLOTS }, () => new THREE.Vector4(0, 0, -99, 0))
+    : null;
+  const ancientUniformDecl = enableAncientMap ? /* glsl */ `
+      uniform sampler2D uAncientMap;
+      uniform float uAncientReady;
+      uniform float uAncientReduced;
+      uniform vec4 uAncientCrop;
+      uniform vec4 uRevealWaves[6];
+      uniform float uLastRevealTime;
+  ` : '';
+  const ancientFragmentBlock = enableAncientMap ? /* glsl */ `
+        // Terrace 1 Ancient Water Mirror (Issue #33): local world-anchored Ming《武当山图》ink ridges behind ripple crests (0 cost when idle!)
+        if (uAncientReady > 0.5 && (t - uLastRevealTime) < 2.62) {
+          float revealAmt = 0.0;
+          for (int j = 0; j < 6; j++) {
+            vec4 rv = uRevealWaves[j];
+            float rAge = t - rv.z;
+            if (rAge > 0.10 && rAge < 2.61 && rv.w > 0.005) {
+              float rd = length(p - rv.xy);
+              float rise = smoothstep(0.10, 0.58, rAge);
+              float fall = 1.0 - smoothstep(1.20, 2.60, rAge);
+              float timeEnv = rise * fall;
+              float localMask = 0.0;
+              if (uAncientReduced > 0.5) {
+                localMask = (1.0 - smoothstep(0.55, 2.35, rd)) * timeEnv * rv.w;
+              } else {
+                float crestR = rAge * 2.75;
+                float wB = max(0.08, crestR - 0.16);
+                float wA = max(0.0, wB - 0.46);
+                float wakeOuter = 1.0 - smoothstep(wA, wB, rd);
+                float maxPatchR = mix(1.75, 2.75, smoothstep(0.22, 0.36, rv.w));
+                float rInner = maxPatchR * 0.44;
+                float inkEdge = 1.0 - smoothstep(rInner, maxPatchR, rd + n1.x * 0.22);
+                localMask = wakeOuter * inkEdge * timeEnv * rv.w;
+              }
+              revealAmt = max(revealAmt, localMask);
+            }
+          }
+          // Compute planar UV derivatives BEFORE ripple distortion in uniform flow (prevents +4.5 mip blur & WebGL2 UB!)
+          float uNorm = clamp((p.x + 4.40) / 9.84, 0.0, 1.0);
+          float zNorm = clamp((5.60 - p.y) / 55.60, 0.0, 1.0);
+          vec2 localUv = vec2(mix(0.04, 0.96, uNorm), mix(0.98, 0.02, zNorm));
+          vec2 mapBaseUv = uAncientCrop.xy + localUv * uAncientCrop.zw;
+          vec2 mapDx = dFdx(mapBaseUv);
+          vec2 mapDy = dFdy(mapBaseUv);
+          vec2 mapUv = mapBaseUv - distort * mix(vec2(1.18, 1.08), vec2(0.36, 0.30), uAncientReduced) * uAncientCrop.zw;
+          if (revealAmt > 0.004) {
+            vec2 cMin = uAncientCrop.xy + uAncientCrop.zw * 0.004;
+            vec2 cMax = uAncientCrop.xy + uAncientCrop.zw * 0.996;
+            vec3 mapLin = texture2DGradEXT(uAncientMap, clamp(mapUv, cMin, cMax), mapDx, mapDy).rgb;
+            float mapLum = dot(mapLin, vec3(0.2126, 0.7152, 0.0722));
+            float inkStroke = 1.0 - smoothstep(0.042, 0.155, mapLum);
+            // Monotonic decoupled blend: subtle dark-water ground lift + crisp Song ink strokes strictly <= 40% click / 20% hover
+            float wLum = dot(waterCol, vec3(0.2126, 0.7152, 0.0722));
+            float darkWater = 1.0 - smoothstep(0.05, 0.20, wLum);
+            vec3 celadonPaper = mix(vec3(0.30, 0.36, 0.38), vec3(0.38, 0.37, 0.32), 0.40);
+            vec3 paperTone = mix(waterCol * vec3(0.92, 0.96, 0.98), celadonPaper, mix(0.30, 0.44, darkWater));
+            vec3 inkTarget = mix(vec3(0.020, 0.032, 0.042), mapLin * vec3(0.76, 0.82, 0.86), 0.18);
+            float paperMix = clamp(revealAmt * mix(0.16, 0.40, darkWater), 0.0, 0.22);
+            waterCol = mix(waterCol, paperTone, paperMix);
+            waterCol = mix(waterCol, inkTarget, clamp(revealAmt * inkStroke, 0.0, 0.40));
+          }
+        }
+  ` : '';
   const shader = {
-    name: 'V7SteppedMirrorWater',
+    name: enableAncientMap ? 'V7SteppedMirrorWaterAncient' : 'V7SteppedMirrorWater',
     uniforms: {
       color: { value: null },
       tDiffuse: { value: null },
@@ -30,7 +98,15 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uWaterTint: { value: new THREE.Color(0x5c798c) },
       uMorningMix: { value: 0.0 },
       uVogelTaps: { value: isMobile ? 5.0 : 8.0 },
-      uLastRippleTime: { value: -99.0 }
+      uLastRippleTime: { value: -99.0 },
+      ...(enableAncientMap ? {
+        uAncientMap: { value: null },
+        uAncientReady: { value: 0.0 },
+        uAncientReduced: { value: prefersReduced ? 1.0 : 0.0 },
+        uAncientCrop: { value: new THREE.Vector4(RAW_PAINTING_CROP.uMin, RAW_PAINTING_CROP.vMin, RAW_PAINTING_CROP.uSpan, RAW_PAINTING_CROP.vSpan) },
+        uRevealWaves: { value: revealWaves },
+        uLastRevealTime: { value: -99.0 }
+      } : {})
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;
@@ -56,6 +132,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uniform float uMorningMix;
       uniform float uVogelTaps;
       uniform float uLastRippleTime;
+      ${ancientUniformDecl}
       varying vec4 vUv;
       varying vec3 vWorldPos;
 
@@ -105,6 +182,8 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
             }
           }
         }
+        distort = clamp(distort, vec2(-0.055), vec2(0.055));
+        glint = clamp(glint, 0.0, 0.48);
 
         // Adaptive Golden-Angle Vogel Disk softened reflection (precomputed LUT — zero per-pixel cos/sin/sqrt!)
         vec4 baseUv = vUv;
@@ -133,7 +212,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
         float oneMinus = max(1.0 - ndv, 0.0001);
         float fres = oneMinus * oneMinus * oneMinus;
         vec3 waterCol = mix(uWaterTint, refl * color * 0.99, 0.71 + 0.22 * fres);
-
+        ${ancientFragmentBlock}
         // Localized sunlit cursor micro-caustics + crisp dual-tone click wave crests (gold highlight + ink trough!)
         float cd = length(p - uCursorWorld.xz);
         float csMask = exp(-(cd * cd) * 0.95) * detailFade;
@@ -165,6 +244,9 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
   });
   // Assign shared waterNormalTex AFTER UniformsUtils.clone inside Reflector (prevents cloning unloaded Texture!)
   refl.material.uniforms.uNormalMap.value = waterNormalTex;
+  if (enableAncientMap && refl.material.uniforms.uAncientMap) {
+    refl.material.uniforms.uAncientMap.value = blankAncientTex;
+  }
   refl.rotation.x = -Math.PI / 2;
   refl.position.set(xCenter, yPos, zCenter);
   scene.add(refl);
@@ -193,7 +275,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
 // Strict non-bleeding water bounds:
 //   - mirrorTerrace1: x ∈ [-4.40, +5.44] (stays strictly inside Nine-Bend Red Wall outer face >= 5.82!)
 //   - mirrorTerrace3: z ∈ [-161.75, -121.55] (zero coplanar Z-fighting with Stairway 2 Step 13 & clean dry landing aprons!)
-const mirrorTerrace1 = makeMirrorWater(9.84, 56.4, TERRACE1_Y, -21.8, 0.52);
+const mirrorTerrace1 = makeMirrorWater(9.84, 56.4, TERRACE1_Y, -21.8, 0.52, 0, true);
 const mirrorTerrace2 = makeMirrorWater(14.2, 17.6, TERRACE2_Y, -76.2, 0.0);
 const mirrorTerrace3 = makeMirrorWater(10.6, 40.2, TERRACE3_Y, -141.65, 0.0);
 const mirrorTerrace4 = makeMirrorWater(44.0, 44.0, TERRACE4_Y, -206.2, 0.0, 21.95);
@@ -205,6 +287,23 @@ function getActiveTerraceIdx(z) {
 function getActiveMirrorByIdx(idx) {
   return mirrorTerraces[Math.max(0, Math.min(3, idx - 1))];
 }
+function triggerRipple(targetMirror, wx, wz, strength, nowSec) {
+  const u = targetMirror.refl.material.uniforms;
+  u.uRipples.value[rippleCursor].set(wx, wz, nowSec, strength);
+  if (u.uLastRippleTime) u.uLastRippleTime.value = nowSec;
+  rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
+}
+const ancientMirror = createAncientWaterMirrorController({
+  mirrorTerrace1,
+  isMobile,
+  prefersReduced,
+  state,
+  triggerRipple,
+  getActiveTerraceIdx,
+  getCameraZ
+});
+let wasOnTerrace1 = true;
+let wasLiveTerrace1 = false;
 function setActiveTerrace(idx, camZ = null) {
   // Strict single-Reflector handoff at mid-bridge/doorway cutoffs (NEVER run 2x 1024^2 MSAA Reflectors simultaneously!)
   const onFlags = [false, false, false, false];
@@ -216,19 +315,18 @@ function setActiveTerrace(idx, camZ = null) {
   } else {
     onFlags[Math.max(0, Math.min(3, idx - 1))] = true;
   }
+  const onTerrace1 = onFlags[0];
+  const liveTerrace1 = Boolean(onTerrace1 && state?.entered && !state.interludeActive && !state.inEpilogue);
+  if (wasOnTerrace1 && !onTerrace1) ancientMirror.onLeaveTerrace1();
+  else if (liveTerrace1 && !wasLiveTerrace1) ancientMirror.onTerrace1Prepare();
+  wasOnTerrace1 = onTerrace1;
+  wasLiveTerrace1 = liveTerrace1;
   for (let i = 0; i < mirrorTerraces.length; i++) {
     mirrorTerraces[i].refl.visible = onFlags[i];
     mirrorTerraces[i].dormant.visible = !onFlags[i];
   }
 }
 setActiveTerrace(1, 5.4);
-
-function triggerRipple(targetMirror, wx, wz, strength, nowSec) {
-  const u = targetMirror.refl.material.uniforms;
-  u.uRipples.value[rippleCursor].set(wx, wz, nowSec, strength);
-  if (u.uLastRippleTime) u.uLastRippleTime.value = nowSec;
-  rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
-}
 
 // Invisible hit planes for raycasting cursor ripples on active terrace (Terraces 1..4)
 const hitPlane1 = new THREE.Mesh(new THREE.PlaneGeometry(14, 60), new THREE.MeshBasicMaterial({ visible: false }));
@@ -261,6 +359,7 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
       uTaiji: { value: taijiArrayTex },
       uAge: { value: 9.0 },
       uTime: { value: 0.0 },
+      uAlphaScale: { value: 1.0 },
       uPoolBounds: { value: new THREE.Vector4(-4.1, 5.3, -50.0, 5.4) },
       uPoolCircle: { value: new THREE.Vector3(0.0, -206.2, 0.0) }
     },
@@ -278,6 +377,7 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
       uniform sampler2D uTaiji;
       uniform float uAge;
       uniform float uTime;
+      uniform float uAlphaScale;
       uniform vec4 uPoolBounds;
       uniform vec3 uPoolCircle;
       varying vec2 vUv;
@@ -344,7 +444,7 @@ const waterClickRings = Array.from({ length: WATER_RING_POOL }, () => {
         float hiAmt  = (ring1Hi + ring2Hi + ring3Hi) * nBreak * lifeFade + sealA * 0.42 + coreDrop;
         float inkAmt = (ring1Ink + ring2Ink) * nBreak * lifeFade + sealA * 0.26;
         float edgeGuard = 1.0 - smoothstep(0.84, 1.0, r);
-        float totalA = clamp((hiAmt + inkAmt) * edgeGuard * poolMask * 0.64, 0.0, 0.48);
+        float totalA = clamp((hiAmt + inkAmt) * edgeGuard * poolMask * 0.64, 0.0, 0.48) * uAlphaScale;
         if (totalA < 0.004) discard;
 
         // Restrained Song-painting palette: pale champagne-ivory water glint + muted celadon-ink trough
@@ -498,20 +598,42 @@ waterSplashPoints.frustumCulled = false;
 waterSplashPoints.renderOrder = 7;
 scene.add(waterSplashPoints);
 let splashBurstCursor = 0;
+let lastSplashTs = -99.0;
+let waterDisposed = false;
+const echoTimers = new Set();
 
-function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
-  // 1. Clean natural mirror-water refraction ripple + subtle delayed harmonic
+function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec, opts = {}) {
+  if (waterDisposed) return;
+  // 1. Clean natural mirror-water refraction ripple + tracked delayed harmonic (echo NEVER re-reveals ancient map!)
   triggerRipple(targetMirror, wx, wz, 1.35, nowSec);
-  setTimeout(() => {
-    if (!state.glPaused) triggerRipple(targetMirror, wx, wz, 0.75, state.simTime);
+  const revealed = Boolean(targetMirror === mirrorTerrace1 && opts.revealAncient && ancientMirror.triggerClickReveal(wx, wz, nowSec));
+  const echoId = setTimeout(() => {
+    echoTimers.delete(echoId);
+    if (!waterDisposed && !state.glPaused && !state.inEpilogue && targetMirror.refl?.visible) {
+      triggerRipple(targetMirror, wx, wz, 0.75, state.simTime);
+    }
   }, 210);
+  echoTimers.add(echoId);
 
-  // 2. Restrained 4.6m Ink-Ivory Concentric Ripple (clipped cleanly to active terrace mirror pool!)
-  const ring = waterClickRings[waterRingCursor];
-  waterRingCursor = (waterRingCursor + 1) % WATER_RING_POOL;
+  // 2. Restrained 4.6m Ink-Ivory Concentric Ripple (coalesce nearby rapid clicks so 10x taps never stack milky white!)
+  let ring = null;
+  let coalesced = false;
+  for (let i = 0; i < WATER_RING_POOL; i++) {
+    const cand = waterClickRings[i];
+    if (cand.mesh.visible && (nowSec - cand.startTime) < 0.38 && Math.hypot(cand.mesh.position.x - wx, cand.mesh.position.z - wz) < 1.25) {
+      ring = cand;
+      coalesced = true;
+      break;
+    }
+  }
+  if (!ring) {
+    ring = waterClickRings[waterRingCursor];
+    waterRingCursor = (waterRingCursor + 1) % WATER_RING_POOL;
+  }
   ring.mesh.position.set(wx, wy + 0.024, wz);
   ring.spire.position.set(wx, wy + 0.36, wz);
   ring.startTime = nowSec;
+  ring.mat.uniforms.uAlphaScale.value = revealed ? 0.54 : 1.0;
   if (wy < 1.5) {
     ring.mat.uniforms.uPoolCircle.value.set(0, 0, 0);
     ring.mat.uniforms.uPoolBounds.value.set(-4.05, 5.25, -49.8, 5.4);
@@ -529,25 +651,28 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
   ring.mesh.visible = true;
   ring.spire.visible = true;
 
-  // 3. 14 Fine Morning Dewdrop Pearls arcing gently ~0.5m above the water
-  const baseIdx = splashBurstCursor * SPLASH_PER_BURST;
-  splashBurstCursor = (splashBurstCursor + 1) % SPLASH_BURSTS;
-  for (let i = 0; i < SPLASH_PER_BURST; i++) {
-    const idx = baseIdx + i;
-    const ang = (i / SPLASH_PER_BURST) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
-    const spd = 0.18 + Math.random() * 0.68;
-    const isMist = spSeed[idx] >= 0.76;
-    spPos[idx * 3 + 0] = wx + Math.cos(ang) * 0.07;
-    spPos[idx * 3 + 1] = wy + 0.03;
-    spPos[idx * 3 + 2] = wz + Math.sin(ang) * 0.07;
-    spVel[idx * 3 + 0] = Math.cos(ang) * spd;
-    spVel[idx * 3 + 1] = isMist ? (0.36 + Math.random() * 0.36) : (0.68 + Math.random() * 0.68);
-    spVel[idx * 3 + 2] = Math.sin(ang) * spd;
-    spStart[idx] = nowSec + Math.random() * 0.03;
+  // 3. 14 Fine Morning Dewdrop Pearls arcing gently ~0.5m above the water (rate-limited when coalesced to prevent 10x spark stacking)
+  if (!coalesced || (nowSec - lastSplashTs) >= 0.22) {
+    lastSplashTs = nowSec;
+    const baseIdx = splashBurstCursor * SPLASH_PER_BURST;
+    splashBurstCursor = (splashBurstCursor + 1) % SPLASH_BURSTS;
+    for (let i = 0; i < SPLASH_PER_BURST; i++) {
+      const idx = baseIdx + i;
+      const ang = (i / SPLASH_PER_BURST) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const spd = 0.18 + Math.random() * 0.68;
+      const isMist = spSeed[idx] >= 0.76;
+      spPos[idx * 3 + 0] = wx + Math.cos(ang) * 0.07;
+      spPos[idx * 3 + 1] = wy + 0.03;
+      spPos[idx * 3 + 2] = wz + Math.sin(ang) * 0.07;
+      spVel[idx * 3 + 0] = Math.cos(ang) * spd;
+      spVel[idx * 3 + 1] = isMist ? (0.36 + Math.random() * 0.36) : (0.68 + Math.random() * 0.68);
+      spVel[idx * 3 + 2] = Math.sin(ang) * spd;
+      spStart[idx] = nowSec + Math.random() * 0.03;
+    }
+    splashGeo.attributes.position.needsUpdate = true;
+    splashGeo.attributes.aVel.needsUpdate = true;
+    splashGeo.attributes.aStart.needsUpdate = true;
   }
-  splashGeo.attributes.position.needsUpdate = true;
-  splashGeo.attributes.aVel.needsUpdate = true;
-  splashGeo.attributes.aStart.needsUpdate = true;
 
   // 4. Gentle radial ripple push on nearby floating golden ginkgo leaves
   const isUpperClick = wy > 1.5;
@@ -565,7 +690,9 @@ function spawnWaterClickFX(wx, wy, wz, targetMirror, nowSec) {
   }
 
   // 5. Spatial Pentatonic Daoist Water-Drop & Guqin Silk-String Harmonic (水镜抚琴)
-  playWaterDropChime(wx, wz);
+  if (opts.playAudio !== false) {
+    playWaterDropChime(wx, wz);
+  }
 }
 
 function updateWaterClickRings(t, camera, curDpr) {
@@ -588,6 +715,9 @@ function updateWaterClickRings(t, camera, curDpr) {
 }
 
 function dispose() {
+  waterDisposed = true;
+  for (const tid of echoTimers) clearTimeout(tid);
+  echoTimers.clear();
   for (const m of mirrorTerraces) {
     try { m.refl.getRenderTarget?.()?.dispose(); } catch (_) {}
     try { m.refl.dispose?.(); } catch (_) {}
@@ -608,7 +738,13 @@ function dispose() {
     try { hp.geometry?.dispose(); } catch (_) {}
     try { hp.material?.dispose(); } catch (_) {}
   }
+  try { ancientMirror?.dispose(); } catch (_) {}
+  try { blankAncientTex?.dispose(); } catch (_) {}
   try { waterNormalTex?.dispose(); } catch (_) {}
+}
+
+function setAncientMirrorMode(mode) {
+  ancientMirror.setMode(mode);
 }
 
 function setVogelTaps(taps) {
@@ -640,6 +776,8 @@ function setReflectionResolution(size) {
     getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
     setVogelTaps,
     setReflectionResolution,
+    setAncientMirrorMode,
+    ancientMirror,
     triggerRipple,
     WATER_RING_DUR, waterClickRings, waterSplashMat,
     spawnWaterClickFX,

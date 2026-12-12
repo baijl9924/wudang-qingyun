@@ -26,7 +26,7 @@ export function createOpeningHudAndInspect({
   state,
   getScrollCtrl
 }) {
-  const { getActiveTerraceIdx, getActiveMirrorByIdx, hitPlanes, triggerRipple, spawnWaterClickFX } = mirrorWater;
+  const { getActiveTerraceIdx, getActiveMirrorByIdx, hitPlanes, triggerRipple, spawnWaterClickFX, ancientMirror } = mirrorWater;
 
   const $ = (id) => document.getElementById(id);
   const hoverPill = $('hoverPill'), hoverTitle = $('hoverTitle'), hoverSub = $('hoverSub'), inspectStage = $('inspectStage');
@@ -38,12 +38,8 @@ export function createOpeningHudAndInspect({
   const stageCaption = $('stageCaption'), scrollCue = $('scrollCue'), floatLabelsEl = $('floatLabels'), wonderToastEl = $('wonderToast');
   const topBarEl = typeof document.querySelector === 'function' ? document.querySelector('.top-bar') : null;
 
-  let pointerDown = { x: 0, y: 0 };
   let lastRippleTs = -10;
-  let altWakeTimer = 0;
-  let capRestTimer = 0;
-  let capMorphTimer = 0;
-  let wonderToastTimer = 0;
+  let altWakeTimer = 0, capRestTimer = 0, capMorphTimer = 0, wonderToastTimer = 0;
   let activeStageIdx = -1;
   let inspectReturnFocusEl = null;
   let baguaCursor = null;
@@ -142,6 +138,7 @@ export function createOpeningHudAndInspect({
   }
 
   function pauseWalkForInspect() {
+    ancientMirror?.cancelDemo?.(true);
     if (state.inspecting) return;
     const sc = getScrollCtrl();
     if (!sc) return;
@@ -452,6 +449,7 @@ export function createOpeningHudAndInspect({
     if (e.defaultPrevented || (e.key === ' ' && e.target?.closest?.('button, a, summary, [role="button"]'))) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
       e.preventDefault();
+      ancientMirror?.markUserInteracted?.();
       sc.cancelEntryGlide();
       sc.cancelScrollTween();
       if (state.targetP >= 0.945 && sc.epilogueSectionEl) {
@@ -463,6 +461,7 @@ export function createOpeningHudAndInspect({
       wakeAltRuler();
     } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
       e.preventDefault();
+      ancientMirror?.markUserInteracted?.();
       sc.cancelEntryGlide();
       sc.cancelScrollTween();
       state.targetP = THREE.MathUtils.clamp(state.targetP - (e.key === 'PageUp' ? 0.08 : 0.035), 0, 1);
@@ -506,26 +505,21 @@ export function createOpeningHudAndInspect({
   };
 
   const visibleInteractables = [];
-  const pendingPointer = { x: 0, y: 0, dirty: false };
+  const pendingPointer = { x: 0, y: 0, dirty: false, onCanvas: true, pointerType: 'mouse' };
   function processPendingPointer() {
     if (!pendingPointer.dirty) return;
     pendingPointer.dirty = false;
     if (!state.entered || state.interludeActive || state.portalZooming || state.inEpilogue) return;
     const sc = getScrollCtrl();
-    if (sc && sc.epilogue && sc.epilogue.getState().modalOpen) return;
+    const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
+    if (modalOpen) return;
 
     raycaster.setFromCamera(state.mouseNdc, camera);
     const tIdx = getActiveTerraceIdx(camera.position.z);
     const activeMirror = getActiveMirrorByIdx(tIdx);
     const activeHit = hitPlanes[tIdx - 1];
     const wh = raycaster.intersectObject(activeHit);
-    if (wh.length > 0) {
-      state.cursorWorld.copy(wh[0].point);
-      if (state.simTime - lastRippleTs > 0.18) {
-        triggerRipple(activeMirror, state.cursorWorld.x, state.cursorWorld.z, 0.55, state.simTime);
-        lastRippleTs = state.simTime;
-      }
-    }
+
     if (state.inspecting) { hoverPill.classList.remove('show'); return; }
 
     visibleInteractables.length = 0;
@@ -533,6 +527,18 @@ export function createOpeningHudAndInspect({
       if (isObjectWorldVisible(interactables[i])) visibleInteractables.push(interactables[i]);
     }
     const firstHit = findFirstVisibleHit(raycaster.intersectObjects(visibleInteractables, false), 48);
+    if (wh.length > 0 && pendingPointer.onCanvas && pendingPointer.pointerType !== 'touch') {
+      state.cursorWorld.copy(wh[0].point);
+      if (!firstHit) {
+        if (state.simTime - lastRippleTs > 0.18) {
+          triggerRipple(activeMirror, state.cursorWorld.x, state.cursorWorld.z, 0.55, state.simTime);
+          lastRippleTs = state.simTime;
+          if (ancientMirror?.canHoverReveal({ tIdx, pt: wh[0].point, dist: wh[0].distance, firstHit, modalOpen, onCanvas: pendingPointer.onCanvas, pointerType: pendingPointer.pointerType })) {
+            ancientMirror.triggerHoverReveal(wh[0].point.x, wh[0].point.z, state.simTime);
+          }
+        }
+      }
+    }
     if (firstHit) {
       state.hoveredObj = firstHit.object;
       renderer.domElement.style.cursor = 'pointer';
@@ -557,23 +563,17 @@ export function createOpeningHudAndInspect({
   }
 
   window.addEventListener('pointermove', (e) => {
-    state.mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
-    state.mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
-    pendingPointer.x = e.clientX;
-    pendingPointer.y = e.clientY;
-    pendingPointer.dirty = true;
+    state.mouseNdc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    Object.assign(pendingPointer, { x: e.clientX, y: e.clientY, onCanvas: e.target === renderer.domElement, pointerType: e.pointerType || 'mouse', dirty: true });
   });
 
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerDown = { x: e.clientX, y: e.clientY };
-  });
+  ancientMirror?.bindPointerGuards?.(renderer.domElement);
   renderer.domElement.addEventListener('pointerup', (e) => {
-    if (!state.entered || state.interludeActive || state.portalZooming || state.inEpilogue) return;
+    const tap = ancientMirror ? ancientMirror.consumeValidTap(e, renderer.domElement) : { valid: true };
+    if (!state.entered || state.interludeActive || state.portalZooming || state.inEpilogue || !tap.valid) return;
     const sc = getScrollCtrl();
     if (sc && sc.epilogue && sc.epilogue.getState().modalOpen) return;
-    if (Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y) > 6) return;
-    state.mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
-    state.mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    state.mouseNdc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(state.mouseNdc, camera);
 
     if (!state.inspecting) {
@@ -605,7 +605,8 @@ export function createOpeningHudAndInspect({
         else if (tIdx === 3) inWater = (pt.x > -4.6 && pt.x < 4.8 && pt.z < -121.2 && pt.z > -162.0);
         else inWater = Math.hypot(pt.x, pt.z - (acts34?.SUMMIT_CENTER_Z ?? -206.2)) < ((acts34?.RIM_RADIUS ?? 22.0) - 0.6);
         if (inWater) {
-          spawnWaterClickFX(pt.x, activeMirror.yPos, pt.z, activeMirror, state.simTime);
+          const playAudio = ancientMirror ? ancientMirror.shouldPlayClickAudio(state.simTime) : true;
+          spawnWaterClickFX(pt.x, activeMirror.yPos, pt.z, activeMirror, state.simTime, { revealAncient: tIdx === 1, playAudio });
         }
       }
     } else {
