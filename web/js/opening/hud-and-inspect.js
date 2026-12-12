@@ -28,29 +28,15 @@ export function createOpeningHudAndInspect({
 }) {
   const { getActiveTerraceIdx, getActiveMirrorByIdx, hitPlanes, triggerRipple, spawnWaterClickFX } = mirrorWater;
 
-  const hoverPill = document.getElementById('hoverPill');
-  const hoverTitle = document.getElementById('hoverTitle');
-  const hoverSub = document.getElementById('hoverSub');
-  const inspectStage = document.getElementById('inspectStage');
-  const insPrevBtn = document.getElementById('insPrevBtn');
-  const insNextBtn = document.getElementById('insNextBtn');
-  const insRepaintBtn = document.getElementById('insRepaintBtn');
-  const insExplodeBtn = document.getElementById('insExplodeBtn');
-
-  const gateLayer = document.getElementById('gateLayer');
-  const gateArchWrap = document.getElementById('gateArchWrap');
-  const gatePeaks = document.getElementById('gatePeaks');
-  const gateCloudBand = document.getElementById('gateCloudBand');
-  const altRulerEl = document.getElementById('altRuler');
-  const altReadoutNum = document.getElementById('altReadoutNum');
-  const altReadoutPlace = document.getElementById('altReadoutPlace');
-  const altFill = document.getElementById('altFill');
+  const $ = (id) => document.getElementById(id);
+  const hoverPill = $('hoverPill'), hoverTitle = $('hoverTitle'), hoverSub = $('hoverSub'), inspectStage = $('inspectStage');
+  const insPrevBtn = $('insPrevBtn'), insNextBtn = $('insNextBtn'), insRepaintBtn = $('insRepaintBtn'), insExplodeBtn = $('insExplodeBtn');
+  const gateLayer = $('gateLayer'), gateArchWrap = $('gateArchWrap'), gatePeaks = $('gatePeaks'), gateCloudBand = $('gateCloudBand');
+  const altRulerEl = $('altRuler'), altReadoutNum = $('altReadoutNum'), altReadoutPlace = $('altReadoutPlace'), altFill = $('altFill');
   const altStops = Array.from(document.querySelectorAll('.alt-stop[data-p]'));
-  const stageCaption = document.getElementById('stageCaption');
-  const scrollCue = document.getElementById('scrollCue');
-  const floatLabelsEl = document.getElementById('floatLabels');
+  const altStopPs = altStops.map((b) => Number(b.dataset.p) || 0);
+  const stageCaption = $('stageCaption'), scrollCue = $('scrollCue'), floatLabelsEl = $('floatLabels'), wonderToastEl = $('wonderToast');
   const topBarEl = typeof document.querySelector === 'function' ? document.querySelector('.top-bar') : null;
-  const wonderToastEl = document.getElementById('wonderToast');
 
   let pointerDown = { x: 0, y: 0 };
   let lastRippleTs = -10;
@@ -62,6 +48,7 @@ export function createOpeningHudAndInspect({
   let inspectReturnFocusEl = null;
   let baguaCursor = null;
   if (inspectStage) inspectStage.inert = true;
+  if (floatLabelsEl) floatLabelsEl.inert = true;
 
   const WONDER_TOAST_MAP = {
     taiji_cloud: '已得云印 ·「太极拨云」云海印记落笺',
@@ -462,6 +449,7 @@ export function createOpeningHudAndInspect({
       if (stepInspect(e.key === 'ArrowRight' ? 1 : -1)) { e.preventDefault(); return; }
     }
     if (!state.entered || state.portalZooming || state.inspecting || state.inEpilogue || !sc) return;
+    if (e.defaultPrevented || (e.key === ' ' && e.target?.closest?.('button, a, summary, [role="button"]'))) return;
     if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
       e.preventDefault();
       sc.cancelEntryGlide();
@@ -558,6 +546,7 @@ export function createOpeningHudAndInspect({
       }
       hoverPill.style.left = `${pendingPointer.x}px`;
       hoverPill.style.top = `${pendingPointer.y}px`;
+      hoverPill.classList.toggle('flip-left', pendingPointer.x > window.innerWidth - 260);
       hoverPill.classList.add('show');
     } else {
       state.hoveredObj = null;
@@ -626,8 +615,7 @@ export function createOpeningHudAndInspect({
   // 3D-Projected Clickable Floating Artwork Cues
   const floatLabelNodes = windowEntries.map((we) => {
     const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'fl-tag';
+    el.type = 'button'; el.className = 'fl-tag'; el.tabIndex = -1;
     const shortTitle = we.win.shortLabel || we.win.title.split('·')[0].trim();
     const altMatch = we.win.tag.match(/(\d+M)/);
     const altStr = altMatch ? altMatch[1] : `${we.win.altitudeM || 720}M`;
@@ -656,8 +644,7 @@ export function createOpeningHudAndInspect({
     ];
     for (const [kind, title, sub, onClick] of landmarkLabelSpecs) {
       const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'fl-tag';
+      el.type = 'button'; el.className = 'fl-tag'; el.tabIndex = -1;
       el.innerHTML = `<em>${title}</em><small><i class="fl-dot"></i>${sub}</small>`;
       el.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -671,8 +658,7 @@ export function createOpeningHudAndInspect({
     if (zixiaoDiorama && Array.isArray(zixiaoDiorama.hotspotEntries)) {
       for (const he of zixiaoDiorama.hotspotEntries) {
         const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'fl-tag';
+        el.type = 'button'; el.className = 'fl-tag'; el.tabIndex = -1;
         el.innerHTML = `<em>${he.spot.shortLabel}</em><small><i class="fl-dot"></i>轻点局部放大 · 780M</small>`;
         el.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -726,13 +712,13 @@ export function createOpeningHudAndInspect({
     if (ariaHidden !== lastLabelsAriaHidden) {
       lastLabelsAriaHidden = ariaHidden;
       floatLabelsEl.setAttribute('aria-hidden', ariaHidden);
+      floatLabelsEl.inert = !show;
     }
     const topBarSafeY = cachedTopBarSafeY;
     const hideTag = (item) => {
       if (!item.visible) return;
-      item.visible = false;
-      item.el.style.opacity = '0';
-      item.el.classList.remove('is-live');
+      item.visible = false; item.el.style.opacity = '0';
+      item.el.classList.remove('is-live'); item.el.tabIndex = -1;
     };
     for (const item of floatLabelNodes) {
       if (!show) { hideTag(item); continue; }
@@ -829,7 +815,9 @@ export function createOpeningHudAndInspect({
       const op = THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) * (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) * topFade * act2Gate * act4Gate * 0.94;
       item.visible = true;
       item.el.style.opacity = op.toFixed(3);
-      item.el.classList.toggle('is-live', op > 0.25);
+      const isLive = op > 0.25;
+      item.el.classList.toggle('is-live', isLive);
+      item.el.tabIndex = isLive ? 0 : -1;
       item.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scVal.toFixed(3)})`;
     }
   }
@@ -849,7 +837,18 @@ export function createOpeningHudAndInspect({
   function updateStageUI(p, alt) {
     state.lastKnownAlt = alt;
     altReadoutNum.textContent = `ALT ${alt}M`;
-    altFill.style.height = `${Math.round(THREE.MathUtils.clamp(p, 0, 1) * 100)}%`;
+    const cp = THREE.MathUtils.clamp(p, 0, 1);
+    let fillFrac = cp;
+    if (altStopPs.length > 1) {
+      let seg = altStopPs.length - 2;
+      for (let i = 0; i < altStopPs.length - 1; i++) {
+        if (cp <= altStopPs[i + 1]) { seg = i; break; }
+      }
+      const p0 = altStopPs[seg], p1 = altStopPs[seg + 1];
+      const localU = p1 > p0 ? THREE.MathUtils.clamp((cp - p0) / (p1 - p0), 0, 1) : 0;
+      fillFrac = (seg + localU) / (altStopPs.length - 1);
+    }
+    altFill.style.transform = `scaleY(${fillFrac.toFixed(4)})`;
     if (p > 0.045 && scrollCue) scrollCue.classList.remove('show');
 
     const st = STAGES.find((s) => p <= s.maxP) || STAGES[STAGES.length - 1];

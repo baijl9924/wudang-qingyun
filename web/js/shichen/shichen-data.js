@@ -252,6 +252,8 @@ export function ensureArtworkImage(url, onReady) {
   };
   img.onerror = () => {
     rec.status = 'error';
+    if (imgCache.get(url) === rec) imgCache.delete(url);
+    for (const fn of rec.listeners) { try { fn(null); } catch (_) {} }
     rec.listeners.clear();
   };
   img.src = url;

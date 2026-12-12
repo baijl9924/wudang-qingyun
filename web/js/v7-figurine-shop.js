@@ -18,7 +18,8 @@ import { createVitrineStudio } from './shop/vitrine-studio.js?v=1';
 export function initWudangFigurineShop({
   mountEl,
   getUnlockedWonders = () => [],
-  onOpenShichenModal = null
+  onOpenShichenModal = null,
+  getLiveShichenState = () => null
 } = {}) {
   if (!mountEl) {
     return {
@@ -108,6 +109,7 @@ export function initWudangFigurineShop({
     getActiveItem,
     getSelectedFinish,
     getUnlockedWonders,
+    getLiveShichenState,
     getCanvasWrap: () => dom.canvasWrap,
     getStageCol: () => dom.stageCol,
     getLightBtn: () => dom.lightBtn,
@@ -492,6 +494,15 @@ export function initWudangFigurineShop({
         }
       }, { rootMargin: '240px 0px', threshold: 0.01 });
       intersectionObserver.observe(mountEl);
+      // Immediate viewport check so jumping straight to #epiShopSection lights up the 3D stage without waiting for IO delivery
+      try {
+        const r = mountEl.getBoundingClientRect();
+        if (r.top < window.innerHeight + 240 && r.bottom > -240) {
+          state.inView = true;
+          studio.ensureStageReady();
+          studio.wakeLoop();
+        }
+      } catch (_) {}
     } else {
       state.inView = true;
       studio.ensureStageReady();

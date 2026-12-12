@@ -14,7 +14,7 @@ import {
 import { create3DPostcardExhibit } from './vitrine-postcard-3d.js?v=1';
 
 export function createVitrineStudio({
-  state, getActiveItem, getSelectedFinish, getUnlockedWonders,
+  state, getActiveItem, getSelectedFinish, getUnlockedWonders, getLiveShichenState = () => null,
   getCanvasWrap, getStageCol, getLightBtn,
   setLoaderState, hideLoader,
   syncAutoRotateUI, syncExplodeButtonInPlace, syncFlipButtonInPlace,
@@ -40,7 +40,9 @@ export function createVitrineStudio({
     rotY: -0.22, targetRotY: -0.22, velY: 0,
     pitch: 0.22, targetPitch: 0.22,
     zoom: 1.0, targetZoom: 1.0,
-    dragging: false, pointerId: null, lastX: 0, lastY: 0, lastTs: 0
+    dragging: false, pointerId: null, pointerType: 'mouse',
+    startX: 0, startY: 0, axisLocked: false,
+    lastX: 0, lastY: 0, lastTs: 0
   };
 
   function isOccluded() {
@@ -282,6 +284,10 @@ export function createVitrineStudio({
       flipAnim.active = false;
       orbit.dragging = true;
       orbit.pointerId = e.pointerId;
+      orbit.pointerType = e.pointerType || 'mouse';
+      orbit.startX = e.clientX;
+      orbit.startY = e.clientY;
+      orbit.axisLocked = orbit.pointerType !== 'touch';
       orbit.lastX = e.clientX;
       orbit.lastY = e.clientY;
       orbit.lastTs = performance.now();
@@ -293,6 +299,17 @@ export function createVitrineStudio({
 
     canvasWrap.addEventListener('pointermove', (e) => {
       if (!orbit.dragging || e.pointerId !== orbit.pointerId) return;
+      if (!orbit.axisLocked) {
+        const adx = Math.abs(e.clientX - orbit.startX);
+        const ady = Math.abs(e.clientY - orbit.startY);
+        if (adx < 5 && ady < 5) return;
+        if (ady > adx * 1.15) return;
+        orbit.axisLocked = true;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+        orbit.lastTs = performance.now();
+        return;
+      }
       const dx = e.clientX - orbit.lastX;
       const dy = e.clientY - orbit.lastY;
       const now = performance.now();
@@ -311,6 +328,7 @@ export function createVitrineStudio({
 
     const endDrag = (e) => {
       if (!orbit.dragging || e.pointerId !== orbit.pointerId) return;
+      const wasLocked = orbit.axisLocked;
       orbit.dragging = false;
       orbit.pointerId = null;
       canvasWrap.classList.remove('is-dragging');
@@ -318,13 +336,14 @@ export function createVitrineStudio({
         if (canvasWrap.hasPointerCapture(e.pointerId)) canvasWrap.releasePointerCapture(e.pointerId);
       } catch (_) {}
       // Do not inject rotational flick inertia when browser cancels pointer for vertical touch scrolling
-      if (e.type !== 'pointercancel' && (performance.now() - orbit.lastTs <= 90)) {
+      if (wasLocked && e.type !== 'pointercancel' && e.type !== 'lostpointercapture' && (performance.now() - orbit.lastTs <= 90)) {
         orbit.targetRotY += THREE.MathUtils.clamp(orbit.velY * 0.16, -0.9, 0.9);
       }
       wakeLoop();
     };
     canvasWrap.addEventListener('pointerup', endDrag);
     canvasWrap.addEventListener('pointercancel', endDrag);
+    canvasWrap.addEventListener('lostpointercapture', endDrag);
 
     canvasWrap.addEventListener('wheel', (e) => {
       if (!e.ctrlKey && !e.metaKey) return;
@@ -337,7 +356,8 @@ export function createVitrineStudio({
       if (state.disposed || state.contextLost || !renderer || !camera || !canvasWrap) return;
       const rw = Math.max(240, canvasWrap.clientWidth || 640);
       const rh = Math.max(240, canvasWrap.clientHeight || 440);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const dprCap = (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || window.innerWidth < 820) ? 1.5 : 2;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
       camera.aspect = rw / rh;
       camera.updateProjectionMatrix();
       renderer.setSize(rw, rh, false);
@@ -409,7 +429,7 @@ export function createVitrineStudio({
   function mountPostcardExhibit(item) {
     clearActiveModel();
     const fin = getSelectedFinish(item);
-    const wrap = create3DPostcardExhibit(fin.id, getUnlockedWonders, () => renderOneFrame());
+    const wrap = create3DPostcardExhibit(fin.id, getUnlockedWonders, () => renderOneFrame(), getLiveShichenState);
     activeModelWrap = wrap;
     activeModelItem = item;
     modelStage.add(wrap);

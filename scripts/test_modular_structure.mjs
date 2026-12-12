@@ -265,10 +265,15 @@ async function testFullPhase() {
   assert.ok(htmlFull.includes('id="shichenQiStage"') && htmlFull.includes('id="shichenSealBloom"') && htmlFull.includes('id="wudangInkBleed"'), 'web/v7-opening.html must declare the 1.2s gather-qi stage and cinnabar ink-bleed seal bloom');
   const epiCss = fs.readFileSync(path.join(ROOT, 'public/css/epilogue-shichen.css'), 'utf8');
   assert.ok(epiCss.includes('.sh-qi-stage') && epiCss.includes('.sh-seal-chop') && epiCss.includes('.shichen-modal.from-seal'), 'epilogue-shichen.css must define gather-qi stage and cinnabar seal bloom styles');
+  assert.ok(epiCss.includes('body.summit-trigger-visible .stage-caption') && epiCss.includes('body.shichen-open'), 'epilogue-shichen.css must guard Act 4 mobile caption collision & modal scroll lock');
   const insCss = fs.readFileSync(path.join(ROOT, 'public/css/inspect-stage.css'), 'utf8');
   assert.ok(insCss.includes('.is-ui-quiet') && insCss.includes('.is-ui-action') && insCss.includes('.is-idle') && insCss.includes('.is-touch-hidden'), 'inspect-stage.css must define dynamic Taiji-Bagua cursor quiet/action/idle/touch states');
+  assert.ok(insCss.includes('.inspect-stage.open .inspect-right') && insCss.includes('.hover-pill.flip-left'), 'inspect-stage.css must make .inspect-right scrollable and support .hover-pill.flip-left');
   const baseHudCss = fs.readFileSync(path.join(ROOT, 'public/css/base-hud.css'), 'utf8');
+  assert.ok(baseHudCss.includes('color-scheme: dark') && baseHudCss.includes('transform: scaleY(0)'), 'base-hud.css must declare color-scheme: dark and GPU-composited .alt-fill scaleY');
   assert.ok(baseHudCss.includes('transform: scaleX(0)') && baseHudCss.includes('transform-origin: left center'), 'base-hud.css .odo-fill must use GPU-composited scaleX transform');
+  const sealRitualTxt = fs.readFileSync(path.join(ROOT, 'web/js/epilogue/seal-ritual.js'), 'utf8');
+  assert.ok(!sealRitualTxt.includes('铜罄') && sealRitualTxt.includes('铜磬渐鸣'), 'seal-ritual.js must use authentic 铜磬 (not typo 铜罄)');
   const mistBlock = baseHudCss.slice(baseHudCss.indexOf('.entry-mist-veil {'), baseHudCss.indexOf('.portal-flash-veil {'));
   assert.ok(!mistBlock.includes('backdrop-filter'), 'base-hud.css .entry-mist-veil must not animate full-viewport backdrop-filter blur');
   assertAcyclic(allJsFiles);
@@ -838,6 +843,24 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(wudangAudio.reverbConvolver, null, 'dispose() must release reverbConvolver');
     assert.equal(wudangAudio.dryBus, null, 'dispose() must release dryBus');
     assert.equal(wudangAudio.getDiagnostics().hasReverbIR, false, 'getDiagnostics() after dispose() must report hasReverbIR=false');
+
+    // Regression (2B-2): trapDialogFocus must include position:fixed buttons where offsetParent === null!
+    const { trapDialogFocus } = await import(pathToFileURL(path.join(ROOT, 'web/js/epilogue/epilogue-data.js')).href);
+    let focusedId = null;
+    const mkFocusBtn = (id, fixed = false) => ({
+      id, offsetParent: fixed ? null : {},
+      closest: () => null,
+      getClientRects: () => [{ width: 80, height: 32 }],
+      focus: () => { focusedId = id; }
+    });
+    const fixedCloseBtn = mkFocusBtn('shichenCloseBtn', true);
+    const flipBtn = mkFocusBtn('shichenFlipBtn', false);
+    const mockDlg = { querySelectorAll: () => [fixedCloseBtn, flipBtn] };
+    globalThis.document.activeElement = flipBtn;
+    let trappedPrevented = false;
+    assert.equal(trapDialogFocus(mockDlg, { shiftKey: false, preventDefault: () => { trappedPrevented = true; } }), true);
+    assert.equal(trappedPrevented, true, 'trapDialogFocus must call preventDefault()');
+    assert.equal(focusedId, 'shichenCloseBtn', 'trapDialogFocus must cycle onto position:fixed close button (offsetParent===null)');
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;

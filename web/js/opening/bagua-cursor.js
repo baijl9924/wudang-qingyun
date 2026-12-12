@@ -183,12 +183,18 @@ export function createBaguaCursorController({
     );
   }
 
+  function isNativeCursorOverlayOpen() {
+    const cl = document.body?.classList;
+    return Boolean(state.inEpilogue || cl?.contains('shichen-open') || cl?.contains('lightbox-open'));
+  }
+
   function hideForTouch() {
     touchHidden = true;
     state.bgVisible = false;
     overUiAction = false;
     overHudQuiet = false;
     isIdle = false;
+    document.body?.classList?.remove('bagua-on');
     if (baguaCursorEl) {
       baguaCursorEl.classList.remove('visible', 'is-hot', 'is-ui-action', 'is-ui-quiet', 'is-idle');
       baguaCursorEl.classList.add('is-touch-hidden');
@@ -217,7 +223,7 @@ export function createBaguaCursorController({
         hideForTouch();
         return;
       }
-      if (state.inEpilogue) {
+      if (isNativeCursorOverlayOpen()) {
         if (state.bgVisible) clear();
         return;
       }
@@ -225,6 +231,7 @@ export function createBaguaCursorController({
       const ts = nowMs();
       if (touchHidden) {
         touchHidden = false;
+        document.body?.classList?.add('bagua-on');
         baguaCursorEl.classList.remove('is-touch-hidden');
       }
 
@@ -255,7 +262,7 @@ export function createBaguaCursorController({
     }, { passive: true });
 
     window.addEventListener('wheel', (e) => {
-      if (!state.bgVisible || state.inEpilogue || isReducedMotion()) return;
+      if (!state.bgVisible || isNativeCursorOverlayOpen() || isReducedMotion()) return;
       const mag = Math.min(Math.abs(e.deltaY || 0), 120);
       if (mag > 2) {
         coreSpinBoost = Math.max(-320, coreSpinBoost - mag * 1.35);
@@ -267,13 +274,17 @@ export function createBaguaCursorController({
       pointerIsDown = false;
       clear();
     });
+    window.addEventListener('blur', () => {
+      pointerIsDown = false;
+      clear();
+    });
 
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType && e.pointerType !== 'mouse') {
         hideForTouch();
         return;
       }
-      if (state.inEpilogue) return;
+      if (isNativeCursorOverlayOpen()) return;
       pointerIsDown = true;
       lastMoveTs = nowMs();
       isIdle = false;
@@ -299,7 +310,7 @@ export function createBaguaCursorController({
 
   function update(dt) {
     if (!state.bgVisible || !bgCoreEl || !bgRingEl || touchHidden) return;
-    if (state.inEpilogue) {
+    if (isNativeCursorOverlayOpen()) {
       clear();
       return;
     }

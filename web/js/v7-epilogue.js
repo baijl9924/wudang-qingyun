@@ -92,14 +92,15 @@ export function initV7Epilogue({
     getBehaviorStats,
     ensureArtworksPreloaded,
     isLightboxOpen: () => Boolean(atlasRoutes && atlasRoutes.isLightboxOpen()),
-    onModalClosed: () => { if (atlasRoutes) atlasRoutes.wakeShopLoop(); },
+    onModalClosed: () => { if (atlasRoutes) { atlasRoutes.refreshShopWonders(); atlasRoutes.wakeShopLoop(); } },
     getFullState: getState
   });
 
   atlasRoutes = createAtlasAndRoutesController({
     getBehaviorStats,
     onOpenShichenModal: triggerOpenShichen,
-    isModalOpen: () => Boolean(sealModal && sealModal.isModalOpen())
+    isModalOpen: () => Boolean(sealModal && sealModal.isModalOpen()),
+    getLiveShichenState: () => sealModal.getLiveShichenState?.() || null
   });
 
   // Unified keyboard accessibility & shortcuts across save sheet, lightbox, modal & 3D gallery
@@ -128,8 +129,8 @@ export function initV7Epilogue({
       e.preventDefault();
       sealModal.flipCardByStep(e.key === 'ArrowRight' ? 1 : -1, true);
     } else if (lbOpen) {
-      if (e.key === 'ArrowLeft') atlasRoutes.openLightbox(atlasRoutes.getLightboxIdx() - 1);
-      else if (e.key === 'ArrowRight') atlasRoutes.openLightbox(atlasRoutes.getLightboxIdx() + 1);
+      if (e.key === 'ArrowLeft') { e.preventDefault(); atlasRoutes.openLightbox(atlasRoutes.getLightboxIdx() - 1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); atlasRoutes.openLightbox(atlasRoutes.getLightboxIdx() + 1); }
     } else if (
       document.body.classList.contains('in-epilogue')
       && !modalOpen
@@ -149,7 +150,8 @@ export function initV7Epilogue({
     if (!epilogueEl) return;
     sealModal.closeShichenModal();
     atlasRoutes.refreshShopWonders();
-    epilogueEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    epilogueEl.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }
 
   // Explicit manual preload entry point (not invoked automatically on cold Hero load)

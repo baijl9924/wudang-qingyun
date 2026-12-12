@@ -176,7 +176,7 @@ export const audioSfxMethods = {
 
   /**
    * 5B. Golden Summit 1.2s Gather-Qi Bronze Qing Swell & Cinnabar Seal Release Ritual
-   *     (金顶长按聚气 · 铜罄余韵渐涨 + 聚雾山风 + 松手朱砂落纸印响)
+   *     (金顶长按聚气 · 铜磬余韵渐涨 + 聚雾山风 + 松手朱砂落纸印响)
    *     - Locked strictly to Act 4 D-minor pentatonic (D4/A4/D5 + bronze singing-bowl partial)
    *     - Graceful fade-out on cancel; layered stone seal + Xuan paper + qing + bell bloom on commit
    */

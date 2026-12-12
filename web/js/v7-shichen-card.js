@@ -697,6 +697,8 @@ export function renderShichenExport(config, format = 'postcard', { includeDataUr
 
   layCard(frontBuf, W * 0.49, 488, -0.024);
   layCard(backBuf, W * 0.51, 1148, 0.020);
+  frontBuf.width = frontBuf.height = 0;
+  backBuf.width = backBuf.height = 0;
 
   ctx.fillStyle = 'rgba(246, 241, 231, 0.46)';
   ctx.font = `400 14px ${FONT_SANS}`;

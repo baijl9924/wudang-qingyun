@@ -17,7 +17,8 @@ import {
 export function createAtlasAndRoutesController({
   getBehaviorStats = () => ({}),
   onOpenShichenModal = () => {},
-  isModalOpen = () => false
+  isModalOpen = () => false,
+  getLiveShichenState = () => null
 } = {}) {
   const $ = (id) => document.getElementById(id);
 
@@ -125,7 +126,8 @@ export function createAtlasAndRoutesController({
                 return [];
               }
             },
-            onOpenShichenModal
+            onOpenShichenModal,
+            getLiveShichenState
           });
           if (figurineShop && pendingShopScroll) {
             pendingShopScroll = false;
@@ -150,7 +152,8 @@ export function createAtlasAndRoutesController({
   /* ---------- Lightbox Viewer ---------- */
   function openLightbox(idx) {
     if (!lightboxEl || !atlasItems.length) return;
-    if (!lightboxEl.classList.contains('open')) lbReturnFocusEl = document.activeElement;
+    const wasOpen = lightboxEl.classList.contains('open');
+    if (!wasOpen) lbReturnFocusEl = document.activeElement;
     lightboxIdx = ((idx % atlasItems.length) + atlasItems.length) % atlasItems.length;
     const item = atlasItems[lightboxIdx];
     if (lbImgEl) {
@@ -165,7 +168,7 @@ export function createAtlasAndRoutesController({
     lightboxEl.setAttribute('aria-hidden', 'false');
     document.body.classList.add('lightbox-open');
     wudangAudio?.setInspectDucking?.(true);
-    if (lbCloseBtn) requestAnimationFrame(() => lbCloseBtn.focus({ preventScroll: true }));
+    if (!wasOpen && lbCloseBtn) requestAnimationFrame(() => lbCloseBtn.focus({ preventScroll: true }));
   }
 
   function closeLightbox() {
@@ -220,7 +223,7 @@ export function createAtlasAndRoutesController({
     const isNearCenter = Math.abs(idx - Math.round(catCur)) <= 2;
     card.innerHTML = `
       <div class="wcat-plate" style="width:${w}px;height:${h}px">
-        <img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.title)}" loading="${isNearCenter ? 'eager' : 'lazy'}" decoding="async" />
+        <img src="${escapeHtml(it.img)}" width="${w}" height="${h}" alt="${escapeHtml(it.title)}" loading="${isNearCenter ? 'eager' : 'lazy'}" decoding="async" />
       </div>
       <div class="wcat-card-cap">
         <span>${escapeHtml(it.place || it.act || '武当实拍')}</span>
@@ -236,7 +239,7 @@ export function createAtlasAndRoutesController({
         markLoaded();
       } else {
         imgEl.addEventListener('load', markLoaded, { once: true });
-        imgEl.addEventListener('error', markLoaded, { once: true });
+        imgEl.addEventListener('error', () => { imgEl.classList.add('loaded', 'is-error'); }, { once: true });
         if (typeof imgEl.decode === 'function') imgEl.decode().then(markLoaded).catch(() => {});
       }
     }
@@ -263,13 +266,19 @@ export function createAtlasAndRoutesController({
       const total = String(atlasItems.length).padStart(2, '0');
       wcatCountEl.textContent = `NO. ${n} / ${total}`;
     }
-    if (wcatRulerEl) wcatRulerEl.setAttribute('aria-valuenow', String(idx + 1));
+    if (wcatRulerEl) {
+      wcatRulerEl.setAttribute('aria-valuenow', String(idx + 1));
+      wcatRulerEl.setAttribute('aria-valuetext', `${it._altM}M · ${it.title || ''}`);
+    }
     if (wcatRulerPosEl && atlasItems.length > 1) {
       wcatRulerPosEl.style.left = `${((idx / (atlasItems.length - 1)) * 100).toFixed(2)}%`;
     }
     if (wcatChaptersEl) {
       wcatChaptersEl.querySelectorAll('.wcat-ch-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.ch === it._filter);
+        const active = btn.dataset.ch === it._filter;
+        btn.classList.toggle('active', active);
+        if (active) btn.setAttribute('aria-current', 'true');
+        else btn.removeAttribute('aria-current');
       });
     }
   }
@@ -280,8 +289,11 @@ export function createAtlasAndRoutesController({
     if (!total || !wcatRowEl) return;
 
     const diff = catTarget - catCur;
-    if (Math.abs(diff) < 0.0006) catCur = catTarget;
-    else catCur += diff * 0.125;
+    if (Math.abs(diff) < 0.0006 || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      catCur = catTarget;
+    } else {
+      catCur += diff * 0.125;
+    }
 
     const winMin = Math.max(0, Math.floor(catCur) - 5);
     const winMax = Math.min(total - 1, Math.ceil(catCur) + 5);
@@ -354,7 +366,9 @@ export function createAtlasAndRoutesController({
       rec.el.style.pointerEvents = opacity > 0.25 ? 'auto' : 'none';
       const plate = rec.el.firstElementChild;
       if (plate) plate.style.setProperty('--dim', dim.toFixed(3));
-      rec.el.classList.toggle('is-center', dist < 0.38);
+      const isCenter = dist < 0.38;
+      rec.el.classList.toggle('is-center', isCenter);
+      rec.el.tabIndex = isCenter ? 0 : -1;
     }
 
     const active = Math.max(0, Math.min(total - 1, Math.round(catCur)));
@@ -390,7 +404,7 @@ export function createAtlasAndRoutesController({
   function renderRulerLabels() {
     if (!wcatRulerLabelsEl || !atlasItems.length) return;
     const denom = Math.max(1, atlasItems.length - 1);
-    const compact = window.innerWidth < 720;
+    const compact = window.innerWidth < 960;
     const milestones = REALM_CHAPTERS.filter((ch) =>
       chapterStarts[ch.id] !== undefined && !(compact && ch.id === 'redwall')
     );
@@ -492,6 +506,16 @@ export function createAtlasAndRoutesController({
       if (Math.abs(idx - catCur) < 0.38) openLightbox(idx);
       else jumpGalleryTo(idx);
     });
+    wcatStageEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest && e.target.closest('.wcat-card');
+      if (!card) return;
+      e.preventDefault();
+      const idx = Number(card.dataset.idx);
+      if (!Number.isFinite(idx)) return;
+      if (Math.abs(idx - catCur) < 0.38) openLightbox(idx);
+      else jumpGalleryTo(idx);
+    });
 
     wcatStageEl.addEventListener('wheel', (e) => {
       if (!atlasItems.length) return;
@@ -516,6 +540,7 @@ export function createAtlasAndRoutesController({
       const idx = Math.round(u * (atlasItems.length - 1));
       if (wcatRulerGuideEl) {
         wcatRulerGuideEl.style.left = `${(u * 100).toFixed(2)}%`;
+        wcatRulerGuideEl.classList.toggle('is-right', u > 0.72);
         const it = atlasItems[idx];
         const b = wcatRulerGuideEl.firstElementChild;
         if (b && it) b.textContent = `${it._altM}M · ${it.title.split('·')[0].trim()}`;
@@ -546,8 +571,10 @@ export function createAtlasAndRoutesController({
     wcatRulerEl.addEventListener('pointerup', endRuler);
     wcatRulerEl.addEventListener('pointercancel', endRuler);
     wcatRulerEl.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); stepGallery(-1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); stepGallery(1); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); stepGallery(-1); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); stepGallery(1); }
+      else if (e.key === 'PageDown') { e.preventDefault(); e.stopPropagation(); stepGallery(-5); }
+      else if (e.key === 'PageUp') { e.preventDefault(); e.stopPropagation(); stepGallery(5); }
       else if (e.key === 'Home') { e.preventDefault(); e.stopPropagation(); jumpGalleryTo(0); }
       else if (e.key === 'End' && atlasItems.length) { e.preventDefault(); e.stopPropagation(); jumpGalleryTo(atlasItems.length - 1); }
     });

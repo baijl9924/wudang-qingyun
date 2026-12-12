@@ -141,7 +141,7 @@ export function createScrollAndPortalController({
   let epilogue = null;
 
   function syncEpilogueScrollState() {
-    if (!state.entered || state.interludeActive || state.portalZooming) return;
+    if (!state.entered || state.interludeActive || state.portalZooming || isVirtualScrollSync) return;
     const maxS = getTrackMaxScroll();
     const sy = window.scrollY || window.pageYOffset || 0;
     const over = sy - maxS;
@@ -151,6 +151,7 @@ export function createScrollAndPortalController({
       state.inEpilogue = true;
       state.epiloguePaused = frac >= 0.94;
       document.body.classList.add('in-epilogue');
+    if (epilogueSectionEl) epilogueSectionEl.inert = false;
       clear3DHoverChrome();
       state.bgVisible = false;
       stageEl.style.opacity = (1.0 - frac).toFixed(3);
@@ -186,7 +187,9 @@ export function createScrollAndPortalController({
     end: 'bottom bottom',
     onUpdate: (self) => {
       const sy = window.scrollY || window.pageYOffset || 0;
-      if (!state.entered || isVirtualScrollSync || performance.now() < virtualSyncUntil) return;
+      if (!state.entered || state.inspecting || isVirtualScrollSync || performance.now() < virtualSyncUntil) return;
+      if (epilogue && epilogue.getState().modalOpen) return;
+      if (document.body.classList.contains('lightbox-open')) return;
       if (Math.abs(sy - lastSyncedScrollY) <= 10) return;
       cancelEntryGlide();
       cancelScrollTween();
@@ -211,6 +214,8 @@ export function createScrollAndPortalController({
     cancelEntryGlide();
     cancelScrollTween();
     if (state.inspecting) {
+      const insRight = e.target && e.target.closest && e.target.closest('.inspect-right');
+      if (insRight && insRight.scrollHeight > insRight.clientHeight + 2) return;
       e.preventDefault();
       if (performance.now() - state.wheelExitGuard > 450 && Math.abs(e.deltaY) > 12) {
         closeDrawer();
@@ -266,10 +271,7 @@ export function createScrollAndPortalController({
     if (stageCaption) stageCaption.style.opacity = '';
     if (floatLabelsEl) floatLabelsEl.style.opacity = '';
     const maxS = getTrackMaxScroll();
-    isVirtualScrollSync = true;
-    virtualSyncUntil = Math.max(virtualSyncUntil, performance.now() + 720);
-    window.scrollTo({ top: clamped * maxS, behavior: prefersReduced ? 'auto' : 'smooth' });
-    setTimeout(() => { isVirtualScrollSync = false; }, 680);
+    syncWindowScroll(clamped * maxS, 420);
     state.targetP = clamped;
     state.currentP = clamped;
     const s = sampleRoute(clamped);
@@ -341,6 +343,7 @@ export function createScrollAndPortalController({
     state.glPaused = false;
     state.entered = true;
     document.body.classList.remove('locked');
+    if (epilogueSectionEl) epilogueSectionEl.inert = false;
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
     if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
@@ -389,6 +392,7 @@ export function createScrollAndPortalController({
     state.glPaused = false;
     state.entered = true;
     document.body.classList.remove('locked');
+    if (epilogueSectionEl) epilogueSectionEl.inert = false;
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
     if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
@@ -505,6 +509,7 @@ export function createScrollAndPortalController({
     state.currentP = 1.0;
     state.inEpilogue = true;
     document.body.classList.add('in-epilogue');
+    if (epilogueSectionEl) epilogueSectionEl.inert = false;
     epilogue?.ensureLoaded?.();
     if (epilogue) epilogue.setSummitTriggerVisible(false);
     ScrollTrigger.refresh();
@@ -636,6 +641,7 @@ export function createScrollAndPortalController({
     state.entered = true;
     state.glPaused = false;
     document.body.classList.remove('locked');
+    if (epilogueSectionEl) epilogueSectionEl.inert = false;
     document.body.classList.remove('interlude-active');
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');

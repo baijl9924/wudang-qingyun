@@ -675,6 +675,7 @@ async function bootOpeningExperience() {
     stopPreloaderRaf();
     document.body.classList.remove('locked');
     document.body.classList.add('in-epilogue');
+    const epiEl = document.getElementById('epilogueSection'); if (epiEl) epiEl.inert = false;
     ['heroVeil', 'entryMistVeil', 'gateLayer', 'openingTrack'].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     loadEpilogueMod().then((m) => m.initV7Epilogue({ onReturnTo3D: () => {}, onReturnToGate: () => {} })).catch(() => {});
     return;

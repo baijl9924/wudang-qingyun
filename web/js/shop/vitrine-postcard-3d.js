@@ -11,7 +11,7 @@ import {
 } from '../v7-shichen-card.js?v=16';
 import { markOwned } from './vitrine-materials.js?v=1';
 
-export function buildPostcardConfig(motifId, unlockedWonders, timestampMs) {
+export function buildPostcardConfig(motifId, unlockedWonders, timestampMs, sealCharOverride = null) {
   const motif = V7_MOTIFS.find((m) => m.id === motifId) || V7_MOTIFS[3];
   const nowDate = new Date(timestampMs);
   const daoist = computeDaoistTimestamp(nowDate, motif.hexChar);
@@ -25,7 +25,7 @@ export function buildPostcardConfig(motifId, unlockedWonders, timestampMs) {
     hexName: motif.hexName,
     mountainTitle: motif.mountainTitle,
     memoryLine: `武当造物 · 《${motif.fullTitle}》鎏金花笺概念展品，承《黄帝内经》昼夜百刻时辰与四境云岚。`,
-    sealChar: motif.hexChar,
+    sealChar: sealCharOverride || motif.hexChar,
     unlockedWonders: Array.isArray(unlockedWonders) ? unlockedWonders : [],
     daoist,
     sealTimestampMs: timestampMs,
@@ -33,12 +33,11 @@ export function buildPostcardConfig(motifId, unlockedWonders, timestampMs) {
   };
 }
 
-export function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRedrawn) {
+export function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRedrawn, getLiveShichenState = null) {
   const group = new THREE.Group();
   let disposed = false;
   let paintSeq = 0;
   let currentMotifId = motifId;
-  const pinnedTs = Date.now();
 
   const walnutMat = markOwned(new THREE.MeshPhysicalMaterial({
     color: 0x3b2518,
@@ -89,7 +88,9 @@ export function create3DPostcardExhibit(motifId, getUnlockedWonders, onTextureRe
     const seq = ++paintSeq;
     currentMotifId = mId;
     const wonders = typeof getUnlockedWonders === 'function' ? getUnlockedWonders() : [];
-    const cfg = buildPostcardConfig(mId, wonders, pinnedTs);
+    const liveSt = typeof getLiveShichenState === 'function' ? getLiveShichenState() : null;
+    const sealOverride = liveSt && liveSt.sealChar && (!liveSt.motifId || liveSt.motifId === mId) ? liveSt.sealChar : null;
+    const cfg = buildPostcardConfig(mId, wonders, Date.now(), sealOverride);
 
     renderPostcardFront(frontCv, cfg, () => {
       if (disposed || seq !== paintSeq) return;

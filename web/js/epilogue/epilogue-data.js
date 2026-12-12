@@ -134,11 +134,20 @@ export function buildResolvedShichenConfig(opts = {}, getBehaviorStats = () => (
 export function trapDialogFocus(dialogEl, e) {
   if (!dialogEl) return false;
   const focusables = Array.from(dialogEl.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
-    .filter((el) => !el.closest('[inert]') && el.offsetParent !== null);
+    .filter((el) => {
+      if (el.closest('[inert]')) return false;
+      const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+      return typeof el.getClientRects === 'function' ? el.getClientRects().length > 0 : el.offsetParent !== null;
+    });
   if (!focusables.length) return false;
   const idx = focusables.indexOf(document.activeElement);
   e.preventDefault();
-  focusables[(idx + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length].focus();
+  if (idx === -1) {
+    (e.shiftKey ? focusables[focusables.length - 1] : focusables[0]).focus();
+  } else {
+    focusables[(idx + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length].focus();
+  }
   return true;
 }
 

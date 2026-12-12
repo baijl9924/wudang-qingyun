@@ -456,10 +456,10 @@ export function buildZixiaoMountainGateFacade({
   return {
     group: grp,
     update(t, curFog, camZ) {
-      // Gently drift cloud sea & gate bridge-front clouds strictly when approaching Taiji Cloud Bridge (z < -22 -> -71)
-      const seaVis = camZ < -22.0 && camZ > -118.0;
+      // Keep cloud sea skirt cradling distant Zixiao floating terrace underside from Act 1, fading cleanly once inside plaza (z < -66.5)
+      const seaVis = camZ > -118.0;
       if (animatedPuffs.seaFloorMesh) animatedPuffs.seaFloorMesh.visible = seaVis;
-      const bridgeVis = THREE.MathUtils.smoothstep(camZ, -71.0, -65.2) * (1.0 - THREE.MathUtils.smoothstep(camZ, -36.0, -22.0));
+      const bridgeVis = THREE.MathUtils.smoothstep(camZ, -71.0, -65.2);
       if (seaVis) {
         for (const m of animatedCloudMats) {
           m.uniforms.uTime.value = t;

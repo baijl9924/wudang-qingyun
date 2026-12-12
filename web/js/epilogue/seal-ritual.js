@@ -150,19 +150,39 @@ export function createSealAndModalController({
     holdStatusEl.classList.toggle('is-hint', mode === 'hint');
   }
 
+  let holdPointerId = null;
+  let saveSheetReturnFocusEl = null;
+  let exportInFlight = false;
+
+  function resetStampingState() {
+    if (sealOpenTimer) { clearTimeout(sealOpenTimer); sealOpenTimer = 0; }
+    if (sealResetTimer) { clearTimeout(sealResetTimer); sealResetTimer = 0; }
+    if (holdBtnSealedTimer) { clearTimeout(holdBtnSealedTimer); holdBtnSealedTimer = 0; }
+    if (qiStageEl) qiStageEl.classList.remove('is-active', 'is-charged', 'is-stamping');
+    if (holdBtn) holdBtn.classList.remove('is-holding', 'is-charged', 'is-sealed');
+    if (holdPhase === 'stamping') holdPhase = 'idle';
+    holdPointerId = null;
+  }
+
   function setSummitTriggerVisible(visible) {
     // Lazily preload Shichen postcard artworks ONLY once visitor reaches Act 4 Golden Summit
     if (visible) ensureArtworksPreloaded();
     const next = !!visible && !modalOpen;
     if (triggerVisible === next) return;
     triggerVisible = next;
+    document.body.classList.toggle('summit-trigger-visible', triggerVisible);
     if (triggerEl) {
       triggerEl.classList.toggle('visible', triggerVisible);
       triggerEl.inert = !triggerVisible;
       triggerEl.setAttribute('aria-hidden', triggerVisible ? 'false' : 'true');
     }
-    if (!triggerVisible && (holdPhase === 'charging' || holdPhase === 'ready')) {
-      cancelHold({ early: false });
+    if (!triggerVisible) {
+      if (holdPhase === 'charging' || holdPhase === 'ready') cancelHold({ early: false });
+      else if (holdPhase === 'stamping' && !modalOpen) {
+        resetStampingState();
+        setHoldProgress(0);
+        setHoldStatusText(HOLD_DEFAULT_TEXT, '');
+      }
     }
   }
 
@@ -276,7 +296,7 @@ export function createSealAndModalController({
     }
 
     if (u < 0.36) setHoldStatusText(`凝息聚气 · 云岚初聚 ${Math.round(u * 100)}%`, 'charging');
-    else if (u < 0.74) setHoldStatusText(`铜罄渐鸣 · 灵气归元 ${Math.round(u * 100)}%`, 'charging');
+    else if (u < 0.74) setHoldStatusText(`铜磬渐鸣 · 灵气归元 ${Math.round(u * 100)}%`, 'charging');
     else if (u < 1.0) setHoldStatusText(`朱砂欲成 · 势满将发 ${Math.round(u * 100)}%`, 'charging');
 
     if (u >= 1) {
@@ -321,13 +341,16 @@ export function createSealAndModalController({
   }
 
   if (holdBtn) {
+    holdBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     holdBtn.addEventListener('pointerdown', (e) => {
-      if (e.button !== undefined && e.button !== 0) return;
+      if ((e.button !== undefined && e.button !== 0) || e.isPrimary === false || holdPointerId !== null) return;
       e.preventDefault();
+      holdPointerId = e.pointerId ?? 0;
       if (holdBtn.setPointerCapture && e.pointerId !== undefined) {
         try { holdBtn.setPointerCapture(e.pointerId); } catch (_) {}
       }
       if (isReducedMotion()) {
+        holdPointerId = null;
         holdPressX = Math.max(0.05, Math.min(0.95, e.clientX / Math.max(1, window.innerWidth)));
         holdPressY = Math.max(0.05, Math.min(0.95, e.clientY / Math.max(1, window.innerHeight)));
         commitCinnabarSealBloom({ pressX: holdPressX, pressY: holdPressY, quick: true });
@@ -336,27 +359,37 @@ export function createSealAndModalController({
       beginHoldCharge(e.clientX, e.clientY);
     });
     holdBtn.addEventListener('pointerup', (e) => {
+      if (holdPointerId !== null && (e.pointerId ?? 0) !== holdPointerId) return;
+      holdPointerId = null;
       if (holdBtn.releasePointerCapture && e.pointerId !== undefined) {
         try { if (holdBtn.hasPointerCapture?.(e.pointerId)) holdBtn.releasePointerCapture(e.pointerId); } catch (_) {}
       }
       if (holdPhase === 'ready') commitCinnabarSealBloom({ pressX: holdPressX, pressY: holdPressY, quick: false });
       else if (holdPhase === 'charging') cancelHold({ early: true });
     });
-    holdBtn.addEventListener('pointercancel', () => {
+    const abortHold = (e) => {
+      if (holdPointerId !== null && e && e.pointerId !== undefined && e.pointerId !== holdPointerId) return;
+      holdPointerId = null;
       if (holdPhase === 'charging' || holdPhase === 'ready') cancelHold({ early: false });
-    });
+    };
+    holdBtn.addEventListener('pointercancel', abortHold);
+    holdBtn.addEventListener('lostpointercapture', abortHold);
     holdBtn.addEventListener('pointerleave', (e) => {
+      if (holdPointerId !== null && e.pointerId !== undefined && e.pointerId !== holdPointerId) return;
       if ((holdPhase === 'charging' || holdPhase === 'ready') && (!holdBtn.hasPointerCapture || !holdBtn.hasPointerCapture(e.pointerId))) {
+        holdPointerId = null;
         cancelHold({ early: holdPhase === 'charging' });
       }
     });
     holdBtn.addEventListener('keydown', (e) => {
       if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
         e.preventDefault();
+        e.stopPropagation();
         commitCinnabarSealBloom({ pressX: 0.5, pressY: 0.48, quick: true });
       }
     });
     window.addEventListener('blur', () => {
+      holdPointerId = null;
       if (holdPhase === 'charging' || holdPhase === 'ready') cancelHold({ early: false });
     });
   }
@@ -512,6 +545,7 @@ export function createSealAndModalController({
   function openShichenModal(opts = {}) {
     ensureArtworksPreloaded();
     if (!modalOpen) modalReturnFocusEl = document.activeElement;
+    if (sealOpenTimer) { clearTimeout(sealOpenTimer); sealOpenTimer = 0; }
     activeConfig = buildResolvedShichenConfig(opts, getBehaviorStats);
     modalOpen = true;
     setSummitTriggerVisible(false);
@@ -578,12 +612,21 @@ export function createSealAndModalController({
   }
 
   function closeSavePreview() {
+    if (saveSheetEl) {
+      const imgEl = saveSheetEl.querySelector('.sh-save-img');
+      if (imgEl) imgEl.removeAttribute('src');
+    }
     setDialogVisibility(saveSheetEl, false);
     revokeSaveBlobUrl();
+    if (saveSheetReturnFocusEl && saveSheetReturnFocusEl.isConnected && typeof saveSheetReturnFocusEl.focus === 'function') {
+      try { saveSheetReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
+    }
+    saveSheetReturnFocusEl = null;
   }
 
   function openSavePreview(imgUrl, label, fingerprintHex, isObjectUrl = false) {
     if (!modalEl) return;
+    saveSheetReturnFocusEl = document.activeElement;
     revokeSaveBlobUrl();
     saveSheetBlobUrl = isObjectUrl ? imgUrl : null;
     if (!saveSheetEl) {
@@ -591,6 +634,7 @@ export function createSealAndModalController({
       saveSheetEl.className = 'sh-save-sheet';
       saveSheetEl.setAttribute('role', 'dialog');
       saveSheetEl.setAttribute('aria-modal', 'true');
+      saveSheetEl.setAttribute('aria-label', '保存武当云海时辰笺成图');
       saveSheetEl.innerHTML = `
         <div class="sh-save-card">
           <div class="sh-save-head sans">
@@ -616,6 +660,7 @@ export function createSealAndModalController({
   }
 
   function closeShichenModal() {
+    resetStampingState();
     if (!modalOpen) return;
     closeSavePreview();
     modalOpen = false;
@@ -637,6 +682,8 @@ export function createSealAndModalController({
   }
 
   function exportShichen(format = 'postcard', _imgAwaited = false) {
+    if (!_imgAwaited && exportInFlight) return lastExportMeta;
+    exportInFlight = true;
     ensureArtworksPreloaded();
     if (!activeConfig) activeConfig = buildResolvedShichenConfig({}, getBehaviorStats);
     if (!_imgAwaited) {
@@ -647,11 +694,30 @@ export function createSealAndModalController({
         const stampObj = POSTCARD_STAMPS[activeConfig?.stampId || activeConfig?.motif?.stampId] || POSTCARD_STAMPS.jinding_gold;
         if (stampObj?.img && !ensureArtworkImage(stampObj.img)) pending.push(stampObj.img);
       }
+      const fontReady = (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function')
+        ? Promise.race([
+          Promise.allSettled([
+            document.fonts.load('400 32px "WudangSerif"'),
+            document.fonts.load('600 32px "WudangSerif"'),
+            document.fonts.load('400 32px "WudangKai"')
+          ]),
+          new Promise((r) => setTimeout(r, 1200))
+        ])
+        : Promise.resolve();
       if (pending.length) {
+        if (exportHintEl) exportHintEl.textContent = '正在准备高清底图与字体，请稍候…';
         let left = pending.length;
-        const done = () => { left -= 1; if (left <= 0) exportShichen(format, true); };
+        const done = () => {
+          left -= 1;
+          if (left <= 0) fontReady.then(() => exportShichen(format, true));
+        };
         pending.forEach((u) => ensureArtworkImage(u, done));
-        return;
+        return lastExportMeta;
+      }
+      if (typeof document !== 'undefined' && document.fonts && document.fonts.status !== 'loaded') {
+        if (exportHintEl) exportHintEl.textContent = '正在加载武当宋楷字库…';
+        fontReady.then(() => exportShichen(format, true));
+        return lastExportMeta;
       }
     }
     const res = renderShichenExport(activeConfig, format, { includeDataUrl: false });
@@ -664,6 +730,7 @@ export function createSealAndModalController({
     };
 
     const deliverUrl = (url, isObjectUrl) => {
+      exportInFlight = false;
       if (isInAppWebView) {
         openSavePreview(url, label, res.fingerprintHex, isObjectUrl);
         if (exportHintEl) exportHintEl.textContent = `请长按弹出成图保存至相册 · 唯一时辰印记 #${res.fingerprintHex}`;
@@ -694,11 +761,15 @@ export function createSealAndModalController({
           lastExportMeta.dataUrlLength = fallbackUrl.length;
           deliverUrl(fallbackUrl, false);
         }
+        res.canvas.width = res.canvas.height = 0;
       }, 'image/png');
     } else if (res.canvas) {
       const dataUrl = res.canvas.toDataURL('image/png');
       lastExportMeta.dataUrlLength = dataUrl.length;
       deliverUrl(dataUrl, false);
+      res.canvas.width = res.canvas.height = 0;
+    } else {
+      exportInFlight = false;
     }
     return lastExportMeta;
   }
@@ -736,7 +807,7 @@ export function createSealAndModalController({
   // Unified 360° Drag-to-Spin + Hover Tilt + Click-vs-Drag Decoupling on #shichenCardStage
   if (cardStageEl && cardTiltEl && cardFlipperEl) {
     cardStageEl.addEventListener('pointerdown', (e) => {
-      if (!modalOpen || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (!modalOpen || card3D.pointerDown || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
       Object.assign(card3D, {
         rotY: card3D.renderRotY, rotX: card3D.renderRotX, scale: card3D.renderScale,
         entranceActive: false, idleBlend: 0, hoverCurX: 0, hoverCurY: 0,
@@ -815,6 +886,7 @@ export function createSealAndModalController({
 
     cardStageEl.addEventListener('pointerup', finishCardPointer);
     cardStageEl.addEventListener('pointercancel', finishCardPointer);
+    cardStageEl.addEventListener('lostpointercapture', finishCardPointer);
     cardStageEl.addEventListener('pointerleave', () => {
       card3D.hovering = false;
       cardStageEl.classList.remove('is-seal-hover');
@@ -860,6 +932,7 @@ export function createSealAndModalController({
     isSaveSheetOpen: () => Boolean(saveSheetEl && saveSheetEl.classList.contains('open')),
     getSaveSheetEl: () => saveSheetEl,
     getModalEl: () => modalEl,
+    getLiveShichenState: () => ({ motifId: activeConfig?.motif?.id || null, sealChar: activeConfig?.sealChar || null }),
     getRitualAndModalState
   };
 }
