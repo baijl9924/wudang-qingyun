@@ -194,31 +194,67 @@ export function attachZixiaoBlenderAssets({
   };
   state.cliffUniforms = cliffUniforms;
 
-  loader.load('/models/zixiao_cliff_island.glb?v=6', (gltf) => {
+  loader.load('/models/zixiao_cliff_island.glb?v=9', (gltf) => {
     const model = gltf.scene;
     let validIsland = false;
     model.traverse((obj) => {
       if (!obj.isMesh) return;
       if (obj.name === 'Zixiao_Floating_Cliff_Island') validIsland = true;
-      obj.castShadow = false;
+      obj.castShadow = obj.name.includes('Pine_Bark');
       obj.receiveShadow = true;
 
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
         if (!m || !m.isMeshStandardMaterial) continue;
         const mn = m.name || '';
-        if (mn.includes('CliffPine')) {
-          m.envMapIntensity = 0.14;
-          m.roughness = 0.88;
+        if (mn.includes('CliffPine_Needles')) {
+          m.side = THREE.DoubleSide;
+          m.alphaTest = 0.36;
+          m.transparent = false;
+          m.depthWrite = true;
+          m.envMapIntensity = 0.32;
+          m.roughness = 0.82;
           m.metalness = 0.0;
+          m.vertexColors = true;
+          if (m.map) {
+            m.map.wrapS = THREE.ClampToEdgeWrapping;
+            m.map.wrapT = THREE.ClampToEdgeWrapping;
+            m.map.anisotropy = 4;
+          }
+          // Gentle high-altitude Wudang mountain breeze sway on pine needle tips (uv.y = 0 stays anchored at twig!)
+          m.onBeforeCompile = (shader) => {
+            shader.uniforms.uPineTime = cliffUniforms.uTime;
+            shader.vertexShader = shader.vertexShader
+              .replace('#include <common>', '#include <common>\nuniform float uPineTime;')
+              .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                 float swayW = clamp(uv.y, 0.0, 1.0);
+                 swayW *= swayW;
+                 float ph = position.x * 0.9 + position.z * 0.7 + position.y * 1.1;
+                 transformed.x += sin(uPineTime * 1.45 + ph) * 0.026 * swayW;
+                 transformed.y += cos(uPineTime * 1.15 + ph * 1.3) * 0.015 * swayW;`
+              );
+          };
+          m.customProgramCacheKey = () => 'wudang_cliff_pine_needles_v8';
           m.needsUpdate = true;
           continue;
         }
-        // Main Wudang Quartzite Cliff Rock: decode sRGB-baked AO(R)/moss(G)/root-mist(B) + matte Song rock roughness!
-        m.envMapIntensity = 0.08;
-        m.roughness = 0.95;
+        if (mn.includes('CliffPine')) {
+          m.envMapIntensity = 0.24;
+          m.roughness = 0.92;
+          m.metalness = 0.0;
+          m.vertexColors = true;
+          if (m.normalScale) m.normalScale.set(1.30, 1.30);
+          m.needsUpdate = true;
+          continue;
+        }
+        // Main Wudang Quartzite Cliff Rock: preserve 85% of crisp 1024px domain-warped blue-grey quartzite + Scharr normal!
+        m.envMapIntensity = 0.16;
+        m.roughness = 0.94;
         m.metalness = 0.0;
-        m.vertexColors = false; // Read vertex color attribute directly inside custom shader hook!
+        if (m.normalScale) m.normalScale.set(1.55, 1.55);
+        m.vertexColors = false; // Read POINT-domain FLOAT_COLOR masks directly inside custom shader hook!
         m.transparent = true;
         m.depthWrite = true;
         m.onBeforeCompile = (shader) => {
@@ -230,13 +266,15 @@ export function attachZixiaoBlenderAssets({
               `#include <common>
                attribute vec3 color;
                varying vec3 vCliffMeta;
-               varying vec3 vCliffWorld;`
+               varying vec3 vCliffWorld;
+               varying vec3 vCliffNormal;`
             )
             .replace(
               '#include <begin_vertex>',
               `#include <begin_vertex>
                vCliffMeta = color;
-               vCliffWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+               vCliffWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+               vCliffNormal = normalize(mat3(modelMatrix) * normal);`
             );
           shader.fragmentShader = shader.fragmentShader
             .replace(
@@ -246,6 +284,7 @@ export function attachZixiaoBlenderAssets({
                uniform vec3 uCliffFog;
                varying vec3 vCliffMeta;
                varying vec3 vCliffWorld;
+               varying vec3 vCliffNormal;
                float cHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
                float cNoise2(vec2 p) {
                  vec2 i = floor(p), f = fract(p);
@@ -257,39 +296,41 @@ export function attachZixiaoBlenderAssets({
             .replace(
               '#include <color_fragment>',
               `#include <color_fragment>
-               // Direct linear POINT-domain FLOAT_COLOR masks: AO(R) / moss(G) / root-mist(B) — ZERO scrambling or gamma crush!
-               float cAo = clamp(vCliffMeta.r, 0.26, 1.0);
+               // Direct linear POINT-domain FLOAT_COLOR masks: AO(R) / shelf-moss(G) / deep-root-mist(B)
+               float cAo = clamp(vCliffMeta.r, 0.20, 1.0);
                float cMoss = clamp(vCliffMeta.g, 0.0, 1.0);
-               float cMacro = cNoise2(vCliffWorld.xz * 0.24 + vCliffWorld.y * 0.14);
-               float cFine = cNoise2(vec2(vCliffWorld.x * 1.10 - vCliffWorld.z * 0.90, vCliffWorld.y * 0.82));
-               float strata = 0.5 + 0.5 * tanh(sin(vCliffWorld.y * 4.2 + cMacro * 3.4) * 2.5);
-               float crack = 1.0 - smoothstep(0.14, 0.30, cNoise2(vec2(vCliffWorld.x * 1.55 + vCliffWorld.z * 1.25, vCliffWorld.y * 0.46)));
-               // Cohesive Wudang ink-slate & weathered limestone palette (harmonized across Acts 2, 3 & 4 — ZERO mauve/lavender cast!)
-               vec3 rockDark = vec3(0.062, 0.080, 0.096);
-               vec3 rockBlue = vec3(0.185, 0.222, 0.252);
-               vec3 rockOchre = vec3(0.242, 0.214, 0.168);
-               vec3 triRock = mix(rockDark, rockBlue, strata * 0.58 + cFine * 0.26 + cMacro * 0.16);
-               triRock = mix(triRock, rockOchre, smoothstep(0.58, 0.88, cMacro) * strata * 0.28);
-               triRock *= (1.0 - crack * 0.40);
-               vec3 mossCol = vec3(0.052, 0.122, 0.080);
-               diffuseColor.rgb = mix(diffuseColor.rgb * 0.24 + triRock * 0.76, triRock, 0.80) * (0.50 + 0.56 * cAo);
-               diffuseColor.rgb = mix(diffuseColor.rgb, mossCol * (0.64 + 0.50 * cAo), cMoss * 0.52);`
+               vec3 wN = normalize(vCliffNormal);
+               // Subtle non-periodic world-space Song ink variation (breaks macro UV tiling cleanly without stripes!)
+               float cMacro = cNoise2(vCliffWorld.xz * 0.16 + vCliffWorld.y * 0.11);
+               float cMid = cNoise2(vec2(vCliffWorld.x * 0.55 - vCliffWorld.z * 0.42, vCliffWorld.y * 0.65));
+               // Preserve 85% of the photorealistic 1024px Wudang quartzite rock texture (authentic cool teal-charcoal Ming stone balance, ZERO lavender/mauve!)
+               vec3 rockTint = mix(vec3(0.72, 0.88, 0.87), vec3(0.98, 1.09, 1.04), cMacro * 0.58 + cMid * 0.42);
+               vec3 baseRock = diffuseColor.rgb * rockTint * (0.38 + 0.68 * cAo);
+               // Crisp cool mineral rim-catchlight on sunlit upward cliff facets (Song 斧劈皴 sharp stone planes)
+               float upLit = smoothstep(0.35, 0.88, wN.y);
+               baseRock = mix(baseRock, baseRock * vec3(1.12, 1.24, 1.20) + vec3(0.012, 0.020, 0.020), upLit * 0.42);
+               // Deep cool ink-slate overhang shading on downward crags (pure cyan-charcoal, NEVER purple!)
+               float underFace = 1.0 - smoothstep(-0.65, 0.05, wN.y);
+               baseRock = mix(baseRock, baseRock * vec3(0.52, 0.72, 0.76), underFace * 0.54);
+               // Rich emerald-jade cliff moss tucked naturally onto sunlit upper rock ledges
+               vec3 mossCol = vec3(0.034, 0.124, 0.064);
+               diffuseColor.rgb = mix(baseRock, mossCol * (0.62 + 0.54 * cAo), cMoss * 0.66);`
             )
             .replace(
               '#include <dithering_fragment>',
               `#include <dithering_fragment>
-               // Organic rolling cloud-mist veiling & smooth lower-root dissolution using exact POINT-domain mask B
+               // Organic rolling cloud-mist veiling strictly on deep lower karst spire roots (z_bl < -4.2m -> world Y < -0.6m)
                float mistMask = clamp(vCliffMeta.b, 0.0, 1.0);
-               float mistWave = 0.5 + 0.5 * sin(vCliffWorld.x * 0.24 - uCliffTime * 0.16 + vCliffWorld.z * 0.18);
-               float rootMist = smoothstep(0.16, 0.94, mistMask + (mistWave - 0.5) * 0.20 * mistMask);
-               vec3 cloudCol = mix(uCliffFog * 0.88, vec3(0.76, 0.82, 0.88), 0.34);
-               gl_FragColor.rgb = mix(gl_FragColor.rgb, cloudCol, rootMist * 0.86);
-               float rootAlpha = 1.0 - smoothstep(0.68, 0.99, rootMist);
+               float mistWave = 0.5 + 0.5 * sin(vCliffWorld.x * 0.22 - uCliffTime * 0.18 + vCliffWorld.z * 0.16);
+               float rootMist = smoothstep(0.08, 0.92, mistMask + (mistWave - 0.5) * 0.22 * mistMask);
+               vec3 cloudCol = mix(uCliffFog * 0.94, vec3(0.86, 0.91, 0.95), 0.42);
+               gl_FragColor.rgb = mix(gl_FragColor.rgb, cloudCol, rootMist * 0.88);
+               float rootAlpha = 1.0 - smoothstep(0.62, 0.98, rootMist);
                if (rootAlpha < 0.03) discard;
                gl_FragColor.a *= rootAlpha;`
             );
         };
-        m.customProgramCacheKey = () => 'wudang_cliff_island_v6';
+        m.customProgramCacheKey = () => 'wudang_cliff_island_v9';
         m.needsUpdate = true;
       }
     });

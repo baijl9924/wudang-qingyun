@@ -511,14 +511,14 @@ const underCloudMat = new THREE.ShaderMaterial({
       vec2 c = (vUv - 0.5) * 2.0;
       float edgeY = smoothstep(0.0, 0.34, vUv.y) * smoothstep(0.0, 0.34, 1.0 - vUv.y);
       float mask = pow(1.0 - smoothstep(0.08, 0.94, dot(c, c)), 1.6) * edgeY * smoothstep(0.24, 0.80, f);
-      gl_FragColor = vec4(vec3(0.84, 0.88, 0.92), mask * 0.34);
+      gl_FragColor = vec4(vec3(0.84, 0.88, 0.92), mask * 0.24);
     }
   `
 });
 const underClouds = [
-  [0, TERRACE2_Y - 1.15, STAIR_Z1 + 0.8, 12.5, 3.0],
-  [-4.2, TERRACE2_Y - 1.35, STAIR_Z1 - 0.8, 8.2, 2.8],
-  [4.2,  TERRACE2_Y - 1.35, STAIR_Z1 - 0.8, 8.2, 2.8]
+  [0, TERRACE2_Y - 2.35, STAIR_Z1 + 0.9, 10.5, 2.8],
+  [-4.2, TERRACE2_Y - 2.75, STAIR_Z1 - 0.6, 7.2, 2.4],
+  [4.2,  TERRACE2_Y - 2.75, STAIR_Z1 - 0.6, 7.2, 2.4]
 ];
 for (const [ux, uy, uz, uw, uh] of underClouds) {
   const um = new THREE.Mesh(new THREE.PlaneGeometry(uw, uh), underCloudMat);
