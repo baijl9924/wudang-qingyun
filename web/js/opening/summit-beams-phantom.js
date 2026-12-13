@@ -1,15 +1,18 @@
 import { createWudangGltfLoader } from './gltf-loader.js?v=1';
 
 /**
- * Summit 3D Fresnel Interlocking 「一柱十二梁」 Spectral Phantom (#32 Anime Rework — Style A)
+ * Summit 3D Celestial Celadon-Mist 「一柱十二梁」 Spectral Phantom (V2 Xianxia Upgrade)
+ * (#32 Anime Rework — Style A 清冷仙侠空灵 · 冰青玉雕 · 鎏金榫脉 · 气韵缠柱)
  *
- * Replaces any flat 2D wireframe diagram with the genuine 3D chamfered `/twelve_beams_baked.glb`
- * architecture rendered in translucent frost-cyan & glowing antique-gold Fresnel shaders:
- * - Lazy-loaded ONLY when the visitor unlocked Twelve Beams (and not on saver tier).
- * - Floats effortlessly above the 44m Tianzhu Sky-Mirror (automatically reflected in real time!).
- * - Smoothly re-interlocks its 12 radial beams & dougong crown (`归榫合拢`) along true mortise axes
- *   with gilded dashed assembly guides, then pulses with a frost-gold lock resonance before
- *   dissolving upward into stardust that converges into the Golden Hall!
+ * Upgraded to match the translucent water-mist cinema language of the Martial Arts Master:
+ * - Two-pass transparent-queue depth pre-pass (`renderOrder=9`) + hollow translucent celadon-jade
+ *   Fresnel glass shader (`renderOrder=10`, `LessEqualDepth` + `polygonOffset`), so twilight
+ *   mountains breathe softly through the 12 beams while every chamfer & tenon glows moonlit frost!
+ * - Organic water-mist dissolution at the lower stone plinth (zero clunky solid gray saucer!),
+ *   gilded mortise meridian pulses (`鎏金榫脉`) instead of opaque yellow paint blocks.
+ * - Surrounded by 3 counter-rotating gossamer architectural tier rings, twin ascending 3D
+ *   needle-tapered celadon-gold silk Qi ribbons coiling around the interlocking beams, and
+ *   32 ascending mortise stardust pearls — all reflected live in the 44m Sky-Mirror!
  */
 export function createSummitBeamsPhantom({ THREE, scene }) {
   const root = new THREE.Group();
@@ -18,8 +21,36 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
   scene.add(root);
 
   const smooth = THREE.MathUtils.smoothstep;
+  const tiltGroup = new THREE.Group();
   const spinGroup = new THREE.Group();
-  root.add(spinGroup);
+  tiltGroup.add(spinGroup);
+  root.add(tiltGroup);
+
+  const GLSL_NOISE3 = /* glsl */ `
+    float hash31(vec3 p) {
+      p = fract(p * 0.1031);
+      p += dot(p, p.yzx + 33.33);
+      return fract((p.x + p.y) * p.z);
+    }
+    float noise3(vec3 p) {
+      vec3 i = floor(p);
+      vec3 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float n000 = hash31(i);
+      float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+      float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+      float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+      float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+      float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+      float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+      float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+      return mix(
+        mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+        mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+        f.z
+      );
+    }
+  `;
 
   const sharedUniforms = {
     uTime: { value: 0 },
@@ -32,10 +63,69 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
     uHeight: { value: 3.8 }
   };
 
-  function makePhantomMaterial({ baseHex, rimHex, goldBias = 0.0 }) {
+  const PHANTOM_VERT = /* glsl */ `
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    varying float vLocalY;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      vLocalY = position.y;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `;
+
+  const depthMat = new THREE.ShaderMaterial({
+    transparent: true,
+    colorWrite: false,
+    depthWrite: true,
+    depthTest: true,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: sharedUniforms.uTime,
+      uRise: sharedUniforms.uRise,
+      uDissolve: sharedUniforms.uDissolve,
+      uOpacity: sharedUniforms.uOpacity,
+      uMotion: sharedUniforms.uMotion,
+      uMinY: sharedUniforms.uMinY,
+      uHeight: sharedUniforms.uHeight
+    },
+    vertexShader: PHANTOM_VERT,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uRise;
+      uniform float uDissolve;
+      uniform float uOpacity;
+      uniform float uMotion;
+      uniform float uMinY;
+      uniform float uHeight;
+      varying vec3 vWorldPos;
+      varying float vLocalY;
+      ${GLSL_NOISE3}
+      void main() {
+        if (uOpacity < 0.006) discard;
+        float t = uTime * uMotion;
+        float hNorm = clamp((vLocalY - uMinY) / max(uHeight, 0.1), 0.0, 1.0);
+        float n = noise3(vWorldPos * 1.45 + vec3(0.0, -t * 0.35, 0.0));
+        float riseFront = uRise * 1.32 - 0.12;
+        if (hNorm + (n - 0.5) * 0.18 > riseFront + 0.06) discard;
+        float disCut = uDissolve * 1.30 - 0.10;
+        if (hNorm * 0.62 + n * 0.38 < disCut - 0.04) discard;
+        gl_FragColor = vec4(0.0);
+      }
+    `
+  });
+
+  function makePhantomMaterial({ baseHex, rimHex, goldBias = 0.0, coreAlpha = 0.24, rimAlpha = 0.86 }) {
     return new THREE.ShaderMaterial({
       transparent: true,
-      depthWrite: true,
+      depthWrite: false,
+      depthTest: true,
+      depthFunc: THREE.LessEqualDepth,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       side: THREE.FrontSide,
       uniforms: {
         uTime: sharedUniforms.uTime,
@@ -48,20 +138,11 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
         uHeight: sharedUniforms.uHeight,
         uBaseCol: { value: new THREE.Color(baseHex) },
         uRimCol: { value: new THREE.Color(rimHex) },
-        uGoldBias: { value: goldBias }
+        uGoldBias: { value: goldBias },
+        uCoreAlpha: { value: coreAlpha },
+        uRimAlpha: { value: rimAlpha }
       },
-      vertexShader: /* glsl */ `
-        varying vec3 vWorldPos;
-        varying vec3 vWorldNormal;
-        varying float vLocalY;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          vWorldNormal = normalize(mat3(modelMatrix) * normal);
-          vLocalY = position.y;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
+      vertexShader: PHANTOM_VERT,
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uRise;
@@ -74,39 +155,19 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
         uniform vec3 uBaseCol;
         uniform vec3 uRimCol;
         uniform float uGoldBias;
+        uniform float uCoreAlpha;
+        uniform float uRimAlpha;
         varying vec3 vWorldPos;
         varying vec3 vWorldNormal;
         varying float vLocalY;
-
-        float hash31(vec3 p) {
-          p = fract(p * 0.1031);
-          p += dot(p, p.yzx + 33.33);
-          return fract((p.x + p.y) * p.z);
-        }
-        float noise3(vec3 p) {
-          vec3 i = floor(p);
-          vec3 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          float n000 = hash31(i);
-          float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-          float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-          float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-          float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-          float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-          float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-          float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-          return mix(
-            mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
-            mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
-            f.z
-          );
-        }
+        ${GLSL_NOISE3}
 
         void main() {
           if (uOpacity < 0.006) discard;
           float t = uTime * uMotion;
           float hNorm = clamp((vLocalY - uMinY) / max(uHeight, 0.1), 0.0, 1.0);
           float n = noise3(vWorldPos * 1.45 + vec3(0.0, -t * 0.35, 0.0));
+          float wisp = noise3(vWorldPos * 2.8 + vec3(-t * 0.55, -t * 0.45, 0.0));
 
           // Upward frost-cyan condensation reveal from plinth to dougong crown
           float riseFront = uRise * 1.32 - 0.12;
@@ -121,43 +182,44 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
           if (disField < disCut - 0.04) discard;
           float disRim = smoothstep(disCut - 0.04, disCut + 0.05, disField)
             * (1.0 - smoothstep(disCut + 0.05, disCut + 0.18, disField));
-          float spark = pow(noise3(vWorldPos * 7.5 + vec3(0.0, -t * 2.4, 0.0)), 4.0) * disRim * 2.6;
+          float spark = pow(noise3(vWorldPos * 7.4 + vec3(0.0, -t * 2.4, 0.0)), 4.0) * disRim * 2.5;
 
           vec3 N = normalize(vWorldNormal);
           vec3 V = normalize(cameraPosition - vWorldPos);
           float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-          float fres = pow(1.0 - ndv, 2.15);
+          float fres = pow(1.0 - ndv, 1.90);
 
-          // Crisp 3D sculptural key + rim shading so every chamfer, tenon & notch pops in twilight
-          vec3 keyDir = normalize(vec3(0.45, 0.72, 0.52));
-          vec3 backDir = normalize(vec3(-0.62, 0.38, -0.68));
+          vec3 keyDir = normalize(vec3(0.40, 0.76, 0.52));
           float keyDiff = max(dot(N, keyDir), 0.0);
-          float backDiff = max(dot(N, backDir), 0.0);
-          float spec = pow(max(dot(N, normalize(keyDir + V)), 0.0), 22.0);
+          float topLight = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+          float spec = pow(max(dot(N, normalize(keyDir + V)), 0.0), 26.0);
 
-          vec3 frostCol = vec3(0.72, 0.94, 1.00);
-          vec3 goldCol  = vec3(1.00, 0.86, 0.50);
+          vec3 frostCol = vec3(0.76, 0.95, 1.00);
+          vec3 goldCol  = vec3(0.95, 0.80, 0.45);
 
-          vec3 body = uBaseCol * (0.62 + 0.56 * keyDiff + 0.34 * backDiff);
-          // Delicate horizontal celadon architectural contour bands
-          float contour = 0.5 + 0.5 * sin(hNorm * 36.0 - t * 1.6);
-          body += mix(frostCol, goldCol, uGoldBias) * contour * 0.06;
+          // Hollow translucent celadon-jade sculpture + delicate ascending blueprint meridian bands
+          vec3 celadonCore = mix(uBaseCol * 0.68, uBaseCol * 1.48, clamp(keyDiff * 0.58 + topLight * 0.28 + wisp * 0.22, 0.0, 1.0));
+          float meridian = pow(0.5 + 0.5 * sin(hNorm * 32.0 - t * 2.1), 4.0);
+          vec3 col = mix(celadonCore, uRimCol, clamp(fres * 0.90 + spec * 0.45, 0.0, 1.0));
+          col += mix(frostCol, goldCol, 0.35 + 0.55 * uGoldBias) * meridian * (0.14 + 0.22 * fres);
 
-          // Luminous Schlick Fresnel silhouette rim + specular chamfer glint + inner gold mortise radiance
-          vec3 col = body + uRimCol * (fres * 1.38 + spec * 0.52);
-          col += goldCol * uGoldBias * (0.14 + 0.24 * fres);
+          // Whisper-gold luminescence along mortise joints & dougong eaves (never flat opaque yellow!)
+          col = mix(col, mix(celadonCore, goldCol, 0.65), uGoldBias * (0.28 + 0.52 * fres));
 
           // Vertical resonance pulse sweeping up column right as 12 beams snap locked!
-          float lockWave = exp(-pow((hNorm - (0.15 + uLockGlow * 0.85)) * 4.2, 2.0)) * sin(uLockGlow * 3.14159);
-          col += mix(frostCol, goldCol, 0.52 + 0.35 * uGoldBias) * lockWave * 1.15;
+          float lockWave = exp(-pow((hNorm - (0.12 + uLockGlow * 0.88)) * 4.2, 2.0)) * sin(uLockGlow * 3.14159);
+          col += mix(frostCol, goldCol, 0.55 + 0.30 * uGoldBias) * lockWave * 1.05;
 
-          // Condensation & convergence dissolve rim blooms
-          col += frostCol * riseRim * 0.95 * (1.0 - smoothstep(0.84, 1.0, uRise));
-          col += mix(frostCol, goldCol, 0.65) * (disRim * 0.95 + spark) * smoothstep(0.01, 0.14, uDissolve);
+          // Condensation & convergence dissolve blooms
+          col += frostCol * riseRim * 0.90 * (1.0 - smoothstep(0.84, 1.0, uRise));
+          col += mix(frostCol, goldCol, 0.62) * (disRim * 0.92 + spark) * smoothstep(0.01, 0.14, uDissolve);
 
-          float alpha = clamp((0.68 + 0.30 * fres + 0.16 * lockWave) * uOpacity, 0.0, 0.97);
+          // Soft organic water-mist dissolution at lower plinth hem (zero harsh solid saucer cutoff!)
+          float baseMist = smoothstep(0.0, 0.14, hNorm + (wisp - 0.5) * 0.10);
+          float alpha = mix(uCoreAlpha, uRimAlpha, fres) * (0.82 + 0.18 * wisp) * baseMist * uOpacity;
+          alpha += (lockWave * 0.22 + meridian * 0.08 * fres) * baseMist * uOpacity;
           if (alpha < 0.008) discard;
-          gl_FragColor = vec4(col, alpha);
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -166,32 +228,31 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
   }
 
   const mats = {
-    timber: makePhantomMaterial({ baseHex: 0x0d2b3c, rimHex: 0xcaf6ff, goldBias: 0.18 }),
-    stone: makePhantomMaterial({ baseHex: 0x163344, rimHex: 0xaee6f8, goldBias: 0.12 }),
-    mortise: makePhantomMaterial({ baseHex: 0x5c441e, rimHex: 0xffe494, goldBias: 0.95 }),
-    crown: makePhantomMaterial({ baseHex: 0x4b3f20, rimHex: 0xffe08c, goldBias: 0.80 })
+    timber: makePhantomMaterial({ baseHex: 0x18475c, rimHex: 0xdaf7ff, goldBias: 0.12, coreAlpha: 0.24, rimAlpha: 0.86 }),
+    stone: makePhantomMaterial({ baseHex: 0x1a4256, rimHex: 0xc2eefc, goldBias: 0.08, coreAlpha: 0.18, rimAlpha: 0.72 }),
+    mortise: makePhantomMaterial({ baseHex: 0x265466, rimHex: 0xf7de92, goldBias: 0.78, coreAlpha: 0.30, rimAlpha: 0.90 }),
+    crown: makePhantomMaterial({ baseHex: 0x215064, rimHex: 0xf6db8c, goldBias: 0.56, coreAlpha: 0.26, rimAlpha: 0.88 })
   };
 
   const guideMat = new THREE.LineDashedMaterial({
-    color: 0xf5d68a,
-    dashSize: 0.08,
-    gapSize: 0.055,
+    color: 0xeed07e,
+    dashSize: 0.09,
+    gapSize: 0.06,
     transparent: true,
     opacity: 0.0,
     depthWrite: false
   });
 
-  // Subtle celestial compass ring floating beneath the 3D Twelve-Beams sculpture
+  // Refined non-clipping celadon-gold water-mist compass halo beneath the levitating column
   const haloMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    toneMapped: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
-      uLockGlow: { value: 0 }
+      uLockGlow: { value: 0 },
+      uMotion: { value: 1.0 }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -201,28 +262,252 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
       uniform float uTime;
       uniform float uOpacity;
       uniform float uLockGlow;
+      uniform float uMotion;
       varying vec2 vUv;
       void main() {
         vec2 c = (vUv - 0.5) * 2.0;
         float r = length(c);
         if (r > 1.0 || uOpacity < 0.005) discard;
-        float a = atan(c.y, c.x) + uTime * 0.22;
-        float ring1 = exp(-pow((r - 0.76) * 26.0, 2.0));
-        float ring2 = exp(-pow((r - 0.52) * 32.0, 2.0)) * (0.45 + 0.55 * step(0.0, sin(a * 12.0)));
-        float spokes = exp(-pow(abs(sin(a * 6.0)), 1.4) * 18.0) * smoothstep(0.24, 0.45, r) * (1.0 - smoothstep(0.74, 0.84, r)) * 0.26;
-        float soft = exp(-r * r * 3.8) * 0.22;
-        vec3 col = mix(vec3(0.68, 0.93, 1.0), vec3(0.98, 0.86, 0.56), 0.35 + 0.45 * ring2 + 0.35 * uLockGlow);
-        float alpha = (ring1 * 0.72 + ring2 * 0.55 + spokes + soft) * (1.0 - smoothstep(0.86, 1.0, r)) * uOpacity;
+        float t = uTime * uMotion;
+        float a = atan(c.y, c.x) + t * 0.22;
+        float ring1 = exp(-pow((r - 0.78) * 26.0, 2.0));
+        float ring2 = exp(-pow((r - 0.54) * 30.0, 2.0)) * (0.42 + 0.58 * step(0.0, sin(a * 12.0)));
+        float spokes = exp(-pow(abs(sin(a * 6.0)), 1.35) * 18.0) * smoothstep(0.22, 0.44, r) * (1.0 - smoothstep(0.75, 0.84, r)) * 0.24;
+        float soft = exp(-r * r * 4.0) * 0.18;
+        vec3 col = mix(vec3(0.18, 0.48, 0.60), vec3(0.92, 0.78, 0.46), 0.34 + 0.45 * ring2 + 0.25 * uLockGlow);
+        col = mix(col, vec3(0.84, 0.96, 1.0), ring1 * 0.52);
+        float alpha = (ring1 * 0.58 + ring2 * 0.46 + spokes + soft) * (1.0 - smoothstep(0.86, 1.0, r)) * uOpacity;
         if (alpha < 0.004) discard;
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
-  const haloMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), haloMat);
+  const haloGeo = new THREE.PlaneGeometry(4.8, 4.8);
+  const haloMesh = new THREE.Mesh(haloGeo, haloMat);
   haloMesh.rotation.x = -Math.PI / 2;
   haloMesh.position.y = 0.08;
-  haloMesh.renderOrder = 9;
+  haloMesh.renderOrder = 11;
   root.add(haloMesh);
+
+  // 3 Gossamer Architectural Celestial Astrolabe Rings surrounding the 3 cross-beam tiers
+  const tierRingGeo = new THREE.RingGeometry(1.52, 1.88, 64);
+  function makeTierRingMat(tierIdx) {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uRise: sharedUniforms.uRise,
+        uDissolve: sharedUniforms.uDissolve,
+        uOpacity: sharedUniforms.uOpacity,
+        uLockGlow: sharedUniforms.uLockGlow,
+        uMotion: sharedUniforms.uMotion,
+        uTier: { value: tierIdx }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vLocalXY;
+        void main() { vLocalXY = position.xy / 1.88; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uRise;
+        uniform float uDissolve;
+        uniform float uOpacity;
+        uniform float uLockGlow;
+        uniform float uMotion;
+        uniform float uTier;
+        varying vec2 vLocalXY;
+        void main() {
+          float r = length(vLocalXY);
+          if (r < 0.80 || r > 1.0 || uOpacity < 0.006) discard;
+          float t = uTime * uMotion;
+          float a = atan(vLocalXY.y, vLocalXY.x) + (abs(uTier - 1.0) < 0.5 ? -1.0 : 1.0) * t * 0.28;
+          float mainArc = exp(-pow((r - 0.90) * 44.0, 2.0));
+          float innerArc = exp(-pow((r - 0.83) * 52.0, 2.0)) * 0.55;
+          float ticks = pow(max(0.0, cos(a * 12.0)), 14.0) * smoothstep(0.83, 0.86, r) * (1.0 - smoothstep(0.94, 0.98, r));
+          float pulse = 0.55 + 0.45 * sin(a * 2.0 - t * 1.4 + uTier * 2.1);
+          vec3 col = mix(vec3(0.16, 0.48, 0.62), vec3(0.94, 0.79, 0.44), clamp(0.32 + ticks * 0.65 + uLockGlow * 0.35, 0.0, 1.0));
+          col = mix(col, vec3(0.82, 0.96, 1.0), mainArc * 0.42);
+          float env = smoothstep(0.15 + uTier * 0.14, 0.85, uRise) * (1.0 - smoothstep(0.08, 0.86, uDissolve));
+          float alpha = (mainArc * 0.56 + innerArc * 0.40 + ticks * 0.65) * pulse * env * uOpacity;
+          if (alpha < 0.006) discard;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.58));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+  }
+  const tierRings = [
+    { y: 1.28, sc: 1.08, tiltX: 0.06, tiltZ: -0.05 },
+    { y: 2.24, sc: 1.18, tiltX: -0.07, tiltZ: 0.06 },
+    { y: 3.16, sc: 0.96, tiltX: 0.05, tiltZ: 0.04 }
+  ].map((cfg, idx) => {
+    const mat = makeTierRingMat(idx);
+    const mesh = new THREE.Mesh(tierRingGeo, mat);
+    mesh.rotation.set(Math.PI / 2 + cfg.tiltX, 0, cfg.tiltZ);
+    mesh.position.y = cfg.y;
+    mesh.scale.setScalar(cfg.sc);
+    mesh.renderOrder = 11;
+    tiltGroup.add(mesh);
+    return { mesh, mat, cfg };
+  });
+
+  // Twin Ascending 3D Needle-Tapered Celadon-Gold Silk Qi Ribbons coiling gracefully around the 12 beams!
+  function buildSpiralSilkRibbon(phaseOffset, turns, radiusBot, radiusTop, yBot, yTop) {
+    const segs = 68;
+    const pos = new Float32Array((segs + 1) * 2 * 3);
+    const uvs = new Float32Array((segs + 1) * 2 * 2);
+    const idx = [];
+    const pCur = new THREE.Vector3();
+    const pNxt = new THREE.Vector3();
+    const tan = new THREE.Vector3();
+    const rad = new THREE.Vector3();
+    const side = new THREE.Vector3();
+
+    const evalPt = (u, out) => {
+      const a = phaseOffset + u * Math.PI * 2.0 * turns;
+      const r = THREE.MathUtils.lerp(radiusBot, radiusTop, u) + Math.sin(u * Math.PI * 2.0) * 0.22;
+      const y = THREE.MathUtils.lerp(yBot, yTop, u);
+      out.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    };
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      evalPt(u, pCur);
+      evalPt(Math.min(1, u + 0.01), pNxt);
+      tan.subVectors(pNxt, pCur).normalize();
+      rad.set(pCur.x, 0, pCur.z).normalize();
+      side.crossVectors(tan, rad).normalize();
+      const halfW = Math.pow(Math.sin(u * Math.PI), 0.78) * 0.20;
+      const b = i * 6;
+      pos[b] = pCur.x - side.x * halfW;
+      pos[b + 1] = pCur.y - side.y * halfW;
+      pos[b + 2] = pCur.z - side.z * halfW;
+      pos[b + 3] = pCur.x + side.x * halfW;
+      pos[b + 4] = pCur.y + side.y * halfW;
+      pos[b + 5] = pCur.z + side.z * halfW;
+      const ub = i * 4;
+      uvs[ub] = u; uvs[ub + 1] = 0;
+      uvs[ub + 2] = u; uvs[ub + 3] = 1;
+      if (i < segs) {
+        const k = i * 2;
+        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    return g;
+  }
+
+  function makeSilkMat(colAHex, colBHex) {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uRise: sharedUniforms.uRise,
+        uDissolve: sharedUniforms.uDissolve,
+        uOpacity: sharedUniforms.uOpacity,
+        uMotion: sharedUniforms.uMotion,
+        uColA: { value: new THREE.Color(colAHex) },
+        uColB: { value: new THREE.Color(colBHex) }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uRise;
+        uniform float uDissolve;
+        uniform float uOpacity;
+        uniform float uMotion;
+        uniform vec3 uColA;
+        uniform vec3 uColB;
+        varying vec2 vUv;
+        void main() {
+          if (uOpacity < 0.006) discard;
+          float t = uTime * uMotion;
+          float core = pow(sin(clamp(vUv.y, 0.0, 1.0) * 3.14159), 0.85);
+          float tip = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
+          float flow = 0.5 + 0.5 * sin(vUv.x * 11.5 - t * 2.1);
+          vec3 col = mix(uColA, uColB, clamp(flow * 0.62 + uDissolve * 0.4, 0.0, 1.0));
+          col = mix(col, vec3(0.84, 0.96, 1.0), core * 0.32);
+          float env = smoothstep(0.14, 0.90, uRise) * (1.0 - smoothstep(0.08, 0.88, uDissolve));
+          float a = core * tip * (0.24 + 0.36 * flow) * env * uOpacity;
+          if (a < 0.006) discard;
+          gl_FragColor = vec4(col, clamp(a, 0.0, 0.56));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+  }
+
+  const spiralGroup = new THREE.Group();
+  const silkGeoA = buildSpiralSilkRibbon(0.0, 1.35, 1.65, 1.15, 0.35, 4.15);
+  const silkGeoB = buildSpiralSilkRibbon(Math.PI, 1.20, 1.48, 1.40, 0.60, 3.85);
+  const silkMatA = makeSilkMat(0x20607a, 0xf2d17c);
+  const silkMatB = makeSilkMat(0x1b5068, 0xcaf3ff);
+  const silkMeshA = new THREE.Mesh(silkGeoA, silkMatA);
+  const silkMeshB = new THREE.Mesh(silkGeoB, silkMatB);
+  silkMeshA.renderOrder = 11;
+  silkMeshB.renderOrder = 11;
+  spiralGroup.add(silkMeshA, silkMeshB);
+  tiltGroup.add(spiralGroup);
+
+  // 32 Ascending Mortise Stardust Pearls rising gently around the interlocking beams
+  const SPARK_N = 32;
+  const sparkPos = new Float32Array(SPARK_N * 3);
+  const sparkSeed = new Float32Array(SPARK_N);
+  for (let i = 0; i < SPARK_N; i++) sparkSeed[i] = (i * 0.6180339) % 1;
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  sparkGeo.setAttribute('aSeed', new THREE.BufferAttribute(sparkSeed, 1));
+  const sparkMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uOpacity: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.8) }
+    },
+    vertexShader: /* glsl */ `
+      attribute float aSeed;
+      uniform float uPixelRatio;
+      varying float vSeed;
+      void main() {
+        vSeed = aSeed;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp((15.0 * (0.55 + 0.45 * aSeed) * uPixelRatio) / max(-mv.z, 1.0), 2.0, 11.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      varying float vSeed;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float r = length(c);
+        if (r > 0.5) discard;
+        float g = exp(-r * r * 26.0);
+        vec3 col = mix(vec3(0.74, 0.94, 1.0), vec3(0.98, 0.86, 0.54), vSeed);
+        float a = g * uOpacity;
+        if (a < 0.005) discard;
+        gl_FragColor = vec4(col, a);
+      }
+    `
+  });
+  const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+  sparkPoints.renderOrder = 11;
+  tiltGroup.add(sparkPoints);
 
   let loadStarted = false;
   let loaded = false;
@@ -231,7 +516,7 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
   let glbRoot = null;
   let guideLines = null;
   const movables = [];
-  let spinAngle = 0.35;
+  let spinAngle = 0.42;
   let lastT = -1;
 
   function ensureLoaded() {
@@ -242,14 +527,15 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
       if (disposed) return;
       glbRoot = gltf.scene;
       const replacedMats = new Set();
+      const depthPairs = [];
       const guideVerts = [];
       const seenKeys = new Set();
 
       glbRoot.traverse((obj) => {
-        if (!obj.isMesh) return;
+        if (!obj.isMesh || !obj.geometry) return;
         obj.castShadow = false;
         obj.receiveShadow = false;
-        obj.renderOrder = 9;
+        obj.renderOrder = 10;
         const origMat = obj.material;
         const mName = origMat?.name || '';
         if (origMat && typeof origMat.dispose === 'function') replacedMats.add(origMat);
@@ -264,6 +550,7 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
         } else {
           obj.material = mats.timber;
         }
+        depthPairs.push(obj);
 
         if (ex.kind === 'beam' && Array.isArray(ex.dir)) {
           const tier = ex.tier || 0;
@@ -284,11 +571,16 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
         }
       });
 
+      // Attach transparent-queue depth pre-pass clones as direct children so beams move in 100% lockstep!
+      for (const src of depthPairs) {
+        const dm = new THREE.Mesh(src.geometry, depthMat);
+        dm.renderOrder = 9;
+        src.add(dm);
+      }
       for (const m of replacedMats) {
         try { m.dispose(); } catch (_) {}
       }
 
-      // Normalize height & horizontal pivot cleanly so world placement is millimeter-exact
       glbRoot.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(glbRoot);
       const size = new THREE.Vector3();
@@ -308,7 +600,7 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
         gGeo.setAttribute('position', new THREE.Float32BufferAttribute(guideVerts, 3));
         guideLines = new THREE.LineSegments(gGeo, guideMat);
         guideLines.computeLineDistances();
-        guideLines.renderOrder = 10;
+        guideLines.renderOrder = 11;
         guideLines.visible = false;
         glbRoot.add(guideLines);
       }
@@ -340,11 +632,13 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
 
     const dt = lastT >= 0 ? Math.min(0.08, Math.max(0, t - lastT)) : 0.016;
     lastT = t;
-    if (!reduced) spinAngle += dt * 0.24;
+    if (!reduced) {
+      spinAngle += dt * 0.26;
+      spiralGroup.rotation.y -= dt * 0.42;
+    }
 
     const portrait = aspect < 0.95;
     const bob = reduced ? 0.0 : Math.sin(t * 1.15) * 0.14;
-    // Slight inward drift toward Golden Hall ridge as stardust dissolves & converges (92.0% -> 94.2%)
     const pullIn = dis * (portrait ? 0.65 : 1.55);
     if (portrait) {
       root.position.set(wingSign * (2.60 - pullIn), 22.35 + bob + dis * 0.55, -218.8);
@@ -353,47 +647,60 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
       root.position.set(wingSign * (7.15 - pullIn), 18.28 + bob + dis * 0.65, -217.5);
       root.scale.setScalar(1.0);
     }
+    // Gentle 3/4 architectural tilt so the radial cruciform mortises & dougong tiers read sculpturally!
+    tiltGroup.rotation.x = 0.12 + (reduced ? 0.0 : Math.sin(t * 0.55) * 0.04);
+    tiltGroup.rotation.z = -wingSign * 0.05;
     spinGroup.rotation.y = spinAngle;
 
-    // Choreographed 3D re-interlocking (`归榫合拢`): starts dramatically exploded at starfall impact
-    // (ev = 0.96), visibly mid-interlock with golden guides at RECALL (0.904), and snaps home by 0.919!
-    const ev = reduced ? 0.0 : (1.0 - smooth(p, 0.888, 0.919)) * 0.96;
-    const tierEase = [
-      smooth(ev, 0.00, 0.72),
-      smooth(ev, 0.12, 0.84),
-      smooth(ev, 0.24, 0.95)
-    ];
-    const crownE = smooth(ev, 0.30, 0.96);
-    for (const m of movables) {
+    const ev = reduced ? 0.0 : (1.0 - smooth(p, 0.888, 0.919)) * 0.86;
+    for (let i = 0; i < movables.length; i++) {
+      const m = movables[i];
       if (m.kind === 'beam') {
-        const te = tierEase[Math.min(2, Math.max(0, m.tier))] || tierEase[0];
-        m.obj.position.x = m.basePos.x + m.dirX * te * 0.64;
-        m.obj.position.z = m.basePos.z + m.dirZ * te * 0.64;
-        m.obj.position.y = m.basePos.y + (m.tier - 1) * te * 0.18;
+        const tierLag = Math.min(1.0, Math.max(0.0, ev * (1.0 + m.tier * 0.14)));
+        const radial = tierLag * 0.62;
+        const lift = tierLag * (m.tier - 1) * 0.16;
+        m.obj.position.set(m.basePos.x + m.dirX * radial, m.basePos.y + lift, m.basePos.z + m.dirZ * radial);
       } else if (m.kind === 'crown') {
-        m.obj.position.y = m.basePos.y + crownE * 0.42;
+        m.obj.position.set(m.basePos.x, m.basePos.y + ev * 0.46, m.basePos.z);
       }
     }
 
-    if (guideLines) {
-      const gOp = smooth(ev, 0.06, 0.42) * op * (1 - dis) * 0.92;
-      guideMat.opacity = gOp;
-      guideLines.visible = gOp > 0.01;
-    }
-
-    // Lock-in frost-gold resonance pulse right as beams snap into harmony (91.3% -> 92.5%)
-    const lockGlow = reduced ? 0.0 : smooth(p, 0.913, 0.922) * (1 - smooth(p, 0.922, 0.929));
+    const lockGlow = reduced ? 0.0 : smooth(p, 0.913, 0.922) * (1.0 - smooth(p, 0.922, 0.935));
+    const motion = reduced ? 0.0 : 1.0;
 
     sharedUniforms.uTime.value = t;
     sharedUniforms.uRise.value = rise;
     sharedUniforms.uDissolve.value = dis;
     sharedUniforms.uOpacity.value = op;
     sharedUniforms.uLockGlow.value = lockGlow;
-    sharedUniforms.uMotion.value = reduced ? 0.0 : 1.0;
+    sharedUniforms.uMotion.value = motion;
+
+    if (guideLines) {
+      const gOp = ev * 0.52 * op * (1.0 - dis);
+      guideLines.visible = gOp > 0.02;
+      guideMat.opacity = gOp;
+    }
+
+    for (let i = 0; i < tierRings.length; i++) {
+      const tr = tierRings[i];
+      tr.mesh.rotation.z = tr.cfg.tiltZ + (reduced ? 0.0 : t * (i % 2 === 0 ? 0.28 : -0.34));
+    }
+
+    const sp = sparkGeo.attributes.position;
+    for (let i = 0; i < SPARK_N; i++) {
+      const s = sparkSeed[i];
+      const cyc = reduced ? s : ((t * 0.24 + s) % 1.0);
+      const ang = s * Math.PI * 14.0 + (reduced ? 0.0 : t * (0.45 + s * 0.35));
+      const rad = 0.72 + (1.0 - cyc) * 0.95 + Math.sin(cyc * Math.PI) * 0.32;
+      sp.setXYZ(i, Math.cos(ang) * rad, 0.35 + cyc * 3.85, Math.sin(ang) * rad);
+    }
+    sp.needsUpdate = true;
+    sparkMat.uniforms.uOpacity.value = op * (1.0 - dis * 0.75) * 0.62;
 
     haloMat.uniforms.uTime.value = t;
-    haloMat.uniforms.uOpacity.value = op * (1 - dis * 0.85) * 0.72;
+    haloMat.uniforms.uOpacity.value = op * (1.0 - dis * 0.88) * 0.78;
     haloMat.uniforms.uLockGlow.value = lockGlow;
+    haloMat.uniforms.uMotion.value = motion;
 
     return { ready: true };
   }
@@ -402,15 +709,25 @@ export function createSummitBeamsPhantom({ THREE, scene }) {
     disposed = true;
     scene.remove(root);
     if (glbRoot) {
-      glbRoot.traverse((obj) => {
-        if (obj.isMesh || obj.isLineSegments) obj.geometry?.dispose?.();
+      glbRoot.traverse((o) => {
+        if (o.isMesh && o.geometry) o.geometry.dispose();
       });
     }
-    haloMesh.geometry.dispose();
-    haloMat.dispose();
+    if (guideLines) guideLines.geometry.dispose();
     guideMat.dispose();
+    depthMat.dispose();
     for (const m of Object.values(mats)) m.dispose();
+    haloGeo.dispose();
+    haloMat.dispose();
+    tierRingGeo.dispose();
+    for (const tr of tierRings) tr.mat.dispose();
+    silkGeoA.dispose();
+    silkGeoB.dispose();
+    silkMatA.dispose();
+    silkMatB.dispose();
+    sparkGeo.dispose();
+    sparkMat.dispose();
   }
 
-  return { root, update, dispose, isReady: () => loaded && !loadFailed };
+  return { root, update, dispose };
 }

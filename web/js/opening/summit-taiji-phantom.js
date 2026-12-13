@@ -1,14 +1,16 @@
 /**
- * Summit 3D Volumetric Taiji Bagua Celestial Phantom (太极八卦虚影 · 紫霄拨云势)
- * (#32 Anime Rework — Style A 清冷仙侠空灵 · 冰青水雾 · 微金气韵)
+ * Summit 3D Volumetric Taiji Bagua Celestial Phantom (V2 Xianxia Upgrade · 太极八卦虚影)
+ * (#32 Anime Rework — Style A 清冷仙侠空灵 · 冰青水雾球 · 墨韵阴阳 · 灵气缠绕)
  *
- * Pure procedural 5-layer volumetric 3D celestial construct (zero network latency!) that floats
- * above the 44m Tianzhu Sky-Mirror whenever the visitor unlocked 「太极拨云」 (`cloud`):
- *   (a) Exact C1-continuous translucent water-ink Yin-Yang core lens with glowing S-curve Qi
- *   (b) Counter-rotating 3D Xiantian Bagua trigram celestial ring (乾兑离震巽坎艮坤)
- *   (c) Dual inclined 3D gyroscopic astrolabe rings with traveling frost-cyan / gold pulses
- *   (d) Twin 3D needle-tapered helical Yin/Yang Qi ribbons orbiting smoothly around the core
- *   (e) Floating horizontal Bagua reflection halo beneath (reflects live upside-down in water!)
+ * Upgraded from a flat emblem into a genuinely volumetric 3D Xianxia celestial construct
+ * matching the misty sculptural aura of the Martial Arts Master:
+ *   (a) Outer 3D Fresnel translucent celadon-mist glass sphere (`SphereGeometry`) enveloping the core
+ *   (b) Organic flowing Song-ink & moonlit-vapor Yin-Yang vortex (FBM-feathered ink swirls +
+ *       liquid antique-gold S-curve meridian — zero rigid flat badge edges!)
+ *   (c) Real 3D orbiting Yin & Yang fish-eye pearls (`SphereGeometry`) with depth parallax!
+ *   (d) Dual-plane 3D tilted Xiantian Bagua trigram celestial halo (front crisp celadon-gold +
+ *       rear mist echo for holographic 3D depth)
+ *   (e) Sweeping gossamer celadon-gold cloud-silk orbital ribbons + 28 orbiting Yin-Yang stardust pearls
  */
 export function createSummitTaijiPhantom({ THREE, scene }) {
   const root = new THREE.Group();
@@ -19,7 +21,7 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
   const smooth = THREE.MathUtils.smoothstep;
 
   const center = new THREE.Group();
-  center.position.set(0, 2.32, 0);
+  center.position.set(0, 2.34, 0);
   root.add(center);
 
   const GLSL_NOISE3 = /* glsl */ `
@@ -48,6 +50,7 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
     }
   `;
 
+  // Floating horizontal water-mist Bagua base halo reflecting in the 44m Sky-Mirror
   const haloMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -77,7 +80,7 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
         float spokes = exp(-pow(abs(sin(a * 4.0)), 1.35) * 18.0) * smoothstep(0.24, 0.44, r) * (1.0 - smoothstep(0.75, 0.84, r)) * 0.24;
         float core = exp(-r * r * 4.2) * 0.18;
         vec3 col = mix(vec3(0.18, 0.48, 0.60), vec3(0.92, 0.78, 0.46), 0.34 + 0.48 * ring2);
-        col = mix(col, vec3(0.84, 0.96, 1.0), ring1 * 0.55);
+        col = mix(col, vec3(0.84, 0.96, 1.0), ring1 * 0.52);
         float alpha = (ring1 * 0.58 + ring2 * 0.46 + spokes + core) * (1.0 - smoothstep(0.86, 1.0, r)) * uOpacity;
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
@@ -86,7 +89,7 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
       }
     `
   });
-  const haloGeo = new THREE.PlaneGeometry(4.5, 4.5);
+  const haloGeo = new THREE.PlaneGeometry(4.6, 4.6);
   const haloMesh = new THREE.Mesh(haloGeo, haloMat);
   haloMesh.rotation.x = -Math.PI / 2;
   haloMesh.position.y = 0.08;
@@ -103,8 +106,72 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
     uSpanY: { value: 4.3 }
   };
 
-  // A. Exact C1-Continuous Water-Ink Taiji Yin-Yang Core Lens
-  const coreGeo = new THREE.CircleGeometry(1.28, 64);
+  // A. Outer 3D Volumetric Celadon-Mist Fresnel Glass Sphere (gives unmistakable 3D orb depth!)
+  const auraSphereGeo = new THREE.SphereGeometry(1.36, 44, 32);
+  const auraSphereMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {
+      uTime: sharedU.uTime,
+      uRise: sharedU.uRise,
+      uDissolve: sharedU.uDissolve,
+      uOpacity: sharedU.uOpacity,
+      uMotion: sharedU.uMotion,
+      uBaseY: sharedU.uBaseY,
+      uSpanY: sharedU.uSpanY
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uRise;
+      uniform float uDissolve;
+      uniform float uOpacity;
+      uniform float uMotion;
+      uniform float uBaseY;
+      uniform float uSpanY;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      ${GLSL_NOISE3}
+      void main() {
+        if (uOpacity < 0.006) discard;
+        float t = uTime * uMotion;
+        float hNorm = clamp((vWorldPos.y - uBaseY) / max(uSpanY, 0.5), 0.0, 1.0);
+        float n = noise3(vWorldPos * 1.9 + vec3(-t * 0.45, -t * 0.32, t * 0.25));
+        float env = (1.0 - smoothstep(uRise * 1.32 - 0.16, uRise * 1.32 + 0.04, hNorm + (n - 0.5) * 0.16))
+          * smoothstep(uDissolve * 1.28 - 0.12, uDissolve * 1.28 + 0.08, hNorm * 0.65 + n * 0.35);
+        if (env < 0.01) discard;
+
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float fres = pow(1.0 - ndv, 2.05);
+        float spec = pow(max(dot(N, normalize(vec3(0.35, 0.78, 0.52) + V)), 0.0), 28.0);
+        vec3 col = mix(vec3(0.16, 0.48, 0.62), vec3(0.84, 0.97, 1.00), clamp(fres * 0.85 + spec * 0.6, 0.0, 1.0));
+        col += vec3(0.96, 0.82, 0.48) * pow(n, 2.4) * fres * 0.45;
+        float alpha = (0.04 + 0.52 * fres + 0.24 * spec) * (0.76 + 0.24 * n) * env * uOpacity;
+        if (alpha < 0.006) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const auraSphereMesh = new THREE.Mesh(auraSphereGeo, auraSphereMat);
+  auraSphereMesh.renderOrder = 11;
+  center.add(auraSphereMesh);
+
+  // B. Organic Flowing Song-Ink & Moonlit-Vapor Taiji Yin-Yang Vortex Core
+  const coreGeo = new THREE.CircleGeometry(1.32, 64);
   const coreMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -122,7 +189,7 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
       varying vec2 vLocalXY;
       varying vec3 vWorldPos;
       void main() {
-        vLocalXY = position.xy / 1.28;
+        vLocalXY = position.xy / 1.32;
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
@@ -160,47 +227,41 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
           * (1.0 - smoothstep(disCut + 0.05, disCut + 0.18, disField));
         float spark = pow(noise3(vWorldPos * 7.2 + vec3(0.0, -t * 2.2, 0.0)), 4.0) * disRim * 2.4;
 
-        // Rotate local coordinates smoothly for serene Yin-Yang revolution
+        // Rotate smoothly + gentle organic swirling ink mist distortion (never rigid flat pie-chart!)
         float ang = -t * 0.42;
         float ca = cos(ang), sa = sin(ang);
-        vec2 p = vec2(ca * vLocalXY.x - sa * vLocalXY.y, sa * vLocalXY.x + ca * vLocalXY.y);
+        vec2 pRaw = vec2(ca * vLocalXY.x - sa * vLocalXY.y, sa * vLocalXY.x + ca * vLocalXY.y);
+        float swirl1 = noise3(vec3(pRaw * 2.8, t * 0.36));
+        float swirl2 = noise3(vec3(pRaw * 5.6 + 2.4, -t * 0.48));
+        vec2 p = pRaw + vec2(swirl1 - 0.5, swirl2 - 0.5) * 0.075 * smoothstep(0.18, 0.92, r);
 
-        float dTop = length(p - vec2(0.0, 0.5));
-        float dBot = length(p - vec2(0.0, -0.5));
+        float dTop = length(p - vec2(0.0, 0.48));
+        float dBot = length(p - vec2(0.0, -0.48));
         float dYang = (p.y >= 0.0)
-          ? (p.x >= 0.0 ? max(p.x, 0.5 - dTop) : (0.5 - dTop))
-          : (p.x <= 0.0 ? min(p.x, dBot - 0.5) : (dBot - 0.5));
-        float yang = smoothstep(-0.024, 0.024, dYang);
+          ? (p.x >= 0.0 ? max(p.x, 0.48 - dTop) : (0.48 - dTop))
+          : (p.x <= 0.0 ? min(p.x, dBot - 0.48) : (dBot - 0.48));
+        float yang = smoothstep(-0.042, 0.042, dYang);
 
-        float topEye = 1.0 - smoothstep(0.115, 0.145, dTop);
-        float botEye = 1.0 - smoothstep(0.115, 0.145, dBot);
-        yang = mix(yang, 0.0, topEye);
-        yang = mix(yang, 1.0, botEye);
-
-        float swirl = noise3(vec3(p * 3.1, t * 0.32));
+        // Flowing Song celadon-indigo ink (Yin) vs ethereal moonlit-vapor silver-jade (Yang)
         float dome = sqrt(max(0.0, 1.0 - r * r));
-        vec3 yinCol  = mix(vec3(0.04, 0.15, 0.25), vec3(0.14, 0.37, 0.50), swirl * 0.62 + (1.0 - dome) * 0.38);
-        vec3 yangCol = mix(vec3(0.54, 0.82, 0.93), vec3(0.93, 0.98, 1.00), swirl * 0.42 + dome * 0.58);
+        vec3 yinCol  = mix(vec3(0.05, 0.18, 0.29), vec3(0.16, 0.43, 0.56), swirl1 * 0.62 + swirl2 * 0.24 + (1.0 - dome) * 0.26);
+        vec3 yangCol = mix(vec3(0.56, 0.84, 0.94), vec3(0.95, 0.99, 1.00), swirl1 * 0.42 + dome * 0.58);
         vec3 col = mix(yinCol, yangCol, yang);
 
+        // Luminous liquid-gold & frost-cyan S-curve Qi meridian + soft misty feathered rim!
         vec3 frostCol = vec3(0.78, 0.96, 1.00);
-        vec3 goldCol  = vec3(0.96, 0.80, 0.44);
-        float sSeam = exp(-pow(dYang * 24.0, 2.0)) * (1.0 - smoothstep(0.92, 1.0, r));
-        float outerRim = exp(-pow((r - 0.95) * 20.0, 2.0));
-        float eyeHaloBot = exp(-pow(dBot * 6.5, 2.0));
-        float eyeRingTop = exp(-pow((dTop - 0.135) * 32.0, 2.0));
-
-        col = mix(col, mix(goldCol, frostCol, 0.18), botEye * 0.88);
-        col = mix(col, vec3(0.05, 0.17, 0.28), topEye * 0.85);
-        col += goldCol * (sSeam * 0.55 + eyeHaloBot * 0.42);
-        col = mix(col, vec3(0.14, 0.42, 0.56), outerRim * 0.38);
-        col += frostCol * (sSeam * 0.26 + outerRim * 0.52 + eyeRingTop * 0.58);
+        vec3 goldCol  = vec3(0.95, 0.80, 0.45);
+        float sSeam = exp(-pow(dYang * 18.0, 2.0)) * (1.0 - smoothstep(0.84, 1.0, r));
+        float mistRim = exp(-pow((r - 0.90 + (swirl1 - 0.5) * 0.06) * 14.0, 2.0));
+        col += goldCol * sSeam * 0.52;
+        col += frostCol * (sSeam * 0.30 + mistRim * 0.58);
         col += frostCol * riseRim * 0.85 * (1.0 - smoothstep(0.84, 1.0, uRise));
-        col += mix(frostCol, goldCol, 0.65) * (disRim * 0.90 + spark) * smoothstep(0.01, 0.14, uDissolve);
+        col += mix(frostCol, goldCol, 0.64) * (disRim * 0.90 + spark) * smoothstep(0.01, 0.14, uDissolve);
 
-        float edgeFade = 1.0 - smoothstep(0.94, 1.0, r);
-        float baseAlpha = mix(0.62, 0.72, yang) * (0.78 + 0.22 * (1.0 - dome)) + outerRim * 0.26 + sSeam * 0.18;
-        float alpha = clamp(baseAlpha, 0.0, 0.92) * edgeFade * uOpacity;
+        // Organic mist-feathered border (zero razor-sharp sticker rim!)
+        float mistEdge = 1.0 - smoothstep(0.82, 1.0, r + (swirl1 - 0.5) * 0.12);
+        float baseAlpha = mix(0.46, 0.56, yang) * (0.72 + 0.28 * swirl2) + sSeam * 0.24 + mistRim * 0.20;
+        float alpha = clamp(baseAlpha, 0.0, 0.84) * mistEdge * uOpacity;
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
@@ -212,110 +273,66 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
   coreMesh.renderOrder = 10;
   center.add(coreMesh);
 
-  // B. Counter-Rotating 3D Xiantian Bagua Trigram Celestial Ring (乾兑离震巽坎艮坤)
-  const baguaGeo = new THREE.RingGeometry(1.38, 1.96, 72);
-  const baguaMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: {
-      uTime: sharedU.uTime,
-      uRise: sharedU.uRise,
-      uDissolve: sharedU.uDissolve,
-      uOpacity: sharedU.uOpacity,
-      uMotion: sharedU.uMotion,
-      uBaseY: sharedU.uBaseY,
-      uSpanY: sharedU.uSpanY
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vLocalXY;
-      varying vec3 vWorldPos;
-      void main() {
-        vLocalXY = position.xy / 1.96;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uRise;
-      uniform float uDissolve;
-      uniform float uOpacity;
-      uniform float uMotion;
-      uniform float uBaseY;
-      uniform float uSpanY;
-      varying vec2 vLocalXY;
-      varying vec3 vWorldPos;
+  // C. Real 3D Orbiting Yin & Yang Fish-Eye Pearls (`阴阳双目珠`) with true 3D Z-parallax!
+  const eyeGeo = new THREE.SphereGeometry(0.17, 22, 16);
+  function makePearlMat(coreHex, rimHex) {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      uniforms: {
+        uOpacity: sharedU.uOpacity,
+        uRise: sharedU.uRise,
+        uDissolve: sharedU.uDissolve,
+        uCore: { value: new THREE.Color(coreHex) },
+        uRim: { value: new THREE.Color(rimHex) }
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        uniform float uRise;
+        uniform float uDissolve;
+        uniform vec3 uCore;
+        uniform vec3 uRim;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        void main() {
+          if (uOpacity < 0.006) discard;
+          vec3 N = normalize(vWorldNormal);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float fres = pow(1.0 - ndv, 1.6);
+          vec3 col = mix(uCore, uRim, clamp(fres * 0.85, 0.0, 1.0));
+          float env = smoothstep(0.20, 0.88, uRise) * (1.0 - smoothstep(0.12, 0.86, uDissolve));
+          float a = (0.72 + 0.24 * fres) * env * uOpacity;
+          if (a < 0.008) discard;
+          gl_FragColor = vec4(col, clamp(a, 0.0, 0.94));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+  }
+  const yangPearlMat = makePearlMat(0xd6a444, 0xf6e2a4);
+  const yinPearlMat = makePearlMat(0x0b293e, 0xb6eefc);
+  const yangPearl = new THREE.Mesh(eyeGeo, yangPearlMat);
+  const yinPearl = new THREE.Mesh(eyeGeo, yinPearlMat);
+  yangPearl.renderOrder = 11;
+  yinPearl.renderOrder = 11;
+  center.add(yangPearl, yinPearl);
 
-      float trigramCode(float idx) {
-        if (idx < 0.5) return 7.0;
-        if (idx < 1.5) return 6.0;
-        if (idx < 2.5) return 5.0;
-        if (idx < 3.5) return 4.0;
-        if (idx < 4.5) return 0.0;
-        if (idx < 5.5) return 1.0;
-        if (idx < 6.5) return 2.0;
-        return 3.0;
-      }
-
-      void main() {
-        float r = length(vLocalXY);
-        if (r < 0.70 || r > 1.0 || uOpacity < 0.006) discard;
-        float t = uTime * uMotion;
-
-        float hNorm = clamp((vWorldPos.y - uBaseY) / max(uSpanY, 0.5), 0.0, 1.0);
-        float env = (1.0 - smoothstep(uRise * 1.32 - 0.16, uRise * 1.32 + 0.04, hNorm))
-          * smoothstep(uDissolve * 1.28 - 0.12, uDissolve * 1.28 + 0.08, hNorm);
-        if (env < 0.01) discard;
-
-        float theta = mod(atan(vLocalXY.y, vLocalXY.x) - 1.5707963 - t * 0.22 + 6.2831853, 6.2831853);
-        float sectorPos = theta / 0.78539816;
-        float octIdx = floor(mod(sectorPos + 0.5, 8.0));
-        float localF = fract(sectorPos + 0.5) - 0.5;
-
-        float code = trigramCode(octIdx);
-        float b0 = floor(mod(code, 2.0));
-        float b1 = floor(mod(floor(code * 0.5), 2.0));
-        float b2 = floor(mod(floor(code * 0.25), 2.0));
-
-        float span = 1.0 - smoothstep(0.28, 0.34, abs(localF));
-        float gap = smoothstep(0.045, 0.085, abs(localF));
-        float bar0 = smoothstep(0.755, 0.768, r) * (1.0 - smoothstep(0.798, 0.811, r)) * span * mix(gap, 1.0, b0);
-        float bar1 = smoothstep(0.828, 0.841, r) * (1.0 - smoothstep(0.871, 0.884, r)) * span * mix(gap, 1.0, b1);
-        float bar2 = smoothstep(0.900, 0.913, r) * (1.0 - smoothstep(0.943, 0.956, r)) * span * mix(gap, 1.0, b2);
-        float trigrams = max(bar0, max(bar1, bar2));
-
-        float innerLine = exp(-pow((r - 0.722) * 48.0, 2.0));
-        float outerLine = exp(-pow((r - 0.978) * 44.0, 2.0));
-        float divLine = exp(-pow((0.5 - abs(localF)) * 34.0, 2.0)) * smoothstep(0.72, 0.76, r) * (1.0 - smoothstep(0.95, 0.98, r)) * 0.45;
-        float ringTint = smoothstep(0.71, 0.75, r) * (1.0 - smoothstep(0.95, 0.99, r)) * 0.14;
-
-        // Rich celadon-indigo trigrams with balanced antique-gold sheen so ALL 8 trigrams stay crisp 360° over twilight mist!
-        float shimmer = 0.88 + 0.12 * sin(theta * 2.0 + t * 1.4);
-        vec3 deepJade = vec3(0.07, 0.25, 0.36);
-        vec3 frostCol = vec3(0.74, 0.94, 1.00);
-        vec3 goldCol  = vec3(0.92, 0.76, 0.40);
-        float goldWave = 0.5 + 0.5 * sin(octIdx * 0.785 + t * 0.85);
-        vec3 barCol = mix(deepJade, goldCol, 0.12 + goldWave * 0.18);
-        vec3 col = mix(deepJade * 0.9, barCol, clamp(trigrams * 1.15, 0.0, 1.0));
-        col = mix(col, mix(frostCol, goldCol, 0.55), clamp(innerLine + outerLine + divLine, 0.0, 1.0) * 0.68);
-
-        float alpha = (ringTint + trigrams * 0.82 + innerLine * 0.58 + outerLine * 0.64 + divLine * 0.65) * shimmer * env * uOpacity;
-        if (alpha < 0.008) discard;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.86));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  });
-  const baguaMesh = new THREE.Mesh(baguaGeo, baguaMat);
-  baguaMesh.position.z = 0.06;
-  baguaMesh.renderOrder = 10;
-  center.add(baguaMesh);
-
-  // C. Dual Inclined 3D Gyroscopic Astrolabe Rings
-  function makeGyroMaterial(goldBias, speed) {
+  // D. Dual-Plane 3D Tilted Xiantian Bagua Trigram Celestial Ring (front crisp + rear mist echo!)
+  const baguaGeo = new THREE.RingGeometry(1.44, 2.02, 72);
+  function makeBaguaMat(alphaMult) {
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -328,14 +345,13 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
         uMotion: sharedU.uMotion,
         uBaseY: sharedU.uBaseY,
         uSpanY: sharedU.uSpanY,
-        uGoldBias: { value: goldBias },
-        uSpeed: { value: speed }
+        uAlphaMult: { value: alphaMult }
       },
       vertexShader: /* glsl */ `
-        varying vec2 vUv;
+        varying vec2 vLocalXY;
         varying vec3 vWorldPos;
         void main() {
-          vUv = uv;
+          vLocalXY = position.xy / 2.02;
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -349,45 +365,137 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
         uniform float uMotion;
         uniform float uBaseY;
         uniform float uSpanY;
-        uniform float uGoldBias;
-        uniform float uSpeed;
-        varying vec2 vUv;
+        uniform float uAlphaMult;
+        varying vec2 vLocalXY;
         varying vec3 vWorldPos;
+
+        float trigramCode(float idx) {
+          if (idx < 0.5) return 7.0;
+          if (idx < 1.5) return 6.0;
+          if (idx < 2.5) return 5.0;
+          if (idx < 3.5) return 4.0;
+          if (idx < 4.5) return 0.0;
+          if (idx < 5.5) return 1.0;
+          if (idx < 6.5) return 2.0;
+          return 3.0;
+        }
+
         void main() {
-          if (uOpacity < 0.006) discard;
+          float r = length(vLocalXY);
+          if (r < 0.71 || r > 1.0 || uOpacity < 0.006) discard;
           float t = uTime * uMotion;
+
           float hNorm = clamp((vWorldPos.y - uBaseY) / max(uSpanY, 0.5), 0.0, 1.0);
           float env = (1.0 - smoothstep(uRise * 1.32 - 0.16, uRise * 1.32 + 0.04, hNorm))
             * smoothstep(uDissolve * 1.28 - 0.12, uDissolve * 1.28 + 0.08, hNorm);
           if (env < 0.01) discard;
-          float pulse = 0.36 + 0.64 * pow(0.5 + 0.5 * sin(vUv.x * 12.56637 - t * uSpeed), 2.0);
-          vec3 col = mix(vec3(0.14, 0.44, 0.58), vec3(0.94, 0.79, 0.44), clamp(uGoldBias * 0.72 + pulse * 0.45, 0.0, 1.0));
-          col = mix(col, vec3(0.84, 0.96, 1.0), pulse * 0.28);
-          float alpha = (0.34 + 0.42 * pulse) * env * uOpacity;
-          if (alpha < 0.006) discard;
-          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.76));
+
+          float theta = mod(atan(vLocalXY.y, vLocalXY.x) - 1.5707963 - t * 0.20 + 6.2831853, 6.2831853);
+          float sectorPos = theta / 0.78539816;
+          float octIdx = floor(mod(sectorPos + 0.5, 8.0));
+          float localF = fract(sectorPos + 0.5) - 0.5;
+
+          float code = trigramCode(octIdx);
+          float b0 = floor(mod(code, 2.0));
+          float b1 = floor(mod(floor(code * 0.5), 2.0));
+          float b2 = floor(mod(floor(code * 0.25), 2.0));
+
+          float span = 1.0 - smoothstep(0.28, 0.34, abs(localF));
+          float gap = smoothstep(0.045, 0.085, abs(localF));
+          float bar0 = smoothstep(0.758, 0.770, r) * (1.0 - smoothstep(0.798, 0.810, r)) * span * mix(gap, 1.0, b0);
+          float bar1 = smoothstep(0.830, 0.842, r) * (1.0 - smoothstep(0.870, 0.882, r)) * span * mix(gap, 1.0, b1);
+          float bar2 = smoothstep(0.902, 0.914, r) * (1.0 - smoothstep(0.942, 0.954, r)) * span * mix(gap, 1.0, b2);
+          float trigrams = max(bar0, max(bar1, bar2));
+
+          float innerLine = exp(-pow((r - 0.728) * 52.0, 2.0));
+          float outerLine = exp(-pow((r - 0.976) * 44.0, 2.0));
+          float mistBand = smoothstep(0.71, 0.76, r) * (1.0 - smoothstep(0.94, 1.0, r)) * 0.11;
+
+          vec3 deepJade = vec3(0.07, 0.25, 0.36);
+          vec3 frostCol = vec3(0.76, 0.95, 1.00);
+          vec3 goldCol  = vec3(0.93, 0.78, 0.42);
+          float shimmer = 0.86 + 0.14 * sin(octIdx * 0.785 + t * 1.1);
+          vec3 barCol = mix(deepJade, goldCol, 0.14 + 0.12 * (0.5 + 0.5 * sin(octIdx * 1.2 + t * 0.7)));
+          vec3 col = mix(deepJade * 0.85, barCol, clamp(trigrams * 1.2, 0.0, 1.0));
+          col = mix(col, mix(frostCol, goldCol, 0.52), clamp(innerLine + outerLine, 0.0, 1.0) * 0.65);
+
+          float alpha = (mistBand + trigrams * 0.88 + innerLine * 0.50 + outerLine * 0.54) * shimmer * uAlphaMult * env * uOpacity;
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.84));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
       `
     });
   }
+  const baguaPlane = new THREE.Group();
+  const baguaFrontMat = makeBaguaMat(1.0);
+  const baguaBackMat = makeBaguaMat(0.32);
+  const baguaFront = new THREE.Mesh(baguaGeo, baguaFrontMat);
+  const baguaBack = new THREE.Mesh(baguaGeo, baguaBackMat);
+  baguaFront.position.z = 0.10;
+  baguaBack.position.z = -0.18;
+  baguaBack.scale.setScalar(1.05);
+  baguaFront.renderOrder = 10;
+  baguaBack.renderOrder = 9;
+  baguaPlane.add(baguaBack, baguaFront);
+  center.add(baguaPlane);
 
-  const gyroGeoA = new THREE.TorusGeometry(2.08, 0.022, 8, 84);
-  const gyroGeoB = new THREE.TorusGeometry(1.74, 0.017, 8, 72);
-  const gyroMatA = makeGyroMaterial(0.28, 1.65);
-  const gyroMatB = makeGyroMaterial(0.62, -2.05);
-  const gyroMeshA = new THREE.Mesh(gyroGeoA, gyroMatA);
-  const gyroMeshB = new THREE.Mesh(gyroGeoB, gyroMatB);
-  gyroMeshA.rotation.set(0.96, 0.34, 0.0);
-  gyroMeshB.rotation.set(-1.08, -0.44, 0.5);
-  gyroMeshA.renderOrder = 11;
-  gyroMeshB.renderOrder = 11;
-  center.add(gyroMeshA, gyroMeshB);
+  // E. Gossamer-Thin Inclined 3D Gyroscopic Meridian Ring (subtle celestial accent)
+  const gyroGeo = new THREE.TorusGeometry(2.14, 0.015, 8, 84);
+  const gyroMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: sharedU.uTime,
+      uRise: sharedU.uRise,
+      uDissolve: sharedU.uDissolve,
+      uOpacity: sharedU.uOpacity,
+      uMotion: sharedU.uMotion,
+      uBaseY: sharedU.uBaseY,
+      uSpanY: sharedU.uSpanY
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uRise;
+      uniform float uDissolve;
+      uniform float uOpacity;
+      uniform float uMotion;
+      uniform float uBaseY;
+      uniform float uSpanY;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        if (uOpacity < 0.006) discard;
+        float t = uTime * uMotion;
+        float hNorm = clamp((vWorldPos.y - uBaseY) / max(uSpanY, 0.5), 0.0, 1.0);
+        float env = (1.0 - smoothstep(uRise * 1.32 - 0.16, uRise * 1.32 + 0.04, hNorm))
+          * smoothstep(uDissolve * 1.28 - 0.12, uDissolve * 1.28 + 0.08, hNorm);
+        if (env < 0.01) discard;
+        float pulse = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(vUv.x * 12.56637 - t * 1.7), 2.0);
+        vec3 col = mix(vec3(0.18, 0.50, 0.64), vec3(0.95, 0.80, 0.46), pulse * 0.65);
+        float alpha = (0.24 + 0.42 * pulse) * env * uOpacity;
+        if (alpha < 0.006) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.66));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const gyroMesh = new THREE.Mesh(gyroGeo, gyroMat);
+  gyroMesh.rotation.set(1.04, 0.38, 0.0);
+  gyroMesh.renderOrder = 11;
+  center.add(gyroMesh);
 
-  // D. Twin 3D Needle-Tapered Helical Yin/Yang Qi Ribbons orbiting the core
-  function buildTaperedOrbitRibbon(phaseOffset, tiltX, tiltZ, radius) {
-    const segs = 56;
+  // F. Sweeping Gossamer 3D Yin-Yang Cloud-Silk Ribbons (matching Master's flowing silk language!)
+  function buildCloudSilkRibbon(phaseOffset, tiltX, tiltZ, radius) {
+    const segs = 64;
     const pos = new Float32Array((segs + 1) * 2 * 3);
     const uvs = new Float32Array((segs + 1) * 2 * 2);
     const idx = [];
@@ -399,9 +507,9 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
     const qTilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, tiltZ));
 
     const evalPt = (u, out) => {
-      const a = phaseOffset + u * Math.PI * 1.42;
-      const r = radius * (0.92 + 0.14 * Math.sin(u * Math.PI));
-      const y = Math.sin(u * Math.PI * 2.0) * 0.56;
+      const a = phaseOffset + u * Math.PI * 1.62;
+      const r = radius * (0.86 + 0.24 * Math.sin(u * Math.PI));
+      const y = Math.sin(u * Math.PI * 2.0) * 0.84;
       out.set(Math.cos(a) * r, y, Math.sin(a) * r).applyQuaternion(qTilt);
     };
 
@@ -412,7 +520,7 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
       tan.subVectors(pNxt, pCur).normalize();
       rad.copy(pCur).normalize();
       side.crossVectors(tan, rad).normalize();
-      const halfW = Math.pow(Math.sin(u * Math.PI), 0.85) * 0.145;
+      const halfW = Math.pow(Math.sin(u * Math.PI), 0.78) * 0.24;
       const b = i * 6;
       pos[b] = pCur.x - side.x * halfW;
       pos[b + 1] = pCur.y - side.y * halfW;
@@ -435,7 +543,7 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
     return g;
   }
 
-  function makeOrbitRibbonMaterial(colAHex, colBHex) {
+  function makeSilkRibbonMaterial(colAHex, colBHex) {
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -465,14 +573,15 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
         void main() {
           if (uOpacity < 0.006) discard;
           float t = uTime * uMotion;
-          float core = exp(-pow((vUv.y - 0.5) * 3.6, 2.0));
-          float tip = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
-          float flow = 0.5 + 0.5 * sin(vUv.x * 11.0 - t * 2.8);
-          vec3 col = mix(uColA, uColB, clamp(flow * 0.68 + uDissolve * 0.4, 0.0, 1.0));
+          float core = pow(sin(clamp(vUv.y, 0.0, 1.0) * 3.14159), 0.80);
+          float tip = smoothstep(0.0, 0.24, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
+          float flow = 0.5 + 0.5 * sin(vUv.x * 11.0 - t * 2.4);
+          vec3 col = mix(uColA, uColB, clamp(flow * 0.65 + uDissolve * 0.4, 0.0, 1.0));
+          col = mix(col, vec3(0.84, 0.96, 1.0), core * 0.34);
           float env = smoothstep(0.14, 0.90, uRise) * (1.0 - smoothstep(0.08, 0.88, uDissolve));
-          float a = core * tip * (0.34 + 0.42 * flow) * env * uOpacity;
+          float a = core * tip * (0.24 + 0.38 * flow) * env * uOpacity;
           if (a < 0.006) discard;
-          gl_FragColor = vec4(col, clamp(a, 0.0, 0.68));
+          gl_FragColor = vec4(col, clamp(a, 0.0, 0.58));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -481,16 +590,63 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
   }
 
   const ribbonsGroup = new THREE.Group();
-  const ribbonGeoYang = buildTaperedOrbitRibbon(0.0, 0.48, 0.28, 1.72);
-  const ribbonGeoYin = buildTaperedOrbitRibbon(Math.PI, -0.52, -0.30, 1.84);
-  const ribbonMatYang = makeOrbitRibbonMaterial(0x287894, 0xf2d07c);
-  const ribbonMatYin = makeOrbitRibbonMaterial(0x164a62, 0x9ce2f4);
+  const ribbonGeoYang = buildCloudSilkRibbon(0.0, 0.52, 0.30, 1.98);
+  const ribbonGeoYin = buildCloudSilkRibbon(Math.PI, -0.56, -0.32, 2.12);
+  const ribbonMatYang = makeSilkRibbonMaterial(0x1f627c, 0xf3d27d);
+  const ribbonMatYin = makeSilkRibbonMaterial(0x164a62, 0xc2f2ff);
   const ribbonYangMesh = new THREE.Mesh(ribbonGeoYang, ribbonMatYang);
   const ribbonYinMesh = new THREE.Mesh(ribbonGeoYin, ribbonMatYin);
   ribbonYangMesh.renderOrder = 11;
   ribbonYinMesh.renderOrder = 11;
   ribbonsGroup.add(ribbonYangMesh, ribbonYinMesh);
   center.add(ribbonsGroup);
+
+  // G. 28 Orbiting Yin-Yang Stardust Pearls trailing the Taiji celestial vortex
+  const SPARK_N = 28;
+  const sparkPos = new Float32Array(SPARK_N * 3);
+  const sparkSeed = new Float32Array(SPARK_N);
+  for (let i = 0; i < SPARK_N; i++) sparkSeed[i] = (i * 0.6180339) % 1;
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  sparkGeo.setAttribute('aSeed', new THREE.BufferAttribute(sparkSeed, 1));
+  const sparkMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uOpacity: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.8) }
+    },
+    vertexShader: /* glsl */ `
+      attribute float aSeed;
+      uniform float uPixelRatio;
+      varying float vSeed;
+      void main() {
+        vSeed = aSeed;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp((15.0 * (0.52 + 0.48 * aSeed) * uPixelRatio) / max(-mv.z, 1.0), 2.0, 11.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      varying float vSeed;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float r = length(c);
+        if (r > 0.5) discard;
+        float g = exp(-r * r * 26.0);
+        vec3 col = mix(vec3(0.76, 0.95, 1.0), vec3(0.98, 0.86, 0.54), vSeed);
+        float a = g * uOpacity;
+        if (a < 0.005) discard;
+        gl_FragColor = vec4(col, a);
+      }
+    `
+  });
+  const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+  sparkPoints.renderOrder = 11;
+  center.add(sparkPoints);
 
   let lastT = -1;
 
@@ -522,17 +678,35 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
     }
 
     const motion = reduced ? 0.0 : 1.0;
-    center.rotation.y = -wingSign * 0.28 + (reduced ? 0.0 : Math.sin(t * 0.52) * 0.11);
-    center.rotation.x = reduced ? 0.0 : Math.sin(t * 0.42) * 0.08;
+    center.rotation.y = -wingSign * 0.30 + (reduced ? 0.0 : Math.sin(t * 0.52) * 0.12);
+    center.rotation.x = 0.08 + (reduced ? 0.0 : Math.sin(t * 0.42) * 0.08);
+    baguaPlane.rotation.x = reduced ? 0.0 : Math.sin(t * 0.38) * 0.14;
+    baguaPlane.rotation.y = reduced ? 0.0 : Math.cos(t * 0.34) * 0.12;
+
+    // Orbit the 3D Yin & Yang fish-eye pearls in exact lockstep with the core rotation + Z-depth!
+    const pearlAng = (reduced ? 0.0 : t * 0.42);
+    const eyeR = 0.63;
+    const sinA = Math.sin(pearlAng), cosA = Math.cos(pearlAng);
+    yinPearl.position.set(-sinA * eyeR, cosA * eyeR, 0.16 + 0.08 * cosA);
+    yangPearl.position.set(sinA * eyeR, -cosA * eyeR, 0.16 - 0.08 * cosA);
 
     if (!reduced) {
-      gyroMeshA.rotation.z += dt * 0.48;
-      gyroMeshA.rotation.y = 0.34 + Math.sin(t * 0.45) * 0.22;
-      gyroMeshB.rotation.z -= dt * 0.56;
-      gyroMeshB.rotation.y = -0.44 + Math.cos(t * 0.40) * 0.22;
-      ribbonsGroup.rotation.y += dt * 0.62;
-      ribbonsGroup.rotation.z = Math.sin(t * 0.65) * 0.20;
+      gyroMesh.rotation.z += dt * 0.48;
+      gyroMesh.rotation.y = 0.38 + Math.sin(t * 0.45) * 0.24;
+      ribbonsGroup.rotation.y += dt * 0.54;
+      ribbonsGroup.rotation.z = Math.sin(t * 0.62) * 0.22;
     }
+
+    const sp = sparkGeo.attributes.position;
+    for (let i = 0; i < SPARK_N; i++) {
+      const s = sparkSeed[i];
+      const ang = s * Math.PI * 16.0 + (reduced ? 0.0 : t * (0.42 + s * 0.36));
+      const tilt = (s - 0.5) * 1.4;
+      const rad = 1.45 + Math.sin(s * 9.0 + t * 0.6) * 0.65;
+      sp.setXYZ(i, Math.cos(ang) * rad, Math.sin(ang * 1.2 + tilt) * rad * 0.72, Math.sin(ang) * rad * 0.68);
+    }
+    sp.needsUpdate = true;
+    sparkMat.uniforms.uOpacity.value = op * (1.0 - dis * 0.75) * 0.58;
 
     sharedU.uTime.value = t;
     sharedU.uRise.value = rise;
@@ -553,18 +727,24 @@ export function createSummitTaijiPhantom({ THREE, scene }) {
     scene.remove(root);
     haloGeo.dispose();
     haloMat.dispose();
+    auraSphereGeo.dispose();
+    auraSphereMat.dispose();
     coreGeo.dispose();
     coreMat.dispose();
+    eyeGeo.dispose();
+    yangPearlMat.dispose();
+    yinPearlMat.dispose();
     baguaGeo.dispose();
-    baguaMat.dispose();
-    gyroGeoA.dispose();
-    gyroGeoB.dispose();
-    gyroMatA.dispose();
-    gyroMatB.dispose();
+    baguaFrontMat.dispose();
+    baguaBackMat.dispose();
+    gyroGeo.dispose();
+    gyroMat.dispose();
     ribbonGeoYang.dispose();
     ribbonGeoYin.dispose();
     ribbonMatYang.dispose();
     ribbonMatYin.dispose();
+    sparkGeo.dispose();
+    sparkMat.dispose();
   }
 
   return { root, update, dispose };

@@ -2,9 +2,9 @@ import { VIEW, HIT, CONVERGE, CLEAR, SEAL } from './summit-walk.js?v=2';
 import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=8';
 import { createSummitStarfall } from './summit-starfall.js?v=3';
 import { createSummitWaterVeils } from './summit-veils.js?v=3';
-import { createSummitBeamsPhantom } from './summit-beams-phantom.js?v=1';
+import { createSummitBeamsPhantom } from './summit-beams-phantom.js?v=2';
 import { createSummitMasterPhantom } from './summit-master-phantom.js?v=3';
-import { createSummitTaijiPhantom } from './summit-taiji-phantom.js?v=3';
+import { createSummitTaijiPhantom } from './summit-taiji-phantom.js?v=4';
 import { createSummitFeishuSpirit } from './summit-feishu-spirit.js?v=4';
 
 /**
