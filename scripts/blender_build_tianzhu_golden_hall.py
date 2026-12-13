@@ -317,6 +317,29 @@ def add_cyl(bm, cx, cy, z0, z1, r0, r1=None, segs=12):
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r0, radius2=r1, depth=h, matrix=m)
 
 
+def add_sloped_prism_y(bm, x_center, width_x, y_south, y_north, z_south_bot, z_south_top, z_north_bot, z_north_top):
+    """Plumb-ended sloped masonry prism running from y_south (-Y) upward to y_north (+Y)."""
+    x0 = x_center - width_x * 0.5
+    x1 = x_center + width_x * 0.5
+    v0 = bm.verts.new((x0, y_south, z_south_bot))
+    v1 = bm.verts.new((x1, y_south, z_south_bot))
+    v2 = bm.verts.new((x1, y_south, z_south_top))
+    v3 = bm.verts.new((x0, y_south, z_south_top))
+    v4 = bm.verts.new((x0, y_north, z_north_bot))
+    v5 = bm.verts.new((x1, y_north, z_north_bot))
+    v6 = bm.verts.new((x1, y_north, z_north_top))
+    v7 = bm.verts.new((x0, y_north, z_north_top))
+    for quad in (
+        (v0, v1, v2, v3),  # south (-Y)
+        (v5, v4, v7, v6),  # north (+Y)
+        (v4, v5, v1, v0),  # bottom (-Z)
+        (v3, v2, v6, v7),  # top sloped surface
+        (v4, v0, v3, v7),  # left (-X)
+        (v1, v5, v6, v2),  # right (+X)
+    ):
+        bm.faces.new(quad)
+
+
 def apply_box_uvs(bm, scale=0.35):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
@@ -507,8 +530,9 @@ def build_wudian_copper_roof(
             p_cs, t_cs = _eval_hip(0.41)
             add_roof_guardian_beast(bm_gild, p_cs, t_cs, is_chui_shou=True)
 
-            # Delicate hanging bronze wind-bell (檐角铜铃) tucked beneath each upturned corner!
+            # Delicate hanging bronze wind-bell (檐角铜铃) anchored by a slender suspension rod into the eave soffit!
             bell_p = roof_pt(side_ref, u_corner, 1.0, 0.30)
+            add_cyl(bm_gild, bell_p.x, bell_p.y, bell_p.z + 0.03, bell_p.z + 0.20, 0.014, 0.014, segs=6)
             add_cyl(bm_gild, bell_p.x, bell_p.y, bell_p.z - 0.16, bell_p.z + 0.04, 0.065, 0.032, segs=8)
 
     # Authentic Ming Imperial Straight Bronze Main Ridge (正脊) + Twin Sculpted Dragon Chiwen Finials (龙头螭吻)!
@@ -558,34 +582,53 @@ def add_bronze_lattice_bay(bm_bronze, bm_gild, x_center, y_face, z_bot, z_top, b
 
     for li in range(n_leaves):
         lx = x_center - bay_w * 0.5 + (li + 0.5) * lw
-        # Slight ceremonial ajar recess on the central pair of doors so the eternal-lamp shrine glows warmly!
-        dy_open = 0.22 if (is_center and li in (1, 2)) else 0.0
-        yf = y_face + dy_open
+        # Ceremonial inward hinge swing on the central pair of doors (anchored to outer hinge stiles — ZERO detached leaves!)
+        hinge_x = lx
+        hinge_ang = 0.0
+        if is_center and li == 1:
+            hinge_x = lx - lw * 0.45
+            hinge_ang = math.radians(34.0)
+        elif is_center and li == 2:
+            hinge_x = lx + lw * 0.45
+            hinge_ang = -math.radians(34.0)
+
+        def _add_leaf_box(bm, cx_l, dy_l, cz_l, sx, sy, sz, rot_l=(0.0, 0.0, 0.0)):
+            m_local = (
+                Matrix.Translation((cx_l - hinge_x, dy_l, cz_l))
+                @ Euler(rot_l, "XYZ").to_matrix().to_4x4()
+                @ Matrix.Diagonal((sx, sy, sz, 1.0))
+            )
+            m_world = (
+                Matrix.Translation((hinge_x, y_face, 0.0))
+                @ Matrix.Rotation(hinge_ang, 4, "Z")
+                @ m_local
+            )
+            bmesh.ops.create_cube(bm, size=1.0, matrix=m_world)
 
         # Outer vertical stiles & horizontal rails
-        add_box(bm_bronze, lx - lw * 0.45, yf, z_bot + h * 0.5, 0.065, d, h)
-        add_box(bm_bronze, lx + lw * 0.45, yf, z_bot + h * 0.5, 0.065, d, h)
-        add_box(bm_bronze, lx, yf, z_bot + apron_h, lw * 0.92, d, 0.075)
-        add_box(bm_bronze, lx, yf, z_bot + 0.05, lw * 0.92, d, 0.10)
+        _add_leaf_box(bm_bronze, lx - lw * 0.45, 0.0, z_bot + h * 0.5, 0.065, d, h)
+        _add_leaf_box(bm_bronze, lx + lw * 0.45, 0.0, z_bot + h * 0.5, 0.065, d, h)
+        _add_leaf_box(bm_bronze, lx, 0.0, z_bot + apron_h, lw * 0.92, d, 0.075)
+        _add_leaf_box(bm_bronze, lx, 0.0, z_bot + 0.05, lw * 0.92, d, 0.10)
 
         # Solid lower bronze apron panel (裙板) with subtle gilded embossed frame
-        add_box(bm_bronze, lx, yf + 0.015, z_bot + apron_h * 0.5, lw * 0.84, 0.045, apron_h * 0.86)
-        add_box(bm_gild, lx, yf - 0.015, z_bot + apron_h * 0.5, lw * 0.64, 0.02, apron_h * 0.62)
+        _add_leaf_box(bm_bronze, lx,  0.015, z_bot + apron_h * 0.5, lw * 0.84, 0.045, apron_h * 0.86)
+        _add_leaf_box(bm_gild,   lx, -0.015, z_bot + apron_h * 0.5, lw * 0.64, 0.02, apron_h * 0.62)
 
         # Openwork Ming lattice grille bars (镂空菱花格心 — lets sacred warm lamp light shine through!)
         g_bot = z_bot + apron_h + 0.06
         g_top = transom_z - 0.06
         g_h = g_top - g_bot
-        # 2 slender vertical mullions + 4 horizontal crossbars + gilded floral center boss
-        for sx in (-0.18, 0.18):
-            add_box(bm_bronze, lx + sx * lw, yf, (g_bot + g_top) * 0.5, 0.028, 0.045, g_h)
-        for ri in range(1, 5):
-            rz = g_bot + g_h * (ri / 5.0)
-            add_box(bm_bronze, lx, yf, rz, lw * 0.86, 0.045, 0.026)
-        add_box(bm_gild, lx, yf - 0.012, (g_bot + g_top) * 0.5, 0.09, 0.03, 0.09, (0, 0.785, 0))
+        # 3 vertical mullions (including center) + 3 horizontal crossbars (including midpoint) anchoring the gilded boss!
+        for sx in (-0.24, 0.0, 0.24):
+            _add_leaf_box(bm_bronze, lx + sx * lw, 0.0, (g_bot + g_top) * 0.5, 0.026, 0.045, g_h)
+        for ri in range(1, 4):
+            rz = g_bot + g_h * (ri / 4.0)
+            _add_leaf_box(bm_bronze, lx, 0.0, rz, lw * 0.86, 0.045, 0.026)
+        _add_leaf_box(bm_gild, lx, -0.012, (g_bot + g_top) * 0.5, 0.09, 0.032, 0.09, (0.0, 0.785, 0.0))
 
 
-def add_marble_balustrade_run(bm_marble, p0, p1, z_base, h_rail=0.86, n_bays=3):
+def add_marble_balustrade_run(bm_marble, p0, p1, z_base, h_rail=0.86, n_bays=3, skip_start_post=False, skip_end_post=False):
     """Carved weathered white-marble openwork balustrade with lotus-cap newel posts (汉白玉镂空栏板与莲花望柱)."""
     v0, v1 = Vector((p0[0], p0[1], 0.0)), Vector((p1[0], p1[1], 0.0))
     seg = v1 - v0
@@ -594,25 +637,31 @@ def add_marble_balustrade_run(bm_marble, p0, p1, z_base, h_rail=0.86, n_bays=3):
         return
     yaw = math.atan2(seg.y, seg.x)
     rot = (0.0, 0.0, yaw)
-    mid = (v0 + v1) * 0.5
-
-    # Continuous bottom stone sill (地栿) & upper handrail coping (寻杖)
-    add_box(bm_marble, mid.x, mid.y, z_base + 0.09, total_l, 0.22, 0.18, rot)
-    add_box(bm_marble, mid.x, mid.y, z_base + h_rail - 0.05, total_l, 0.20, 0.11, rot)
+    post_w = 0.22
+    sill_h = 0.18
+    rail_h = 0.11
 
     for i in range(n_bays + 1):
         f = i / n_bays
         pp = v0.lerp(v1, f)
-        # Square carved newel post + sculpted lotus-bud finial (莲花望柱头)
-        add_box(bm_marble, pp.x, pp.y, z_base + h_rail * 0.5 + 0.06, 0.22, 0.22, h_rail + 0.14, rot)
-        add_box(bm_marble, pp.x, pp.y, z_base + h_rail + 0.19, 0.25, 0.25, 0.07, rot)
-        add_cyl(bm_marble, pp.x, pp.y, z_base + h_rail + 0.22, z_base + h_rail + 0.36, 0.095, 0.035, segs=8)
+        emit_post = not ((i == 0 and skip_start_post) or (i == n_bays and skip_end_post))
+        if emit_post:
+            # Square carved newel post + sculpted lotus-bud finial (莲花望柱头) — ZERO corner duplicates!
+            post_h = h_rail + 0.14
+            add_box(bm_marble, pp.x, pp.y, z_base + post_h * 0.5, post_w, post_w, post_h, rot)
+            add_box(bm_marble, pp.x, pp.y, z_base + post_h + 0.035, 0.25, 0.25, 0.07, rot)
+            add_cyl(bm_marble, pp.x, pp.y, z_base + post_h + 0.07, z_base + post_h + 0.22, 0.095, 0.035, segs=8)
         if i < n_bays:
-            # Openwork panel (留空宝瓶窗洞 — framed top/bottom & center relief pier so light passes through!)
+            # Per-bay sill (地栿), handrail coping (寻杖) & openwork panel strictly between consecutive posts (ZERO coplanar overlap!)
             pm = v0.lerp(v1, (i + 0.5) / n_bays)
-            bay_l = total_l / n_bays - 0.24
-            add_box(bm_marble, pm.x, pm.y, z_base + h_rail * 0.50, bay_l, 0.10, 0.12, rot)
-            add_box(bm_marble, pm.x, pm.y, z_base + h_rail * 0.50, 0.24, 0.12, h_rail * 0.62, rot)
+            bay_l = total_l / n_bays - post_w
+            if bay_l > 0.04:
+                add_box(bm_marble, pm.x, pm.y, z_base + sill_h * 0.5, bay_l, 0.18, sill_h, rot)
+                add_box(bm_marble, pm.x, pm.y, z_base + h_rail - rail_h * 0.5, bay_l, 0.16, rail_h, rot)
+                panel_h = max(0.08, h_rail - sill_h - rail_h)
+                panel_zc = z_base + sill_h + panel_h * 0.5
+                add_box(bm_marble, pm.x, pm.y, panel_zc, bay_l, 0.10, 0.12, rot)
+                add_box(bm_marble, pm.x, pm.y, panel_zc, min(0.24, bay_l * 0.4), 0.12, panel_h, rot)
 
 
 def add_summit_karst_crag(bm, cx, cy, rx, ry, z_top, z_bot, segs=14, tiers=10, seed=1.0, skew=(0.0, 0.0)):
@@ -736,43 +785,60 @@ def build_tianzhu_golden_hall():
     for ix in range(-5, 6):
         add_box(bm_marble, ix * 1.18, -(PLAT_D * 0.5 - 0.02), 0.90, 0.19, 0.12, 0.78)
 
-    # Openwork carved marble balustrade surrounding front & sides (leaving 3.7m center imperial stair opening!)
+    # Openwork carved marble balustrade surrounding front & sides (leaving 3.8m center imperial stair opening; ZERO duplicate corner posts!)
     hx, hy = PLAT_W * 0.5 - 0.22, PLAT_D * 0.5 - 0.22
     add_marble_balustrade_run(bm_marble, (-hx, -hy), (-1.90, -hy), PLAT_H, h_rail=0.90, n_bays=3)
     add_marble_balustrade_run(bm_marble, ( 1.90, -hy), ( hx, -hy), PLAT_H, h_rail=0.90, n_bays=3)
-    add_marble_balustrade_run(bm_marble, (-hx, -hy), (-hx,  hy), PLAT_H, h_rail=0.90, n_bays=4)
-    add_marble_balustrade_run(bm_marble, ( hx, -hy), ( hx,  hy), PLAT_H, h_rail=0.90, n_bays=4)
+    add_marble_balustrade_run(bm_marble, (-hx, -hy), (-hx,  hy), PLAT_H, h_rail=0.90, n_bays=4, skip_start_post=True, skip_end_post=True)
+    add_marble_balustrade_run(bm_marble, ( hx, -hy), ( hx,  hy), PLAT_H, h_rail=0.90, n_bays=4, skip_start_post=True, skip_end_post=True)
     add_marble_balustrade_run(bm_marble, (-hx,  hy), ( hx,  hy), PLAT_H, h_rail=0.90, n_bays=5)
 
-    # Central 9-Step Imperial Marble Staircase + Sloped Carved Danbi Dragon Ramp (y_bl = -4.10 -> -5.85)
+    # Central 9-Step Imperial Marble Staircase + Sloped Carved Danbi Dragon Ramp (y_bl = -5.85 -> -4.10 rising cleanly toward +Y!)
     n_steps = 9
     st_y0, st_y1 = -PLAT_D * 0.5, -5.85
+    step_run = abs(st_y1 - st_y0) / n_steps
+    # Split left & right step flights cleanly flanking the central Danbi ramp (|x| in [0.62, 1.80] — ZERO stair teeth poking through Danbi!)
     for si in range(n_steps):
         f0 = si / n_steps
         f1 = (si + 1) / n_steps
         y_mid = st_y0 + (st_y1 - st_y0) * ((f0 + f1) * 0.5)
         h_s = PLAT_H * (1.0 - f0)
-        d_s = abs(st_y1 - st_y0) / n_steps + 0.04
-        add_box(bm_marble, 0.0, y_mid, h_s * 0.5, 3.76, d_s, h_s)
-    # Flanking stepped marble cheek balustrades + central sloped carved Danbi slab with gilded relief plaque
-    ramp_len = math.hypot(abs(st_y1 - st_y0), PLAT_H)
-    ramp_ang = math.atan2(PLAT_H, abs(st_y1 - st_y0))
-    add_box(bm_marble, 0.0, (st_y0 + st_y1) * 0.5, PLAT_H * 0.5 + 0.04, 1.24, ramp_len, 0.14, (-ramp_ang, 0, 0))
-    add_box(bm_gild,   0.0, (st_y0 + st_y1) * 0.5, PLAT_H * 0.5 + 0.12, 0.88, ramp_len * 0.86, 0.03, (-ramp_ang, 0, 0))
+        for sd in (-1.0, 1.0):
+            add_box(bm_marble, sd * 1.21, y_mid, h_s * 0.5, 1.18, step_run, h_s)
+
+    # Plumb-ended solid central Danbi Dragon Ramp (云龙丹陛) rising smoothly from z=0.14 at st_y1 to z=PLAT_H at st_y0
+    db_z0, db_z1 = 0.14, PLAT_H
+    add_sloped_prism_y(bm_marble, 0.0, 1.24, st_y1, st_y0, 0.0, db_z0, 0.0, db_z1)
+    # Raised marble side curbs framing the carved Danbi relief panel
     for sd in (-1.0, 1.0):
-        add_box(bm_marble, sd * 1.98, (st_y0 + st_y1) * 0.5, PLAT_H * 0.5 + 0.28, 0.24, ramp_len + 0.14, 0.64, (-ramp_ang, 0, 0))
-        add_box(bm_marble, sd * 1.98, st_y1 - 0.10, 0.45, 0.32, 0.32, 0.90)
-        add_cyl(bm_marble, sd * 1.98, st_y1 - 0.10, 0.90, 1.08, 0.115, 0.04, segs=8)
-        # Twin Cast-Bronze Ming Imperial Ritual Incense Braziers (殿前鎏金双铜炉) on the marble deck!
-        bx, by = sd * 3.18, -3.55
-        add_cyl(bm_marble, bx, by, PLAT_H, PLAT_H + 0.18, 0.48, 0.44, segs=8)
-        add_cyl(bm_bronze, bx, by, PLAT_H + 0.18, PLAT_H + 0.44, 0.34, 0.26, segs=10)
-        add_cyl(bm_bronze, bx, by, PLAT_H + 0.44, PLAT_H + 0.94, 0.38, 0.42, segs=12)
-        add_cyl(bm_gild,   bx, by, PLAT_H + 0.92, PLAT_H + 1.02, 0.46, 0.44, segs=12)
-        add_cyl(bm_bronze, bx, by, PLAT_H + 1.02, PLAT_H + 1.28, 0.42, 0.18, segs=10)
-        add_cyl(bm_gild,   bx, by, PLAT_H + 1.28, PLAT_H + 1.48, 0.09, 0.03, segs=8)
+        add_sloped_prism_y(bm_marble, sd * 0.57, 0.10, st_y1, st_y0, db_z0, db_z0 + 0.07, db_z1, db_z1 + 0.07)
+    # Gilded imperial cloud-dragon relief plaque seated flush on the central Danbi slope
+    py0, py1 = st_y1 + 0.12, st_y0 - 0.12
+    pz0 = db_z0 + (db_z1 - db_z0) * ((py0 - st_y1) / (st_y0 - st_y1))
+    pz1 = db_z0 + (db_z1 - db_z0) * ((py1 - st_y1) / (st_y0 - st_y1))
+    add_sloped_prism_y(bm_gild, 0.0, 0.90, py0, py1, pz0, pz0 + 0.045, pz1, pz1 + 0.045)
+
+    # Plumb-ended sloped marble cheek balustrades docking cleanly between lower newel posts (y=-5.99) & upper front posts (y=-3.88)!
+    cheek_y_north = -hy - 0.11  # flush against south face of upper terminal newel post at y = -hy (-3.88)
+    for sd in (-1.0, 1.0):
+        cx_bal = sd * 1.90
+        add_sloped_prism_y(bm_marble, cx_bal, 0.20, st_y1, cheek_y_north, 0.0, 0.78, 0.0, PLAT_H + 0.78)
+        add_sloped_prism_y(bm_marble, cx_bal, 0.23, st_y1, cheek_y_north, 0.78, 0.88, PLAT_H + 0.78, PLAT_H + 0.88)
+        # Bottom carved lotus newel post flush against st_y1 (-5.85)
+        ny_bot = st_y1 - 0.14
+        add_box(bm_marble, cx_bal, ny_bot, 0.45, 0.28, 0.28, 0.90)
+        add_box(bm_marble, cx_bal, ny_bot, 0.935, 0.31, 0.31, 0.07)
+        add_cyl(bm_marble, cx_bal, ny_bot, 0.97, 1.15, 0.105, 0.038, segs=8)
+        # Twin Cast-Bronze Ming Imperial Ritual Incense Braziers (殿前鎏金双铜炉) cleanly placed on open flanking marble terrace!
+        bx, by = sd * 5.48, -2.92
+        add_cyl(bm_marble, bx, by, PLAT_H, PLAT_H + 0.18, 0.42, 0.38, segs=8)
+        add_cyl(bm_bronze, bx, by, PLAT_H + 0.18, PLAT_H + 0.44, 0.30, 0.24, segs=10)
+        add_cyl(bm_bronze, bx, by, PLAT_H + 0.44, PLAT_H + 0.94, 0.34, 0.38, segs=12)
+        add_cyl(bm_gild,   bx, by, PLAT_H + 0.92, PLAT_H + 1.02, 0.42, 0.40, segs=12)
+        add_cyl(bm_bronze, bx, by, PLAT_H + 1.02, PLAT_H + 1.28, 0.38, 0.16, segs=10)
+        add_cyl(bm_gild,   bx, by, PLAT_H + 1.28, PLAT_H + 1.48, 0.085, 0.028, segs=8)
         for es in (-1.0, 1.0):
-            add_box(bm_gild, bx + es * 0.44, by, PLAT_H + 0.80, 0.10, 0.08, 0.34)
+            add_box(bm_gild, bx + es * 0.40, by, PLAT_H + 0.80, 0.09, 0.075, 0.32)
 
     # =========================================================================
     # B. MING YONGLE 14TH-YEAR (1416) 3-BAY BRONZE HALL CHAMBER & DOUGONG FRIEZES
@@ -824,12 +890,12 @@ def build_tianzhu_golden_hall():
         add_box(bm_rock, sd * 3.06, front_y + 0.38, wall_zc, 2.65, 0.18, wall_h - 0.12)
 
     # Focused Warm Glowing "600-Year Eternal Lamp" Altar Niche + Gilded Zhenwu Statue Silhouette behind central lattice doors!
-    add_box(bm_gild, 0.0, front_y + 0.95, Z_FLOOR + 0.62, 1.65, 0.55, 0.78)  # gilded Ming altar table
-    add_cyl(bm_gild, 0.0, front_y + 1.05, Z_FLOOR + 1.02, Z_FLOOR + 2.08, 0.34, 0.20, segs=10)  # solemn Zhenwu bronze silhouette
-    add_cyl(bm_gild, 0.0, front_y + 1.05, Z_FLOOR + 2.08, Z_FLOOR + 2.40, 0.16, 0.12, segs=10)
+    add_box(bm_gild, 0.0, front_y + 0.95, Z_FLOOR + 0.59, 1.65, 0.55, 0.80)  # gilded Ming altar table seated on bronze floor
+    add_cyl(bm_gild, 0.0, front_y + 1.05, Z_FLOOR + 0.98, Z_FLOOR + 2.09, 0.34, 0.20, segs=10)  # solemn Zhenwu bronze silhouette
+    add_cyl(bm_gild, 0.0, front_y + 1.05, Z_FLOOR + 2.07, Z_FLOOR + 2.40, 0.16, 0.12, segs=10)
     add_box(bm_lamp, 0.0, front_y + 1.30, Z_FLOOR + 1.38, 1.25, 0.08, 1.35)  # focused warm amber inner sanctuary glow
     for ls in (-0.44, 0.44):
-        add_cyl(bm_gild, ls, front_y + 0.66, Z_FLOOR + 0.24, Z_FLOOR + 1.06, 0.14, 0.08, segs=8)
+        add_cyl(bm_gild, ls, front_y + 0.66, Z_FLOOR + 0.19, Z_FLOOR + 1.07, 0.14, 0.08, segs=8)
         add_cyl(bm_lamp, ls, front_y + 0.66, Z_FLOOR + 1.06, Z_FLOOR + 1.44, 0.12, 0.04, segs=8)
 
     # Dense Lower-Eave Ming Imperial Bronze Dougong Bracket Frieze (下檐满排铜斗拱 — 30 clusters!)
@@ -892,6 +958,8 @@ def build_tianzhu_golden_hall():
         ( -5.2,  0.6,  3.8, 3.6, -0.18, -8.8, 14, 10,  3.7, (-0.8,  0.3)),
         (  5.2,  0.6,  3.8, 3.6, -0.18, -8.8, 14, 10,  5.2, ( 0.8,  0.3)),
         (  0.0,  3.4,  6.8, 3.2, -0.10, -8.6, 14,  9, 15.8, ( 0.0,  0.7)),
+        # Compact front karst spur anchoring the imperial marble staircase so it never cantilevers over empty air
+        (  0.0, -3.5,  3.2, 2.7, -0.04, -7.8, 12,  9,  9.4, ( 0.0,  0.5)),
     ]
     for cx, cy, rx, ry, zt, zb, sg, tr, sd, sk in summit_crags:
         add_summit_karst_crag(bm_rock, cx, cy, rx, ry, zt, zb, segs=sg, tiers=tr, seed=sd, skew=sk)
