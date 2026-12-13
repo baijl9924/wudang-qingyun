@@ -61,9 +61,14 @@ export function createFeishuSharedAnimUniforms(phaseOffset = 0) {
     uCrouch: { value: 0.0 },
     uHeadYaw: { value: 0.0 },
     uHeadPitch: { value: 0.0 },
+    uHeadRoll: { value: 0.0 },
     uBlink: { value: 0.0 },
     uLift: { value: 0.0 },
-    uSpeed: { value: 0.0 }
+    uSpeed: { value: 0.0 },
+    uRest: { value: 0.0 },
+    uWalkPhase: { value: 0.0 },
+    uWalkAmp: { value: 0.0 },
+    uShake: { value: 0.0 }
   };
 }
 
@@ -76,83 +81,123 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
   void applyFeishuArticulation(
     inout vec3 p, inout vec3 n, vec2 uv0, float partKind,
     float t, float ph, float bank, float perch, float flap,
-    float crouch, float headYaw, float headPitch, float blink,
-    float lift, float speed
+    float crouch, float headYaw, float headPitch, float headRoll, float blink,
+    float lift, float speed, float rest, float walkPhase, float walkAmp, float shake
   ) {
     if (partKind > 1.5 && partKind < 2.5) {
-      // Tail_Plume: lively buoyant S-plume rudder when gliding <-> curled high playful flick when perched!
+      // Tail_Plume: glide rudder <-> upright perch curl <-> balance wag on walk <-> cozy blanket wrap on nap!
       float u = clamp(uv0.x, 0.0, 1.0);
       float u2 = u * u;
+      float gSum = perch + rest + walkAmp;
+      float normG = gSum > 1.0 ? (1.0 / gSum) : 1.0;
+      float wPerch = perch * normG, wRest = rest * normG, wWalk = walkAmp * normG;
+      float wAir = max(0.0, 1.0 - (wPerch + wRest + wWalk));
       float glideX = sin(t * 3.3 + ph - u * 4.4) * 0.16 * u2 - bank * 0.36 * u2;
       float glideY = cos(t * 2.6 + ph - u * 3.6) * 0.09 * u2 + lift * 0.18 * u2 - speed * 0.08 * u2;
-      // Perched squirrel S-curl tail swept upright behind back with joyful rhythmic wag!
-      float perchFlick = sin(t * 4.6 + ph - u * 3.2) * 0.14 * u2;
+      float perchX = sin(t * 4.4 + ph - u * 3.2) * 0.14 * u2;
       float perchY = (0.52 * u + 0.14 * sin(u * 3.14159)) * u;
       float perchZ = 0.36 * u2 - 0.08 * sin(u * 3.14159);
-      p.x += mix(glideX, perchFlick, perch);
-      p.y += mix(glideY, perchY, perch) - crouch * 0.08 * u;
-      p.z += mix(0.0, perchZ, perch);
-      vec2 nyz = feishuRot2(perch * 0.65 * u) * n.yz;
-      n.yz = nyz;
+      float walkX = sin(walkPhase * 0.5) * 0.15 * u2;
+      float walkY = (0.36 * u + 0.10 * sin(u * 3.14159)) * u;
+      float walkZ = 0.18 * u2;
+      float restX = sin(u * 2.75) * 0.50 * u + sin(t * 1.15 + ph) * 0.014 * u2;
+      float restY = (0.02 + 0.08 * sin(u * 3.14159)) * u;
+      float restZ = 0.86 * u2 + 0.22 * u;
+      float shakeX = sin(t * 34.0 + ph - u * 3.5) * 0.08 * u * shake;
+      p.x += glideX * wAir + perchX * wPerch + walkX * wWalk + restX * wRest + shakeX;
+      p.y += glideY * wAir + perchY * wPerch + walkY * wWalk + restY * wRest - crouch * 0.08 * u;
+      p.z += perchZ * wPerch + walkZ * wWalk + restZ * wRest;
+      n.yz = feishuRot2((wPerch * 0.65 + wWalk * 0.40) * u) * n.yz;
     } else {
       float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
       float armSpan = smoothstep(0.16, 0.56, abs(p.x)) * (1.0 - smoothstep(0.42, 0.54, p.z));
-      float headW = smoothstep(0.28, 0.44, p.z);
+      float headW = smoothstep(0.28, 0.44, p.z) * (1.0 - smoothstep(0.30, 0.40, abs(p.x)));
       float chestW = smoothstep(-0.32, 0.24, p.z) * (1.0 - headW) * (1.0 - armSpan);
       bool isHeadPart = (partKind < 0.5 || partKind > 3.15);
 
-      // 1. Curious head-turn (yaw/pitch) + adorable cheek-blink + ear twitch strictly on cranium/eyes/nose (never bends robe collar or charm!)
+      // 1. Curious head-turn (yaw/pitch) + head-tilt (歪头杀) + nap tuck + synchronized blink & ear twitch
       if (headW > 0.001 && isHeadPart) {
         vec3 neckPiv = vec3(0.0, 0.145, 0.34);
         vec3 hp = p - neckPiv;
-        float hy = headYaw * headW;
-        // Full counter-pitch so eyes & nose stay warmly level toward viewer when torso sits upright!
-        float hpitch = (headPitch - perch * 0.46 + crouch * 0.18) * headW;
+        float hy = (headYaw + sin(t * 36.0 + ph) * 0.13 * shake) * headW;
+        float hpitch = (headPitch - perch * 0.46 + crouch * 0.18 - rest * 0.24 - walkAmp * 0.05) * headW;
+        float hroll = (headRoll + sin(t * 36.0 + ph) * 0.18 * shake) * headW;
         hp.yz = feishuRot2(hpitch) * hp.yz;
         hp.xz = feishuRot2(hy) * hp.xz;
+        hp.xy = feishuRot2(hroll) * hp.xy;
+        hp.y -= 0.048 * rest * headW;
+        hp.z -= 0.024 * rest * headW;
         p = neckPiv + hp;
         n.yz = feishuRot2(hpitch) * n.yz;
         n.xz = feishuRot2(hy) * n.xz;
+        n.xy = feishuRot2(hroll) * n.xy;
 
-        // Cute eye-blink vertical squeeze specifically on eye spheres (partKind == 3.5 -> Eyes/Catchlights)
+        // Eye-blink squeeze along tilted head-up axis so conformed Eye_Catchlights never skew or clip!
         if (partKind > 3.4 && partKind < 3.8 && blink > 0.01) {
           vec3 eyeCenter = vec3(sideSign * 0.144, 0.218, 0.602);
           vec3 ec = eyeCenter - neckPiv;
           ec.yz = feishuRot2(hpitch) * ec.yz;
           ec.xz = feishuRot2(hy) * ec.xz;
+          ec.xy = feishuRot2(hroll) * ec.xy;
+          ec.y -= 0.048 * rest;
+          ec.z -= 0.024 * rest;
           vec3 eyeWorldPiv = neckPiv + ec;
-          p.y = mix(p.y, eyeWorldPiv.y, blink * 0.82);
+          vec2 eUp = feishuRot2(hroll) * vec2(0.0, 1.0);
+          float proj = dot(p.xy - eyeWorldPiv.xy, eUp);
+          p.xy -= eUp * proj * (blink * 0.84);
         }
 
-        // Expressive asynchronous ear twitch & dive pin on Body_Plush (partKind == 0)
+        // Expressive ear twitch, sleepy nap droop & wake-up shake on Body_Plush (partKind == 0)
         if (partKind < 0.5) {
           float earMask = smoothstep(0.30, 0.39, p.y) * smoothstep(0.10, 0.16, abs(p.x));
           float twitchPulse = pow(max(0.0, sin(t * 1.45 + ph * 2.1)), 10.0) * sin(t * 24.0 + ph);
-          p.x += sideSign * twitchPulse * 0.026 * earMask;
-          p.z -= (0.012 + max(0.0, speed) * 0.032 + crouch * 0.028) * earMask;
+          float earShake = sin(t * 38.0 + ph) * 0.032 * shake;
+          p.x += sideSign * (twitchPulse * 0.026 * (1.0 - rest * 0.7) + earShake + rest * 0.018) * earMask;
+          p.z -= (0.012 + max(0.0, speed) * 0.032 + crouch * 0.028 + rest * 0.022) * earMask;
         }
       }
 
-      // 2. Unified spatial wing+arm+sleeve articulation (Body + Wings + Robe sleeves move in 100% lockstep!)
-      float activeAir = 1.0 - perch;
+      // 2. Unified wing+arm+sleeve articulation + grounded wing-fold + diagonal quadruped scurry!
+      float grounded = clamp(perch + rest + walkAmp, 0.0, 1.0);
+      float activeAir = 1.0 - grounded;
       float thermalPump = sin(t * 2.8 + ph) * 0.034 + flap * 0.155;
       float glideArch = (0.036 + thermalPump + lift * 0.068 - speed * 0.026) * armSpan * activeAir;
       float bankWarp = bank * 0.095 * armSpan * sideSign * activeAir;
       p.y += glideArch + bankWarp;
       p.z -= clamp(speed, -0.4, 0.7) * 0.045 * armSpan * activeAir;
 
-      // Fold patagium wings & forearms smoothly OUTSIDE blue Daoist torso (C1 continuous at |x|=0.28 -> ZERO step seam or robe clip!)
-      if (perch > 0.001) {
-        float foldSpan = smoothstep(0.28, 0.58, abs(p.x)) * (1.0 - smoothstep(0.42, 0.54, p.z));
+      if (grounded > 0.001) {
+        // Rigid shoulder-hinge rotation (saturates to 1.0 before wrist so sleeves & paws keep 100% plump 3D volume!)
+        float foldSpan = smoothstep(0.22, 0.42, abs(p.x)) * (1.0 - smoothstep(0.42, 0.54, p.z));
         if (foldSpan > 0.001) {
-          float fold = perch * foldSpan;
-          p.x = mix(p.x, sideSign * (0.28 + (abs(p.x) - 0.28) * 0.52), fold);
-          p.y -= 0.078 * fold;
-          p.z += 0.045 * fold;
+          float foldAng = clamp(perch * 0.44 + rest * 0.48 + walkAmp * 0.50, 0.0, 0.56) * foldSpan;
+          vec2 piv = vec2(sideSign * 0.22, 0.04);
+          vec2 lp = p.xy - piv;
+          float rotA = sideSign * foldAng;
+          p.xy = piv + feishuRot2(rotA) * lp;
+          n.xy = feishuRot2(rotA) * n.xy;
+          p.z += (0.035 * perch + 0.055 * rest) * foldSpan;
         }
       }
 
-      // Soft parachute membrane billow strictly on Wing_Patagium (partKind == 1)
+      if (walkAmp > 0.001) {
+        float isFront = smoothstep(-0.04, 0.16, p.z) * (1.0 - headW);
+        float isHind = 1.0 - smoothstep(-0.18, 0.04, p.z);
+        float limbW = smoothstep(0.18, 0.44, abs(p.x)) * clamp(isFront + isHind, 0.0, 1.0);
+        float diagPh = walkPhase + (sideSign > 0.0 ? 0.0 : 3.14159) + (isHind > 0.5 ? 3.14159 : 0.0);
+        p.z += sin(diagPh) * 0.072 * limbW * walkAmp;
+        p.y += (max(0.0, cos(diagPh)) * 0.046 * limbW + abs(sin(walkPhase)) * 0.024 * (1.0 - limbW * 0.5)) * walkAmp;
+        float waddle = sin(walkPhase) * 0.065 * walkAmp * (1.0 - headW * 0.6);
+        p.xy = feishuRot2(waddle) * p.xy;
+        n.xy = feishuRot2(waddle) * n.xy;
+      }
+
+      if (shake > 0.001) {
+        float shAng = sin(t * 36.0 + ph - p.z * 2.4) * 0.13 * shake * (1.0 - headW * 0.55);
+        p.xy = feishuRot2(shAng) * p.xy;
+        n.xy = feishuRot2(shAng) * n.xy;
+      }
+
       if (partKind > 0.5 && partKind < 1.5) {
         float midChord = sin(clamp(uv0.y, 0.0, 1.0) * 3.14159);
         float midSpan = sin(clamp(uv0.x, 0.0, 1.0) * 3.14159);
@@ -161,16 +206,16 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
         p.y += billow + trailRip;
       }
 
-      // 3. Living chest breathing + sash hem breeze
-      p.y += sin(t * (2.6 + perch * 1.1) + ph) * (0.013 + perch * 0.006) * chestW;
+      // 3. Living chest breathing (slow deep nap breath vs awake) + cozy nap belly settle
+      float awakeB = sin(t * (2.6 + perch * 1.1) + ph) * (0.013 + perch * 0.006);
+      float napB = sin(t * 1.15 + ph) * 0.021;
+      p.y += mix(awakeB, napB, rest) * chestW - 0.022 * rest;
 
-      // Perturb wing normal gently from active flap & bank so velvet rim sheen breathes alive!
       float wingSlope = (thermalPump + bank * 0.10 * sideSign) * armSpan * activeAir * 2.2;
       n = normalize(n + vec3(-sideSign * wingSlope * 0.35, 0.0, 0.0));
     }
 
     // 4. Unified upright perched posture (+26° around hip pivot) + leap crouch on ALL parts including Tail_Plume
-    //    Transform world hipPiv (0, 0, -0.22) into Tail_Plume's local space (node offset [0, 0.052, -0.445]) -> ZERO rump detachment!
     if (perch > 0.001 || crouch > 0.001) {
       bool isTail = (partKind > 1.5 && partKind < 2.5);
       vec3 hipPiv = isTail ? vec3(0.0, -0.052, 0.225) : vec3(0.0, 0.0, -0.22);
@@ -201,9 +246,14 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
       uCrouch: animU.uCrouch,
       uHeadYaw: animU.uHeadYaw,
       uHeadPitch: animU.uHeadPitch,
+      uHeadRoll: animU.uHeadRoll,
       uBlink: animU.uBlink,
       uLift: animU.uLift,
       uSpeed: animU.uSpeed,
+      uRest: animU.uRest,
+      uWalkPhase: animU.uWalkPhase,
+      uWalkAmp: animU.uWalkAmp,
+      uShake: animU.uShake,
       uInspectMix: { value: 0 },
       uOpacity: { value: 1.0 },
       uSunDir: { value: new THREE.Vector3(0.45, 0.62, 0.64).normalize() },
@@ -220,11 +270,8 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
       uniform float uPerch;
       uniform float uFlap;
       uniform float uCrouch;
-      uniform float uHeadYaw;
-      uniform float uHeadPitch;
-      uniform float uBlink;
-      uniform float uLift;
-      uniform float uSpeed;
+      uniform float uHeadYaw, uHeadPitch, uHeadRoll, uBlink, uLift, uSpeed;
+      uniform float uRest, uWalkPhase, uWalkAmp, uShake;
       varying vec3 vColor;
       varying vec2 vUv;
       varying vec2 vUv1;
@@ -242,8 +289,8 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
         applyFeishuArticulation(
           p, n, uv, uPartKind,
           uTime, uPhase, uBank, uPerch, uFlap,
-          uCrouch, uHeadYaw, uHeadPitch, uBlink,
-          uLift, uSpeed
+          uCrouch, uHeadYaw, uHeadPitch, uHeadRoll, uBlink,
+          uLift, uSpeed, uRest, uWalkPhase, uWalkAmp, uShake
         );
 
         vec4 wp = modelMatrix * vec4(p, 1.0);
@@ -291,11 +338,13 @@ export function createFeishuVelvetMaterial({ partKind = 0, phaseOffset = 0, fogC
         vec3 warmBounce = vec3(0.98, 0.92, 0.84) * frontFill;
         vec3 col = furAlbedo * (keyLight + skyFill + warmBounce);
 
-        // Tactile peach-fuzz velvet rim sheen along rounded cheeks, ears & plush tail
+        // Tactile peach-fuzz velvet rim sheen + baked curvature ridge highlight (vUv1.y) & soft crevice AO (vUv1.x)
         float fuzzRim = pow(1.0 - ndv, 2.35);
+        float ridgePlush = smoothstep(0.50, 0.74, vUv1.y);
+        float softCrevice = 0.86 + 0.14 * clamp(vUv1.x, 0.0, 1.0);
         float sunBack = 0.58 + 0.42 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0);
         vec3 velvetTint = mix(furAlbedo * 1.25 + vec3(0.16, 0.13, 0.09), vec3(0.98, 0.94, 0.86), 0.58);
-        col += velvetTint * fuzzRim * sunBack * 0.40;
+        col = col * softCrevice + velvetTint * (fuzzRim * sunBack * 0.40 + ridgePlush * 0.10 * wrapDiff);
 
         // Natural canyon-mist emergence: crystal-clear on Hero Inspect (zero gray wash!)
         float dist = length(cameraPosition - vWorldPos);
@@ -331,29 +380,23 @@ export function patchFeishuDetailMaterial(mat, sharedUniforms, detailKind = 3.0)
     shader.uniforms.uCrouch = sharedUniforms.uCrouch;
     shader.uniforms.uHeadYaw = sharedUniforms.uHeadYaw;
     shader.uniforms.uHeadPitch = sharedUniforms.uHeadPitch;
+    shader.uniforms.uHeadRoll = sharedUniforms.uHeadRoll;
     shader.uniforms.uBlink = sharedUniforms.uBlink;
     shader.uniforms.uLift = sharedUniforms.uLift;
     shader.uniforms.uSpeed = sharedUniforms.uSpeed;
+    shader.uniforms.uRest = sharedUniforms.uRest;
+    shader.uniforms.uWalkPhase = sharedUniforms.uWalkPhase;
+    shader.uniforms.uWalkAmp = sharedUniforms.uWalkAmp;
+    shader.uniforms.uShake = sharedUniforms.uShake;
     shader.uniforms.uDetailPartKind = { value: detailKind };
 
-    // MeshBasicMaterial (e.g., Eye_Catchlights) wraps <beginnormal_vertex> inside #if defined(USE_ENVMAP)||defined(USE_SKINNING),
-    // which is stripped when envMap is absent! Always bypass <beginnormal_vertex> for MeshBasicMaterial so _fPosSync compiles cleanly!
     const hasNormalChunk = !mat.isMeshBasicMaterial && shader.vertexShader.includes('#include <beginnormal_vertex>');
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       `#include <common>
-         uniform float uTime;
-         uniform float uPhase;
-         uniform float uBank;
-         uniform float uPerch;
-         uniform float uFlap;
-         uniform float uCrouch;
-         uniform float uHeadYaw;
-         uniform float uHeadPitch;
-         uniform float uBlink;
-         uniform float uLift;
-         uniform float uSpeed;
-         uniform float uDetailPartKind;
+         uniform float uTime, uPhase, uBank, uPerch, uFlap, uCrouch;
+         uniform float uHeadYaw, uHeadPitch, uHeadRoll, uBlink, uLift, uSpeed;
+         uniform float uRest, uWalkPhase, uWalkAmp, uShake, uDetailPartKind;
          ${FEISHU_DEFORM_GLSL}`
     );
     if (hasNormalChunk) {
@@ -366,8 +409,8 @@ export function patchFeishuDetailMaterial(mat, sharedUniforms, detailKind = 3.0)
            applyFeishuArticulation(
              _fPosSync, _fNrmSync, vec2(0.0), uDetailPartKind,
              uTime, uPhase, uBank, uPerch, uFlap,
-             uCrouch, uHeadYaw, uHeadPitch, uBlink,
-             uLift, uSpeed
+             uCrouch, uHeadYaw, uHeadPitch, uHeadRoll, uBlink,
+             uLift, uSpeed, uRest, uWalkPhase, uWalkAmp, uShake
            );
            objectNormal = _fNrmSync;`
         )
@@ -377,7 +420,6 @@ export function patchFeishuDetailMaterial(mat, sharedUniforms, detailKind = 3.0)
            transformed = _fPosSync;`
         );
     } else {
-      // MeshBasicMaterial (e.g., Eye_Catchlights) omits #include <beginnormal_vertex>: compute _fPosSync directly in <begin_vertex>!
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -386,14 +428,14 @@ export function patchFeishuDetailMaterial(mat, sharedUniforms, detailKind = 3.0)
          applyFeishuArticulation(
            _fPosSync, _fNrmSync, vec2(0.0), uDetailPartKind,
            uTime, uPhase, uBank, uPerch, uFlap,
-           uCrouch, uHeadYaw, uHeadPitch, uBlink,
-           uLift, uSpeed
+           uCrouch, uHeadYaw, uHeadPitch, uHeadRoll, uBlink,
+           uLift, uSpeed, uRest, uWalkPhase, uWalkAmp, uShake
          );
          transformed = _fPosSync;`
       );
     }
   };
-  mat.customProgramCacheKey = () => `feishu_detail_sync_v2_${detailKind}_${mat.type || 'std'}`;
+  mat.customProgramCacheKey = () => `feishu_detail_sync_v3_${detailKind}_${mat.type || 'std'}`;
   mat.needsUpdate = true;
   return mat;
 }
