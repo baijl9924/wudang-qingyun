@@ -46,6 +46,8 @@ export function attachZixiaoBlenderAssets({
     censerEmberMat: null,
     cliffIsland: null,
     cliffUniforms: null,
+    cliffFloatGroups: [],
+    cliffLanternGlowMats: [],
     haloMat: null,
     haloMeshes: [],
     sunSweepVal: 0.0
@@ -213,19 +215,34 @@ export function attachZixiaoBlenderAssets({
   });
 
   /* --------------------------------------------------------------------------
-     3. HIGH-CRAFT SCULPTED SONG SHANSHUI FLOATING CLIFF MASSIF (zixiao_cliff_island.glb)
-        Ax-cut Wudang quartzite cliff strata + baked cavity AO + moss ledges + 3D cliff pines
-        + genuine world-space vertical cloud-sea mist dissolution (ZERO stretched UVs or painted grey fog!)
+     3. HIGH-CRAFT SCULPTED IMMORTAL SONG-SHANSHUI FLOATING CLIFF MASSIF (zixiao_cliff_island.glb v7)
+        Soaring asymmetric guardian peaks + deep helical mountain keel + 3 cascading jade waterfalls
+        + 3D silk cloud-ribbons + levitating satellite monoliths & Ming stone lanterns + ancient cliff pines!
      -------------------------------------------------------------------------- */
-  loader.load('/models/zixiao_cliff_island.glb?v=10', (gltf) => {
+  loader.load('/models/zixiao_cliff_island.glb?v=12', (gltf) => {
     if (isDisposed) { disposeTree(gltf?.scene); return; }
     const model = gltf.scene;
     let validIsland = false;
+    const floatGroupSpecs = {
+      Zixiao_Floating_Islet_L: { amp: 0.14, spd: 0.56, phase: 0.0 },
+      Zixiao_Floating_Islet_R: { amp: 0.12, spd: 0.48, phase: 2.15 },
+      Zixiao_Floating_Shards:  { amp: 0.18, spd: 0.68, phase: 4.10 }
+    };
     model.traverse((obj) => {
+      if (floatGroupSpecs[obj.name]) {
+        const sp = floatGroupSpecs[obj.name];
+        state.cliffFloatGroups.push({
+          obj,
+          baseY: obj.position.y,
+          amp: sp.amp,
+          spd: sp.spd,
+          phase: sp.phase
+        });
+      }
       if (!obj.isMesh) return;
       if (obj.name === 'Zixiao_Floating_Cliff_Island') validIsland = true;
-      obj.castShadow = obj.name.includes('Pine_Bark');
-      obj.receiveShadow = true;
+      obj.castShadow = obj.name.includes('Pine_Bark') || obj.name.includes('Lantern_');
+      obj.receiveShadow = !obj.name.includes('Waterfall') && !obj.name.includes('CloudRibbon') && !obj.name.includes('GoldenLeaves');
 
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
@@ -266,19 +283,257 @@ export function attachZixiaoBlenderAssets({
         }
         if (mn.includes('CliffPine')) {
           m.envMapIntensity = 0.24;
-          m.roughness = 0.92;
+          m.roughness = 0.90;
           m.metalness = 0.0;
           m.vertexColors = true;
           if (m.normalScale) m.normalScale.set(1.30, 1.30);
           m.needsUpdate = true;
           continue;
         }
-        // Main Wudang Quartzite Cliff Rock: preserve 85% of crisp 1024px domain-warped blue-grey quartzite + Scharr normal!
-        m.envMapIntensity = 0.16;
-        m.roughness = 0.94;
+        if (mn.includes('Cliff_Waterfall')) {
+          obj.renderOrder = 2;
+          m.side = THREE.DoubleSide;
+          m.transparent = true;
+          m.depthWrite = false;
+          m.vertexColors = true;
+          m.roughness = 0.18;
+          m.metalness = 0.0;
+          m.envMapIntensity = 0.55;
+          if (m.map) {
+            m.map.wrapS = THREE.ClampToEdgeWrapping;
+            m.map.wrapT = THREE.RepeatWrapping;
+          }
+          m.onBeforeCompile = (shader) => {
+            shader.uniforms.uWfTime = cliffUniforms.uTime;
+            shader.uniforms.uWfFog = cliffUniforms.uFogColor;
+            shader.vertexShader = shader.vertexShader
+              .replace('#include <common>', '#include <common>\nvarying vec3 vWfWorld;\nvarying vec2 vWfUv;')
+              .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                 vWfUv = uv;
+                 vWfWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+              );
+            shader.fragmentShader = shader.fragmentShader
+              .replace(
+                '#include <common>',
+                '#include <common>\nuniform float uWfTime;\nuniform vec3 uWfFog;\nvarying vec3 vWfWorld;\nvarying vec2 vWfUv;'
+              )
+              .replace(
+                '#include <map_fragment>',
+                `#ifdef USE_MAP
+                   vec2 wfUv1 = vec2(vWfUv.x, vWfUv.y - uWfTime * 0.54);
+                   vec2 wfUv2 = vec2(clamp(vWfUv.x + sin(vWfUv.y * 7.5 - uWfTime * 2.5) * 0.024, 0.02, 0.98), vWfUv.y * 1.62 - uWfTime * 0.86);
+                   vec4 s1 = texture2D(map, wfUv1);
+                   vec4 s2 = texture2D(map, wfUv2);
+                   float foam = clamp(s1.a * 0.62 + s2.a * 0.54, 0.0, 1.0);
+                   float glint = pow(clamp(s1.r * s2.r, 0.0, 1.0), 3.0) * 0.24;
+                   vec3 wfCol = mix(s1.rgb, vec3(0.96, 0.99, 1.0), smoothstep(0.42, 0.90, foam) * 0.58) + vec3(glint);
+                   // Soft mist dissolution at bottom plunge into valley clouds
+                   float wfZ = vWfWorld.y - 3.60;
+                   float plungeFade = smoothstep(-10.6, -4.8, wfZ);
+                   float topFeather = smoothstep(0.0, 0.12, vWfUv.y);
+                   diffuseColor.rgb = mix(uWfFog * 0.95, wfCol, 0.36 + 0.64 * plungeFade);
+                   diffuseColor.a *= foam * topFeather * (0.28 + 0.72 * plungeFade) * 0.90;
+                 #endif`
+              );
+          };
+          m.customProgramCacheKey = () => 'wudang_cliff_waterfall_v7';
+          m.needsUpdate = true;
+          continue;
+        }
+        if (mn.includes('Cliff_CloudRibbon')) {
+          obj.renderOrder = 2;
+          m.side = THREE.DoubleSide;
+          m.transparent = true;
+          m.depthWrite = false;
+          m.vertexColors = true;
+          m.roughness = 0.96;
+          m.metalness = 0.0;
+          m.envMapIntensity = 0.14;
+          if (m.map) {
+            m.map.wrapS = THREE.RepeatWrapping;
+            m.map.wrapT = THREE.ClampToEdgeWrapping;
+          }
+          m.onBeforeCompile = (shader) => {
+            shader.uniforms.uCloudTime = cliffUniforms.uTime;
+            shader.uniforms.uCloudFog = cliffUniforms.uFogColor;
+            shader.vertexShader = shader.vertexShader
+              .replace('#include <common>', '#include <common>\nuniform float uCloudTime;\nvarying vec2 vCrUv;')
+              .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                 vCrUv = uv;
+                 transformed.y += sin(position.x * 0.26 + uCloudTime * 0.42 + position.z * 0.18) * 0.16;`
+              );
+            shader.fragmentShader = shader.fragmentShader
+              .replace('#include <common>', '#include <common>\nuniform float uCloudTime;\nuniform vec3 uCloudFog;\nvarying vec2 vCrUv;')
+              .replace(
+                '#include <map_fragment>',
+                `#ifdef USE_MAP
+                   vec2 crUv1 = vec2(vCrUv.x - uCloudTime * 0.026, vCrUv.y);
+                   vec2 crUv2 = vec2(vCrUv.x * 1.45 + uCloudTime * 0.016, vCrUv.y);
+                   vec4 c1 = texture2D(map, crUv1);
+                   vec4 c2 = texture2D(map, crUv2);
+                   float wispA = clamp(c1.a * 0.70 + c2.a * 0.42, 0.0, 1.0);
+                   vec3 sunlitCrest = mix(uCloudFog * 0.95, vec3(0.99, 0.98, 0.96), (1.0 - smoothstep(0.15, 0.65, vCrUv.y)) * 0.72);
+                   diffuseColor.rgb = mix(c1.rgb, sunlitCrest, 0.62);
+                   diffuseColor.a *= wispA * 0.78;
+                 #endif`
+              )
+              .replace(
+                '#include <tonemapping_fragment>',
+                `// Soft view-angle Fresnel edge fade so 3D silk cloud ribbons NEVER reveal hard oblique strip slices!
+                 float ndv = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+                 float edgeSoft = smoothstep(0.06, 0.48, ndv);
+                 gl_FragColor.a *= edgeSoft;
+                 if (gl_FragColor.a < 0.008) discard;
+                 #include <tonemapping_fragment>`
+              );
+          };
+          m.customProgramCacheKey = () => 'wudang_cliff_cloud_ribbon_v7';
+          m.needsUpdate = true;
+          continue;
+        }
+        if (mn.includes('Cliff_GoldenLeaves')) {
+          obj.renderOrder = 3;
+          obj.frustumCulled = false;
+          // Group each disconnected 4-vert leaf quad via Union-Find so GPU shader tumbles & loops every leaf cleanly!
+          const g = obj.geometry;
+          const posAttr = g?.attributes?.position;
+          if (posAttr && !g.attributes.aLeafCenter) {
+            const vc = posAttr.count;
+            const par = new Int32Array(vc);
+            for (let i = 0; i < vc; i++) par[i] = i;
+            const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+            const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) par[rb] = ra; };
+            const idx = g.index;
+            if (idx) {
+              for (let i = 0; i < idx.count; i += 3) {
+                const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+                unite(a, b); unite(b, c);
+              }
+            } else {
+              for (let i = 0; i < vc; i += 3) {
+                unite(i, i + 1); unite(i + 1, i + 2);
+              }
+            }
+            const sumX = new Float32Array(vc), sumY = new Float32Array(vc), sumZ = new Float32Array(vc), cnt = new Int32Array(vc);
+            for (let i = 0; i < vc; i++) {
+              const r = find(i);
+              sumX[r] += posAttr.getX(i);
+              sumY[r] += posAttr.getY(i);
+              sumZ[r] += posAttr.getZ(i);
+              cnt[r] += 1;
+            }
+            const centers = new Float32Array(vc * 3);
+            const seeds = new Float32Array(vc * 4);
+            for (let i = 0; i < vc; i++) {
+              const r = find(i);
+              const inv = 1.0 / Math.max(1, cnt[r]);
+              const cx = sumX[r] * inv, cy = sumY[r] * inv, cz = sumZ[r] * inv;
+              centers[i * 3] = cx;
+              centers[i * 3 + 1] = cy;
+              centers[i * 3 + 2] = cz;
+              const h1 = Math.abs(Math.sin(cx * 12.9898 + cy * 78.233 + cz * 37.719) * 43758.5453) % 1.0;
+              const h2 = Math.abs(Math.sin(cx * 39.346 + cy * 11.135 + cz * 83.155) * 24634.6345) % 1.0;
+              const h3 = Math.abs(Math.sin(cx * 73.156 + cy * 52.235 + cz * 19.832) * 19283.7465) % 1.0;
+              seeds[i * 4] = h1;                     // loop phase [0..1]
+              seeds[i * 4 + 1] = 0.042 + h2 * 0.036; // gentle immortal float-down speed
+              seeds[i * 4 + 2] = 1.6 + h3 * 1.8;     // flutter frequency
+              seeds[i * 4 + 3] = 5.8 + h2 * 3.4;     // vertical loop span (meters)
+            }
+            g.setAttribute('aLeafCenter', new THREE.BufferAttribute(centers, 3));
+            g.setAttribute('aLeafSeed', new THREE.BufferAttribute(seeds, 4));
+          }
+          m.side = THREE.DoubleSide;
+          m.transparent = true;
+          m.alphaTest = 0.05;
+          m.depthWrite = false;
+          m.vertexColors = true;
+          m.roughness = 0.38;
+          m.metalness = 0.14;
+          m.emissive = new THREE.Color(0xffb830);
+          m.emissiveIntensity = 0.42;
+          m.envMapIntensity = 0.65;
+          if (m.map) {
+            m.map.wrapS = THREE.ClampToEdgeWrapping;
+            m.map.wrapT = THREE.ClampToEdgeWrapping;
+            m.map.anisotropy = 4;
+          }
+          m.onBeforeCompile = (shader) => {
+            shader.uniforms.uLeafTime = cliffUniforms.uTime;
+            shader.vertexShader = shader.vertexShader
+              .replace(
+                '#include <common>',
+                `#include <common>
+                 uniform float uLeafTime;
+                 attribute vec3 aLeafCenter;
+                 attribute vec4 aLeafSeed;
+                 varying float vLeafFade;
+                 varying float vLeafGlint;`
+              )
+              .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                 float lPhase = aLeafSeed.x;
+                 float lSpd = aLeafSeed.y;
+                 float lFreq = aLeafSeed.z;
+                 float lSpan = aLeafSeed.w;
+                 float dropFrac = fract(lPhase + uLeafTime * lSpd);
+                 float ang1 = uLeafTime * lFreq + lPhase * 6.2831;
+                 float ang2 = uLeafTime * (lFreq * 0.73) + lPhase * 12.566;
+                 // Rotate leaf naturally around its own center (3D tumbling flutter in mountain breeze!)
+                 vec3 rel = transformed - aLeafCenter;
+                 float c1 = cos(ang1), s1 = sin(ang1);
+                 rel.xz = mat2(c1, -s1, s1, c1) * rel.xz;
+                 float c2 = cos(ang2), s2 = sin(ang2);
+                 rel.yz = mat2(c2, -s2, s2, c2) * rel.yz;
+                 // Sweeping mountain wind-stream drift (gentle inward-downward breeze off both peaks!)
+                 float sideSign = aLeafCenter.x < 0.0 ? 1.0 : -1.0;
+                 vec3 drift = vec3(
+                   sin(ang2 * 0.55) * 0.58 + dropFrac * sideSign * 1.45,
+                   (0.38 - dropFrac) * lSpan,
+                   cos(ang1 * 0.48) * 0.42 + dropFrac * 0.55
+                 );
+                 transformed = aLeafCenter + rel + drift;
+                 vLeafFade = smoothstep(0.0, 0.16, dropFrac) * (1.0 - smoothstep(0.76, 1.0, dropFrac));
+                 vLeafGlint = pow(0.5 + 0.5 * sin(ang1 * 1.5 + ang2), 3.0);`
+              );
+            shader.fragmentShader = shader.fragmentShader
+              .replace('#include <common>', '#include <common>\nvarying float vLeafFade;\nvarying float vLeafGlint;')
+              .replace(
+                '#include <color_fragment>',
+                `#include <color_fragment>
+                 diffuseColor.rgb += vec3(0.28, 0.20, 0.04) * vLeafGlint;
+                 diffuseColor.a *= vLeafFade;`
+              );
+          };
+          m.customProgramCacheKey = () => 'wudang_cliff_golden_leaves_v73';
+          m.needsUpdate = true;
+          continue;
+        }
+        if (mn.includes('CliffLantern_Glow')) {
+          m.emissive = new THREE.Color(0xff9c34);
+          m.emissiveIntensity = 2.6;
+          m.roughness = 0.30;
+          state.cliffLanternGlowMats.push(m);
+          m.needsUpdate = true;
+          continue;
+        }
+        if (mn.includes('CliffLantern_Stone')) {
+          m.roughness = 0.90;
+          m.metalness = 0.0;
+          m.envMapIntensity = 0.20;
+          m.needsUpdate = true;
+          continue;
+        }
+        // Main Wudang Song-Shanshui Quartzite Cliff Rock (portable linear COLOR_0 + ethereal dawn rim + linear mist!)
+        m.envMapIntensity = 0.18;
+        m.roughness = 0.92;
         m.metalness = 0.0;
-        if (m.normalScale) m.normalScale.set(1.55, 1.55);
-        m.vertexColors = false; // Read POINT-domain FLOAT_COLOR masks directly inside custom shader hook!
+        if (m.normalScale) m.normalScale.set(1.50, 1.50);
+        m.vertexColors = true;
         m.transparent = true;
         m.depthWrite = true;
         m.onBeforeCompile = (shader) => {
@@ -288,15 +543,12 @@ export function attachZixiaoBlenderAssets({
             .replace(
               '#include <common>',
               `#include <common>
-               attribute vec3 color;
-               varying vec3 vCliffMeta;
                varying vec3 vCliffWorld;
                varying vec3 vCliffNormal;`
             )
             .replace(
               '#include <begin_vertex>',
               `#include <begin_vertex>
-               vCliffMeta = color;
                vCliffWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
                vCliffNormal = normalize(mat3(modelMatrix) * normal);`
             );
@@ -306,7 +558,6 @@ export function attachZixiaoBlenderAssets({
               `#include <common>
                uniform float uCliffTime;
                uniform vec3 uCliffFog;
-               varying vec3 vCliffMeta;
                varying vec3 vCliffWorld;
                varying vec3 vCliffNormal;
                float cHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -320,41 +571,39 @@ export function attachZixiaoBlenderAssets({
             .replace(
               '#include <color_fragment>',
               `#include <color_fragment>
-               // Direct linear POINT-domain FLOAT_COLOR masks: AO(R) / shelf-moss(G) / deep-root-mist(B)
-               float cAo = clamp(vCliffMeta.r, 0.20, 1.0);
-               float cMoss = clamp(vCliffMeta.g, 0.0, 1.0);
                vec3 wN = normalize(vCliffNormal);
-               // Subtle non-periodic world-space Song ink variation (breaks macro UV tiling cleanly without stripes!)
-               float cMacro = cNoise2(vCliffWorld.xz * 0.16 + vCliffWorld.y * 0.11);
-               float cMid = cNoise2(vec2(vCliffWorld.x * 0.55 - vCliffWorld.z * 0.42, vCliffWorld.y * 0.65));
-               // Preserve 85% of the photorealistic 1024px Wudang quartzite rock texture (authentic cool teal-charcoal Ming stone balance, ZERO lavender/mauve!)
-               vec3 rockTint = mix(vec3(0.72, 0.88, 0.87), vec3(0.98, 1.09, 1.04), cMacro * 0.58 + cMid * 0.42);
-               vec3 baseRock = diffuseColor.rgb * rockTint * (0.38 + 0.68 * cAo);
-               // Crisp cool mineral rim-catchlight on sunlit upward cliff facets (Song 斧劈皴 sharp stone planes)
-               float upLit = smoothstep(0.35, 0.88, wN.y);
-               baseRock = mix(baseRock, baseRock * vec3(1.12, 1.24, 1.20) + vec3(0.012, 0.020, 0.020), upLit * 0.42);
-               // Deep cool ink-slate overhang shading on downward crags (pure cyan-charcoal, NEVER purple!)
-               float underFace = 1.0 - smoothstep(-0.65, 0.05, wN.y);
-               baseRock = mix(baseRock, baseRock * vec3(0.52, 0.72, 0.76), underFace * 0.54);
-               // Rich emerald-jade cliff moss tucked naturally onto sunlit upper rock ledges
-               vec3 mossCol = vec3(0.034, 0.124, 0.064);
-               diffuseColor.rgb = mix(baseRock, mossCol * (0.62 + 0.54 * cAo), cMoss * 0.66);`
+               float cMacro = cNoise2(vCliffWorld.xz * 0.15 + vCliffWorld.y * 0.10);
+               float cMid = cNoise2(vec2(vCliffWorld.x * 0.52 - vCliffWorld.z * 0.40, vCliffWorld.y * 0.62));
+               vec3 rockTint = mix(vec3(0.84, 0.94, 0.94), vec3(1.08, 1.12, 1.06), cMacro * 0.58 + cMid * 0.42);
+               diffuseColor.rgb *= rockTint;
+               // Subtle Song-morning golden-jade rim glow along soaring peaks & sunlit ledges (仙山晨曦韵!)
+               float peakH = smoothstep(0.5, 8.8, vCliffWorld.y);
+               float upLit = smoothstep(0.32, 0.88, wN.y);
+               diffuseColor.rgb += vec3(0.032, 0.036, 0.026) * upLit * (0.45 + 0.55 * peakH);`
             )
             .replace(
               '#include <tonemapping_fragment>',
               `// Organic rolling cloud-mist veiling in linear space BEFORE tonemapping/sRGB/fog (zero mobile dark band!)
-               float mistMask = clamp(vCliffMeta.b, 0.0, 1.0);
-               float mistWave = 0.5 + 0.5 * sin(vCliffWorld.x * 0.22 - uCliffTime * 0.18 + vCliffWorld.z * 0.16);
-               float rootMist = smoothstep(0.08, 0.92, mistMask + (mistWave - 0.5) * 0.22 * mistMask);
-               vec3 cloudCol = mix(uCliffFog * 0.94, vec3(0.86, 0.91, 0.95), 0.42);
-               gl_FragColor.rgb = mix(gl_FragColor.rgb, cloudCol, rootMist * 0.88);
-               float rootAlpha = 1.0 - smoothstep(0.62, 0.98, rootMist);
+               float cliffZ = vCliffWorld.y - 3.60;
+               float cliffY = -66.52 - vCliffWorld.z;
+               bool isFgIslet = (cliffY < -1.90);
+               float mistStart = isFgIslet ? -4.85 : -5.40;
+               float mistSpan  = isFgIslet ?  2.55 :  7.40;
+               float mistMask = smoothstep(0.0, 1.0, clamp((mistStart - cliffZ) / mistSpan, 0.0, 1.0));
+               float mistWave = 0.5 + 0.5 * sin(vCliffWorld.x * 0.20 - uCliffTime * 0.18 + vCliffWorld.z * 0.15);
+               float rootMist = smoothstep(0.06, 0.94, mistMask + (mistWave - 0.5) * 0.22 * mistMask);
+               // Subtle Fresnel celestial mist halo grazing peak silhouettes
+               float fres = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.8);
+               float peakHalo = smoothstep(1.0, 8.5, vCliffWorld.y) * fres * 0.18;
+               vec3 cloudCol = mix(uCliffFog * 0.95, vec3(0.90, 0.94, 0.96), 0.44);
+               gl_FragColor.rgb = mix(gl_FragColor.rgb, cloudCol, clamp(rootMist * 0.90 + peakHalo, 0.0, 0.96));
+               float rootAlpha = 1.0 - smoothstep(0.68, 0.99, rootMist);
                if (rootAlpha < 0.03) discard;
                gl_FragColor.a *= rootAlpha;
                #include <tonemapping_fragment>`
             );
         };
-        m.customProgramCacheKey = () => 'wudang_cliff_island_v11';
+        m.customProgramCacheKey = () => 'wudang_cliff_island_v12';
         m.needsUpdate = true;
       }
     });
@@ -401,9 +650,18 @@ export function attachZixiaoBlenderAssets({
       }
       if (state.cliffIsland) {
         // Keep visible across Act 1, Bridge, Act 2 Hall, AND Rear Courtyard so rock foundation never disappears!
-        state.cliffIsland.visible = camZ > -126.0;
+        const cliffVis = camZ > -126.0;
+        state.cliffIsland.visible = cliffVis;
         cliffUniforms.uTime.value = t;
         if (curFog) cliffUniforms.uFogColor.value.copy(curFog);
+        if (cliffVis) {
+          for (const fg of state.cliffFloatGroups) {
+            fg.obj.position.y = fg.baseY + Math.sin(t * fg.spd + fg.phase) * fg.amp;
+          }
+          for (let li = 0; li < state.cliffLanternGlowMats.length; li++) {
+            state.cliffLanternGlowMats[li].emissiveIntensity = 2.45 + Math.sin(t * 2.3 + li * 1.9) * 0.42;
+          }
+        }
       }
     },
     dispose() {
