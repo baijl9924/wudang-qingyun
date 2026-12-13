@@ -1,7 +1,7 @@
-/** Two-pass streaming plate store for Anime Cinema × Live 3D Prologue.
- * Pass 1 decodes Cut 1 anime peaks + depth field + cloud flow + foreground ink pine.
- * Pass 2 streams Cut 2 master, Cut 4 summit, Cut 5 mirror lake, golden petals, and gate. */
-import { MANIFEST_URL, HEAD_FRAMES, readEdit, tallScreen } from './interlude-config.js?v=5';
+/** Two-pass streaming plate store for the 12-Second Anime → Real Dimensional Tear MV Prologue.
+ * Pass 1 decodes Cut 1 sunrise peaks + field + cloud/fiber noise + foreground pine.
+ * Pass 2 aggressively streams paired (anime, real, field) plates for Cuts 2, 3, 4 (~1.8 MB total). */
+import { MANIFEST_URL, HEAD_FRAMES, readEdit } from './interlude-config.js?v=6';
 
 export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
   let edit = null;
@@ -10,17 +10,16 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
   let headCount = 0;
   let ready = false;
   let streaming = false;
-  let tall = false;
   let running = 0;
   let queue = [];
   const images = new Map();
   const inFlight = new Map();
   const failed = new Set();
 
-  function urls(i, vertical = tall) {
-    const s = edit.shots[i];
-    if (!s) return [null, null];
-    return vertical && s.portrait ? [s.portrait, s.portraitField] : [s.src, s.field];
+  function shotUrls(i) {
+    const s = edit?.shots?.[i];
+    if (!s) return [null, null, null];
+    return [s.src, s.real || s.src, s.field];
   }
 
   function load(src, signal, priority = 'auto') {
@@ -81,7 +80,6 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
 
   function preload() {
     if (pending) return pending;
-    tall = tallScreen();
     controller = new AbortController();
     const { signal } = controller;
     pending = (async () => {
@@ -89,7 +87,10 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
       if (signal.aborted) return;
       if (!result) { pending = null; ready = true; return; }
       edit = result;
-      const head = [...urls(0), edit.layers.breath.src, edit.layers.fgPine.src].filter(Boolean);
+      // Head preload: Cut 1 anime + field + breath noise + Cut 2 anime & real so first tear never stalls!
+      const c0 = shotUrls(0);
+      const c1 = shotUrls(1);
+      const head = [c0[0], c0[2], edit.layers.breath.src, edit.layers.fgPine.src, c1[0], c1[1]].filter(Boolean);
       await Promise.all(head.map(async (src) => {
         await load(src, signal, 'high');
         if (!signal.aborted) headCount++;
@@ -110,41 +111,33 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
   function stream(first = 1) {
     streaming = true;
     if (!edit || !controller || controller.signal.aborted) return;
-    const all = edit.shots.map((_, i) => urls(i));
-    const clampedFirst = Math.max(0, Math.min(all.length - 1, first));
-    const { gate, fgPine, fgPetals } = edit.layers;
+    const all = edit.shots.map((_, i) => shotUrls(i));
+    const idx = Math.max(0, Math.min(all.length - 1, first));
+    const { fgPine, fgPetals } = edit.layers;
     const order = [
-      all[clampedFirst][0],
+      ...all[idx],
       fgPetals?.src,
-      all[1][0], all[1][1],
-      all[3][0], all[3][1],
-      all[4][0], all[4][1],
-      gate?.src,
+      ...all[1],
+      ...all[2],
+      ...all[3],
       fgPine?.src,
-      all[0][0], all[0][1],
-      ...all.map((a) => a[1])
+      ...all[0]
     ];
     queue = [...new Set(order)].filter((s) => s && !images.has(s) && !failed.has(s) && !inFlight.has(s));
-    while (running < 2 && queue.length) worker(controller.signal);
+    while (running < 3 && queue.length) worker(controller.signal);
   }
 
   function get(i) {
     if (!edit || i < 0 || i >= edit.shots.length) return null;
-    if (edit.shots[i].live3d) return { img: null, map: null, tall: false, live3d: true };
-    let pair = urls(i);
-    if (!images.has(pair[0])) pair = urls(i, !tall);
-    const img = images.get(pair[0]);
-    if (!img) return null;
-    return { img, map: images.get(pair[1]), tall: pair[0] === edit.shots[i].portrait, live3d: false };
+    const [animeUrl, realUrl, fieldUrl] = shotUrls(i);
+    const anime = images.get(animeUrl);
+    if (!anime) return null;
+    const real = images.get(realUrl) || anime;
+    const field = images.get(fieldUrl) || null;
+    return { anime, real, field };
   }
 
-  function resize(index = 0) {
-    if (tall === tallScreen() || !controller) return;
-    tall = tallScreen();
-    if (!edit) return;
-    if (streaming) stream(index);
-    else urls(0).forEach((s) => load(s, controller.signal));
-  }
+  function resize() {}
 
   function release() {
     controller?.abort();
@@ -159,11 +152,11 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
 
   function getState() {
     return {
-      loadedFrames: ready ? HEAD_FRAMES : headCount * HEAD_FRAMES / 4,
+      loadedFrames: ready ? HEAD_FRAMES : Math.min(HEAD_FRAMES, headCount * HEAD_FRAMES / 6),
       headReady: ready,
       bitmapCacheSize: images.size,
       totalShots: edit?.shots.length || 0,
-      loadedShots: edit ? edit.shots.filter((s, i) => get(i)).length : 0,
+      loadedShots: edit ? edit.shots.filter((_, i) => get(i)).length : 0,
       loading: inFlight.size,
       failed: failed.size
     };

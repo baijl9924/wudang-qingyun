@@ -1,21 +1,20 @@
 /**
- * WudangInterlude — 「青绿破云 · 一息入山」 Anime Cinema × Live 3D Prologue Orchestrator
+ * WudangInterlude — 「破壁入真境」 12-Second Anime → Real Dimensional Tear Cinema MV Orchestrator
  * Shares the main Three.js WebGL2 renderer & single AudioContext across:
- *   - interlude-config.js : 24fps film marks, 5-cut speed-ramped lens crop, 2.39:1 letterbox & gate pose
- *   - interlude-media.js  : Two-pass streaming anime plate & alpha foreground store
- *   - cinema-3d-cut.js    : Real-time 3D Zixiao Imperial Plaza crane fly-through cut (Cut 3)
- *   - film-stage.js       : Single-pass WebGL2 anime compositor + ink-splash wipes + live 3D aperture crossing
- *   - interlude-audio.js  : Cinema audio choreography (sub-bass swells, ink-wipe whooshes, climax chords)
- *   - interlude-styles.js : Auto-hiding theater HUD, chapter timeline & accessible controls
+ *   - interlude-config.js : 24fps 10.5s 4-cut teaser timing, tear curves & 2.39:1 letterbox bars
+ *   - interlude-media.js  : Two-pass streaming 1:1 paired (anime, 35mm real, field) plate store
+ *   - film-stage.js       : Single-pass WebGL2 dimensional tear compositor + 2-frame B&W impact flash
+ *   - interlude-audio.js  : 12s beat-synced cinema audio choreography (blade slash, whisk burst, bell)
+ *   - interlude-styles.js : Centered 2.39:1 MV subtitles with tear-synced illumination & quiet chrome
  */
 import {
   MANIFEST_URL, DISSOLVE_START, MAX_POS, clamp01,
-  motionQuery, cutAt, gatePose
-} from './interlude/interlude-config.js?v=5';
-import { createPlateStore } from './interlude/interlude-media.js?v=4';
-import { createFilmStage } from './interlude/film-stage.js?v=5';
-import { createInterludeAudio } from './interlude/interlude-audio.js?v=6';
-import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=8';
+  motionQuery, cutAt
+} from './interlude/interlude-config.js?v=6';
+import { createPlateStore } from './interlude/interlude-media.js?v=5';
+import { createFilmStage } from './interlude/film-stage.js?v=6';
+import { createInterludeAudio } from './interlude/interlude-audio.js?v=7';
+import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=9';
 
 export { bindFullscreen };
 
@@ -44,7 +43,6 @@ function detectSoftwareGL(renderer) {
 
 export function createWudangInterlude({
   renderer = null,
-  cinema3D = null,
   gateLayer = null,
   prefersReduced = false,
   manifestUrl = MANIFEST_URL,
@@ -170,11 +168,11 @@ export function createWudangInterlude({
     ui?.crossing();
     stage?.homeDpr();
 
+    // Render one clean Act 0 (180M) 3D frame and copy it into uWorld so it blooms straight out of the misty archway!
     if (!revealFired) {
       revealFired = true;
       try { onReveal3D(); } catch (_) {}
     }
-
     stage?.capture();
     if (typeof performance !== 'undefined') lastTs = performance.now();
   }
@@ -183,18 +181,13 @@ export function createWudangInterlude({
     const edit = media.getEdit();
     if (!edit || !stage) return;
     const reduced = detectReducedMotion(prefersReduced);
-    const aspect = typeof window !== 'undefined'
-      ? window.innerWidth / Math.max(1, window.innerHeight)
-      : 16 / 9;
-
     const cut = cutAt(edit, crossingStarted ? DISSOLVE_START : pos, (i) => Boolean(media.get(i)), reduced);
     if (cut.primary >= 0) currentShotIdx = cut.primary;
 
-    const pose = gatePose(pos, aspect, crossingStarted ? crossingT : 0, reduced);
     stage.render(cut, pos, elapsed, dt, crossingStarted ? crossingT : 0);
 
     if (!crossingStarted) {
-      ui?.update(cut, pos, pose.arrive > 0.12, reduced);
+      ui?.update(cut, pos, reduced);
     }
     audio.update(pos, !crossingStarted && nowTs < scrubPauseUntil);
   }
@@ -223,10 +216,10 @@ export function createWudangInterlude({
 
     if (!crossingStarted) {
       if (!paused && ts >= scrubPauseUntil) {
-        const storySpeed = 3.0 / Math.max(6, edit.duration || 20);
+        const storySpeed = 3.0 / Math.max(4, edit.duration || 10.5);
         target = Math.min(DISSOLVE_START, target + storySpeed * clockDt);
       }
-      const damp = 1 - Math.exp(-5.4 * clockDt);
+      const damp = 1 - Math.exp(-7.5 * clockDt);
       pos += (target - pos) * damp;
       if (Math.abs(target - pos) < 0.0005) pos = target;
 
@@ -234,7 +227,7 @@ export function createWudangInterlude({
         beginCrossing();
       }
     } else {
-      const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 2.7);
+      const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 1.7);
       crossingElapsed += Math.min(0.5, rawDt);
       crossingT = clamp01(crossingElapsed / handoffDur);
       pos = DISSOLVE_START + crossingT * (MAX_POS - DISSOLVE_START);
@@ -322,7 +315,6 @@ export function createWudangInterlude({
     currentShotIdx = 0;
 
     audio.start(Boolean(withSound), Boolean(replay));
-    cinema3D?.warm?.();
 
     await media.preload();
     if (!active || gen !== playGen) return;
@@ -341,7 +333,6 @@ export function createWudangInterlude({
     stage = createFilmStage({
       renderer: hasUsableGL() ? renderer : null,
       media,
-      cinema3D,
       reduced,
       software,
       gateLayer: hostGateLayer,
@@ -349,9 +340,9 @@ export function createWudangInterlude({
     });
 
     ui = createInterludeRootDOM(edit, {
-      onSeek: (chapterPos) => {
+      onSeek: (chapterPosVal) => {
         if (crossingStarted) return;
-        const clamped = Math.max(0, Math.min(DISSOLVE_START - 0.01, chapterPos));
+        const clamped = Math.max(0, Math.min(DISSOLVE_START - 0.01, chapterPosVal));
         target = clamped;
         pos = clamped;
         scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : 0) + 600;

@@ -1,7 +1,7 @@
-/** Auto-Hiding Cinema Theater HUD & Native Accessible Controls.
- * Stays virtually invisible during playback so the 2.39:1 anime cinema frame dominates,
- * waking smoothly on pointer motion, pause, or keyboard focus. */
-import { clamp01, ramp } from './interlude-config.js?v=5';
+/** Cinema MV Theater HUD & Native Accessible Controls.
+ * Centered bottom 2.39:1 film subtitles illuminate from jade-ivory to luminous gold right as
+ * each dimensional tear exposes the 35mm real frame, while transport chrome stays ultra-quiet. */
+import { clamp01, ramp, chapterPos } from './interlude-config.js?v=6';
 
 export function bindFullscreen() {
   const btn = document.getElementById('entryScreen');
@@ -24,21 +24,21 @@ export function bindFullscreen() {
 
 export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause, onPress, onMove, onScrub }) {
   const chCount = edit.chapters.length;
-  const chSpan = 3.0 / chCount;
-  const numerals = '壹贰叁肆伍';
+  const totalFrames = Math.max(1, edit.timelineFrames);
+  const numerals = '壹贰叁肆';
 
   const root = document.createElement('section');
   root.id = 'wudangInterlude';
-  root.className = 'wdi-root';
+  root.className = 'wdi-root wdi-mv';
   root.tabIndex = -1;
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-label', '序幕 · 青绿破云');
+  root.setAttribute('aria-label', '序幕 · 破壁入真境');
   root.setAttribute('aria-describedby', 'filmKeyGuide');
   root.innerHTML = `
     <div class="wdi-hud">
       <header class="wdi-top wdi-chrome">
-        <div class="wdi-location"><span class="wdi-stamp">序</span>青云问道 · 动画序幕</div>
+        <div class="wdi-location"><span class="wdi-stamp">序</span>青云问道 · 破壁序幕</div>
         <div class="wdi-controls">
           <button type="button" class="wdi-btn-sound wdi-toggle" aria-label="切换序幕声景">
             <svg width="23" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4"/><path d="M2 12h20"/></svg>
@@ -49,8 +49,8 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
           </button>
         </div>
       </header>
-      <div class="wdi-story-block">
-        <div class="wdi-story"><i aria-hidden="true"></i><span></span></div>
+      <div class="wdi-story-block wdi-mv-sub">
+        <p class="wdi-mv-kicker"></p>
         <p class="wdi-subtitle"></p>
       </div>
       <div class="wdi-bottom">
@@ -58,7 +58,7 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
           <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M17 14v12m6-12v12"/><path d="M16 13l11 7-11 7Z"/></svg>
         </button>
         <nav class="wdi-bars" aria-label="序幕选章"></nav>
-        <span class="wdi-hint sans"><span>轻触画面激起云气</span></span>
+        <span class="wdi-hint sans"><span>轻触画面激起气韵</span></span>
         <span class="wdi-credit sans"><span>画面</span><span class="wdi-shot-credit"></span></span>
       </div>
     </div>
@@ -68,7 +68,7 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
   const find = (s) => root.querySelector(s);
   const hud = find('.wdi-hud');
   const story = find('.wdi-story-block');
-  const kicker = find('.wdi-story span');
+  const kicker = find('.wdi-mv-kicker');
   const verse = find('.wdi-subtitle');
   const credit = find('.wdi-shot-credit');
   const hint = find('.wdi-hint span');
@@ -82,68 +82,78 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
     item.type = 'button';
     item.className = 'wdi-bar-item';
     item.dataset.ch = i;
+    item.style.flex = String(Math.max(1, ch.endFrame - ch.startFrame + 1));
     item.textContent = `${numerals[i] || (i + 1)} · ${ch.title}`;
     item.setAttribute('aria-label', `第${i + 1}章，${ch.title}`);
     const fill = document.createElement('i');
     item.append(fill);
-    item.addEventListener('click', () => onSeek(i * chSpan + 0.04));
+    item.addEventListener('click', () => onSeek(chapterPos(edit, i)));
     find('.wdi-bars').append(item);
-    return { item, fill };
+    return { item, fill, start: ch.startFrame, end: ch.endFrame };
   });
 
   const controls = [...root.querySelectorAll('button')];
   let lastChapter = -1;
-  let lastShot = -1;
   let lastCredit = '';
+  let lastTorn = null;
   let moving = null;
   let paused = false;
   let ending = false;
   let quietTimer = 0;
 
-  function wakeChrome() {
+  function wakeChrome(delay = 1400) {
     root.classList.remove('is-quiet');
     clearTimeout(quietTimer);
     if (!paused && !ending) {
       quietTimer = setTimeout(() => {
         if (!paused && !ending) root.classList.add('is-quiet');
-      }, 2200);
+      }, delay);
     }
   }
-  wakeChrome();
+  wakeChrome(1100);
 
   sound.addEventListener('click', () => { wakeChrome(); onSound(); });
   skip.addEventListener('click', onSkip);
   pause.addEventListener('click', () => { wakeChrome(); onPause(); });
 
-  function update(cut, pos, gateVisible, reduced) {
+  function update(cut, pos, reduced) {
     const i = cut.chapter;
     const chapter = edit.chapters[i];
-    if (cut.primary !== lastShot || i !== lastChapter) {
+    const shot = edit.shots[cut.primary];
+    const torn = Boolean(cut.primaryTear?.torn);
+
+    if (i !== lastChapter) {
       lastChapter = i;
-      lastShot = cut.primary;
-      kicker.textContent = chapter.place;
+      kicker.textContent = chapter.kicker || '';
       verse.textContent = chapter.verse;
-      const shot = edit.shots[cut.primary];
-      status.textContent = `${chapter.title}。${chapter.verse} ${shot?.caption || ''} ${shot?.credit || ''}`;
+      status.textContent = `${chapter.title}。${chapter.verse} ${shot?.caption || ''}`;
       for (const [j, { item }] of bars.entries()) item.setAttribute('aria-current', String(i === j));
       root.dataset.chapter = chapter.id;
     }
-    const shot = edit.shots[cut.primary];
-    const line = shot ? (gateVisible && cut.primary === 4 ? `${shot.byline} · ${edit.layers.gate.byline}` : shot.byline) : '';
+
+    if (torn !== lastTorn) {
+      lastTorn = torn;
+      story.classList.toggle('is-torn', torn);
+    }
+
+    const line = shot ? (torn ? shot.byline : shot.byline.replace('破壁实景', '二次元原画').replace('破壁启门', '二次元山门')) : '';
     if (line !== lastCredit) {
       lastCredit = line;
       credit.textContent = line;
       credit.title = shot?.credit || '';
     }
-    for (const [j, { fill }] of bars.entries()) {
-      const frac = clamp01((pos - j * chSpan) / chSpan);
+
+    const curFrame = clamp01(pos / 3) * totalFrames;
+    for (const { fill, start, end } of bars) {
+      const frac = clamp01((curFrame - start) / Math.max(1, end - start + 1));
       const transform = `scaleX(${frac.toFixed(4)})`;
       if (fill.style.transform !== transform) fill.style.transform = transform;
     }
-    const localT = clamp01((pos - i * chSpan) / chSpan);
-    const amount = reduced || paused ? 1 : ramp(0.02, 0.16, localT) * (1 - ramp(0.84, 0.98, localT));
+
+    const localU = cut.primary === cut.b ? cut.uB : cut.uA;
+    const amount = reduced || paused ? 1 : ramp(0.03, 0.16, localU) * (1 - ramp(0.84, 0.98, localU));
     story.style.opacity = amount.toFixed(3);
-    story.style.transform = `translate3d(0,${(10 * (1 - amount)).toFixed(2)}px,0)`;
+    story.style.transform = `translate3d(0,${(8 * (1 - amount)).toFixed(2)}px,0)`;
   }
 
   function showSound(on) {
@@ -155,7 +165,7 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
     paused = value;
     pause.setAttribute('aria-label', paused ? '继续播放序幕' : '暂停序幕');
     root.classList.toggle('is-paused', paused);
-    hint.textContent = paused ? '已暂停' : '轻触画面激起云气';
+    hint.textContent = paused ? '已暂停' : '轻触画面激起气韵';
     status.textContent = paused ? '序幕暂停' : '继续播放';
     if (paused) { clearTimeout(quietTimer); root.classList.remove('is-quiet'); }
     else wakeChrome();
@@ -176,8 +186,8 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
     if (ending) return;
     if (e.key === ' ' && !controls.includes(e.target)) onPause();
     else if (e.key === 'Home') onSeek(0);
-    else if (e.key === 'ArrowRight') lastChapter >= chCount - 1 ? onSkip() : onSeek((lastChapter + 1) * chSpan + 0.04);
-    else if (e.key === 'ArrowLeft') onSeek(Math.max(0, lastChapter - 1) * chSpan + 0.04);
+    else if (e.key === 'ArrowRight') lastChapter >= chCount - 1 ? onSkip() : onSeek(chapterPos(edit, lastChapter + 1));
+    else if (e.key === 'ArrowLeft') onSeek(chapterPos(edit, Math.max(0, lastChapter - 1)));
     else if (e.key === 'ArrowUp' || e.key === 'PageUp') onScrub(-0.18);
     else if (e.key === 'ArrowDown' || e.key === 'PageDown') onScrub(0.18);
     else return;

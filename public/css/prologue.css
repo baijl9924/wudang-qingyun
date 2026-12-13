@@ -510,10 +510,46 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 .wdi-bottom {
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.wdi-root.is-quiet .wdi-top { opacity: 0.34; }
-.wdi-root.is-quiet .wdi-bottom { opacity: 0.22; transform: translateY(6px); }
+.wdi-root.is-quiet .wdi-top { opacity: 0.22; }
+.wdi-root.is-quiet .wdi-bottom { opacity: 0.14; transform: translateY(8px); }
 .wdi-root.is-quiet .wdi-top:hover,
 .wdi-root.is-quiet .wdi-bottom:hover { opacity: 1; transform: none; }
+
+/* Centered 2.39:1 Cinema MV Subtitles — shifts from jade-ivory to luminous gold at dimensional tear! */
+.wdi-mv::before {
+  background: linear-gradient(180deg, rgba(4, 12, 20, 0.42) 0%, rgba(4, 12, 20, 0) 18%, rgba(4, 12, 20, 0) 64%, rgba(4, 12, 20, 0.72) 100%);
+}
+.wdi-mv .wdi-story-block.wdi-mv-sub {
+  margin: auto auto clamp(42px, 8.8vh, 84px);
+  max-width: min(820px, 88vw);
+  text-align: center;
+}
+.wdi-mv-kicker {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: clamp(11px, 0.9vw, 13.5px);
+  letter-spacing: 0.34em;
+  color: rgba(232, 244, 240, 0.88);
+  text-shadow: 0 1px 10px rgba(4, 10, 18, 0.96), 0 0 20px rgba(4, 10, 18, 0.85);
+  text-transform: uppercase;
+  transition: color 0.35s ease, text-shadow 0.35s ease;
+}
+.wdi-mv .wdi-subtitle {
+  font-size: clamp(22px, 2.35vw, 34px);
+  letter-spacing: 0.28em;
+  margin-right: -0.28em;
+  color: rgba(238, 248, 244, 0.94);
+  text-shadow: 0 2px 14px rgba(4, 10, 18, 0.94), 0 0 26px rgba(4, 12, 20, 0.82);
+  transition: color 0.28s ease, text-shadow 0.28s ease, transform 0.28s ease;
+}
+.wdi-mv-sub.is-torn .wdi-mv-kicker {
+  color: #f7dba4;
+  text-shadow: 0 1px 10px rgba(4, 10, 18, 0.96), 0 0 18px rgba(242, 207, 144, 0.42);
+}
+.wdi-mv-sub.is-torn .wdi-subtitle {
+  color: #fff8e6;
+  text-shadow: 0 2px 16px rgba(4, 10, 18, 0.96), 0 0 28px rgba(248, 196, 104, 0.52);
+}
 
 /* Mid-lower editorial cinema verse (sits cleanly above the 2.39:1 bottom black letterbox bar) */
 .wdi-story-block {
