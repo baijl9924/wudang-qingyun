@@ -169,7 +169,11 @@
   .summit-verse .sv-b,
   .summit-verse .sv-note,
   .epilogue-pull-cue,
-  .epilogue-return-cue {
+  .epilogue-return-cue,
+  .epilogue-pull-cue .epc-text,
+  .epilogue-pull-cue .epc-track,
+  .epilogue-return-cue .epc-text,
+  .epilogue-return-cue .epc-track {
     transition: none;
   }
 }
@@ -178,27 +182,25 @@
 .epilogue-pull-cue,
 .epilogue-return-cue {
   position: fixed;
-  left: 50%;
+  left: 0;
+  right: 0;
   z-index: 36;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 12px 24px;
   pointer-events: none;
   user-select: none;
   opacity: 0;
-  transition:
-    opacity 0.22s ease,
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.22s ease;
 }
 .epilogue-pull-cue {
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  transform: translate3d(-50%, calc(18px - var(--epilogue-pull, 0) * 18px), 0);
+  bottom: 0;
+  padding: 12px 24px calc(14px + env(safe-area-inset-bottom, 0px));
 }
 .epilogue-pull-cue::before {
   content: '';
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
@@ -207,18 +209,23 @@
   pointer-events: none;
   background: linear-gradient(180deg, rgba(9, 12, 16, 0) 0%, rgba(9, 12, 16, 0.72) 100%);
 }
+.epilogue-pull-cue .epc-text,
+.epilogue-pull-cue .epc-track {
+  transform: translate3d(0, calc(18px - var(--epilogue-pull, 0) * 18px), 0);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
 body.epilogue-pulling:not(.in-epilogue, .inspecting, .interlude-active, .shichen-open)
   .epilogue-pull-cue {
   opacity: clamp(0, calc(var(--epilogue-pull, 0) * 1.45), 1);
 }
 
 .epilogue-return-cue {
-  top: calc(14px + env(safe-area-inset-top, 0px));
-  transform: translate3d(-50%, calc(-16px + var(--epilogue-return-pull, 0) * 16px), 0);
+  top: 0;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 24px 12px;
 }
 .epilogue-return-cue::before {
   content: '';
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   top: 0;
@@ -226,6 +233,11 @@ body.epilogue-pulling:not(.in-epilogue, .inspecting, .interlude-active, .shichen
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(0deg, rgba(16, 38, 51, 0) 0%, rgba(20, 48, 66, 0.62) 100%);
+}
+.epilogue-return-cue .epc-text,
+.epilogue-return-cue .epc-track {
+  transform: translate3d(0, calc(-16px + var(--epilogue-return-pull, 0) * 16px), 0);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 body.in-epilogue.epilogue-returning:not(.shichen-open, .lightbox-open) .epilogue-return-cue {
   opacity: clamp(0, calc(var(--epilogue-return-pull, 0) * 1.45), 1);

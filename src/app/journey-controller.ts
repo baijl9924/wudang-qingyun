@@ -1342,7 +1342,12 @@ export function createJourneyController({
         }
         const firstTouch = e.touches[0];
         if (state.runtime.inEpilogue) {
-          if (firstTouch && !isModalOpen() && !epilogueTransitionTween) {
+          if (
+            firstTouch &&
+            !isModalOpen() &&
+            !epilogueTransitionTween &&
+            !targetEl?.closest('.wcat-stage, .wcat-ruler, .fig-shop-section')
+          ) {
             const sy = window.scrollY || window.pageYOffset || 0;
             const epiTop = epilogueSectionEl
               ? epilogueSectionEl.offsetTop
