@@ -3,7 +3,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=27';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=29';
 import { buildActs3And4 } from './v7-acts34.js?v=46';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
 
@@ -15,11 +15,11 @@ import { createOpeningMaterials } from './opening/materials.js?v=14';
 import { createMirrorWaterSystem } from './opening/mirror-water.js?v=15';
 import { buildMountainEnvironment } from './opening/environment.js?v=20';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
-import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
+import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=32';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=29';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=33';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=21';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=22';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
@@ -122,19 +122,7 @@ if (earlyRouteBtn) {
   });
 }
 
-function isInterludeHeadReady() {
-  if (!interlude) return false;
-  const st = interlude.getState();
-  if (typeof st.headReady === 'boolean') return st.headReady;
-  return (st.loadedFrames || 0) >= 48;
-}
-
-function getInterludeHeadRatio() {
-  if (!interlude) return 0.0;
-  const st = interlude.getState();
-  if (st.headReady === true) return 1.0;
-  return Math.min(1.0, (st.loadedFrames || 0) / 48.0);
-}
+const isSummitHeroReady = () => Boolean(acts34?.summitGoldenHall?.has3D?.());
 
 function triggerSilentPreloadAndCompile() {
   if (!pass1Preloaded && interlude) { pass1Preloaded = true; interlude.preloadPass1(); }
@@ -193,7 +181,7 @@ const adaptiveQuality = createAdaptiveQualityController({ isMobile, maxDpr });
 let curDpr = maxDpr, renderer = null, scene = null, camera = null, pmremGen = null;
 let envFallbackRt = null, envDawnRt = null, envSunriseRt = null;
 let envFallbackTex = null, envDawnTex = null, envSunriseTex = null, activeEnvKey = 'fallback';
-let dawnHdriRequested = false, dawnHdriReady = false, sunriseHdriRequested = false, postHeroPreloaded = false, iblGen = 0;
+let dawnHdriRequested = false, dawnHdriReady = false, sunriseHdriRequested = false, sunriseHdriReady = false, postHeroPreloaded = false, iblGen = 0;
 let sunriseHdriTimer = 0, assetsFallbackTimer = 0, preloadTimeoutTimer = 0;
 let hdrLoader = null, loadMgr = null, texLoader = null, deferredTexLoader = null, maxAniso = 4;
 
@@ -269,19 +257,20 @@ function ensureSunriseHdri() {
   sunriseHdriRequested = true;
   pmremGen.compileEquirectangularShader(); const g = iblGen;
   hdrLoader.load('/pbr/spruit_sunrise_1k.hdr', (hdr) => {
+    sunriseHdriReady = true;
     if (pageDisposed || !pmremGen || g !== iblGen) { hdr.dispose(); return; }
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     envSunriseRt = pmremGen.fromEquirectangular(hdr);
     envSunriseTex = envSunriseRt.texture;
     hdr.dispose();
-  }, undefined, () => {});
+  }, undefined, () => { sunriseHdriReady = true; });
 }
 
 function rebuildIblAfterContextRestore() {
   iblGen += 1; const wantDawn = dawnHdriRequested, wantSunrise = sunriseHdriRequested;
   envFallbackRt?.dispose?.(); envDawnRt?.dispose?.(); envSunriseRt?.dispose?.(); pmremGen?.dispose?.();
   pmremGen = envFallbackRt = envDawnRt = envSunriseRt = envFallbackTex = envDawnTex = envSunriseTex = null;
-  dawnHdriRequested = dawnHdriReady = sunriseHdriRequested = false; activeEnvKey = 'fallback'; if (scene) scene.environmentRotation.y = 0.0;
+  dawnHdriRequested = dawnHdriReady = sunriseHdriRequested = sunriseHdriReady = false; activeEnvKey = 'fallback'; if (scene) scene.environmentRotation.y = 0.0;
   ensureEnvironmentIbl();
   if (wantDawn) ensureDawnHdri();
   if (wantSunrise) ensureSunriseHdri();
@@ -339,86 +328,84 @@ function mainAnimationTick() {
   if (!heroReady) return;
   syncEpilogueScrollState?.();
 
-  if (state.interludeActive || state.glPaused || state.epiloguePaused || (epilogue && epilogue.getState().modalOpen)) return;
+  if (state.glPaused || state.epiloguePaused || (epilogue && epilogue.getState().modalOpen)) return;
 
   state.mouseSmooth.lerp(state.mouseNdc, prefersReduced ? 1 : Math.min(1, dt * 4.5));
+  if (gateLayer && !gateLayer.classList.contains('is-revealed')) gateLayer.classList.add('is-revealed');
+  if (gateLayer && (state.entered || state.interludeActive) && !gateLayer.hidden) gateLayer.hidden = true;
+  if (state.entered || state.interludeActive) curDpr = adaptiveQuality.sampleFrame(rawDt);
 
-  // 2. Hero cover subtle parallax before entry (leave CSS cloud banks & geese untouched)
-  if (!state.portalZooming) {
-    if (state.entered || state.revealed3DForRun) {
-      if (gateLayer && !gateLayer.hidden) gateLayer.hidden = true;
-    } else {
-      if (gateLayer && gateLayer.hidden) gateLayer.hidden = false;
-      if (gatePeaks && !prefersReduced) {
-        gatePeaks.style.transform = `translate3d(${(-state.mouseSmooth.x * 8).toFixed(1)}px, ${(state.mouseSmooth.y * 5).toFixed(1)}px, 0)`;
-      }
+  const aerial = (!state.entered || state.interludeActive)
+    ? interlude?.sample3D?.({ t, dt, active: state.interludeActive, preEntry: !state.entered && !state.interludeActive, aspect: camera.aspect, mouse: state.mouseSmooth, prefersReduced })
+    : null;
+  let vel = 0;
+  let curAlt = aerial ? aerial.alt : 180;
+
+  if (aerial) {
+    camera.position.copy(aerial.pos);
+    camera.lookAt(aerial.look);
+    if (aerial.roll) camera.rotateZ(aerial.roll);
+    camera.updateMatrixWorld();
+    if (Math.abs(camera.fov - aerial.fov) > 0.02) {
+      camera.fov = prefersReduced ? aerial.fov : camera.fov + (aerial.fov - camera.fov) * Math.min(1, dt * 5.0);
+      camera.updateProjectionMatrix();
     }
-  }
-  const isPreEntryIdle = heroReady && !state.entered && !state.portalZooming && !state.interludeActive;
-  if (isPreEntryIdle) {
-    // Keep Hero paifang parallax & Bagua cursor locked at 60fps with zero background WebGL stall
-    return;
-  }
-
-  if (state.entered) {
-    curDpr = adaptiveQuality.sampleFrame(rawDt);
-  }
-
-  // 1. Measured temple-stroll scroll inertia across terraces & all 3 stairways
-  if (prefersReduced) {
-    state.currentP = state.targetP;
+    if (aerial.landingRipple) triggerRipple(mirrorTerrace1, 0.0, -3.5, 0.72, t);
   } else {
-    const onStair1 = THREE.MathUtils.smoothstep(state.currentP, 0.29, 0.34) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.37, 0.41));
-    const onStair2 = THREE.MathUtils.smoothstep(state.currentP, 0.53, 0.57) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.60, 0.63));
-    const onStair3 = THREE.MathUtils.smoothstep(state.currentP, 0.72, 0.76) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.83));
-    const dampRate = THREE.MathUtils.lerp(2.8, 2.1, Math.max(onStair1, onStair2, onStair3));
-    state.currentP += (state.targetP - state.currentP) * (1.0 - Math.exp(-dampRate * dt));
-  }
-  const vel = prefersReduced ? 0 : Math.abs(state.currentP - state.prevP) / Math.max(dt, 0.001);
-  state.prevP = state.currentP;
+    // 1. Measured temple-stroll scroll inertia across terraces & all 3 stairways
+    if (prefersReduced) {
+      state.currentP = state.targetP;
+    } else {
+      const onStair1 = THREE.MathUtils.smoothstep(state.currentP, 0.29, 0.34) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.37, 0.41));
+      const onStair2 = THREE.MathUtils.smoothstep(state.currentP, 0.53, 0.57) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.60, 0.63));
+      const onStair3 = THREE.MathUtils.smoothstep(state.currentP, 0.72, 0.76) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.83));
+      const dampRate = THREE.MathUtils.lerp(2.8, 2.1, Math.max(onStair1, onStair2, onStair3));
+      state.currentP += (state.targetP - state.currentP) * (1.0 - Math.exp(-dampRate * dt));
+    }
+    vel = prefersReduced ? 0 : Math.abs(state.currentP - state.prevP) / Math.max(dt, 0.001);
+    state.prevP = state.currentP;
 
-  // 3. Camera spline pose & FOV bloom
-  const sample = sampleRoute(state.currentP);
-  updateStageUI(state.currentP, sample.alt);
+    // 3. Camera spline pose & FOV bloom
+    const sample = sampleRoute(state.currentP);
+    curAlt = sample.alt;
+    updateStageUI(state.currentP, sample.alt);
 
-  const desiredPos = state.inspecting ? desiredPosTmp.copy(state.inspecting.camPos) : desiredPosTmp.copy(sample.pos);
-  const desiredLook = state.inspecting ? desiredLookTmp.copy(state.inspecting.lookPos) : desiredLookTmp.copy(sample.look);
-  if (state.inspecting?.orbitCenter && !prefersReduced) {
-    const oa = Math.sin((t - (state.inspecting.orbitT0 || 0)) * 0.24) * (state.inspecting.orbitAmp || 0.28);
-    desiredPos.set(state.inspecting.orbitCenter.x + Math.sin(oa) * state.inspecting.orbitRadius, state.inspecting.orbitY, state.inspecting.orbitCenter.z + Math.cos(oa) * state.inspecting.orbitRadius);
-  }
-  if (state.portalZooming) {
-    desiredPos.set(0, 1.42 + state.portalProgress * 0.06, 5.4 - state.portalProgress * 7.2);
-    desiredLook.set(0.0, 1.74, -26.0);
-  } else if (!state.inspecting && !prefersReduced) {
-    desiredPos.x += state.mouseSmooth.x * 0.14;
-    desiredPos.y += state.mouseSmooth.y * 0.10 + Math.sin(t * 0.9) * 0.016;
-    desiredLook.x += state.mouseSmooth.x * 0.36;
-    desiredLook.y += state.mouseSmooth.y * 0.28;
-  }
-  if (prefersReduced) {
-    state.camCurPos.copy(desiredPos);
-    state.camCurLook.copy(desiredLook);
-  } else {
-    const camTight = state.inspecting ? 5.0 : 5.6;
-    state.camCurPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
-    state.camCurLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
-  }
-  camera.position.copy(state.camCurPos);
-  camera.lookAt(state.camCurLook);
-  camera.updateMatrixWorld();
+    const desiredPos = state.inspecting ? desiredPosTmp.copy(state.inspecting.camPos) : desiredPosTmp.copy(sample.pos);
+    const desiredLook = state.inspecting ? desiredLookTmp.copy(state.inspecting.lookPos) : desiredLookTmp.copy(sample.look);
+    if (state.inspecting?.orbitCenter && !prefersReduced) {
+      const oa = Math.sin((t - (state.inspecting.orbitT0 || 0)) * 0.24) * (state.inspecting.orbitAmp || 0.28);
+      desiredPos.set(state.inspecting.orbitCenter.x + Math.sin(oa) * state.inspecting.orbitRadius, state.inspecting.orbitY, state.inspecting.orbitCenter.z + Math.cos(oa) * state.inspecting.orbitRadius);
+    }
+    if (!state.inspecting && !prefersReduced) {
+      desiredPos.x += state.mouseSmooth.x * 0.14;
+      desiredPos.y += state.mouseSmooth.y * 0.10 + Math.sin(t * 0.9) * 0.016;
+      desiredLook.x += state.mouseSmooth.x * 0.36;
+      desiredLook.y += state.mouseSmooth.y * 0.28;
+    }
+    if (prefersReduced) {
+      state.camCurPos.copy(desiredPos);
+      state.camCurLook.copy(desiredLook);
+    } else {
+      const camTight = state.inspecting ? 5.0 : 5.6;
+      state.camCurPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
+      state.camCurLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
+    }
+    camera.position.copy(state.camCurPos);
+    camera.lookAt(state.camCurLook);
+    camera.updateMatrixWorld();
 
-  state.sealChargeCur = prefersReduced ? (state.sealCharge || 0) : THREE.MathUtils.damp(state.sealChargeCur, state.sealCharge || 0, 7.5, dt);
-  const cliffFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.54, 0.64) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.73, 0.80)) * 2.4;
-  const summitFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.92) * 5.8 - state.sealChargeCur * 2.6;
-  const targetFov = state.inspecting ? 38.0 : (44.5 + cliffFovBoost + summitFovBoost + Math.min(vel * 6.5, 2.0));
-  if (Math.abs(camera.fov - targetFov) > 0.02) {
-    camera.fov = prefersReduced ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
-    camera.updateProjectionMatrix();
+    state.sealChargeCur = prefersReduced ? (state.sealCharge || 0) : THREE.MathUtils.damp(state.sealChargeCur, state.sealCharge || 0, 7.5, dt);
+    const cliffFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.54, 0.64) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.73, 0.80)) * 2.4;
+    const summitFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.92) * 5.8 - state.sealChargeCur * 2.6;
+    const targetFov = state.inspecting ? 38.0 : (44.5 + cliffFovBoost + summitFovBoost + Math.min(vel * 6.5, 2.0));
+    if (Math.abs(camera.fov - targetFov) > 0.02) {
+      camera.fov = prefersReduced ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
+      camera.updateProjectionMatrix();
+    }
   }
 
   update3DLightCurtains(t, dt);
-  updateFloatingArtworkLabels();
+  if (!aerial) updateFloatingArtworkLabels();
 
   // 4. Multi-Reflector handoff, mountain rings & water wake ripples
   const activeTIdx = getActiveTerraceIdx(camera.position.z);
@@ -447,8 +434,8 @@ function mainAnimationTick() {
   }
 
   // 5. 5-Act Atmospheric Progression, Sun, Dynamic Shadow Frustum & Dual HDRI Swap
-  const targetAtmoP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
-  state.atmoP = typeof state.atmoP === 'number' ? state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt)) : targetAtmoP;
+  const targetAtmoP = aerial ? aerial.atmoP : ((state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP);
+  state.atmoP = typeof state.atmoP === 'number' ? state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-(aerial ? 7.5 : 5.5) * dt)) : targetAtmoP;
   const morningMix = THREE.MathUtils.smoothstep(state.atmoP, 0.34, 0.48);
   const nanyanEnter = THREE.MathUtils.smoothstep(state.atmoP, 0.54, 0.64);
   const summitMix = THREE.MathUtils.smoothstep(state.atmoP, 0.735, 0.875);
@@ -510,18 +497,18 @@ function mainAnimationTick() {
   dirLight.target.position.set(stx, sty, stz);
   dirLight.position.set(stx + curSunDir.x * 36.0, sty + curSunDir.y * 36.0, stz + curSunDir.z * 36.0);
 
-  if (!dawnHdriRequested && (state.entered || state.portalZooming)) {
+  if (!dawnHdriRequested && heroReady) {
     ensureDawnHdri();
     envSystem.ensureDistantPeakPhotos?.(1);
     winBeams.ensureAct1Ready?.();
   }
-  if (state.entered && (state.currentP >= 0.14 || state.targetP >= 0.14 || state.atmoP >= 0.14)) {
+  if (heroReady && (state.currentP >= 0.14 || state.targetP >= 0.14 || state.atmoP >= 0.14)) {
     envSystem.ensureDistantPeakPhotos?.(2);
   }
-  if (state.entered && state.audioOn) {
+  if (!aerial && state.entered && state.audioOn) {
     syncAudioStemsForProgress(Math.max(state.currentP || 0, state.targetP || 0, state.atmoP || 0), state.inEpilogue);
   }
-  if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.38 || state.targetP >= 0.38 || state.atmoP >= 0.38)) ensureSunriseHdri();
+  if (!sunriseHdriRequested && heroReady && (state.currentP >= 0.38 || state.targetP >= 0.38 || state.atmoP >= 0.38)) ensureSunriseHdri();
   if (state.entered && (state.currentP >= 0.58 || state.targetP >= 0.58)) epilogue?.ensureLoaded?.();
   if (summitMix >= 0.16 && envSunriseTex && activeEnvKey !== 'sunrise') {
     scene.environment = envSunriseTex; scene.environmentRotation.y = 2.38; activeEnvKey = 'sunrise';
@@ -564,7 +551,7 @@ function mainAnimationTick() {
   }
 
   if (acts34) {
-    if (state.entered) acts34.ensureAssetsForProgress?.(state.atmoP);
+    acts34.ensureAssetsForProgress?.(state.atmoP);
     const inspKind = state.inspecting?.kind;
     if (!acts34Primed || acts34.group.visible || camera.position.z < -56.0 || inspKind === 'dragon' || inspKind === 'golden_hall') {
       acts34Primed = true;
@@ -600,7 +587,7 @@ function mainAnimationTick() {
   updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity: finalDensity, state });
 
   // Silent personal dwell tracker across all windows + 6 3D architectural/IP landmarks
-  trackDwell(dt, vel);
+  if (!aerial) trackDwell(dt, vel);
 
   if (epilogue) {
     const over = (window.scrollY || window.pageYOffset || 0) - scrollCtrl.getTrackMaxScroll();
@@ -609,12 +596,12 @@ function mainAnimationTick() {
     );
   }
 
-  if (state.audioOn && !state.inEpilogue) {
+  if (!aerial && state.audioOn && !state.inEpilogue) {
     try {
       const hallIn = THREE.MathUtils.smoothstep(-camera.position.z, 93.8, 95.8) * (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 102.6, 104.6));
       wudangAudio.updateScene3DMix({
         currentP: state.atmoP,
-        altitudeM: sample.alt,
+        altitudeM: curAlt,
         morningMix,
         nanyanEnter,
         nanyanMix,
@@ -644,7 +631,7 @@ function mainAnimationTick() {
     const heavenMist = mistGateMix * 0.24;
     const focusBreath = Math.sin(Math.PI * THREE.MathUtils.clamp(focusMixGlobal, 0, 1)) * 0.24;
     cinePass.uniforms.uTime.value = t;
-    cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath, state.sealChargeCur * 0.44);
+    cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath, state.sealChargeCur * 0.44, aerial ? (aerial.mistBoost || 0) : 0);
     cinePass.uniforms.uInspectVig.value = Math.max(focusMixGlobal, state.sealChargeCur * 0.36);
   }
   renderOne3DFrame();
@@ -871,9 +858,10 @@ async function bootOpeningExperience() {
     return;
   }
 
-  // Step 8: Hydrate Act 1 essentials + Act 2 Zixiao + Dawn HDRI + Ch1 interlude while preloader glides calmly
-  ensureEnvironmentIbl(); ensureDawnHdri();
-  envSystem.ensureDistantPeakPhotos?.(1); winBeams.ensureAct1Ready?.(); cloudIp.ensureAct1Loaded?.(); zixiaoDiorama.ensurePreloaded?.();
+  // Step 8: Pre-hydrate Live 3D Golden Summit Hero + Zixiao + Sunrise/Dawn HDRIs during ceremonial preloader
+  ensureEnvironmentIbl(); ensureDawnHdri(); ensureSunriseHdri();
+  acts34.ensureAssetsForProgress?.(1.0);
+  envSystem.ensureDistantPeakPhotos?.(2); winBeams.ensureAct1Ready?.(); cloudIp.ensureAct1Loaded?.(); zixiaoDiorama.ensurePreloaded?.();
   assetsFallbackTimer = setTimeout(() => {
     assetsFallbackTimer = 0;
     if (!assetsReady) { rawLoadProgress = 1.0; assetsReady = true; preloader.setPhase('assets', 1.0); }
@@ -883,9 +871,9 @@ async function bootOpeningExperience() {
     if (!heroReady) preloadTimedOut = true;
   }, 9500);
 
-  while (!pageDisposed && !preloader.isCompleted() && !((assetsReady && isInterludeHeadReady() && (dawnHdriReady || isMobile)) || preloadTimedOut)) {
+  while (!pageDisposed && !preloader.isCompleted() && !((assetsReady && isSummitHeroReady() && (sunriseHdriReady || isMobile)) || preloadTimedOut)) {
     preloader.setPhase('assets', rawLoadProgress);
-    preloader.setPhase('interlude', getInterludeHeadRatio());
+    preloader.setPhase('interlude', isSummitHeroReady() ? 1.0 : 0.45);
     await yieldToPaint(1);
   }
   for (const tid of [assetsFallbackTimer, preloadTimeoutTimer]) if (tid) clearTimeout(tid);
@@ -893,6 +881,20 @@ async function bootOpeningExperience() {
   if (pageDisposed) return;
   preloader.setPhase('assets', 1.0);
   preloader.setPhase('interlude', 1.0);
+
+  // Prime camera & golden summit dawn atmosphere BEFORE warmup so Frame 1 unveiled at 100% is the live 3D Golden Hall
+  const heroInit = interlude?.sample3D?.({ t: 0, dt: 0.016, preEntry: true, aspect: camera.aspect, prefersReduced });
+  if (heroInit) {
+    camera.position.copy(heroInit.pos); camera.lookAt(heroInit.look);
+    camera.fov = heroInit.fov; camera.updateProjectionMatrix();
+    state.atmoP = heroInit.atmoP;
+    scene.background.copy(FOG_ACT4); scene.fog.color.copy(FOG_ACT4); scene.fog.density = 0.0024;
+    if (envSunriseTex) { scene.environment = envSunriseTex; scene.environmentRotation.y = 2.38; activeEnvKey = 'sunrise'; }
+    setActiveTerrace(4, camera.position.z);
+    acts34.update(0, 0.016, camera.position, { nanyanMix: 0, mistGateMix: 0, summitMix: 1.0, currentP: 0.94 });
+    acts34.setFog?.(FOG_ACT4, 0.0024);
+    zixiaoDiorama.update({ t: 0, dt: 0.016, camera, curFog: FOG_ACT4, curFogDensity: 0.0024, state });
+  }
 
   // Step 9: Full time-sliced GPU warmup (IBL + textures + ALL Acts 1-4 shaders + 1 hidden render frame)
   if (!preloader.isCompleted()) {

@@ -9,7 +9,7 @@ import {
 import { buildZixiaoPalaceVestibule } from './zixiao-vestibule.js?v=6';
 import { attachZixiaoBlenderAssets } from './zixiao-blender-assets.js?v=11';
 import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade.js?v=9';
-import { buildZixiaoHotspotsAndLoupe } from './zixiao-hotspots.js?v=3';
+import { buildZixiaoHotspotsAndLoupe } from './zixiao-hotspots.js?v=4';
 
 /**
  * Act 2 — 「展」· 紫霄宫皇家崇台（Open Ming Courtyard + 3D Zixiao Hall Diorama + 展旗峰）

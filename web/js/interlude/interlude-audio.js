@@ -1,7 +1,9 @@
 /** One transport for three short visual phrases. The stream and its panner
  * survive the cut. startScene3D owns the final crossfade, not a second player. */
 import { wudangAudio as shared, PENTATONIC_RATES as notes } from '../v7-audio-engine.js?v=7';
-import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=4';
+
+const DISSOLVE_START = 2.88;
+const MAX_POS = 3.0;
 
 export function createInterludeAudio(audio = shared) {
   let playing = false;
@@ -31,11 +33,17 @@ export function createInterludeAudio(audio = shared) {
         audio.loadBuffer?.('act1');
       }
       if (!scrubbing && pos >= last) {
-        cue('bell', .11, pos, () => audio.playTempleBell({ gain: .42, rate: notes.BELL_C3, pan: .22, duckDb: -2.6 }), 'bell');
-        cue('scroll', .96, pos, () => audio.playSilkWindSwish({ intensity: .40, pan: -.28 }));
-        cue('arm', 1.48, pos, () => audio.playSilkWindSwish({ intensity: .64, pan: .32 }));
-        cue('drop', 2.05, pos, () => audio.playWaterDropChime(-1.2, -3));
-        cue('gate', 2.45, pos, () => audio.playDaoistQing({ gain: .18, rate: notes.QING_G4, pan: -.12 }), 'qing');
+        cue('bell', .06, pos, () => audio.playTempleBell({ gain: .44, rate: notes.BELL_C3, pan: .18, duckDb: -2.6 }), 'bell');
+        cue('cloud', .76, pos, () => audio.playSilkWindSwish({ intensity: .52, pan: -.26 }));
+        cue('zixiao', 1.88, pos, () => {
+          audio.playZixiaoRevealChord?.();
+          audio.playDaoistQing({ gain: .20, rate: notes.QING_G4, pan: .10 });
+        }, 'qing');
+        cue('bridge', 2.38, pos, () => audio.playSilkWindSwish({ intensity: .44, pan: .22 }));
+        cue('landing', 2.90, pos, () => {
+          audio.playWaterDropChime(0.0, -3.5);
+          audio.playDaoistQing({ gain: .18, rate: notes.QING_A4, pan: 0.0 });
+        }, 'qing');
       }
     }
     last = pos;

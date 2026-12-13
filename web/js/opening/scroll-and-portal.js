@@ -370,6 +370,7 @@ export function createScrollAndPortalController({
     state.targetP = pStart;
     state.currentP = pStart;
     state.prevP = pStart;
+    state.atmoP = pStart;
 
     const s0 = sampleRoute(pStart);
     state.camCurPos.copy(s0.pos);
@@ -417,6 +418,7 @@ export function createScrollAndPortalController({
     state.targetP = clamped;
     state.currentP = clamped;
     state.prevP = clamped;
+    state.atmoP = clamped;
     const s0 = sampleRoute(clamped);
     state.camCurPos.copy(s0.pos);
     state.camCurLook.copy(s0.look);
@@ -442,14 +444,8 @@ export function createScrollAndPortalController({
     prefersReduced,
     onReveal3D: () => {
       killPortalTween();
-      const keepInterludeLayer = Boolean(state.interludeActive);
-      if (preReplayP !== null) {
-        restoreProgressAfterReplay(preReplayP, { keepInterludeLayer });
-      } else {
-        reveal3DTerrace1({ glide: true, keepInterludeLayer });
-      }
       if (state.preferredSound) {
-        audioHooks.initAudio({ fadeSec: 1.6, playEntryBell: false });
+        audioHooks.initAudio({ fadeSec: 1.4, playEntryBell: false });
       }
     },
     onComplete: () => {
@@ -457,6 +453,7 @@ export function createScrollAndPortalController({
       state.interludeActive = false;
       state.portalZooming = false;
       state.glPaused = false;
+      state.revealed3DForRun = false;
       if (preReplayP !== null) {
         restoreProgressAfterReplay(preReplayP, { keepInterludeLayer: false });
         preReplayP = null;
@@ -567,11 +564,12 @@ export function createScrollAndPortalController({
     state.revealed3DForRun = false;
     state.portalZooming = false;
     state.portalProgress = 1.0;
-    state.glPaused = true;
+    state.glPaused = false;
     state.interludeActive = true;
     if (heroVeilEl) heroVeilEl.classList.add('entered');
     if (entryMistVeilEl) entryMistVeilEl.classList.add('cleared');
     if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
+    if (gateLayer) gateLayer.hidden = true;
     if (gatePeaks) gatePeaks.style.transform = '';
     document.body.classList.add('interlude-active');
     syncLayerInert({ entered: state.entered, interludeActive: true, inEpilogue: false });
@@ -584,7 +582,9 @@ export function createScrollAndPortalController({
     preReplayP = state.entered ? THREE.MathUtils.clamp(state.currentP, 0, 0.99) : null;
     state.revealed3DForRun = false;
     state.interludeActive = true;
-    state.glPaused = true;
+    state.glPaused = false;
+    state.atmoP = 0.94;
+    if (gateLayer) gateLayer.hidden = true;
     document.body.classList.add('interlude-active');
     syncLayerInert({ entered: state.entered, interludeActive: true, inEpilogue: false });
     interlude.play({ withSound: state.preferredSound, replay: true });

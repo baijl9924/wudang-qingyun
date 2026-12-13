@@ -23,13 +23,11 @@
     }
   }
   </script>
-  <link rel="preload" as="image" href="/real_v7/prologue_mix/tianzhu.webp" media="(orientation:landscape)" fetchpriority="high" />
-  <link rel="preload" as="image" href="/real_v7/prologue_mix/tianzhu-tall.webp" media="(orientation:portrait)" fetchpriority="high" />
   <link rel="stylesheet" href="/css/base-hud.css?v=18" />
   <link rel="stylesheet" href="/css/inspect-stage.css?v=13" />
   <link rel="stylesheet" href="/css/epilogue-shichen.css?v=12" />
   <link rel="stylesheet" href="/css/figurine-shop.css?v=6" />
-  <link rel="stylesheet" href="/css/prologue.css?v=2" />
+  <link rel="stylesheet" href="/css/prologue.css?v=4" />
 </head>
 <body class="locked">
   <div id="gl-stage"></div>
@@ -152,25 +150,19 @@
     </footer>
   </section>
 
-  <!-- 一息入山 · first paint and compositor bridge above the shared WebGL stage -->
+  <!-- Live 3D Hero Preloader Curtain (dissolves cleanly at 100% to reveal the live WebGL2 Golden Summit) -->
   <div class="gate-layer" id="gateLayer" aria-hidden="true">
-    <div class="gate-peaks" id="gatePeaks">
-      <picture class="gate-print">
-        <source media="(orientation:portrait)" srcset="/real_v7/prologue_mix/tianzhu-tall.webp" />
-        <img id="dawnPrint" src="/real_v7/prologue_mix/tianzhu.webp" alt="" fetchpriority="high" />
-      </picture>
-    </div>
+    <div class="gate-peaks" id="gatePeaks"></div>
     <div class="gate-cloud-band" id="gateCloudBand"></div>
-    <img class="gate-geese" src="/real_v7/prologue_mix/geese.svg" alt="" />
     <div class="gate-arch-wrap" id="gateArchWrap"></div>
     <div class="portal-flash-veil" id="portalFlashVeil"></div>
     <div class="entry-mist-veil" id="entryMistVeil"></div>
   </div>
   <section class="hero-veil" id="heroVeil" aria-label="青云问道 · 武当，序幕入口">
     <div class="hero-copy">
-      <p class="hero-top-kicker"><i aria-hidden="true"></i><span>1412 明永乐敕建</span><em aria-hidden="true"></em><span lang="en">Wudang Mountains</span></p>
+      <p class="hero-top-kicker"><i aria-hidden="true"></i><span>明永乐十四年</span><em aria-hidden="true"></em><span>天柱绝顶</span><em aria-hidden="true"></em><span>1,612M</span></p>
       <h1 class="hero-title-svg"><span class="hero-title-text">青云问道</span><span class="hero-stamp">武当</span></h1>
-      <p class="hero-sub">一轴青云道 · 步步见武当</p>
+      <p class="hero-sub">一轴青云道，步步见武当</p>
       <div class="hero-action-slot">
         <div class="hero-cta-cluster" id="heroCtaCluster">
           <button class="enter-orb" id="enterBtn" type="button" aria-label="踏云入山，有声播放序幕" disabled>
@@ -474,6 +466,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/v7-opening.js?v=116"></script>
+  <script type="module" src="/js/v7-opening.js?v=118"></script>
 </body>
 </html>

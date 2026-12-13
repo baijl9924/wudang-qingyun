@@ -236,7 +236,7 @@ export function buildZixiaoHotspotsAndLoupe({
 
   function update({ t, dt, camZ, inspectingZixiao, state }) {
     const act2Clear = 1.0 - THREE.MathUtils.smoothstep(state.act2CurtainVis || 0, 0.0, 0.08);
-    const spotVis = (camZ < -60.5 && camZ > -92.0 && !inspectingZixiao)
+    const spotVis = (camZ < -60.5 && camZ > -92.0 && !inspectingZixiao && !state.interludeActive)
       ? (1.0 - THREE.MathUtils.smoothstep(camZ, -66.5, -60.5)) * THREE.MathUtils.smoothstep(camZ, -92.0, -88.5) * act2Clear
       : 0.0;
     const hoveredSpotId = state.hoveredObj && state.hoveredObj.userData && state.hoveredObj.userData.kind === 'zixiao_hotspot'
