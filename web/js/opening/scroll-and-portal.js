@@ -1,11 +1,11 @@
-import { createSummitWalk, selectMemory, VIEW, SEAL } from './summit-walk.js?v=1';
+import { createSummitWalk, selectMemory, VIEW, SEAL } from './summit-walk.js?v=2';
 import {
   WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
   sampleRoute as sampleRoutePure
 } from './scene-data.js?v=11';
 import { PENTATONIC_RATES } from '../v7-audio-engine.js?v=9';
-import { computeSummitCameraFov } from './summit-dawn.js?v=3';
+import { computeSummitCameraFov } from './summit-dawn.js?v=4';
 
 /**
  * Single-Source-of-Truth ScrollTrigger / Wheel / Native Touch Engine,
@@ -172,8 +172,8 @@ export function createScrollAndPortalController({
   }
   function tickSummit(dt) {
     if (state.inEpilogue || !state.entered) return false;
-    if (snapshot && state.currentP < 0.82) snapshot = memory = null;
-    if (state.currentP < 0.84 && state.targetP < VIEW) {
+    if (snapshot && state.currentP < 0.80) snapshot = memory = null;
+    if (state.currentP < 0.81 && state.targetP < VIEW) {
       frozen = false;
       return false;
     }
@@ -256,8 +256,8 @@ export function createScrollAndPortalController({
       state.inEpilogue = false;
       state.epiloguePaused = false;
       if (wasInEpilogue && state.targetP > VIEW) {
-        state.currentP = state.targetP = 0.91;
-        state.jumpTargetP = 0.91;
+        state.currentP = state.targetP = 0.972;
+        state.jumpTargetP = 0.972;
         stopSummit();
         syncTarget();
       }

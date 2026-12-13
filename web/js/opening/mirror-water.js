@@ -330,7 +330,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
   refl.material.uniforms.uNormalMap.value = waterNormalTex;
   if (circleRadius) Object.assign(refl.material.uniforms, {
     uInk: { value: null }, uMemory: { value: new THREE.Vector4(-1, 0, 0, 1) },
-    uLanding: { value: new THREE.Vector2(0.20, -221.8) }
+    uLanding: { value: new THREE.Vector2(0.0, -218.8) }
   });
   if (enableAncientMap && refl.material.uniforms.uAncientMap) {
     refl.material.uniforms.uAncientMap.value = blankAncientTex;

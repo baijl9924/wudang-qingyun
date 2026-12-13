@@ -10,19 +10,19 @@ import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
 import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS, sampleRoute as sampleRoutePure } from './opening/scene-data.js?v=11';
 import { createOpeningMaterials } from './opening/materials.js?v=15';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=23';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=24';
 import { buildMountainEnvironment } from './opening/environment.js?v=21';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=33';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=34';
 import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=39';
-import { createSummitRecall } from './opening/summit-recall.js?v=2';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=28';
+import { createSummitRecall } from './opening/summit-recall.js?v=3';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=29';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=7';
-import { computeSummitDawnState, computeRouteAudioState, resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap } from './opening/summit-dawn.js?v=3';
+import { computeSummitDawnState, computeRouteAudioState, resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap } from './opening/summit-dawn.js?v=4';
 
 let epilogueModPromise = null;
 const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=27')));
@@ -626,7 +626,7 @@ function mainAnimationTick() {
   if (epilogue) {
     const over = (window.scrollY || window.pageYOffset || 0) - scrollCtrl.getTrackMaxScroll();
     epilogue.setSummitTriggerVisible(
-      over <= 0 && state.entered && state.currentP >= 0.88 && state.currentP < 0.992 && !state.inspecting && !state.interludeActive && !state.inEpilogue
+      over <= 0 && state.entered && state.currentP >= 0.855 && state.currentP < 0.992 && !state.inspecting && !state.interludeActive && !state.inEpilogue
     );
   }
 

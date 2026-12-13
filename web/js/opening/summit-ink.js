@@ -1,12 +1,18 @@
 /**
- * Summit Recall Real-Photo Memory Profile, Architectural Gold-Blueprint Painter,
- * and Submerged 44m Celestial Mountain Astrolabe Base (#32 Anime Rework — Style A).
+ * Summit Recall Real-Photo Memory Profile & Submerged 44m Celestial Mountain Astrolabe Base
+ * (#32 Anime Rework — Style A 清冷仙侠空灵).
+ *
+ * When a visitor unlocks 「一柱十二梁」, `use3DBeams: true` mounts the real 3D Fresnel
+ * interlocking `twelve_beams_baked.glb` sculpture (`summit-beams-phantom.js`) over a
+ * whisper-soft real photograph of Prince Slope Wuyun Pavilion (`/real_v7/photos/taizipo_b.webp`)
+ * — NEVER a flat 2D wireframe diagram!
  */
 
 const MEMORY_ASSETS = {
   beams: {
     kind: 'beams',
-    url: null, // Rendered at high resolution via paintMortiseBlueprint()
+    url: '/real_v7/photos/taizipo_b.webp',
+    use3DBeams: true,
     shortPhrase: '亲解五云十二梁',
     label: '一柱十二梁 · 榫卯营造'
   },
@@ -115,113 +121,8 @@ export function buildSummitRecallProfile(stats, flags, memory) {
 }
 
 /**
- * High-craft 1024x640 Song architectural gold-line blueprint of 「一柱十二梁」
- * (mortise-tenon radial elevation + cross-section geometry on celadon-xuan silk).
- */
-export function paintMortiseBlueprint(canvas) {
-  const w = canvas.width || 1024;
-  const h = canvas.height || 640;
-  const g = canvas.getContext('2d');
-  if (!g) throw new Error('2D context unavailable');
-
-  g.clearRect(0, 0, w, h);
-  const bg = g.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#132836');
-  bg.addColorStop(0.5, '#1d3c4d');
-  bg.addColorStop(1, '#10222e');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, w, h);
-
-  // Subtle architectural drafting grid & concentric Song compass circles
-  g.strokeStyle = 'rgba(205, 236, 248, 0.12)';
-  g.lineWidth = 1;
-  for (let x = 64; x < w; x += 64) {
-    g.beginPath(); g.moveTo(x, 36); g.lineTo(x, h - 36); g.stroke();
-  }
-  for (let y = 64; y < h; y += 64) {
-    g.beginPath(); g.moveTo(48, y); g.lineTo(w - 48, y); g.stroke();
-  }
-
-  const cx = w * 0.50;
-  const cy = h * 0.50;
-  for (const r of [112, 186, 252]) {
-    g.beginPath();
-    g.setLineDash(r === 186 ? [6, 8] : []);
-    g.strokeStyle = r === 186 ? 'rgba(235, 209, 151, 0.34)' : 'rgba(205, 236, 248, 0.20)';
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.stroke();
-  }
-  g.setLineDash([]);
-
-  // Central monumental timber column (一柱)
-  const colGrad = g.createLinearGradient(cx - 28, 0, cx + 28, 0);
-  colGrad.addColorStop(0, '#2a4f5e');
-  colGrad.addColorStop(0.45, '#d8f1fa');
-  colGrad.addColorStop(1, '#1d3947');
-  g.fillStyle = 'rgba(18, 42, 56, 0.85)';
-  g.fillRect(cx - 26, 72, 52, h - 144);
-  g.strokeStyle = colGrad;
-  g.lineWidth = 2.6;
-  g.strokeRect(cx - 26, 72, 52, h - 144);
-
-  // 12 interlocking radial-staggered Ming mortise-tenon beams (十二梁)
-  const tiers = [
-    { y: -162, lenL: 265, lenR: 290, thick: 22, gold: true },
-    { y: -110, lenL: 340, lenR: 230, thick: 20, gold: false },
-    { y: -56,  lenL: 295, lenR: 355, thick: 24, gold: true },
-    { y: 2,    lenL: 372, lenR: 325, thick: 26, gold: false },
-    { y: 58,   lenL: 318, lenR: 365, thick: 22, gold: true },
-    { y: 114,  lenL: 255, lenR: 280, thick: 20, gold: false }
-  ];
-  for (const tr of tiers) {
-    const yy = cy + tr.y;
-    const x0 = cx - tr.lenL;
-    const bw = tr.lenL + tr.lenR;
-    // Soft translucent timber body
-    g.fillStyle = tr.gold ? 'rgba(232, 202, 138, 0.16)' : 'rgba(195, 234, 248, 0.12)';
-    g.fillRect(x0, yy - tr.thick * 0.5, bw, tr.thick);
-    // Outer precision wireframe
-    g.strokeStyle = tr.gold ? 'rgba(244, 218, 160, 0.90)' : 'rgba(218, 244, 255, 0.78)';
-    g.lineWidth = tr.gold ? 2.4 : 1.9;
-    g.strokeRect(x0, yy - tr.thick * 0.5, bw, tr.thick);
-    // Stepped mortise-tenon teeth & hardwood wedge pins at center column
-    g.strokeStyle = '#fff8e2';
-    g.lineWidth = 2.0;
-    g.strokeRect(cx - 42, yy - tr.thick * 0.34, 84, tr.thick * 0.68);
-    // End-cap brackets & diagonal cantilever struts
-    for (const ex of [x0 + 18, x0 + bw - 18]) {
-      g.beginPath();
-      g.moveTo(ex, yy - tr.thick * 0.5);
-      g.lineTo(ex, yy + tr.thick * 0.5);
-      g.stroke();
-    }
-  }
-
-  // Diagonal cantilevered eave struts (斜撑) framing the upper tiers
-  g.strokeStyle = 'rgba(238, 212, 154, 0.65)';
-  g.lineWidth = 2.0;
-  for (const sd of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(cx + sd * 26, cy + 165);
-    g.lineTo(cx + sd * 245, cy - 165);
-    g.moveTo(cx + sd * 26, cy + 95);
-    g.lineTo(cx + sd * 315, cy - 58);
-    g.stroke();
-  }
-
-  // Subtle top-right blueprint calligraphy mark
-  g.fillStyle = 'rgba(242, 232, 200, 0.85)';
-  g.font = '600 22px "Noto Serif SC", "Songti SC", serif';
-  g.textAlign = 'right';
-  g.fillText('五云楼 · 一柱十二梁榫卯构', w - 64, 72);
-  g.fillStyle = 'rgba(205, 236, 248, 0.55)';
-  g.font = '400 13px sans-serif';
-  g.fillText('MORTISE-TENON ELEVATION · 600M', w - 64, 96);
-}
-
-/**
- * Fallback / base 512x512 submerged celestial astrolabe & layered Song mountain ridge
- * texture painted into the 44m Sky-Mirror water uniform `uInk`.
+ * Submerged 512x512 celestial astrolabe & layered Song mountain ridge base texture
+ * painted into the 44m Sky-Mirror water uniform `uInk`.
  */
 export function paintInk(canvas, kind = 'steps', _squirrel = false) {
   const g = canvas.getContext('2d');
@@ -269,7 +170,7 @@ export function paintInk(canvas, kind = 'steps', _squirrel = false) {
     g.stroke();
   }
 
-  // Layered flowing Song mountain ridges circling the outer rim (never childish blocks!)
+  // Layered flowing Song mountain ridges circling the outer rim
   const layers = kind === 'beams' ? 3 : 2;
   for (let li = 0; li < layers; li++) {
     g.beginPath();

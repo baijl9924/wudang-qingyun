@@ -11,8 +11,8 @@
 .summit-recall .alt-ruler:not(:hover, :focus-within)::before { opacity: 0; }
 .summit-recall .alt-ruler:not(:hover, :focus-within) .alt-stop { color: transparent; text-shadow: none; }
 
-/* During 92%-97.3% starfall & dual curved water-silk veils: keep Taiji seal softly
-   grounded at lower-center (never shoved off to the corner, always hover-reachable!) */
+/* During 85.5%-96.0% twilight starfall, 3D beams/veils & stardust convergence: keep Taiji
+   seal softly grounded at lower-center (never shoved off to the corner, always hover-reachable!) */
 .summit-water #shichenTrigger.visible {
   transform: translate(-50%, 56px) scale(0.66);
   opacity: 0.14;
@@ -30,7 +30,7 @@
   opacity: 1;
 }
 
-/* At 97.3%-99% finale: Taiji seal rises smoothly into luminous centerpiece position */
+/* At 96.0%-99.0% solidified finale: Taiji seal rises smoothly into luminous centerpiece position */
 .summit-finale #shichenTrigger.visible {
   transform: translate(-50%, 0) scale(1);
   opacity: 1;

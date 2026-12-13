@@ -360,17 +360,17 @@ export function buildCloudIpApparitions({
   starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
 
   const starMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uPixelRatio: { value: isMobile ? 1.2 : 1.8 } },
+    transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 }, uPixelRatio: { value: isMobile ? 1.25 : 1.8 } },
     vertexShader: /* glsl */ `
       attribute float aPhase;
       uniform float uTime;
       uniform float uPixelRatio;
       varying float vTwinkle;
       void main() {
-        vTwinkle = 0.62 + 0.38 * sin(uTime * 1.9 + aPhase * 2.7);
+        vTwinkle = 0.68 + 0.32 * sin(uTime * 2.1 + aPhase * 2.7);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((135.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.85 + 0.25 * vTwinkle), 3.0, 26.0);
+        gl_PointSize = clamp((245.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.86 + 0.24 * vTwinkle), 5.0, 32.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -381,14 +381,14 @@ export function buildCloudIpApparitions({
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c) * 2.0;
         if (d > 1.0) discard;
-        float core = exp(-d * d * 8.5);
-        float halo = exp(-d * d * 2.6) * 0.45;
-        float crossRays = exp(-abs(c.x) * 26.0) * exp(-abs(c.y) * 5.0) * 0.45
-                        + exp(-abs(c.y) * 26.0) * exp(-abs(c.x) * 5.0) * 0.45;
+        float core = exp(-d * d * 12.0) * 1.25;
+        float halo = exp(-d * d * 3.0) * 0.55;
+        float crossRays = exp(-abs(c.x) * 28.0) * exp(-abs(c.y) * 4.4) * 0.72
+                        + exp(-abs(c.y) * 28.0) * exp(-abs(c.x) * 4.4) * 0.72;
+        vec3 col = mix(vec3(0.76, 0.93, 1.0), vec3(1.0, 0.96, 0.86), clamp(core * 0.85, 0.0, 1.0));
         float a = (core + halo + crossRays) * vTwinkle * uOpacity;
-        gl_FragColor = vec4(vec3(0.96, 0.84, 0.54), clamp(a, 0.0, 0.92));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        if (a < 0.005) discard;
+        gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
       }
     `
   });
@@ -548,17 +548,21 @@ export function buildCloudIpApparitions({
       }
     }
 
-    // Northern Seven Stars: subtle quiet shimmer in 88%–92% (never flashes or jumps)
-    const starGate = isInspecting ? 1.0 : THREE.MathUtils.lerp(0.55, 1.0, dawnQuiet);
-    const starOp = THREE.MathUtils.smoothstep(xuanwuReveal, 0.52, 1.0) * xuanwuStrength * starGate * 0.72;
+    // Northern Seven Stars: light up EARLY & BRIGHT above Xuanwu's misty silhouette in cool twilight (82.6%->85.8%)
+    // so they gather luminous frost-gold starlight right before detaching the falling star!
+    const starCharge = dawn && Number.isFinite(dawn.starChargeMix)
+      ? dawn.starChargeMix
+      : THREE.MathUtils.smoothstep(progressP, 0.826, 0.858);
+    const starGate = isInspecting ? 1.0 : Math.max(starCharge * distGate, THREE.MathUtils.lerp(0.55, 1.0, dawnQuiet) * THREE.MathUtils.smoothstep(xuanwuReveal, 0.52, 1.0));
+    const starOp = Math.max(starCharge * distGate * 0.92, THREE.MathUtils.smoothstep(xuanwuReveal, 0.52, 1.0) * xuanwuStrength * starGate * 0.78);
     starMat.uniforms.uTime.value = animT;
     starMat.uniforms.uOpacity.value = starOp;
-    lineMat.opacity = starOp * 0.26;
+    lineMat.opacity = starOp * 0.34;
 
     xuanwuMesh.position.y = XUANWU_POS.y + (reducedMotion ? 0.0 : Math.sin(t * 0.38) * 0.18);
     xuanwuMesh.rotation.y = reducedMotion ? 0.0 : Math.sin(t * 0.20) * 0.04;
 
-    const vis = xuanwuStrength > 0.006 && xuanwuReveal > 0.006;
+    const vis = (xuanwuStrength > 0.006 && xuanwuReveal > 0.006) || starOp > 0.01;
     xuanwuMesh.visible = vis;
     xuanwuHit.visible = vis && (isInspecting || xuanwuCondensedVis >= 0.32);
   }

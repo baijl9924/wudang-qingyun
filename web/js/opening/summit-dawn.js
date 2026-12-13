@@ -1,26 +1,28 @@
 /**
- * summit-dawn.js — Scroll-Driven 5-Stage Golden Summit Dawn Choreography (#34)
+ * summit-dawn.js — Scroll-Driven 5-Stage Golden Summit Dawn & Starfall Recall Choreography (#34 + #32)
  *
- * Keeps scroll sovereignty 100% with the climber (no 16s autoplay, no scroll lock,
- * no extra damping gate). All dawn visuals settle cleanly by 92% (0.92) so 88%–92%
- * forms a quiet Xuanwu viewing zone before #32 begins past 92%.
- *
- * Five continuous reference phases (internal dev vocabulary, never printed in UI):
- *   72%–78% : Cold mist along Three Heaven Gates (nearest treads stay clear, zero whiteout)
- *   78%–82% : Cloud rim warms first; shadows stay cool slate-grey; wind eases slightly
- *   82%–86% : Upper cloud veil opens first -> copper ridge & eave corner catch first glint
- *   86%–90% : Warm light descends to bronze hall body -> Sky-Mirror catches gold -> Xuanwu emerges
- *   90%–92% : Quiet stable framing (hall + golden reflection + Xuanwu + subtle Northern 7 Stars)
+ * Keeps scroll sovereignty 100% with the climber (no autoplay, no scroll lock).
+ * Choreographs the cinematic Cold-Twilight Prototype -> Wide 44m Starfall Recall ->
+ * Memory-Stardust Cloud Break & Molten Golden Solidification arc:
+ *   72%–78%   : Cold mist along Three Heaven Gates (nearest treads clear; HDRI swap cushioned at 76%)
+ *   78%–85.5% : Cool silver-blue pre-dawn rim -> upper cloud veil half-opens to reveal Golden Hall
+ *               copper ridge prototype & misty Xuanwu cloud-silhouette -> Northern 7 Stars gather light
+ *   85.5%–92% : Wide-open 44m Sky-Mirror twilight recall (Dual-Star fall + 44m Star-Abyss + Dual Veils
+ *               + Real 3D Interlocking Twelve-Beams Phantom) while Golden Hall & Xuanwu remain veiled prototypes
+ *   92%–96.6% : Memory stardust converges inward -> cloud curtains part wide -> molten dawn light pours
+ *               onto Golden Hall bronze body & Sky-Mirror -> Xuanwu condenses into sculptural monument!
+ *   96.6%–99% : Quiet majestic solidified Golden Summit framing for finale verse & Taiji seal.
  */
 
 export const DAWN_MARKS = Object.freeze({
   MIST_IN_START: 0.72,
   RIM_GOLD_START: 0.78,
-  RIDGE_REVEAL_START: 0.82,
-  HALL_LIT_START: 0.86,
-  XUANWU_VIEW_START: 0.88,
-  QUIET_VIEW_START: 0.90,
-  DAWN_COMPLETE_P: 0.92
+  RIDGE_REVEAL_START: 0.818,
+  RECALL_VIEW_P: 0.855,
+  HALL_LIT_START: 0.922,
+  XUANWU_VIEW_START: 0.926,
+  QUIET_VIEW_START: 0.962,
+  DAWN_COMPLETE_P: 0.968
 });
 
 function clamp01(v) {
@@ -46,29 +48,46 @@ export function computeSummitDawnState(p, { reducedMotion = false, lowTier = fal
   const mistClear = 1.0 - smoothstep(pc, 0.772, 0.838);
   const coldMistMix = clamp01(mistRise * mistClear);
 
-  // Stage 2 (78%–82%): Warm gold touches ONLY the forward cloud seam & high cloud rims first
-  const cloudRimMix = smoothstep(pc, 0.776, 0.826);
+  // Stage 2 (78%–85.5%): Restrained twilight rim warming (0 -> 0.40) so recall stays cool-cyan;
+  // surges to full 1.0 molten sunrise rim during memory-stardust cloud break (91.8%–95.8%)!
+  const cloudRimMix = clamp01(
+    smoothstep(pc, 0.776, 0.836) * 0.40 +
+    smoothstep(pc, 0.918, 0.958) * 0.60
+  );
 
-  // Stage 3 (82%–86%): Upper crown curtain parts first -> gilded ridge & east eave corner first
-  const curtainUpperOpen = smoothstep(pc, 0.812, 0.858);
-  const ridgeGlintMix = smoothstep(pc, 0.818, 0.866);
-  // Distant misty Xuanwu cloud-silhouette stirs right after copper ridge glint (zero binary snap, visible soon after Golden Hall)
-  const xuanwuSilhouetteMix = smoothstep(pc, 0.820, 0.856);
+  // Stage 3 (81.5%–85.5%): Upper cloud curtain lifts halfway -> reveals Golden Hall copper ridge prototype
+  // & misty Xuanwu cloud-silhouette prototype + Northern Seven Stars gathering light in cool twilight!
+  // Then opens completely (0.48 -> 1.0) as memory stardust surges inward (91.6%–95.8%).
+  const curtainUpperOpen = clamp01(
+    smoothstep(pc, 0.812, 0.854) * 0.50 +
+    smoothstep(pc, 0.916, 0.956) * 0.50
+  );
+  const ridgeGlintMix = clamp01(
+    smoothstep(pc, 0.816, 0.854) * 0.48 +
+    smoothstep(pc, 0.918, 0.956) * 0.52
+  );
+  // Distant misty Xuanwu cloud-silhouette stirs right after Golden Hall ridge prototype (82.2%–85.6%)
+  const xuanwuSilhouetteMix = smoothstep(pc, 0.822, 0.856);
+  // Northern Seven Mansions stars gather luminous frost-gold glow early in the cool twilight sky!
+  const starChargeMix = smoothstep(pc, 0.826, 0.858);
 
-  // Stage 4 (86%–90%): Lower flank cloud banks part -> warm light descends to bronze body & mirror water -> Xuanwu condenses
-  const curtainLowerOpen = smoothstep(pc, 0.852, 0.894);
-  const hallBodyMix = smoothstep(pc, 0.856, 0.902);
-  const xuanwuMix = smoothstep(pc, 0.834, 0.902);
+  // Stage 4 (92.2%–96.6%): Memory stardust breaks the lower cloud curtains wide -> molten sunrise pours
+  // onto bronze hall body & Sky-Mirror -> Xuanwu condenses from vapor silhouette into solid monument!
+  const curtainLowerOpen = clamp01(
+    smoothstep(pc, 0.840, 0.875) * 0.14 +
+    smoothstep(pc, 0.920, 0.964) * 0.86
+  );
+  const hallBodyMix = smoothstep(pc, 0.922, 0.966);
+  const xuanwuMix = smoothstep(pc, 0.924, 0.968);
 
-  // Stage 5 (90%–92%): Quiet settled summit viewing frame (100% settled by 92% for #32 handoff)
-  const quietSummitMix = smoothstep(pc, 0.896, DAWN_MARKS.DAWN_COMPLETE_P);
+  // Stage 5 (96.2%–98.5%): Quiet majestic solidified Golden Summit viewing frame for verse & Taiji seal
+  const quietSummitMix = smoothstep(pc, 0.962, 0.986);
 
-  // Composite dawn scalar (0 -> 1 across 74%..91.5%) for shared sky/water/cliff systems:
-  // rises gently during cloud-rim stage so shadows stay cool slate until ridge & hall light up.
+  // Composite dawn scalar (0 -> ~0.16 cool twilight during recall -> 1.0 molten golden break at 96.6%!)
   const dawnProgress = clamp01(
-    cloudRimMix * 0.16 +
-    ridgeGlintMix * 0.34 +
-    hallBodyMix * 0.42 +
+    cloudRimMix * 0.14 +
+    ridgeGlintMix * 0.22 +
+    hallBodyMix * 0.56 +
     quietSummitMix * 0.08
   );
 
@@ -98,6 +117,7 @@ export function computeSummitDawnState(p, { reducedMotion = false, lowTier = fal
     ridgeGlintMix,
     hallBodyMix,
     xuanwuSilhouetteMix,
+    starChargeMix,
     xuanwuMix,
     quietSummitMix,
     dawnProgress,
@@ -167,17 +187,17 @@ export function resolveTerraceChimeTransition(lastTier, {
   // While muted, in epilogue, inspecting, or jumping programmatically across acts, silently sync tier
   // so unmuting at the summit or jumping straight to 1612M never replays skipped terrace cues!
   if (!audioOn || inEpilogue || inspecting || isTeleport) {
-    if (p >= 0.835 || ridgeGlintMix >= 0.36) return { nextTier: 2, cue: null };
+    if (p >= 0.928 || ridgeGlintMix >= 0.64) return { nextTier: 2, cue: null };
     if (p >= 0.42 || morningMix > 0.52) return { nextTier: Math.max(1, currentTier), cue: null };
     return { nextTier: currentTier, cue: null };
   }
 
-  // Only fire forward-crossing cues when actively climbing forward (p >= prevP)
+  // Only fire summit cloud-break climax chord ONCE when memory stardust breaks clouds into molten dawn (>= 93.2%)
   if (p < prevP) return { nextTier: currentTier, cue: null };
   if (morningMix > 0.52 && p < 0.68 && currentTier < 1) {
     return { nextTier: 1, cue: 'zixiao' };
   }
-  if (ridgeGlintMix >= 0.36 && p >= 0.82 && currentTier < 2) {
+  if (ridgeGlintMix >= 0.64 && p >= 0.928 && currentTier < 2) {
     return { nextTier: 2, cue: 'summit' };
   }
   return { nextTier: currentTier, cue: null };

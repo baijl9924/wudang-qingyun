@@ -1182,28 +1182,31 @@ async function testOpeningFactoriesRuntime() {
     } = await import(
       pathToFileURL(path.join(ROOT, 'web/js/opening/summit-dawn.js')).href
     );
-    assert.equal(DAWN_MARKS.DAWN_COMPLETE_P, 0.92, 'Dawn main transitions must settle cleanly at 92% for #32 handoff');
+    assert.equal(DAWN_MARKS.DAWN_COMPLETE_P, 0.968, 'Dawn solidification must finish cleanly at 96.8% right after memory-stardust cloud break');
     const d76 = computeSummitDawnState(0.76);
     const d80 = computeSummitDawnState(0.80);
     const d82 = computeSummitDawnState(0.820);
     const d835 = computeSummitDawnState(0.835);
     const d84 = computeSummitDawnState(0.84);
-    const d88 = computeSummitDawnState(0.88);
-    const d92 = computeSummitDawnState(0.92);
-    const d96 = computeSummitDawnState(0.96);
+    const d855 = computeSummitDawnState(0.855);
+    const d90 = computeSummitDawnState(0.90);
+    const d945 = computeSummitDawnState(0.945);
+    const d97 = computeSummitDawnState(0.97);
+    const d99 = computeSummitDawnState(0.99);
     assert.ok(d76.coldMistMix > 0.85 && d76.cloudRimMix === 0 && d76.ridgeGlintMix === 0, '76% must be cold mist before cloud-rim warming');
     assert.ok(d76.coldMistDensity >= 0.02, 'Cold mist density must conceal distant peaks while keeping nearest 2-3 treads clear');
     assert.ok(d76.envSwapDip > 0.95 && d84.envSwapDip < 0.05, 'HDRI envSwapDip must cushion the 76% swap inside thick mist');
-    assert.ok(d80.cloudRimMix > 0.35 && d80.ridgeGlintMix === 0 && d80.hallBodyMix === 0 && d80.xuanwuSilhouetteMix === 0, '80% must warm cloud rim before copper ridge, body, or Xuanwu');
-    assert.ok(d82.ridgeGlintMix > 0 && d82.xuanwuSilhouetteMix === 0 && d82.xuanwuMix === 0, 'Golden Hall copper ridge glint must strictly lead Xuanwu silhouette emergence');
-    assert.ok(d835.xuanwuSilhouetteMix > 0.25 && d835.xuanwuSilhouetteMix < 0.55 && d84.ridgeGlintMix > d84.xuanwuMix, 'Xuanwu distant misty silhouette must emerge noticeably around 83.5% while ridge still leads');
-    assert.ok(d84.curtainUpperOpen > d84.curtainLowerOpen && d84.ridgeGlintMix > d84.hallBodyMix, '84% must open upper veil & light ridge before lower hall body');
-    assert.ok(d88.hallBodyMix > 0.45 && d88.xuanwuMix > 0.35, '88% must bring warm light to hall body and emerge Xuanwu');
-    assert.equal(d92.settledAt92, true, '92% must reach settled summit viewing state');
-    assert.equal(d92.hallBodyMix, 1, 'hallBodyMix must finish by 92%');
-    assert.equal(d92.xuanwuMix, 1, 'xuanwuMix must finish cleanly by 92%');
-    assert.equal(d92.quietSummitMix, 1, 'quietSummitMix must finish by 92%');
-    assert.equal(d96.dawnProgress, d92.dawnProgress, 'Dawn progression must remain steady past 92% (handing off cleanly to #32)');
+    assert.ok(d80.cloudRimMix > 0.12 && d80.ridgeGlintMix === 0 && d80.hallBodyMix === 0 && d80.xuanwuSilhouetteMix === 0, '80% must warm twilight cloud rim before copper ridge, body, or Xuanwu');
+    assert.ok(d82.ridgeGlintMix > 0 && d82.xuanwuSilhouetteMix === 0 && d82.xuanwuMix === 0, 'Golden Hall copper ridge prototype glint must strictly lead Xuanwu silhouette emergence');
+    assert.ok(d835.xuanwuSilhouetteMix > 0.25 && d835.xuanwuSilhouetteMix < 0.55 && d84.ridgeGlintMix > d84.xuanwuMix, 'Xuanwu distant misty silhouette must emerge around 83.5% while ridge still leads');
+    assert.ok(d84.curtainUpperOpen > d84.curtainLowerOpen && d84.ridgeGlintMix > d84.hallBodyMix, '84% must open upper veil & light ridge prototype before lower hall body');
+    assert.ok(d855.starChargeMix > 0.95 && d855.xuanwuSilhouetteMix > 0.95 && d855.hallBodyMix === 0 && d855.xuanwuMix === 0, '85.5% twilight recall entry must light Northern 7 Stars & misty prototypes while keeping hall/Xuanwu unsolidified');
+    assert.ok(d90.dawnProgress < 0.25 && d90.hallBodyMix === 0 && d90.xuanwuMix === 0, '90% mid-recall must remain cool twilight so 44m Star-Abyss, veils & 3D beams shine with high contrast');
+    assert.ok(d945.hallBodyMix > 0.45 && d945.xuanwuMix > 0.40 && d945.curtainLowerOpen > 0.60, '94.5% stardust convergence must break lower curtains wide, pour sunrise onto hall body & solidify Xuanwu');
+    assert.equal(d97.settledAt92, true, '97% must reach settled solidified summit state');
+    assert.equal(d97.hallBodyMix, 1, 'hallBodyMix must finish by 96.8%');
+    assert.equal(d97.xuanwuMix, 1, 'xuanwuMix must finish cleanly by 96.8%');
+    assert.equal(d99.quietSummitMix, 1, 'quietSummitMix must finish cleanly by 98.6%');
     assert.equal(computeSummitDawnState(0.74).envSlot, 'dawn', 'HDRI envSlot must hold dawn below 74.5%');
     assert.equal(computeSummitDawnState(0.76).envSlot, 'hold', 'HDRI envSlot must keep hysteresis inside 74.5%–77.5% cold mist');
     assert.equal(computeSummitDawnState(0.78).envSlot, 'sunrise', 'HDRI envSlot must swap sunrise inside cold mist veil >= 77.5%');
@@ -1212,25 +1215,25 @@ async function testOpeningFactoriesRuntime() {
     // Route audio isolation: computeRouteAudioState must reflect routeP only (never inspect viewP)
     const audioAtAct1 = computeRouteAudioState(0.22);
     assert.equal(audioAtAct1.summitMix, 0, 'Act 1 route audio must have zero summitMix');
-    const audioAtSummit = computeRouteAudioState(0.90);
-    assert.ok(audioAtSummit.summitMix > 0.85 && audioAtSummit.windScale < 0.9, 'Summit route audio must reflect quiet 90% mix');
-    // Chime discipline (#34 + #22): muted arrival at summit -> unmute must NOT replay Zixiao or summit chimes
-    const muteArrive = resolveTerraceChimeTransition(0, { routeP: 0.88, prevRouteP: 0.87, morningMix: 1, ridgeGlintMix: 1, audioOn: false });
-    assert.equal(muteArrive.nextTier, 2, 'Muted summit arrival must silently sync tier to 2');
+    const audioAtSummit = computeRouteAudioState(0.975);
+    assert.ok(audioAtSummit.summitMix > 0.90 && audioAtSummit.windScale < 0.85, 'Summit finale route audio must reflect quiet solidified mix');
+    // Chime discipline (#34 + #22): muted arrival at solidified summit -> unmute must NOT replay Zixiao or summit chimes
+    const muteArrive = resolveTerraceChimeTransition(0, { routeP: 0.95, prevRouteP: 0.94, morningMix: 1, ridgeGlintMix: 1, audioOn: false });
+    assert.equal(muteArrive.nextTier, 2, 'Muted solidified summit arrival must silently sync tier to 2');
     assert.equal(muteArrive.cue, null, 'Muted summit arrival must never fire cues');
-    const unmuteAtSummit = resolveTerraceChimeTransition(muteArrive.nextTier, { routeP: 0.88, prevRouteP: 0.88, morningMix: 1, ridgeGlintMix: 1, audioOn: true });
+    const unmuteAtSummit = resolveTerraceChimeTransition(muteArrive.nextTier, { routeP: 0.95, prevRouteP: 0.95, morningMix: 1, ridgeGlintMix: 1, audioOn: true });
     assert.equal(unmuteAtSummit.cue, null, 'Unmuting at summit must not replay skipped Zixiao or summit chimes');
-    // Programmatic jump from 0% -> 88% (alt-ruler) must silently advance tier without firing Zixiao/summit mid-route cues
+    // Programmatic jump from 0% -> 85.5% (alt-ruler) silently skips Zixiao but leaves summit dawn-break bell armed!
     const progJumpMid = resolveTerraceChimeTransition(0, { routeP: 0.45, prevRouteP: 0.44, morningMix: 0.9, ridgeGlintMix: 0, audioOn: true, programmaticJump: true });
     assert.equal(progJumpMid.cue, null, 'Programmatic jump across Zixiao must suppress Zixiao chord');
     assert.equal(progJumpMid.nextTier, 1, 'Programmatic jump across Zixiao must still sync tier to 1');
-    const progJumpEnd = resolveTerraceChimeTransition(progJumpMid.nextTier, { routeP: 0.88, prevRouteP: 0.87, morningMix: 1, ridgeGlintMix: 1, audioOn: true, programmaticJump: true });
-    assert.equal(progJumpEnd.cue, null, 'Programmatic jump straight to summit must suppress mid-route summit cue');
-    assert.equal(progJumpEnd.nextTier, 2, 'Programmatic jump straight to summit must sync tier to 2');
-    // Back-and-forth scrubbing across 72%–90% must ring summit bell AT MOST ONCE
+    const progJumpEnd = resolveTerraceChimeTransition(progJumpMid.nextTier, { routeP: 0.95, prevRouteP: 0.94, morningMix: 1, ridgeGlintMix: 1, audioOn: true, programmaticJump: true });
+    assert.equal(progJumpEnd.cue, null, 'Programmatic jump past dawn break must suppress mid-route summit cue');
+    assert.equal(progJumpEnd.nextTier, 2, 'Programmatic jump past dawn break must sync tier to 2');
+    // Back-and-forth scrubbing across 82%–96% must ring summit dawn-break bell AT MOST ONCE
     let tier = 1;
     let summitRings = 0;
-    for (const [prevP, curP] of [[0.82, 0.84], [0.84, 0.74], [0.74, 0.85], [0.85, 0.73], [0.73, 0.90]]) {
+    for (const [prevP, curP] of [[0.85, 0.90], [0.90, 0.94], [0.94, 0.80], [0.80, 0.95], [0.95, 0.82], [0.82, 0.96]]) {
       const r = resolveTerraceChimeTransition(tier, {
         routeP: curP, prevRouteP: prevP, morningMix: 1,
         ridgeGlintMix: computeSummitDawnState(curP).ridgeGlintMix, audioOn: true
@@ -1238,10 +1241,10 @@ async function testOpeningFactoriesRuntime() {
       tier = r.nextTier;
       if (r.cue === 'summit') summitRings += 1;
     }
-    assert.equal(summitRings, 1, 'Back-and-forth scrubbing across 72%–90% must trigger summit bell at most once');
+    assert.equal(summitRings, 1, 'Back-and-forth scrubbing across 80%–96% must trigger summit dawn-break bell at most once');
     // Linear-space mist hook, GLSL NaN-free sky seam, portrait FOV, HDRI swap fade & #32 boundary guards
-    assert.ok(d76.windScale > d80.windScale && d80.windScale >= d88.windScale && d88.windScale > d92.windScale, 'windScale must ease monotonically from cold mist to quiet summit');
-    const revChime = resolveTerraceChimeTransition(1, { routeP: 0.84, prevRouteP: 0.86, morningMix: 1, ridgeGlintMix: 0.7, audioOn: true });
+    assert.ok(d76.windScale > d80.windScale && d80.windScale >= d945.windScale && d945.windScale > d99.windScale, 'windScale must ease monotonically from cold mist to quiet summit');
+    const revChime = resolveTerraceChimeTransition(1, { routeP: 0.935, prevRouteP: 0.955, morningMix: 1, ridgeGlintMix: 0.85, audioOn: true });
     assert.equal(revChime.cue, null, 'Backward movement across thresholds must never fire ascent cues');
     const fovLand92 = computeSummitCameraFov(0.92, { aspect: 16 / 9 });
     const fovPort92 = computeSummitCameraFov(0.92, { aspect: 9 / 20 });
@@ -1270,10 +1273,10 @@ async function testOpeningFactoriesRuntime() {
     const matSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/materials.js'), 'utf8');
     assert.ok(!matSrc.includes('pow((vDir.y'), 'skyDomeMat must not call pow(negative, 2.0) (GLSL ES UB NaN)');
     const summitWalkSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/summit-walk.js'), 'utf8');
-    assert.ok(summitWalkSrc.includes('VIEW = 0.92') && !summitWalkSrc.includes('state.currentP >= 0.85'), 'summit-walk must hand off at VIEW=0.92 without pre-0.92 speed boost during #34 dawn');
+    assert.ok(summitWalkSrc.includes('VIEW = 0.855') && summitWalkSrc.includes('CONVERGE = 0.922'), 'summit-walk must enter at VIEW=0.855 twilight prototype and converge at 0.922');
     assert.ok(cloudIp.starPoints, 'cloudIp must expose starPoints for #32 summit recall');
     assert.equal(typeof cloudIp.getXuanwuVisibility, 'function', 'cloudIp must expose getXuanwuVisibility() for smooth HUD gating');
-    // Continuous zero-floor Xuanwu emergence test (distant misty outline -> smooth scroll-led condensation, no hard binary trigger)
+    // Continuous zero-floor Xuanwu emergence test: misty twilight silhouette at 84%–90% -> solid sculptural monument at 96%!
     let xwBreaths = 0;
     const xwTestIp = buildCloudIpApparitions({
       scene: new THREE.Scene(),
@@ -1300,19 +1303,19 @@ async function testOpeningFactoriesRuntime() {
     stepXw(0.820, -187.8, 20);
     assert.equal(xwTestIp.getXuanwuVisibility(), 0, 'Xuanwu must stay completely hidden at 82.0% while Golden Hall ridge leads');
     assert.equal(xwTestIp.xuanwuMesh.visible, false, 'Xuanwu mesh must remain hidden at 82.0%');
-    stepXw(0.840, -192.4, 50); // 2.5s stationary pause right after Golden Hall: visible misty silhouette, zero autoplay to solid!
-    const sil84 = xwTestIp.getXuanwuSilhouetteStrength();
-    const vis84 = xwTestIp.getXuanwuVisibility();
-    assert.ok(sil84 > 0.25 && sil84 < 0.55, `84% stationary hold must show unmistakable ethereal silhouette without snapping to solid, got sil=${sil84}`);
-    assert.ok(vis84 > 0.005 && vis84 < 0.12, `84% condensed visibility must stay low so label/hit stay quiet during silhouette phase, got vis=${vis84}`);
-    assert.equal(xwTestIp.xuanwuHit.visible, false, 'Xuanwu hit volume must stay disabled while only an ethereal silhouette');
+    stepXw(0.855, -195.5, 50); // Twilight prototype hold: unmistakable misty Xuanwu silhouette + glowing 7 Stars, zero autoplay to solid!
+    const sil85 = xwTestIp.getXuanwuSilhouetteStrength();
+    const vis85 = xwTestIp.getXuanwuVisibility();
+    assert.ok(sil85 > 0.40 && sil85 < 0.70, `85.5% twilight prototype must show unmistakable ethereal Xuanwu silhouette without snapping solid, got sil=${sil85}`);
+    assert.ok(vis85 > 0.02 && vis85 < 0.25, `85.5% condensed visibility must stay subtle during silhouette recall phase, got vis=${vis85}`);
+    assert.equal(xwTestIp.xuanwuHit.visible, false, 'Xuanwu hit volume must stay disabled while only an ethereal twilight silhouette');
     assert.equal(xwBreaths, 0, 'Xuanwu breath audio must not fire on ethereal silhouette phase');
     assert.equal(xwTestIp.XUANWU_POS.z, -246.5, 'Xuanwu 3D world position must remain strictly unchanged');
-    stepXw(0.880, -200.4, 80);
-    const vis88 = xwTestIp.getXuanwuVisibility();
-    assert.ok(vis88 > 0.55 && vis88 <= 0.95, `88% must condense smoothly into vivid sculptural Xuanwu, got ${vis88}`);
-    assert.equal(xwTestIp.xuanwuHit.visible, true, 'Xuanwu hit volume must activate once visibly condensed');
-    assert.equal(xwBreaths, 1, 'Xuanwu breath audio must fire exactly once upon visible condensation');
+    stepXw(0.955, -210.5, 80); // Memory stardust cloud break & golden solidification!
+    const vis95 = xwTestIp.getXuanwuVisibility();
+    assert.ok(vis95 > 0.65 && vis95 <= 0.96, `95.5% dawn solidification must condense smoothly into vivid sculptural Xuanwu, got ${vis95}`);
+    assert.equal(xwTestIp.xuanwuHit.visible, true, 'Xuanwu hit volume must activate once visibly solidified');
+    assert.equal(xwBreaths, 1, 'Xuanwu breath audio must fire exactly once upon visible solidification');
     stepXw(0.800, -183.0, 60);
     assert.ok(xwTestIp.getXuanwuVisibility() < 0.01, 'Reverse scroll back to 80% must dissolve Xuanwu cleanly to 0');
     xwTestIp.dispose();
@@ -1371,6 +1374,7 @@ async function testCfPhase() {
     'js/opening/summit-ink.js',
     'js/opening/summit-starfall.js',
     'js/opening/summit-veils.js',
+    'js/opening/summit-beams-phantom.js',
     'js/opening/summit-recall.js',
     'js/opening/adaptive-quality.js',
     'js/opening/staged-preloader.js',

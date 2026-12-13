@@ -1,18 +1,22 @@
-import { VIEW, HIT, CLEAR, SEAL } from './summit-walk.js?v=1';
-import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=2';
-import { createSummitStarfall } from './summit-starfall.js?v=1';
-import { createSummitWaterVeils } from './summit-veils.js?v=1';
+import { VIEW, HIT, CONVERGE, CLEAR, SEAL } from './summit-walk.js?v=2';
+import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=3';
+import { createSummitStarfall } from './summit-starfall.js?v=2';
+import { createSummitWaterVeils } from './summit-veils.js?v=2';
+import { createSummitBeamsPhantom } from './summit-beams-phantom.js?v=1';
 
 /**
- * Summit Recall Orchestrator (#32 Anime Rework — Style A 清冷仙侠空灵)
+ * Summit Recall Orchestrator (#32 Anime Rework — Style A 清冷仙侠空灵 -> 破晓鎏金大反转)
  *
- * Coordinates the 4-beat 92%–99% Tianzhu Summit climax:
- *   Beat 1 (92%–95%)   : Northern Seven Mansions star-vein charge -> 3D dual-star sky/mirror convergence
- *   Beat 2 (95.0%)     : Impact bloom, physical ripples & full-44m frost-cyan parallax Star-Abyss shockwave
- *   Beat 3 (95%–97.8%) : Two sweeping 3D curved water-mist silk wings condensing real journey photography
- *                        above (and reflected in) the 44m Sky-Mirror + 84 anti-gravity rising stardust motes
- *   Beat 4 (97.5%–99%) : Veils dissolve to stardust; poetic couplet + personal journey epigraph float clean
- *                        above centered converging Taiji seal trigger.
+ * Coordinates the unified 85.5%–99.0% Tianzhu Golden Summit arc:
+ *   Beat 1 (85.5%–88.2%) : Twilight prototype Golden Hall & Xuanwu silhouette + glowing Northern Seven
+ *                          Mansions star-veins -> 3D dual-star sky/mirror convergence onto 44m pool!
+ *   Beat 2 (88.2%)       : Impact pillar, triple physical ripples & full-44m frost-cyan Star-Abyss sweep
+ *   Beat 3 (88.2%–92.2%) : Spacious 44m Star-Abyss + dual curved water-silk real-photo wings + genuine
+ *                          3D Fresnel interlocking Twelve-Beams Phantom (when unlocked) + 108 stardust motes
+ *   Beat 4 (92.2%–96.6%) : Veils & 3D beams dissolve into 108 stardust spirals streaming into Golden Hall
+ *                          & Xuanwu -> clouds part wide -> molten dawn pours in & solidifies Golden Summit!
+ *   Beat 5 (96.6%–99.0%) : Fully solidified Golden Hall & Xuanwu stand unobstructed; frosted-ivory couplet
+ *                          + personal epigraph float clean above centered Taiji seal trigger.
  */
 export function createSummitRecall({
   THREE, scene, state, camera, scrollCtrl, cloudIp, mirrorWater,
@@ -30,11 +34,13 @@ export function createSummitRecall({
 
   const starfall = scene ? createSummitStarfall({ THREE, scene, cloudIp, landing }) : null;
   const veils = scene ? createSummitWaterVeils({ THREE, scene }) : null;
+  const beamsPhantom = scene ? createSummitBeamsPhantom({ THREE, scene }) : null;
 
   let active = false;
   let contacted = false;
   let detachedCue = false;
   let veilCue = false;
+  let convergeCue = false;
   let previous = 0;
   let hushUntil = 0;
   let paintedKey = '';
@@ -85,14 +91,16 @@ export function createSummitRecall({
       contacted = false;
       detachedCue = false;
       veilCue = false;
+      convergeCue = false;
       cachedProfile = null;
     }
     const show = p > VIEW && p <= SEAL && !state.inspecting && !state.inEpilogue &&
       !state.interludeActive && !state.portalZooming && state.entered;
 
-    const crossingDetach = show && previous >= VIEW && previous < 0.925 && p >= 0.925 && !detachedCue;
+    const crossingDetach = show && previous >= VIEW && previous < 0.859 && p >= 0.859 && !detachedCue;
     const crossingHit = show && previous >= VIEW && previous < HIT && p >= HIT && !contacted;
-    const crossingVeil = show && previous >= HIT && previous < 0.953 && p >= 0.953 && !veilCue;
+    const crossingVeil = show && previous >= HIT && previous < 0.885 && p >= 0.885 && !veilCue;
+    const crossingConverge = show && previous >= HIT && previous < CONVERGE && p >= CONVERGE && !convergeCue;
     previous = p;
 
     if (show !== active) {
@@ -104,6 +112,7 @@ export function createSummitRecall({
         document.body.classList.remove('summit-water', 'summit-finale');
         starfall?.reset();
         if (veils) veils.root.visible = false;
+        if (beamsPhantom) beamsPhantom.root.visible = false;
         if (verse) {
           verse.style.opacity = '0';
           verse.setAttribute('aria-hidden', 'true');
@@ -113,7 +122,7 @@ export function createSummitRecall({
     if (!show) return;
 
     const memory = scrollCtrl.getMemory();
-    const saver = prefersReduced || adaptiveQuality.getTier() !== 'high';
+    const saver = prefersReduced || adaptiveQuality.getTier() === 'saver';
     const audioReady = state.audioOn && !document.hidden && performance.now() > hushUntil && !scrollCtrl.holding();
 
     ensureAbyssBase(memory);
@@ -129,9 +138,9 @@ export function createSummitRecall({
       contacted = true;
       starfall?.triggerImpact(t);
       if (!prefersReduced) {
-        mirrorWater.triggerRipple(pool, landing.x, landing.z, 1.18, t);
-        mirrorWater.triggerRipple(pool, landing.x - 2.6, landing.z + 1.4, 0.72, t + 0.14);
-        mirrorWater.triggerRipple(pool, landing.x + 2.6, landing.z + 1.4, 0.72, t + 0.18);
+        mirrorWater.triggerRipple(pool, landing.x, landing.z, 1.22, t);
+        mirrorWater.triggerRipple(pool, landing.x - 2.8, landing.z + 1.5, 0.74, t + 0.14);
+        mirrorWater.triggerRipple(pool, landing.x + 2.8, landing.z + 1.5, 0.74, t + 0.18);
       }
       if (audioReady) playWaterDropChime(landing.x, landing.z);
     }
@@ -141,32 +150,48 @@ export function createSummitRecall({
         wudangAudio?.playSilkWindSwish?.({ pan: 0.0, intensity: 0.34 });
       }
     }
+    if (crossingConverge) {
+      convergeCue = true;
+      if (audioReady && !prefersReduced) {
+        wudangAudio?.playSilkWindSwish?.({ pan: 0.0, intensity: 0.42 });
+      }
+    }
 
-    // Full-44m shockwave expansion & parallax Star-Abyss envelope across 95% -> 98.4%
-    const phase = p >= HIT && p < 0.986 ? (p - HIT) / (0.986 - HIT) * 2.0 : -1.0;
-    const sweepRadius = phase >= 0 ? (0.4 + Math.pow(Math.min(1, phase / 0.85), 0.72) * 22.0) : 0.0;
+    // Full-44m shockwave expansion & parallax Star-Abyss envelope across 88.2% -> 94.6%
+    // Clears cleanly right as memory stardust pours molten sunrise gold over the 44m Sky-Mirror!
+    const phase = p >= HIT && p < 0.948 ? (p - HIT) / (0.948 - HIT) * 2.0 : -1.0;
+    const sweepRadius = phase >= 0 ? (0.4 + Math.pow(Math.min(1, phase / 0.72), 0.72) * 22.0) : 0.0;
     const abyssEnv = phase >= 0
-      ? smooth(p, HIT, 0.956) * (1 - smooth(p, 0.971, 0.983))
+      ? smooth(p, HIT, 0.889) * (1 - smooth(p, 0.922, 0.944))
       : 0.0;
 
     uMemory.value.set(phase, sweepRadius, failed ? 0 : abyssEnv, prefersReduced ? 0 : 1);
 
-    // Update 3D volumetric starfall, impact halo, 84 rising stardust motes & Feishu spirit ribbon
+    const aspect = camera.aspect || 1.6;
+    // Update 3D volumetric starfall, impact halo, 108 dual-phase converging stardust motes & dawn-break burst
     starfall?.update({
       t, p, camera, show, saver, reduced: prefersReduced,
       hasFeishu: Boolean(memory?.squirrel),
       sweepRadius
     });
 
-    // Update dual sweeping 3D curved water-mist silk wings (real photography & gold blueprint!)
+    // Determine if either wing features the real 3D Fresnel interlocking Twelve-Beams Phantom
+    const wantBeamsWing = profile?.left?.use3DBeams ? -1 : (profile?.right?.use3DBeams ? 1 : 0);
+    const beamsRes = beamsPhantom?.update({
+      t, p, aspect, show, wingSign: wantBeamsWing, saver, reduced: prefersReduced
+    });
+    const active3DWing = (wantBeamsWing !== 0 && beamsRes?.ready) ? wantBeamsWing : 0;
+
+    // Update dual sweeping 3D curved water-mist silk wings (authentic photography; misty aura behind 3D beams!)
     veils?.update({
-      t, p, aspect: camera.aspect || 1.6, show, profile, saver, reduced: prefersReduced
+      t, p, aspect, show, profile, saver, reduced: prefersReduced,
+      beams3DWing: active3DWing
     });
 
     // Update clean poetic verse + personalized journey epigraph + centered Taiji seal state
     const holding = scrollCtrl.holding();
-    const inWaterAct = p < 0.973;
-    const inFinale = p >= 0.973;
+    const inWaterAct = p < 0.960;
+    const inFinale = p >= 0.960;
     const epigraph = profile?.epigraph || '';
     const uiKey = `${p.toFixed(4)}|${holding ? 1 : 0}|${epigraph}`;
     if (uiKey === lastUiKey) return;
@@ -181,9 +206,9 @@ export function createSummitRecall({
     }
 
     const fade = holding ? 0 : 1;
-    const aOp = fade * smooth(p, CLEAR, 0.978);
-    const bOp = fade * smooth(p, 0.975, 0.983);
-    const noteOp = fade * smooth(p, 0.979, 0.986);
+    const aOp = fade * smooth(p, CLEAR, 0.974);
+    const bOp = fade * smooth(p, 0.971, 0.980);
+    const noteOp = fade * smooth(p, 0.976, 0.984);
     if (verse) {
       verse.style.opacity = aOp.toFixed(3);
       verse.style.setProperty('--sv-spread', `${((1 - bOp) * 0.14).toFixed(3)}em`);
@@ -200,13 +225,14 @@ export function createSummitRecall({
     uInk.value = null;
     starfall?.dispose();
     veils?.dispose();
+    beamsPhantom?.dispose();
   }
 
   return {
-    // Graceful anime gaze: gently dips ~8.5 deg onto the 44m Sky-Mirror & veils, then lifts to crown Golden Hall
-    pitch: (p) => smooth(p, 0.927, 0.955) * (1 - smooth(p, 0.970, 0.989)) * 0.145,
-    // Subtle IMAX wide-angle breath (+1.8 deg) while the 220° dual water-silk wings & 44m star-abyss bloom
-    fovBoost: (p) => smooth(p, 0.946, 0.960) * (1 - smooth(p, 0.972, 0.988)) * 1.8,
+    // Graceful anime gaze: dips ~8.3 deg onto the 44m Sky-Mirror & 3D Beams/Veils, then sweeps up as golden stardust ignites Golden Hall!
+    pitch: (p) => smooth(p, 0.860, 0.888) * (1 - smooth(p, 0.924, 0.964)) * 0.145,
+    // Subtle IMAX wide-angle breath (+1.8 deg) while the 44m Star-Abyss & curved silk wings bloom
+    fovBoost: (p) => smooth(p, 0.878, 0.896) * (1 - smooth(p, 0.930, 0.964)) * 1.8,
     chord() { hushUntil = performance.now() + 5500; },
     update,
     dispose
