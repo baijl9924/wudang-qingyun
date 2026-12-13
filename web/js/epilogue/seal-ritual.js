@@ -3,25 +3,23 @@
  * & Section 2 (V9 3D Dual-Sided Shichen Postcard Modal, 360° Drag Physics & Export Controller)
  */
 
-import { wudangAudio } from '../v7-audio-engine.js?v=7';
+import { wudangAudio } from '../v7-audio-engine.js?v=8';
 import {
   CURATED_SEAL_CHARS,
   CLOUD_WONDER_META,
-  POSTCARD_STAMPS,
-  ensureArtworkImage,
   computeDaoistTimestamp,
   renderPostcardFront,
-  renderPostcardBack,
-  renderShichenExport
-} from '../v7-shichen-card.js?v=17';
+  renderPostcardBack
+} from '../v7-shichen-card.js?v=18';
 import {
   buildResolvedShichenConfig,
   faceIndexFromAngle,
   isBackFaceIndex,
   createCard3DState,
   stepCard3DPhysics,
-  computeCardDragRelease
-} from './epilogue-data.js?v=2';
+  computeCardDragRelease,
+  createShichenExportController
+} from './epilogue-data.js?v=3';
 
 const HOLD_DURATION_MS = 1200;
 const AUTO_COMMIT_AFTER_FULL_MS = 1150;
@@ -89,7 +87,6 @@ export function createSealAndModalController({
   let modalOpen = false;
   let activeConfig = null;
   let lastRenderMeta = null;
-  let lastExportMeta = null;
   let modalReturnFocusEl = null;
 
   // Press-and-hold 1.2s Gather-Qi & Release-to-Cinnabar-Seal state machine
@@ -114,6 +111,23 @@ export function createSealAndModalController({
   let modalClockTimer = 0;
   let saveSheetEl = null;
   let saveSheetBlobUrl = null;
+  const exportCtrl = createShichenExportController({
+    getActiveConfig: () => activeConfig,
+    ensureActiveConfig: () => {
+      if (!activeConfig) activeConfig = buildResolvedShichenConfig({}, getBehaviorStats);
+      return activeConfig;
+    },
+    ensureArtworksPreloaded,
+    setHint: (msg) => { if (exportHintEl) exportHintEl.textContent = msg; },
+    openSavePreview: (...args) => openSavePreview(...args),
+    onAssetsReady: (info) => {
+      if (!modalOpen || !activeConfig) return;
+      if (info && info.motifReady && !info.stampReady) redrawShichenPreview({ frontOnly: true });
+      else if (info && !info.motifReady && info.stampReady) redrawShichenPreview({ backOnly: true });
+      else redrawShichenPreview();
+    }
+  });
+  const cancelPendingExport = (opts) => exportCtrl.cancel(opts);
 
   const card3D = createCard3DState();
 
@@ -152,7 +166,6 @@ export function createSealAndModalController({
 
   let holdPointerId = null;
   let saveSheetReturnFocusEl = null;
-  let exportInFlight = false;
 
   function resetStampingState() {
     if (sealOpenTimer) { clearTimeout(sealOpenTimer); sealOpenTimer = 0; }
@@ -532,11 +545,11 @@ export function createSealAndModalController({
     if (memoryLineEl) memoryLineEl.textContent = activeConfig.memoryLine;
   }
 
-  function redrawShichenPreview({ backOnly = false } = {}) {
+  function redrawShichenPreview({ backOnly = false, frontOnly = false } = {}) {
     if (!activeConfig) return null;
-    const onReady = () => { if (modalOpen && activeConfig) redrawShichenPreview(); };
+    const onReady = (img) => { if (img && modalOpen && activeConfig) redrawShichenPreview(); };
     if (!backOnly && frontCanvasEl) frontMeta = renderPostcardFront(frontCanvasEl, activeConfig, onReady);
-    if (backCanvasEl) backMeta = renderPostcardBack(backCanvasEl, activeConfig, onReady);
+    if (!frontOnly && backCanvasEl) backMeta = renderPostcardBack(backCanvasEl, activeConfig, onReady);
     lastRenderMeta = isCardBack ? backMeta : frontMeta;
     syncShichenHeader();
     return lastRenderMeta;
@@ -544,6 +557,7 @@ export function createSealAndModalController({
 
   function openShichenModal(opts = {}) {
     ensureArtworksPreloaded();
+    cancelPendingExport({ clearSnapshot: true });
     if (!modalOpen) modalReturnFocusEl = document.activeElement;
     if (sealOpenTimer) { clearTimeout(sealOpenTimer); sealOpenTimer = 0; }
     activeConfig = buildResolvedShichenConfig(opts, getBehaviorStats);
@@ -625,7 +639,12 @@ export function createSealAndModalController({
   }
 
   function openSavePreview(imgUrl, label, fingerprintHex, isObjectUrl = false) {
-    if (!modalEl) return;
+    if (!modalEl) {
+      if (isObjectUrl && imgUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+        try { URL.revokeObjectURL(imgUrl); } catch (_) {}
+      }
+      return;
+    }
     saveSheetReturnFocusEl = document.activeElement;
     revokeSaveBlobUrl();
     saveSheetBlobUrl = isObjectUrl ? imgUrl : null;
@@ -660,6 +679,7 @@ export function createSealAndModalController({
   }
 
   function closeShichenModal() {
+    cancelPendingExport({ clearSnapshot: true });
     resetStampingState();
     if (!modalOpen) return;
     closeSavePreview();
@@ -681,102 +701,7 @@ export function createSealAndModalController({
     onModalClosed();
   }
 
-  function exportShichen(format = 'postcard', _imgAwaited = false) {
-    if (!_imgAwaited && exportInFlight) return lastExportMeta;
-    exportInFlight = true;
-    ensureArtworksPreloaded();
-    if (!activeConfig) activeConfig = buildResolvedShichenConfig({}, getBehaviorStats);
-    if (!_imgAwaited) {
-      const pendingSet = new Set();
-      const motifImg = activeConfig?.motif?.img;
-      if (motifImg && !ensureArtworkImage(motifImg)) pendingSet.add(motifImg);
-      if (format !== 'wallpaper') {
-        const stampObj = POSTCARD_STAMPS[activeConfig?.stampId || activeConfig?.motif?.stampId] || POSTCARD_STAMPS.jinding_gold;
-        if (stampObj?.img && !ensureArtworkImage(stampObj.img)) pendingSet.add(stampObj.img);
-      }
-      const pending = [...pendingSet];
-      const fontReady = (typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function')
-        ? Promise.race([
-          Promise.allSettled([
-            document.fonts.load('400 32px "WudangSerif"'),
-            document.fonts.load('600 32px "WudangSerif"'),
-            document.fonts.load('400 32px "WudangKai"')
-          ]),
-          new Promise((r) => setTimeout(r, 1200))
-        ])
-        : Promise.resolve();
-      if (pending.length && typeof Image !== 'undefined') {
-        if (exportHintEl) exportHintEl.textContent = '正在准备高清底图与字体，请稍候…';
-        let left = pending.length, finished = false;
-        const finishWait = () => { if (finished) return; finished = true; clearTimeout(waitTimer); fontReady.then(() => exportShichen(format, true)); };
-        const waitTimer = setTimeout(finishWait, 6000);
-        const done = () => { left -= 1; if (left <= 0) finishWait(); };
-        pending.forEach((u) => ensureArtworkImage(u, done));
-        return lastExportMeta;
-      }
-      if (typeof document !== 'undefined' && document.fonts && document.fonts.status !== 'loaded') {
-        if (exportHintEl) exportHintEl.textContent = '正在加载武当宋楷字库…';
-        fontReady.then(() => exportShichen(format, true));
-        return lastExportMeta;
-      }
-    }
-    let res = null;
-    const failExport = () => {
-      exportInFlight = false;
-      if (res?.canvas) res.canvas.width = res.canvas.height = 0;
-      if (exportHintEl) exportHintEl.textContent = '成图封缄受阻，请稍后重试';
-    };
-    try {
-      res = renderShichenExport(activeConfig, format, { includeDataUrl: false });
-      const label = format === 'wallpaper' ? '9:16 鎏金锁屏壁纸（1080×1920）' : '双面典藏明信片（1200×1600）';
-      const isInAppWebView = typeof navigator !== 'undefined' && /MicroMessenger|MQQBrowser|Weibo/i.test(navigator.userAgent || '');
-      lastExportMeta = { format, width: res.width, height: res.height, filename: res.filename, fingerprintHex: res.fingerprintHex, dataUrlLength: 0 };
-      const deliverUrl = (url, isObjectUrl) => {
-        exportInFlight = false;
-        if (isInAppWebView) {
-          openSavePreview(url, label, res.fingerprintHex, isObjectUrl);
-          if (exportHintEl) exportHintEl.textContent = `请长按弹出成图保存至相册 · 唯一时辰印记 #${res.fingerprintHex}`;
-          return;
-        }
-        try {
-          const a = document.createElement('a');
-          a.href = url; a.download = res.filename;
-          document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        } catch (_) {
-          openSavePreview(url, label, res.fingerprintHex, isObjectUrl);
-          return;
-        }
-        if (isObjectUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
-          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 15000);
-        }
-        if (exportHintEl) exportHintEl.textContent = `已保存 ${label} · 唯一时辰印记 #${res.fingerprintHex}`;
-      };
-      if (res.canvas && typeof res.canvas.toBlob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-        if (exportHintEl) exportHintEl.textContent = `正在封缄高清成图（${label}）……`;
-        res.canvas.toBlob((blob) => {
-          try {
-            if (blob) {
-              lastExportMeta.blobSize = blob.size;
-              deliverUrl(URL.createObjectURL(blob), true);
-            } else {
-              const fallbackUrl = res.canvas.toDataURL('image/png');
-              lastExportMeta.dataUrlLength = fallbackUrl.length;
-              deliverUrl(fallbackUrl, false);
-            }
-            res.canvas.width = res.canvas.height = 0;
-          } catch (_) { failExport(); }
-        }, 'image/png');
-      } else if (res.canvas) {
-        const dataUrl = res.canvas.toDataURL('image/png');
-        lastExportMeta.dataUrlLength = dataUrl.length;
-        deliverUrl(dataUrl, false);
-        res.canvas.width = res.canvas.height = 0;
-      } else {
-        exportInFlight = false;
-      }
-    } catch (_) { failExport(); }
-    return lastExportMeta;
-  }
+  const exportShichen = (format = 'postcard') => exportCtrl.exportShichen(format);
 
   function isPointOverSeal(clientX, clientY) {
     if (!activeConfig) return false;
@@ -796,6 +721,7 @@ export function createSealAndModalController({
 
   function triggerSealCycle() {
     if (!activeConfig) return;
+    cancelPendingExport({ clearSnapshot: true });
     const curIdx = CURATED_SEAL_CHARS.indexOf(activeConfig.sealChar);
     activeConfig.sealChar = CURATED_SEAL_CHARS[(curIdx + 1) % CURATED_SEAL_CHARS.length];
     wudangAudio.playSealStamp({ gain: 0.56, pan: 0 });
@@ -921,7 +847,7 @@ export function createSealAndModalController({
       sealChar: activeConfig?.sealChar || null,
       daoistCode: activeConfig?.daoist?.code || null,
       memoryLine: activeConfig?.memoryLine || null,
-      lastExport: lastExportMeta
+      lastExport: exportCtrl.getLastExportMeta()
     };
   }
 

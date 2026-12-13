@@ -10,10 +10,10 @@
  *   05. 武当云海时辰笺 · 宫墙鎏金明信片 (Live 3D double-sided gilded-edge card on easel)
  */
 
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=7';
-import { V7_MOTIFS } from './v7-shichen-card.js?v=17';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=8';
+import { V7_MOTIFS } from './v7-shichen-card.js?v=18';
 import { escapeHtml, sanitizeHex, isReducedMotion } from './shop/vitrine-materials.js?v=1';
-import { createVitrineStudio } from './shop/vitrine-studio.js?v=2';
+import { createVitrineStudio } from './shop/vitrine-studio.js?v=3';
 
 export function initWudangFigurineShop({
   mountEl,

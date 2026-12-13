@@ -111,7 +111,14 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
         eraEl.hidden = !eraText;
       }
       kicker.textContent = placeText;
-      verse.textContent = verseText;
+      verse.textContent = '';
+      const parts = String(verseText || '').match(/[^，；、]+[，；、]*|[，；、]+/g) || [];
+      for (const part of parts) {
+        const sp = document.createElement('span');
+        sp.className = 'wdi-clause';
+        sp.textContent = part;
+        verse.append(sp);
+      }
       status.textContent = `${chapter.title}。${verseText} ${shot?.caption || ''} ${shot?.credit || ''}`;
       for (const [j, { item }] of bars.entries()) item.setAttribute('aria-current', String(i === j));
       root.dataset.chapter = chapter.id;

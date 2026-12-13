@@ -5,8 +5,13 @@
 import {
   V7_MOTIFS,
   computeDaoistTimestamp,
-  resolveShichenDestiny
-} from '../v7-shichen-card.js?v=17';
+  resolveShichenDestiny,
+  snapshotShichenConfig,
+  getRequiredExportArtworks,
+  getShichenMissingAssetHint,
+  waitForShichenExportAssets,
+  renderShichenExport
+} from '../v7-shichen-card.js?v=18';
 
 // Built-in stop catalog mirroring all active 3D windows & Zixiao hotspots so behavior memory resolves cleanly
 export const DEFAULT_STOP_CATALOG = [
@@ -303,4 +308,198 @@ export function computeCardDragRelease(card3D, now) {
   card3D.velX = 0;
   card3D.hasDragged = false;
   return snapIdx;
+}
+
+export function createShichenExportController({
+  getActiveConfig,
+  ensureActiveConfig,
+  ensureArtworksPreloaded = () => {},
+  setHint = () => {},
+  openSavePreview = () => {},
+  onAssetsReady = null,
+  renderExport = renderShichenExport,
+  waitForAssets = waitForShichenExportAssets,
+  timeoutMs = 6000
+} = {}) {
+  let inFlight = false;
+  let token = 0;
+  let waitCancel = null;
+  let retrySnapshot = null;
+  let lastExportMeta = null;
+
+  function cancel({ clearSnapshot = false } = {}) {
+    token += 1;
+    inFlight = false;
+    if (waitCancel) {
+      try { waitCancel(); } catch (_) {}
+      waitCancel = null;
+    }
+    if (clearSnapshot) retrySnapshot = null;
+  }
+
+  function exportShichen(format = 'postcard') {
+    if (inFlight) return lastExportMeta;
+    inFlight = true;
+    const myToken = ++token;
+    ensureArtworksPreloaded();
+    const cfg = getActiveConfig?.() || ensureActiveConfig?.();
+    if (!cfg) { inFlight = false; return lastExportMeta; }
+
+    const curMotifId = cfg?.motif?.id || cfg?.edition?.id || null;
+    const curStampId = cfg?.stampId || cfg?.motif?.stampId || cfg?.edition?.stampId || null;
+    const curSealChar = cfg?.sealChar || null;
+    const curSourceTs = cfg?.sealTimestampMs ?? null;
+    const sameRetryCard = retrySnapshot
+      && retrySnapshot.motifId === curMotifId
+      && retrySnapshot.stampId === curStampId
+      && retrySnapshot.sealChar === curSealChar
+      && (curSourceTs !== null
+        ? retrySnapshot.sourceSealTimestampMs === curSourceTs
+        : retrySnapshot.sourceConfig === cfg);
+    const snap = sameRetryCard ? retrySnapshot.config : snapshotShichenConfig(cfg);
+    const forceRetry = Boolean(sameRetryCard && retrySnapshot.needsForce);
+    const { motifUrl, stampUrl } = getRequiredExportArtworks(snap, format);
+
+    const commitExport = () => {
+      if (myToken !== token) return;
+      let res = null;
+      const failExport = () => {
+        if (myToken !== token) return;
+        inFlight = false;
+        if (res?.canvas) res.canvas.width = res.canvas.height = 0;
+        setHint('成图封缄受阻，请稍后重试');
+      };
+      try {
+        res = renderExport(snap, format, { includeDataUrl: false });
+        const label = format === 'wallpaper' ? '9:16 鎏金锁屏壁纸（1080×1920）' : '双面典藏明信片（1200×1600）';
+        const isInAppWebView = typeof navigator !== 'undefined' && /MicroMessenger|MQQBrowser|Weibo/i.test(navigator.userAgent || '');
+        const meta = { format, width: res.width, height: res.height, filename: res.filename, fingerprintHex: res.fingerprintHex, dataUrlLength: 0 };
+        const deliverUrl = (url, isObjectUrl) => {
+          if (myToken !== token) {
+            if (isObjectUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+              try { URL.revokeObjectURL(url); } catch (_) {}
+            }
+            return;
+          }
+          inFlight = false;
+          lastExportMeta = meta;
+          if (!(format === 'wallpaper' && sameRetryCard && retrySnapshot.failedFormat === 'postcard')) {
+            retrySnapshot = null;
+          }
+          if (isInAppWebView) {
+            openSavePreview(url, label, res.fingerprintHex, isObjectUrl);
+            setHint(`请长按弹出成图保存至相册 · 唯一时辰印记 #${res.fingerprintHex}`);
+            return;
+          }
+          let a = null;
+          try {
+            a = document.createElement('a');
+            a.href = url; a.download = res.filename;
+            document.body.appendChild(a);
+            a.click();
+          } catch (_) {
+            openSavePreview(url, label, res.fingerprintHex, isObjectUrl);
+            setHint(`请长按弹出成图保存至相册 · 唯一时辰印记 #${res.fingerprintHex}`);
+            return;
+          } finally {
+            try { a?.remove ? a.remove() : (a && document.body?.removeChild?.(a)); } catch (_) {}
+          }
+          if (isObjectUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+            setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 15000);
+          }
+          setHint(`已保存 ${label} · 唯一时辰印记 #${res.fingerprintHex}`);
+        };
+        if (res.canvas && typeof res.canvas.toBlob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          setHint(`正在封缄高清成图（${label}）……`);
+          res.canvas.toBlob((blob) => {
+            try {
+              if (myToken !== token) { res.canvas.width = res.canvas.height = 0; return; }
+              if (blob) {
+                meta.blobSize = blob.size;
+                deliverUrl(URL.createObjectURL(blob), true);
+              } else {
+                const fallbackUrl = res.canvas.toDataURL('image/png');
+                meta.dataUrlLength = fallbackUrl.length;
+                deliverUrl(fallbackUrl, false);
+              }
+              res.canvas.width = res.canvas.height = 0;
+            } catch (_) { failExport(); }
+          }, 'image/png');
+        } else if (res.canvas) {
+          const dataUrl = res.canvas.toDataURL('image/png');
+          meta.dataUrlLength = dataUrl.length;
+          deliverUrl(dataUrl, false);
+          res.canvas.width = res.canvas.height = 0;
+        } else {
+          inFlight = false;
+        }
+      } catch (_) { failExport(); }
+    };
+
+    let waiter = null;
+    try {
+      waiter = waitForAssets({
+        motifUrl,
+        stampUrl,
+        forceRetry,
+        timeoutMs,
+        isStale: () => myToken !== token
+      });
+    } catch (_) {
+      if (myToken === token) {
+        inFlight = false;
+        waitCancel = null;
+        setHint('成图封缄受阻，请稍后重试');
+      }
+      return lastExportMeta;
+    }
+    waitCancel = waiter?.cancel || null;
+    if (waiter?.needsWait) {
+      setHint(waiter.waitKind === 'font' ? '正在加载武当宋楷字库…' : '正在准备高清底图与字体，请稍候…');
+    } else {
+      waitCancel = null;
+      commitExport();
+      return lastExportMeta;
+    }
+    Promise.resolve(waiter.promise).then((status) => {
+      if (myToken !== token) return;
+      waitCancel = null;
+      if (!status || !status.ok) {
+        inFlight = false;
+        retrySnapshot = {
+          config: snap,
+          sourceConfig: cfg,
+          motifId: curMotifId,
+          stampId: curStampId,
+          sealChar: curSealChar,
+          sourceSealTimestampMs: curSourceTs,
+          failedFormat: format,
+          needsForce: true
+        };
+        if (waiter.waitKind === 'image' && (!status?.missingMotif || !status?.missingStamp)) {
+          try { onAssetsReady?.({ motifReady: !status?.missingMotif, stampReady: !status?.missingStamp }); } catch (_) {}
+        }
+        setHint(getShichenMissingAssetHint(status?.missingMotif, status?.missingStamp) || '成图封缄受阻，请稍后重试');
+        return;
+      }
+      if (waiter.waitKind === 'image') {
+        try { onAssetsReady?.({ motifReady: true, stampReady: format !== 'wallpaper' }); } catch (_) {}
+      }
+      commitExport();
+    }).catch(() => {
+      if (myToken !== token) return;
+      waitCancel = null;
+      inFlight = false;
+      setHint('成图封缄受阻，请稍后重试');
+    });
+    return lastExportMeta;
+  }
+
+  return {
+    exportShichen,
+    cancel,
+    isInFlight: () => inFlight,
+    getRetrySnapshot: () => retrySnapshot,
+    getLastExportMeta: () => lastExportMeta
+  };
 }

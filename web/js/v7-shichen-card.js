@@ -28,13 +28,17 @@ import {
   FONT_KAI,
   FONT_SANS,
   ensureArtworkImage,
+  snapshotShichenConfig,
+  getRequiredExportArtworks,
+  getShichenMissingAssetHint,
+  waitForShichenExportAssets,
   preloadShichenArtworks
-} from './shichen/shichen-data.js?v=2';
+} from './shichen/shichen-data.js?v=3';
 import {
   computeDaoistTimestamp,
   resolveShichenDestiny,
   getCardSeed
-} from './shichen/daoist-calendar.js?v=2';
+} from './shichen/daoist-calendar.js?v=3';
 import {
   makeGoldFoilGradient,
   getBrocadeTile,
@@ -51,7 +55,7 @@ import {
   drawCircularPostmark,
   drawQinglvGoldLandscape,
   wrapCharsToLines
-} from './shichen/canvas-primitives.js?v=2';
+} from './shichen/canvas-primitives.js?v=3';
 
 export {
   CURATED_SEAL_CHARS,
@@ -60,6 +64,10 @@ export {
   V7_MOTIFS,
   POSTCARD_STAMPS,
   ensureArtworkImage,
+  snapshotShichenConfig,
+  getRequiredExportArtworks,
+  getShichenMissingAssetHint,
+  waitForShichenExportAssets,
   preloadShichenArtworks,
   computeDaoistTimestamp,
   resolveShichenDestiny
@@ -567,14 +575,19 @@ export function renderShichenExport(config, format = 'postcard', { includeDataUr
     drawCornerFret(ctx, m + 12, H - m - 12, 1, -1, cf, goldG, 1.8);
     drawCornerFret(ctx, W - m - 12, H - m - 12, -1, -1, cf, goldG, 1.8);
 
+    // 9:20 mobile lockscreen safe content corridor (1080×1920 centered fill crops to x ∈ [108, 972]; reserve margin for OS zoom -> [132, 948])
+    const safeX = 132;
+    const safeRight = W - safeX;
+    const safeW = safeRight - safeX;
+
     ctx.fillStyle = 'rgba(248, 228, 176, 0.72)';
     ctx.font = `500 20px ${FONT_SANS}`;
     ctx.textAlign = 'left';
-    ctx.fillText('大岳太和 · 太极武当', m + 44, m + 54);
+    ctx.fillText('大岳太和 · 太极武当', safeX, m + 54);
     ctx.textAlign = 'right';
-    ctx.fillText(`ALT ${ed.alt}M`, W - m - 44, m + 54);
+    ctx.fillText(`ALT ${ed.alt}M`, safeRight, m + 54);
 
-    const wx = m + 54, wy = Math.round(H * 0.278), ww = W - wx * 2, wh = Math.round(ww * 0.78), wCut = 38;
+    const wx = safeX, wy = Math.round(H * 0.278), ww = safeW, wh = Math.round(ww * 0.78), wCut = 34;
     ctx.save();
     tracePalaceWindowPath(ctx, wx, wy, ww, wh, wCut);
     ctx.clip();
@@ -604,42 +617,44 @@ export function renderShichenExport(config, format = 'postcard', { includeDataUr
 
     const cy = wy + wh + 78;
     ctx.fillStyle = pal.goldMid;
-    ctx.font = `600 22px ${FONT_SANS}`;
+    ctx.font = `600 21px ${FONT_SANS}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`${daoist.code} · ${ed.hexName}`, wx, cy);
+    ctx.fillText(`${daoist.code} · ${ed.hexName}`, safeX, cy, safeW);
 
     ctx.fillStyle = goldG;
-    ctx.font = `700 48px ${FONT_SERIF}`;
-    ctx.fillText(ed.fullTitle, wx, cy + 68);
+    ctx.font = `700 46px ${FONT_SERIF}`;
+    ctx.fillText(ed.fullTitle, safeX, cy + 66, safeW);
 
     ctx.fillStyle = 'rgba(248, 232, 194, 0.64)';
-    ctx.font = `400 20px ${FONT_SANS}`;
-    ctx.fillText(`${ed.placeTag}  ·  ${ed.photoCredit}`, wx, cy + 108);
+    ctx.font = `400 19px ${FONT_SANS}`;
+    ctx.fillText(`${ed.placeTag}  ·  ${ed.photoCredit}`, safeX, cy + 106, safeW);
 
     ctx.strokeStyle = 'rgba(235, 198, 122, 0.34)';
     ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(wx, cy + 136); ctx.lineTo(W - wx, cy + 136); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(safeX, cy + 134); ctx.lineTo(safeRight, cy + 134); ctx.stroke();
 
-    const sealSize = 114;
-    const maxTextW = ww - sealSize - 42;
+    const sealSize = 108;
+    const sealOuterPad = Math.ceil(sealSize * 0.05); // Accounts for drawImperialSeal's 1.06x gold outer border + half stroke
+    const sealX = safeRight - sealSize - sealOuterPad;
+    const maxTextW = sealX - safeX - 30;
     ctx.fillStyle = '#F9F0DD';
-    ctx.font = `400 32px ${FONT_KAI}`;
+    ctx.font = `400 30px ${FONT_KAI}`;
     const lines = wrapCharsToLines(ctx, `“${ed.letter}”`, maxTextW, 4);
-    lines.forEach((ln, idx) => ctx.fillText(ln, wx, cy + 194 + idx * 50));
+    lines.forEach((ln, idx) => ctx.fillText(ln, safeX, cy + 190 + idx * 48));
 
     ctx.fillStyle = 'rgba(235, 198, 122, 0.85)';
-    ctx.font = `500 23px ${FONT_KAI}`;
-    ctx.fillText(`—— ${ed.mountainTitle} · 寄自武当云海`, wx, cy + 194 + lines.length * 50 + 20);
+    ctx.font = `500 22px ${FONT_KAI}`;
+    ctx.fillText(`—— ${ed.mountainTitle} · 寄自武当云海`, safeX, cy + 190 + lines.length * 48 + 18, maxTextW);
 
-    drawImperialSeal(ctx, W - wx - sealSize, cy + 166, sealSize, config.sealChar || ed.hexChar, pal, seed, true);
+    drawImperialSeal(ctx, sealX, cy + 164, sealSize, config.sealChar || ed.hexChar, pal, seed, true);
 
     const fy = H - m - 34;
     ctx.fillStyle = 'rgba(246, 224, 170, 0.56)';
-    ctx.font = `400 18.5px ${FONT_SANS}`;
+    ctx.font = `400 17.5px ${FONT_SANS}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`青云问道 · 武当云海时辰笺  ｜  ${daoist.isoDateStr} ${daoist.clockStr}`, m + 66, fy);
+    ctx.fillText(`青云问道 · 武当云海时辰笺  ｜  ${daoist.isoDateStr} ${daoist.clockStr}`, safeX, fy, safeW - 140);
     ctx.textAlign = 'right';
-    ctx.fillText(`#${fp}`, W - m - 66, fy);
+    ctx.fillText(`#${fp}`, safeRight, fy);
 
     return {
       canvas,

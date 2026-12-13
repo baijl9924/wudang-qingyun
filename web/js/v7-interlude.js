@@ -12,9 +12,9 @@ import {
   motionQuery, cutAt, gatePose
 } from './interlude/interlude-config.js?v=4';
 import { createPlateStore } from './interlude/interlude-media.js?v=3';
-import { createFilmStage } from './interlude/film-stage.js?v=3';
-import { createInterludeAudio } from './interlude/interlude-audio.js?v=3';
-import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=6';
+import { createFilmStage } from './interlude/film-stage.js?v=4';
+import { createInterludeAudio } from './interlude/interlude-audio.js?v=4';
+import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=7';
 
 export { bindFullscreen };
 
@@ -64,7 +64,8 @@ export function createWudangInterlude({
   let elapsed = 0;
   let lastTs = 0;
   let rafId = 0;
-  let scrubPauseUntil = 0;
+  let scrubPauseSec = 0;
+  let crossingHoldSec = 0;
   let revealFired = false;
   let completeFired = false;
   let playGen = 0;
@@ -108,15 +109,25 @@ export function createWudangInterlude({
     stage?.resize();
   }
 
+  function handleVisibilityChange() {
+    lastTs = 0;
+  }
+
   function attachWindowEvents() {
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', handleResize);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
     }
   }
 
   function detachWindowEvents() {
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', handleResize);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
   }
 
@@ -163,6 +174,7 @@ export function createWudangInterlude({
     crossingT = 0;
     crossingElapsed = 0;
     paused = false;
+    scrubPauseSec = 0;
     pos = Math.max(DISSOLVE_START, pos);
     target = pos;
 
@@ -177,10 +189,10 @@ export function createWudangInterlude({
     // Snapshot the freshly rendered live 3D mirror-pool framebuffer into uWorld
     stage?.capture();
     // Reset frame timestamp after synchronous 3D warmup/capture so crossing starts smoothly at t=0
-    if (typeof performance !== 'undefined') lastTs = performance.now();
+    lastTs = 0;
   }
 
-  function renderAt(dt, nowTs) {
+  function renderAt(dt, frameDt = dt) {
     const edit = media.getEdit();
     if (!edit || !stage) return;
     const reduced = detectReducedMotion(prefersReduced);
@@ -192,12 +204,12 @@ export function createWudangInterlude({
     if (cut.primary >= 0) currentShotIdx = cut.primary;
 
     const pose = gatePose(pos, aspect, crossingStarted ? crossingT : 0, reduced);
-    stage.render(cut, pos, elapsed, dt, crossingStarted ? crossingT : 0);
+    stage.render(cut, pos, elapsed, dt, crossingStarted ? crossingT : 0, frameDt);
 
     if (!crossingStarted) {
       ui?.update(cut, pos, pose.arrive > 0.12, reduced);
     }
-    audio.update(pos, !crossingStarted && nowTs < scrubPauseUntil);
+    audio.update(pos, !crossingStarted && scrubPauseSec > 0);
   }
 
   function tick(ts) {
@@ -205,7 +217,7 @@ export function createWudangInterlude({
     rafId = requestAnimationFrame(tick);
 
     if (typeof document !== 'undefined' && document.hidden) {
-      lastTs = ts;
+      lastTs = 0;
       return;
     }
     const rawDt = lastTs ? Math.max(0.001, (ts - lastTs) / 1000) : 0.016;
@@ -220,19 +232,31 @@ export function createWudangInterlude({
     }
 
     const reduced = detectReducedMotion(prefersReduced);
-    if (!paused) elapsed += simDt;
+    if (!paused) elapsed += clockDt;
 
     if (!crossingStarted) {
-      if (!paused && ts >= scrubPauseUntil) {
-        const storySpeed = 3.0 / Math.max(6, edit.duration || 18);
-        target = Math.min(DISSOLVE_START, target + storySpeed * clockDt);
-      }
-      const damp = 1 - Math.exp(-5.4 * clockDt);
-      pos += (target - pos) * damp;
-      if (Math.abs(target - pos) < 0.0005) pos = target;
+      if (!paused) {
+        if (scrubPauseSec > 0) {
+          scrubPauseSec = Math.max(0, scrubPauseSec - clockDt);
+        } else {
+          const waitingForCrossingPlates = target >= DISSOLVE_START - 0.04
+            && (!media.get(3) || !media.layer('gate'))
+            && media.getState().loading > 0
+            && crossingHoldSec < 5.0;
+          if (waitingForCrossingPlates) {
+            crossingHoldSec += clockDt;
+          } else {
+            const storySpeed = 3.0 / Math.max(6, edit.duration || 18);
+            target = Math.min(DISSOLVE_START, target + storySpeed * clockDt);
+          }
+        }
+        const damp = 1 - Math.exp(-5.4 * clockDt);
+        pos += (target - pos) * damp;
+        if (Math.abs(target - pos) < 0.0005) pos = target;
 
-      if (pos >= DISSOLVE_START - 0.003) {
-        beginCrossing();
+        if (pos >= DISSOLVE_START - 0.003) {
+          beginCrossing();
+        }
       }
     } else {
       const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 2.7);
@@ -242,7 +266,7 @@ export function createWudangInterlude({
       target = pos;
     }
 
-    renderAt(simDt, ts);
+    renderAt(simDt, rawDt);
 
     if (crossingStarted && crossingT >= 1) {
       finish({ handoff: true, fadeSec: 0.65 });
@@ -258,7 +282,8 @@ export function createWudangInterlude({
     const clamped = Math.max(0, Math.min(MAX_POS, Number(nextPos) || 0));
     pos = clamped;
     target = clamped;
-    scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 2200;
+    scrubPauseSec = 2.2;
+    crossingHoldSec = 0;
     if (paused) {
       paused = false;
       ui?.showPause(false);
@@ -270,7 +295,7 @@ export function createWudangInterlude({
       beginCrossing();
     }
     if (active) {
-      renderAt(0.016, scrubPauseUntil);
+      renderAt(0.016, 0.016);
     }
   }
 
@@ -289,7 +314,8 @@ export function createWudangInterlude({
       audio.pause(false);
     }
     target = Math.max(0, Math.min(DISSOLVE_START + 0.02, target + delta));
-    scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 1900;
+    scrubPauseSec = 1.9;
+    crossingHoldSec = 0;
     if (target >= DISSOLVE_START) {
       pos = DISSOLVE_START;
       beginCrossing();
@@ -316,7 +342,8 @@ export function createWudangInterlude({
     target = 0;
     elapsed = 0;
     lastTs = 0;
-    scrubPauseUntil = 0;
+    scrubPauseSec = 0;
+    crossingHoldSec = 0;
     revealFired = false;
     completeFired = false;
     currentShotIdx = 0;
@@ -364,9 +391,8 @@ export function createWudangInterlude({
       ui.showSound(audio.isSoundOn());
 
       attachWindowEvents();
-      const startTs = typeof performance !== 'undefined' ? performance.now() : 0;
-      renderAt(0.016, startTs);
-      lastTs = startTs;
+      renderAt(0.016, 0.016);
+      lastTs = 0;
       rafId = requestAnimationFrame(tick);
     });
   }
