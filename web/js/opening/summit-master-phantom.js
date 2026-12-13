@@ -201,6 +201,9 @@ export function createSummitMasterPhantom({ THREE, scene }) {
       depthWrite: false,
       depthTest: true,
       depthFunc: THREE.LessEqualDepth,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       side: THREE.FrontSide,
       uniforms: {
         uTime: sharedU.uTime,
