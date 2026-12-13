@@ -119,10 +119,21 @@ assert.equal(pick({ taiji_master: 10, twelve_beams: 3 }, { masterSeen: true, bea
   assert.equal(prof.left.url, '/real_v7/prologue_mix/tianzhu.webp');
   assert.notEqual(prof.right.kind, prof.left.kind);
   assert.ok(prof.epigraph.includes('十二梁') && prof.epigraph.includes('灵鼯'));
+  const mMasterTaiji = selectMemory({ stops, dwellByWindow: { taiji_master: 8 }, unlockedWonders: ['taiji_cloud', 'feishu_nanyan'] }, { masterSeen: true });
+  const profMT = buildSummitRecallProfile({ stops, dwellByWindow: { taiji_master: 8 }, unlockedWonders: ['taiji_cloud', 'feishu_nanyan'] }, { masterSeen: true }, mMasterTaiji);
+  assert.equal(profMT.left.kind, 'sleeve');
+  assert.equal(profMT.left.use3DMaster, true);
+  assert.equal(profMT.right.kind, 'cloud');
+  assert.equal(profMT.right.use3DTaiji, true);
+  assert.equal(profMT.squirrel, true);
+  const mCloudOnly = selectMemory({ stops, dwellByWindow: {}, unlockedWonders: ['taiji_cloud'] }, {});
+  const profCloud = buildSummitRecallProfile({ stops, dwellByWindow: {}, unlockedWonders: ['taiji_cloud'] }, {}, mCloudOnly);
+  assert.equal(profCloud.left.kind, 'cloud');
+  assert.equal(profCloud.left.use3DTaiji, true);
   const mDefault = selectMemory({ stops, dwellByWindow: {}, unlockedWonders: [] }, {});
   const profDef = buildSummitRecallProfile({ stops, dwellByWindow: {}, unlockedWonders: [] }, {}, mDefault);
   assert.equal(profDef.left.kind, 'steps');
   assert.equal(profDef.left.url, '/real_v7/prologue_mix/anime-mirror.webp');
   assert.equal(profDef.right.kind, 'cloudsea');
 }
-console.log('[PASS] landing, decaying wheel, reverse, suspension, stations, reduced motion, memory selection & 3D beams dual-wing recall profile');
+console.log('[PASS] landing, decaying wheel, reverse, suspension, stations, reduced motion, memory selection & 3D beams/master/taiji recall profiles');

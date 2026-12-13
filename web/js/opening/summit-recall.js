@@ -1,8 +1,10 @@
 import { VIEW, HIT, CONVERGE, CLEAR, SEAL } from './summit-walk.js?v=2';
-import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=5';
+import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=7';
 import { createSummitStarfall } from './summit-starfall.js?v=3';
-import { createSummitWaterVeils } from './summit-veils.js?v=2';
+import { createSummitWaterVeils } from './summit-veils.js?v=3';
 import { createSummitBeamsPhantom } from './summit-beams-phantom.js?v=1';
+import { createSummitMasterPhantom } from './summit-master-phantom.js?v=2';
+import { createSummitTaijiPhantom } from './summit-taiji-phantom.js?v=3';
 import { createSummitFeishuSpirit } from './summit-feishu-spirit.js?v=3';
 
 /**
@@ -36,6 +38,8 @@ export function createSummitRecall({
   const starfall = scene ? createSummitStarfall({ THREE, scene, cloudIp, landing }) : null;
   const veils = scene ? createSummitWaterVeils({ THREE, scene }) : null;
   const beamsPhantom = scene ? createSummitBeamsPhantom({ THREE, scene }) : null;
+  const masterPhantom = scene ? createSummitMasterPhantom({ THREE, scene }) : null;
+  const taijiPhantom = scene ? createSummitTaijiPhantom({ THREE, scene }) : null;
   const feishuSpirit = scene ? createSummitFeishuSpirit({ THREE, scene }) : null;
 
   let active = false;
@@ -115,6 +119,8 @@ export function createSummitRecall({
         starfall?.reset();
         if (veils) veils.root.visible = false;
         if (beamsPhantom) beamsPhantom.root.visible = false;
+        if (masterPhantom) masterPhantom.root.visible = false;
+        if (taijiPhantom) taijiPhantom.root.visible = false;
         if (feishuSpirit) feishuSpirit.root.visible = false;
         if (verse) {
           verse.style.opacity = '0';
@@ -182,17 +188,35 @@ export function createSummitRecall({
       t, p, aspect, show, hasFeishu: Boolean(memory?.squirrel), saver, reduced: prefersReduced
     });
 
-    // Determine if either wing features the real 3D Fresnel interlocking Twelve-Beams Phantom
+    // Determine 3D Spectral Phantoms for Left & Right wings (Twelve Beams, Martial Arts Master, Taiji Bagua)
     const wantBeamsWing = profile?.left?.use3DBeams ? -1 : (profile?.right?.use3DBeams ? 1 : 0);
+    const wantMasterWing = profile?.left?.use3DMaster ? -1 : (profile?.right?.use3DMaster ? 1 : 0);
+    const wantTaijiWing = profile?.left?.use3DTaiji ? -1 : (profile?.right?.use3DTaiji ? 1 : 0);
+
     const beamsRes = beamsPhantom?.update({
       t, p, aspect, show, wingSign: wantBeamsWing, saver, reduced: prefersReduced
     });
-    const active3DWing = (wantBeamsWing !== 0 && beamsRes?.ready) ? wantBeamsWing : 0;
+    const masterRes = masterPhantom?.update({
+      t, p, aspect, show, wingSign: wantMasterWing, saver, reduced: prefersReduced
+    });
+    const taijiRes = taijiPhantom?.update({
+      t, p, aspect, show, wingSign: wantTaijiWing, saver, reduced: prefersReduced
+    });
+    const dimLeft3D = Boolean(
+      (wantBeamsWing < 0 && beamsRes?.ready) ||
+      (wantMasterWing < 0 && masterRes?.ready) ||
+      (wantTaijiWing < 0 && taijiRes?.ready)
+    );
+    const dimRight3D = Boolean(
+      (wantBeamsWing > 0 && beamsRes?.ready) ||
+      (wantMasterWing > 0 && masterRes?.ready) ||
+      (wantTaijiWing > 0 && taijiRes?.ready)
+    );
 
-    // Update dual sweeping 3D curved water-mist silk wings (authentic photography; misty aura behind 3D beams!)
+    // Update dual sweeping 3D curved water-mist silk wings (misty aura behind active 3D phantoms!)
     veils?.update({
       t, p, aspect, show, profile, saver, reduced: prefersReduced,
-      beams3DWing: active3DWing
+      dimLeft3D, dimRight3D
     });
 
     // Update clean poetic verse + personalized journey epigraph + centered Taiji seal state
@@ -233,6 +257,8 @@ export function createSummitRecall({
     starfall?.dispose();
     veils?.dispose();
     beamsPhantom?.dispose();
+    masterPhantom?.dispose();
+    taijiPhantom?.dispose();
     feishuSpirit?.dispose();
   }
 
