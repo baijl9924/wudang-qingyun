@@ -45,7 +45,7 @@ Scroll-driven five-stage lighting progression (`72%–96.8%` **Route Progress**,
 _Avoid_: sunrise animation, weather
 
 **Summit Recall**:
-Velocity-capped `85.5%–99.0%` ascent finale (`#32`) combining Northern Seven-Star descent, 44m parallax Star-Abyss ripples, dual curved water-silk memory veils, real 3D Fresnel Twelve-Beams phantom, 3D celadon-mist Feishu spirit, and personalized couplets before locking at the **Gather-Qi Seal Ritual**.
+Velocity-capped `85.5%–99.0%` ascent finale (`#32`) combining Northern Seven-Star descent, 44m parallax Star-Abyss ripples, dual curved water-silk memory veils, real 3D Fresnel Twelve-Beams / Martial Arts Master / Taiji Bagua phantoms, 3D celadon-mist Feishu spirit, personalized couplets, and damped pull-to-enter Epilogue handoff after locking at the **Gather-Qi Seal Ritual**.
 _Avoid_: ending, climax
 
 **Cloud-Wonder**:

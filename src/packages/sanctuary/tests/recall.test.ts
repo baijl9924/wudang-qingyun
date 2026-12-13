@@ -194,6 +194,19 @@ function buildMockFeishuGltf(): GLTF {
   return { scene: glbScene } as unknown as GLTF;
 }
 
+function buildMockMasterGltf(): GLTF {
+  const glbScene = new THREE.Group();
+  for (const name of ['Master_Figure', 'Master_Sashes', 'Taiji_Qi_Ribbons', 'Cliff_And_Pine']) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.0, 3.6, 0.8),
+      new THREE.MeshStandardMaterial(),
+    );
+    mesh.name = name;
+    glbScene.add(mesh);
+  }
+  return { scene: glbScene } as unknown as GLTF;
+}
+
 describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
   it('sets use3DBeams and zero-tourist photography URLs across unlocked & default profiles', () => {
     const mBeams = selectMemory(
@@ -222,6 +235,42 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
     expect(prof.epigraph).toContain('十二梁');
     expect(prof.epigraph).toContain('灵鼯');
 
+    // High passive Act 1/2 dwell must NEVER evict unlocked 3D Master / Taiji phantoms!
+    const mMasterTaiji = selectMemory(
+      {
+        stops: STOPS,
+        dwellByWindow: { taiji_master: 45, taizipo_wall: 40, zixiao_plaque: 50 },
+        unlockedWonders: ['taiji_cloud', 'feishu_nanyan'],
+      },
+      { masterSeen: true },
+    );
+    const profMT = buildSummitRecallProfile(
+      {
+        stops: STOPS,
+        dwellByWindow: { taiji_master: 45, taizipo_wall: 40, zixiao_plaque: 50 },
+        unlockedWonders: ['taiji_cloud', 'feishu_nanyan'],
+      },
+      { masterSeen: true },
+      mMasterTaiji,
+    );
+    expect(profMT.left.kind).toBe('sleeve');
+    expect(profMT.left.use3DMaster).toBe(true);
+    expect(profMT.right.kind).toBe('cloud');
+    expect(profMT.right.use3DTaiji).toBe(true);
+    expect(profMT.squirrel).toBe(true);
+
+    const mCloudOnly = selectMemory(
+      { stops: STOPS, dwellByWindow: {}, unlockedWonders: ['taiji_cloud'] },
+      {},
+    );
+    const profCloud = buildSummitRecallProfile(
+      { stops: STOPS, dwellByWindow: {}, unlockedWonders: ['taiji_cloud'] },
+      {},
+      mCloudOnly,
+    );
+    expect(profCloud.left.kind).toBe('cloud');
+    expect(profCloud.left.use3DTaiji).toBe(true);
+
     const mDefault = selectMemory({ stops: STOPS, dwellByWindow: {}, unlockedWonders: [] }, {});
     const profDef = buildSummitRecallProfile(
       { stops: STOPS, dwellByWindow: {}, unlockedWonders: [] },
@@ -244,6 +293,8 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
     readonly expectedPhrase: string;
     readonly expectedUrl: string;
     readonly expect3DBeams?: boolean;
+    readonly expect3DMaster?: boolean;
+    readonly expect3DTaiji?: boolean;
   }> = [
     {
       kind: 'beams',
@@ -261,6 +312,7 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       wonders: [],
       expectedPhrase: '孤崖太极势',
       expectedUrl: '/real_v7/prologue_mix/anime-master.webp',
+      expect3DMaster: true,
     },
     {
       kind: 'cloud',
@@ -269,6 +321,7 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
       wonders: ['taiji_cloud'],
       expectedPhrase: '紫霄云幕',
       expectedUrl: '/real_v7/prologue_mix/zixiao.webp',
+      expect3DTaiji: true,
     },
     {
       kind: 'wall',
@@ -311,6 +364,8 @@ describe('sanctuary recall — buildSummitRecallProfile (#32)', () => {
         expect(prof.key).toBe(`${c.kind}|${prof.right.kind}|${squirrel ? '1' : '0'}`);
         expect(prof.left.url).toBe(c.expectedUrl);
         expect(Boolean(prof.left.use3DBeams)).toBe(Boolean(c.expect3DBeams));
+        expect(Boolean(prof.left.use3DMaster)).toBe(Boolean(c.expect3DMaster));
+        expect(Boolean(prof.left.use3DTaiji)).toBe(Boolean(c.expect3DTaiji));
         if (squirrel) {
           expect(prof.epigraph).toContain('灵鼯');
         } else {
@@ -447,14 +502,16 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     recall.chord();
     recall.dispose();
 
-    // All 4 3D roots cleanly removed from scene
+    // All 6 3D roots cleanly removed from scene
     expect(scene.getObjectByName('SummitAnimeStarfall')).toBeUndefined();
     expect(scene.getObjectByName('SummitCurvedWaterVeils')).toBeUndefined();
     expect(scene.getObjectByName('SummitBeams3DPhantom')).toBeUndefined();
+    expect(scene.getObjectByName('SummitMaster3DPhantom')).toBeUndefined();
+    expect(scene.getObjectByName('SummitTaijiBagua3DPhantom')).toBeUndefined();
     expect(scene.getObjectByName('SummitFeishu3DSpirit')).toBeUndefined();
   });
 
-  it('lazy-loads 3D Beams Phantom & Feishu Spirit via normalized /models/*.glb URLs (and skips on saver tier)', () => {
+  it('lazy-loads 3D Beams/Master/Feishu phantoms + procedural 3D Taiji without ?v=, lifts Feishu above parapet & keeps unlocked 3D phantoms active on saver tier', () => {
     const loadedUrls: string[] = [];
     vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
       loadedUrls.push(url);
@@ -462,10 +519,12 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
         onLoad(buildMockBeamsGltf());
       } else if (url === '/models/wudang_feishu.glb' && onLoad) {
         onLoad(buildMockFeishuGltf());
+      } else if (url === '/models/wudang_taiji_master.glb' && onLoad) {
+        onLoad(buildMockMasterGltf());
       }
     });
 
-    // Medium tier is NOT saver — both 3D recall spirits load & animate cleanly!
+    // Medium tier: Beams + lifted Feishu load & render cleanly
     const med = createStubRecallHarness({ squirrel: true, kind: 'beams', tier: 'medium' });
     med.state.currentP = RECALL;
     med.recall.update(2.0);
@@ -479,6 +538,9 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     const feishuRoot = med.scene.getObjectByName('SummitFeishu3DSpirit');
     expect(beamsRoot?.visible).toBe(true);
     expect(feishuRoot?.visible).toBe(true);
+    // Feishu glider lifts cleanly above Terrace 4 stone parapet rim (y = 16.56)
+    const gliderGrp = feishuRoot?.children.find((c) => c instanceof THREE.Group);
+    expect(gliderGrp?.position.y ?? 0).toBeGreaterThan(17.8);
 
     // Advance into convergence & verify dispose cleans everything without throwing
     med.state.currentP = CONVERGE;
@@ -486,15 +548,26 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     med.recall.dispose();
     expect(med.scene.children).toHaveLength(0);
 
-    // Saver tier skips both 3D GLB loads
+    // Saver tier STILL shows unlocked hero 3D phantoms (Master + Taiji + Feishu) and never hides them
     loadedUrls.length = 0;
-    const saver = createStubRecallHarness({ squirrel: true, kind: 'beams', tier: 'saver' });
+    const saver = createStubRecallHarness({ squirrel: true, kind: 'sleeve', tier: 'saver' });
     saver.state.currentP = RECALL;
     saver.recall.update(4.0);
-    expect(loadedUrls).toHaveLength(0);
-    expect(saver.scene.getObjectByName('SummitBeams3DPhantom')?.visible).toBe(false);
-    expect(saver.scene.getObjectByName('SummitFeishu3DSpirit')?.visible).toBe(false);
+    saver.recall.update(4.05);
+    expect(loadedUrls).toContain('/models/wudang_taiji_master.glb');
+    expect(loadedUrls).toContain('/models/wudang_feishu.glb');
+    expect(saver.scene.getObjectByName('SummitMaster3DPhantom')?.visible).toBe(true);
+    expect(saver.scene.getObjectByName('SummitFeishu3DSpirit')?.visible).toBe(true);
     saver.recall.dispose();
+
+    // Procedural 3D Taiji Bagua phantom renders immediately on cloud kind with zero GLB load
+    loadedUrls.length = 0;
+    const cloud = createStubRecallHarness({ squirrel: false, kind: 'cloud', tier: 'saver' });
+    cloud.state.currentP = RECALL;
+    cloud.recall.update(5.0);
+    expect(loadedUrls).toHaveLength(0);
+    expect(cloud.scene.getObjectByName('SummitTaijiBagua3DPhantom')?.visible).toBe(true);
+    cloud.recall.dispose();
   });
 
   it('paints uInk astrolabe and toggles summit-water / summit-finale cleanly at 0.960', () => {

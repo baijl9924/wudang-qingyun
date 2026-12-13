@@ -12,7 +12,9 @@ import {
 import { createSummitBeamsPhantom } from './summit-beams-phantom';
 import { createSummitFeishuSpirit } from './summit-feishu-spirit';
 import { buildSummitRecallProfile, paintInk, type SummitRecallProfile } from './summit-ink';
+import { createSummitMasterPhantom } from './summit-master-phantom';
 import { createSummitStarfall, type SummitStarfallCloudIpPort } from './summit-starfall';
+import { createSummitTaijiPhantom } from './summit-taiji-phantom';
 import { createSummitWaterVeils } from './summit-veils';
 
 /**
@@ -143,6 +145,8 @@ export function createSummitRecall<Pool extends RecallTerrace4PoolPort = RecallT
   const starfall = scene ? createSummitStarfall({ scene, cloudIp, landing }) : null;
   const veils = scene ? createSummitWaterVeils({ scene }) : null;
   const beamsPhantom = scene ? createSummitBeamsPhantom({ scene }) : null;
+  const masterPhantom = scene ? createSummitMasterPhantom({ scene }) : null;
+  const taijiPhantom = scene ? createSummitTaijiPhantom({ scene }) : null;
   const feishuSpirit = scene ? createSummitFeishuSpirit({ scene }) : null;
 
   let active = false;
@@ -191,7 +195,7 @@ export function createSummitRecall<Pool extends RecallTerrace4PoolPort = RecallT
   function resolveProfile(memory: MemorySelection | null | undefined): SummitRecallProfile | null {
     if (!memory) return null;
     const stats = scrollCtrl.getBehaviorStats?.() ?? null;
-    const nextKey = `${memory.kind}|${memory.squirrel ? 1 : 0}|${stats?.topStopId ?? ''}|${(stats?.unlockedWonders ?? []).join(',')}`;
+    const nextKey = `${memory.kind}|${memory.squirrel ? 1 : 0}|${state.beamsOpened ? 1 : 0}|${state.masterSeen ? 1 : 0}|${stats?.topStopId ?? ''}|${(stats?.unlockedWonders ?? []).join(',')}`;
     if (cachedProfile && cachedProfileKey === nextKey) return cachedProfile;
     const profile = buildSummitRecallProfile(stats, state, memory);
     cachedProfileKey = nextKey;
@@ -237,6 +241,8 @@ export function createSummitRecall<Pool extends RecallTerrace4PoolPort = RecallT
         starfall?.reset();
         if (veils) veils.root.visible = false;
         if (beamsPhantom) beamsPhantom.root.visible = false;
+        if (masterPhantom) masterPhantom.root.visible = false;
+        if (taijiPhantom) taijiPhantom.root.visible = false;
         if (feishuSpirit) feishuSpirit.root.visible = false;
         if (verse) {
           verse.style.opacity = '0';
@@ -305,30 +311,62 @@ export function createSummitRecall<Pool extends RecallTerrace4PoolPort = RecallT
     });
 
     // Update real 3D gliding Red-and-White Flying Squirrel (`wudang_feishu.glb`) when unlocked in Act 3!
+    // Never hide unlocked hero 3D phantoms on adaptive `saver` tier (only reduce heavy veil/particle shader cost).
     feishuSpirit?.update({
       t,
       p,
       aspect,
       show,
       hasFeishu: Boolean(memory?.squirrel),
-      saver,
+      saver: false,
       reduced: prefersReduced,
     });
 
-    // Determine if either wing features the real 3D Fresnel interlocking Twelve-Beams Phantom
+    // Determine 3D Spectral Phantoms for Left & Right wings (Twelve Beams, Martial Arts Master, Taiji Bagua)
     const wantBeamsWing = profile?.left?.use3DBeams ? -1 : profile?.right?.use3DBeams ? 1 : 0;
+    const wantMasterWing = profile?.left?.use3DMaster ? -1 : profile?.right?.use3DMaster ? 1 : 0;
+    const wantTaijiWing = profile?.left?.use3DTaiji ? -1 : profile?.right?.use3DTaiji ? 1 : 0;
+
     const beamsRes = beamsPhantom?.update({
       t,
       p,
       aspect,
       show,
       wingSign: wantBeamsWing,
-      saver,
+      saver: false,
       reduced: prefersReduced,
     });
-    const active3DWing = wantBeamsWing !== 0 && beamsRes?.ready ? wantBeamsWing : 0;
+    const masterRes = masterPhantom?.update({
+      t,
+      p,
+      aspect,
+      show,
+      wingSign: wantMasterWing,
+      saver: false,
+      reduced: prefersReduced,
+    });
+    const taijiRes = taijiPhantom?.update({
+      t,
+      p,
+      aspect,
+      show,
+      wingSign: wantTaijiWing,
+      saver: false,
+      reduced: prefersReduced,
+    });
 
-    // Update dual sweeping 3D curved water-mist silk wings (authentic photography; misty aura behind 3D beams!)
+    const dimLeft3D = Boolean(
+      (wantBeamsWing < 0 && beamsRes?.ready) ||
+      (wantMasterWing < 0 && masterRes?.ready) ||
+      (wantTaijiWing < 0 && taijiRes?.ready),
+    );
+    const dimRight3D = Boolean(
+      (wantBeamsWing > 0 && beamsRes?.ready) ||
+      (wantMasterWing > 0 && masterRes?.ready) ||
+      (wantTaijiWing > 0 && taijiRes?.ready),
+    );
+
+    // Update dual sweeping 3D curved water-mist silk wings (misty aura behind active 3D phantoms!)
     veils?.update({
       t,
       p,
@@ -337,7 +375,8 @@ export function createSummitRecall<Pool extends RecallTerrace4PoolPort = RecallT
       profile,
       saver,
       reduced: prefersReduced,
-      beams3DWing: active3DWing,
+      dimLeft3D,
+      dimRight3D,
     });
 
     // Update clean poetic verse + personalized journey epigraph + centered Taiji seal state
@@ -378,6 +417,8 @@ export function createSummitRecall<Pool extends RecallTerrace4PoolPort = RecallT
     starfall?.dispose();
     veils?.dispose();
     beamsPhantom?.dispose();
+    masterPhantom?.dispose();
+    taijiPhantom?.dispose();
     feishuSpirit?.dispose();
   }
 

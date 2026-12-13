@@ -27,6 +27,8 @@ export interface SummitWaterVeilsUpdateOptions {
   readonly saver: boolean;
   readonly reduced: boolean;
   readonly beams3DWing?: number;
+  readonly dimLeft3D?: boolean;
+  readonly dimRight3D?: boolean;
 }
 
 export interface SummitWaterVeilsController {
@@ -265,6 +267,8 @@ export function createSummitWaterVeils({
     saver,
     reduced,
     beams3DWing = 0,
+    dimLeft3D = false,
+    dimRight3D = false,
   }: SummitWaterVeilsUpdateOptions): void {
     if (!show || !profile || p < 0.88 || p > 0.948) {
       root.visible = false;
@@ -279,9 +283,11 @@ export function createSummitWaterVeils({
     const disR = reduced ? smooth(p, 0.922, 0.938) : smooth(p, 0.921, 0.943);
     const baseOpL = smooth(p, 0.881, 0.888) * (1 - smooth(p, 0.935, 0.944));
     const baseOpR = smooth(p, 0.883, 0.89) * (1 - smooth(p, 0.936, 0.945));
-    // Softly attenuate a wing's silk backdrop into a whispered misty aura when the real 3D Fresnel Beams Phantom fronts it!
-    const opL = baseOpL * (beams3DWing < 0 ? 0.22 : 1.0);
-    const opR = baseOpR * (beams3DWing > 0 ? 0.22 : 1.0);
+    // Softly attenuate either wing's silk backdrop into a whispered misty aura whenever a 3D phantom fronts it!
+    const left3D = dimLeft3D || beams3DWing < 0;
+    const right3D = dimRight3D || beams3DWing > 0;
+    const opL = baseOpL * (left3D ? 0.22 : 1.0);
+    const opR = baseOpR * (right3D ? 0.22 : 1.0);
 
     const anyVisible = opL > 0.005 || opR > 0.005;
     root.visible = anyVisible;

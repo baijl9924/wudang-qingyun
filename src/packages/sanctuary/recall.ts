@@ -1,8 +1,9 @@
 /**
  * Secondary public entry point for `sanctuary` package:
  * #32 Summit Recall Orchestrator (5-beat 85.5%–99% twilight starfall, 44m Star-Abyss,
- * dual curved water-silk memory veils, 3D Fresnel Twelve-Beams phantom, 3D Celadon-Mist
- * Feishu spirit, and personalized recall profile/astrolabe painters).
+ * dual curved water-silk memory veils, 3D Fresnel Twelve-Beams phantom, 3D Martial Arts Master
+ * phantom, 3D Volumetric Taiji Bagua phantom, 3D Celadon-Mist Feishu spirit, and personalized
+ * recall profile/astrolabe painters).
  */
 
 export { buildSummitRecallProfile, paintInk } from './lib/recall/summit-ink';

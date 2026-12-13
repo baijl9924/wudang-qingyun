@@ -15,6 +15,8 @@ export interface RecallWingSpec {
   readonly kind: RecallWingKind;
   readonly url: string;
   readonly use3DBeams?: boolean;
+  readonly use3DMaster?: boolean;
+  readonly use3DTaiji?: boolean;
   readonly uvCrop?: readonly [number, number, number, number];
   readonly shortPhrase: string;
   readonly label: string;
@@ -39,12 +41,14 @@ const MEMORY_ASSETS: Record<RecallWingKind, RecallWingSpec> = {
   sleeve: {
     kind: 'sleeve',
     url: '/real_v7/prologue_mix/anime-master.webp',
+    use3DMaster: true,
     shortPhrase: '曾观孤崖太极势',
     label: '孤崖太极 · 拂尘清风',
   },
   cloud: {
     kind: 'cloud',
     url: '/real_v7/prologue_mix/zixiao.webp',
+    use3DTaiji: true,
     shortPhrase: '曾拨紫霄云幕',
     label: '紫霄拨云 · 晨练太极',
   },
@@ -113,16 +117,18 @@ export function buildSummitRecallProfile(
     else if (stop.motifId === 'nanyan_cliff') nanyanSec += w;
   }
 
-  // Pick a distinct complementary memory for the right curved water-silk wing
+  // Pick a distinct complementary memory for the right curved water-silk wing.
+  // Unlocked 3D spectral phantoms (Twelve Beams, Martial Arts Master, Taiji Bagua) ALWAYS
+  // outrank passive 2D dwell scenery so lingering in Act 1/2/3 never evicts a 3D phantom!
   const candidates: Array<{ readonly kind: RecallWingKind; readonly score: number }> = [];
   if (primaryKind !== 'beams' && flags?.beamsOpened) {
-    candidates.push({ kind: 'beams', score: 20 + (dwell['twelve_beams'] ?? 0) });
+    candidates.push({ kind: 'beams', score: 1020 + (dwell['twelve_beams'] ?? 0) });
   }
   if (primaryKind !== 'sleeve' && flags?.masterSeen) {
-    candidates.push({ kind: 'sleeve', score: 18 + (dwell['taiji_master'] ?? 0) });
+    candidates.push({ kind: 'sleeve', score: 1010 + (dwell['taiji_master'] ?? 0) });
   }
   if (primaryKind !== 'cloud' && wonders.includes('taiji_cloud')) {
-    candidates.push({ kind: 'cloud', score: 16 + (dwell['taiji_cloud'] ?? 0) });
+    candidates.push({ kind: 'cloud', score: 1000 + (dwell['taiji_cloud'] ?? 0) });
   }
   if (primaryKind !== 'nanyan' && (wonders.includes('feishu_nanyan') || nanyanSec > 0.6)) {
     candidates.push({

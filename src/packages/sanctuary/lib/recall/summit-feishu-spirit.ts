@@ -120,8 +120,10 @@ export function createSummitFeishuSpirit({
 
   function makeDepthMat(partKind: number): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
+      transparent: true,
       colorWrite: false,
       depthWrite: true,
+      depthTest: true,
       side: THREE.FrontSide,
       uniforms: {
         uTime: sharedU.uTime,
@@ -154,6 +156,10 @@ export function createSummitFeishuSpirit({
       transparent: true,
       depthWrite: false,
       depthTest: true,
+      depthFunc: THREE.LessEqualDepth,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       side: THREE.FrontSide,
       uniforms: {
         uTime: sharedU.uTime,
@@ -346,7 +352,7 @@ export function createSummitFeishuSpirit({
   });
   const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
   sparkPoints.frustumCulled = false;
-  sparkPoints.renderOrder = 10;
+  sparkPoints.renderOrder = 14;
   root.add(sparkPoints);
 
   let loadStarted = false;
@@ -382,39 +388,40 @@ export function createSummitFeishuSpirit({
 
             if (obj.name === 'Body_Plush') {
               obj.material = mats.body;
-              obj.renderOrder = 9;
+              obj.renderOrder = 13;
               depthPairs.push([obj, mats.bodyDepth]);
             } else if (obj.name === 'Wing_Patagium_L' || obj.name === 'Wing_Patagium_R') {
               obj.material = mats.wing;
-              obj.renderOrder = 9;
+              obj.renderOrder = 13;
               depthPairs.push([obj, mats.wingDepth]);
             } else if (obj.name === 'Tail_Plume') {
               obj.material = mats.tail;
-              obj.renderOrder = 9;
+              obj.renderOrder = 13;
               depthPairs.push([obj, mats.tailDepth]);
             } else if (obj.name === 'Daoist_Robe' || obj.name === 'Wudang_Charm_Cord') {
               obj.material = mats.robe;
-              obj.renderOrder = 9;
+              obj.renderOrder = 13;
               depthPairs.push([obj, mats.bodyDepth]);
             } else if (obj.name === 'Wudang_Charm_Gold') {
               obj.material = mats.gold;
-              obj.renderOrder = 10;
+              obj.renderOrder = 14;
             } else if (obj.name === 'Eyes_Obsidian') {
               obj.material = mats.eye;
-              obj.renderOrder = 10;
+              obj.renderOrder = 14;
             } else {
               // Hide literal nose/catchlights so the spirit reads as serene ethereal celadon mist!
               obj.visible = false;
             }
           });
 
-          // Add clean depth pre-pass meshes so translucent silhouette never self-overlaps!
+          // Add clean transparent-queue depth pre-pass meshes (renderOrder=12) AFTER opaque Golden Hall & parapet,
+          // eliminating internal self-overlap without EVER cutting out background geometry or Z-fighting!
           for (const [src, dMat] of depthPairs) {
             const dm = new THREE.Mesh(src.geometry, dMat);
             dm.position.copy(src.position);
             dm.quaternion.copy(src.quaternion);
             dm.scale.copy(src.scale);
-            dm.renderOrder = 8;
+            dm.renderOrder = 12;
             src.parent?.add(dm);
           }
 
@@ -443,13 +450,14 @@ export function createSummitFeishuSpirit({
   const posTmp = new THREE.Vector3();
 
   function evalFlight(u: number, t: number, portrait: boolean, out: THREE.Vector3): THREE.Vector3 {
-    const spanX = portrait ? 5.0 : 10.4;
+    const spanX = portrait ? 4.8 : 9.8;
     const x = lerp(-spanX, spanX, u);
-    const arcY = Math.sin(u * Math.PI) * (portrait ? 0.85 : 0.95);
+    const arcY = Math.sin(u * Math.PI) * (portrait ? 0.9 : 1.05);
     const bob = Math.sin(t * 2.2 + u * 6.0) * 0.11;
-    const zBase = portrait ? -213.8 : -211.8;
-    const zCurve = Math.sin(u * Math.PI) * (portrait ? -1.4 : -2.4);
-    out.set(x, (portrait ? 17.35 : 16.95) + arcY + bob, zBase + zCurve);
+    const zBase = portrait ? -213.2 : -211.2;
+    const zCurve = Math.sin(u * Math.PI) * (portrait ? -1.2 : -1.8);
+    // Keep the gliding spirit clearly ABOVE the stone parapet rim (y = 16.56) in open luminous air!
+    out.set(x, (portrait ? 18.65 : 18.18) + arcY + bob, zBase + zCurve);
     return out;
   }
 
