@@ -1,6 +1,6 @@
-/** Two-pass streaming plate store for the 12-Second Anime → Real Dimensional Tear MV Prologue.
- * Pass 1 decodes Cut 1 sunrise peaks + field + cloud/fiber noise + foreground pine.
- * Pass 2 aggressively streams paired (anime, real, field) plates for Cuts 2, 3, 4 (~1.8 MB total). */
+/** Two-pass streaming plate store for 「太和入山」 foreground portal & 3-chapter harmonic prologue.
+ * Pass 1 decodes Cut 1 sunrise peaks + foreground pine arch (color/depth/normal) + cloud breath.
+ * Pass 2 streams paired (painterly, 35mm real, field) plates for Chapters II & III cleanly in background. */
 import { MANIFEST_URL, HEAD_FRAMES, readEdit } from './interlude-config.js?v=6';
 
 export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
@@ -87,10 +87,9 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
       if (signal.aborted) return;
       if (!result) { pending = null; ready = true; return; }
       edit = result;
-      // Head preload: Cut 1 anime + field + breath noise + Cut 2 anime & real so first tear never stalls!
       const c0 = shotUrls(0);
-      const c1 = shotUrls(1);
-      const head = [c0[0], c0[2], edit.layers.breath.src, edit.layers.fgPine.src, c1[0], c1[1]].filter(Boolean);
+      const { archColor, archDepth, archNormal, breath } = edit.layers;
+      const head = [c0[0], c0[2], archColor.src, archDepth.src, archNormal.src, breath.src].filter(Boolean);
       await Promise.all(head.map(async (src) => {
         await load(src, signal, 'high');
         if (!signal.aborted) headCount++;
@@ -113,14 +112,10 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
     if (!edit || !controller || controller.signal.aborted) return;
     const all = edit.shots.map((_, i) => shotUrls(i));
     const idx = Math.max(0, Math.min(all.length - 1, first));
-    const { fgPine, fgPetals } = edit.layers;
     const order = [
       ...all[idx],
-      fgPetals?.src,
       ...all[1],
       ...all[2],
-      ...all[3],
-      fgPine?.src,
       ...all[0]
     ];
     queue = [...new Set(order)].filter((s) => s && !images.has(s) && !failed.has(s) && !inFlight.has(s));

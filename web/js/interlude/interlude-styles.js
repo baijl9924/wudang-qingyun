@@ -1,9 +1,119 @@
-/** Cinema MV Theater HUD & Native Accessible Controls.
- * Centered bottom 2.39:1 film subtitles illuminate from jade-ivory to luminous gold right as
- * each dimensional tear exposes the 35mm real frame, while transport chrome stays ultra-quiet. */
-import { clamp01, ramp, chapterPos } from './interlude-config.js?v=6';
+/** Monet-Inspired Serene Gallery HUD & Living Hero Foreground Parallax for 「太和入山」.
+ * Features:
+ *   - Hero pre-enter viscous pointer parallax on sunlit Wudang pine archway + calm drifting morning leaves
+ *   - Full-bleed peripheral optical blur (.wdi-edge) + organic grain/vignette (.wdi-grain) — zero cramped black bars
+ *   - Asymmetric alternating poetry block (bl / tl / ml) with phrase-by-phrase soft de-blurring emergence
+ *   - Upper-right rolling serif historical year (1412 -> 1424 -> 1552 -> 2026)
+ *   - Minimalist gallery bottom chrome: 3 hairline progress bars, breathing scroll cue, quiet text controls */
+import { clamp01, ease, chapterPos } from './interlude-config.js?v=6';
+
+function mountGentleLeafCanvas(canvas, shouldStop) {
+  if (!canvas || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return () => {};
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return () => {};
+  let w = 0, h = 0, raf = 0, alive = true;
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    w = canvas.width = Math.round(window.innerWidth * dpr);
+    h = canvas.height = Math.round(window.innerHeight * dpr);
+  };
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Soft sunlit ginkgo gold, warm dawn ivory & pale jade-mist motes (inspired by Monet muiPetals!)
+  const palette = ['#f4d799', '#ebd08a', '#fff4d9', '#f7e4b4', '#d8e3c4', '#f2cf84'];
+  const count = window.innerWidth < 760 ? 14 : 26;
+  const spawn = (init) => ({
+    x: Math.random() * w,
+    y: init ? Math.random() * h : -18 - Math.random() * h * 0.25,
+    r: ((4.2 + Math.random() * 5.8) * w) / 1440,
+    vx: ((0.14 + Math.random() * 0.28) * w) / 1440,
+    vy: ((0.20 + Math.random() * 0.36) * h) / 900,
+    a: Math.random() * 6.283,
+    va: (Math.random() - 0.5) * 0.025,
+    f: Math.random() * 6.283,
+    vf: 0.014 + Math.random() * 0.022,
+    c: palette[(Math.random() * palette.length) | 0],
+    o: 0.40 + Math.random() * 0.36
+  });
+  const leaves = Array.from({ length: count }, () => spawn(true));
+  let last = performance.now();
+
+  const step = (now) => {
+    if (!alive) return;
+    if (shouldStop?.()) { ctx.clearRect(0, 0, w, h); alive = false; return; }
+    const dt = Math.min(2.5, (now - last) / 16.7);
+    last = now;
+    const breeze = Math.sin(now / 2800) * 0.55 + Math.sin(now / 1100) * 0.18;
+    ctx.clearRect(0, 0, w, h);
+    for (const u of leaves) {
+      u.f += u.vf * dt;
+      u.a += u.va * dt;
+      u.x += (u.vx + breeze * u.vx * 1.35 + Math.sin(u.f) * u.vx * 0.7) * dt;
+      u.y += (u.vy + Math.cos(u.f * 0.7) * u.vy * 0.3) * dt;
+      if (u.y > h + 20 || u.x > w + 25) Object.assign(u, spawn(false), { x: Math.random() * w * 0.9 - w * 0.1 });
+      const flip = Math.abs(Math.sin(u.f));
+      ctx.save();
+      ctx.translate(u.x, u.y);
+      ctx.rotate(u.a);
+      ctx.scale(1, 0.38 + 0.62 * flip);
+      ctx.globalAlpha = u.o * (0.55 + 0.45 * flip);
+      ctx.fillStyle = u.c;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, u.r, u.r * 0.56, 0, 0, 6.283);
+      ctx.fill();
+      ctx.restore();
+    }
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+
+  return () => {
+    alive = false;
+    if (raf) cancelAnimationFrame(raf);
+    window.removeEventListener('resize', resize);
+    ctx.clearRect(0, 0, w, h);
+  };
+}
+
+let heroParallaxBound = false;
+function initHeroForegroundParallax() {
+  if (heroParallaxBound || typeof document === 'undefined') return;
+  heroParallaxBound = true;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const gateLayer = document.getElementById('gateLayer');
+  const peaks = document.getElementById('gatePeaks');
+  const archFg = gateLayer?.querySelector('.gate-fg-pine');
+  const leafCanvas = document.getElementById('gatePetals');
+  if (!gateLayer || !peaks || !archFg) return;
+
+  let tx = 0, ty = 0, cx = 0, cy = 0;
+  window.addEventListener('pointermove', (e) => {
+    tx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    ty = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+  }, { passive: true });
+
+  let lastSig = '';
+  (function loop() {
+    if (!document.body.classList.contains('locked')) return;
+    cx += (tx - cx) * 0.08;
+    cy += (ty - cy) * 0.08;
+    const sig = `${cx.toFixed(4)},${cy.toFixed(4)}`;
+    if (sig !== lastSig && !gateLayer.classList.contains('has-film')) {
+      lastSig = sig;
+      archFg.style.transform = `translate3d(${(-cx * 26).toFixed(2)}px,${(-cy * 13).toFixed(2)}px,0) scale(1.06)`;
+      peaks.style.transform = `translate3d(${(-cx * 8).toFixed(2)}px,${(-cy * 4).toFixed(2)}px,0) scale(1.03)`;
+    }
+    requestAnimationFrame(loop);
+  })();
+
+  if (leafCanvas) {
+    mountGentleLeafCanvas(leafCanvas, () => !document.body.classList.contains('locked') || gateLayer.classList.contains('has-film'));
+  }
+}
 
 export function bindFullscreen() {
+  initHeroForegroundParallax();
   const btn = document.getElementById('entryScreen');
   if (!btn || !document.fullscreenEnabled) return;
   btn.hidden = false;
@@ -24,156 +134,152 @@ export function bindFullscreen() {
 
 export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause, onPress, onMove, onScrub }) {
   const chCount = edit.chapters.length;
-  const totalFrames = Math.max(1, edit.timelineFrames);
-  const numerals = '壹贰叁肆';
 
   const root = document.createElement('section');
   root.id = 'wudangInterlude';
-  root.className = 'wdi-root wdi-mv';
+  root.className = 'wdi-root wdi-taihe';
   root.tabIndex = -1;
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-label', '序幕 · 破壁入真境');
+  root.setAttribute('aria-label', '序幕 · 太和入山');
   root.setAttribute('aria-describedby', 'filmKeyGuide');
   root.innerHTML = `
+    <div class="wdi-edge" aria-hidden="true"></div>
+    <div class="wdi-grain" aria-hidden="true"></div>
+    <canvas class="wdi-petals" aria-hidden="true"></canvas>
     <div class="wdi-hud">
-      <header class="wdi-top wdi-chrome">
-        <div class="wdi-location"><span class="wdi-stamp">序</span>青云问道 · 破壁序幕</div>
-        <div class="wdi-controls">
-          <button type="button" class="wdi-btn-sound wdi-toggle" aria-label="切换序幕声景">
-            <svg width="23" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4"/><path d="M2 12h20"/></svg>
-            <span></span>
-          </button>
-          <button type="button" class="wdi-btn-skip wdi-skip" aria-label="跳过序幕">跳过序幕
-            <svg width="25" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M1 9h20l-6-5m6 5-6 5M25 3v12"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="wdi-story-block wdi-mv-sub">
-        <p class="wdi-mv-kicker"></p>
-        <p class="wdi-subtitle"></p>
+      <div class="wdi-year" aria-hidden="true">1412</div>
+      <div class="wdi-page" data-place="bl">
+        <div class="wdi-lab"><span></span><i><b></b></i></div>
+        <p class="wdi-txt" aria-live="polite"></p>
       </div>
-      <div class="wdi-bottom">
-        <button class="wdi-pause" type="button" aria-label="暂停序幕">
-          <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M17 14v12m6-12v12"/><path d="M16 13l11 7-11 7Z"/></svg>
-        </button>
-        <nav class="wdi-bars" aria-label="序幕选章"></nav>
-        <span class="wdi-hint sans"><span>轻触画面激起气韵</span></span>
-        <span class="wdi-credit sans"><span>画面</span><span class="wdi-shot-credit"></span></span>
+      <div class="wdi-foot">
+        <nav class="wdi-dots" aria-label="序幕选章"></nav>
+        <div class="wdi-scroll-hint" aria-hidden="true"><span>轻滑 · 静赏</span><i></i></div>
+        <div class="wdi-actions">
+          <button type="button" class="wdi-pause-text" aria-label="暂停序幕">暂停</button>
+          <button type="button" class="wdi-btn-sound" aria-label="切换序幕声景"><span>声景开</span></button>
+          <button type="button" class="wdi-btn-skip" aria-label="跳过序幕">跳过</button>
+        </div>
       </div>
     </div>
-    <span class="wdi-access" id="filmKeyGuide">空格暂停或继续，左右键选章，上下键调节进度，退出键跳过。</span>
+    <span class="wdi-access" id="filmKeyGuide">滚动或上下键自如漫游，空格暂停或继续，左右键选章，退出键跳过。</span>
     <span class="wdi-access" role="status" aria-atomic="true"></span>`;
 
   const find = (s) => root.querySelector(s);
   const hud = find('.wdi-hud');
-  const story = find('.wdi-story-block');
-  const kicker = find('.wdi-mv-kicker');
-  const verse = find('.wdi-subtitle');
-  const credit = find('.wdi-shot-credit');
-  const hint = find('.wdi-hint span');
-  const status = find('[role=status]');
-  const sound = find('.wdi-btn-sound');
-  const pause = find('.wdi-pause');
-  const skip = find('.wdi-skip');
+  const yearEl = find('.wdi-year');
+  const pageEl = find('.wdi-page');
+  const labText = find('.wdi-lab span');
+  const labFill = find('.wdi-lab b');
+  const txtEl = find('.wdi-txt');
+  const hintEl = find('.wdi-scroll-hint');
+  const statusEl = find('[role=status]');
+  const pauseBtn = find('.wdi-pause-text');
+  const soundBtn = find('.wdi-btn-sound');
+  const skipBtn = find('.wdi-btn-skip');
+  const stopPetals = mountGentleLeafCanvas(find('.wdi-petals'), () => ending);
 
-  const bars = edit.chapters.map((ch, i) => {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'wdi-bar-item';
-    item.dataset.ch = i;
-    item.style.flex = String(Math.max(1, ch.endFrame - ch.startFrame + 1));
-    item.textContent = `${numerals[i] || (i + 1)} · ${ch.title}`;
-    item.setAttribute('aria-label', `第${i + 1}章，${ch.title}`);
-    const fill = document.createElement('i');
-    item.append(fill);
-    item.addEventListener('click', () => onSeek(chapterPos(edit, i)));
-    find('.wdi-bars').append(item);
-    return { item, fill, start: ch.startFrame, end: ch.endFrame };
+  const dots = edit.chapters.map((ch, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wdi-dot-btn wdi-bar-item';
+    btn.dataset.ch = i;
+    btn.setAttribute('aria-label', ch.label);
+    btn.title = ch.label;
+    const fill = document.createElement('b');
+    btn.append(fill);
+    btn.addEventListener('click', () => onSeek(chapterPos(i)));
+    find('.wdi-dots').append(btn);
+    return { btn, fill };
   });
 
   const controls = [...root.querySelectorAll('button')];
   let lastChapter = -1;
-  let lastCredit = '';
-  let lastTorn = null;
+  let phrases = [];
+  let shownCount = -1;
+  let swapTimer = 0;
   let moving = null;
   let paused = false;
   let ending = false;
-  let quietTimer = 0;
 
-  function wakeChrome(delay = 1400) {
-    root.classList.remove('is-quiet');
-    clearTimeout(quietTimer);
-    if (!paused && !ending) {
-      quietTimer = setTimeout(() => {
-        if (!paused && !ending) root.classList.add('is-quiet');
-      }, delay);
+  soundBtn.addEventListener('click', onSound);
+  skipBtn.addEventListener('click', onSkip);
+  pauseBtn.addEventListener('click', onPause);
+
+  function setChapter(i) {
+    if (i === lastChapter) return;
+    lastChapter = i;
+    const ch = edit.chapters[i];
+    if (swapTimer) clearTimeout(swapTimer);
+
+    const mount = () => {
+      if (lastChapter !== i) return;
+      pageEl.dataset.place = ch.place || 'bl';
+      labText.textContent = ch.label;
+      txtEl.innerHTML = ch.phrases.map((seg) => `<span>${seg}</span>`).join('');
+      phrases = [...txtEl.children];
+      shownCount = -1;
+      pageEl.classList.remove('is-swap');
+      statusEl.textContent = `${ch.label}。${ch.phrases.join('')}`;
+      for (const [j, { btn }] of dots.entries()) btn.setAttribute('aria-current', String(i === j));
+      root.dataset.chapter = ch.id;
+    };
+
+    if (phrases.length === 0) {
+      mount();
+    } else {
+      pageEl.classList.add('is-swap');
+      swapTimer = setTimeout(mount, 320);
     }
   }
-  wakeChrome(1100);
-
-  sound.addEventListener('click', () => { wakeChrome(); onSound(); });
-  skip.addEventListener('click', onSkip);
-  pause.addEventListener('click', () => { wakeChrome(); onPause(); });
 
   function update(cut, pos, reduced) {
     const i = cut.chapter;
-    const chapter = edit.chapters[i];
-    const shot = edit.shots[cut.primary];
-    const torn = Boolean(cut.primaryTear?.torn);
+    const ch = edit.chapters[i];
+    const local = cut.local;
+    setChapter(i);
 
-    if (i !== lastChapter) {
-      lastChapter = i;
-      kicker.textContent = chapter.kicker || '';
-      verse.textContent = chapter.verse;
-      status.textContent = `${chapter.title}。${chapter.verse} ${shot?.caption || ''}`;
-      for (const [j, { item }] of bars.entries()) item.setAttribute('aria-current', String(i === j));
-      root.dataset.chapter = chapter.id;
+    // Phrase-by-phrase soft de-blurring emergence (Monet interlude.js L254-257!)
+    const targetShown = reduced ? phrases.length : Math.min(phrases.length, Math.max(1, Math.ceil(local * (phrases.length + 0.65))));
+    if (targetShown !== shownCount) {
+      shownCount = targetShown;
+      for (let k = 0; k < phrases.length; k++) phrases[k].classList.toggle('on', k < targetShown);
     }
 
-    if (torn !== lastTorn) {
-      lastTorn = torn;
-      story.classList.toggle('is-torn', torn);
+    // Chapter progress line + 3 minimal bottom hairlines
+    labFill.style.transform = `scaleX(${local.toFixed(3)})`;
+    for (const [j, { fill }] of dots.entries()) {
+      const frac = clamp01(pos - j);
+      fill.style.transform = `scaleX(${frac.toFixed(3)})`;
     }
 
-    const line = shot ? (torn ? shot.byline : shot.byline.replace('破壁实景', '二次元原画').replace('破壁启门', '二次元山门')) : '';
-    if (line !== lastCredit) {
-      lastCredit = line;
-      credit.textContent = line;
-      credit.title = shot?.credit || '';
-    }
+    // Smooth rolling historical year in upper-right corner (1412 -> 1424 -> 1552 -> 2026)
+    const [y0, y1] = ch.years;
+    const curYear = String(Math.round(y0 + (y1 - y0) * ease(local)));
+    if (yearEl.textContent !== curYear) yearEl.textContent = curYear;
 
-    const curFrame = clamp01(pos / 3) * totalFrames;
-    for (const { fill, start, end } of bars) {
-      const frac = clamp01((curFrame - start) / Math.max(1, end - start + 1));
-      const transform = `scaleX(${frac.toFixed(4)})`;
-      if (fill.style.transform !== transform) fill.style.transform = transform;
-    }
-
-    const localU = cut.primary === cut.b ? cut.uB : cut.uA;
-    const amount = reduced || paused ? 1 : ramp(0.03, 0.16, localU) * (1 - ramp(0.84, 0.98, localU));
-    story.style.opacity = amount.toFixed(3);
-    story.style.transform = `translate3d(0,${(8 * (1 - amount)).toFixed(2)}px,0)`;
+    // Gentle fade-in after foreground pine arch opens (never covers the initial parting boughs!)
+    const pageAlpha = reduced ? 1 : (i === 0 ? clamp01((pos - 0.16) / 0.24) : 1);
+    pageEl.style.opacity = pageAlpha.toFixed(3);
+    hintEl.classList.toggle('on', !paused && pos < 2.85 && (pos < 0.45 || local > 0.86));
   }
 
   function showSound(on) {
-    sound.setAttribute('aria-pressed', String(on));
-    sound.querySelector('span').textContent = on ? '声景开' : '已静音';
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? '声景开' : '已静音';
   }
 
   function showPause(value) {
     paused = value;
-    pause.setAttribute('aria-label', paused ? '继续播放序幕' : '暂停序幕');
+    pauseBtn.textContent = paused ? '继续' : '暂停';
+    pauseBtn.setAttribute('aria-label', paused ? '继续播放序幕' : '暂停序幕');
     root.classList.toggle('is-paused', paused);
-    hint.textContent = paused ? '已暂停' : '轻触画面激起气韵';
-    status.textContent = paused ? '序幕暂停' : '继续播放';
-    if (paused) { clearTimeout(quietTimer); root.classList.remove('is-quiet'); }
-    else wakeChrome();
+    statusEl.textContent = paused ? '序幕暂停' : '继续播放';
   }
 
   function keydown(e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    wakeChrome();
     if (e.key === 'Escape' || e.key === 'End') { e.preventDefault(); onSkip(); return; }
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -186,10 +292,10 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
     if (ending) return;
     if (e.key === ' ' && !controls.includes(e.target)) onPause();
     else if (e.key === 'Home') onSeek(0);
-    else if (e.key === 'ArrowRight') lastChapter >= chCount - 1 ? onSkip() : onSeek(chapterPos(edit, lastChapter + 1));
-    else if (e.key === 'ArrowLeft') onSeek(chapterPos(edit, Math.max(0, lastChapter - 1)));
-    else if (e.key === 'ArrowUp' || e.key === 'PageUp') onScrub(-0.18);
-    else if (e.key === 'ArrowDown' || e.key === 'PageDown') onScrub(0.18);
+    else if (e.key === 'ArrowRight') lastChapter >= chCount - 1 ? onSkip() : onSeek(chapterPos(lastChapter + 1));
+    else if (e.key === 'ArrowLeft') onSeek(chapterPos(Math.max(0, lastChapter - 1)));
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') onScrub(-0.16);
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') onScrub(0.16);
     else return;
     e.preventDefault();
   }
@@ -197,22 +303,20 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
   function wheel(e) {
     if (e.ctrlKey || ending) return;
     e.preventDefault();
-    wakeChrome();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    const speed = [1, 22, 420][e.deltaMode] || 1;
-    onScrub(Math.max(-0.34, Math.min(0.34, delta * speed * 0.00145)));
+    const speed = [1, 26, 360][e.deltaMode] || 1;
+    // Serene Monet-like scroll weight (A = 1500px per chapter)
+    onScrub(Math.max(-0.28, Math.min(0.28, (delta * speed) / 1450)));
   }
 
   root.addEventListener('pointerdown', (e) => {
     if (ending || !e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
-    wakeChrome();
     root.setPointerCapture?.(e.pointerId);
     moving = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null };
     onPress(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
   });
   root.addEventListener('pointermove', (e) => {
     if (ending || !e.isPrimary) return;
-    wakeChrome();
     onMove(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
     if (e.pointerId !== moving?.id) return;
     const dx = e.clientX - moving.x, dy = moving.y - e.clientY;
@@ -220,7 +324,7 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
     moving.axis ||= Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
     moving.x = e.clientX;
     moving.y = e.clientY;
-    onScrub((moving.axis === 'x' ? dx / window.innerWidth : dy / window.innerHeight) * 2.25);
+    onScrub((moving.axis === 'x' ? dx / window.innerWidth : dy / window.innerHeight) * 1.65);
   });
   root.addEventListener('lostpointercapture', () => { moving = null; });
   root.addEventListener('pointercancel', () => { moving = null; });
@@ -231,14 +335,15 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
 
   function crossing() {
     ending = true;
-    clearTimeout(quietTimer);
     hud.inert = true;
     root.classList.add('is-crossing');
     root.focus({ preventScroll: true });
   }
 
   function dispose() {
-    clearTimeout(quietTimer);
+    ending = true;
+    if (swapTimer) clearTimeout(swapTimer);
+    stopPetals();
     document.removeEventListener('keydown', keydown);
     root.remove();
   }

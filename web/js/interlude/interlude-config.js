@@ -1,5 +1,5 @@
-/** Pure edit decisions for 「破壁入真境 · 12 秒二次元撕裂真实电影序幕」.
- * Times are 24 fps film marks; pos 0..3 retains public seek & audio contracts. */
+/** Pure edit decisions for 「太和入山」 — Monet-inspired foreground pine portal & 3-chapter harmonic prologue.
+ * pos runs 0..3 across 3 unhurried chapters, then 3..3.45 for the gentle mist archway handoff into Act 0. */
 export const MANIFEST_URL = '/real_v7/prologue_mix/manifest.json?v=12';
 export const DISSOLVE_START = 3;
 export const MAX_POS = 3.45;
@@ -17,113 +17,110 @@ function localPicture(url) {
   return typeof url === 'string' && /^\/real_v7\/prologue_mix\/[a-z0-9-]+\.webp$/.test(url);
 }
 
-const EXPECTED_IDS = ['tear_peaks', 'tear_taizipo', 'tear_fuchen', 'tear_xuanyue'];
+const EXPECTED_IDS = ['taihe_peaks', 'taihe_taizipo', 'taihe_xuanyue'];
 
 export function readEdit(data) {
   const { fps, timelineFrames, chapters, shots, layers, handoffSeconds } = data || {};
-  if (data?.mode !== 'anime-tear-mv' || !(fps > 0) || !Number.isInteger(timelineFrames) ||
-      !(handoffSeconds > 0) || shots?.length !== 4 || chapters?.length !== 4 ||
-      !localPicture(layers?.breath?.src) || !localPicture(layers?.fgPine?.src) ||
-      !localPicture(layers?.fgPetals?.src)) return null;
+  if (data?.mode !== 'taihe-harmonic' || !(fps > 0) || !Number.isInteger(timelineFrames) ||
+      !(handoffSeconds > 0) || shots?.length !== 3 || chapters?.length !== 3 ||
+      !localPicture(layers?.breath?.src) || !localPicture(layers?.archColor?.src) ||
+      !localPicture(layers?.archDepth?.src) || !localPicture(layers?.archNormal?.src)) return null;
   for (const ch of chapters) {
-    if (!ch.verse || !ch.title || !Number.isInteger(ch.startFrame) || !Number.isInteger(ch.endFrame)) return null;
+    if (!ch.label || !Array.isArray(ch.phrases) || !ch.phrases.length ||
+        !Array.isArray(ch.years) || ch.years.length !== 2) return null;
   }
   for (const [i, id] of EXPECTED_IDS.entries()) {
     const s = shots[i];
     if (!s || s.id !== id || !localPicture(s.src) || !localPicture(s.real) || !localPicture(s.field) ||
         !s.credit || !s.byline || !s.focus?.every(Number.isFinite) || !s.zoom?.every(Number.isFinite) ||
         s.startFrame < 0 || !(s.startFrame < s.endFrame) || s.endFrame >= timelineFrames) return null;
-    if (i && s.startFrame <= shots[i - 1].startFrame) return null;
   }
-  if (shots[0].startFrame !== 0 || shots[3].endFrame !== timelineFrames - 1) return null;
+  if (shots[0].startFrame !== 0 || shots[2].endFrame !== timelineFrames - 1) return null;
   return { ...data, duration: timelineFrames / fps };
 }
 
-/** Resolve active shot, razor-fast 4-frame cinema whip transition, and in-shot dimensional tear state. */
+/** Resolve serene chapter state, soft mist cross-dissolve, foreground pine arch parting, and painting->reality harmony. */
 export function cutAt(edit, pos, hasPlate = () => true, reduced = false) {
+  const p = clamp01(pos / 3) * 3; // 0..3 across 3 chapters
   const total = edit.timelineFrames;
-  const frame = Math.min(total - 1, clamp01(pos / 3) * total);
-  const whipFrames = reduced ? 0 : 3.5;
+  const frame = Math.min(total - 1, (p / 3) * total);
 
-  let active = 0;
-  for (let i = 0; i < edit.shots.length; i++) {
-    const s = edit.shots[i];
-    if (frame >= s.startFrame && hasPlate(i)) active = i;
-  }
+  const chapter = Math.min(2, Math.floor(p));
+  const local = clamp01(p - chapter);
 
-  let a = active;
+  // Soft 18% breath cross-dissolve across chapter boundaries (gentle, zero abrupt cuts!)
+  const crossHalf = reduced ? 0.01 : 0.14;
+  let a = chapter;
   let b = -1;
   let blend = 0;
-  if (whipFrames > 0 && active > 0) {
-    const cur = edit.shots[active];
-    const into = frame - cur.startFrame;
-    if (into >= 0 && into < whipFrames && hasPlate(active - 1)) {
-      a = active - 1;
-      b = active;
-      blend = clamp01(into / whipFrames);
-    }
+
+  if (chapter < 2 && local > 1 - crossHalf && hasPlate(chapter + 1)) {
+    b = chapter + 1;
+    blend = ease((local - (1 - crossHalf)) / (crossHalf * 2));
+  } else if (chapter > 0 && local < crossHalf && hasPlate(chapter - 1)) {
+    a = chapter - 1;
+    b = chapter;
+    blend = ease((local + crossHalf) / (crossHalf * 2));
   }
+  if (!hasPlate(a)) a = 0;
 
   const primary = b >= 0 && blend >= 0.5 ? b : a;
   const shotU = (idx) => {
     if (idx < 0) return 0;
-    const s = edit.shots[idx];
-    return clamp01((frame - s.startFrame) / Math.max(1, s.endFrame - s.startFrame));
+    return clamp01(p - idx);
   };
 
-  const tearMetrics = (idx, u) => {
-    if (idx < 0) return { progress: 0, mode: 0, flash: 0, impulse: 0, torn: false };
+  // Gentle morning-mist transformation from painterly anime -> tactile 35mm dawn reality
+  const clarify = (idx, u) => {
+    if (idx < 0) return 0;
     const s = edit.shots[idx];
-    const mode = Number(s.tearMode) || 0;
-    if (!mode) return { progress: 0, mode: 0, flash: 0, impulse: 0, torn: false };
-    const start = Number(s.tearStart ?? 0.36);
-    const end = Number(s.tearEnd ?? 0.50);
-    const raw = clamp01((u - start) / Math.max(0.02, end - start));
-    // Punchy explosive anime slash curve (fast snap open, controlled settle)
-    const progress = reduced ? (raw >= 0.5 ? 1 : 0) : (mode === 3 ? easeInOut(raw) : easeOut(raw));
-    // 2-frame (~65ms) high-contrast B&W sumi-ink Impact Flash right at blade ignition on Cuts 2 & 3!
-    const flash = (!reduced && (mode === 1 || mode === 2))
-      ? Math.sin(Math.PI * clamp01((u - (start - 0.012)) / 0.045))
-      : 0;
-    // Camera micro-shake + UV shear impulse lasting ~0.22s right across the rip
-    const impulse = !reduced
-      ? Math.sin(Math.PI * clamp01((u - (start - 0.01)) / Math.max(0.08, (end - start) * 1.15)))
-      : 0;
-    return { progress, mode, flash, impulse, torn: progress > 0.38 };
+    const a0 = Number(s.mistStart ?? 1.1);
+    const a1 = Number(s.mistEnd ?? 1.2);
+    if (a0 >= 1.0) return 0;
+    const raw = clamp01((u - a0) / Math.max(0.05, a1 - a0));
+    return reduced ? (raw >= 0.5 ? 1 : 0) : easeInOut(raw);
   };
+
+  // Foreground Pine & Bamboo Archway Parting Glide:
+  //   - Opening (p 0.00 -> 0.56, ~4.2s): glides serenely through the backlit pine arch into Wudang cloud sea!
+  //   - Closing (p 2.55 -> 3.00): delicate whisper of outer pine boughs returns softly to frame Xuanyue stone gate!
+  const openDolly = reduced ? 1 : easeInOut(clamp01(p / 0.54));
+  const openOpacity = reduced ? 0 : (1 - ramp(0.42, 0.58, p));
+  const closeOpacity = reduced ? 0 : ramp(2.48, 2.86, p) * 0.55;
 
   const uA = shotU(a);
   const uB = shotU(b);
-  const tearA = tearMetrics(a, uA);
-  const tearB = tearMetrics(b, uB);
-  const primaryTear = primary === b ? tearB : tearA;
 
   return {
-    a, b, primary, blend, frame, chapter: primary,
-    uA, uB, tearA, tearB, primaryTear
+    a, b, primary, blend, frame, chapter, local,
+    uA, uB,
+    clarifyA: clarify(a, uA),
+    clarifyB: clarify(b, uB),
+    openDolly,
+    openOpacity,
+    closeOpacity
   };
 }
 
-/** Cinematic dolly crop for 16:9 anime/real paired plates (handles ultrawide & mobile cleanly). */
+/** Calm breathing camera crop for 16:9 paintings & 35mm real dawn plates. */
 export function lens(shot, u, aspect, plateAspect, reduced = false, crossing = 0) {
   const [fx, fy] = shot.focus || [0.5, 0.5];
-  // Cut 3 (Fuchen): Stepped 12fps anime motion before tear -> silky 60fps after tear!
   const glide = easeInOut(clamp01(u));
-  let zoom = reduced ? 1.03 : mix(shot.zoom[0], shot.zoom[1], glide);
+  let zoom = reduced ? 1.02 : mix(shot.zoom[0], shot.zoom[1], glide);
   let anchorX = fx;
   let anchorY = fy;
 
-  // Cut 4 (Xuanyue Stone Paifang): during 1.7s archway crossing, smoothly dolly right into portal center (0.50, 0.72)!
-  if (shot.id === 'tear_xuanyue' && crossing > 0) {
+  if (shot.id === 'taihe_xuanyue' && crossing > 0) {
+    // Monet-style serene final dolly into sunlit stone archway (gentle scale + mist clearing into 180M 3D!)
     const push = easeInOut(crossing);
-    zoom = reduced ? 1.05 : mix(shot.zoom[1], 2.28, push);
+    zoom = reduced ? 1.04 : mix(shot.zoom[1], 1.72, push);
     anchorX = mix(fx, 0.50, push);
-    anchorY = mix(fy, 0.72, push);
-  } else if (!reduced && shot.id === 'tear_peaks') {
-    anchorX = clamp01(fx + 0.05 * glide);
-    anchorY = clamp01(fy - 0.03 * glide);
-  } else if (!reduced && shot.id === 'tear_taizipo') {
-    anchorX = clamp01(fx - 0.03 * glide);
+    anchorY = mix(fy, 0.68, push);
+  } else if (!reduced && shot.id === 'taihe_peaks') {
+    anchorX = clamp01(fx + 0.03 * glide);
+    anchorY = clamp01(fy - 0.02 * glide);
+  } else if (!reduced && shot.id === 'taihe_taizipo') {
+    anchorX = clamp01(fx - 0.025 * glide);
   }
 
   const w = Math.min(1, aspect / plateAspect) / zoom;
@@ -131,19 +128,6 @@ export function lens(shot, u, aspect, plateAspect, reduced = false, crossing = 0
   return [(1 - w) * anchorX, (1 - h) * anchorY, w, h];
 }
 
-/** 2.39:1 anamorphic widescreen letterbox bar height (opens smoothly at start, retracts cleanly through Xuanyue portal). */
-export function cinemaBarHeight(pos, aspect, crossing, reduced = false) {
-  if (reduced) return 0;
-  const targetRatio = 2.35;
-  const idealBar = aspect < targetRatio ? Math.min(0.115, Math.max(0.068, (1 - aspect / targetRatio) * 0.48)) : 0.058;
-  const enter = ramp(0.0, 0.16, pos);
-  const retract = 1 - ramp(0.18, 0.88, crossing);
-  return idealBar * enter * retract;
-}
-
-/** Convert chapter index to timeline pos 0..3 cleanly for uneven cinema shot lengths. */
-export function chapterPos(edit, idx) {
-  const ch = edit?.chapters?.[idx];
-  if (!ch || !edit?.timelineFrames) return 0;
-  return clamp01((ch.startFrame + 1) / edit.timelineFrames) * 3.0;
+export function chapterPos(idx) {
+  return clamp01(idx / 3) * 3.0 + 0.02;
 }

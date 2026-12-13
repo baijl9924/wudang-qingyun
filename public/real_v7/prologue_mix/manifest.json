@@ -1,134 +1,127 @@
 {
-  "title": "青云问道 · 武当｜序 · 破壁入真境",
-  "mode": "anime-tear-mv",
-  "fps": 24,
-  "timelineFrames": 252,
-  "shotCount": 4,
-  "handoffSeconds": 1.7,
+  "title": "青云问道 · 武当｜序 · 太和入山",
+  "mode": "taihe-harmonic",
+  "fps": 16,
+  "timelineFrames": 360,
+  "shotCount": 3,
+  "handoffSeconds": 2.4,
   "chapters": [
     {
       "id": "peaks",
       "startFrame": 0,
-      "endFrame": 57,
-      "title": "晓峰",
-      "kicker": "明 · 永乐十年",
-      "verse": "云海未醒，先入画来。"
+      "endFrame": 119,
+      "label": "壹 · 晓雾",
+      "years": [1412, 1424],
+      "place": "bl",
+      "phrases": [
+        "明永乐十年，",
+        "十二载匠心",
+        "隐入八百里烟霞。",
+        "山未言语，",
+        "云先成画。"
+      ]
     },
     {
       "id": "taizipo",
-      "startFrame": 58,
-      "endFrame": 129,
-      "title": "九曲",
-      "kicker": "破壁 · 太子坡九曲红墙",
-      "verse": "一刃破卷，见丹墙。"
-    },
-    {
-      "id": "fuchen",
-      "startFrame": 130,
-      "endFrame": 196,
-      "title": "拂尘",
-      "kicker": "破壁 · 武当晨练道武",
-      "verse": "拂尘落处，山风真。"
+      "startFrame": 120,
+      "endFrame": 239,
+      "label": "贰 · 调和",
+      "years": [1424, 1552],
+      "place": "tl",
+      "phrases": [
+        "顺山势而筑",
+        "九曲丹墙，",
+        "不争险峻，",
+        "但求天人调和。",
+        "画意散尽处，",
+        "砖瓦生温。"
+      ]
     },
     {
       "id": "xuanyue",
-      "startFrame": 197,
-      "endFrame": 251,
-      "title": "启门",
-      "kicker": "治世玄岳 · 第一山门",
-      "verse": "治世玄岳 · 山门启"
+      "startFrame": 240,
+      "endFrame": 359,
+      "label": "叁 · 启门",
+      "years": [1552, 2026],
+      "place": "ml",
+      "phrases": [
+        "嘉靖三十一年",
+        "立治世玄岳石坊。",
+        "六百年松风如旧，",
+        "推雾入山，",
+        "步步见太和。"
+      ]
     }
   ],
   "shots": [
     {
-      "id": "tear_peaks",
+      "id": "taihe_peaks",
       "chapter": "peaks",
       "startFrame": 0,
-      "endFrame": 57,
+      "endFrame": 119,
       "src": "/real_v7/prologue_mix/tear-01-anime.webp",
       "real": "/real_v7/prologue_mix/tear-01-anime.webp",
       "field": "/real_v7/prologue_mix/tear-01-field.webp",
-      "credit": "国风剧场版动画原画 · 武当百里晓峰云海",
-      "byline": "剧场原画 · 晓峰",
-      "caption": "晨光初破武当云海，青绿山岚缓缓舒展。",
-      "focus": [0.42, 0.44],
-      "zoom": [1.02, 1.15],
+      "credit": "武当晓雾群峰 · 逆光古松前景导入",
+      "byline": "晓雾 · 群峰",
+      "caption": "晨风穿松过竹，八百里烟霞缓缓铺展。",
+      "focus": [0.46, 0.46],
+      "zoom": [1.01, 1.11],
       "sun": [0.36, 0.22],
-      "tearMode": 0,
-      "tearStart": 1.10,
-      "tearEnd": 1.20,
-      "steppedAnime": false
+      "mistStart": 1.10,
+      "mistEnd": 1.20
     },
     {
-      "id": "tear_taizipo",
+      "id": "taihe_taizipo",
       "chapter": "taizipo",
-      "startFrame": 58,
-      "endFrame": 129,
+      "startFrame": 120,
+      "endFrame": 239,
       "src": "/real_v7/prologue_mix/tear-02-anime.webp",
       "real": "/real_v7/prologue_mix/tear-02-real.webp",
       "field": "/real_v7/prologue_mix/tear-02-field.webp",
-      "credit": "同构图破壁 · 太子坡九曲黄河墙（二次元 → 35mm 实景）",
-      "byline": "破壁实景 · 九曲红墙",
-      "caption": "斜向剑气劈开国漫线稿，露清明代红墙绿瓦实景肌理。",
-      "focus": [0.54, 0.50],
-      "zoom": [1.03, 1.14],
+      "credit": "太子坡九曲红墙 · 晨雾化画为真",
+      "byline": "调和 · 九曲丹墙",
+      "caption": "晨岚轻拂，青绿画意悄然化作温润明代红墙实景。",
+      "focus": [0.52, 0.50],
+      "zoom": [1.02, 1.11],
       "sun": [0.68, 0.24],
-      "tearMode": 1,
-      "tearStart": 0.36,
-      "tearEnd": 0.49,
-      "steppedAnime": false
+      "mistStart": 0.24,
+      "mistEnd": 0.78
     },
     {
-      "id": "tear_fuchen",
-      "chapter": "fuchen",
-      "startFrame": 130,
-      "endFrame": 196,
-      "src": "/real_v7/prologue_mix/tear-03-anime.webp",
-      "real": "/real_v7/prologue_mix/tear-03-real.webp",
-      "field": "/real_v7/prologue_mix/tear-03-field.webp",
-      "credit": "同构图破壁 · 武当晨练拂尘（12fps 动漫 → 60fps 实景）",
-      "byline": "破壁实景 · 武当拂尘",
-      "caption": "拂尘弧光旋裂次元画卷，白衣晨练瞬间化为真实山风。",
-      "focus": [0.48, 0.54],
-      "zoom": [1.03, 1.14],
-      "sun": [0.80, 0.16],
-      "tearMode": 2,
-      "tearStart": 0.34,
-      "tearEnd": 0.46,
-      "steppedAnime": true
-    },
-    {
-      "id": "tear_xuanyue",
+      "id": "taihe_xuanyue",
       "chapter": "xuanyue",
-      "startFrame": 197,
-      "endFrame": 251,
+      "startFrame": 240,
+      "endFrame": 359,
       "src": "/real_v7/prologue_mix/tear-04-anime.webp",
       "real": "/real_v7/prologue_mix/tear-04-real.webp",
       "field": "/real_v7/prologue_mix/tear-04-field.webp",
-      "credit": "同构图破壁 · 治世玄岳古石坊（二次元 → 35mm 电影晨雾实景）",
-      "byline": "破壁启门 · 治世玄岳",
-      "caption": "治世玄岳石坊中轴对开撕裂，步入海拔 180 米第一山门。",
-      "focus": [0.50, 0.58],
-      "zoom": [1.02, 1.12],
-      "sun": [0.50, 0.66],
-      "tearMode": 3,
-      "tearStart": 0.30,
-      "tearEnd": 0.62,
-      "steppedAnime": false
+      "credit": "治世玄岳古石坊 · 推雾入山",
+      "byline": "启门 · 治世玄岳",
+      "caption": "晨雾渐散，治世玄岳石坊现出真容，缓步步入第一山门。",
+      "focus": [0.50, 0.56],
+      "zoom": [1.01, 1.09],
+      "sun": [0.50, 0.64],
+      "mistStart": 0.20,
+      "mistEnd": 0.68
     }
   ],
   "layers": {
+    "archColor": {
+      "src": "/real_v7/prologue_mix/wudang-arch-color.webp",
+      "credit": "武当崖松翠竹逆光前景门框"
+    },
+    "archDepth": {
+      "src": "/real_v7/prologue_mix/wudang-arch-depth.webp",
+      "credit": "前景门框深度视差图"
+    },
+    "archNormal": {
+      "src": "/real_v7/prologue_mix/wudang-arch-normal.webp",
+      "credit": "前景门框动态光影法线图"
+    },
     "breath": {
       "src": "/real_v7/prologue_mix/breath.webp",
-      "credit": "云气明度与纤维噪声流场"
-    },
-    "fgPine": {
-      "src": "/real_v7/prologue_mix/anime-fg-pine.webp",
-      "credit": "水墨松枝飞鹤前景层"
-    },
-    "fgPetals": {
-      "src": "/real_v7/prologue_mix/anime-fg-petals.webp",
-      "credit": "逆光鎏金银杏气浪前景层"
+      "credit": "云气明度与流场"
     },
     "wisp": {
       "src": "/real_v7/prologue_mix/wisp.webp",

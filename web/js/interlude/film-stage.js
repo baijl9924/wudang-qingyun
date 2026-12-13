@@ -1,9 +1,7 @@
-/** Shared WebGL2 Dimensional Tear Cinema MV Stage.
- * Renders 1:1 pixel-locked Anime ↔ 35mm Real dimensional rips, 2-frame B&W sumi-ink impact flashes,
- * 2.39:1 anamorphic letterbox bars, and seamless misty archway crossing into live 3D Act 0 (180M). */
+/** Shared WebGL2 Stage for 「太和入山」 — Living Foreground Pine Archway & Harmonic 3-Chapter Prologue. */
 import * as THREE from 'three';
 import { vertexShader, fragmentShader } from './film-shader.js?v=4';
-import { lens, ramp, cinemaBarHeight } from './interlude-config.js?v=6';
+import { lens, ramp, clamp01 } from './interlude-config.js?v=6';
 
 export function createFilmStage({ renderer, media, reduced, software, gateLayer, onLoss }) {
   const base = gateLayer.querySelector('.gate-peaks');
@@ -45,22 +43,28 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     neutral.needsUpdate = true;
     const emptyAlpha = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
     emptyAlpha.needsUpdate = true;
+    const flatNormal = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+    flatNormal.needsUpdate = true;
+
     const uniforms = {};
     for (const key of ['AnimeA', 'RealA', 'FieldA', 'AnimeB', 'RealB', 'FieldB', 'Flow', 'World']) {
       uniforms['u' + key] = { value: neutral };
     }
-    uniforms.uFgPine = { value: emptyAlpha };
-    uniforms.uFgPetals = { value: emptyAlpha };
-    for (const key of ['CropA', 'CropB', 'TearA', 'TearB']) uniforms['u' + key] = { value: new THREE.Vector4() };
-    for (const key of ['Time', 'Aspect', 'Mix', 'From', 'To', 'UA', 'UB', 'Exit', 'Bars']) {
+    uniforms.uArchCol = { value: emptyAlpha };
+    uniforms.uArchDepth = { value: emptyAlpha };
+    uniforms.uArchNorm = { value: flatNormal };
+    for (const key of ['CropA', 'CropB', 'ArchState']) uniforms['u' + key] = { value: new THREE.Vector4() };
+    for (const key of ['Time', 'Aspect', 'Mix', 'From', 'To', 'UA', 'UB', 'ClarifyA', 'ClarifyB', 'Exit', 'Veil']) {
       uniforms['u' + key] = { value: 0 };
     }
     uniforms.uCamera = { value: new THREE.Vector2() };
+    uniforms.uPointer = { value: new THREE.Vector2() };
     uniforms.uSunA = { value: new THREE.Vector2(0.36, 0.22) };
     uniforms.uSunB = { value: new THREE.Vector2(0.68, 0.24) };
     uniforms.uGesture = { value: pulse };
+
     const material = new THREE.ShaderMaterial({
-      name: 'WudangAnimeTearMV',
+      name: 'WudangTaiheHarmonic',
       uniforms,
       vertexShader,
       fragmentShader,
@@ -73,7 +77,7 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     mesh.frustumCulled = false;
     const scene = new THREE.Scene();
     scene.add(mesh);
-    gpu = { scene, mesh, material, uniforms, neutral, emptyAlpha, camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+    gpu = { scene, mesh, material, uniforms, neutral, emptyAlpha, flatNormal, camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
   }
 
   function texture(img, repeat = false) {
@@ -89,12 +93,12 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     return tx;
   }
 
-  function bindShot(suffix, idx, cell, edit, uProg, tear, crossing) {
+  function bindShot(suffix, idx, cell, edit, uProg, clarify, crossing) {
     const u = gpu.uniforms;
     const shot = edit.shots[idx];
     const sun = shot?.sun || [0.5, 0.25];
     u['uSun' + suffix].value.set(sun[0], sun[1]);
-    u['uTear' + suffix].value.set(tear?.progress || 0, tear?.mode || 0, tear?.flash || 0, tear?.impulse || 0);
+    u['uClarify' + suffix].value = clarify;
     if (!cell || !cell.anime) {
       u['uAnime' + suffix].value = gpu.neutral;
       u['uReal' + suffix].value = gpu.neutral;
@@ -104,7 +108,7 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     }
     const { anime, real, field } = cell;
     const plateAspect = (anime.naturalWidth || 1600) / Math.max(1, anime.naturalHeight || 900);
-    const crop = lens(shot, uProg, ratio, plateAspect, reduced, idx === 3 ? crossing : 0);
+    const crop = lens(shot, uProg, ratio, plateAspect, reduced, idx === 2 ? crossing : 0);
     u['uAnime' + suffix].value = texture(anime);
     u['uReal' + suffix].value = texture(real || anime);
     u['uField' + suffix].value = texture(field);
@@ -116,10 +120,15 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     const edit = media.getEdit();
     const u = gpu.uniforms;
 
-    bindShot('A', cut.a, media.get(cut.a), edit, cut.uA, cut.tearA, crossing);
+    bindShot('A', cut.a, media.get(cut.a), edit, cut.uA, cut.clarifyA, crossing);
     if (cut.b >= 0) {
-      bindShot('B', cut.b, media.get(cut.b), edit, cut.uB, cut.tearB, crossing);
+      bindShot('B', cut.b, media.get(cut.b), edit, cut.uB, cut.clarifyB, crossing);
     }
+
+    const openBlur = Math.sin(Math.PI * clamp01(cut.openDolly)) * 0.024 * cut.openOpacity;
+    const exitBlur = Math.sin(Math.PI * clamp01(crossing)) * 0.036;
+    // Soft warm dawn veil clearing gracefully at entry (first 2.0s)
+    const openVeil = 1 - ramp(0.0, 0.24, pos);
 
     u.uFrom.value = cut.a;
     u.uTo.value = cut.b;
@@ -128,13 +137,16 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     u.uUB.value = cut.uB;
     u.uAspect.value = ratio;
     u.uTime.value = time;
-    u.uCamera.value.set(0.008 * Math.sin(time * 0.55) - 0.024 * cx, 0.004 * Math.cos(0.72 * time) - 0.016 * cy);
+    u.uCamera.value.set(0.006 * Math.sin(time * 0.35) - 0.022 * cx, 0.003 * Math.cos(0.48 * time) - 0.014 * cy);
+    u.uPointer.value.set(cx, cy);
     u.uFlow.value = texture(media.layer('breath'), true);
-    u.uFgPine.value = media.layer('fgPine') ? texture(media.layer('fgPine')) : gpu.emptyAlpha;
-    u.uFgPetals.value = media.layer('fgPetals') ? texture(media.layer('fgPetals')) : gpu.emptyAlpha;
+    u.uArchCol.value = media.layer('archColor') ? texture(media.layer('archColor')) : gpu.emptyAlpha;
+    u.uArchDepth.value = media.layer('archDepth') ? texture(media.layer('archDepth')) : gpu.emptyAlpha;
+    u.uArchNorm.value = media.layer('archNormal') ? texture(media.layer('archNormal')) : gpu.flatNormal;
+    u.uArchState.value.set(cut.openDolly, cut.openOpacity, cut.closeOpacity, Math.min(0.055, openBlur + exitBlur));
     u.uWorld.value = snap || gpu.neutral;
     u.uExit.value = snap ? crossing : 0;
-    u.uBars.value = cinemaBarHeight(pos, ratio, crossing, reduced);
+    u.uVeil.value = reduced ? 0 : openVeil * 0.38;
 
     const debug = renderer.debug;
     const previous = debug.onShaderError;
@@ -146,18 +158,18 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     } finally {
       debug.onShaderError = previous;
     }
-    if (failed) throw new Error('Anime tear MV shader unavailable');
+    if (failed) throw new Error('Taihe harmonic shader unavailable');
   }
 
   function print(cut, crossing) {
     const edit = media.getEdit();
     const cellA = media.get(cut.a);
-    const imgA = cellA ? (cut.tearA?.torn ? cellA.real : cellA.anime) : null;
+    const imgA = cellA ? (cut.clarifyA > 0.5 ? cellA.real : cellA.anime) : null;
     const cellB = cut.b >= 0 ? media.get(cut.b) : null;
-    const imgB = cellB ? (cut.tearB?.torn ? cellB.real : cellB.anime) : null;
+    const imgB = cellB ? (cut.clarifyB > 0.5 ? cellB.real : cellB.anime) : null;
     const apply = (img, idx, uProg, alpha) => {
       if (!img) return;
-      const box = lens(edit.shots[idx], uProg, ratio, (img.naturalWidth || 1600) / Math.max(1, img.naturalHeight || 900), reduced, idx === 3 ? crossing : 0);
+      const box = lens(edit.shots[idx], uProg, ratio, (img.naturalWidth || 1600) / Math.max(1, img.naturalHeight || 900), reduced, idx === 2 ? crossing : 0);
       const [x, y, w, h] = box;
       img.style.transformOrigin = '0 0';
       img.style.transform = `translate3d(${-100 * x / w}%,${-100 * y / h}%,0) scale(${1 / w},${1 / h})`;
@@ -172,10 +184,10 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     apply(imgA, cut.a, cut.uA, 1);
     if (imgB && imgB !== imgA) apply(imgB, cut.b, cut.uB, cut.blend);
     if (!imgA && !reduced && poster) {
-      poster.style.transform = `scale(1.035) translate3d(${cx * -0.7}%,${cy * -0.5}%,0)`;
+      poster.style.transform = `scale(1.03) translate3d(${cx * -0.6}%,${cy * -0.4}%,0)`;
     }
     if (arch) arch.style.opacity = '0';
-    mist.style.opacity = reduced ? '0' : String(Math.sin(Math.PI * crossing) * 0.78);
+    mist.style.opacity = reduced ? '0' : String(Math.sin(Math.PI * crossing) * 0.72);
     gateLayer.style.opacity = String(1 - ramp(0.08, 0.96, crossing));
   }
 
@@ -187,14 +199,16 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
 
   function render(cut, pos, time, dt, crossing = 0) {
     if (birds) {
-      const bird = (1 - ramp(0.24, 0.56, pos)).toFixed(3);
+      const bird = (1 - ramp(0.18, 0.48, pos)).toFixed(3);
       if (bird !== lastBird) { birds.style.opacity = bird; lastBird = bird; }
       if (reduced) birds.style.opacity = '0';
     }
-    const damp = 1 - Math.exp(-Math.max(0.001, dt) * 5.2);
+    // Viscous Monet-style Taiji pointer damping (0.08 per 60fps step)
+    const damp = 1 - Math.exp(-Math.max(0.001, dt) * 4.2);
     cx += (pointer.x - cx) * damp;
     cy += (pointer.y - cy) * damp;
     pulse.z += dt;
+
     if (useGL && cut.a >= 0 && !lost) {
       if (!snap && maxPixels > 320000 && dt > 0.061 && ++slowFrames >= 9) {
         slowFrames = 0;
@@ -255,6 +269,7 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     textures.clear();
     gpu?.neutral.dispose();
     gpu?.emptyAlpha.dispose();
+    gpu?.flatNormal.dispose();
     gpu?.material.dispose();
     gpu?.mesh.geometry.dispose();
     gpu = null;
@@ -266,6 +281,6 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
   return {
     pointer, render, resize, capture, homeDpr, dispose,
     canProject: () => useGL && !lost,
-    pulse(x, y) { pulse.set(x, y, 0.001, 0.94); }
+    pulse(x, y) { pulse.set(x, y, 0.001, 0.72); }
   };
 }

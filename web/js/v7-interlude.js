@@ -1,11 +1,11 @@
 /**
- * WudangInterlude — 「破壁入真境」 12-Second Anime → Real Dimensional Tear Cinema MV Orchestrator
- * Shares the main Three.js WebGL2 renderer & single AudioContext across:
- *   - interlude-config.js : 24fps 10.5s 4-cut teaser timing, tear curves & 2.39:1 letterbox bars
- *   - interlude-media.js  : Two-pass streaming 1:1 paired (anime, 35mm real, field) plate store
- *   - film-stage.js       : Single-pass WebGL2 dimensional tear compositor + 2-frame B&W impact flash
- *   - interlude-audio.js  : 12s beat-synced cinema audio choreography (blade slash, whisk burst, bell)
- *   - interlude-styles.js : Centered 2.39:1 MV subtitles with tear-synced illumination & quiet chrome
+ * WudangInterlude — 「太和入山」 Foreground Pine Portal & 3-Chapter Harmonic Prologue Orchestrator
+ * Inspired by 100yearsmonet's serene Giverny foreground arch dolly & breathing interlude:
+ *   - interlude-config.js : 3 unhurried chapters (~22.5s auto-breath or smooth scroll) + 2.4s mist crossing
+ *   - interlude-media.js  : Two-pass streaming of foreground pine arch (color/depth/normal) + paired dawn plates
+ *   - film-stage.js       : WebGL2 wind-swaying normal-lit pine arch + soft morning-mist clarification
+ *   - interlude-audio.js  : Serene Daoist bell, mountain breeze, and qing audio choreography
+ *   - interlude-styles.js : Monet-inspired full-bleed gallery HUD, rolling year & de-blurring poetry
  */
 import {
   MANIFEST_URL, DISSOLVE_START, MAX_POS, clamp01,
@@ -132,7 +132,7 @@ export function createWudangInterlude({
     ui = null;
   }
 
-  function finish({ handoff = true, fadeSec = 0.5, emitComplete = true } = {}) {
+  function finish({ handoff = true, fadeSec = 0.7, emitComplete = true } = {}) {
     if (completeFired && emitComplete) return;
     if (emitComplete) completeFired = true;
     playGen += 1;
@@ -168,7 +168,6 @@ export function createWudangInterlude({
     ui?.crossing();
     stage?.homeDpr();
 
-    // Render one clean Act 0 (180M) 3D frame and copy it into uWorld so it blooms straight out of the misty archway!
     if (!revealFired) {
       revealFired = true;
       try { onReveal3D(); } catch (_) {}
@@ -207,7 +206,7 @@ export function createWudangInterlude({
 
     const edit = media.getEdit();
     if (!edit) {
-      finish({ handoff: true, fadeSec: 0.35 });
+      finish({ handoff: true, fadeSec: 0.45 });
       return;
     }
 
@@ -216,10 +215,11 @@ export function createWudangInterlude({
 
     if (!crossingStarted) {
       if (!paused && ts >= scrubPauseUntil) {
-        const storySpeed = 3.0 / Math.max(4, edit.duration || 10.5);
+        const storySpeed = 3.0 / Math.max(12, edit.duration || 22.5);
         target = Math.min(DISSOLVE_START, target + storySpeed * clockDt);
       }
-      const damp = 1 - Math.exp(-7.5 * clockDt);
+      // Serene Monet-style viscous damping (5.5 rad/s -> silky unhurried motion)
+      const damp = 1 - Math.exp(-5.5 * clockDt);
       pos += (target - pos) * damp;
       if (Math.abs(target - pos) < 0.0005) pos = target;
 
@@ -227,7 +227,7 @@ export function createWudangInterlude({
         beginCrossing();
       }
     } else {
-      const handoffDur = reduced ? 0.35 : Math.max(0.6, edit.handoffSeconds || 1.7);
+      const handoffDur = reduced ? 0.35 : Math.max(0.8, edit.handoffSeconds || 2.4);
       crossingElapsed += Math.min(0.5, rawDt);
       crossingT = clamp01(crossingElapsed / handoffDur);
       pos = DISSOLVE_START + crossingT * (MAX_POS - DISSOLVE_START);
@@ -237,7 +237,7 @@ export function createWudangInterlude({
     renderAt(simDt, ts);
 
     if (crossingStarted && crossingT >= 1) {
-      finish({ handoff: true, fadeSec: 0.65 });
+      finish({ handoff: true, fadeSec: 0.85 });
     }
   }
 
@@ -265,7 +265,7 @@ export function createWudangInterlude({
   function scrubBy(delta) {
     if (!active || crossingStarted) return;
     target = Math.max(0, Math.min(DISSOLVE_START, target + delta));
-    scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : 0) + 1150;
+    scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : 0) + 1500;
     if (target >= DISSOLVE_START - 0.003) {
       beginCrossing();
     }
@@ -287,12 +287,12 @@ export function createWudangInterlude({
 
   function skip() {
     if (!active) return;
-    finish({ handoff: true, fadeSec: 0.45, emitComplete: true });
+    finish({ handoff: true, fadeSec: 0.55, emitComplete: true });
   }
 
   function stop() {
     if (!active) return;
-    finish({ handoff: false, fadeSec: 0.25, emitComplete: false });
+    finish({ handoff: false, fadeSec: 0.30, emitComplete: false });
   }
 
   async function play({ withSound = true, replay = false } = {}) {
@@ -322,7 +322,7 @@ export function createWudangInterlude({
     const edit = media.getEdit();
     const hostGateLayer = resolveGateLayer();
     if (!edit || !hostGateLayer) {
-      finish({ handoff: true, fadeSec: 0.35, emitComplete: true });
+      finish({ handoff: true, fadeSec: 0.4, emitComplete: true });
       return;
     }
 
@@ -340,12 +340,12 @@ export function createWudangInterlude({
     });
 
     ui = createInterludeRootDOM(edit, {
-      onSeek: (chapterPosVal) => {
+      onSeek: (chPos) => {
         if (crossingStarted) return;
-        const clamped = Math.max(0, Math.min(DISSOLVE_START - 0.01, chapterPosVal));
+        const clamped = Math.max(0, Math.min(DISSOLVE_START - 0.01, chPos));
         target = clamped;
         pos = clamped;
-        scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : 0) + 600;
+        scrubPauseUntil = (typeof performance !== 'undefined' ? performance.now() : 0) + 1200;
         const cut = cutAt(edit, clamped, (i) => Boolean(media.get(i)), reduced);
         media.stream(Math.max(0, cut.primary));
         renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);

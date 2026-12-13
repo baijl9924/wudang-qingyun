@@ -1,5 +1,5 @@
-/** 12-Second Beat-Synced Cinema Audio Choreography for the Anime → Real Tear MV Prologue.
- * Shares the single Web Audio context and hands off seamlessly into Act 1 (180M Xuanyue). */
+/** Serene Taihe Harmonic Audio Choreography for 「太和入山」 (zero aggressive slashes!).
+ * Shares the single Web Audio context and breathes smoothly into Act 1 (180M Xuanyue). */
 import { wudangAudio as shared, PENTATONIC_RATES as notes } from '../v7-audio-engine.js?v=9';
 import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=6';
 
@@ -15,7 +15,7 @@ export function createInterludeAudio(audio = shared) {
 
   function cue(id, at, pos, play, sample) {
     if (heard.has(id) || pos < at) return;
-    if (pos > at + 0.18 || pos - last > 0.16) { heard.add(id); return; }
+    if (pos > at + 0.22 || pos - last > 0.16) { heard.add(id); return; }
     if (sample && !audio.buffers?.[sample]) return;
     heard.add(id);
     play();
@@ -30,27 +30,13 @@ export function createInterludeAudio(audio = shared) {
         audio.loadBuffer?.('act1');
       }
       if (!scrubbing && pos >= last) {
-        // Cut 1 (0.0-2.4s · Sunrise Peaks): hushed breath & distant dawn chime
-        cue('open_breath', 0.10, pos, () => audio.playCelestialSubBreath?.({ intensity: 0.42, pan: -0.06 }));
-        // Cut 2 (2.4s · Cut in + 3.5s · Diagonal Blade Slash Tear on Taizipo Red Wall!)
-        cue('taizipo_slash', 0.99, pos, () => {
-          audio.playSilkWindSwish?.({ intensity: 0.92, pan: 0.25 });
-          audio.playDaoistQing?.({ gain: 0.28, rate: notes.QING_E4, pan: -0.18 });
-        });
-        // Cut 3 (5.4s · Cut in + 6.35s · Radial Whisk-Arc Tear Climax on Wudang Fuchen!)
-        cue('fuchen_arc', 1.81, pos, () => {
-          audio.playSilkWindSwish?.({ intensity: 1.0, pan: -0.22 });
-          audio.playZixiaoRevealChord?.();
-          audio.playCelestialSubBreath?.({ intensity: 0.54, pan: 0.0 });
-        });
-        // Cut 4 (8.2s · Solemn Temple Bell Silence -> 9.0s · Xuanyue Bilateral Portal Split!)
-        cue('xuanyue_bell', 2.35, pos, () => {
-          audio.playTempleBell?.({ gain: 0.54, rate: notes.BELL_C3, pan: 0.0, duckDb: -3.2 });
-        }, 'bell');
-        cue('xuanyue_portal', 2.66, pos, () => {
-          audio.playWaterDropChime?.(0.0, -3.0);
-          audio.playDaoistQing?.({ gain: 0.24, rate: notes.QING_G4, pan: 0.0 });
-        }, 'qing');
+        // Chapter I (0.0 -> 1.0 · Parting pine boughs into morning cloud sea): distant gentle temple bell & soft mountain breath
+        cue('ch1_bell', 0.12, pos, () => audio.playTempleBell?.({ gain: 0.38, rate: notes.BELL_C3, pan: 0.12, duckDb: -2.4 }), 'bell');
+        // Chapter II (1.0 -> 2.0 · Nine-Bend Red Wall mist clarifying): soft resonant Daoist qing
+        cue('ch2_qing', 1.32, pos, () => audio.playDaoistQing?.({ gain: 0.20, rate: notes.QING_E4, pan: -0.14 }), 'qing');
+        // Chapter III (2.0 -> 3.0 · Xuanyue Stone Paifang unveiling): calm water drop + solemn bell into Act 0
+        cue('ch3_drop', 2.26, pos, () => audio.playWaterDropChime?.(-0.6, -3.5));
+        cue('ch3_bell', 2.58, pos, () => audio.playTempleBell?.({ gain: 0.42, rate: notes.BELL_C3, pan: 0.0, duckDb: -2.6 }), 'bell');
       }
     }
     last = pos;
@@ -61,7 +47,7 @@ export function createInterludeAudio(audio = shared) {
     if (!playing) return;
     if (!enabled || held) {
       if (first) audio.startPrologue({ withSound: false });
-      else audio.setSoundEnabled(false, 0.24);
+      else audio.setSoundEnabled(false, 0.28);
       return;
     }
     audio.unlockFromGesture();
@@ -71,7 +57,7 @@ export function createInterludeAudio(audio = shared) {
       if (!audio.loops?.wind) audio.ensurePrologueWind();
     };
     if (!first && audio.loops?.prologue) {
-      audio.setSoundEnabled(true, 0.36).then(prepare);
+      audio.setSoundEnabled(true, 0.42).then(prepare);
     } else {
       audio.startPrologue({ withSound: true, playWelcomeQing: false }).then(prepare);
     }
@@ -87,7 +73,7 @@ export function createInterludeAudio(audio = shared) {
     sync(true);
   }
 
-  function stop(fadeSec = 0.5, handoff = false) {
+  function stop(fadeSec = 0.7, handoff = false) {
     if (!playing) return;
     playing = false;
     ++run;
@@ -103,7 +89,7 @@ export function createInterludeAudio(audio = shared) {
     setSound(on) { enabled = Boolean(on); sync(); },
     pause(value) { held = value; sync(); },
     touch(x, y) {
-      if (enabled && !held && playing) audio.playWaterDropChime((x - 0.5) * 11, -2 - 6 * (1 - y));
+      if (enabled && !held && playing) audio.playWaterDropChime((x - 0.5) * 9, -2 - 5 * (1 - y));
     }
   };
 }
