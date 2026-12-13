@@ -1,5 +1,5 @@
 import { VIEW, HIT, CONVERGE, CLEAR, SEAL } from './summit-walk.js?v=2';
-import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=7';
+import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=8';
 import { createSummitStarfall } from './summit-starfall.js?v=3';
 import { createSummitWaterVeils } from './summit-veils.js?v=3';
 import { createSummitBeamsPhantom } from './summit-beams-phantom.js?v=1';
@@ -83,7 +83,7 @@ export function createSummitRecall({
   function resolveProfile(memory) {
     if (!memory) return null;
     const stats = scrollCtrl.getBehaviorStats?.() || null;
-    const nextKey = `${memory.kind}|${memory.squirrel ? 1 : 0}|${stats?.topStopId || ''}|${(stats?.unlockedWonders || []).join(',')}`;
+    const nextKey = `${memory.kind}|${memory.squirrel ? 1 : 0}|${state.beamsOpened ? 1 : 0}|${state.masterSeen ? 1 : 0}|${stats?.topStopId || ''}|${(stats?.unlockedWonders || []).join(',')}`;
     if (cachedProfile && cachedProfile._cacheKey === nextKey) return cachedProfile;
     const profile = buildSummitRecallProfile(stats, state, memory);
     profile._cacheKey = nextKey;
@@ -184,8 +184,9 @@ export function createSummitRecall({
     });
 
     // Update real 3D gliding Red-and-White Flying Squirrel (`wudang_feishu.glb`) when unlocked in Act 3!
+    // Never hide unlocked hero 3D phantoms on adaptive `saver` tier (only reduce heavy veil/particle shader cost).
     feishuSpirit?.update({
-      t, p, aspect, show, hasFeishu: Boolean(memory?.squirrel), saver, reduced: prefersReduced
+      t, p, aspect, show, hasFeishu: Boolean(memory?.squirrel), saver: false, reduced: prefersReduced
     });
 
     // Determine 3D Spectral Phantoms for Left & Right wings (Twelve Beams, Martial Arts Master, Taiji Bagua)
@@ -194,13 +195,13 @@ export function createSummitRecall({
     const wantTaijiWing = profile?.left?.use3DTaiji ? -1 : (profile?.right?.use3DTaiji ? 1 : 0);
 
     const beamsRes = beamsPhantom?.update({
-      t, p, aspect, show, wingSign: wantBeamsWing, saver, reduced: prefersReduced
+      t, p, aspect, show, wingSign: wantBeamsWing, saver: false, reduced: prefersReduced
     });
     const masterRes = masterPhantom?.update({
-      t, p, aspect, show, wingSign: wantMasterWing, saver, reduced: prefersReduced
+      t, p, aspect, show, wingSign: wantMasterWing, saver: false, reduced: prefersReduced
     });
     const taijiRes = taijiPhantom?.update({
-      t, p, aspect, show, wingSign: wantTaijiWing, saver, reduced: prefersReduced
+      t, p, aspect, show, wingSign: wantTaijiWing, saver: false, reduced: prefersReduced
     });
     const dimLeft3D = Boolean(
       (wantBeamsWing < 0 && beamsRes?.ready) ||

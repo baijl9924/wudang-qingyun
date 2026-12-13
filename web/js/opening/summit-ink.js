@@ -82,12 +82,13 @@ export function buildSummitRecallProfile(stats, flags, memory) {
     else if (stop.motifId === 'nanyan_cliff') nanyanSec += w;
   }
 
-  // Pick a distinct complementary memory for the right curved water-silk wing
-  // Prioritize unlocked 3D spectral phantoms (Twelve Beams, Martial Arts Master, Taiji Bagua) over 2D backdrops!
+  // Pick a distinct complementary memory for the right curved water-silk wing.
+  // Unlocked 3D spectral phantoms (Twelve Beams, Martial Arts Master, Taiji Bagua) ALWAYS
+  // outrank passive 2D dwell scenery so lingering in Act 1/2/3 never evicts a 3D phantom!
   const candidates = [];
-  if (primaryKind !== 'beams' && flags?.beamsOpened) candidates.push({ kind: 'beams', score: 24 + (dwell.twelve_beams || 0) });
-  if (primaryKind !== 'sleeve' && flags?.masterSeen) candidates.push({ kind: 'sleeve', score: 22 + (dwell.taiji_master || 0) });
-  if (primaryKind !== 'cloud' && wonders.includes('taiji_cloud')) candidates.push({ kind: 'cloud', score: 20 + (dwell.taiji_cloud || 0) });
+  if (primaryKind !== 'beams' && flags?.beamsOpened) candidates.push({ kind: 'beams', score: 1020 + (dwell.twelve_beams || 0) });
+  if (primaryKind !== 'sleeve' && flags?.masterSeen) candidates.push({ kind: 'sleeve', score: 1010 + (dwell.taiji_master || 0) });
+  if (primaryKind !== 'cloud' && wonders.includes('taiji_cloud')) candidates.push({ kind: 'cloud', score: 1000 + (dwell.taiji_cloud || 0) });
   if (primaryKind !== 'nanyan' && (wonders.includes('feishu_nanyan') || nanyanSec > 0.6)) {
     candidates.push({ kind: 'nanyan', score: 12 + nanyanSec + (wonders.includes('feishu_nanyan') ? 5 : 0) });
   }

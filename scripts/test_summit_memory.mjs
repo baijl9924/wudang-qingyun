@@ -119,8 +119,8 @@ assert.equal(pick({ taiji_master: 10, twelve_beams: 3 }, { masterSeen: true, bea
   assert.equal(prof.left.url, '/real_v7/prologue_mix/tianzhu.webp');
   assert.notEqual(prof.right.kind, prof.left.kind);
   assert.ok(prof.epigraph.includes('十二梁') && prof.epigraph.includes('灵鼯'));
-  const mMasterTaiji = selectMemory({ stops, dwellByWindow: { taiji_master: 8 }, unlockedWonders: ['taiji_cloud', 'feishu_nanyan'] }, { masterSeen: true });
-  const profMT = buildSummitRecallProfile({ stops, dwellByWindow: { taiji_master: 8 }, unlockedWonders: ['taiji_cloud', 'feishu_nanyan'] }, { masterSeen: true }, mMasterTaiji);
+  const mMasterTaiji = selectMemory({ stops, dwellByWindow: { taiji_master: 45, taizipo_wall: 40, zixiao_plaque: 50 }, unlockedWonders: ['taiji_cloud', 'feishu_nanyan'] }, { masterSeen: true });
+  const profMT = buildSummitRecallProfile({ stops, dwellByWindow: { taiji_master: 45, taizipo_wall: 40, zixiao_plaque: 50 }, unlockedWonders: ['taiji_cloud', 'feishu_nanyan'] }, { masterSeen: true }, mMasterTaiji);
   assert.equal(profMT.left.kind, 'sleeve');
   assert.equal(profMT.left.use3DMaster, true);
   assert.equal(profMT.right.kind, 'cloud');
