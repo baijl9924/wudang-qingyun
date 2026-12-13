@@ -452,8 +452,20 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       expect(document.querySelectorAll('#wcatChapters .wcat-ch-btn').length).toBe(5);
       expect(document.querySelectorAll('#wcatComb i').length).toBe(34);
 
-      // 5-volume travel routes accordion rendered cleanly
+      // 5-volume travel routes accordion rendered cleanly (including official clickable links)
       expect(document.querySelectorAll('#epiAccordionList .epi-acc-item').length).toBe(5);
+      const accordionOfficialHrefs = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>('#epiAccordionList .epi-col-links a'),
+      ).map((a) => a.getAttribute('href'));
+      expect(accordionOfficialHrefs).toEqual([
+        'https://www.wudangshan.gov.cn/',
+        'https://wdszwd.com/',
+        'https://www.wudangwenlv.com/',
+      ]);
+      const footerOfficialHrefs = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>('#epiFinOfficial a'),
+      ).map((a) => a.getAttribute('href'));
+      expect(footerOfficialHrefs).toEqual(accordionOfficialHrefs);
 
       // 5-figurine vitrine tabs & finish swatches have zero inline style= HTML attributes
       const tabs = document.querySelectorAll<HTMLButtonElement>('#figShelfRail .fig-shelf-tab');

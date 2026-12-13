@@ -5,7 +5,7 @@ Canonical domain terminology for 《青云问道 · 武当》, a five-act WebGL2
 ## Navigation & Atmosphere
 
 **Route Progress (`routeP`)**:
-Normalized monotonic scroll coordinate in `[0.0, 1.0]` along the 29-keyframe mountain spline (`CAMERA_ROUTE`), governing camera pose, elevation altitude, terrace transitions, and route-scoped audio.
+Normalized monotonic scroll coordinate in `[0.0, 1.0]` along the 30-keyframe mountain spline (`CAMERA_ROUTE`), governing camera pose, elevation altitude, terrace transitions, and route-scoped audio.
 _Avoid_: `scrollY`, `progress`, unqualified `p`, `atmoP`
 
 **Atmosphere Progress (`atmoP`)**:
@@ -23,7 +23,7 @@ _Avoid_: `waterPortal`, `mirrorMode`
 ## Prologue & Narrative Staging
 
 **Prologue Cinema**:
-The five-cut anime opening and three-cut live-3D fly-through sequence (Zixiao Hall, Xuanwu Golden Summit, and Xuanyue landing; `一息入山`) that shares the main WebGL2 renderer and **Spatial Audio** context before handing off 1:1 to Terrace 1.
+The five-cut prologue sequence—two anime key-art cuts followed by three live-3D fly-through cuts (Zixiao Hall, Xuanwu Golden Summit, and Xuanyue landing; `一息入山`)—that shares the main WebGL2 renderer and **Spatial Audio** context before handing off 1:1 to Terrace 1.
 _Avoid_: intro slideshow, video player, splash screen
 
 **Aperture Crossing**:
@@ -41,11 +41,11 @@ _Avoid_: overlay, caption, banner
 ## Summit Climax & Epilogue
 
 **Dawn Choreography**:
-Scroll-driven five-stage lighting progression (`72%–92%` **Route Progress**, `#34`) sequencing cold Heaven-Gate mist, warm cloud seams, golden ridge glint, bronze Golden Hall lighting, Xuanwu silhouette condensation, and quiet summit framing.
+Scroll-driven five-stage lighting progression (`72%–96.8%` **Route Progress**, settling through `99%`, `#34`) sequencing cold Heaven-Gate mist, pre-dawn twilight cloud rim and Golden Hall / Xuanwu prototypes, memory-stardust cloud break, molten bronze Golden Hall and sculptural Xuanwu solidification, and quiet summit framing.
 _Avoid_: sunrise animation, weather
 
 **Summit Recall**:
-Velocity-capped `92%–99%` ascent finale (`#32`) combining Northern Seven-Star descent, 44m parallax Star-Abyss ripples, dual curved water-silk memory veils, and personalized couplets before locking at the **Gather-Qi Seal Ritual**.
+Velocity-capped `85.5%–99.0%` ascent finale (`#32`) combining Northern Seven-Star descent, 44m parallax Star-Abyss ripples, dual curved water-silk memory veils, real 3D Fresnel Twelve-Beams phantom, 3D celadon-mist Feishu spirit, and personalized couplets before locking at the **Gather-Qi Seal Ritual**.
 _Avoid_: ending, climax
 
 **Cloud-Wonder**:

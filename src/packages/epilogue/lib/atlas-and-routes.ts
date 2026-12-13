@@ -877,12 +877,21 @@ export function createAtlasAndRoutesController({
         `,
             )
             .join('');
+          const linksHtml = card.links?.length
+            ? `<nav class="epi-col-links sans" aria-label="${escapeHtml(card.title)}">${card.links
+                .map(
+                  (lk) =>
+                    `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}</a>`,
+                )
+                .join('')}</nav>`
+            : '';
           return `
           <div class="epi-col-block">
             <div class="epi-col-kicker sans">${escapeHtml(card.kicker)}</div>
             <h4>${escapeHtml(card.title)}</h4>
             <p class="sans">${escapeHtml(card.summary)}</p>
             <ul class="epi-col-list sans">${itemsHtml}</ul>
+            ${linksHtml}
           </div>
         `;
         })

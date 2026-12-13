@@ -9,11 +9,11 @@
 
 ## 一、全站五幕与文化体验
 
-1. **序幕 · 一息入山（`src/packages/prologue`）**：五镜头动漫影院 × Cut-3 实景 3D 紫霄穿行，共享主 WebGL2 上下文与单一 `AudioContext`，经「玄岳门洞水墨穿景（Aperture Crossing）」无缝接入第一幕。
+1. **序幕 · 一息入山（`src/packages/prologue`）**：五镜头动漫影院（2 镜头国风动漫原画 + Cut-3 紫霄崇台 / Cut-4 玄武金顶 / Cut-5 玄岳门 3 镜头实景 3D 航拍），共享主 WebGL2 上下文与单一 `AudioContext`，经「玄岳门洞水墨穿景（Aperture Crossing）」1:1 无缝落入第一幕。
 2. **第一幕 · 玄岳镜池 & 太子坡九曲红墙（`src/packages/water`, `src/packages/sanctuary`）**：四阶地单活 `Reflector` 平面镜水、第一镜池古画与武当实景光波水影（#33）、太子坡九曲黄河墙对开明窗与可 3 层错落拆解的「一柱十二梁」（`/models/twelve_beams_baked.glb`）。
 3. **第二幕 · 紫霄皇家崇台（`src/packages/sanctuary`）**：十四级太极云阶、可交互「太极拨云」山门、紫霄宫重檐歇山 3D 殿宇与三处细察热区、云龙丹陛与明代铜香炉。
-4. **第三幕 · 南岩绝壁与红白鼯鼠（`src/packages/sanctuary`）**：悬崖龙头香与双层青烟、四只红白鼯鼠五态滑翔生态群落、一/二/三天门二十四级穿云石阶。
-5. **第四幕 · 天柱金顶破晓与登顶星落回眸（`src/packages/sanctuary`, `src/packages/topography`）**：72%–92% 滚动驱动五段破晓编排（#34）、太和宫铜铸鎏金金殿、北方七宿与玄武云象凝形；92%–99% 帧率无关（10–120fps）登顶星落回眸（#32），44m 视差星渊与双曲面水丝记忆幔。
+4. **第三幕 · 南岩绝壁与红白鼯鼠（`src/packages/sanctuary`）**：悬崖龙头香与双层青烟、四只红白鼯鼠八态（含隐憩）生态群落、一/二/三天门二十四级穿云石阶。
+5. **第四幕 · 天柱金顶破晓与登顶星落回眸（`src/packages/sanctuary`, `src/packages/topography`）**：72%–96.8%（99% 收束）滚动驱动五段破晓编排（#34）、太和宫铜铸鎏金金殿、北方七宿与玄武云象凝形；85.5%–99.0% 帧率无关（10–120fps）登顶星落回眸（#32），含 44m 视差星渊、双曲面水丝记忆幔、真 3D 菲涅耳十二梁幻影与冰青水雾灵鼯。
 6. **终章雅集与 3D 文创展馆（`src/packages/epilogue`, `src/packages/shichen` · 懒加载独立分包）**：
    - 1.2s 蓄气朱砂落印仪式与 **111°E 武当真太阳时 × 明《大统历》百刻制**「武当云海时辰笺」（360° 盘玩、双面明信片与 9:16 锁屏壁纸导出）。
    - 三十四景实拍 3D 透视长卷与海拔梳尺、五卷行旅手札、五件 3D 武当文创概念展馆（独立懒挂载 WebGL2 暗棚转台）。
@@ -31,7 +31,7 @@
 │   ├── styles/                       # 6 层级联样式表（Vite 打包 + 内容哈希）
 │   ├── app/                          # 应用编排壳：AppStore、Typed EventBus、去阻滞预加载、HUD/光标、IBL/恢复
 │   └── packages/
-│       ├── topography/               # [Layer 0 纯数学] 29 关键帧路由、阶地边界、#34 破晓曲线、#32 登顶步态
+│       ├── topography/               # [Layer 0 纯数学] 30 关键帧路由、阶地边界、#34 破晓曲线、#32 登顶步态
 │       ├── audio/                    # [Layer 1 声景] 单 AudioContext 空间混音、五声 Foley 与山林生态
 │       ├── shichen/                  # [Layer 1/2 时辰笺] 111°E 真太阳时百刻制、命定典藏、双面画布与 mesh3d.ts
 │       ├── water/                    # [Layer 2 镜水] 4 阶地单活 Reflector、FFT 涟漪、#33 实景水影
@@ -45,7 +45,7 @@
 │   ├── models/                       # 12 枚场景/展馆 Meshopt GLB（含 twelve_beams_baked.glb）
 │   ├── pbr/baked/                    # 7 张离线预烘青石/孔雀蓝/翠绿琉璃瓦 384×384 WebP（134 KB）
 │   └── real_v7/ real_v3/ gallery_real/ soundtrack/ opening_candidates/
-├── scripts/                          # bake_pbr_textures.mjs + 16 个离线 Python/Blender 资产烘焙脚本
+├── scripts/                          # bake_pbr_textures.mjs + 20 个离线 Python/Blender 资产烘焙与媒体处理脚本
 ├── tests/                            # 静态契约守卫、产物完整性与 Playwright 真浏览器端到端验收
 └── wrangler.jsonc                    # Cloudflare Workers Static Assets (./dist)
 ```
@@ -79,4 +79,4 @@ npm run build && npx wrangler deploy
 ## 四、开源协议与第三方素材署名
 
 - 本仓库原创源码与原创着色器采用 **MIT License**（见 [LICENSE](./LICENSE)）。
-- 全部第三方库（Three.js、GSAP）、字体（SIL OFL 1.1 / Arphic Public License）、Wikimedia Commons 署名摄影、武当山官方宣传图库、Poly Haven（CC0）、Kevin MacLeod 配乐（CC BY 4.0）与明清公版舆图的详细版权及署名核对清单见 **[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)**。
+- 全部第三方库（Three.js、GSAP）、字体（SIL OFL 1.1 / Arphic Public License）、Wikimedia Commons 署名摄影、武当山官方宣传图库、Poly Haven（CC0）、Kevin MacLeod 配乐（CC BY 4.0）与宋明公版古图的详细版权及署名核对清单见 **[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)**。

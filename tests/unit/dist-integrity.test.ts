@@ -61,20 +61,25 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(PUBLIC_DIR, 'real_v7/prologue_mix/manifest.json'), 'utf8'),
     ) as {
-      shots: Array<{ photo?: string; portrait?: string; field?: string }>;
-      layers: Record<string, { file?: string }>;
+      shots: Array<{
+        src?: string;
+        portrait?: string;
+        field?: string;
+        portraitField?: string;
+      }>;
+      layers: Record<string, { src?: string }>;
     };
     const mixDir = path.join(PUBLIC_DIR, 'real_v7/prologue_mix');
     const resolvePublic = (p: string): string =>
       p.startsWith('/') ? path.join(PUBLIC_DIR, p.replace(/^\/+/, '')) : path.join(mixDir, p);
     for (const shot of manifest.shots) {
-      for (const f of [shot.photo, shot.portrait, shot.field]) {
+      for (const f of [shot.src, shot.portrait, shot.field, shot.portraitField]) {
         if (f) expect(fs.existsSync(resolvePublic(f)), `missing prologue ${f}`).toBe(true);
       }
     }
     for (const layer of Object.values(manifest.layers)) {
-      if (layer.file) {
-        expect(fs.existsSync(resolvePublic(layer.file)), `missing layer ${layer.file}`).toBe(true);
+      if (layer.src) {
+        expect(fs.existsSync(resolvePublic(layer.src)), `missing layer ${layer.src}`).toBe(true);
       }
     }
 
@@ -127,5 +132,53 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     expect(wrangler.observability.enabled).toBe(true);
     expect(wrangler.observability.logs?.enabled).toBe(true);
     expect(wrangler.observability.traces?.enabled).toBe(true);
+  });
+
+  it('keeps official external links synchronized without dead hosts and validates all markdown relative links', () => {
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const routesRaw = fs.readFileSync(path.join(PUBLIC_DIR, 'data/wudang-routes.json'), 'utf8');
+    expect(indexHtml).not.toContain('www.wdszwd.com');
+    expect(routesRaw).not.toContain('www.wdszwd.com');
+
+    const routes = JSON.parse(routesRaw) as {
+      practicalCards: Array<{ id: string; links?: Array<{ href: string }> }>;
+    };
+    const officialLinks =
+      routes.practicalCards.find((c) => c.id === 'official')?.links?.map((l) => l.href) ?? [];
+    expect(officialLinks).toEqual([
+      'https://www.wudangshan.gov.cn/',
+      'https://wdszwd.com/',
+      'https://www.wudangwenlv.com/',
+    ]);
+    for (const href of officialLinks) {
+      expect(indexHtml, `index.html footer missing official link ${href}`).toContain(
+        `href="${href}"`,
+      );
+    }
+
+    const mdRoots = [
+      path.join(ROOT, 'README.md'),
+      path.join(ROOT, 'AGENTS.md'),
+      path.join(ROOT, 'GLOSSARY.md'),
+      path.join(ROOT, 'THIRD_PARTY_NOTICES.md'),
+      path.join(ROOT, 'scripts/README.md'),
+      path.join(ROOT, 'src/packages/README.md'),
+      ...walkFiles(path.join(ROOT, 'docs')).files.filter((f) => f.endsWith('.md')),
+    ];
+    const linkRe = /\[[^\]]+\]\(([^)]+)\)/g;
+    for (const mdFile of mdRoots) {
+      const content = fs.readFileSync(mdFile, 'utf8');
+      let match: RegExpExecArray | null;
+      while ((match = linkRe.exec(content)) !== null) {
+        const target = match[1]?.trim() ?? '';
+        if (!target || /^(?:https?:|mailto:|#)/.test(target)) continue;
+        const cleanTarget = target.split('#')[0] ?? '';
+        const resolved = path.resolve(path.dirname(mdFile), cleanTarget);
+        expect(
+          fs.existsSync(resolved),
+          `broken markdown link in ${path.relative(ROOT, mdFile)}: ${target}`,
+        ).toBe(true);
+      }
+    }
   });
 });
