@@ -19,7 +19,7 @@ import {
   lerp,
   computePanFrom3D,
   buildPinkNoiseBuffer
-} from './audio-constants.js?v=2';
+} from './audio-constants.js?v=3';
 
 export const audioSfxMethods = {
   /**
@@ -82,13 +82,7 @@ export const audioSfxMethods = {
           this.duckMusic(duckDb, 0.16, 0.60);
         }
 
-        this.activeOneShotCount += 1;
-        src.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          try { src.disconnect(); } catch (_) {}
-          try { g.disconnect(); } catch (_) {}
-          try { panner.disconnect(); } catch (_) {}
-        };
+        this._registerActiveOneShot?.(src, [src, g, panner]);
         src.start(0);
       } catch (_) {}
     };
@@ -676,19 +670,10 @@ export const audioSfxMethods = {
         this.duckMusic(-1.8, 0.35, 1.35);
       }
 
-      this.activeOneShotCount += 1;
-      oscRoot.onended = () => {
-        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        try { oscRoot.disconnect(); } catch (_) {}
-        try { oscFifth.disconnect(); } catch (_) {}
-        try { gRoot.disconnect(); } catch (_) {}
-        try { gFifth.disconnect(); } catch (_) {}
-        if (windSrc) { try { windSrc.disconnect(); } catch (_) {} }
-        if (windGain) { try { windGain.disconnect(); } catch (_) {} }
-        try { lpf.disconnect(); } catch (_) {}
-        try { masterEnv.disconnect(); } catch (_) {}
-        try { panner.disconnect(); } catch (_) {}
-      };
+      const nodes = [oscRoot, oscFifth, gRoot, gFifth, lpf, masterEnv, panner];
+      if (windSrc) nodes.push(windSrc);
+      if (windGain) nodes.push(windGain);
+      this._registerActiveOneShot?.(oscRoot, nodes);
       oscRoot.start(now);
       oscFifth.start(now);
       oscRoot.stop(now + dur + 0.08);

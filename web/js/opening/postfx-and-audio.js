@@ -138,12 +138,13 @@ export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInter
   }
 
   function syncAudioStemsForProgress(progress = 0, inEpilogue = false) {
-    if (!scene3DAudioStarted || !state.audioOn) return;
-    if (!midHydrated && (progress >= 0.16 || inEpilogue)) {
+    if (!scene3DAudioStarted || !state.audioOn || wudangAudio.bootstrappingScene3D) return;
+    const atSummitDirectly = !inEpilogue && progress >= 0.80;
+    if (!midHydrated && ((progress >= 0.16 && !atSummitDirectly) || inEpilogue)) {
       midHydrated = true;
       wudangAudio.ensureMidTracks({ inEpilogue, epilogueFrac: lastEpilogueAudioFrac });
     }
-    if (!act3Hydrated && progress >= 0.38) {
+    if (!act3Hydrated && progress >= 0.38 && !atSummitDirectly) {
       act3Hydrated = true;
       wudangAudio.ensureAct3Track?.();
     }
@@ -156,7 +157,7 @@ export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInter
   function updateEpilogueAudio(frac) {
     lastEpilogueAudioFrac = frac;
     if (!state.audioOn) return;
-    syncAudioStemsForProgress(1.0, true);
+    if (frac > 0.02) syncAudioStemsForProgress(1.0, true);
     wudangAudio.updateEpilogueMix(frac);
   }
 
@@ -196,6 +197,34 @@ export function createOpeningAudioAdapter({ wudangAudio, state, camera, getInter
     }
     state.audioOn = !state.audioOn;
     state.preferredSound = state.audioOn;
+    if (state.audioOn) {
+      const pNow = state.currentP || 0;
+      const epiUseSummit = wudangAudio.targetMusicKey === 'act4'
+        || ((wudangAudio.currentProgress || 0) >= 0.76 && Boolean(wudangAudio.loops?.act4 || wudangAudio.buffers?.act4));
+      const desiredKey = state.inEpilogue
+        ? (epiUseSummit ? 'act4' : 'act23')
+        : (pNow >= 0.75 ? 'act4' : (pNow >= 0.58 ? 'act3' : (pNow >= 0.40 ? 'act23' : 'act1')));
+      const startP = state.inEpilogue ? (epiUseSummit ? 0.90 : 0.45) : pNow;
+      // Silently tear down ALL stale act stems while masterGain is still muted (0ms bleed of Zixiao/Nanyan on unmute!)
+      if (wudangAudio.loops) {
+        for (const k of Object.keys(wudangAudio.loops)) {
+          if (k !== desiredKey && k !== 'wind' && k !== 'stream') wudangAudio.stopLoop?.(k, 0);
+        }
+        if ((pNow >= 0.45 || state.inEpilogue) && wudangAudio.loops.stream) wudangAudio.stopLoop?.('stream', 0);
+        if (state.inEpilogue && wudangAudio.loops.wind) wudangAudio.stopLoop?.('wind', 0);
+      }
+      const hasDesiredLoop = Boolean(wudangAudio.loops && wudangAudio.loops[desiredKey]);
+      if (!hasDesiredLoop) {
+        wudangAudio.startScene3D({ fadeSec: 0.85, playEntryBell: false, currentP: startP, inEpilogue: state.inEpilogue });
+        syncAudioUI();
+        return;
+      }
+      // Desired loop already exists (e.g. visited summit, muted mid-mountain, returned to summit): lift its gain cleanly
+      const targetGain = state.inEpilogue ? 0.35 : 0.62;
+      wudangAudio.targetMusicKey = desiredKey;
+      if (state.inEpilogue) wudangAudio.sceneMode = 'epilogue';
+      wudangAudio.setSmoothParam?.(`loop:${desiredKey}`, wudangAudio.loops[desiredKey].gain.gain, targetGain, 0.35, 0.001, true);
+    }
     wudangAudio.setSoundEnabled(state.audioOn, 0.35);
     syncAudioUI();
   }

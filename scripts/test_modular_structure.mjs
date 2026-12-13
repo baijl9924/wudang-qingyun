@@ -83,7 +83,8 @@ async function testCssPhase() {
     '/css/inspect-stage.css',
     '/css/epilogue-shichen.css',
     '/css/figurine-shop.css',
-    '/css/prologue.css'
+    '/css/prologue.css',
+    '/css/summit-recall.css'
   ];
   let lastIdx = -1;
   for (const href of expectedCss) {
@@ -486,6 +487,13 @@ async function testOpeningFactoriesRuntime() {
     // Regression (Issue #33): Ancient Water Mirror strictly scoped to Terrace 1 only + non-stacking / degradation invariants
     assert.ok(mirrorWater.mirrorTerrace1.refl.material.uniforms.uAncientMap, 'Terrace 1 mirror must declare uAncientMap');
     assert.equal(mirrorWater.mirrorTerrace1.refl.material.uniforms.uAncientReady.value, 0, 'Terrace 1 ancient map must stay 0 before on-demand load');
+    assert.equal(mirrorWater.mirrorTerrace1.refl.material.uniforms.uMotion.value, 1, 'Standard motion mode must keep uMotion=1');
+    const rmMirrorWater = createMirrorWaterSystem({
+      scene: new THREE.Scene(), loadTex, isMobile: false, prefersReduced: true, fogAct1, curDpr: 1, taijiArrayTex: materials.taijiArrayTex, state,
+      getFloatingLeaves: () => [], playWaterDropChime: () => {}
+    });
+    assert.equal(rmMirrorWater.mirrorTerrace1.refl.material.uniforms.uMotion.value, 0, 'prefersReduced must freeze ambient drift via uMotion=0 while keeping uTime live for click reveals');
+    rmMirrorWater.dispose();
     assert.equal(mirrorWater.mirrorTerrace2.refl.material.uniforms.uAncientMap, undefined, 'Terrace 2 must NOT bind uAncientMap');
     assert.equal(mirrorWater.mirrorTerrace3.refl.material.uniforms.uAncientMap, undefined, 'Terrace 3 must NOT bind uAncientMap');
     assert.equal(mirrorWater.mirrorTerrace4.refl.material.uniforms.uAncientMap, undefined, 'Terrace 4 must NOT bind uAncientMap');
@@ -758,6 +766,15 @@ async function testOpeningFactoriesRuntime() {
     assert.equal(wudangAudio.PENTATONIC_RATES, PENTATONIC_RATES, 'wudangAudio must expose PENTATONIC_RATES on instance');
     assert.equal(typeof wudangAudio.dispose, 'function', 'wudangAudio must expose dispose()');
     assert.equal(wudangAudio.getDiagnostics().pentatonicQuantized, true, 'wudangAudio diagnostics must confirm pentatonic quantization');
+    assert.equal(typeof wudangAudio.cancelPendingCues, 'function', 'wudangAudio must expose unified cancelPendingCues()');
+    assert.equal(typeof wudangAudio._registerActiveOneShot, 'function', 'wudangAudio must expose unified _registerActiveOneShot()');
+    let stoppedVoice = 0;
+    const mockVoiceNode = { stop() { stoppedVoice += 1; }, disconnect() {} };
+    wudangAudio._registerActiveOneShot(mockVoiceNode, [mockVoiceNode]);
+    assert.equal(wudangAudio.activeOneShotCount, 1, '_registerActiveOneShot must track active voice');
+    wudangAudio.cancelPendingCues({ stopActiveVoices: true });
+    assert.equal(stoppedVoice, 1, 'cancelPendingCues({ stopActiveVoices: true }) must stop active voice');
+    assert.equal(wudangAudio.activeOneShotCount, 0, 'Stopping active voice must restore activeOneShotCount to 0');
 
     // Exercise per-frame updates & delayed water-click ripple callback (respecting cleared timers!)
     mirrorWater.spawnWaterClickFX(0, 0, -12, mirrorWater.mirrorTerrace1, 1.5);
@@ -1157,6 +1174,99 @@ async function testOpeningFactoriesRuntime() {
     const devSrvSrc = fs.readFileSync(path.join(ROOT, 'scripts/dev_server.mjs'), 'utf8');
     assert.ok(devSrvSrc.includes("urlPath.includes('\\\\')"), 'dev_server must reject backslash traversal');
     assert.ok(devSrvSrc.includes("clean === '/v7-opening'"), 'dev_server must serve /v7-opening cleanly');
+
+    // Issue #34: Scroll-driven 5-stage summit dawn choreography & terrace chime discipline
+    const {
+      DAWN_MARKS, computeSummitDawnState, computeRouteAudioState,
+      resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap
+    } = await import(
+      pathToFileURL(path.join(ROOT, 'web/js/opening/summit-dawn.js')).href
+    );
+    assert.equal(DAWN_MARKS.DAWN_COMPLETE_P, 0.92, 'Dawn main transitions must settle cleanly at 92% for #32 handoff');
+    const d76 = computeSummitDawnState(0.76);
+    const d80 = computeSummitDawnState(0.80);
+    const d84 = computeSummitDawnState(0.84);
+    const d88 = computeSummitDawnState(0.88);
+    const d92 = computeSummitDawnState(0.92);
+    const d96 = computeSummitDawnState(0.96);
+    assert.ok(d76.coldMistMix > 0.85 && d76.cloudRimMix === 0 && d76.ridgeGlintMix === 0, '76% must be cold mist before cloud-rim warming');
+    assert.ok(d76.coldMistDensity >= 0.02, 'Cold mist density must conceal distant peaks while keeping nearest 2-3 treads clear');
+    assert.ok(d76.envSwapDip > 0.95 && d84.envSwapDip < 0.05, 'HDRI envSwapDip must cushion the 76% swap inside thick mist');
+    assert.ok(d80.cloudRimMix > 0.35 && d80.ridgeGlintMix === 0 && d80.hallBodyMix === 0, '80% must warm cloud rim before copper ridge or body');
+    assert.ok(d84.curtainUpperOpen > d84.curtainLowerOpen && d84.ridgeGlintMix > d84.hallBodyMix, '84% must open upper veil & light ridge before lower hall body');
+    assert.ok(d88.hallBodyMix > 0.45 && d88.xuanwuMix > 0.35, '88% must bring warm light to hall body and emerge Xuanwu');
+    assert.equal(d92.settledAt92, true, '92% must reach settled summit viewing state');
+    assert.equal(d92.hallBodyMix, 1, 'hallBodyMix must finish by 92%');
+    assert.equal(d92.quietSummitMix, 1, 'quietSummitMix must finish by 92%');
+    assert.equal(d96.dawnProgress, d92.dawnProgress, 'Dawn progression must remain steady past 92% (handing off cleanly to #32)');
+    assert.equal(computeSummitDawnState(0.74).envSlot, 'dawn', 'HDRI envSlot must hold dawn below 74.5%');
+    assert.equal(computeSummitDawnState(0.76).envSlot, 'hold', 'HDRI envSlot must keep hysteresis inside 74.5%–77.5% cold mist');
+    assert.equal(computeSummitDawnState(0.78).envSlot, 'sunrise', 'HDRI envSlot must swap sunrise inside cold mist veil >= 77.5%');
+    assert.equal(computeSummitDawnState(0.76, { reducedMotion: true }).portalMistCap, 0, 'reducedMotion must disable screen mist veil');
+    assert.equal(computeSummitDawnState(0.76, { lowTier: true }).portalMistCap, 0, 'lowTier must disable screen mist veil');
+    // Route audio isolation: computeRouteAudioState must reflect routeP only (never inspect viewP)
+    const audioAtAct1 = computeRouteAudioState(0.22);
+    assert.equal(audioAtAct1.summitMix, 0, 'Act 1 route audio must have zero summitMix');
+    const audioAtSummit = computeRouteAudioState(0.90);
+    assert.ok(audioAtSummit.summitMix > 0.85 && audioAtSummit.windScale < 0.9, 'Summit route audio must reflect quiet 90% mix');
+    // Chime discipline (#34 + #22): muted arrival at summit -> unmute must NOT replay Zixiao or summit chimes
+    const muteArrive = resolveTerraceChimeTransition(0, { routeP: 0.88, prevRouteP: 0.87, morningMix: 1, ridgeGlintMix: 1, audioOn: false });
+    assert.equal(muteArrive.nextTier, 2, 'Muted summit arrival must silently sync tier to 2');
+    assert.equal(muteArrive.cue, null, 'Muted summit arrival must never fire cues');
+    const unmuteAtSummit = resolveTerraceChimeTransition(muteArrive.nextTier, { routeP: 0.88, prevRouteP: 0.88, morningMix: 1, ridgeGlintMix: 1, audioOn: true });
+    assert.equal(unmuteAtSummit.cue, null, 'Unmuting at summit must not replay skipped Zixiao or summit chimes');
+    // Programmatic jump from 0% -> 88% (alt-ruler) must silently advance tier without firing Zixiao/summit mid-route cues
+    const progJumpMid = resolveTerraceChimeTransition(0, { routeP: 0.45, prevRouteP: 0.44, morningMix: 0.9, ridgeGlintMix: 0, audioOn: true, programmaticJump: true });
+    assert.equal(progJumpMid.cue, null, 'Programmatic jump across Zixiao must suppress Zixiao chord');
+    assert.equal(progJumpMid.nextTier, 1, 'Programmatic jump across Zixiao must still sync tier to 1');
+    const progJumpEnd = resolveTerraceChimeTransition(progJumpMid.nextTier, { routeP: 0.88, prevRouteP: 0.87, morningMix: 1, ridgeGlintMix: 1, audioOn: true, programmaticJump: true });
+    assert.equal(progJumpEnd.cue, null, 'Programmatic jump straight to summit must suppress mid-route summit cue');
+    assert.equal(progJumpEnd.nextTier, 2, 'Programmatic jump straight to summit must sync tier to 2');
+    // Back-and-forth scrubbing across 72%–90% must ring summit bell AT MOST ONCE
+    let tier = 1;
+    let summitRings = 0;
+    for (const [prevP, curP] of [[0.82, 0.84], [0.84, 0.74], [0.74, 0.85], [0.85, 0.73], [0.73, 0.90]]) {
+      const r = resolveTerraceChimeTransition(tier, {
+        routeP: curP, prevRouteP: prevP, morningMix: 1,
+        ridgeGlintMix: computeSummitDawnState(curP).ridgeGlintMix, audioOn: true
+      });
+      tier = r.nextTier;
+      if (r.cue === 'summit') summitRings += 1;
+    }
+    assert.equal(summitRings, 1, 'Back-and-forth scrubbing across 72%–90% must trigger summit bell at most once');
+    // Linear-space mist hook, GLSL NaN-free sky seam, portrait FOV, HDRI swap fade & #32 boundary guards
+    assert.ok(d76.windScale > d80.windScale && d80.windScale >= d88.windScale && d88.windScale > d92.windScale, 'windScale must ease monotonically from cold mist to quiet summit');
+    const revChime = resolveTerraceChimeTransition(1, { routeP: 0.84, prevRouteP: 0.86, morningMix: 1, ridgeGlintMix: 0.7, audioOn: true });
+    assert.equal(revChime.cue, null, 'Backward movement across thresholds must never fire ascent cues');
+    const fovLand92 = computeSummitCameraFov(0.92, { aspect: 16 / 9 });
+    const fovPort92 = computeSummitCameraFov(0.92, { aspect: 9 / 20 });
+    const fovPortAct1 = computeSummitCameraFov(0.20, { aspect: 9 / 20 });
+    assert.ok(fovLand92 >= 53.0 && fovLand92 <= 54.0, `16:9 summit FOV must widen cleanly to fit stars + reflection, got ${fovLand92}`);
+    assert.ok(fovPort92 >= 72.0 && fovPort92 <= 76.0, `9:20 portrait summit FOV must compensate for narrow aspect, got ${fovPort92}`);
+    assert.ok(fovPortAct1 < 46.0, `9:20 portrait Act 1 FOV must stay unchanged, got ${fovPortAct1}`);
+    assert.equal(computeSummitCameraFov(0.20, { aspect: 9 / 20, inspecting: true }), 38.0, '9:20 portrait Act 1-3 inspect FOV must remain exact 38.0 deg');
+    assert.ok(computeSummitCameraFov(0.92, { aspect: 9 / 20, inspecting: true }) > 44.0, '9:20 portrait Golden Hall inspect FOV must widen cleanly');
+    assert.equal(computeSummitDawnState(0.76, { reducedMotion: true }).envSwapDip, 0, 'reducedMotion must not plunge environment intensity via envSwapDip');
+    const rmEnv = { activeKey: 'dawn', swapMul: 1.0 };
+    const rmStep = stepSummitEnvSwap(rmEnv, { envSlot: 'sunrise', hasSunrise: true, hasDawn: true, dt: 0.016, reducedMotion: true });
+    assert.equal(rmStep.swapTo, null, 'reducedMotion must avoid abrupt dawn -> sunrise HDRI swap flash');
+    const envS = { activeKey: 'dawn', swapMul: 1.0 };
+    const step1 = stepSummitEnvSwap(envS, { envSlot: 'sunrise', hasSunrise: true, hasDawn: true, dt: 0.016 });
+    assert.equal(step1.swapTo, null, 'HDRI swap must damp down before switching environment to prevent 1-frame specular pop');
+    assert.ok(step1.swapMul < 0.85, 'HDRI swapMul must drop smoothly on pending switch');
+    let switched = false;
+    for (let k = 0; k < 20; k++) {
+      const st = stepSummitEnvSwap(envS, { envSlot: 'sunrise', hasSunrise: true, hasDawn: true, dt: 0.025 });
+      if (st.swapTo === 'sunrise') switched = true;
+    }
+    assert.equal(switched, true, 'HDRI swap must complete smoothly once damped');
+    const goldenHallSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/summit-golden-hall.js'), 'utf8');
+    assert.ok(goldenHallSrc.includes("'#include <tonemapping_fragment>'"), 'summit-golden-hall must inject linear dawn/mist hook before #include <tonemapping_fragment>');
+    const matSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/materials.js'), 'utf8');
+    assert.ok(!matSrc.includes('pow((vDir.y'), 'skyDomeMat must not call pow(negative, 2.0) (GLSL ES UB NaN)');
+    const summitWalkSrc = fs.readFileSync(path.join(ROOT, 'web/js/opening/summit-walk.js'), 'utf8');
+    assert.ok(summitWalkSrc.includes('VIEW = 0.92') && !summitWalkSrc.includes('state.currentP >= 0.85'), 'summit-walk must hand off at VIEW=0.92 without pre-0.92 speed boost during #34 dawn');
+    assert.ok(cloudIp.starPoints, 'cloudIp must expose starPoints for #32 summit recall');
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
@@ -1179,6 +1289,7 @@ async function testCfPhase() {
     'css/epilogue-shichen.css',
     'css/figurine-shop.css',
     'css/prologue.css',
+    'css/summit-recall.css',
     'js/v7-opening.js',
     'js/v7-acts34.js',
     'js/v7-audio-engine.js',
@@ -1204,6 +1315,10 @@ async function testCfPhase() {
     'js/opening/ip-shaders.js',
     'js/opening/bagua-cursor.js',
     'js/opening/gltf-loader.js',
+    'js/opening/summit-dawn.js',
+    'js/opening/summit-walk.js',
+    'js/opening/summit-ink.js',
+    'js/opening/summit-recall.js',
     'js/opening/adaptive-quality.js',
     'js/opening/staged-preloader.js',
     'js/opening/hud-and-inspect.js',
@@ -1254,7 +1369,7 @@ async function testCfPhase() {
   assert.ok(distIndex.toString('utf8').trimStart().startsWith('<!DOCTYPE html>'), 'dist/index.html must contain real HTML');
   assert.ok(distIndex.equals(webHtml), 'dist/index.html must match web/v7-opening.html byte-for-byte');
   assert.ok(fs.readFileSync(path.join(distDir, 'v7-opening.html')).equals(webHtml), 'dist/v7-opening.html must match web/v7-opening.html');
-  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css', 'css/figurine-shop.css', 'css/prologue.css']) {
+  for (const rel of ['css/base-hud.css', 'css/inspect-stage.css', 'css/epilogue-shichen.css', 'css/figurine-shop.css', 'css/prologue.css', 'css/summit-recall.css']) {
     assert.ok(
       fs.readFileSync(path.join(distDir, rel)).equals(fs.readFileSync(path.join(ROOT, 'public', rel))),
       `dist/${rel} must match public/${rel} byte-for-byte`

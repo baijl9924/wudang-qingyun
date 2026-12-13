@@ -288,7 +288,7 @@ export function computePrologueMixCurve(pos, dissolveStart = 3.0, maxPos = 3.45)
  * Pure equal-power 4-Act crossfade & spatial ambience weights for the 3D Main Stage.
  */
 export function computeScene3DMixWeights({
-  currentP, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix = 0, hasAct3 = false
+  currentP, morningMix, nanyanEnter, nanyanMix, mistGateMix, summitMix, hallInteriorMix = 0, hasAct3 = false, windScale = 1.0
 }) {
   const hallMix = clamp(hallInteriorMix || 0, 0, 1);
   // Equal-power 4-Act crossfade weights (Act 1 Ripples -> Act 2 Zixiao -> Act 3 Nanyan Eastern Thought -> Act 4 Summit Water Lily)
@@ -316,7 +316,8 @@ export function computeScene3DMixWeights({
   // Natural spatial ambience (calibrated to mastered seamless stereo loops + Zixiao Hall interior acoustic shelter!)
   const hallWindDuck = 1.0 - hallMix * 0.62;
   const wStream = lerp(0.14, 0.022, u12) * (1.0 - nanyanEnter * 0.88) * (1.0 - u34 * 0.95) * (1.0 - hallMix * 0.75);
-  const wWind = (0.008 + nanyanMix * 0.14 + mistGateMix * 0.17 + summitMix * 0.085) * hallWindDuck;
+  const safeWindScale = Number.isFinite(windScale) ? clamp(windScale, 0.35, 1.45) : 1.0;
+  const wWind = (0.008 + nanyanMix * 0.14 + mistGateMix * 0.17 + summitMix * 0.085) * hallWindDuck * safeWindScale;
 
   return { hallMix, wAct1, wAct23, wAct3, wAct4, desiredPrimary, wStream, wWind };
 }

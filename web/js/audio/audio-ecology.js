@@ -11,9 +11,44 @@ import {
   PENTATONIC_RATES,
   EPS_FLOOR,
   clamp
-} from './audio-constants.js?v=2';
+} from './audio-constants.js?v=3';
 
 export const audioEcologyMethods = {
+  _registerActiveOneShot(endNode, nodes = [], { startAt = -Infinity, fadeGain = null, oscs = null } = {}) {
+    if (!endNode) return;
+    const stopTargets = oscs || nodes;
+    const stopEntry = {
+      startAt,
+      done: false,
+      stop: () => {
+        if (stopEntry.done) return;
+        stopEntry.done = true;
+        this._activeCueStops?.delete?.(stopEntry);
+        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+        const now = this.ctx ? this.ctx.currentTime : 0;
+        if (fadeGain) {
+          try { fadeGain.gain.cancelScheduledValues?.(now); fadeGain.gain.setValueAtTime(EPS_FLOOR, now); } catch (_) {}
+        }
+        for (const n of stopTargets) {
+          try { if (typeof n.stop === 'function') n.stop(now); } catch (_) {}
+        }
+        for (const n of nodes) {
+          try { n.disconnect(); } catch (_) {}
+        }
+      }
+    };
+    if (!this._activeCueStops) this._activeCueStops = new Set();
+    this._activeCueStops.add(stopEntry);
+    this.activeOneShotCount += 1;
+    endNode.onended = () => {
+      if (stopEntry.done) return;
+      stopEntry.done = true;
+      this._activeCueStops?.delete?.(stopEntry);
+      this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+      for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
+    };
+  },
+
   /**
    * 9. Zero-byte Physical-Modeled Nanyan Flying Squirrel Trill / Chirp (南岩小飞鼠清啼)
    *    Accepts either ({ pan, intensity, variant }) or positional (pan, intensity).
@@ -65,14 +100,8 @@ export const audioEcologyMethods = {
         allNodes.push(osc, g);
         lastOsc = osc;
       }
-      this.activeOneShotCount += 1;
       if (lastOsc) {
-        lastOsc.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of allNodes) { try { n.disconnect(); } catch (_) {} }
-          try { bp.disconnect(); } catch (_) {}
-          try { panner.disconnect(); } catch (_) {}
-        };
+        this._registerActiveOneShot(lastOsc, [...allNodes, bp, panner]);
       }
     } catch (_) {}
   },
@@ -129,16 +158,7 @@ export const audioEcologyMethods = {
       vibG.connect(osc1.frequency);
 
       osc1.connect(formant);
-      this.activeOneShotCount += 1;
-      osc1.onended = () => {
-        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        try { osc1.disconnect(); } catch (_) {}
-        try { vib.disconnect(); } catch (_) {}
-        try { vibG.disconnect(); } catch (_) {}
-        try { formant.disconnect(); } catch (_) {}
-        try { env.disconnect(); } catch (_) {}
-        try { panner.disconnect(); } catch (_) {}
-      };
+      this._registerActiveOneShot(osc1, [osc1, vib, vibG, formant, env, panner]);
       osc1.start(now);
       vib.start(now);
       osc1.stop(now + dur + 0.04);
@@ -227,32 +247,11 @@ export const audioEcologyMethods = {
       }
 
       if (longestOsc) {
-        this.activeOneShotCount += 1;
-        let cleaned = false;
-        const cleanup = () => {
-          if (cleaned) return;
-          cleaned = true;
-          this._activeCueStops?.delete(cueEntry);
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-        };
-        const cueEntry = {
-          startAt: t0,
-          stop: () => {
-            if (cleaned) return;
-            try {
-              const now = ctx.currentTime;
-              if (out) { out.gain.cancelScheduledValues?.(now); out.gain.setValueAtTime(EPS_FLOOR, now); }
-              for (const o of oscs) { try { o.stop(now); } catch (_) {} }
-            } catch (_) {}
-            cleanup();
-          }
-        };
-        if (trackAsCue) {
-          if (!this._activeCueStops) this._activeCueStops = new Set();
-          this._activeCueStops.add(cueEntry);
-        }
-        longestOsc.onended = cleanup;
+        this._registerActiveOneShot(longestOsc, nodes, {
+          startAt: trackAsCue ? t0 : -Infinity,
+          fadeGain: out,
+          oscs
+        });
       }
     } catch (_) {
       for (const o of oscs) { try { o.stop(); } catch (_) {} }
@@ -359,33 +358,11 @@ export const audioEcologyMethods = {
         nodes.push(ns, bp, ng);
       }
 
-      this.activeOneShotCount += 1;
-      let cleaned = false;
-      const cleanup = () => {
-        if (cleaned) return;
-        cleaned = true;
-        this._activeCueStops?.delete(cueEntry);
-        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-      };
-      const cueEntry = {
-        startAt: t0,
-        stop: () => {
-          if (cleaned) return;
-          try {
-            const now = ctx.currentTime;
-            env.gain.cancelScheduledValues?.(now);
-            env.gain.setValueAtTime(EPS_FLOOR, now);
-            for (const o of oscs) { try { o.stop(now); } catch (_) {} }
-          } catch (_) {}
-          cleanup();
-        }
-      };
-      if (trackAsCue) {
-        if (!this._activeCueStops) this._activeCueStops = new Set();
-        this._activeCueStops.add(cueEntry);
-      }
-      osc1.onended = cleanup;
+      this._registerActiveOneShot(osc1, nodes, {
+        startAt: trackAsCue ? t0 : -Infinity,
+        fadeGain: env,
+        oscs
+      });
       lfo.start(t0);
       osc1.start(t0);
       osc2.start(t0);
@@ -444,24 +421,30 @@ export const audioEcologyMethods = {
     this._playGuqinHarmonicNote(880.00, { delaySec: 0.52, gain: 0.12, pan:  0.14, dur: 3.0, trackAsCue: true }); // A5
     this._playGuqinHarmonicNote(1174.66, { delaySec: 0.78, gain: 0.10, pan: 0.32, dur: 3.6, trackAsCue: true }); // D6
     this._scheduleCueTimer(460, () => {
-      this.playDaoistQing({ gain: 0.22, rate: PENTATONIC_RATES.QING_G4, pan: 0.12 });
+      if (this.currentProgress < 0.72) {
+        this.playDaoistQing({ gain: 0.22, rate: PENTATONIC_RATES.QING_G4, pan: 0.12 });
+      }
     });
   },
 
   /**
    * Act 4 Signature Climax Cue（「破云见金殿 · 大岳破晓」）:
-   * Triggered when breaking out of the Three Heaven Gates mist onto the 1612m Golden Summit.
+   * Triggered once when breaking out of Three Heaven Gates mist onto the copper ridge.
    */
   playSummitCloudBreakClimax() {
-    if (!this.ctx || !this.soundOn) return;
+    if (!this.ctx || !this.soundOn || this.sceneMode !== 'scene3d') return;
     const now = this.ctx.currentTime;
     if (now - this.lastSummitClimaxTs < 12.0) return;
     this.lastSummitClimaxTs = now;
     this.cancelPendingCues();
+    // Give the 88%–92% quiet Xuanwu viewing zone generous breathing room after the cloud-break phrase
+    this.nextEcologyAtSec = Math.max(this.nextEcologyAtSec || 0, Math.max(0, this._lastEcoUpdateSec || 0) + 18.0);
 
     this.playTempleBell({ gain: 0.50, rate: PENTATONIC_RATES.BELL_G2, pan: -0.05, duckDb: -3.2 });
     this._scheduleCueTimer(640, () => {
-      this.playTempleBell({ gain: 0.25, rate: PENTATONIC_RATES.BELL_D3, pan: 0.18, duckDb: 0 });
+      if (this.currentProgress >= 0.76) {
+        this.playTempleBell({ gain: 0.25, rate: PENTATONIC_RATES.BELL_D3, pan: 0.18, duckDb: 0 });
+      }
     });
 
     // D-minor pentatonic Guqin shimmer + lyrical high-mountain Bamboo Xiao ascent (100% locked to Water Lily Dm!)
@@ -476,7 +459,9 @@ export const audioEcologyMethods = {
     ], { baseGain: 0.088, pan: -0.10, trackAsCue: true });
 
     this._scheduleCueTimer(1850, () => {
-      this.playCraneCall({ pan: 0.46, intensity: 0.34 });
+      if (this.currentProgress >= 0.78) {
+        this.playCraneCall({ pan: 0.46, intensity: 0.34 });
+      }
     });
   },
 
@@ -513,13 +498,7 @@ export const audioEcologyMethods = {
         nodes.push(osc, eg);
         lastOsc = osc;
       }
-      if (lastOsc) {
-        this.activeOneShotCount += 1;
-        lastOsc.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-        };
-      }
+      if (lastOsc) this._registerActiveOneShot(lastOsc, nodes);
     } catch (_) {}
   },
 
@@ -558,13 +537,7 @@ export const audioEcologyMethods = {
         nodes.push(osc, bp, eg);
         lastOsc = osc;
       }
-      if (lastOsc) {
-        this.activeOneShotCount += 1;
-        lastOsc.onended = () => {
-          this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-          for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
-        };
-      }
+      if (lastOsc) this._registerActiveOneShot(lastOsc, nodes);
     } catch (_) {}
   },
 
@@ -599,11 +572,7 @@ export const audioEcologyMethods = {
       bp.connect(env);
       env.connect(panner);
       panner.connect(this.sfxBus);
-      this.activeOneShotCount += 1;
-      src.onended = () => {
-        this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
-        for (const n of [src, bp, env, panner]) { try { n.disconnect(); } catch (_) {} }
-      };
+      this._registerActiveOneShot(src, [src, bp, env, panner]);
       src.start(t0, Math.random() * 0.8, dur + 0.05);
     } catch (_) {}
   },
@@ -635,7 +604,7 @@ export const audioEcologyMethods = {
       if (hallMix > 0.45) return;
       if (this._ecoStep % 2 === 0) this._playDistantTempleMuyu(side * 0.48);
       else this._playMountainBirdCall(side * 0.54);
-    } else if (altitudeM < 1460 || currentP < 0.80) {
+    } else if (altitudeM < 1600 || currentP < 0.88) {
       // Act 3: Nanyan Cliff & Ancient Cliff Trail
       if (this._ecoStep % 2 === 0) this._playPineSwell(side);
       else this.playCraneCall({ pan: side * 0.52, intensity: 0.30 });
@@ -649,39 +618,3 @@ export const audioEcologyMethods = {
     }
   }
 };
-
-const _smoothstep = (x, e0, e1) => {
-  const t = clamp((x - e0) / (e1 - e0), 0, 1);
-  return t * t * (3 - 2 * t);
-};
-
-export function resolveTerraceChimeTransition(prevTier, {
-  atmoP = 0,
-  morningMix,
-  nanyanEnter,
-  summitMix,
-  audioOn = true,
-  inEpilogue = false
-} = {}) {
-  const mMix = typeof morningMix === 'number' ? morningMix : _smoothstep(atmoP, 0.34, 0.48);
-  const nEnter = typeof nanyanEnter === 'number' ? nanyanEnter : _smoothstep(atmoP, 0.54, 0.64);
-  const sMix = typeof summitMix === 'number' ? summitMix : _smoothstep(atmoP, 0.735, 0.875);
-  let nextTier = Number.isFinite(prevTier) ? prevTier : 0;
-  const inSummitZone = sMix > 0.46;
-  const inZixiaoZone = mMix > 0.52 && nEnter < 0.35 && sMix < 0.15;
-
-  if (!audioOn || inEpilogue) {
-    if (inSummitZone) nextTier = Math.max(nextTier, 2);
-    else if (mMix > 0.52 || nEnter >= 0.35) nextTier = Math.max(nextTier, 1);
-    if (atmoP < 0.62 && nextTier >= 2) nextTier = 1;
-    if (atmoP < 0.20) nextTier = 0;
-    return { nextTier, cue: null };
-  }
-
-  if (inSummitZone && nextTier < 2) return { nextTier: 2, cue: 'summit' };
-  if (inZixiaoZone && nextTier < 1) return { nextTier: 1, cue: 'zixiao' };
-  if (nEnter >= 0.35 && nextTier < 1) return { nextTier: 1, cue: null };
-  if (atmoP < 0.20) return { nextTier: 0, cue: null };
-  if (atmoP < 0.62 && nextTier >= 2) return { nextTier: 1, cue: null };
-  return { nextTier, cue: null };
-}

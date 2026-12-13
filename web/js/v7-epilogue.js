@@ -9,8 +9,8 @@
 
 import { preloadShichenArtworks } from './v7-shichen-card.js?v=18';
 import { trapDialogFocus } from './epilogue/epilogue-data.js?v=3';
-import { createSealAndModalController } from './epilogue/seal-ritual.js?v=3';
-import { createAtlasAndRoutesController } from './epilogue/atlas-and-routes.js?v=4';
+import { createSealAndModalController } from './epilogue/seal-ritual.js?v=4';
+import { createAtlasAndRoutesController } from './epilogue/atlas-and-routes.js?v=5';
 
 export function initV7Epilogue({
   onReturnTo3D = () => {},

@@ -4,7 +4,7 @@
  * 5-Volume Hairline Travel Index Accordion & Lazy-Loaded 3D Figurine Shop Mount
  */
 
-import { wudangAudio } from '../v7-audio-engine.js?v=8';
+import { wudangAudio } from '../v7-audio-engine.js?v=9';
 import {
   REALM_CHAPTERS,
   mapAtlasItemFilter,
@@ -112,7 +112,7 @@ export function createAtlasAndRoutesController({
       shopObserver = null;
     }
     if (!figurineShopPromise) {
-      figurineShopPromise = import('../v7-figurine-shop.js?v=11')
+      figurineShopPromise = import('../v7-figurine-shop.js?v=12')
         .then((mod) => {
           const initShop = mod?.initWudangFigurineShop;
           if (typeof initShop !== 'function') return null;

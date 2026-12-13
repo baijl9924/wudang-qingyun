@@ -69,9 +69,8 @@ export function createSummitWalk(state, reduced) {
     if (!dy || ignoreWheel) return false;
     if (state.currentP < VIEW || (state.currentP === VIEW && dy < 0)) {
       strength = Math.max(strength, amount);
-      const tail = state.currentP >= 0.85 && dy > 0;
-      const lead = tail ? 0.045 : 0.031;
-      const d = clamp(dy, -90, 90) * (tail ? 0.00026 : 0.00015);
+      const lead = 0.031;
+      const d = clamp(dy, -90, 90) * 0.00015;
       const goal = state.currentP >= 0.90 && (state.targetP - state.currentP) * d < 0
         ? state.currentP : state.targetP;
       state.targetP = clamp(goal + d, Math.max(0, state.currentP - lead), Math.min(VIEW, state.currentP + lead));

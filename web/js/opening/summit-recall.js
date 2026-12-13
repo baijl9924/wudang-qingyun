@@ -58,6 +58,7 @@ export function createSummitRecall({
     }
   }
   function light(p, saver) {
+    if (!star) return;
     const show = !prefersReduced && p < HIT;
     if (!show) { star.style.opacity = '0'; return; }
     if (!captured) { captureSource(); captured = true; }
@@ -65,8 +66,10 @@ export function createSummitRecall({
     end.copy(landing).project(camera);
     const u = smooth(p, 0.928, HIT);
     const bow = Math.sin(Math.PI * u);
-    const x = (1 + start.x * (1-u) + end.x * u) * innerWidth * 0.5 + bow * Math.min(innerWidth * 0.22, innerHeight * 0.32);
-    const y = (1 - start.y * (1-u) - end.y * u) * innerHeight * 0.5;
+    const vw = window.innerWidth || 1440;
+    const vh = window.innerHeight || 900;
+    const x = (1 + start.x * (1-u) + end.x * u) * vw * 0.5 + bow * Math.min(vw * 0.22, vh * 0.32);
+    const y = (1 - start.y * (1-u) - end.y * u) * vh * 0.5;
     star.style.opacity = smooth(p, VIEW, 0.926);
     star.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${u * 62 - 19}deg)`;
     star.style.setProperty('--trail', saver ? '0px' : `${bow * 46}px`);
@@ -86,7 +89,7 @@ export function createSummitRecall({
         uMemory.value.x = -1;
         captured = false;
         document.body.classList.remove('summit-water');
-        verse.setAttribute('aria-hidden', 'true');
+        verse?.setAttribute('aria-hidden', 'true');
       }
     }
     if (!show) return;
@@ -114,10 +117,12 @@ export function createSummitRecall({
     const fade = holding ? 0 : 1;
     const a = fade * smooth(p, CLEAR, 0.977);
     const b = fade * smooth(p, 0.975, 0.982);
-    verse.style.opacity = a;
-    verse.lastElementChild.style.opacity = b;
-    const hidden = b < 0.5 ? 'true' : 'false';
-    if (verse.getAttribute('aria-hidden') !== hidden) verse.setAttribute('aria-hidden', hidden);
+    if (verse) {
+      verse.style.opacity = a;
+      if (verse.lastElementChild) verse.lastElementChild.style.opacity = b;
+      const hidden = b < 0.5 ? 'true' : 'false';
+      if (verse.getAttribute('aria-hidden') !== hidden) verse.setAttribute('aria-hidden', hidden);
+    }
   }
   return {
     pitch: p => smooth(p, 0.927, HIT) * (1 - smooth(p, CLEAR, SEAL)) * 0.087,

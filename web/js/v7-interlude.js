@@ -13,7 +13,7 @@ import {
 } from './interlude/interlude-config.js?v=4';
 import { createPlateStore } from './interlude/interlude-media.js?v=3';
 import { createFilmStage } from './interlude/film-stage.js?v=4';
-import { createInterludeAudio } from './interlude/interlude-audio.js?v=4';
+import { createInterludeAudio } from './interlude/interlude-audio.js?v=5';
 import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=7';
 
 export { bindFullscreen };

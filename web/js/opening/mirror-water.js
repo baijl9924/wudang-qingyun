@@ -31,7 +31,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
   ` : '';
   const ancientFragmentBlock = enableAncientMap ? /* glsl */ `
         // Terrace 1 Ancient Water Mirror (Issue #33): local world-anchored Ming《武当山图》ink ridges behind ripple crests (0 cost when idle!)
-        if (uAncientReady > 0.5 && (t - uLastRevealTime) < 2.62) {
+        if (uAncientReady > 0.5 && t >= uLastRevealTime && (t - uLastRevealTime) < 2.62) {
           float revealAmt = 0.0;
           for (int j = 0; j < 6; j++) {
             vec4 rv = uRevealWaves[j];
@@ -91,6 +91,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       textureMatrix: { value: null },
       uNormalMap: { value: null },
       uTime: { value: 0 },
+      uMotion: { value: prefersReduced ? 0.0 : 1.0 },
       uRipples: { value: ripples },
       uCursorWorld: { value: new THREE.Vector3(999, yPos, 999) },
       uFogColor: { value: fogAct1.clone() },
@@ -124,6 +125,7 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
       uniform sampler2D tDiffuse;
       uniform sampler2D uNormalMap;
       uniform float uTime;
+      uniform float uMotion;
       uniform vec4 uRipples[12];
       uniform vec3 uCursorWorld;
       uniform vec3 uFogColor;
@@ -159,16 +161,17 @@ function makeMirrorWater(width, length, yPos, zCenter, xCenter = 0, circleRadius
         float camDist = length(cameraPosition - vWorldPos);
         float detailFade = 1.0 - smoothstep(5.0, 28.0, camDist);
 
-        // Dual-scroll periodic FFT water normal map
-        vec2 n1 = texture2D(uNormalMap, p * 0.14 + vec2(t * 0.011, t * 0.016)).rg * 2.0 - 1.0;
-        vec2 n2 = texture2D(uNormalMap, p * 0.25 - vec2(t * 0.009, t * 0.013)).rg * 2.0 - 1.0;
+        // Dual-scroll periodic FFT water normal map (freezes ambient drift under prefers-reduced-motion while keeping click ripples/reveals live!)
+        float wt = t * uMotion;
+        vec2 n1 = texture2D(uNormalMap, p * 0.14 + vec2(wt * 0.011, wt * 0.016)).rg * 2.0 - 1.0;
+        vec2 n2 = texture2D(uNormalMap, p * 0.25 - vec2(wt * 0.009, wt * 0.013)).rg * 2.0 - 1.0;
         vec2 nMix = n1 * 0.65 + n2 * (0.35 * detailFade);
         vec2 distort = nMix * 0.0085;
 
         // Interactive cursor & click concentric ripples (strict GLSL ES NaN-safe + idle skip!)
         float glint = 0.0;
         float inkTrough = 0.0;
-        if (t - uLastRippleTime < 3.7) {
+        if (t >= uLastRippleTime && t - uLastRippleTime < 3.7) {
           for (int i = 0; i < 12; i++) {
             vec4 rp = uRipples[i];
             float age = t - rp.z;

@@ -623,10 +623,10 @@ dirLight.castShadow = true;
 dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
 dirLight.shadow.camera.near = 2;
 dirLight.shadow.camera.far = 96;
-dirLight.shadow.camera.left = -26;
-dirLight.shadow.camera.right = 26;
-dirLight.shadow.camera.top = 26;
-dirLight.shadow.camera.bottom = -26;
+dirLight.shadow.camera.left = -30;
+dirLight.shadow.camera.right = 30;
+dirLight.shadow.camera.top = 30;
+dirLight.shadow.camera.bottom = -30;
 dirLight.shadow.bias = -0.0005;
 dirLight.shadow.normalBias = 0.036;
 dirLight.shadow.radius = 2.6;
@@ -659,7 +659,8 @@ const skyDomeMat = new THREE.ShaderMaterial({
     uSkyDawn: { value: skyDawnTex },
     uTime: { value: 0.0 },
     uMorningMix: { value: 0.0 },
-    uDawnMix: { value: 0.0 }
+    uDawnMix: { value: 0.0 },
+    uRimWarm: { value: 0.0 }, uColdMist: { value: 0.0 }, uFogColor: { value: fogAct1.clone() }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -676,6 +677,7 @@ const skyDomeMat = new THREE.ShaderMaterial({
     uniform float uTime;
     uniform float uMorningMix;
     uniform float uDawnMix;
+    uniform float uRimWarm, uColdMist; uniform vec3 uFogColor;
     varying vec2 vUv;
     varying vec3 vDir;
     void main() {
@@ -697,16 +699,20 @@ const skyDomeMat = new THREE.ShaderMaterial({
       vec3 zenithCol = mix(vec3(0.28, 0.44, 0.62), vec3(0.54, 0.49, 0.48), uDawnMix);
       col = mix(col, zenithCol, poleFade);
 
-      // Tight low horizon haze blended smoothly into Golden Summit warm sunrise rim
-      float horArg = vDir.y / 0.105;
+      // Tight low horizon haze: warms forward cloud seam first (uRimWarm), keeping shadow sky cool slate
+      float horArg = vDir.y / 0.16;
       float horBand = exp(-(horArg * horArg));
-      vec3 horMist = mix(vec3(0.46, 0.58, 0.69), vec3(0.84, 0.64, 0.42), uDawnMix);
-      col = mix(col, horMist, horBand * mix(0.26, 0.44, uDawnMix));
-
-      // Radiant golden dawn sun-bloom straight ahead behind the Golden Hall at 1612M
       float sunAhead = max(-vDir.z, 0.0);
+      float seamArg = (vDir.y - 0.14) / 0.11;
+      float seamMask = sunAhead * sunAhead * sunAhead * exp(-(seamArg * seamArg));
+      vec3 horMist = mix(vec3(0.46, 0.58, 0.69), vec3(0.84, 0.64, 0.42), max(uDawnMix, uRimWarm * sunAhead * 0.72));
+      col = mix(col, horMist, horBand * mix(0.26, 0.42, max(uDawnMix, uRimWarm * 0.45)));
+      col = mix(col, uFogColor, uColdMist * (0.86 - 0.24 * smoothstep(0.10, 0.65, h)));
+
+      // Stage 2–4 golden horizon seam -> full dawn sun-bloom straight ahead behind Golden Hall
+      float rimSeam = seamMask * uRimWarm * (1.0 - uDawnMix * 0.65);
       float dawnBloom = sunAhead * sunAhead * (1.0 - smoothstep(0.0, 0.52, h)) * uDawnMix;
-      col += vec3(0.28, 0.16, 0.05) * dawnBloom;
+      col += vec3(0.36, 0.21, 0.06) * rimSeam + vec3(0.26, 0.15, 0.05) * dawnBloom;
 
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>

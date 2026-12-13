@@ -3,30 +3,28 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=28';
-import { buildActs3And4 } from './v7-acts34.js?v=46';
-import { wudangAudio, PENTATONIC_RATES, resolveTerraceChimeTransition } from './v7-audio-engine.js?v=8';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=29';
+import { buildActs3And4 } from './v7-acts34.js?v=47';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
-import {
-  TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
-  sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=11';
-import { createOpeningMaterials } from './opening/materials.js?v=14';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=17';
-import { buildMountainEnvironment } from './opening/environment.js?v=20';
+import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS, sampleRoute as sampleRoutePure } from './opening/scene-data.js?v=11';
+import { createOpeningMaterials } from './opening/materials.js?v=15';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=18';
+import { buildMountainEnvironment } from './opening/environment.js?v=21';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=30';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=36';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=31';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=37';
 import { createSummitRecall } from './opening/summit-recall.js?v=1';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=24';
-import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=25';
+import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=3';
+import { computeSummitDawnState, computeRouteAudioState, resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap } from './opening/summit-dawn.js?v=1';
 
 let epilogueModPromise = null;
-const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=26')));
+const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=27')));
 function initLazyV7Epilogue(opts) {
   let real = null, pendTrig = false, pendScroll = false;
   const ensure = () => loadEpilogueMod().then((m) => {
@@ -70,14 +68,14 @@ const earlyRouteBtn = document.getElementById('routeBtn');
 const FOG_ACT1 = new THREE.Color(0xc4d4e0);      // 卯时晓雾 · 微暖天青岚
 const FOG_ACT2 = new THREE.Color(0xcadbe7);      // 辰时晴岚 · 宣纸清天光
 const FOG_ACT3 = new THREE.Color(0xa6bccd);      // 巳时南岩 · 深邃青黛崖岚
-const FOG_MIST_GATE = new THREE.Color(0xe6d4ba); // 三天门暖金流云微曦
+const FOG_MIST_GATE = new THREE.Color(0xa2b6c8); // 三天门冷雾（青灰不过白，近阶清晰）
 const FOG_ACT4 = new THREE.Color(0xe4cca8);      // 金顶破晓晨霞（克制不过曝）
 
 const state = {
   entered: false,
   targetP: 0.0,
   currentP: 0.0,
-  prevP: 0.0,
+  prevP: 0.0, jumpTargetP: null,
   inspecting: null,
   beamsExploded: false,
   beamsExplodeVal: 0.0,
@@ -193,7 +191,7 @@ const maxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 const adaptiveQuality = createAdaptiveQualityController({ isMobile, maxDpr });
 let curDpr = maxDpr, renderer = null, scene = null, camera = null, pmremGen = null;
 let envFallbackRt = null, envDawnRt = null, envSunriseRt = null;
-let envFallbackTex = null, envDawnTex = null, envSunriseTex = null, activeEnvKey = 'fallback';
+let envFallbackTex = null, envDawnTex = null, envSunriseTex = null; const envSwapState = { activeKey: 'fallback', swapMul: 1.0 };
 let dawnHdriRequested = false, dawnHdriReady = false, sunriseHdriRequested = false, postHeroPreloaded = false, iblGen = 0;
 let sunriseHdriTimer = 0, assetsFallbackTimer = 0, preloadTimeoutTimer = 0;
 let hdrLoader = null, loadMgr = null, texLoader = null, deferredTexLoader = null, maxAniso = 4;
@@ -243,7 +241,7 @@ function ensureEnvironmentIbl() {
   envFallbackRt = pmremGen.fromScene(roomEnv, 0.04);
   roomEnv.dispose();
   envFallbackTex = envFallbackRt.texture;
-  if (activeEnvKey === 'fallback') scene.environment = envFallbackTex;
+  if (envSwapState.activeKey === 'fallback') scene.environment = envFallbackTex;
 }
 
 function ensureDawnHdri() {
@@ -259,7 +257,7 @@ function ensureDawnHdri() {
     envDawnRt = pmremGen.fromEquirectangular(hdr);
     envDawnTex = envDawnRt.texture;
     hdr.dispose();
-    if (activeEnvKey === 'fallback' && scene) { scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; activeEnvKey = 'dawn'; }
+    if (envSwapState.activeKey === 'fallback' && scene) { scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; envSwapState.activeKey = 'dawn'; }
   }, undefined, () => { dawnHdriReady = true; });
 }
 
@@ -282,7 +280,7 @@ function rebuildIblAfterContextRestore() {
   iblGen += 1; const wantDawn = dawnHdriRequested, wantSunrise = sunriseHdriRequested;
   envFallbackRt?.dispose?.(); envDawnRt?.dispose?.(); envSunriseRt?.dispose?.(); pmremGen?.dispose?.();
   pmremGen = envFallbackRt = envDawnRt = envSunriseRt = envFallbackTex = envDawnTex = envSunriseTex = null;
-  dawnHdriRequested = dawnHdriReady = sunriseHdriRequested = false; activeEnvKey = 'fallback'; if (scene) scene.environmentRotation.y = 0.0;
+  dawnHdriRequested = dawnHdriReady = sunriseHdriRequested = false; envSwapState.activeKey = 'fallback'; envSwapState.swapMul = 1.0; if (scene) scene.environmentRotation.y = 0.0;
   ensureEnvironmentIbl();
   if (wantDawn) ensureDawnHdri();
   if (wantSunrise) ensureSunriseHdri();
@@ -296,7 +294,7 @@ function update3DLightCurtains(t, dt) {
     camera, raycaster,
     mouseNdc: state.mouseNdc,
     mouseSmooth: state.mouseSmooth,
-    archPortalMat, archPortalMesh, state
+    archPortalMat, archPortalMesh, state, reducedMotion: prefersReduced
   });
 }
 
@@ -321,9 +319,12 @@ const tintAct4 = new THREE.Color(0x988164);
 window.addEventListener('resize', () => {
   if (!renderer || !camera) return;
   camera.aspect = window.innerWidth / window.innerHeight;
+  const rP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
+  camera.fov = computeSummitCameraFov(rP, { aspect: camera.aspect, inspecting: Boolean(state.inspecting), sealChargeCur: state.sealChargeCur, vel: 0, reducedMotion: prefersReduced });
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   postFx?.resize(window.innerWidth, window.innerHeight);
+  if (state.entered && !state.inEpilogue && !state.interludeActive && scrollCtrl) scrollCtrl.syncWindowScroll(state.targetP * scrollCtrl.getTrackMaxScroll(), 360);
   ScrollTrigger.refresh();
 });
 
@@ -377,7 +378,11 @@ function mainAnimationTick() {
     state.currentP += (state.targetP - state.currentP) * (1.0 - Math.exp(-dampRate * dt));
   }
   const vel = prefersReduced ? 0 : Math.abs(state.currentP - state.prevP) / Math.max(dt, 0.001);
+  const prevRouteP = state.prevP;
   state.prevP = state.currentP;
+  const jumpTargetNow = state.jumpTargetP;
+  const isProgrammaticJump = typeof jumpTargetNow === 'number';
+  if (isProgrammaticJump && Math.abs(state.currentP - jumpTargetNow) < 0.012) state.jumpTargetP = null;
 
   // 3. Camera spline pose & FOV bloom
   const sample = sampleRoute(state.currentP);
@@ -412,9 +417,8 @@ function mainAnimationTick() {
   camera.updateMatrixWorld();
 
   state.sealChargeCur = prefersReduced ? (state.sealCharge || 0) : THREE.MathUtils.damp(state.sealChargeCur, state.sealCharge || 0, 7.5, dt);
-  const cliffFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.54, 0.64) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.73, 0.80)) * 2.4;
-  const summitFovBoost = THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.92) * 5.8 - state.sealChargeCur * 2.6;
-  const targetFov = state.inspecting ? 38.0 : (44.5 + cliffFovBoost + summitFovBoost + Math.min(vel * 6.5, 2.0));
+  const fovP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
+  const targetFov = computeSummitCameraFov(fovP, { aspect: camera.aspect, inspecting: Boolean(state.inspecting), sealChargeCur: state.sealChargeCur, vel, reducedMotion: prefersReduced });
   if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov = prefersReduced ? targetFov : camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.2);
     camera.updateProjectionMatrix();
@@ -439,36 +443,40 @@ function mainAnimationTick() {
     (activeTIdx === 2 && camera.position.z < -67.5 && camera.position.z > -81.1) ||
     (activeTIdx === 3 && camera.position.z < -122 && camera.position.z > -161.5) ||
     (activeTIdx === 4 && camera.position.z < -185);
-  if (vel > 0.010 && t - lastWakeTs > 0.42 && onMirrorPool && state.currentP < 0.94) {
-    triggerRipple(activeMirrorNow, camera.position.x, camera.position.z - 2.4, 0.42, t);
-    lastWakeTs = t;
+  if (!prefersReduced && vel > 0.010 && t - lastWakeTs > 0.42 && onMirrorPool && state.currentP < 0.94) {
+    triggerRipple(activeMirrorNow, camera.position.x, camera.position.z - 2.4, 0.42, t); lastWakeTs = t;
   }
-  if (activeTIdx === 1 && t - lastCascadeRipple > 0.65) {
-    triggerRipple(mirrorTerrace1, -3.9, STAIR_Z0 + 0.6, 0.46, t);
-    triggerRipple(mirrorTerrace1, 3.9, STAIR_Z0 + 0.6, 0.46, t);
-    lastCascadeRipple = t;
+  if (!prefersReduced && activeTIdx === 1 && t - lastCascadeRipple > 0.65) {
+    triggerRipple(mirrorTerrace1, -3.9, STAIR_Z0 + 0.6, 0.46, t); triggerRipple(mirrorTerrace1, 3.9, STAIR_Z0 + 0.6, 0.46, t); lastCascadeRipple = t;
   }
 
-  // 5. 5-Act Atmospheric Progression, Sun, Dynamic Shadow Frustum & Dual HDRI Swap
+  // 5. 5-Act Atmospheric Progression & Scroll-Driven 5-Stage Golden Summit Dawn (#34)
+  const lowTier = adaptiveQuality.getTier?.() === 'saver';
   const targetAtmoP = (state.inspecting && typeof state.inspecting.viewP === 'number') ? state.inspecting.viewP : state.currentP;
   state.atmoP = (prefersReduced || typeof state.atmoP !== 'number')
     ? targetAtmoP
-    : state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-5.5 * dt));
+    : state.atmoP + (targetAtmoP - state.atmoP) * (1.0 - Math.exp(-6.5 * dt));
   const morningMix = THREE.MathUtils.smoothstep(state.atmoP, 0.34, 0.48);
   const nanyanEnter = THREE.MathUtils.smoothstep(state.atmoP, 0.54, 0.64);
-  const summitMix = THREE.MathUtils.smoothstep(state.atmoP, 0.735, 0.875);
+  const dawn = computeSummitDawnState(state.atmoP, { reducedMotion: prefersReduced, lowTier });
+  const routeDawn = (state.inspecting || Math.abs(state.atmoP - state.currentP) > 1e-4) ? computeSummitDawnState(state.currentP, { reducedMotion: prefersReduced, lowTier }) : dawn;
+  state.dawnState = routeDawn;
+  const summitMix = dawn.dawnProgress;
   const nanyanMix = nanyanEnter * (1.0 - summitMix);
-  const mistGateMix = Math.exp(-Math.pow((state.atmoP - 0.768) / 0.046, 2));
+  const mistGateMix = dawn.coldMistMix;
+  const warmFogMix = dawn.ridgeGlintMix * 0.28 + dawn.hallBodyMix * 0.72;
+  const warmWaterMix = dawn.ridgeGlintMix * 0.22 + dawn.hallBodyMix * 0.78;
+  const warmLightMix = dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62;
 
   curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
   curFog.lerp(FOG_ACT3, nanyanEnter);
-  curFog.lerp(FOG_ACT4, summitMix);
-  curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.72);
+  curFog.lerp(FOG_ACT4, warmFogMix);
+  curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.78);
 
   let baseDensity = THREE.MathUtils.lerp(0.0044, 0.0036, morningMix);
   baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0042, nanyanEnter);
-  baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0024, summitMix);
-  const finalDensity = THREE.MathUtils.lerp(baseDensity, 0.0112, mistGateMix);
+  baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0024, warmFogMix);
+  const finalDensity = THREE.MathUtils.lerp(baseDensity, dawn.coldMistDensity, mistGateMix);
 
   scene.background.copy(curFog);
   scene.fog.color.copy(curFog);
@@ -476,8 +484,9 @@ function mainAnimationTick() {
 
   curWaterTint.copy(tintAct1).lerp(tintAct2, morningMix);
   curWaterTint.lerp(tintAct3, nanyanEnter);
-  curWaterTint.lerp(tintAct4, summitMix);
+  curWaterTint.lerp(tintAct4, warmWaterMix);
 
+  const animT = prefersReduced ? 0.0 : t;
   for (const m of mirrorTerraces) {
     if (!m.refl.visible) continue;
     const u = m.refl.material.uniforms;
@@ -486,25 +495,25 @@ function mainAnimationTick() {
     u.uFogDensity.value = finalDensity;
     u.uWaterTint.value.copy(curWaterTint);
     u.uCursorWorld.value.copy(state.cursorWorld);
-    u.uMorningMix.value = Math.max(morningMix, summitMix);
+    u.uMorningMix.value = Math.max(morningMix, warmWaterMix);
   }
 
-  const sunX = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.64, -0.44, morningMix), -0.32, summitMix);
-  const sunY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.50, 0.74, morningMix), 0.44, summitMix);
-  const sunZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.36, 0.28, morningMix), -0.82, summitMix);
+  const sunX = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.64, -0.44, morningMix), -0.32, warmLightMix);
+  const sunY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.50, 0.74, morningMix), 0.44, warmLightMix);
+  const sunZ = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.36, 0.28, morningMix), -0.82, warmLightMix);
   curSunDir.set(sunX, sunY, sunZ).normalize();
   curSunColor.setRGB(
-    THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.12, 1.04, morningMix), 1.20, summitMix),
-    THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.95, 0.98, morningMix), 0.94, summitMix),
-    THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.88, morningMix), 0.64, summitMix)
+    THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.12, 1.04, morningMix), 1.20, warmLightMix),
+    THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.95, 0.98, morningMix), 0.94, warmLightMix),
+    THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.76, 0.88, morningMix), 0.64, warmLightMix)
   );
   dirLight.color.setRGB(
-    THREE.MathUtils.lerp(1.0, 1.0, summitMix),
-    THREE.MathUtils.lerp(0.94, 0.85, summitMix),
-    THREE.MathUtils.lerp(0.82, 0.62, summitMix)
+    1.0,
+    THREE.MathUtils.lerp(0.94, 0.85, warmLightMix),
+    THREE.MathUtils.lerp(0.82, 0.62, warmLightMix)
   );
-  dirLight.intensity = THREE.MathUtils.lerp(2.22, 2.42, Math.max(morningMix * 0.45, summitMix));
-  hemiLight.intensity = THREE.MathUtils.lerp(1.06, 1.28, Math.max(morningMix * 0.55, summitMix));
+  dirLight.intensity = THREE.MathUtils.lerp(2.22, prefersReduced ? 2.30 : 2.40, Math.max(morningMix * 0.45, warmLightMix));
+  hemiLight.intensity = THREE.MathUtils.lerp(1.06, prefersReduced ? 1.18 : 1.26, Math.max(morningMix * 0.55, warmLightMix));
   if (artifactSpot) artifactSpot.intensity = camera.position.z > -64.0 ? 24.0 : 0.0;
   envSystem.setTaijiInspectFade?.((state.inspecting?.kind || state.inspecting) === 'taiji_master' ? 1 : 0, dt);
 
@@ -524,48 +533,49 @@ function mainAnimationTick() {
     envSystem.ensureDistantPeakPhotos?.(2);
   }
   if (state.entered && state.audioOn) {
-    syncAudioStemsForProgress(Math.max(state.currentP || 0, state.targetP || 0, state.atmoP || 0), state.inEpilogue);
+    syncAudioStemsForProgress(isProgrammaticJump ? jumpTargetNow : Math.max(state.currentP || 0, state.targetP || 0), state.inEpilogue);
   }
   if (!sunriseHdriRequested && heroReady && state.entered && (state.currentP >= 0.38 || state.targetP >= 0.38 || state.atmoP >= 0.38)) ensureSunriseHdri();
   if (state.entered && (state.currentP >= 0.58 || state.targetP >= 0.58)) epilogue?.ensureLoaded?.();
-  if (summitMix >= 0.16 && envSunriseTex && activeEnvKey !== 'sunrise') {
-    scene.environment = envSunriseTex; scene.environmentRotation.y = 2.38; activeEnvKey = 'sunrise';
-  } else if (summitMix < 0.11 && envDawnTex && activeEnvKey !== 'dawn') {
-    scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; activeEnvKey = 'dawn';
-  }
-  scene.environmentIntensity = THREE.MathUtils.lerp(0.84, 1.18, summitMix) * (1.0 - 0.18 * mistGateMix);
+  const envStep = stepSummitEnvSwap(envSwapState, { envSlot: dawn.envSlot, hasSunrise: Boolean(envSunriseTex), hasDawn: Boolean(envDawnTex), dt, reducedMotion: prefersReduced });
+  if (envStep.swapTo === 'sunrise' && envSunriseTex) { scene.environment = envSunriseTex; scene.environmentRotation.y = 2.38; }
+  else if (envStep.swapTo === 'dawn' && envDawnTex) { scene.environment = envDawnTex; scene.environmentRotation.y = 0.0; }
+  scene.environmentIntensity = THREE.MathUtils.lerp(0.84, prefersReduced ? 1.06 : 1.14, warmLightMix) * (1.0 - 0.26 * mistGateMix) * (1.0 - 0.78 * dawn.envSwapDip) * envStep.swapMul;
 
   for (const am of archMats) {
     am.uniforms.uFogColor.value.copy(curFog);
     am.uniforms.uFogDensity.value = finalDensity;
     am.uniforms.uMorningMix.value = morningMix;
-    am.uniforms.uDawnMix.value = summitMix;
+    am.uniforms.uDawnMix.value = warmLightMix;
     am.uniforms.uSunDir.value.copy(curSunDir);
     am.uniforms.uSunColor.value.copy(curSunColor);
-    if (am.uniforms.uCloudTime) am.uniforms.uCloudTime.value = t;
+    if (am.uniforms.uCloudTime) am.uniforms.uCloudTime.value = animT;
   }
-  cascadeMat.uniforms.uTime.value = t;
-  underCloudMat.uniforms.uTime.value = t;
+  cascadeMat.uniforms.uTime.value = animT;
+  underCloudMat.uniforms.uTime.value = animT;
   for (const mm of mountainMats) {
-    mm.uniforms.uTime.value = t;
+    mm.uniforms.uTime.value = animT;
     mm.uniforms.uFogColor.value.copy(curFog);
     mm.uniforms.uMorningMix.value = morningMix;
-    if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = summitMix;
+    if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = warmLightMix;
+    if (mm.uniforms.uColdMist) mm.uniforms.uColdMist.value = mistGateMix;
   }
-  skylightCloudMat.uniforms.uTime.value = t;
+  skylightCloudMat.uniforms.uTime.value = animT;
   skylightCloudMat.uniforms.uMorningMix.value = morningMix;
-  sunbeamMat.uniforms.uTime.value = t;
-  sunbeamMat.uniforms.uMorningMix.value = Math.max(morningMix, summitMix);
-  moteMat.uniforms.uTime.value = t;
-  moteMat.uniforms.uMorningMix.value = Math.max(morningMix, summitMix);
+  sunbeamMat.uniforms.uTime.value = animT;
+  sunbeamMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
+  moteMat.uniforms.uTime.value = animT;
+  moteMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
   moteMat.uniforms.uPixelRatio.value = curDpr;
-  skyDomeMat.uniforms.uTime.value = t;
+  skyDomeMat.uniforms.uTime.value = animT;
   skyDomeMat.uniforms.uMorningMix.value = morningMix;
-  skyDomeMat.uniforms.uDawnMix.value = summitMix;
+  skyDomeMat.uniforms.uDawnMix.value = warmLightMix * (prefersReduced ? 0.55 : 1.0);
+  skyDomeMat.uniforms.uRimWarm.value = dawn.cloudRimMix * (prefersReduced ? 0.45 : 1.0);
+  skyDomeMat.uniforms.uColdMist.value = mistGateMix; skyDomeMat.uniforms.uFogColor.value.copy(curFog);
   for (const cs of cloudSheets) {
-    cs.mat.uniforms.uTime.value = t;
+    cs.mat.uniforms.uTime.value = animT;
     cs.mat.uniforms.uMorningMix.value = morningMix;
-    cs.mesh.position.x = cs.baseX + Math.sin(t * 0.14 + cs.ph) * 2.0;
+    cs.mesh.position.x = cs.baseX + (prefersReduced ? 0.0 : Math.sin(t * 0.14 + cs.ph) * 2.0);
   }
 
   if (acts34) {
@@ -573,7 +583,7 @@ function mainAnimationTick() {
     const inspKind = state.inspecting?.kind;
     if (!acts34Primed || acts34.group.visible || camera.position.z < -56.0 || inspKind === 'dragon' || inspKind === 'golden_hall') {
       acts34Primed = true;
-      acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix, currentP: state.atmoP, inspectKind: inspKind || null });
+      acts34.update(t, dt, camera.position, { nanyanMix, mistGateMix, summitMix, currentP: state.atmoP, inspectKind: inspKind || null, dawn, routeBodyLit: routeDawn.hallBodyMix, lowTier, reducedMotion: prefersReduced });
       acts34.setFog?.(curFog, finalDensity);
     }
   }
@@ -588,7 +598,12 @@ function mainAnimationTick() {
     camera, raycaster,
     mouseNdc: state.mouseNdc,
     currentP: state.atmoP,
+    routeP: state.currentP,
     summitMix,
+    dawn: routeDawn,
+    reducedMotion: prefersReduced,
+    lowTier,
+    programmaticJump: isProgrammaticJump,
     curFog,
     inspectKind: state.inspecting ? state.inspecting.kind : null
   });
@@ -596,7 +611,7 @@ function mainAnimationTick() {
   updateFloatingLeaves({ t, dt, activeTIdx, cursorWorld: state.cursorWorld, camera, vel });
 
   for (const fs of floatingSteps) {
-    fs.grp.position.y = fs.baseY + Math.sin(t * 1.05 + fs.phase) * 0.028;
+    fs.grp.position.y = fs.baseY + (prefersReduced ? 0.0 : Math.sin(t * 1.05 + fs.phase) * 0.028);
   }
 
   updateWaterClickRings(t, camera, curDpr);
@@ -610,29 +625,21 @@ function mainAnimationTick() {
   if (epilogue) {
     const over = (window.scrollY || window.pageYOffset || 0) - scrollCtrl.getTrackMaxScroll();
     epilogue.setSummitTriggerVisible(
-      over <= 0 && state.entered && state.currentP >= 0.84 && state.currentP < 0.992 && !state.inspecting && !state.interludeActive && !state.inEpilogue
+      over <= 0 && state.entered && state.currentP >= 0.88 && state.currentP < 0.992 && !state.inspecting && !state.interludeActive && !state.inEpilogue
     );
   }
 
+  const audioRouteP = isProgrammaticJump ? jumpTargetNow : state.currentP;
+  const routeAudio = computeRouteAudioState(audioRouteP, audioRouteP === state.currentP ? routeDawn : null);
   const chimeRes = resolveTerraceChimeTransition(lastChimeTerrace, {
-    atmoP: state.currentP,
-    audioOn: state.audioOn, inEpilogue: state.inEpilogue
+    routeP: state.currentP, prevRouteP, morningMix: THREE.MathUtils.smoothstep(state.currentP, 0.34, 0.48), ridgeGlintMix: routeDawn.ridgeGlintMix,
+    audioOn: state.audioOn, inEpilogue: state.inEpilogue, inspecting: Boolean(state.inspecting), programmaticJump: isProgrammaticJump
   });
   lastChimeTerrace = chimeRes.nextTier;
   if (state.audioOn && !state.inEpilogue) {
     try {
       const hallIn = THREE.MathUtils.smoothstep(-camera.position.z, 93.8, 95.8) * (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 102.6, 104.6));
-      wudangAudio.updateScene3DMix({
-        currentP: state.atmoP,
-        altitudeM: sample.alt,
-        morningMix,
-        nanyanEnter,
-        nanyanMix,
-        mistGateMix,
-        summitMix,
-        hallInteriorMix: hallIn,
-        elapsedSec: t
-      });
+      wudangAudio.updateScene3DMix({ ...routeAudio, altitudeM: sample.alt, hallInteriorMix: hallIn, elapsedSec: t });
     } catch (_) {}
     if (chimeRes.cue === 'zixiao') wudangAudio.playZixiaoRevealChord?.();
     else if (chimeRes.cue === 'summit') {
@@ -642,12 +649,12 @@ function mainAnimationTick() {
   }
 
   if (cinePass) {
-    const gateMist = Math.exp(-Math.pow((state.atmoP - 0.09) / 0.045, 2)) * 0.45;
-    const stairMist = Math.exp(-Math.pow((state.atmoP - 0.35) / 0.05, 2)) * 0.30;
-    const heavenMist = mistGateMix * 0.24;
-    const focusBreath = Math.sin(Math.PI * THREE.MathUtils.clamp(focusMixGlobal, 0, 1)) * 0.24;
-    cinePass.uniforms.uTime.value = t;
-    cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath, state.sealChargeCur * 0.44);
+    const gateMist = prefersReduced ? 0.0 : Math.exp(-Math.pow((state.atmoP - 0.09) / 0.045, 2)) * 0.45;
+    const stairMist = prefersReduced ? 0.0 : Math.exp(-Math.pow((state.atmoP - 0.35) / 0.05, 2)) * 0.30;
+    const heavenMist = dawn.portalMistCap;
+    const focusBreath = prefersReduced ? 0.0 : Math.sin(Math.PI * THREE.MathUtils.clamp(focusMixGlobal, 0, 1)) * 0.24;
+    cinePass.uniforms.uTime.value = animT;
+    cinePass.uniforms.uPortalMist.value = Math.max(gateMist, stairMist, heavenMist, focusBreath, prefersReduced ? 0.0 : state.sealChargeCur * 0.44);
     cinePass.uniforms.uInspectVig.value = Math.max(focusMixGlobal, state.sealChargeCur * 0.36);
   }
   renderOne3DFrame();
@@ -721,16 +728,8 @@ async function bootOpeningExperience() {
   // Step 2: Materials & procedural bluestone / Ming glazed tile maps
   preloader.setPhase('build', 0.30, '正在凝塑青石丹墙与琉璃瓦韵……');
   materials = createOpeningMaterials({ scene, loadTex, fogAct1: FOG_ACT1, maxAniso, isMobile });
-  ({
-    bluestoneMaps, tileMaps, taijiArrayTex,
-    curSunDir, curSunColor, archMats,
-    hemiLight, dirLight, artifactSpot, skyDomeMat, skyDome
-  } = materials);
-  const {
-    redWallMat, slateWallMat, basaltWallMat, stoneMat,
-    copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat,
-    cloudPuffTexs, cloudSeaRealTex, makeMingCurvedEaveGeo, addCurvedArchRoof
-  } = materials;
+  ({ bluestoneMaps, tileMaps, taijiArrayTex, curSunDir, curSunColor, archMats, hemiLight, dirLight, artifactSpot, skyDomeMat, skyDome } = materials);
+  const { redWallMat, slateWallMat, basaltWallMat, stoneMat, copingMat, glazedTileMat, glazedEaveMats, bronzeMat, timberMat, cloudPuffTexs, cloudSeaRealTex, makeMingCurvedEaveGeo, addCurvedArchRoof } = materials;
   await yieldToPaint(2);
   if (pageDisposed) return;
 
@@ -742,28 +741,16 @@ async function bootOpeningExperience() {
     playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz),
     getCameraZ: () => (camera ? camera.position.z : 5.4)
   });
-  ({
-    mirrorTerrace1, mirrorTerraces,
-    getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace,
-    triggerRipple, updateWaterClickRings
-  } = mirrorWater);
+  ({ mirrorTerrace1, mirrorTerraces, getActiveTerraceIdx, getActiveMirrorByIdx, setActiveTerrace, triggerRipple, updateWaterClickRings } = mirrorWater);
   archSystem = buildTerrace12Architecture({ scene, fogAct1: FOG_ACT1, materials });
-  ({
-    floatingSteps, underCloudMat,
-    cascadeMat, archPortalMat, archPortalMesh,
-    skylightCloudMat, sunbeamMat
-  } = archSystem);
+  ({ floatingSteps, underCloudMat, cascadeMat, archPortalMat, archPortalMesh, skylightCloudMat, sunbeamMat } = archSystem);
   await yieldToPaint(2);
   if (pageDisposed) return;
 
   // Step 4: Mountain environment & Act 1 gallery windows / Twelve Beams
   preloader.setPhase('build', 0.62, '正在铺开群峰云岚与古建画窗……');
   envSystem = buildMountainEnvironment({ scene, fogAct1: FOG_ACT1, cloudPuffTexs, maxAniso, isMobile, curDpr, loadTex });
-  ({
-    mountainRingEntries, mountainMats, moteMat, cloudSheets,
-    update3DLightCurtains: update3DLightCurtainsInner,
-    updateFloatingLeaves
-  } = envSystem);
+  ({ mountainRingEntries, mountainMats, moteMat, cloudSheets, update3DLightCurtains: update3DLightCurtainsInner, updateFloatingLeaves } = envSystem);
   winBeams = buildWindowsAndBeams({ scene, loadTex, loadMgr, fogAct1: FOG_ACT1, materials, deferBeams: true });
   ({ interactables, windowEntries, artifactGroup, updateWindowsAndBeams } = winBeams);
   await yieldToPaint(2);
@@ -792,7 +779,7 @@ async function bootOpeningExperience() {
     interactables,
     windowMeta: WINDOWS,
     onPlayFoley: (type, opts = {}) => {
-      if (!state.audioOn) return;
+      if (!state.audioOn || state.inEpilogue || (typeof state.jumpTargetP === 'number' && !state.inspecting)) return;
       if (type === 'crane_call') wudangAudio.playCraneCall?.(opts);
     }
   });
@@ -809,14 +796,14 @@ async function bootOpeningExperience() {
       if (!state.unlockedWonders.includes(id)) {
         state.unlockedWonders.push(id);
         if (hudRef && typeof hudRef.showWonderToast === 'function') hudRef.showWonderToast(id);
-        if (state.audioOn && !state.inspecting) {
+        if (state.audioOn && !state.inspecting && !state.inEpilogue) {
           wudangAudio.playDaoistQing({ gain: 0.24, rate: id === 'feishu_nanyan' ? PENTATONIC_RATES.QING_C5 : PENTATONIC_RATES.QING_G4, pan: 0 });
           if (id === 'taiji_cloud' || id === 'feishu_nanyan') wudangAudio.playSilkWindSwish?.({ pan: 0, intensity: 0.55 });
         }
       }
     },
     onPlayFoley: (type, opts = {}) => {
-      if (!state.audioOn) return;
+      if (!state.audioOn || state.inEpilogue || (typeof state.jumpTargetP === 'number' && !state.inspecting)) return;
       if (type === 'silk_wind' || type === 'feishu_whoosh') wudangAudio.playSilkWindSwish(opts);
       else if (type === 'feishu_chirp') wudangAudio.playFeishuChirp?.(opts);
       else if (type === 'xuanwu_breath') wudangAudio.playCelestialSubBreath(opts);
