@@ -35,9 +35,9 @@ import {
   computePrologueMixCurve,
   computeScene3DMixWeights,
   applyZeroDeadAirGuard
-} from './audio/audio-constants.js?v=2';
-import { audioSfxMethods } from './audio/audio-sfx.js?v=3';
-import { audioEcologyMethods } from './audio/audio-ecology.js?v=3';
+} from './audio/audio-constants.js?v=3';
+import { audioSfxMethods } from './audio/audio-sfx.js?v=4';
+import { audioEcologyMethods } from './audio/audio-ecology.js?v=4';
 
 class WudangAudioEngine {
   constructor() {
@@ -52,7 +52,6 @@ class WudangAudioEngine {
     this.loadPromises = Object.create(null);
     this.loops = Object.create(null);
     this.loopGen = Object.create(null);
-    this._climaxTimers = new Set();
 
     // Monotonic act-switch token, last mix snapshots & throttled AudioParam map
     this.actSwitchGen = 0;
@@ -163,27 +162,16 @@ class WudangAudioEngine {
     if (entry.panner) { try { entry.panner.disconnect(); } catch (_) {} }
   }
 
-  _clearClimaxTimers() {
-    this._climaxCleanup?.();
-    if (!this._climaxTimers) return;
-    for (const id of this._climaxTimers) clearTimeout(id);
-    this._climaxTimers.clear();
+  _clearPrologueWarmTimer() {
+    if (this._prologueWarmTimer) { clearTimeout(this._prologueWarmTimer); this._prologueWarmTimer = 0; }
   }
 
   dispose() {
-    this._clearClimaxTimers();
-    if (this._muteSuspendTimer) {
-      clearTimeout(this._muteSuspendTimer);
-      this._muteSuspendTimer = null;
-    }
-    if (this._visSuspendTimer) {
-      clearTimeout(this._visSuspendTimer);
-      this._visSuspendTimer = null;
-    }
-    if (this._sfxTimers && this._sfxTimers.size) {
-      for (const tid of this._sfxTimers) clearTimeout(tid);
-      this._sfxTimers.clear();
-    }
+    this.cancelPendingCues?.({ stopActiveVoices: true });
+    this._clearPrologueWarmTimer();
+    if (this._muteSuspendTimer) { clearTimeout(this._muteSuspendTimer); this._muteSuspendTimer = null; }
+    if (this._visSuspendTimer) { clearTimeout(this._visSuspendTimer); this._visSuspendTimer = null; }
+    if (this._sfxTimers && this._sfxTimers.size) { for (const tid of this._sfxTimers) clearTimeout(tid); this._sfxTimers.clear(); }
     this.streamRequested = false; this.windRequested = false;
     if (this._visibilityAttached && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this._onVisibilityChange);
@@ -410,10 +398,10 @@ class WudangAudioEngine {
    */
   async setSoundEnabled(on, fadeSec = 0.35) {
     this.soundOn = !!on;
-    if (!this.soundOn) this._clearClimaxTimers();
-    if (this._muteSuspendTimer) {
-      clearTimeout(this._muteSuspendTimer);
-      this._muteSuspendTimer = 0;
+    if (this._muteSuspendTimer) { clearTimeout(this._muteSuspendTimer); this._muteSuspendTimer = 0; }
+    if (!this.soundOn) {
+      this.cancelPendingCues?.({ stopActiveVoices: true });
+      this._clearPrologueWarmTimer();
     }
     if (!this.ctx) {
       if (this.soundOn) this.ensureContext();
@@ -421,6 +409,7 @@ class WudangAudioEngine {
     }
     if (!this.ctx || !this.masterGain) return this.soundOn;
     if (this.soundOn) await this.resumeIfNeeded();
+    if (!this.ctx || !this.masterGain) return this.soundOn;
     const now = this.ctx.currentTime;
     const target = this.soundOn ? MASTER_NOMINAL_GAIN : EPS_FLOOR;
     this._holdParam(this.masterGain.gain, now);
@@ -428,6 +417,7 @@ class WudangAudioEngine {
     this.paramState.set('master', { val: target, ts: performance.now() });
     if (!this.soundOn) {
       if (this._sealCharge) this.releaseSealCharge({ completed: false, immediate: true });
+      if (this._muteSuspendTimer) { clearTimeout(this._muteSuspendTimer); this._muteSuspendTimer = 0; }
       // Suspend AudioContext after fade-out completes so muted playback uses 0% CPU/battery!
       this._muteSuspendTimer = setTimeout(() => {
         this._muteSuspendTimer = 0;
@@ -491,7 +481,8 @@ class WudangAudioEngine {
      ========================================================================== */
 
   async startPrologue({ withSound = true, playWelcomeQing = true } = {}) {
-    this._clearClimaxTimers();
+    this.cancelPendingCues?.({ stopActiveVoices: true });
+    this._clearPrologueWarmTimer();
     this.sceneMode = 'prologue';
     this.targetMusicKey = 'prologue';
     this.actSwitchGen += 1;
@@ -538,8 +529,10 @@ class WudangAudioEngine {
     if (!this.soundOn || this.sceneMode !== 'prologue') return;
     this.ensureLoop('wind', EPS_FLOOR);
     // Warm Act 1 Ripples quietly in background so Prologue -> Act 1 crossfade has 0ms decode lag!
-    setTimeout(() => {
-      if (this.ctx && !this.buffers.act1) this.loadBuffer('act1');
+    if (this._prologueWarmTimer) clearTimeout(this._prologueWarmTimer);
+    this._prologueWarmTimer = setTimeout(() => {
+      this._prologueWarmTimer = 0;
+      if (this.ctx && this.soundOn && this.sceneMode === 'prologue' && !this.buffers.act1) this.loadBuffer('act1');
     }, 1800);
   }
 
@@ -556,7 +549,7 @@ class WudangAudioEngine {
       } else if (!this.streamRequested) {
         this.streamRequested = true;
         this.loadBuffer('stream').then((b) => {
-          this.streamRequested = false; this.windRequested = false;
+          this.streamRequested = false;
           if (b && this.ctx && this.soundOn && this.sceneMode === 'prologue' && !this.loops.stream) {
             this.ensureLoop('stream', EPS_FLOOR);
           }
@@ -572,6 +565,8 @@ class WudangAudioEngine {
   }
 
   endPrologue({ fadeSec = 0.85, keepStream = true } = {}) {
+    this.cancelPendingCues?.({ stopActiveVoices: true });
+    this._clearPrologueWarmTimer();
     if (this.loops.prologue) this.stopLoop('prologue', fadeSec);
     if ((!keepStream || !this.soundOn) && this.loops.stream) this.stopLoop('stream', fadeSec);
     if (!this.soundOn && this.loops.wind) this.stopLoop('wind', fadeSec);
@@ -583,6 +578,7 @@ class WudangAudioEngine {
      ========================================================================== */
 
   async startScene3D({ fadeSec = 1.4, playEntryBell = true, currentP = 0, inEpilogue = false } = {}) {
+    this.cancelPendingCues?.({ stopActiveVoices: true });
     this.sceneMode = inEpilogue ? 'epilogue' : 'scene3d';
     this.currentProgress = currentP;
     if (this.lastMixArgs && Math.abs((this.lastMixArgs.currentP ?? currentP) - currentP) > 0.05) this.lastMixArgs = null;
@@ -842,6 +838,7 @@ class WudangAudioEngine {
 
   updateEpilogueMix(frac) {
     this.lastEpilogueFrac = frac;
+    if (frac > 0 && this.sceneMode !== 'epilogue') this.cancelPendingCues?.({ stopActiveVoices: true });
     if (!this.ctx || !this.soundOn) return;
     if (frac <= 0.02) {
       if (this.sceneMode === 'epilogue') this.sceneMode = 'scene3d';
@@ -852,7 +849,7 @@ class WudangAudioEngine {
     const preferSummit = this.currentProgress >= 0.76 && (!!this.loops.act4 || !!this.buffers.act4);
     const epiKey = preferSummit ? 'act4' : 'act23';
     if (this.sceneMode !== 'epilogue' || this.targetMusicKey !== epiKey) {
-      this._clearClimaxTimers();
+      this.cancelPendingCues?.({ stopActiveVoices: true });
       this.sceneMode = 'epilogue';
       this.targetMusicKey = epiKey;
       this.actSwitchGen += 1;

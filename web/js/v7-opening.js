@@ -3,30 +3,27 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=28';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=29';
 import { buildActs3And4 } from './v7-acts34.js?v=47';
-import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=8';
+import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
-import {
-  TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS,
-  sampleRoute as sampleRoutePure
-} from './opening/scene-data.js?v=11';
+import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS, sampleRoute as sampleRoutePure } from './opening/scene-data.js?v=11';
 import { createOpeningMaterials } from './opening/materials.js?v=15';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=16';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=17';
 import { buildMountainEnvironment } from './opening/environment.js?v=21';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=30';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=34';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=22';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=36';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=24';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
-import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=2';
+import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=3';
 import { computeSummitDawnState, computeRouteAudioState, resolveTerraceChimeTransition, computeSummitCameraFov, stepSummitEnvSwap } from './opening/summit-dawn.js?v=1';
 
 let epilogueModPromise = null;
-const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=26')));
+const loadEpilogueMod = () => (epilogueModPromise || (epilogueModPromise = import('./v7-epilogue.js?v=27')));
 function initLazyV7Epilogue(opts) {
   let real = null, pendTrig = false, pendScroll = false;
   const ensure = () => loadEpilogueMod().then((m) => {
@@ -490,7 +487,7 @@ function mainAnimationTick() {
   for (const m of mirrorTerraces) {
     if (!m.refl.visible) continue;
     const u = m.refl.material.uniforms;
-    u.uTime.value = animT;
+    u.uTime.value = t;
     u.uFogColor.value.copy(curFog);
     u.uFogDensity.value = finalDensity;
     u.uWaterTint.value.copy(curWaterTint);
@@ -691,7 +688,7 @@ async function bootOpeningExperience() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   stageEl.appendChild(renderer.domElement);
-  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; }, false);
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.glPaused = true; mirrorWater?.ancientMirror?.resetPointerState?.(); }, false);
   renderer.domElement.addEventListener('webglcontextrestored', () => { rebuildIblAfterContextRestore(); if (!state.interludeActive) state.glPaused = false; }, false);
 
   scene = new THREE.Scene();
@@ -741,9 +738,10 @@ async function bootOpeningExperience() {
   // Step 3: Mirror water system & Terrace 1-2 architecture
   preloader.setPhase('build', 0.46, '正在铺展玄岳门叠水天镜……');
   mirrorWater = createMirrorWaterSystem({
-    scene, loadTex, isMobile, fogAct1: FOG_ACT1, curDpr, taijiArrayTex, state,
+    scene, loadTex, isMobile, prefersReduced, fogAct1: FOG_ACT1, curDpr, taijiArrayTex, state,
     getFloatingLeaves: () => (envSystem ? envSystem.floatingLeaves : []),
-    playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz)
+    playWaterDropChime: (wx, wz) => playWaterDropChime(wx, wz),
+    getCameraZ: () => (camera ? camera.position.z : 5.4)
   });
   ({
     mirrorTerrace1, mirrorTerraces,

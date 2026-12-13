@@ -11,29 +11,41 @@ import {
   PENTATONIC_RATES,
   EPS_FLOOR,
   clamp
-} from './audio-constants.js?v=2';
+} from './audio-constants.js?v=3';
 
 export const audioEcologyMethods = {
-  _registerActiveOneShot(endNode, nodes = []) {
+  _registerActiveOneShot(endNode, nodes = [], { startAt = -Infinity, fadeGain = null, oscs = null } = {}) {
     if (!endNode) return;
+    const stopTargets = oscs || nodes;
     const stopEntry = {
+      startAt,
       done: false,
       stop: () => {
         if (stopEntry.done) return;
         stopEntry.done = true;
+        this._activeCueStops?.delete?.(stopEntry);
         this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+        const now = this.ctx ? this.ctx.currentTime : 0;
+        if (fadeGain) {
+          try { fadeGain.gain.cancelScheduledValues?.(now); fadeGain.gain.setValueAtTime(EPS_FLOOR, now); } catch (_) {}
+        }
+        for (const n of stopTargets) {
+          try { if (typeof n.stop === 'function') n.stop(now); } catch (_) {}
+        }
         for (const n of nodes) {
-          try { if (typeof n.stop === 'function') n.stop(); } catch (_) {}
           try { n.disconnect(); } catch (_) {}
         }
       }
     };
-    if (!this._climaxVoices) this._climaxVoices = new Set();
-    this._climaxVoices.add(stopEntry);
+    if (!this._activeCueStops) this._activeCueStops = new Set();
+    this._activeCueStops.add(stopEntry);
     this.activeOneShotCount += 1;
     endNode.onended = () => {
-      this._climaxVoices?.delete?.(stopEntry);
-      stopEntry.stop();
+      if (stopEntry.done) return;
+      stopEntry.done = true;
+      this._activeCueStops?.delete?.(stopEntry);
+      this.activeOneShotCount = Math.max(0, this.activeOneShotCount - 1);
+      for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
     };
   },
 
@@ -163,12 +175,15 @@ export const audioEcologyMethods = {
    * Physically-modeled silk-string Guqin open harmonic (`古琴泛音`):
    * Soft nail/silk transient + 3 warm detuned harmonic partials blooming into mountain reverb.
    */
-  _playGuqinHarmonicNote(freqHz, { delaySec = 0, gain = 0.14, pan = 0, dur = 3.2 } = {}) {
+  _playGuqinHarmonicNote(freqHz, { delaySec = 0, gain = 0.14, pan = 0, dur = 3.2, trackAsCue = false } = {}) {
     if (!this.ctx || !this.soundOn || !this.sfxBus) return;
+    const nodes = [];
+    const oscs = [];
+    let out = null;
     try {
       const ctx = this.ctx;
       const t0 = ctx.currentTime + Math.max(0, delaySec);
-      const out = ctx.createGain();
+      out = ctx.createGain();
       out.gain.setValueAtTime(1.0, t0);
       const lpf = ctx.createBiquadFilter();
       lpf.type = 'lowpass';
@@ -179,6 +194,7 @@ export const audioEcologyMethods = {
       out.connect(lpf);
       lpf.connect(panner);
       panner.connect(this.sfxBus);
+      nodes.push(out, lpf, panner);
 
       const partials = [
         [1.0, 1.00, dur],
@@ -186,10 +202,11 @@ export const audioEcologyMethods = {
         [3.0028, 0.08, dur * 0.36]
       ];
       let longestOsc = null;
-      const nodes = [out, lpf, panner];
+      let longestEnd = -Infinity;
       for (const [mul, amp, pdur] of partials) {
         const osc = ctx.createOscillator();
         const eg = ctx.createGain();
+        nodes.push(osc, eg);
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freqHz * mul, t0);
         eg.gain.setValueAtTime(EPS_FLOOR, t0);
@@ -198,10 +215,14 @@ export const audioEcologyMethods = {
         eg.gain.exponentialRampToValueAtTime(EPS_FLOOR, t0 + pdur);
         osc.connect(eg);
         eg.connect(out);
+        const stopAt = t0 + pdur + 0.04;
         osc.start(t0);
-        osc.stop(t0 + pdur + 0.04);
-        nodes.push(osc, eg);
-        if (!longestOsc) longestOsc = osc;
+        oscs.push(osc);
+        osc.stop(stopAt);
+        if (stopAt > longestEnd) {
+          longestEnd = stopAt;
+          longestOsc = osc;
+        }
       }
 
       // Subtle silk-finger pluck breath transient
@@ -210,10 +231,11 @@ export const audioEcologyMethods = {
         const ns = ctx.createBufferSource();
         ns.buffer = noiseBuf;
         const bp = ctx.createBiquadFilter();
+        const ng = ctx.createGain();
+        nodes.push(ns, bp, ng);
         bp.type = 'bandpass';
         bp.frequency.setValueAtTime(clamp(freqHz * 2.1, 900, 3600), t0);
         bp.Q.setValueAtTime(2.6, t0);
-        const ng = ctx.createGain();
         ng.gain.setValueAtTime(EPS_FLOOR, t0);
         ng.gain.linearRampToValueAtTime(gain * 0.22, t0 + 0.005);
         ng.gain.exponentialRampToValueAtTime(EPS_FLOOR, t0 + 0.036);
@@ -221,11 +243,20 @@ export const audioEcologyMethods = {
         bp.connect(ng);
         ng.connect(out);
         ns.start(t0, Math.random() * 0.7, 0.045);
-        nodes.push(ns, bp, ng);
+        oscs.push(ns);
       }
 
-      if (longestOsc) this._registerActiveOneShot(longestOsc, nodes);
-    } catch (_) {}
+      if (longestOsc) {
+        this._registerActiveOneShot(longestOsc, nodes, {
+          startAt: trackAsCue ? t0 : -Infinity,
+          fadeGain: out,
+          oscs
+        });
+      }
+    } catch (_) {
+      for (const o of oscs) { try { o.stop(); } catch (_) {} }
+      for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
+    }
   },
 
   /**
@@ -233,8 +264,10 @@ export const audioEcologyMethods = {
    * Breathy embouchure air-jet chiff + warm fundamental & 2nd formant + slow diaphragm vibrato
    * gliding expressively across a pentatonic phrase.
    */
-  _playBambooXiaoPhrase(steps, { baseGain = 0.095, pan = -0.10 } = {}) {
+  _playBambooXiaoPhrase(steps, { baseGain = 0.095, pan = -0.10, trackAsCue = false } = {}) {
     if (!this.ctx || !this.soundOn || !this.sfxBus || !Array.isArray(steps) || !steps.length) return;
+    const nodes = [];
+    const oscs = [];
     try {
       const ctx = this.ctx;
       const t0 = ctx.currentTime + 0.14;
@@ -277,7 +310,8 @@ export const audioEcologyMethods = {
       let cursor = t0;
       let prevFreq = steps[0].hz;
       let prevLvl = baseGain * (steps[0].vel || 1.0);
-      const nodes = [osc1, osc2, g2, lfo, lfoGain, bodyLpf, env, panner];
+      nodes.push(osc1, osc2, g2, lfo, lfoGain, bodyLpf, env, panner);
+      oscs.push(lfo, osc1, osc2);
       steps.forEach((st, idx) => {
         const f = st.hz;
         const lvl = baseGain * (st.vel || 1.0);
@@ -320,24 +354,53 @@ export const audioEcologyMethods = {
         ng.connect(panner);
         ns.start(t0);
         ns.stop(t0 + totalDur + 0.9);
+        oscs.push(ns);
         nodes.push(ns, bp, ng);
       }
 
-      this._registerActiveOneShot(osc1, nodes);
+      this._registerActiveOneShot(osc1, nodes, {
+        startAt: trackAsCue ? t0 : -Infinity,
+        fadeGain: env,
+        oscs
+      });
       lfo.start(t0);
       osc1.start(t0);
       osc2.start(t0);
       lfo.stop(t0 + totalDur + 0.92);
       osc1.stop(t0 + totalDur + 0.92);
       osc2.stop(t0 + totalDur + 0.92);
-    } catch (_) {}
+    } catch (_) {
+      for (const n of nodes) { try { n.disconnect(); } catch (_) {} }
+    }
   },
 
-  _climaxCleanup() {
-    if (!this._climaxVoices || !this._climaxVoices.size) return;
-    const list = Array.from(this._climaxVoices);
-    this._climaxVoices.clear();
-    for (const v of list) { try { v.stop(); } catch (_) {} }
+  _scheduleCueTimer(delayMs, fn) {
+    if (!this._cueTimers) this._cueTimers = new Set();
+    if (typeof this._cueGen !== 'number') this._cueGen = 0;
+    const gen = this._cueGen;
+    const id = setTimeout(() => {
+      this._cueTimers.delete(id);
+      if (gen !== this._cueGen || !this.soundOn || this.sceneMode !== 'scene3d') return;
+      try { fn(); } catch (_) {}
+    }, delayMs);
+    this._cueTimers.add(id);
+    return id;
+  },
+
+  cancelPendingCues({ stopActiveVoices = false } = {}) {
+    this._cueGen = (this._cueGen || 0) + 1;
+    if (this._cueTimers) {
+      for (const id of this._cueTimers) clearTimeout(id);
+      this._cueTimers.clear();
+    }
+    if (this._activeCueStops && this._activeCueStops.size) {
+      const now = this.ctx ? this.ctx.currentTime : Infinity;
+      for (const entry of [...this._activeCueStops]) {
+        if (stopActiveVoices || now < entry.startAt) {
+          try { entry.stop(); } catch (_) {}
+        }
+      }
+    }
   },
 
   /**
@@ -349,20 +412,19 @@ export const audioEcologyMethods = {
     const now = this.ctx.currentTime;
     if (now - this.lastZixiaoClimaxTs < 9.0) return;
     this.lastZixiaoClimaxTs = now;
+    this.cancelPendingCues();
 
     this.playTempleBell({ gain: 0.34, rate: PENTATONIC_RATES.BELL_C3, pan: 0, duckDb: -2.0 });
     // C-major pentatonic open-harmonic Guqin sweep across the open sunlit Zixiao courtyard
-    this._playGuqinHarmonicNote(523.25, { delaySec: 0.10, gain: 0.13, pan: -0.30, dur: 3.4 }); // C5
-    this._playGuqinHarmonicNote(783.99, { delaySec: 0.30, gain: 0.14, pan: -0.08, dur: 3.2 }); // G5
-    this._playGuqinHarmonicNote(880.00, { delaySec: 0.52, gain: 0.12, pan:  0.14, dur: 3.0 }); // A5
-    this._playGuqinHarmonicNote(1174.66, { delaySec: 0.78, gain: 0.10, pan: 0.32, dur: 3.6 }); // D6
-    const tId = setTimeout(() => {
-      this._climaxTimers?.delete?.(tId);
-      if (this.soundOn && this.sceneMode === 'scene3d' && this.currentProgress < 0.72) {
+    this._playGuqinHarmonicNote(523.25, { delaySec: 0.10, gain: 0.13, pan: -0.30, dur: 3.4, trackAsCue: true }); // C5
+    this._playGuqinHarmonicNote(783.99, { delaySec: 0.30, gain: 0.14, pan: -0.08, dur: 3.2, trackAsCue: true }); // G5
+    this._playGuqinHarmonicNote(880.00, { delaySec: 0.52, gain: 0.12, pan:  0.14, dur: 3.0, trackAsCue: true }); // A5
+    this._playGuqinHarmonicNote(1174.66, { delaySec: 0.78, gain: 0.10, pan: 0.32, dur: 3.6, trackAsCue: true }); // D6
+    this._scheduleCueTimer(460, () => {
+      if (this.currentProgress < 0.72) {
         this.playDaoistQing({ gain: 0.22, rate: PENTATONIC_RATES.QING_G4, pan: 0.12 });
       }
-    }, 460);
-    this._climaxTimers?.add?.(tId);
+    });
   },
 
   /**
@@ -374,36 +436,33 @@ export const audioEcologyMethods = {
     const now = this.ctx.currentTime;
     if (now - this.lastSummitClimaxTs < 12.0) return;
     this.lastSummitClimaxTs = now;
+    this.cancelPendingCues();
     // Give the 88%–92% quiet Xuanwu viewing zone generous breathing room after the cloud-break phrase
     this.nextEcologyAtSec = Math.max(this.nextEcologyAtSec || 0, Math.max(0, this._lastEcoUpdateSec || 0) + 18.0);
 
     this.playTempleBell({ gain: 0.50, rate: PENTATONIC_RATES.BELL_G2, pan: -0.05, duckDb: -3.2 });
-    const tBell = setTimeout(() => {
-      this._climaxTimers?.delete?.(tBell);
-      if (this.soundOn && this.sceneMode === 'scene3d' && this.currentProgress >= 0.76) {
+    this._scheduleCueTimer(640, () => {
+      if (this.currentProgress >= 0.76) {
         this.playTempleBell({ gain: 0.25, rate: PENTATONIC_RATES.BELL_D3, pan: 0.18, duckDb: 0 });
       }
-    }, 640);
-    this._climaxTimers?.add?.(tBell);
+    });
 
     // D-minor pentatonic Guqin shimmer + lyrical high-mountain Bamboo Xiao ascent (100% locked to Water Lily Dm!)
-    this._playGuqinHarmonicNote(587.33, { delaySec: 0.22, gain: 0.12, pan: -0.34, dur: 3.8 }); // D5
-    this._playGuqinHarmonicNote(880.00, { delaySec: 0.56, gain: 0.13, pan:  0.04, dur: 3.6 }); // A5
-    this._playGuqinHarmonicNote(1174.66, { delaySec: 0.94, gain: 0.11, pan: 0.34, dur: 4.0 }); // D6
+    this._playGuqinHarmonicNote(587.33, { delaySec: 0.22, gain: 0.12, pan: -0.34, dur: 3.8, trackAsCue: true }); // D5
+    this._playGuqinHarmonicNote(880.00, { delaySec: 0.56, gain: 0.13, pan:  0.04, dur: 3.6, trackAsCue: true }); // A5
+    this._playGuqinHarmonicNote(1174.66, { delaySec: 0.94, gain: 0.11, pan: 0.34, dur: 4.0, trackAsCue: true }); // D6
     this._playBambooXiaoPhrase([
       { hz: 587.33, dur: 1.45, vel: 0.86 }, // D5
       { hz: 880.00, dur: 1.35, vel: 1.00 }, // A5
       { hz: 1046.50, dur: 1.15, vel: 0.92 }, // C6
       { hz: 1174.66, dur: 1.85, vel: 0.96 }  // D6
-    ], { baseGain: 0.088, pan: -0.10 });
+    ], { baseGain: 0.088, pan: -0.10, trackAsCue: true });
 
-    const tCrane = setTimeout(() => {
-      this._climaxTimers?.delete?.(tCrane);
-      if (this.soundOn && this.sceneMode === 'scene3d' && this.currentProgress >= 0.78) {
+    this._scheduleCueTimer(1850, () => {
+      if (this.currentProgress >= 0.78) {
         this.playCraneCall({ pan: 0.46, intensity: 0.34 });
       }
-    }, 1850);
-    this._climaxTimers?.add?.(tCrane);
+    });
   },
 
   /**

@@ -11,7 +11,7 @@ import {
   sanitizeGlbUrl, isReducedMotion, createPlinthTopTexture,
   createVitrinePbrMaps, buildFigurineMaterials, disposeObjectResources
 } from './vitrine-materials.js?v=1';
-import { create3DPostcardExhibit } from './vitrine-postcard-3d.js?v=2';
+import { create3DPostcardExhibit } from './vitrine-postcard-3d.js?v=3';
 
 export function createVitrineStudio({
   state, getActiveItem, getSelectedFinish, getUnlockedWonders, getLiveShichenState = () => null,

@@ -12,8 +12,8 @@ import {
   FONT_SERIF,
   FONT_SANS,
   ensureArtworkImage
-} from './shichen-data.js?v=2';
-import { makeRng, hashString } from './daoist-calendar.js?v=2';
+} from './shichen-data.js?v=3';
+import { makeRng, hashString } from './daoist-calendar.js?v=3';
 
 // --- Metallic Gold-Foil Linear Gradient Helper ---
 export function makeGoldFoilGradient(ctx, x0, y0, x1, y1, pal) {
@@ -675,13 +675,26 @@ export function drawQinglvGoldLandscape(ctx, W, H, pal, sc) {
   ctx.restore();
 }
 
+const WRAP_NO_HEAD = new Set(['，', '。', '、', '；', '：', '！', '？', '”', '’', '》', '）']);
+const WRAP_NO_TAIL = new Set(['“', '‘', '《', '（']);
+
 export function wrapCharsToLines(ctx, text, maxW, maxLines = 4) {
   const lines = [];
   let cur = '';
   for (const ch of Array.from(String(text || ''))) {
     if (ctx.measureText(cur + ch).width > maxW && cur) {
-      lines.push(cur);
-      cur = ch;
+      const chars = Array.from(cur);
+      if ((WRAP_NO_HEAD.has(ch) || WRAP_NO_TAIL.has(chars[chars.length - 1])) && chars.length > 1) {
+        let carry = chars.pop();
+        while (chars.length > 1 && (WRAP_NO_HEAD.has(carry[0]) || WRAP_NO_TAIL.has(chars[chars.length - 1]))) {
+          carry = chars.pop() + carry;
+        }
+        lines.push(chars.join(''));
+        cur = carry + ch;
+      } else {
+        lines.push(cur);
+        cur = ch;
+      }
       if (lines.length >= maxLines) return lines;
     } else cur += ch;
   }

@@ -166,7 +166,7 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     useGL = false;
   }
 
-  function render(cut, pos, time, dt, crossing = 0) {
+  function render(cut, pos, time, dt, crossing = 0, frameDt = dt) {
     const bird = (1-ramp(.53,.88,pos)).toFixed(3);
     if (bird !== lastBird) { birds.style.opacity = bird; lastBird = bird; }
     if (reduced) birds.style.opacity = '0';
@@ -176,11 +176,11 @@ export function createFilmStage({ renderer, media, reduced, software, gateLayer,
     cy += (pointer.y-cy)*damp;
     pulse.z += dt;
     if (useGL && cut.a >= 0 && !lost) {
-      if (!snap && maxPixels > 320000 && dt > .061 && ++slowFrames >= 9) {
+      if (!snap && maxPixels > 320000 && frameDt > .061 && ++slowFrames >= 9) {
         slowFrames = 0;
         maxPixels = Math.max(320000, maxPixels * .57);
         resize();
-      } else if (dt < .044) slowFrames = Math.max(0, slowFrames-1);
+      } else if (frameDt < .044) slowFrames = Math.max(0, slowFrames-1);
       try {
         paint(cut,pose,time,crossing);
         if (fallback || !gateLayer.classList.contains('has-film')) {

@@ -84,6 +84,8 @@ export const DISPOSE_RESET_STATE = Object.freeze({
   inspectDuckActive: false,
   nextEcologyAtSec: 16.0,
   _lastEcoUpdateSec: -1,
+  lastZixiaoClimaxTs: -999,
+  lastSummitClimaxTs: -999,
   _pinkNoiseBuffer: null,
   _wasRunningBeforeHidden: false,
   soundOn: false,
