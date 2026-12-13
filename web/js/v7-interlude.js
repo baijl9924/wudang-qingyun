@@ -10,12 +10,12 @@
  */
 import {
   MANIFEST_URL, DISSOLVE_START, MAX_POS, clamp01,
-  motionQuery, cutAt, gatePose
-} from './interlude/interlude-config.js?v=5';
-import { createPlateStore } from './interlude/interlude-media.js?v=4';
-import { createFilmStage } from './interlude/film-stage.js?v=5';
-import { createInterludeAudio } from './interlude/interlude-audio.js?v=6';
-import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=8';
+  motionQuery, cutAt
+} from './interlude/interlude-config.js?v=6';
+import { createPlateStore } from './interlude/interlude-media.js?v=5';
+import { createFilmStage } from './interlude/film-stage.js?v=6';
+import { createInterludeAudio } from './interlude/interlude-audio.js?v=7';
+import { createInterludeRootDOM, bindFullscreen } from './interlude/interlude-styles.js?v=9';
 
 export { bindFullscreen };
 
@@ -169,13 +169,6 @@ export function createWudangInterlude({
 
     ui?.crossing();
     stage?.homeDpr();
-
-    if (!revealFired) {
-      revealFired = true;
-      try { onReveal3D(); } catch (_) {}
-    }
-
-    stage?.capture();
     if (typeof performance !== 'undefined') lastTs = performance.now();
   }
 
@@ -183,18 +176,13 @@ export function createWudangInterlude({
     const edit = media.getEdit();
     if (!edit || !stage) return;
     const reduced = detectReducedMotion(prefersReduced);
-    const aspect = typeof window !== 'undefined'
-      ? window.innerWidth / Math.max(1, window.innerHeight)
-      : 16 / 9;
-
     const cut = cutAt(edit, crossingStarted ? DISSOLVE_START : pos, (i) => Boolean(media.get(i)), reduced);
     if (cut.primary >= 0) currentShotIdx = cut.primary;
 
-    const pose = gatePose(pos, aspect, crossingStarted ? crossingT : 0, reduced);
     stage.render(cut, pos, elapsed, dt, crossingStarted ? crossingT : 0);
 
     if (!crossingStarted) {
-      ui?.update(cut, pos, pose.arrive > 0.12, reduced);
+      ui?.update(cut, pos, false, reduced);
     }
     audio.update(pos, !crossingStarted && nowTs < scrubPauseUntil);
   }

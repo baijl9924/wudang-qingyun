@@ -1,7 +1,7 @@
 /** Two-pass streaming plate store for Anime Cinema × Live 3D Prologue.
  * Pass 1 decodes Cut 1 anime peaks + depth field + cloud flow + foreground ink pine.
  * Pass 2 streams Cut 2 master, Cut 4 summit, Cut 5 mirror lake, golden petals, and gate. */
-import { MANIFEST_URL, HEAD_FRAMES, readEdit, tallScreen } from './interlude-config.js?v=5';
+import { MANIFEST_URL, HEAD_FRAMES, readEdit, tallScreen } from './interlude-config.js?v=6';
 
 export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
   let edit = null;
@@ -112,14 +112,11 @@ export function createPlateStore({ manifestUrl = MANIFEST_URL, shots } = {}) {
     if (!edit || !controller || controller.signal.aborted) return;
     const all = edit.shots.map((_, i) => urls(i));
     const clampedFirst = Math.max(0, Math.min(all.length - 1, first));
-    const { gate, fgPine, fgPetals } = edit.layers;
+    const { fgPine, fgPetals } = edit.layers;
     const order = [
       all[clampedFirst][0],
       fgPetals?.src,
       all[1][0], all[1][1],
-      all[3][0], all[3][1],
-      all[4][0], all[4][1],
-      gate?.src,
       fgPine?.src,
       all[0][0], all[0][1],
       ...all.map((a) => a[1])

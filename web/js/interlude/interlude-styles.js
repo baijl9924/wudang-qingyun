@@ -1,7 +1,7 @@
 /** Auto-Hiding Cinema Theater HUD & Native Accessible Controls.
  * Stays virtually invisible during playback so the 2.39:1 anime cinema frame dominates,
  * waking smoothly on pointer motion, pause, or keyboard focus. */
-import { clamp01, ramp } from './interlude-config.js?v=5';
+import { clamp01, ramp } from './interlude-config.js?v=6';
 
 export function bindFullscreen() {
   const btn = document.getElementById('entryScreen');
@@ -121,15 +121,15 @@ export function createInterludeRootDOM(edit, { onSeek, onSound, onSkip, onPause,
     if (cut.primary !== lastShot || i !== lastChapter) {
       lastChapter = i;
       lastShot = cut.primary;
-      kicker.textContent = chapter.place;
-      verse.textContent = chapter.verse;
       const shot = edit.shots[cut.primary];
-      status.textContent = `${chapter.title}。${chapter.verse} ${shot?.caption || ''} ${shot?.credit || ''}`;
+      kicker.textContent = shot?.place || chapter.place;
+      verse.textContent = shot?.verse || chapter.verse;
+      status.textContent = `${chapter.title}。${shot?.verse || chapter.verse} ${shot?.caption || ''} ${shot?.credit || ''}`;
       for (const [j, { item }] of bars.entries()) item.setAttribute('aria-current', String(i === j));
       root.dataset.chapter = chapter.id;
     }
     const shot = edit.shots[cut.primary];
-    const line = shot ? (gateVisible && cut.primary === 4 ? `${shot.byline} · ${edit.layers.gate.byline}` : shot.byline) : '';
+    const line = shot ? shot.byline : '';
     if (line !== lastCredit) {
       lastCredit = line;
       credit.textContent = line;

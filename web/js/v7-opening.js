@@ -3,8 +3,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=30';
-import { createCinema3DCutRenderer } from './interlude/cinema-3d-cut.js?v=1';
+import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=31';
+import { createCinema3DCutRenderer } from './interlude/cinema-3d-cut.js?v=2';
 import { buildActs3And4 } from './v7-acts34.js?v=47';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
@@ -794,6 +794,7 @@ async function bootOpeningExperience() {
     maxAniso,
     isMobile,
     onUnlockWonder: (id) => {
+      if (state.interludeActive) return;
       if (!state.unlockedWonders.includes(id)) {
         state.unlockedWonders.push(id);
         if (hudRef && typeof hudRef.showWonderToast === 'function') hudRef.showWonderToast(id);
@@ -846,7 +847,7 @@ async function bootOpeningExperience() {
     setPass1Preloaded: (v) => { pass1Preloaded = v; },
     setPreloaderInterlude: (inst) => { interlude = inst; },
     createWudangInterlude,
-    cinema3D: createCinema3DCutRenderer({ renderer, scene, camera, mirrorWater, zixiaoDiorama, envSystem, ensureEnvironmentIbl, state }),
+    cinema3D: createCinema3DCutRenderer({ renderer, scene, camera, materials, mirrorWater, zixiaoDiorama, acts34, cloudIp, envSystem, ensureEnvironmentIbl, ensureSunriseHdri, state }),
     initV7Epilogue: initLazyV7Epilogue, state,
     getTimerElapsed: () => timer.getElapsed()
   });

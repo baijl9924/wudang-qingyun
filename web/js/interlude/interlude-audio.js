@@ -1,7 +1,7 @@
 /** Cinema Audio Choreography for the 5-Cut Anime × 3D Prologue.
  * Shares the single Web Audio context and hands off cleanly into Act 1. */
 import { wudangAudio as shared, PENTATONIC_RATES as notes } from '../v7-audio-engine.js?v=9';
-import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=5';
+import { DISSOLVE_START, MAX_POS } from './interlude-config.js?v=6';
 
 export function createInterludeAudio(audio = shared) {
   let playing = false;
