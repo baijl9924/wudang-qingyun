@@ -4,7 +4,7 @@
  *
  * 100% Zero AI Images · Zero Form Inputs · Zero E-Commerce Chrome:
  *   01. 天柱玄武 · 水火既济镇山塑     (/models/vitrine_xuanwu.glb?v=3)
- *   02. 云深见势 · 武当太极宗师       (/models/vitrine_taiji_master.glb?v=2)
+ *   02. 云深见势 · 武当太极宗师       (/models/vitrine_taiji_master.glb?v=3)
  *   03. 一柱十二梁 · 纯木榫卯文创模型 (/models/vitrine_twelve_beams.glb?v=2)
  *   04. 南岩小飞鼠 · 福临云崖         (/models/wudang_feishu.glb?v=6)
  *   05. 武当云海时辰笺 · 宫墙鎏金明信片 (Live 3D double-sided gilded-edge card on easel)
