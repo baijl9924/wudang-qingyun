@@ -55,10 +55,18 @@ export interface SummitWalkStatePort {
 export interface SummitWalkController {
   wheel(dy: number, now: number): boolean;
   key(direction: number, page: boolean, repeat: boolean): boolean;
-  drive(delta: number, fresh: boolean, page?: boolean): boolean;
+  drive(delta: number, fresh: boolean, page?: boolean, instantExit?: boolean): boolean;
   tick(seconds: number): boolean;
   reset(now: number): void;
+  getSealPull(): number;
 }
+
+const SEAL_PULL_WHEEL_PX = 460;
+const SEAL_PULL_WHEEL_CAP = 76;
+const SEAL_PULL_DRIVE_SPAN = 0.0095;
+const SEAL_PULL_DRIVE_CAP = 0.0022;
+const SEAL_PULL_DECAY_DELAY_SEC = 0.24;
+const SEAL_PULL_DECAY_RATE = 1.85;
 
 /**
  * Select the primary Summit Recall memory motif and squirrel apparition flag
@@ -97,19 +105,54 @@ export function createSummitWalk(
   let wheelStarted = 0;
   let strength = 0;
   let ignoreWheel = false;
+  let sealPull = 0;
+  let sealIdleSec = 0;
+  let sealLockedUntilFresh = false;
+
+  function clearSealPull(): void {
+    sealPull = 0;
+    sealIdleSec = 0;
+  }
+
+  function accumulateSealPull(step: number, fresh: boolean, allowInstant: boolean): boolean {
+    if (allowInstant) {
+      if (!fresh) return false;
+      clearSealPull();
+      sealLockedUntilFresh = false;
+      return true;
+    }
+    if (sealLockedUntilFresh) {
+      if (!fresh) return false;
+      sealLockedUntilFresh = false;
+    }
+    sealIdleSec = 0;
+    sealPull = clamp(sealPull + step, 0, 1);
+    if (sealPull >= 1) {
+      clearSealPull();
+      sealLockedUntilFresh = true;
+      return true;
+    }
+    return false;
+  }
 
   function reset(now: number): void {
     station = null;
+    clearSealPull();
+    sealLockedUntilFresh = false;
     if (state.currentP >= VIEW && state.currentP <= SEAL) state.targetP = state.currentP;
     lastWheel = now;
     ignoreWheel = true;
   }
 
-  function drive(delta: number, fresh: boolean, page = false): boolean {
+  function drive(delta: number, fresh: boolean, page = false, instantExit = false): boolean {
     const p = state.currentP;
     const forward = delta > 0;
     if (delta === 0) return false;
-    if (p >= SEAL && forward) return fresh;
+    if (p >= SEAL && forward) {
+      const step = clamp(delta, 0, SEAL_PULL_DRIVE_CAP) / SEAL_PULL_DRIVE_SPAN;
+      return accumulateSealPull(step, fresh, Boolean(reduced || page || instantExit));
+    }
+    if (!forward && sealPull > 0) clearSealPull();
     if (p === VIEW && forward && !fresh && station === null && state.targetP <= VIEW) return false;
     if (reduced && !fresh) return false;
     station = null;
@@ -124,13 +167,13 @@ export function createSummitWalk(
       state.targetP = reduced ? (station ?? p) : p;
     } else {
       const goal = (state.targetP - p) * delta < 0 ? p : state.targetP;
-      state.targetP = clamp(goal + delta, Math.max(VIEW, p - 0.014), Math.min(SEAL, p + 0.008));
+      state.targetP = clamp(goal + delta, Math.max(VIEW, p - 0.011), Math.min(SEAL, p + 0.0065));
     }
     return false;
   }
 
   function wheel(dy: number, now: number): boolean {
-    const fresh = now - lastWheel >= 140;
+    const fresh = now - lastWheel >= 180;
     const amount = Math.abs(dy);
     if (fresh) {
       ignoreWheel = false;
@@ -140,9 +183,10 @@ export function createSummitWalk(
     lastWheel = now;
     if (!dy || ignoreWheel) return false;
     if (state.currentP < VIEW || (state.currentP === VIEW && dy < 0)) {
+      if (sealPull > 0) clearSealPull();
       strength = Math.max(strength, amount);
-      const lead = 0.031;
-      const d = clamp(dy, -90, 90) * 0.00015;
+      const lead = 0.024;
+      const d = clamp(dy, -90, 90) * 0.000115;
       const goal =
         state.currentP >= 0.83 && (state.targetP - state.currentP) * d < 0
           ? state.currentP
@@ -150,17 +194,23 @@ export function createSummitWalk(
       state.targetP = clamp(
         goal + d,
         Math.max(0, state.currentP - lead),
-        Math.min(VIEW, state.targetP + lead),
+        Math.min(VIEW, state.currentP + lead),
       );
       return false;
     }
+    if (state.currentP >= SEAL && dy > 0) {
+      strength = Math.max(strength, amount);
+      const step = clamp(dy, 0, SEAL_PULL_WHEEL_CAP) / SEAL_PULL_WHEEL_PX;
+      return accumulateSealPull(step, fresh, reduced);
+    }
+    if (dy < 0 && sealPull > 0) clearSealPull();
     const pushing =
       !reduced &&
       state.currentP === VIEW &&
-      now - wheelStarted >= 250 &&
+      now - wheelStarted >= 280 &&
       amount >= Math.max(12, strength * 0.85);
     strength = Math.max(strength, amount);
-    return drive(clamp(dy, -90, 90) * 0.00012, fresh || pushing);
+    return drive(clamp(dy, -90, 90) * 0.000095, fresh || pushing);
   }
 
   function key(direction: number, page: boolean, repeat: boolean): boolean {
@@ -168,7 +218,7 @@ export function createSummitWalk(
       return false;
     }
     const local = state.currentP >= VIEW && !(state.currentP === VIEW && direction < 0);
-    return drive(direction * (local ? 0.008 : page ? 0.08 : 0.035), !repeat, page);
+    return drive(direction * (local ? 0.0065 : page ? 0.068 : 0.026), !repeat, page, !repeat);
   }
 
   function tick(seconds: number): boolean {
@@ -176,23 +226,45 @@ export function createSummitWalk(
     const landing = state.targetP === VIEW && p >= VIEW - 0.005;
     if ((!landing && p < VIEW) || p > SEAL || state.targetP < VIEW) {
       station = null;
+      if (sealPull > 0) clearSealPull();
+      sealLockedUntilFresh = false;
       return false;
     }
     if (reduced) {
       state.currentP = state.targetP;
       station = null;
+      if (sealPull > 0) clearSealPull();
       return true;
     }
-    if (station !== null) state.targetP = clamp(station, p - 0.014, p + 0.008);
+    if (station !== null) state.targetP = clamp(station, p - 0.011, p + 0.0065);
     const dt = clamp(seconds, 0, 0.1);
-    // Paced per narrative beat: brisk starfall -> spacious recall & 3D beam lock -> sweeping dawn break -> calm seal
-    const maxRate = p < HIT ? 0.034 : p < CONVERGE ? 0.022 : p < CLEAR ? 0.029 : 0.026;
+    if (p >= SEAL && sealPull > 0) {
+      sealIdleSec += dt;
+      if (sealIdleSec > SEAL_PULL_DECAY_DELAY_SEC) {
+        sealPull = Math.max(0, sealPull - dt * SEAL_PULL_DECAY_RATE);
+      }
+    }
+    // Paced per narrative beat: serene starfall -> spacious recall & 3D beam lock -> sweeping dawn break -> calm seal
+    const maxRate = p < HIT ? 0.027 : p < CONVERGE ? 0.018 : p < CLEAR ? 0.023 : 0.021;
     const next =
-      p + clamp((state.targetP - p) * (1 - Math.exp(-16 * dt)), -0.065 * dt, maxRate * dt);
+      p + clamp((state.targetP - p) * (1 - Math.exp(-14 * dt)), -0.052 * dt, maxRate * dt);
     state.currentP = Math.abs(next - state.targetP) < 0.0001 ? state.targetP : next;
+    if (p < SEAL && state.currentP >= SEAL) {
+      sealLockedUntilFresh = true;
+      clearSealPull();
+    } else if (state.currentP < SEAL) {
+      sealLockedUntilFresh = false;
+    }
     if (state.currentP === station) station = null;
     return true;
   }
 
-  return { wheel, key, drive, tick, reset };
+  return {
+    wheel,
+    key,
+    drive,
+    tick,
+    reset,
+    getSealPull: () => sealPull,
+  };
 }

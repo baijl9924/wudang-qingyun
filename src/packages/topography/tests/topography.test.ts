@@ -527,9 +527,9 @@ describe('#32 summit walk kinematics & memory selection', () => {
     for (const fps of [10, 15, 20, 30, 60, 120]) {
       const { c, s } = fixture(VIEW);
       const times: number[] = [];
-      for (let i = 0; i < fps * 7; i += 1) {
+      for (let i = 0; i < fps * 9; i += 1) {
         expect(c.wheel(800, (1000 * i) / fps)).toBe(false);
-        expect(s.targetP).toBeLessThanOrEqual(s.currentP + 0.00801);
+        expect(s.targetP).toBeLessThanOrEqual(s.currentP + 0.00651);
         const prev = s.currentP;
         expect(c.tick(1 / fps)).toBe(true);
         expect(s.currentP).toBeGreaterThanOrEqual(prev);
@@ -540,11 +540,58 @@ describe('#32 summit walk kinematics & memory selection', () => {
       }
       expect(s.currentP).toBe(SEAL);
       expect(times).toHaveLength(4);
-      expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(2.8);
-      expect(times[3]!).toBeGreaterThan(4.2);
-      expect(times[3]!).toBeLessThan(6.4);
-      expect(c.wheel(18, 7500)).toBe(true);
+      expect(times[2]! - times[0]!).toBeGreaterThanOrEqual(3.4);
+      expect(times[3]!).toBeGreaterThan(5.2);
+      expect(times[3]!).toBeLessThan(7.8);
+      // A single light wheel notch at SEAL must NOT jump into Epilogue
+      expect(c.wheel(18, 9500)).toBe(false);
+      expect(c.getSealPull()).toBeGreaterThan(0);
+      expect(c.getSealPull()).toBeLessThan(0.1);
+      // Deliberate sustained pull crosses resistance threshold and triggers Epilogue
+      let entered = false;
+      for (let k = 1; k <= 8; k += 1) {
+        if (c.wheel(80, 9500 + k * 45)) {
+          entered = true;
+          break;
+        }
+      }
+      expect(entered).toBe(true);
+      expect(c.getSealPull()).toBe(0);
     }
+  });
+
+  it('enforces heavy pull-to-enter resistance, elastic spring-back, and pre-summit lead cap', () => {
+    // Pre-summit rapid scrolling stays tightly capped within currentP + 0.024
+    const pre = fixture(0.2);
+    for (let i = 0; i < 30; i += 1) {
+      pre.c.wheel(400, i * 20);
+    }
+    expect(pre.s.targetP).toBeLessThanOrEqual(0.2 + 0.02401);
+
+    // Arriving at SEAL locks out residual decaying trackpad inertia
+    const { c, s } = fixture(0.988);
+    c.wheel(120, 0);
+    for (let i = 1; i <= 40; i += 1) {
+      c.tick(1 / 60);
+      expect(c.wheel(90 * Math.pow(0.84, i), i * 16)).toBe(false);
+    }
+    expect(s.currentP).toBe(SEAL);
+    expect(c.getSealPull()).toBe(0);
+
+    // Partial deliberate pull springs smoothly back to 0 when released
+    expect(c.wheel(80, 1200)).toBe(false);
+    expect(c.wheel(80, 1250)).toBe(false);
+    expect(c.getSealPull()).toBeGreaterThan(0.25);
+    expect(c.getSealPull()).toBeLessThan(0.5);
+    for (let i = 0; i < 75; i += 1) c.tick(1 / 60);
+    expect(c.getSealPull()).toBe(0);
+
+    // Reverse scroll cancels partial pull immediately and climbs back down
+    expect(c.wheel(80, 3000)).toBe(false);
+    expect(c.getSealPull()).toBeGreaterThan(0);
+    expect(c.wheel(-120, 3060)).toBe(false);
+    expect(c.getSealPull()).toBe(0);
+    expect(s.targetP).toBeLessThan(SEAL);
   });
 
   it('handles asymptotic landing at VIEW=0.855, decaying trackpad noise, and reverse past VIEW', () => {
@@ -557,7 +604,7 @@ describe('#32 summit walk kinematics & memory selection', () => {
     }
     expect(s.currentP).toBe(VIEW);
     c.wheel(120, 1000);
-    expect(settle()).toBe(Number((VIEW + 0.008).toFixed(4)));
+    expect(settle()).toBeCloseTo(VIEW + 0.0065, 6);
     c.wheel(120, 1050);
     c.tick(1 / 60);
     const p = s.currentP;
@@ -572,7 +619,7 @@ describe('#32 summit walk kinematics & memory selection', () => {
 
   it('clears queued station and residual inertia on reset(now)', () => {
     const { s, c, settle } = fixture(0.878);
-    for (let i = 0; i < 14; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       c.wheel(100, 17 * i);
       c.tick(1 / 60);
     }
@@ -585,7 +632,7 @@ describe('#32 summit walk kinematics & memory selection', () => {
     expect(settle()).toBe(at);
     c.wheel(500, 3000);
     c.tick(100);
-    expect(s.currentP - at).toBeLessThanOrEqual(0.0036);
+    expect(s.currentP - at).toBeLessThanOrEqual(0.003);
   });
 
   it('steps through keyboard stations [0.855, 0.882, 0.904, 0.966, 0.99] in both normal and reduced motion', () => {

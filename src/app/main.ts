@@ -1038,7 +1038,7 @@ function bootWudangApp(): void {
       const onStair3 =
         THREE.MathUtils.smoothstep(route.currentP, 0.72, 0.76) *
         (1.0 - THREE.MathUtils.smoothstep(route.currentP, 0.8, 0.83));
-      const dampRate = THREE.MathUtils.lerp(2.8, 2.1, Math.max(onStair1, onStair2, onStair3));
+      const dampRate = THREE.MathUtils.lerp(2.25, 1.72, Math.max(onStair1, onStair2, onStair3));
       route.currentP += (route.targetP - route.currentP) * (1.0 - Math.exp(-dampRate * dt));
     }
 
@@ -1091,7 +1091,7 @@ function bootWudangApp(): void {
       store.state.camera.curPos.copy(desiredPos);
       store.state.camera.curLook.copy(desiredLook);
     } else {
-      const camTight = inspecting ? 5.0 : 5.6;
+      const camTight = inspecting ? 4.8 : 4.6;
       store.state.camera.curPos.lerp(desiredPos, 1.0 - Math.exp(-camTight * dt));
       store.state.camera.curLook.lerp(desiredLook, 1.0 - Math.exp(-camTight * dt));
     }
