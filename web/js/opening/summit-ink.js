@@ -11,51 +11,51 @@
 const MEMORY_ASSETS = {
   beams: {
     kind: 'beams',
-    url: '/real_v7/photos/taizipo_b.webp',
+    url: '/real_v7/prologue_mix/tianzhu.webp',
     use3DBeams: true,
     shortPhrase: '亲解五云十二梁',
     label: '一柱十二梁 · 榫卯营造'
   },
   sleeve: {
     kind: 'sleeve',
-    url: '/real_v7/official/wudang_kungfu_fuchen.webp',
+    url: '/real_v7/prologue_mix/anime-master.webp',
     shortPhrase: '曾观孤崖太极势',
     label: '孤崖太极 · 拂尘清风'
   },
   cloud: {
     kind: 'cloud',
-    url: '/real_v7/official/zixiao_taichi_dawn.webp',
+    url: '/real_v7/prologue_mix/zixiao.webp',
     shortPhrase: '曾拨紫霄云幕',
     label: '紫霄拨云 · 晨练太极'
   },
   wall: {
     kind: 'wall',
-    url: '/real_v7/photos/taizipo_a.webp',
+    url: '/real_v7/prologue_mix/anime-peaks.webp',
     shortPhrase: '曾立九曲丹墙',
-    label: '太子坡 · 九曲黄河墙'
+    label: '太子坡 · 红墙翠瓦'
   },
   roof: {
     kind: 'roof',
-    url: '/real_v7/photos/zixiao_panorama.webp',
+    url: '/gallery_real/zixiao_2025_a.webp',
     shortPhrase: '曾仰紫霄重檐',
-    label: '紫霄宫 · 孔雀蓝琉璃'
+    label: '紫霄福地 · 孔雀琉璃'
   },
   nanyan: {
     kind: 'nanyan',
-    url: '/real_v7/photos/nanyan_palace.webp',
+    url: '/real_v7/photos/nanyan_dragon_hd.webp',
+    uvCrop: [0.04, 0.14, 0.72, 0.76],
     shortPhrase: '曾探南岩绝壁',
-    label: '南岩宫 · 独阳绝壁'
+    label: '南岩绝壁 · 龙头石梁'
   },
   steps: {
     kind: 'steps',
-    url: '/opening_candidates/ancient_maps/map_01_songxu_ming_wudang.webp',
-    uvCrop: [0.52, 0.04, 0.46, 0.92], // Pure Ming landscape painting half (excludes white colophon gutter)
-    shortPhrase: '循古图拾级入山',
-    label: '明·宋旭《武当山图》'
+    url: '/real_v7/prologue_mix/anime-mirror.webp',
+    shortPhrase: '循山岚拾级入画',
+    label: '青绿云镜 · 问道山川'
   },
   cloudsea: {
     kind: 'cloudsea',
-    url: '/real_v7/official/dayue_taihe_cloudsea.webp',
+    url: '/real_v7/official/yunwai_qingdu_cloudsea.webp',
     shortPhrase: '独观天柱破晓',
     label: '大岳太和 · 云海天柱'
   }

@@ -1,8 +1,9 @@
 import { VIEW, HIT, CONVERGE, CLEAR, SEAL } from './summit-walk.js?v=2';
-import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=3';
-import { createSummitStarfall } from './summit-starfall.js?v=2';
+import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=5';
+import { createSummitStarfall } from './summit-starfall.js?v=3';
 import { createSummitWaterVeils } from './summit-veils.js?v=2';
 import { createSummitBeamsPhantom } from './summit-beams-phantom.js?v=1';
+import { createSummitFeishuSpirit } from './summit-feishu-spirit.js?v=2';
 
 /**
  * Summit Recall Orchestrator (#32 Anime Rework — Style A 清冷仙侠空灵 -> 破晓鎏金大反转)
@@ -35,6 +36,7 @@ export function createSummitRecall({
   const starfall = scene ? createSummitStarfall({ THREE, scene, cloudIp, landing }) : null;
   const veils = scene ? createSummitWaterVeils({ THREE, scene }) : null;
   const beamsPhantom = scene ? createSummitBeamsPhantom({ THREE, scene }) : null;
+  const feishuSpirit = scene ? createSummitFeishuSpirit({ THREE, scene }) : null;
 
   let active = false;
   let contacted = false;
@@ -113,6 +115,7 @@ export function createSummitRecall({
         starfall?.reset();
         if (veils) veils.root.visible = false;
         if (beamsPhantom) beamsPhantom.root.visible = false;
+        if (feishuSpirit) feishuSpirit.root.visible = false;
         if (verse) {
           verse.style.opacity = '0';
           verse.setAttribute('aria-hidden', 'true');
@@ -168,11 +171,15 @@ export function createSummitRecall({
     uMemory.value.set(phase, sweepRadius, failed ? 0 : abyssEnv, prefersReduced ? 0 : 1);
 
     const aspect = camera.aspect || 1.6;
-    // Update 3D volumetric starfall, impact halo, 108 dual-phase converging stardust motes & dawn-break burst
+    // Update 3D volumetric starfall, impact halo, 120 converging stardust motes & tapered spirit filaments
     starfall?.update({
       t, p, camera, show, saver, reduced: prefersReduced,
-      hasFeishu: Boolean(memory?.squirrel),
       sweepRadius
+    });
+
+    // Update real 3D gliding Red-and-White Flying Squirrel (`wudang_feishu.glb`) when unlocked in Act 3!
+    feishuSpirit?.update({
+      t, p, aspect, show, hasFeishu: Boolean(memory?.squirrel), saver, reduced: prefersReduced
     });
 
     // Determine if either wing features the real 3D Fresnel interlocking Twelve-Beams Phantom
@@ -226,6 +233,7 @@ export function createSummitRecall({
     starfall?.dispose();
     veils?.dispose();
     beamsPhantom?.dispose();
+    feishuSpirit?.dispose();
   }
 
   return {

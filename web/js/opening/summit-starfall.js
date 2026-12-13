@@ -1,13 +1,13 @@
 /**
- * Summit 3D Volumetric Starfall, Dual-Phase Converging Stardust Vortex & Dawn-Break Crown Burst
+ * Summit 3D Volumetric Starfall, Tapered Silk-Thread Convergence Streams & Dawn-Break Crown Burst
  * (#32 Anime Rework — Style A 清冷仙侠空灵 -> 破晓鎏金大反转).
  *
  * Choreographed across the wide-open 85.5%–99.0% Tianzhu Sky-Mirror arc:
  *  - 85.5%–88.2%: Northern Seven Mansions star-vein charge -> 3D dual-star comet slashing into 44m mirror
- *  - 88.2%      : Anamorphic impact light pillar & frost-cyan shockwave at pool center (0, 16, -218.8)
- *  - 88.2%–92.2%: 108 frost-cyan stardust spirits rising across the 44m pool + ethereal Feishu ribbon
- *  - 92.2%–96.4%: All 108 stardust spirits swirl inward in a 3D golden spiral straight into the Golden
- *                 Hall ridge & Xuanwu heart (0, 22.8, -231) as a soft dawn-break crown blooms behind the roof!
+ *  - 88.2%      : Seamless water-feathered impact light pillar & frost-cyan shockwave at (0, 16, -218.8)
+ *  - 88.2%–92.2%: 120 frost-cyan stardust spirits rising across the 44m pool
+ *  - 92.2%–96.4%: Delicate needle-tapered cyan-to-gold spirit filaments (ZERO blunt cut edges!) & 120
+ *                 golden bokeh stardust motes spiral straight into the Golden Hall ridge & Xuanwu heart!
  */
 export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
   const root = new THREE.Group();
@@ -113,7 +113,7 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
         float halo = exp(-across * across * 2.2) * 0.42;
         float flow = 0.78 + 0.22 * sin(along * 26.0 - uTime * 11.0 + across * 3.0);
         float headBoost = smoothstep(0.0, 0.92, along);
-        float tailFade = smoothstep(0.0, 0.32, along) * (1.0 - smoothstep(0.96, 1.0, along) * 0.25);
+        float tailFade = smoothstep(0.0, 0.32, along) * (1.0 - smoothstep(0.94, 1.0, along) * 0.35);
         vec3 cyanCol = vec3(0.46, 0.89, 1.0);
         vec3 goldEdge = vec3(0.96, 0.85, 0.56);
         vec3 col = mix(goldEdge, cyanCol, smoothstep(0.10, 0.86, along));
@@ -252,11 +252,11 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
   root.add(dawnBurstMesh);
 
   /* --------------------------------------------------------------------------
-     4. 108 DUAL-PHASE STARDUST SPIRITS (RISING -> 3D GOLDEN CONVERGE VORTEX!)
+     4. 120 DUAL-PHASE STARDUST SPIRITS (RISING -> 3D GOLDEN CONVERGE VORTEX!)
      -------------------------------------------------------------------------- */
-  const RISE_COUNT = 108;
+  const RISE_COUNT = 120;
   const riseBase = new Float32Array(RISE_COUNT * 3);
-  const riseSeed = new Float32Array(RISE_COUNT * 3); // x: phase, y: speed, z: size
+  const riseSeed = new Float32Array(RISE_COUNT * 3);
   for (let i = 0; i < RISE_COUNT; i++) {
     const frac = (i + 0.5) / RISE_COUNT;
     const rad = 0.8 + Math.sqrt(frac) * 18.8;
@@ -305,7 +305,6 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
         rp.x += sin(uTime * 0.72 + aSeed.x * 31.4 + life * 4.5) * (0.28 + life * 0.45);
         rp.z += cos(uTime * 0.58 + aSeed.x * 23.1 + life * 3.8) * (0.24 + life * 0.35);
 
-        // Phase B (92.2%->96.4%): 3D inward spiral vortex pouring memory stardust into Golden Hall & Xuanwu!
         float conv = clamp(uConverge, 0.0, 1.0);
         float stagger = aSeed.x * 0.32;
         float localC = smoothstep(stagger, stagger + 0.68, conv);
@@ -405,64 +404,11 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
   root.add(emberPoints);
 
   /* --------------------------------------------------------------------------
-     5. ETHEREAL FEISHU LUMINOUS INK-SPIRIT RIBBON (灵鼯掠水流光)
+     5. SLEEK NEEDLE-TAPERED GOLDEN-CYAN CONVERGING SPIRIT FILAMENTS (忆化星丝归金殿)
+        Both ends taper smoothly to 0.0 width & 0.0 alpha — ZERO blunt chopped ends!
      -------------------------------------------------------------------------- */
-  const FEISHU_SEGS = 26;
-  const feishuPos = new Float32Array((FEISHU_SEGS + 1) * 2 * 3);
-  const feishuUv = new Float32Array((FEISHU_SEGS + 1) * 2 * 2);
-  const feishuIdx = [];
-  for (let i = 0; i <= FEISHU_SEGS; i++) {
-    const f = i / FEISHU_SEGS;
-    feishuUv[i * 4 + 0] = f; feishuUv[i * 4 + 1] = 0;
-    feishuUv[i * 4 + 2] = f; feishuUv[i * 4 + 3] = 1;
-    if (i < FEISHU_SEGS) {
-      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-      feishuIdx.push(a, b, c, b, d, c);
-    }
-  }
-  const feishuGeo = new THREE.BufferGeometry();
-  feishuGeo.setAttribute('position', new THREE.BufferAttribute(feishuPos, 3));
-  feishuGeo.setAttribute('uv', new THREE.BufferAttribute(feishuUv, 2));
-  feishuGeo.setIndex(feishuIdx);
-  const feishuMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uOpacity;
-      varying vec2 vUv;
-      void main() {
-        float along = vUv.x;
-        float across = abs(vUv.y - 0.5) * 2.0;
-        float wing = exp(-across * across * 6.5);
-        float taper = smoothstep(0.0, 0.35, along) * (1.0 - smoothstep(0.86, 1.0, along) * 0.4);
-        float wave = 0.72 + 0.28 * sin(along * 18.0 - uTime * 8.5);
-        vec3 col = mix(vec3(0.68, 0.91, 0.98), vec3(0.95, 0.85, 0.62), smoothstep(0.55, 1.0, along));
-        float a = wing * taper * wave * uOpacity;
-        if (a < 0.004) discard;
-        gl_FragColor = vec4(col, a);
-      }
-    `
-  });
-  const feishuMesh = new THREE.Mesh(feishuGeo, feishuMat);
-  feishuMesh.frustumCulled = false;
-  feishuMesh.renderOrder = 11;
-  feishuMesh.visible = false;
-  root.add(feishuMesh);
-
-  /* --------------------------------------------------------------------------
-     6. TWIN 3D CONVERGING MEMORY-TO-DAWN LIGHT STREAMS (忆化星河归金殿 · 92.0%–96.0%)
-     -------------------------------------------------------------------------- */
-  const CONV_SEGS = 28;
-  function makeConvergeRibbon() {
+  const CONV_SEGS = 32;
+  function makeConvergeFilament() {
     const pos = new Float32Array((CONV_SEGS + 1) * 2 * 3);
     const uv = new Float32Array((CONV_SEGS + 1) * 2 * 2);
     const idx = [];
@@ -497,15 +443,16 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
         void main() {
           float along = vUv.x;
           float across = abs(vUv.y - 0.5) * 2.0;
-          float core = exp(-across * across * 8.0);
-          float halo = exp(-across * across * 2.0) * 0.45;
-          float taper = smoothstep(0.0, 0.28, along) * (1.0 - smoothstep(0.84, 1.0, along) * 0.35);
-          float flow = 0.72 + 0.28 * sin(along * 22.0 - uTime * 9.5 + across * 2.5);
+          float core = exp(-across * across * 16.0);
+          float halo = exp(-across * across * 3.8) * 0.36;
+          // Smooth needle-pointed fade at BOTH tail (0) AND head (1) -> ZERO blunt cut edges!
+          float taper = smoothstep(0.0, 0.28, along) * (1.0 - smoothstep(0.76, 1.0, along));
+          float shimmer = 0.72 + 0.28 * sin(along * 28.0 - uTime * 10.5);
           vec3 frostCol = vec3(0.58, 0.90, 1.0);
-          vec3 goldCol  = vec3(1.0, 0.86, 0.46);
-          vec3 col = mix(frostCol, goldCol, smoothstep(0.15, 0.85, along));
-          col = mix(col, vec3(1.0, 0.98, 0.90), core * smoothstep(0.3, 1.0, along) * 0.85);
-          float a = (core * 1.15 + halo) * taper * flow * uOpacity;
+          vec3 goldCol  = vec3(1.0, 0.85, 0.42);
+          vec3 col = mix(frostCol, goldCol, smoothstep(0.18, 0.78, along));
+          col = mix(col, vec3(1.0, 0.98, 0.88), core * 0.85);
+          float a = (core * 1.10 + halo) * taper * shimmer * uOpacity;
           if (a < 0.004) discard;
           gl_FragColor = vec4(col, a);
         }
@@ -518,17 +465,58 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
     root.add(mesh);
     return { geo, mat, mesh };
   }
-  const convStreamL = makeConvergeRibbon();
-  const convStreamR = makeConvergeRibbon();
+  const convFilaments = [
+    { ...makeConvergeFilament(), side: -1, yOff: 0.0,  width: 0.14, lag: 0.00 },
+    { ...makeConvergeFilament(), side: -1, yOff: 1.15, width: 0.09, lag: 0.06 },
+    { ...makeConvergeFilament(), side:  1, yOff: 0.0,  width: 0.14, lag: 0.00 },
+    { ...makeConvergeFilament(), side:  1, yOff: 1.15, width: 0.09, lag: 0.06 }
+  ];
 
-  function evalConvergeArc(sideSign, u, t, out) {
+  // Delicate luminous diamond comet-head sparks leading the main left & right filaments straight into the roof crown!
+  const convTipMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uOpacity: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        vec2 c = (vUv - 0.5) * 2.0;
+        float r = length(c);
+        if (r > 1.0) discard;
+        float core = exp(-r * r * 24.0) * 1.2;
+        float cross = exp(-abs(c.y) * 22.0) * exp(-abs(c.x) * 3.0) * 0.72
+                    + exp(-abs(c.x) * 24.0) * exp(-abs(c.y) * 4.2) * 0.48;
+        vec3 col = mix(vec3(1.0, 0.86, 0.46), vec3(1.0, 0.99, 0.94), clamp(core, 0.0, 1.0));
+        float a = clamp((core + cross) * uOpacity, 0.0, 1.0);
+        if (a < 0.005) discard;
+        gl_FragColor = vec4(col, a);
+      }
+    `
+  });
+  const convTipGeo = new THREE.PlaneGeometry(1.7, 1.7);
+  const convTipL = new THREE.Mesh(convTipGeo, convTipMat);
+  const convTipR = new THREE.Mesh(convTipGeo, convTipMat);
+  convTipL.renderOrder = 12;
+  convTipR.renderOrder = 12;
+  convTipL.visible = false;
+  convTipR.visible = false;
+  root.add(convTipL, convTipR);
+
+  function evalConvergeArc(sideSign, yOff, u, t, out) {
     const inv = 1 - u;
-    const sx = sideSign * 7.8, sy = 19.8, sz = -217.5;
-    const cx = sideSign * 5.2, cy = 24.4 + Math.sin(t * 1.8 + sideSign) * 0.45, cz = -223.8;
-    const ex = 0.0, ey = 23.0, ez = -231.0;
+    const sx = sideSign * 8.4, sy = 19.4 + yOff * 0.5, sz = -217.5;
+    const cx = sideSign * 4.6, cy = 24.6 + yOff + Math.sin(t * 1.9 + sideSign + yOff) * 0.35, cz = -224.2;
+    const ex = 0.0, ey = 22.8, ez = -231.0;
     out.set(
       inv * inv * sx + 2 * inv * u * cx + u * u * ex,
-      inv * inv * sy + 2 * inv * u * cy + u * u * ey + Math.sin(u * Math.PI * 2.0) * 0.45,
+      inv * inv * sy + 2 * inv * u * cy + u * u * ey + Math.sin(u * Math.PI * 2.0 + yOff) * 0.32,
       inv * inv * sz + 2 * inv * u * cz + u * u * ez
     );
     return out;
@@ -554,17 +542,6 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
       inv * inv * p0.x + 2 * inv * u * p1.x + u * u * p2.x,
       inv * inv * p0.y + 2 * inv * u * p1.y + u * u * p2.y,
       inv * inv * p0.z + 2 * inv * u * p1.z + u * u * p2.z
-    );
-    return out;
-  }
-
-  function evalFeishu(u, t, out) {
-    const ang = lerp(-0.74, 0.70, u);
-    const r = 14.8 + Math.sin(u * Math.PI * 2.0) * 1.4;
-    out.set(
-      Math.sin(ang) * r,
-      landing.y + 1.08 + Math.sin(u * Math.PI) * 1.75 + Math.sin(t * 3.1 + u * 8.0) * 0.14,
-      -206.2 - Math.cos(ang) * r
     );
     return out;
   }
@@ -595,7 +572,7 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
     posAttr.needsUpdate = true;
   }
 
-  function writeRibbon(geo, evalFn, uHead, tailLen, halfWidthHead, cameraPos, t, flutterAmp = 0.07) {
+  function writeRibbon(geo, evalFn, uHead, tailLen, halfWidthHead, cameraPos, t, flutterAmp = 0.07, pinchBothEnds = false) {
     const posAttr = geo.attributes.position;
     const uStart = Math.max(0, uHead - tailLen);
     const segs = (posAttr.count / 2) - 1;
@@ -611,8 +588,11 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
       tmpSide.crossVectors(tmpTan, tmpView);
       if (tmpSide.lengthSq() < 1e-6) tmpSide.set(1, 0, 0);
       else tmpSide.normalize();
-      const flutter = Math.sin(f * 10.0 - t * 6.5) * flutterAmp * (1 - f);
-      const hw = halfWidthHead * (0.08 + 0.92 * Math.pow(f, 0.72));
+      const flutter = Math.sin(f * 10.0 - t * 6.5) * flutterAmp * Math.sin(f * Math.PI);
+      const profile = pinchBothEnds
+        ? Math.sin(f * Math.PI) * (0.35 + 0.65 * Math.pow(f, 0.5))
+        : (0.08 + 0.92 * Math.pow(f, 0.72));
+      const hw = halfWidthHead * profile;
       posAttr.setXYZ(i * 2 + 0, tmpA.x + tmpSide.x * (hw + flutter), tmpA.y + tmpSide.y * (hw + flutter), tmpA.z + tmpSide.z * (hw + flutter));
       posAttr.setXYZ(i * 2 + 1, tmpA.x - tmpSide.x * (hw - flutter), tmpA.y - tmpSide.y * (hw - flutter), tmpA.z - tmpSide.z * (hw - flutter));
     }
@@ -629,7 +609,7 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
     impactStartTime = t;
   }
 
-  function update({ t, p, camera, show, saver, reduced, hasFeishu, sweepRadius }) {
+  function update({ t, p, camera, show, saver, reduced, sweepRadius }) {
     if (!show || reduced) {
       root.visible = false;
       return;
@@ -663,7 +643,7 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
       starHeadMat.uniforms.uOpacity.value = starVis;
       starHeadMat.uniforms.uPinch.value = smooth(fallU, 0.80, 1.0);
 
-      writeRibbon(ribbonGeo, evalArc, fallU, saver ? 0.26 : 0.38, 0.44, camera.position, t, 0.06);
+      writeRibbon(ribbonGeo, evalArc, fallU, saver ? 0.26 : 0.38, 0.44, camera.position, t, 0.06, false);
       ribbonMat.uniforms.uTime.value = t;
       ribbonMat.uniforms.uOpacity.value = starVis * 0.94;
 
@@ -690,7 +670,7 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
       }
     }
 
-    // 3. Impact flash & slender light pillar at water surface (88.2% onward, real-time bloom!)
+    // 3. Impact flash & slender light pillar at water surface (88.2% onward, seamless feathered waterline!)
     if (p < 0.880) impactStartTime = -1;
     else if (p >= 0.882 && impactStartTime < 0) impactStartTime = t;
     const impactAge = impactStartTime >= 0 ? Math.max(0, t - impactStartTime) : 9.0;
@@ -702,31 +682,42 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
       impactMat.uniforms.uIntensity.value = impactFade;
     }
 
-    // 4. 108 Dual-phase stardust spirits: rise across 44m pool (88.2%->92.2%), then spiral into Golden Hall (92.2%->96.4%)!
+    // 4. 120 Dual-phase stardust spirits: rise across 44m pool (88.2%->92.2%), then spiral into Golden Hall (92.2%->96.4%)!
     const converge = smooth(p, 0.922, 0.964);
     const riseOp = smooth(p, 0.882, 0.888) * (1 - smooth(p, 0.958, 0.972));
     risePoints.visible = riseOp > 0.005;
     if (risePoints.visible) {
-      riseGeo.setDrawRange(0, saver ? 42 : RISE_COUNT);
+      riseGeo.setDrawRange(0, saver ? 48 : RISE_COUNT);
       riseMat.uniforms.uTime.value = t;
       riseMat.uniforms.uOpacity.value = riseOp * (0.86 + 0.18 * Math.sin(converge * Math.PI));
       riseMat.uniforms.uSweepR.value = sweepRadius;
       riseMat.uniforms.uConverge.value = converge;
     }
 
-    // 5. Twin 3D Converging Memory-to-Dawn Spirit Light Streams pouring from left & right wings into Golden Hall!
-    const streamU = smooth(p, 0.920, 0.958);
-    const streamOp = smooth(p, 0.920, 0.928) * (1 - smooth(p, 0.950, 0.962));
+    // 5. Sleek needle-tapered cyan-to-gold converging spirit filaments & starlight tips pouring INTO roof crown!
+    const streamU = smooth(p, 0.920, 0.954);
+    const streamOp = smooth(p, 0.920, 0.927) * (1 - smooth(p, 0.949, 0.960));
     const showStreams = streamOp > 0.005;
-    convStreamL.mesh.visible = showStreams;
-    convStreamR.mesh.visible = showStreams;
-    if (showStreams) {
-      writeRibbon(convStreamL.geo, (u, o) => evalConvergeArc(-1, u, t, o), streamU, 0.62, 0.54, camera.position, t, 0.14);
-      writeRibbon(convStreamR.geo, (u, o) => evalConvergeArc(1, u, t, o), streamU, 0.62, 0.54, camera.position, t, 0.14);
-      convStreamL.mat.uniforms.uTime.value = t;
-      convStreamR.mat.uniforms.uTime.value = t;
-      convStreamL.mat.uniforms.uOpacity.value = streamOp * (saver ? 0.65 : 0.92);
-      convStreamR.mat.uniforms.uOpacity.value = streamOp * (saver ? 0.65 : 0.92);
+    for (const f of convFilaments) {
+      const vis = showStreams && (!saver || f.lag === 0);
+      f.mesh.visible = vis;
+      if (!vis) continue;
+      const uLocal = THREE.MathUtils.clamp((streamU - f.lag) / (1 - f.lag), 0, 1);
+      writeRibbon(f.geo, (u, o) => evalConvergeArc(f.side, f.yOff, u, t, o), uLocal, 0.56, f.width, camera.position, t, 0.05, true);
+      f.mat.uniforms.uTime.value = t;
+      f.mat.uniforms.uOpacity.value = streamOp * (f.lag === 0 ? 0.92 : 0.64);
+    }
+    const showTips = showStreams && streamU > 0.05 && streamU < 0.98;
+    convTipL.visible = showTips;
+    convTipR.visible = showTips;
+    if (showTips) {
+      evalConvergeArc(-1, 0, Math.min(0.99, streamU * 0.96), t, tmpA);
+      convTipL.position.copy(tmpA);
+      convTipL.quaternion.copy(camera.quaternion);
+      evalConvergeArc(1, 0, Math.min(0.99, streamU * 0.96), t, tmpA);
+      convTipR.position.copy(tmpA);
+      convTipR.quaternion.copy(camera.quaternion);
+      convTipMat.uniforms.uOpacity.value = streamOp * 0.95;
     }
 
     // 6. Dawn-break golden crown burst blooming behind Golden Hall ridge as memory stardust breaks clouds (92.5%->96.8%)
@@ -736,22 +727,13 @@ export function createSummitStarfall({ THREE, scene, cloudIp, landing }) {
       dawnBurstMat.uniforms.uTime.value = t;
       dawnBurstMat.uniforms.uStrength.value = burstStr * (saver ? 0.55 : 0.95);
     }
-
-    // 7. Graceful Feishu luminous ink-spirit ribbon gliding across the 44m twilight pool (when unlocked)
-    const fU = smooth(p, 0.885, 0.920);
-    const fOp = hasFeishu && !saver ? smooth(p, 0.885, 0.892) * (1 - smooth(p, 0.914, 0.924)) : 0;
-    feishuMesh.visible = fOp > 0.005;
-    if (feishuMesh.visible) {
-      writeRibbon(feishuGeo, (u, o) => evalFeishu(u, t, o), fU, 0.24, 0.26, camera.position, t, 0.12);
-      feishuMat.uniforms.uTime.value = t;
-      feishuMat.uniforms.uOpacity.value = fOp * 0.82;
-    }
   }
 
   function dispose() {
     scene.remove(root);
-    for (const g of [veinGeo, ribbonGeo, starHeadMesh.geometry, impactMesh.geometry, dawnBurstMesh.geometry, riseGeo, feishuGeo, convStreamL.geo, convStreamR.geo]) g.dispose();
-    for (const m of [veinMat, ribbonMat, starHeadMat, impactMat, dawnBurstMat, riseMat, feishuMat, convStreamL.mat, convStreamR.mat]) m.dispose();
+    for (const g of [veinGeo, ribbonGeo, starHeadMesh.geometry, impactMesh.geometry, dawnBurstMesh.geometry, riseGeo, emberGeo, convTipGeo]) g.dispose();
+    for (const m of [veinMat, ribbonMat, starHeadMat, impactMat, dawnBurstMat, riseMat, emberMat, convTipMat]) m.dispose();
+    for (const f of convFilaments) { f.geo.dispose(); f.mat.dispose(); }
   }
 
   return { root, triggerImpact, reset, update, dispose };

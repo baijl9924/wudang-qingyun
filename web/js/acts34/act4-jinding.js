@@ -846,8 +846,8 @@ export function buildAct4Jinding({
     moteMat.uniforms.uSummitMix.value = bodyLit * tierDecorScale;
     summitMotes.visible = tierDecorScale > 0.02 && bodyLit > 0.18;
 
-    // Update gliding Song-ink Cloud Cranes (emerging smoothly once bronze hall receives warm light!)
-    const craneOp = THREE.MathUtils.smoothstep(-camZ, 174.0, 194.0) * THREE.MathUtils.smoothstep(Math.max(ridgeLit * 0.55, bodyLit), 0.18, 0.76);
+    // Update gliding Song-ink Cloud Cranes ONLY after memory veils dissolve & molten sunrise fills Golden Hall (zero veil overlap!)
+    const craneOp = THREE.MathUtils.smoothstep(-camZ, 174.0, 194.0) * THREE.MathUtils.smoothstep(bodyLit, 0.38, 0.92);
     summitCranesGroup.visible = inSummitZone && craneOp > 0.005;
     if (summitCranesGroup.visible) {
       craneWhiteMat.opacity = craneOp;

@@ -21,7 +21,7 @@
 import { createActs34SharedCraft } from './acts34/shared-craft.js?v=3';
 import { buildAct3Nanyan } from './acts34/act3-nanyan.js?v=3';
 import { buildThreeHeavenGates } from './acts34/three-heaven-gates.js?v=4';
-import { buildAct4Jinding } from './acts34/act4-jinding.js?v=8';
+import { buildAct4Jinding } from './acts34/act4-jinding.js?v=9';
 
 export function buildActs3And4({
   THREE,

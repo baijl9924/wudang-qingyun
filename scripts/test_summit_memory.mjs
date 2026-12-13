@@ -116,13 +116,13 @@ assert.equal(pick({ taiji_master: 10, twelve_beams: 3 }, { masterSeen: true, bea
   const prof = buildSummitRecallProfile({ stops, dwellByWindow: { twelve_beams: 8, zixiao_plaque: 12 }, unlockedWonders: ['feishu_nanyan'] }, { beamsOpened: true }, mBeams);
   assert.equal(prof.left.kind, 'beams');
   assert.equal(prof.left.use3DBeams, true);
-  assert.equal(prof.left.url, '/real_v7/photos/taizipo_b.webp');
+  assert.equal(prof.left.url, '/real_v7/prologue_mix/tianzhu.webp');
   assert.notEqual(prof.right.kind, prof.left.kind);
   assert.ok(prof.epigraph.includes('十二梁') && prof.epigraph.includes('灵鼯'));
   const mDefault = selectMemory({ stops, dwellByWindow: {}, unlockedWonders: [] }, {});
   const profDef = buildSummitRecallProfile({ stops, dwellByWindow: {}, unlockedWonders: [] }, {}, mDefault);
   assert.equal(profDef.left.kind, 'steps');
-  assert.ok(Array.isArray(profDef.left.uvCrop) && profDef.left.uvCrop.length === 4);
+  assert.equal(profDef.left.url, '/real_v7/prologue_mix/anime-mirror.webp');
   assert.equal(profDef.right.kind, 'cloudsea');
 }
 console.log('[PASS] landing, decaying wheel, reverse, suspension, stations, reduced motion, memory selection & 3D beams dual-wing recall profile');

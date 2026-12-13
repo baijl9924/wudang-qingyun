@@ -5,7 +5,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createWudangInterlude, bindFullscreen } from './v7-interlude.js?v=30';
 import { createCinema3DCutRenderer } from './interlude/cinema-3d-cut.js?v=1';
-import { buildActs3And4 } from './v7-acts34.js?v=47';
+import { buildActs3And4 } from './v7-acts34.js?v=48';
 import { wudangAudio, PENTATONIC_RATES } from './v7-audio-engine.js?v=9';
 
 import { TERRACE2_Y, TERRACE3_Y, TERRACE4_Y, STAIR_Z0, WINDOWS, sampleRoute as sampleRoutePure } from './opening/scene-data.js?v=11';
@@ -16,8 +16,8 @@ import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
 import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=34';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=39';
-import { createSummitRecall } from './opening/summit-recall.js?v=3';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=40';
+import { createSummitRecall } from './opening/summit-recall.js?v=5';
 import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=29';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=4';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';

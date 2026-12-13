@@ -1,6 +1,7 @@
 /* Summit Recall — 「星落天镜 · 观心回眸」 Style A (清冷仙侠空灵)
    No 2D CSS star dot, no muddy brown oval blotch, no harsh -38vw corner shove. */
-.summit-recall :is(#stageCaption, #floatLabels, #scrollCue) {
+.summit-recall :is(#stageCaption, #scrollCue),
+.summit-water #floatLabels {
   opacity: 0 !important;
   visibility: hidden;
   pointer-events: none !important;

@@ -241,7 +241,7 @@ export function createOpeningHudAndInspect({
     pauseWalkForInspect();
     state.wheelExitGuard = performance.now();
     state.inspecting = {
-      kind: 'golden_hall', viewP: 0.92,
+      kind: 'golden_hall', viewP: 0.975,
       camPos: new THREE.Vector3(c.x, c.y + 4.85, c.z + 18.6),
       lookPos: new THREE.Vector3(c.x, c.y + 4.70, c.z),
       orbitCenter: c.clone(), orbitRadius: 18.6, orbitY: c.y + 4.85, orbitAmp: 0.30, orbitT0: state.simTime || 0
@@ -337,7 +337,7 @@ export function createOpeningHudAndInspect({
 
   function inspectXuanwu() {
     openStaticInspect({
-      kind: 'xuanwu', viewP: 0.895, info: XUANWU_INFO,
+      kind: 'xuanwu', viewP: 0.975, info: XUANWU_INFO,
       camPos: new THREE.Vector3(0.0, TERRACE4_Y + 3.45, -197.5),
       lookPos: new THREE.Vector3(0.0, TERRACE4_Y + 10.4, cloudIp?.XUANWU_POS?.z ?? -246.5),
       onEnter: () => cloudIp?.replayXuanwuApparition?.({ forceReset: false }),
@@ -692,7 +692,7 @@ export function createOpeningHudAndInspect({
     if (!floatLabelsEl) return;
     const sc = getScrollCtrl();
     const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
-    const show = state.entered && state.currentP <= 0.92 && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
+    const show = state.entered && (state.currentP <= 0.855 || state.currentP >= 0.960) && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
     if (show) refreshLabelMetricsIfNeeded();
     const ariaHidden = show ? 'false' : 'true';
     if (ariaHidden !== lastLabelsAriaHidden) {
