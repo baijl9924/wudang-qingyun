@@ -1,18 +1,16 @@
 import { createWudangGltfLoader } from './gltf-loader.js?v=1';
-import {
-  createFeishuSharedAnimUniforms,
-  createFeishuVelvetMaterial,
-  patchFeishuDetailMaterial
-} from './ip-shaders.js?v=11';
 
 /**
- * Summit Real 3D Gliding Flying Squirrel Spirit (`wudang_feishu.glb`, 红白鼯鼠 · 灵鼯掠镜)
+ * Summit 3D Celadon-Mist Spirit Flying Squirrel (`wudang_feishu.glb`, 冰青水雾 · 灵鼯幻影)
  *
- * Replaces any abstract white light-beam ribbon with the genuine 3D articulated Wudang
- * Red-and-White Flying Squirrel (plush velvet fur, Daoist robe, gold charm, blinking obsidian
- * eyes, living wing membrane flex & swaying tail plume) gliding gracefully across the open
- * 44m Tianzhu Sky-Mirror — automatically reflected upside-down in the 44m water pool!
- * Lazy-loaded ONLY when the visitor unlocked Feishu in Act 3 (already in browser HTTP cache!).
+ * Renders the visitor's unlocked Nanyan Flying Squirrel NOT as a jarring opaque orange/blue
+ * physical model (nor as a generic white laser beam), but as a dreamy two-pass translucent
+ * celadon-jade & moonlit-frost water-mist spirit condensed from the 44m Sky-Mirror:
+ * - Preserves the unmistakable 3D gliding silhouette (spread wings, cute ears, fluffy tail)
+ *   and smooth living wing-flap / tail S-wave articulation.
+ * - Soft misty celadon-indigo interior (`alpha ~0.26`) framed by luminous moonlit-cyan Fresnel
+ *   contours (`alpha ~0.78`), with the fluffy tail tip dissolving organically into silver mist
+ *   and delicate trailing stardust pearls, plus a whisper of antique gold on the Daoist charm.
  */
 export function createSummitFeishuSpirit({ THREE, scene }) {
   const root = new THREE.Group();
@@ -28,42 +26,182 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
   const smooth = THREE.MathUtils.smoothstep;
   const lerp = THREE.MathUtils.lerp;
 
-  const animUniforms = createFeishuSharedAnimUniforms(0.42);
-  const fogTwilight = new THREE.Color(0x9fb5c8);
-  const furMats = [0, 1, 2].map((pk) => createFeishuVelvetMaterial({
-    partKind: pk,
-    phaseOffset: 0.42,
-    fogColor: fogTwilight,
-    sharedUniforms: animUniforms
-  }));
-
-  const detailMats = {
-    eye: patchFeishuDetailMaterial(new THREE.MeshPhysicalMaterial({
-      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true,
-      roughness: 0.04, metalness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 0.72
-    }), animUniforms, 3.5),
-    catchlight: patchFeishuDetailMaterial(new THREE.MeshBasicMaterial({
-      color: 0xfffcf5, transparent: true, opacity: 1.0, depthWrite: true, fog: true
-    }), animUniforms, 3.5),
-    nose: patchFeishuDetailMaterial(new THREE.MeshStandardMaterial({
-      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true, roughness: 0.34, metalness: 0.0
-    }), animUniforms, 3.25),
-    cord: patchFeishuDetailMaterial(new THREE.MeshStandardMaterial({
-      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true, roughness: 0.56, metalness: 0.04
-    }), animUniforms, 3.0),
-    robe: patchFeishuDetailMaterial(new THREE.MeshPhysicalMaterial({
-      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true,
-      roughness: 0.52, metalness: 0.04, sheen: 0.78, sheenRoughness: 0.40, sheenColor: new THREE.Color(0xd2ebff)
-    }), animUniforms, 3.0),
-    gold: patchFeishuDetailMaterial(new THREE.MeshStandardMaterial({
-      vertexColors: true, transparent: true, opacity: 1.0, depthWrite: true,
-      roughness: 0.16, metalness: 0.90, emissive: new THREE.Color(0x6e4a14), emissiveIntensity: 0.46
-    }), animUniforms, 3.0)
+  const sharedU = {
+    uTime: { value: 0 },
+    uBank: { value: 0 },
+    uFlap: { value: 0 },
+    uOpacity: { value: 0 },
+    uMotion: { value: 1.0 }
   };
-  const allDetailMats = Object.values(detailMats);
 
-  // Subtle 20-pearl floating stardust sparkles trailing behind the 3D Feishu's wingtips (NEVER a fat white beam!)
-  const SPARK_COUNT = 20;
+  const SPIRIT_VERT = /* glsl */ `
+    uniform float uTime;
+    uniform float uBank;
+    uniform float uFlap;
+    uniform float uPartKind;
+    uniform float uMotion;
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    varying vec2 vUv;
+
+    void main() {
+      vUv = uv;
+      vec3 p = position;
+      vec3 n = normal;
+      float t = uTime * uMotion;
+
+      if (uPartKind > 1.5 && uPartKind < 2.5) {
+        // Fluffy Tail_Plume: graceful buoyant S-wave rudder trailing behind glider
+        float u = clamp(uv.x, 0.0, 1.0);
+        float u2 = u * u;
+        p.x += sin(t * 3.2 - u * 4.2) * 0.16 * u2 - uBank * 0.34 * u2;
+        p.y += cos(t * 2.5 - u * 3.4) * 0.09 * u2 + 0.06 * u2;
+      } else {
+        // Spread gliding wings & torso gentle rhythmic air-flex
+        float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
+        float armSpan = smoothstep(0.16, 0.56, abs(p.x)) * (1.0 - smoothstep(0.42, 0.54, p.z));
+        float thermal = sin(t * 2.8) * 0.032 + uFlap * 0.145;
+        p.y += (0.042 + thermal) * armSpan + uBank * 0.09 * armSpan * sideSign;
+      }
+
+      vec4 wp = modelMatrix * vec4(p, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * n);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `;
+
+  function makeDepthMat(partKind) {
+    return new THREE.ShaderMaterial({
+      colorWrite: false,
+      depthWrite: true,
+      side: THREE.FrontSide,
+      uniforms: {
+        uTime: sharedU.uTime,
+        uBank: sharedU.uBank,
+        uFlap: sharedU.uFlap,
+        uMotion: sharedU.uMotion,
+        uPartKind: { value: partKind }
+      },
+      vertexShader: SPIRIT_VERT,
+      fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }'
+    });
+  }
+
+  function makeSpiritMat({ partKind, baseHex, rimHex, goldBias = 0.0, coreAlpha = 0.24, rimAlpha = 0.78 }) {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.FrontSide,
+      uniforms: {
+        uTime: sharedU.uTime,
+        uBank: sharedU.uBank,
+        uFlap: sharedU.uFlap,
+        uOpacity: sharedU.uOpacity,
+        uMotion: sharedU.uMotion,
+        uPartKind: { value: partKind },
+        uBaseCol: { value: new THREE.Color(baseHex) },
+        uRimCol: { value: new THREE.Color(rimHex) },
+        uGoldBias: { value: goldBias },
+        uCoreAlpha: { value: coreAlpha },
+        uRimAlpha: { value: rimAlpha }
+      },
+      vertexShader: SPIRIT_VERT,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uOpacity;
+        uniform float uMotion;
+        uniform float uPartKind;
+        uniform vec3 uBaseCol;
+        uniform vec3 uRimCol;
+        uniform float uGoldBias;
+        uniform float uCoreAlpha;
+        uniform float uRimAlpha;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying vec2 vUv;
+
+        float hash31(vec3 p) {
+          p = fract(p * 0.1031);
+          p += dot(p, p.yzx + 33.33);
+          return fract((p.x + p.y) * p.z);
+        }
+        float noise3(vec3 p) {
+          vec3 i = floor(p);
+          vec3 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float n000 = hash31(i);
+          float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+          float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+          float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+          float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+          float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+          float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+          float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+          return mix(
+            mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+            mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+            f.z
+          );
+        }
+
+        void main() {
+          if (uOpacity < 0.006) discard;
+          float t = uTime * uMotion;
+          vec3 N = normalize(vWorldNormal);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float fres = pow(1.0 - ndv, 1.75);
+
+          // Flowing water-mist vapor wisps streaming gently past the gliding spirit
+          float wisp = noise3(vWorldPos * 2.6 + vec3(-t * 1.15, -t * 0.35, 0.0));
+          float fine = noise3(vWorldPos * 6.4 + vec3(-t * 2.1, 0.0, t * 0.6));
+
+          // Soft directional moonlit top-rim sculpt so ears, wings & tail read cleanly in 3D
+          float topLight = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+          vec3 celadonCore = mix(uBaseCol * 0.78, uBaseCol * 1.24, topLight * 0.65 + wisp * 0.35);
+          vec3 mistCol = mix(celadonCore, uRimCol, clamp(fres * 0.88 + topLight * 0.16, 0.0, 1.0));
+
+          // Subtle antique-gold touch on Daoist charm & outer wingtip shimmer
+          vec3 goldTint = vec3(0.96, 0.86, 0.58);
+          mistCol = mix(mistCol, goldTint, uGoldBias * (0.45 + 0.45 * fres));
+
+          float tailMist = 1.0;
+          if (uPartKind > 1.5 && uPartKind < 2.5) {
+            // Fluffy tail tip softly turns silver-moonlit and dissolves into vapor & stardust!
+            float u = clamp(vUv.x, 0.0, 1.0);
+            float tipFactor = smoothstep(0.32, 0.96, u);
+            mistCol = mix(mistCol, vec3(0.86, 0.96, 1.00), tipFactor * 0.52);
+            float spark = pow(fine, 4.5) * tipFactor * 1.25;
+            mistCol += mix(vec3(0.82, 0.95, 1.0), goldTint, 0.35) * spark;
+            tailMist = (1.0 - smoothstep(0.54, 1.0, u + (wisp - 0.5) * 0.24) * 0.68);
+          }
+
+          float alpha = mix(uCoreAlpha, uRimAlpha, fres) * (0.82 + 0.18 * wisp) * tailMist * uOpacity;
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(mistCol, clamp(alpha, 0.0, 0.86));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+  }
+
+  const mats = {
+    bodyDepth: makeDepthMat(0.0),
+    wingDepth: makeDepthMat(1.0),
+    tailDepth: makeDepthMat(2.0),
+    body: makeSpiritMat({ partKind: 0.0, baseHex: 0x265268, rimHex: 0xd4f4ff, coreAlpha: 0.26, rimAlpha: 0.80 }),
+    wing: makeSpiritMat({ partKind: 1.0, baseHex: 0x2e6176, rimHex: 0xdcf7ff, goldBias: 0.08, coreAlpha: 0.20, rimAlpha: 0.78 }),
+    tail: makeSpiritMat({ partKind: 2.0, baseHex: 0x2e5e73, rimHex: 0xdcf7ff, coreAlpha: 0.22, rimAlpha: 0.76 }),
+    robe: makeSpiritMat({ partKind: 3.0, baseHex: 0x1b3d52, rimHex: 0xbceaf9, coreAlpha: 0.30, rimAlpha: 0.76 }),
+    gold: makeSpiritMat({ partKind: 3.0, baseHex: 0x7c6838, rimHex: 0xf9e29c, goldBias: 0.88, coreAlpha: 0.45, rimAlpha: 0.90 }),
+    eye: makeSpiritMat({ partKind: 0.0, baseHex: 0x102533, rimHex: 0xaadff2, coreAlpha: 0.58, rimAlpha: 0.74 })
+  };
+
+  // Delicate 22-pearl silver-cyan & pale-gold mist sparkles trailing behind the gliding spirit
+  const SPARK_COUNT = 22;
   const sparkPos = new Float32Array(SPARK_COUNT * 3);
   const sparkAlpha = new Float32Array(SPARK_COUNT);
   const sparkGeo = new THREE.BufferGeometry();
@@ -82,7 +220,7 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
       void main() {
         vAlpha = aAlpha;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((18.0 * (0.4 + 0.6 * aAlpha) * uPixelRatio) / max(-mv.z, 1.0), 2.0, 14.0);
+        gl_PointSize = clamp((16.0 * (0.4 + 0.6 * aAlpha) * uPixelRatio) / max(-mv.z, 1.0), 2.0, 12.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -94,7 +232,7 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
         float r = length(c);
         if (r > 0.5) discard;
         float g = exp(-r * r * 26.0);
-        vec3 col = mix(vec3(0.98, 0.86, 0.56), vec3(0.84, 0.96, 1.0), vAlpha);
+        vec3 col = mix(vec3(0.95, 0.86, 0.60), vec3(0.80, 0.95, 1.0), vAlpha);
         float a = g * vAlpha * uOpacity;
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
@@ -120,24 +258,47 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
       if (disposed || !gltf?.scene) return;
       glbScene = gltf.scene;
       const origMats = new Set();
-      const detailMap = {
-        Eyes_Obsidian: detailMats.eye,
-        Eye_Catchlights: detailMats.catchlight,
-        Nose_And_Whiskers: detailMats.nose,
-        Daoist_Robe: detailMats.robe,
-        Wudang_Charm_Cord: detailMats.cord,
-        Wudang_Charm_Gold: detailMats.gold
-      };
+      const depthPairs = [];
+
       glbScene.traverse((obj) => {
         if (!obj.isMesh || !obj.geometry) return;
         const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of ms) if (m) origMats.add(m);
-        const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
-        if (hasBaked && obj.name === 'Body_Plush') { obj.material = furMats[0]; obj.renderOrder = 9; }
-        else if (hasBaked && (obj.name === 'Wing_Patagium_L' || obj.name === 'Wing_Patagium_R')) { obj.material = furMats[1]; obj.renderOrder = 9; }
-        else if (hasBaked && obj.name === 'Tail_Plume') { obj.material = furMats[2]; obj.renderOrder = 9; }
-        else if (detailMap[obj.name]) { obj.material = detailMap[obj.name]; obj.renderOrder = 10; }
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+
+        if (obj.name === 'Body_Plush') {
+          obj.material = mats.body; obj.renderOrder = 9;
+          depthPairs.push([obj, mats.bodyDepth]);
+        } else if (obj.name === 'Wing_Patagium_L' || obj.name === 'Wing_Patagium_R') {
+          obj.material = mats.wing; obj.renderOrder = 9;
+          depthPairs.push([obj, mats.wingDepth]);
+        } else if (obj.name === 'Tail_Plume') {
+          obj.material = mats.tail; obj.renderOrder = 9;
+          depthPairs.push([obj, mats.tailDepth]);
+        } else if (obj.name === 'Daoist_Robe' || obj.name === 'Wudang_Charm_Cord') {
+          obj.material = mats.robe; obj.renderOrder = 9;
+          depthPairs.push([obj, mats.bodyDepth]);
+        } else if (obj.name === 'Wudang_Charm_Gold') {
+          obj.material = mats.gold; obj.renderOrder = 10;
+        } else if (obj.name === 'Eyes_Obsidian') {
+          obj.material = mats.eye; obj.renderOrder = 10;
+        } else {
+          // Hide literal nose/catchlights so the spirit reads as serene ethereal celadon mist!
+          obj.visible = false;
+        }
       });
+
+      // Add clean depth pre-pass meshes so translucent silhouette never self-overlaps!
+      for (const [src, dMat] of depthPairs) {
+        const dm = new THREE.Mesh(src.geometry, dMat);
+        dm.position.copy(src.position);
+        dm.quaternion.copy(src.quaternion);
+        dm.scale.copy(src.scale);
+        dm.renderOrder = 8;
+        src.parent?.add(dm);
+      }
+
       for (const m of origMats) {
         try { m.dispose?.(); } catch (_) {}
       }
@@ -152,7 +313,6 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
   const posNext = new THREE.Vector3();
   const posTmp = new THREE.Vector3();
 
-  // Graceful foreground-midground glide across the 44m Sky-Mirror (clear of Golden Hall, 3D Beams & Veils!)
   function evalFlight(u, t, portrait, out) {
     const spanX = portrait ? 5.0 : 10.4;
     const x = lerp(-spanX, spanX, u);
@@ -181,7 +341,6 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
 
     const portrait = aspect < 0.95;
     const baseU = smooth(p, 0.884, 0.924);
-    // Gentle alive forward/looping hover sway so even when paused at RECALL (0.904) Feishu glides naturally!
     const liveU = reduced ? baseU : THREE.MathUtils.clamp(baseU + Math.sin(t * 0.55) * 0.045, 0.02, 0.98);
     evalFlight(liveU, t, portrait, posCur);
     evalFlight(Math.min(1.0, liveU + 0.024), t, portrait, posNext);
@@ -193,48 +352,30 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
     modelSlot.scale.setScalar(portrait ? 0.86 : 1.04);
 
     const flap = reduced ? 0.0 : (Math.sin(t * 5.8) * 0.34 + 0.14);
-    animUniforms.uTime.value = reduced ? 0.0 : t;
-    animUniforms.uBank.value = bank;
-    animUniforms.uPerch.value = 0.0;
-    animUniforms.uFlap.value = flap;
-    animUniforms.uCrouch.value = 0.0;
-    animUniforms.uHeadYaw.value = reduced ? 0.0 : Math.sin(t * 1.5) * 0.22;
-    animUniforms.uHeadPitch.value = 0.08;
-    animUniforms.uLift.value = 0.25;
-    animUniforms.uSpeed.value = 0.28;
+    sharedU.uTime.value = t;
+    sharedU.uBank.value = bank;
+    sharedU.uFlap.value = flap;
+    sharedU.uOpacity.value = op * 0.94;
+    sharedU.uMotion.value = reduced ? 0.0 : 1.0;
 
-    const solid = op >= 0.96;
-    const depthW = op > 0.32 || solid;
-    for (const fm of furMats) {
-      fm.uniforms.uInspectMix.value = 0.28; // Gentle rim clarity in cool twilight!
-      fm.uniforms.uOpacity.value = solid ? 1.0 : op;
-      fm.transparent = !solid;
-      fm.depthWrite = depthW;
-    }
-    for (const dm of allDetailMats) {
-      dm.opacity = solid ? 1.0 : op;
-      dm.depthWrite = depthW;
-    }
-
-    // Update delicate trailing stardust sparkles behind the real 3D glider
     const sp = sparkGeo.attributes.position;
     const sa = sparkGeo.attributes.aAlpha;
     for (let i = 0; i < SPARK_COUNT; i++) {
       const seed = (i * 0.6180339) % 1;
       const age = reduced ? (i / SPARK_COUNT) : ((t * 0.62 + seed) % 1);
-      const uBack = Math.max(0.0, liveU - age * 0.16);
+      const uBack = Math.max(0.0, liveU - age * 0.17);
       evalFlight(uBack, t - age * 0.4, portrait, posTmp);
       sp.setXYZ(
         i,
-        posTmp.x + Math.sin(i * 5.1 + t * 2.4) * 0.28 * age,
-        posTmp.y - 0.08 + Math.cos(i * 3.7 + t * 2.1) * 0.16 * age,
-        posTmp.z + Math.cos(i * 4.3 + t * 1.9) * 0.22 * age
+        posTmp.x + Math.sin(i * 5.1 + t * 2.4) * 0.26 * age,
+        posTmp.y - 0.06 + Math.cos(i * 3.7 + t * 2.1) * 0.14 * age,
+        posTmp.z + Math.cos(i * 4.3 + t * 1.9) * 0.20 * age
       );
       sa.setX(i, (1.0 - age) * (1.0 - age) * smooth(age, 0.0, 0.14));
     }
     sp.needsUpdate = true;
     sa.needsUpdate = true;
-    sparkMat.uniforms.uOpacity.value = op * 0.68;
+    sparkMat.uniforms.uOpacity.value = op * 0.64;
   }
 
   function dispose() {
@@ -245,8 +386,7 @@ export function createSummitFeishuSpirit({ THREE, scene }) {
     }
     sparkGeo.dispose();
     sparkMat.dispose();
-    for (const fm of furMats) fm.dispose();
-    for (const dm of allDetailMats) dm.dispose();
+    for (const m of Object.values(mats)) m.dispose();
   }
 
   return { root, update, dispose };

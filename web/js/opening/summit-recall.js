@@ -3,7 +3,7 @@ import { paintInk, buildSummitRecallProfile } from './summit-ink.js?v=5';
 import { createSummitStarfall } from './summit-starfall.js?v=3';
 import { createSummitWaterVeils } from './summit-veils.js?v=2';
 import { createSummitBeamsPhantom } from './summit-beams-phantom.js?v=1';
-import { createSummitFeishuSpirit } from './summit-feishu-spirit.js?v=2';
+import { createSummitFeishuSpirit } from './summit-feishu-spirit.js?v=3';
 
 /**
  * Summit Recall Orchestrator (#32 Anime Rework — Style A 清冷仙侠空灵 -> 破晓鎏金大反转)
