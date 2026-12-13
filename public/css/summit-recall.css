@@ -1,0 +1,84 @@
+/* The seal stays reachable while the center of the pool is in use. */
+.summit-recall :is(#stageCaption, #floatLabels, #scrollCue) {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none !important;
+}
+.summit-water #shichenTrigger.visible {
+  transform: translate(calc(-50% - 38vw), 88px);
+  opacity: .72;
+  pointer-events: none;
+}
+.summit-water #shichenTrigger.visible:is(:hover, :focus-within) { opacity: 1; }
+.summit-recall .alt-ruler.visible:not(:hover, :focus-within) { opacity: .18; }
+.summit-recall .alt-ruler:not(:hover, :focus-within)::before { opacity: 0; }
+.summit-recall .alt-ruler:not(:hover, :focus-within) .alt-stop { color: transparent; text-shadow: none; }
+.summit-water #shichenHoldBtn { pointer-events: auto; scale: .76; }
+.summit-water #shichenTrigger :is(.sh-hold-status, .sh-quick-row) { visibility: hidden; }
+.summit-star, .summit-verse {
+  display: none;
+  position: fixed;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  z-index: 32;
+}
+.summit-recall:not(.in-epilogue, .inspecting, .interlude-active, .shichen-open) :is(.summit-star, .summit-verse) { display: block; }
+.summit-star {
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fffef6;
+  box-shadow: 0 0 4px 2px #fff2b9, 0 0 13px 6px #ffb637, 0 0 34px 13px #e3932580;
+}
+.summit-star::before, .summit-star::after {
+  content: "";
+  position: absolute;
+  inset: -20px -12px;
+  background: #ffffdc;
+  clip-path: polygon(50% 0, 55% 46%, 100% 50%, 55% 54%, 50% 100%, 45% 54%, 0 50%, 45% 46%);
+}
+.summit-star::after {
+  inset: auto 3px 4px;
+  height: var(--trail, 0px);
+  background: linear-gradient(transparent, #fff3a2);
+  clip-path: none;
+}
+.summit-verse {
+  top: min(59%, calc(100% - 264px));
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  font: 600 clamp(22px, 2.25vw, 36px)/1.65 "Noto Serif SC", "Songti SC", SimSun, serif;
+  letter-spacing: .24em;
+  color: #fff7dc;
+  text-shadow: 0 2px 5px #251502, 0 0 14px #241308;
+  transition: opacity .22s;
+}
+.summit-verse::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -130% -33%;
+  background: radial-gradient(ellipse, #251a0ee0, #21160882 39%, transparent 71%);
+}
+.summit-verse span + span { transition: opacity .2s; }
+@media (max-width: 580px) {
+  .summit-water #shichenTrigger.visible { transform: translate(calc(-50% - 36vw), 112px); }
+  .summit-verse span { display: block; }
+  .summit-verse { font-size: clamp(23px, 6vw, 30px); }
+}
+@media (max-height: 580px) and (min-width: 581px) {
+  .summit-water #shichenTrigger.visible { transform: translate(calc(-50% - 38vw), 70px); }
+}
+@media (max-height: 500px) {
+  .summit-verse { top: 28%; font-size: 20px; }
+  .summit-verse span { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .summit-recall #shichenTrigger, .summit-verse, .summit-verse span + span { transition: none; }
+}

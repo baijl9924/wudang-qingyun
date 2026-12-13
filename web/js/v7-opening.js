@@ -12,14 +12,15 @@ import {
   sampleRoute as sampleRoutePure
 } from './opening/scene-data.js?v=11';
 import { createOpeningMaterials } from './opening/materials.js?v=14';
-import { createMirrorWaterSystem } from './opening/mirror-water.js?v=16';
+import { createMirrorWaterSystem } from './opening/mirror-water.js?v=17';
 import { buildMountainEnvironment } from './opening/environment.js?v=20';
 import { buildTerrace12Architecture } from './opening/terrace-architecture.js?v=17';
 import { buildZixiaoRoyalPlaza } from './opening/zixiao-diorama.js?v=31';
 import { buildWindowsAndBeams } from './opening/windows-and-beams.js?v=16';
-import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=29';
-import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=35';
-import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=23';
+import { buildCloudIpApparitions } from './opening/cloud-ip-apparitions.js?v=30';
+import { createOpeningHudAndInspect } from './opening/hud-and-inspect.js?v=36';
+import { createSummitRecall } from './opening/summit-recall.js?v=1';
+import { createScrollAndPortalController } from './opening/scroll-and-portal.js?v=24';
 import { createOpeningPostFx, createOpeningAudioAdapter } from './opening/postfx-and-audio.js?v=3';
 import { createStagedPreloader, warmUpSceneIncrementally, yieldToPaint, disposeSceneGpuResources } from './opening/staged-preloader.js?v=3';
 import { createAdaptiveQualityController } from './opening/adaptive-quality.js?v=3';
@@ -221,7 +222,7 @@ let audioAdapter = null, updateEpilogueAudio = () => {}, syncAudioStemsForProgre
 let hudRef = null, hud = null;
 let gateLayer = null, gateArchWrap = null, gatePeaks = null, gateCloudBand = null;
 let updateStageUI = null, updateFloatingArtworkLabels = null, updateBaguaCursor = null, trackDwell = null;
-let scrollCtrl = null, epilogue = null, syncEpilogueScrollState = null;
+let recall = null, scrollCtrl = null, epilogue = null, syncEpilogueScrollState = null;
 
 function loadTex(url, srgb = true, rx = 1, ry = 1) {
   const t = (heroReady ? deferredTexLoader : texLoader).load(url);
@@ -364,10 +365,11 @@ function mainAnimationTick() {
     curDpr = adaptiveQuality.sampleFrame(rawDt);
   }
 
-  // 1. Measured temple-stroll scroll inertia across terraces & all 3 stairways
-  if (prefersReduced) {
+  // The last stretch includes its own speed limit and damping.
+  const summitStep = scrollCtrl.tickSummit(rawDt);
+  if (!summitStep && prefersReduced) {
     state.currentP = state.targetP;
-  } else {
+  } else if (!summitStep) {
     const onStair1 = THREE.MathUtils.smoothstep(state.currentP, 0.29, 0.34) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.37, 0.41));
     const onStair2 = THREE.MathUtils.smoothstep(state.currentP, 0.53, 0.57) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.60, 0.63));
     const onStair3 = THREE.MathUtils.smoothstep(state.currentP, 0.72, 0.76) * (1.0 - THREE.MathUtils.smoothstep(state.currentP, 0.80, 0.83));
@@ -395,6 +397,7 @@ function mainAnimationTick() {
     desiredPos.y += state.mouseSmooth.y * 0.10 + Math.sin(t * 0.9) * 0.016;
     desiredLook.x += state.mouseSmooth.x * 0.36;
     desiredLook.y += state.mouseSmooth.y * 0.28;
+    if (state.currentP > 0.92) desiredLook.y -= recall.pitch(state.currentP) * desiredPos.distanceTo(desiredLook);
   }
   if (prefersReduced) {
     state.camCurPos.copy(desiredPos);
@@ -436,7 +439,7 @@ function mainAnimationTick() {
     (activeTIdx === 2 && camera.position.z < -67.5 && camera.position.z > -81.1) ||
     (activeTIdx === 3 && camera.position.z < -122 && camera.position.z > -161.5) ||
     (activeTIdx === 4 && camera.position.z < -185);
-  if (vel > 0.010 && t - lastWakeTs > 0.42 && onMirrorPool) {
+  if (vel > 0.010 && t - lastWakeTs > 0.42 && onMirrorPool && state.currentP < 0.94) {
     triggerRipple(activeMirrorNow, camera.position.x, camera.position.z - 2.4, 0.42, t);
     lastWakeTs = t;
   }
@@ -601,7 +604,7 @@ function mainAnimationTick() {
   focusMixGlobal = THREE.MathUtils.damp(focusMixGlobal, state.inspecting ? 1.0 : 0.0, 4.5, dt);
   updateWindowsAndBeams({ t, dt, camera, raycaster, curFog, curFogDensity: finalDensity, state });
 
-  // Silent personal dwell tracker across all windows + 6 3D architectural/IP landmarks
+  recall.update(t);
   trackDwell(dt, vel);
 
   if (epilogue) {
@@ -632,7 +635,10 @@ function mainAnimationTick() {
       });
     } catch (_) {}
     if (chimeRes.cue === 'zixiao') wudangAudio.playZixiaoRevealChord?.();
-    else if (chimeRes.cue === 'summit') wudangAudio.playSummitCloudBreakClimax?.();
+    else if (chimeRes.cue === 'summit') {
+      recall.chord();
+      wudangAudio.playSummitCloudBreakClimax?.();
+    }
   }
 
   if (cinePass) {
@@ -855,6 +861,7 @@ async function bootOpeningExperience() {
     getTimerElapsed: () => timer.getElapsed()
   });
   ({ epilogue, syncEpilogueScrollState } = scrollCtrl);
+  recall = createSummitRecall({ THREE, state, camera, scrollCtrl, cloudIp, mirrorWater, adaptiveQuality, prefersReduced, playWaterDropChime });
 
   // Immediately cull Acts 2-4 distant subtrees so GPU warmup compiles only visible Act 1
   setActiveTerrace(1, camera.position.z);
@@ -932,7 +939,7 @@ window.addEventListener('pagehide', (e) => {
     disposeSceneGpuResources({
       scene,
       renderer,
-      disposables: [timer, interlude, pmremGen, envFallbackRt, envDawnRt, envSunriseRt, postFx, audioAdapter, mirrorWater, zixiaoDiorama, acts34?.summitGoldenHall, cloudIp, wudangAudio],
+      disposables: [timer, interlude, recall, pmremGen, envFallbackRt, envDawnRt, envSunriseRt, postFx, audioAdapter, mirrorWater, zixiaoDiorama, acts34?.summitGoldenHall, cloudIp, wudangAudio],
       extraTextures: [bluestoneMaps?.diff, bluestoneMaps?.nor, bluestoneMaps?.rough, tileMaps?.diff, tileMaps?.nor, tileMaps?.rough, taijiArrayTex]
     });
   } catch (_) {}

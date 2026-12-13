@@ -142,6 +142,7 @@ export function createOpeningHudAndInspect({
     if (state.inspecting) return;
     const sc = getScrollCtrl();
     if (!sc) return;
+    sc.stopSummit();
     sc.cancelEntryGlide();
     sc.cancelScrollTween();
     // Keep walker anchored at current standing spot so exiting inspect glides gaze right back here!
@@ -267,7 +268,7 @@ export function createOpeningHudAndInspect({
     openStaticInspect({
       kind: 'taiji_master', viewP: 0.14, info: TAIJI_MASTER_INFO,
       camPos: new THREE.Vector3(-9.2, 3.65, -31.8), lookPos: new THREE.Vector3(-15.2, 4.35, -41.5),
-      onEnter: () => cloudIp?.triggerTaijiMasterPulse?.(),
+      onEnter: () => { state.masterSeen = true; cloudIp?.triggerTaijiMasterPulse?.(); },
       playSound: () => wudangAudio.playDaoistQing({ gain: 0.30, rate: PENTATONIC_RATES.QING_E4, pan: -0.45 })
     });
   }
@@ -346,6 +347,7 @@ export function createOpeningHudAndInspect({
 
   function closeDrawer() {
     const wasOpen = Boolean(state.inspecting);
+    if (wasOpen) getScrollCtrl()?.stopSummit();
     state.inspecting = null;
     state.beamsExploded = false;
     document.body.classList.remove('inspecting');
@@ -410,6 +412,7 @@ export function createOpeningHudAndInspect({
   });
   insExplodeBtn.addEventListener('click', () => {
     state.beamsExploded = !state.beamsExploded;
+    if (state.beamsExploded) state.beamsOpened = true;
     wudangAudio.playWoodMortise({ exploded: state.beamsExploded, gain: 0.52, pan: 0 });
   });
   document.getElementById('routeBtn').addEventListener('click', () => {
@@ -447,26 +450,10 @@ export function createOpeningHudAndInspect({
     }
     if (!state.entered || state.portalZooming || state.inspecting || state.inEpilogue || !sc) return;
     if (e.defaultPrevented || (e.key === ' ' && e.target?.closest?.('button, a, summary, [role="button"]'))) return;
-    if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+    if (['ArrowDown', 'PageDown', ' ', 'ArrowUp', 'PageUp'].includes(e.key)) {
       e.preventDefault();
       ancientMirror?.markUserInteracted?.();
-      sc.cancelEntryGlide();
-      sc.cancelScrollTween();
-      if (state.targetP >= 0.945 && sc.epilogueSectionEl) {
-        sc.scrollToEpilogue(false);
-        return;
-      }
-      state.targetP = THREE.MathUtils.clamp(state.targetP + (e.key === 'PageDown' ? 0.08 : 0.035), 0, 1);
-      sc.syncWindowScroll(state.targetP * sc.getTrackMaxScroll(), 160);
-      wakeAltRuler();
-    } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-      e.preventDefault();
-      ancientMirror?.markUserInteracted?.();
-      sc.cancelEntryGlide();
-      sc.cancelScrollTween();
-      state.targetP = THREE.MathUtils.clamp(state.targetP - (e.key === 'PageUp' ? 0.08 : 0.035), 0, 1);
-      sc.syncWindowScroll(state.targetP * sc.getTrackMaxScroll(), 160);
-      wakeAltRuler();
+      sc.keyStep(e);
     }
   });
 
@@ -708,7 +695,7 @@ export function createOpeningHudAndInspect({
     if (!floatLabelsEl) return;
     const sc = getScrollCtrl();
     const modalOpen = Boolean(sc && sc.epilogue && sc.epilogue.getState().modalOpen);
-    const show = state.entered && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
+    const show = state.entered && state.currentP <= 0.92 && !state.interludeActive && !state.portalZooming && !state.inspecting && !state.inEpilogue && !modalOpen;
     if (show) refreshLabelMetricsIfNeeded();
     const ariaHidden = show ? 'false' : 'true';
     if (ariaHidden !== lastLabelsAriaHidden) {
@@ -852,7 +839,8 @@ export function createOpeningHudAndInspect({
     altFill.style.transform = `scaleY(${fillFrac.toFixed(4)})`;
     if (p > 0.045 && scrollCue) scrollCue.classList.remove('show');
 
-    const st = STAGES.find((s) => p <= s.maxP) || STAGES[STAGES.length - 1];
+    const stageP = state.inEpilogue ? p : Math.min(p, 0.965);
+    const st = STAGES.find((s) => stageP <= s.maxP) || STAGES[STAGES.length - 1];
     if (st.idx !== activeStageIdx) {
       activeStageIdx = st.idx;
       altReadoutPlace.textContent = st.place;
@@ -884,6 +872,7 @@ export function createOpeningHudAndInspect({
     zixiao_censer: ZIXIAO_CENSER_INFO.id
   };
   function trackDwell(dt, vel) {
+    if (state.currentP > 0.92) return;
     if (!state.entered || state.interludeActive || state.portalZooming || state.inEpilogue) return;
     if (activeStageIdx >= 0) state.dwellByStage[activeStageIdx] = (state.dwellByStage[activeStageIdx] || 0) + dt;
     if (state.inspecting) {

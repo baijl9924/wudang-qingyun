@@ -1,3 +1,4 @@
+import { createSummitWalk, selectMemory, VIEW, SEAL } from './summit-walk.js?v=1';
 import {
   WINDOWS, ZIXIAO_HOTSPOTS, ZIXIAO_CENSER_INFO, DRAGON_INFO, GOLDEN_HALL_INFO, TWELVE_BEAMS_INFO,
   TAIJI_MASTER_INFO, TAIJI_CLOUD_INFO, FEISHU_INFO, XUANWU_INFO,
@@ -76,7 +77,13 @@ export function createScrollAndPortalController({
     { id: XUANWU_INFO.id, title: XUANWU_INFO.title, altitudeM: 1612, actId: 'act4', motifId: 'jinding_dawn' }
   ];
 
-  function getBehaviorStats() {
+  let snapshot = null, memory = null;
+  const walk = createSummitWalk(state, prefersReduced);
+  const getBehaviorStats = () => snapshot
+    ? { ...snapshot, unlockedWonders: [...state.unlockedWonders] }
+    : readBehavior();
+
+  function readBehavior() {
     let topArtworkId = null;
     let topSec = 0;
     for (const [wid, sec] of Object.entries(state.dwellByWindow)) {
@@ -142,11 +149,86 @@ export function createScrollAndPortalController({
 
   let epilogue = null;
 
+  let finger = null, frozen = false;
+  function holding() {
+    const phase = epilogue?.getState().holdPhase;
+    return !!phase && phase !== 'idle';
+  }
+  function locked() {
+    return state.inspecting || state.inEpilogue || state.portalZooming || state.interludeActive ||
+      epilogue?.getState().modalOpen || holding() || document.body.classList.contains('lightbox-open');
+  }
+  function stopSummit() {
+    finger = null;
+    walk.reset(performance.now());
+  }
+  function syncTarget() {
+    const y = Math.round(state.targetP * getTrackMaxScroll());
+    if (Math.abs(window.scrollY - y) >= 1) syncWindowScroll(y, 120);
+  }
+  function tickSummit(dt) {
+    if (state.inEpilogue || !state.entered) return false;
+    if (snapshot && state.currentP < 0.82) snapshot = memory = null;
+    if (state.currentP < 0.84 && state.targetP < VIEW) {
+      frozen = false;
+      return false;
+    }
+    if (activeScrollTween && !holding()) return false;
+    if (activeScrollTween) cancelScrollTween();
+    const paused = Boolean(locked() || document.hidden);
+    if (paused !== frozen) {
+      stopSummit();
+      frozen = paused;
+    }
+    if (paused) {
+      state.targetP = state.currentP;
+      syncTarget();
+      return true;
+    }
+    const goal = state.targetP;
+    if (!walk.tick(dt)) return false;
+    if (!snapshot && state.currentP > VIEW) {
+      snapshot = readBehavior();
+      memory = selectMemory(snapshot, state);
+    }
+    if (state.targetP !== goal) syncTarget();
+    return true;
+  }
+  function finishInput(gallery) {
+    if (gallery && epilogueSectionEl) {
+      epilogueHandoffUntil = performance.now() + 750;
+      scrollToEpilogue(false);
+      return;
+    }
+    syncTarget();
+    wakeAltRuler();
+  }
+  function keyStep(e) {
+    if (locked()) return;
+    cancelEntryGlide();
+    cancelScrollTween();
+    finishInput(walk.key(e.key.endsWith('Up') ? -1 : 1, e.key.startsWith('Page'), e.repeat));
+  }
+  document.addEventListener('visibilitychange', stopSummit);
+  window.addEventListener('resize', () => {
+    if (state.currentP >= VIEW && !state.inEpilogue && !activeScrollTween) {
+      stopSummit();
+      syncTarget();
+    }
+  });
+
   function syncEpilogueScrollState(force = false) {
-    if (!state.entered || state.interludeActive || state.portalZooming || (!force && isVirtualScrollSync)) return;
+    if (!state.entered || state.interludeActive || state.portalZooming || (isVirtualScrollSync && force !== true)) return;
     const maxS = getTrackMaxScroll();
     const sy = window.scrollY || window.pageYOffset || 0;
     const over = sy - maxS;
+    // Catch native momentum before it can hide the stage or cancel a seal.
+    if (!state.inEpilogue && sy > maxS * VIEW + 1) {
+      if (Math.abs(sy - lastSyncedScrollY) < 1 && over <= 0) return;
+      if (!activeScrollTween && state.currentP < VIEW && !locked()) state.targetP = VIEW;
+      syncTarget();
+      return;
+    }
     if (over > 0) {
       if (!state.inEpilogue) wudangAudio.cancelPendingCues?.({ stopActiveVoices: true });
       epilogue?.ensureLoaded?.();
@@ -154,7 +236,7 @@ export function createScrollAndPortalController({
       state.inEpilogue = true;
       state.epiloguePaused = frac >= 0.94;
       document.body.classList.add('in-epilogue');
-    if (epilogueSectionEl) epilogueSectionEl.inert = false;
+      if (epilogueSectionEl) epilogueSectionEl.inert = false;
       clear3DHoverChrome();
       state.bgVisible = false;
       stageEl.style.opacity = (1.0 - frac).toFixed(3);
@@ -169,11 +251,14 @@ export function createScrollAndPortalController({
       const wasInEpilogue = state.inEpilogue;
       state.inEpilogue = false;
       state.epiloguePaused = false;
-      if (wasInEpilogue && state.targetP > 0.92) {
-        state.targetP = 0.91;
+      if (wasInEpilogue && state.targetP > VIEW) {
+        state.currentP = state.targetP = 0.91;
+        stopSummit();
+        syncTarget();
       }
       audioHooks.updateEpilogueAudio(0);
       document.body.classList.remove('in-epilogue');
+      syncLayerInert();
       stageEl.style.opacity = '';
       stageEl.style.pointerEvents = '';
       if (altRulerEl) altRulerEl.style.opacity = '';
@@ -197,7 +282,12 @@ export function createScrollAndPortalController({
       cancelEntryGlide();
       cancelScrollTween();
       if (Math.abs(self.progress - state.targetP) > 0.002) mirrorWater.ancientMirror?.markUserInteracted?.();
-      state.targetP = self.progress;
+      if (holding()) { syncTarget(); return; }
+      if (!state.inEpilogue && self.progress > VIEW && state.currentP >= VIEW) {
+        syncTarget();
+        return;
+      }
+      if (!state.inEpilogue) state.targetP = Math.min(VIEW, self.progress);
       wakeAltRuler();
       syncEpilogueScrollState();
     }
@@ -206,7 +296,8 @@ export function createScrollAndPortalController({
   // Single-source-of-truth wheel & native-touch scroll engine
   window.addEventListener('wheel', (e) => {
     if (!state.entered || state.interludeActive || state.portalZooming) return;
-    if (performance.now() < epilogueHandoffUntil) {
+    if (e.ctrlKey || document.body.classList.contains('lightbox-open')) return;
+    if (holding() || performance.now() < epilogueHandoffUntil) {
       e.preventDefault();
       return;
     }
@@ -230,40 +321,42 @@ export function createScrollAndPortalController({
     let dy = e.deltaY;
     if (e.deltaMode === 1) dy *= 26;
     else if (e.deltaMode === 2) dy *= 240;
-    // Effortless Summit -> Epilogue auto-handoff: 2-3 downward notches on Golden Summit glide directly into Act 5!
-    if ((state.targetP >= 0.945 || state.currentP >= 0.94) && dy > 0 && epilogueSectionEl) {
-      e.preventDefault();
-      epilogueHandoffUntil = performance.now() + 750;
-      scrollToEpilogue(false);
-      return;
-    }
     e.preventDefault();
-    const onSummitTail = state.currentP >= 0.85 && dy > 0;
-    dy = THREE.MathUtils.clamp(dy, -90, 90);
-    const stepMul = onSummitTail ? 0.00026 : 0.00015;
-    const leadCap = onSummitTail ? 0.045 : 0.031;
-    const nextTarget = THREE.MathUtils.clamp(state.targetP + dy * stepMul, 0, 1);
-    state.targetP = THREE.MathUtils.clamp(
-      nextTarget,
-      Math.max(0, state.currentP - leadCap),
-      Math.min(1, state.currentP + leadCap)
-    );
-    syncWindowScroll(state.targetP * maxS, 200);
-    wakeAltRuler();
+    finishInput(walk.wheel(dy, performance.now()));
   }, { passive: false });
 
   window.addEventListener('touchstart', (e) => {
-    if (!state.entered || state.interludeActive || state.portalZooming || state.inspecting) return;
+    finger = null;
+    if (!state.entered || locked()) return;
     mirrorWater.ancientMirror?.markUserInteracted?.();
     if (e.touches.length !== 1) return;
-    if (e.target && e.target.closest && e.target.closest('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox')) return;
-    if (epilogue && epilogue.getState().modalOpen) return;
-    if ((window.scrollY || window.pageYOffset || 0) > getTrackMaxScroll() + 4) return;
+    if (e.target.closest?.('.paper-drawer, #epilogueSection, #shichenModal, #epiLightbox, #shichenHoldBtn')) return;
     cancelEntryGlide();
     cancelScrollTween();
+    // Below the last ridge keep native scrolling, including its momentum.
+    if (state.currentP >= 0.875 || state.targetP >= VIEW) {
+      finger = { y: e.touches[0].clientY, fresh: true };
+    }
   }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    if (!finger || locked() || e.touches.length !== 1 || !e.cancelable) return;
+    e.preventDefault();
+    const y = e.touches[0].clientY;
+    const dy = finger.y - y;
+    if (Math.abs(dy) < (finger.fresh ? 5 : 1)) return;
+    finger.y = y;
+    const fresh = finger.fresh;
+    finger.fresh = false;
+    const d = dy / Math.max(1, window.innerHeight);
+    const local = state.currentP >= VIEW && !(state.currentP === VIEW && d < 0);
+    finishInput(walk.drive(d * (local ? 0.045 : 0.12), fresh));
+  }, { passive: false });
+  for (const event of ['touchend', 'touchcancel']) {
+    window.addEventListener(event, () => { finger = null; }, { passive: true });
+  }
 
   function restore3DFromEpilogue(p = 0.88) {
+    stopSummit();
     if (!state.entered) enterExperience(false, { silent: true });
     cancelEntryGlide();
     cancelScrollTween();
@@ -272,6 +365,7 @@ export function createScrollAndPortalController({
     state.inEpilogue = false;
     state.epiloguePaused = false;
     document.body.classList.remove('in-epilogue');
+    syncLayerInert();
     clear3DHoverChrome();
     stageEl.style.opacity = '';
     stageEl.style.pointerEvents = '';
@@ -304,6 +398,7 @@ export function createScrollAndPortalController({
   });
 
   function scrollToProgress(p, dur = 1.45) {
+    stopSummit();
     if (!state.entered) enterExperience(false);
     cancelEntryGlide();
     cancelScrollTween();
@@ -311,6 +406,7 @@ export function createScrollAndPortalController({
       state.inEpilogue = false;
       state.epiloguePaused = false;
       document.body.classList.remove('in-epilogue');
+      syncLayerInert();
       clear3DHoverChrome();
       stageEl.style.opacity = '';
       stageEl.style.pointerEvents = '';
@@ -424,7 +520,7 @@ export function createScrollAndPortalController({
 
     ScrollTrigger.refresh();
     const maxScroll = Math.max(1, trackEl.offsetHeight - window.innerHeight);
-    const clamped = THREE.MathUtils.clamp(p, 0, 0.99);
+    const clamped = THREE.MathUtils.clamp(p, 0, SEAL);
     syncWindowScroll(clamped * maxScroll, 240);
 
     state.targetP = clamped;
@@ -534,6 +630,7 @@ export function createScrollAndPortalController({
   }
 
   function scrollToEpilogue(instant = false) {
+    stopSummit();
     if (state.portalZooming || state.interludeActive) {
       skipInterludeImmediate();
     }
@@ -605,10 +702,11 @@ export function createScrollAndPortalController({
   }
 
   function replayInterlude() {
+    stopSummit();
     if (state.interludeActive || state.portalZooming) return;
     mirrorWater.ancientMirror?.cancelDemo?.(true);
     closeDrawer();
-    preReplayP = state.entered ? THREE.MathUtils.clamp(state.currentP, 0, 0.99) : null;
+    preReplayP = state.entered ? THREE.MathUtils.clamp(state.currentP, 0, SEAL) : null;
     state.revealed3DForRun = false;
     state.interludeActive = true;
     state.glPaused = true;
@@ -697,6 +795,8 @@ export function createScrollAndPortalController({
     epilogue,
     interlude,
     epilogueSectionEl,
+    keyStep, tickSummit, stopSummit, holding,
+    getMemory: () => memory,
     cancelEntryGlide,
     cancelScrollTween,
     syncWindowScroll,
