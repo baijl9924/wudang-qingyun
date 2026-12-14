@@ -697,6 +697,13 @@ export function createSummitStarfall({
     impactStartTime = t;
   }
 
+  let activeConvSide: -1 | 1 = -1;
+  let activeConvYOff = 0;
+  let activeConvTime = 0;
+  function evalActiveConvergeArc(u: number, out: THREE.Vector3): THREE.Vector3 {
+    return evalConvergeArc(activeConvSide, activeConvYOff, u, activeConvTime, out);
+  }
+
   function update({
     t,
     p,
@@ -711,11 +718,13 @@ export function createSummitStarfall({
       return;
     }
     root.visible = true;
-    syncConstellation();
 
     // 1. Northern Seven Mansions star-vein charge pulse (85.5% -> 88.2%)
     const veinOp = smooth(p, 0.855, 0.86) * (1 - smooth(p, 0.875, 0.884));
     veinLine.visible = veinOp > 0.005;
+    if (!sourceCaptured || veinLine.visible) {
+      syncConstellation();
+    }
     if (veinLine.visible) {
       veinMat.uniforms.uTime!.value = t;
       veinMat.uniforms.uPulse!.value = smooth(p, 0.855, 0.87);
@@ -809,9 +818,12 @@ export function createSummitStarfall({
       f.mesh.visible = vis;
       if (!vis) continue;
       const uLocal = THREE.MathUtils.clamp((streamU - f.lag) / (1 - f.lag), 0, 1);
+      activeConvSide = f.side;
+      activeConvYOff = f.yOff;
+      activeConvTime = t;
       writeRibbon(
         f.geo,
-        (u, o) => evalConvergeArc(f.side, f.yOff, u, t, o),
+        evalActiveConvergeArc,
         uLocal,
         0.56,
         f.width,

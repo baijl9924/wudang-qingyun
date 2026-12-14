@@ -3,6 +3,7 @@ import {
   TERRACE2_Y as DEFAULT_TERRACE2_Y,
   TERRACE3_Y as DEFAULT_TERRACE3_Y,
 } from '../../../topography';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { addMergedByMaterial } from '../craft/geometry-utils';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
@@ -115,15 +116,45 @@ export function buildAct3Nanyan({
 
   const rearDeckLen = REAR_DECK_Z0 - STAIR2_Z0;
   const rearDeckMidZ = (REAR_DECK_Z0 + STAIR2_Z0) * 0.5;
-  addBox(root, 11.0, 0.34, rearDeckLen, act3AshlarMat, 0, ZIXIAO_REAR_Y - 0.17, rearDeckMidZ, {
+  const act3StaticCastRecv: THREE.Mesh[] = [];
+  const act3StaticRecv: THREE.Mesh[] = [];
+  const act3StaticNoShadow: THREE.Mesh[] = [];
+  const pushStaticBox = (
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    opts?: {
+      readonly castShadow?: boolean;
+      readonly receiveShadow?: boolean;
+      readonly rotX?: number;
+      readonly rotY?: number;
+    },
+  ): void => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (opts?.rotX) m.rotation.x = opts.rotX;
+    if (opts?.rotY) m.rotation.y = opts.rotY;
+    if (opts?.castShadow) {
+      act3StaticCastRecv.push(m);
+    } else if (opts?.receiveShadow) {
+      act3StaticRecv.push(m);
+    } else {
+      act3StaticNoShadow.push(m);
+    }
+  };
+
+  pushStaticBox(11.0, 0.34, rearDeckLen, act3AshlarMat, 0, ZIXIAO_REAR_Y - 0.17, rearDeckMidZ, {
     receiveShadow: true,
   });
-  addBox(root, 10.8, 0.72, rearDeckLen, act3DarkAshlarMat, 0, ZIXIAO_REAR_Y - 0.68, rearDeckMidZ);
+  pushStaticBox(10.8, 0.72, rearDeckLen, act3DarkAshlarMat, 0, ZIXIAO_REAR_Y - 0.68, rearDeckMidZ);
 
   for (const sd of [-1, 1] as const) {
     // Dressed stone side parapets & return walls cleanly docked into Stairway 2 newels
-    addBox(
-      root,
+    pushStaticBox(
       0.28,
       0.62,
       rearDeckLen,
@@ -132,8 +163,7 @@ export function buildAct3Nanyan({
       ZIXIAO_REAR_Y + 0.31,
       rearDeckMidZ,
     );
-    addBox(
-      root,
+    pushStaticBox(
       0.34,
       0.07,
       rearDeckLen + 0.04,
@@ -142,8 +172,7 @@ export function buildAct3Nanyan({
       ZIXIAO_REAR_Y + 0.655,
       rearDeckMidZ,
     );
-    addBox(
-      root,
+    pushStaticBox(
       2.03,
       0.62,
       0.28,
@@ -152,8 +181,7 @@ export function buildAct3Nanyan({
       ZIXIAO_REAR_Y + 0.31,
       STAIR2_Z0 + 0.12,
     );
-    addBox(
-      root,
+    pushStaticBox(
       2.01,
       0.07,
       0.34,
@@ -164,8 +192,8 @@ export function buildAct3Nanyan({
     );
 
     for (const pz of [-104.6, -106.7, -108.65] as const) {
-      addBox(root, 0.26, 0.82, 0.26, act3DarkAshlarMat, sd * 5.25, ZIXIAO_REAR_Y + 0.41, pz);
-      addBox(root, 0.32, 0.07, 0.32, act3VoussoirMat, sd * 5.25, ZIXIAO_REAR_Y + 0.855, pz);
+      pushStaticBox(0.26, 0.82, 0.26, act3DarkAshlarMat, sd * 5.25, ZIXIAO_REAR_Y + 0.41, pz);
+      pushStaticBox(0.32, 0.07, 0.32, act3VoussoirMat, sd * 5.25, ZIXIAO_REAR_Y + 0.855, pz);
     }
     buildMinimalLantern(sd * 3.55, ZIXIAO_REAR_Y + 0.02, STAIR2_Z0 + 0.42, 0.82, true);
   }
@@ -179,13 +207,13 @@ export function buildAct3Nanyan({
     const yTop = ZIXIAO_REAR_Y + (i + 1) * step2Rise;
     const zMid = STAIR2_Z0 - (i + 0.5) * step2Run;
     const stepH = step2Rise + 0.48;
-    addBox(root, 5.6, stepH, step2Run + 0.04, act3AshlarMat, 0, yTop - stepH * 0.5, zMid, {
+    pushStaticBox(5.6, stepH, step2Run + 0.04, act3AshlarMat, 0, yTop - stepH * 0.5, zMid, {
       receiveShadow: true,
     });
     if (i === 4 || i === 8) {
       for (const sd of [-1, 1] as const) {
-        addBox(root, 0.15, 0.78, 0.15, darkBronzeMat, sd * 2.94, yTop + 0.39, zMid);
-        addBox(root, 0.2, 0.05, 0.2, act3VoussoirMat, sd * 2.94, yTop + 0.8, zMid);
+        pushStaticBox(0.15, 0.78, 0.15, darkBronzeMat, sd * 2.94, yTop + 0.39, zMid);
+        pushStaticBox(0.2, 0.05, 0.2, act3VoussoirMat, sd * 2.94, yTop + 0.8, zMid);
       }
     }
   }
@@ -195,11 +223,9 @@ export function buildAct3Nanyan({
   const s2YMid = (ZIXIAO_REAR_Y + TERRACE3_Y) * 0.5;
   const s2ZMid = (STAIR2_Z0 + STAIR2_Z1) * 0.5;
 
-  const s2SpineGrp = new THREE.Group();
-  s2SpineGrp.position.set(0, s2YMid - 0.86, s2ZMid);
-  s2SpineGrp.rotation.x = s2Ang;
-  s2SpineGrp.add(new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.48, s2Len - 0.12), act3DarkAshlarMat));
-  root.add(s2SpineGrp);
+  pushStaticBox(6.0, 1.48, s2Len - 0.12, act3DarkAshlarMat, 0, s2YMid - 0.86, s2ZMid, {
+    rotX: s2Ang,
+  });
 
   addSculptedKarstCrag(root, {
     cx: 0.0,
@@ -227,11 +253,19 @@ export function buildAct3Nanyan({
   });
 
   for (const sd of [-1, 1] as const) {
-    addBox(root, 0.26, 0.36, s2Len - 0.12, act3AshlarMat, sd * 2.94, s2YMid + 0.06, s2ZMid - 0.04, {
-      rotX: s2Ang,
-    });
-    addBox(
-      root,
+    pushStaticBox(
+      0.26,
+      0.36,
+      s2Len - 0.12,
+      act3AshlarMat,
+      sd * 2.94,
+      s2YMid + 0.06,
+      s2ZMid - 0.04,
+      {
+        rotX: s2Ang,
+      },
+    );
+    pushStaticBox(
       0.06,
       0.036,
       s2Len - 0.1,
@@ -241,8 +275,7 @@ export function buildAct3Nanyan({
       s2ZMid - 0.03,
       { rotX: s2Ang },
     );
-    addBox(
-      root,
+    pushStaticBox(
       0.34,
       0.86,
       0.34,
@@ -251,8 +284,7 @@ export function buildAct3Nanyan({
       ZIXIAO_REAR_Y + 0.43,
       STAIR2_Z0 + 0.04,
     );
-    addBox(
-      root,
+    pushStaticBox(
       0.4,
       0.07,
       0.4,
@@ -261,9 +293,8 @@ export function buildAct3Nanyan({
       ZIXIAO_REAR_Y + 0.895,
       STAIR2_Z0 + 0.04,
     );
-    addBox(root, 0.36, 0.86, 0.36, act3AshlarMat, sd * 2.94, TERRACE3_Y + 0.43, STAIR2_Z1 - 0.06);
-    addBox(
-      root,
+    pushStaticBox(0.36, 0.86, 0.36, act3AshlarMat, sd * 2.94, TERRACE3_Y + 0.43, STAIR2_Z1 - 0.06);
+    pushStaticBox(
       0.42,
       0.07,
       0.42,
@@ -275,7 +306,7 @@ export function buildAct3Nanyan({
   }
 
   // Dry bluestone entry threshold apron at top of Stairway 2 bridging into mirrorTerrace3 (-121.55)
-  addBox(root, 11.6, 0.28, 0.56, act3AshlarMat, 0.08, TERRACE3_Y + 0.015, STAIR2_Z1 - 0.16, {
+  pushStaticBox(11.6, 0.28, 0.56, act3AshlarMat, 0.08, TERRACE3_Y + 0.015, STAIR2_Z1 - 0.16, {
     receiveShadow: true,
   });
 
@@ -291,21 +322,29 @@ export function buildAct3Nanyan({
   const ACT3_ZMID = (ACT3_Z0 + ACT3_Z1) * 0.5; // -141.6
 
   // Right Aged Mottled Ming Cinnabar Gallery Wall (x = +6.1, inner face +5.76 matching WINDOWS[6..9])
-  addBox(root, 0.68, 5.25, ACT3_LEN, act3CrimsonWallMat, 6.1, TERRACE3_Y + 2.62, ACT3_ZMID, {
+  pushStaticBox(0.68, 5.25, ACT3_LEN, act3CrimsonWallMat, 6.1, TERRACE3_Y + 2.62, ACT3_ZMID, {
     castShadow: true,
     receiveShadow: true,
   });
   // Weathered mossy dressed ashlar stone base dado + carved coping strip
-  addBox(root, 0.78, 0.62, ACT3_LEN + 0.1, act3AshlarMat, 6.08, TERRACE3_Y + 0.3, ACT3_ZMID, {
+  pushStaticBox(0.78, 0.62, ACT3_LEN + 0.1, act3AshlarMat, 6.08, TERRACE3_Y + 0.3, ACT3_ZMID, {
     receiveShadow: true,
   });
-  addBox(root, 0.82, 0.08, ACT3_LEN + 0.12, act3VoussoirMat, 6.07, TERRACE3_Y + 0.63, ACT3_ZMID);
+  pushStaticBox(0.82, 0.08, ACT3_LEN + 0.12, act3VoussoirMat, 6.07, TERRACE3_Y + 0.63, ACT3_ZMID);
 
   // Glossy Peacock-Turquoise Glazed Curved Eaves + Exposed Dark-Cedar Beam & Rafters!
   if (typeof makeMingCurvedEaveGeo === 'function') {
-    addBox(root, 0.88, 0.18, ACT3_LEN + 0.12, act3WarmSoffitMat, 6.02, TERRACE3_Y + 5.2, ACT3_ZMID);
+    pushStaticBox(
+      0.88,
+      0.18,
+      ACT3_LEN + 0.12,
+      act3WarmSoffitMat,
+      6.02,
+      TERRACE3_Y + 5.2,
+      ACT3_ZMID,
+    );
     // Warm cedar cornice fascia beneath rafters
-    addBox(root, 0.1, 0.12, ACT3_LEN, woodMat, 5.74, TERRACE3_Y + 5.02, ACT3_ZMID);
+    pushStaticBox(0.1, 0.12, ACT3_LEN, woodMat, 5.74, TERRACE3_Y + 5.02, ACT3_ZMID);
 
     // Dense exposed dark-walnut 3D eave rafters + emerald-peacock ceramic drip-tile ends along entire 41m gallery overhang!
     const galRafters: THREE.Mesh[] = [];
@@ -436,7 +475,7 @@ export function buildAct3Nanyan({
 
   // Architectural mossy stone bay pilasters framing WINDOWS[6..9] at z = -129, -139, -148.5, -156.5
   for (const pz of [-124.2, -134.0, -143.8, -152.6, -160.6] as const) {
-    addBox(root, 0.2, 5.04, 0.28, act3AshlarMat, 5.77, TERRACE3_Y + 2.52, pz, {
+    pushStaticBox(0.2, 5.04, 0.28, act3AshlarMat, 5.77, TERRACE3_Y + 2.52, pz, {
       castShadow: true,
       receiveShadow: true,
     });
@@ -445,18 +484,35 @@ export function buildAct3Nanyan({
   // Right & Left weathered mossy dressed stone walkways flanking mirrorTerrace3 (end strictly at z=-161.95!)
   const nanyanWalkLen = 41.04;
   const nanyanWalkMidZ = -141.43;
-  addBox(root, 1.44, 0.28, nanyanWalkLen, act3AshlarMat, 5.04, TERRACE3_Y + 0.02, nanyanWalkMidZ, {
+  pushStaticBox(1.44, 0.28, nanyanWalkLen, act3AshlarMat, 5.04, TERRACE3_Y + 0.02, nanyanWalkMidZ, {
     receiveShadow: true,
   });
-  addBox(root, 1.44, 0.28, nanyanWalkLen, act3AshlarMat, -4.88, TERRACE3_Y + 0.02, nanyanWalkMidZ, {
-    receiveShadow: true,
-  });
+  pushStaticBox(
+    1.44,
+    0.28,
+    nanyanWalkLen,
+    act3AshlarMat,
+    -4.88,
+    TERRACE3_Y + 0.02,
+    nanyanWalkMidZ,
+    {
+      receiveShadow: true,
+    },
+  );
   // Chiseled dressed stone pool-edge curbs grounding both walkways cleanly into the mirror pool
-  addBox(root, 0.2, 0.06, nanyanWalkLen, act3VoussoirMat, 4.38, TERRACE3_Y + 0.14, nanyanWalkMidZ);
-  addBox(root, 0.2, 0.06, nanyanWalkLen, act3VoussoirMat, -4.22, TERRACE3_Y + 0.14, nanyanWalkMidZ);
+  pushStaticBox(0.2, 0.06, nanyanWalkLen, act3VoussoirMat, 4.38, TERRACE3_Y + 0.14, nanyanWalkMidZ);
+  pushStaticBox(
+    0.2,
+    0.06,
+    nanyanWalkLen,
+    act3VoussoirMat,
+    -4.22,
+    TERRACE3_Y + 0.14,
+    nanyanWalkMidZ,
+  );
 
   // Grounded dark-ashlar cliff cornice beneath Terrace 3
-  addBox(root, 12.2, 0.56, ACT3_LEN + 0.6, act3DarkAshlarMat, 0.35, TERRACE3_Y - 0.38, ACT3_ZMID);
+  pushStaticBox(12.2, 0.56, ACT3_LEN + 0.6, act3DarkAshlarMat, 0.35, TERRACE3_Y - 0.38, ACT3_ZMID);
 
   // Monumental multi-tiered organic Nanyan karst precipice crags cradling Terrace 3
   const nanyanCliffSpecs = [
@@ -612,16 +668,16 @@ export function buildAct3Nanyan({
   root.add(feishuPinePerch);
 
   // Weathered mossy stepped stone cliff outcrop left of Yitianmen grounding the gnarled cliff pine organically (ZERO floating cut trunk!)
-  addBox(root, 2.8, 3.8, 3.4, act3DarkAshlarMat, -7.4, TERRACE3_Y - 0.85, -165.4, {
+  pushStaticBox(2.8, 3.8, 3.4, act3DarkAshlarMat, -7.4, TERRACE3_Y - 0.85, -165.4, {
     receiveShadow: true,
     rotY: 0.18,
   });
-  addBox(root, 2.1, 1.75, 2.4, act3AshlarMat, -7.1, TERRACE3_Y + 0.55, -165.6, {
+  pushStaticBox(2.1, 1.75, 2.4, act3AshlarMat, -7.1, TERRACE3_Y + 0.55, -165.6, {
     castShadow: true,
     receiveShadow: true,
     rotY: 0.28,
   });
-  addBox(root, 1.5, 0.72, 1.7, act3VoussoirMat, -6.9, TERRACE3_Y + 1.38, -165.7, {
+  pushStaticBox(1.5, 0.72, 1.7, act3VoussoirMat, -6.9, TERRACE3_Y + 1.38, -165.7, {
     receiveShadow: true,
     rotY: 0.14,
   });
@@ -674,108 +730,117 @@ export function buildAct3Nanyan({
   const nanyanPineUniforms = { uTime: { value: 0 } };
 
   function loadDeferredNanyanPine(): void {
-    const pineLoader = createWudangGltfLoader();
-    pineLoader.load(
+    loadCachedSanctuaryGltf(
       '/models/nanyan_cliff_pine.glb',
       (gltf) => {
         if (!gltf || !gltf.scene) return;
-        gltf.scene.traverse((obj) => {
+        const pineProto = gltf.scene.clone(true);
+        const clonedMats = new Map<THREE.Material, THREE.Material>();
+        pineProto.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
           obj.castShadow = obj.name.includes('Bark');
           obj.receiveShadow = true;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) {
-            if (!m || !(m instanceof THREE.MeshStandardMaterial)) continue;
-            const mn = m.name || '';
-            if (mn.includes('Needles')) {
-              m.side = THREE.DoubleSide;
-              m.alphaTest = 0.34;
-              m.transparent = false;
-              m.depthWrite = true;
-              m.envMapIntensity = 0.42;
-              m.roughness = 0.86;
-              m.metalness = 0.0;
-              // True 3D volumetric sunlit deep-emerald Wudang pine needles (directional sun-lit crowns vs rich deep pine shadow — NEVER #000 black AND NEVER flat 2D green!)
-              m.color.setHex(0x6c9c54);
-              m.emissive = new THREE.Color(0x0c1e0c);
-              m.emissiveIntensity = 0.2;
-              m.vertexColors = true;
-              if (m.map) {
-                m.map.wrapS = THREE.ClampToEdgeWrapping;
-                m.map.wrapT = THREE.ClampToEdgeWrapping;
-                m.map.anisotropy = 4;
+          const origList = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const nextList = origList.map((orig) => {
+            if (!orig) return orig;
+            const existing = clonedMats.get(orig);
+            if (existing) return existing;
+            const m = orig.clone();
+            clonedMats.set(orig, m);
+            if (m instanceof THREE.MeshStandardMaterial) {
+              const mn = m.name || '';
+              if (mn.includes('Needles')) {
+                m.side = THREE.DoubleSide;
+                m.alphaTest = 0.34;
+                m.transparent = false;
+                m.depthWrite = true;
+                m.envMapIntensity = 0.42;
+                m.roughness = 0.86;
+                m.metalness = 0.0;
+                // True 3D volumetric sunlit deep-emerald Wudang pine needles (directional sun-lit crowns vs rich deep pine shadow — NEVER #000 black AND NEVER flat 2D green!)
+                m.color.setHex(0x6c9c54);
+                m.emissive = new THREE.Color(0x0c1e0c);
+                m.emissiveIntensity = 0.2;
+                m.vertexColors = true;
+                if (m.map) {
+                  m.map.wrapS = THREE.ClampToEdgeWrapping;
+                  m.map.wrapT = THREE.ClampToEdgeWrapping;
+                  m.map.anisotropy = 4;
+                }
+                m.onBeforeCompile = (shader) => {
+                  shader.uniforms.uPineTime = nanyanPineUniforms.uTime;
+                  shader.vertexShader = shader.vertexShader
+                    .replace(
+                      '#include <common>',
+                      '#include <common>\nuniform float uPineTime;\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
+                    )
+                    .replace(
+                      '#include <beginnormal_vertex>',
+                      `#include <beginnormal_vertex>
+                       vPineN = normalize(mat3(modelMatrix) * objectNormal);`,
+                    )
+                    .replace(
+                      '#include <begin_vertex>',
+                      `#include <begin_vertex>
+                       float swayW = clamp(uv.y, 0.0, 1.0);
+                       vPineCrown = swayW;
+                       swayW *= swayW;
+                       float ph = position.x * 0.95 + position.z * 0.75 + position.y * 1.15;
+                       transformed.x += sin(uPineTime * 1.50 + ph) * 0.024 * swayW;
+                       transformed.y += cos(uPineTime * 1.18 + ph * 1.3) * 0.014 * swayW;`,
+                    )
+                    .replace(
+                      '#include <worldpos_vertex>',
+                      `#include <worldpos_vertex>
+                       vPineW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+                    );
+                  shader.fragmentShader = shader.fragmentShader
+                    .replace(
+                      '#include <common>',
+                      '#include <common>\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
+                    )
+                    .replace(
+                      '#include <emissivemap_fragment>',
+                      `#include <emissivemap_fragment>
+                       // 3D directional morning sun-kissed canopy top vs deep forest-emerald shaded underside!
+                       vec3 pN = normalize(vPineN);
+                       float sunTop = clamp(dot(pN, normalize(vec3(-0.55, 0.72, 0.42))) * 0.5 + 0.5, 0.0, 1.0);
+                       float crownLit = smoothstep(0.22, 0.90, sunTop * 0.65 + vPineCrown * 0.35);
+                       float pineDist = length(cameraPosition - vPineW);
+                       float mistLift = smoothstep(16.0, 42.0, pineDist) * 0.22;
+                       vec3 shadowEmerald = vec3(0.025, 0.062, 0.030);
+                       vec3 sunlitOlive = vec3(0.145, 0.225, 0.075);
+                       totalEmissiveRadiance += mix(shadowEmerald, sunlitOlive, crownLit) + vec3(0.14, 0.19, 0.19) * mistLift;`,
+                    );
+                };
+                m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v7_s3b';
+                m.needsUpdate = true;
+              } else {
+                m.envMapIntensity = 0.28;
+                m.roughness = 0.92;
+                m.metalness = 0.0;
+                m.color.setHex(0x6e5b4b);
+                m.emissive = new THREE.Color(0x140f0b);
+                m.emissiveIntensity = 0.22;
+                m.vertexColors = true;
+                if (m.normalScale) m.normalScale.set(1.3, 1.3);
+                m.needsUpdate = true;
               }
-              m.onBeforeCompile = (shader) => {
-                shader.uniforms.uPineTime = nanyanPineUniforms.uTime;
-                shader.vertexShader = shader.vertexShader
-                  .replace(
-                    '#include <common>',
-                    '#include <common>\nuniform float uPineTime;\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
-                  )
-                  .replace(
-                    '#include <beginnormal_vertex>',
-                    `#include <beginnormal_vertex>
-                     vPineN = normalize(mat3(modelMatrix) * objectNormal);`,
-                  )
-                  .replace(
-                    '#include <begin_vertex>',
-                    `#include <begin_vertex>
-                     float swayW = clamp(uv.y, 0.0, 1.0);
-                     vPineCrown = swayW;
-                     swayW *= swayW;
-                     float ph = position.x * 0.95 + position.z * 0.75 + position.y * 1.15;
-                     transformed.x += sin(uPineTime * 1.50 + ph) * 0.024 * swayW;
-                     transformed.y += cos(uPineTime * 1.18 + ph * 1.3) * 0.014 * swayW;`,
-                  )
-                  .replace(
-                    '#include <worldpos_vertex>',
-                    `#include <worldpos_vertex>
-                     vPineW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
-                  );
-                shader.fragmentShader = shader.fragmentShader
-                  .replace(
-                    '#include <common>',
-                    '#include <common>\nvarying float vPineCrown;\nvarying vec3 vPineW;\nvarying vec3 vPineN;',
-                  )
-                  .replace(
-                    '#include <emissivemap_fragment>',
-                    `#include <emissivemap_fragment>
-                     // 3D directional morning sun-kissed canopy top vs deep forest-emerald shaded underside!
-                     vec3 pN = normalize(vPineN);
-                     float sunTop = clamp(dot(pN, normalize(vec3(-0.55, 0.72, 0.42))) * 0.5 + 0.5, 0.0, 1.0);
-                     float crownLit = smoothstep(0.22, 0.90, sunTop * 0.65 + vPineCrown * 0.35);
-                     float pineDist = length(cameraPosition - vPineW);
-                     float mistLift = smoothstep(16.0, 42.0, pineDist) * 0.22;
-                     vec3 shadowEmerald = vec3(0.025, 0.062, 0.030);
-                     vec3 sunlitOlive = vec3(0.145, 0.225, 0.075);
-                     totalEmissiveRadiance += mix(shadowEmerald, sunlitOlive, crownLit) + vec3(0.14, 0.19, 0.19) * mistLift;`,
-                  );
-              };
-              m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v7_s3b';
-              m.needsUpdate = true;
-              continue;
             }
-            m.envMapIntensity = 0.28;
-            m.roughness = 0.92;
-            m.metalness = 0.0;
-            m.color.setHex(0x6e5b4b);
-            m.emissive = new THREE.Color(0x140f0b);
-            m.emissiveIntensity = 0.22;
-            m.vertexColors = true;
-            if (m.normalScale) m.normalScale.set(1.3, 1.3);
-            m.needsUpdate = true;
-          }
+            return m;
+          });
+          obj.material = Array.isArray(obj.material) ? nextList : (nextList[0] ?? obj.material);
         });
-        feishuPinePerch.add(gltf.scene);
+        feishuPinePerch.add(pineProto);
         // Reuse shared GPU pine buffers across twin Yitianmen 3D cliff pines & Shot B outer/inner flanks!
-        shotAYitianmenPineAnchor.add(gltf.scene.clone(true));
-        shotAYitianmenUpperPineAnchor.add(gltf.scene.clone(true));
-        shotBOuterPineL.add(gltf.scene.clone(true));
-        shotBOuterPineR.add(gltf.scene.clone(true));
-        shotBPineLeftAnchor.add(gltf.scene.clone(true));
-        shotBPineRightAnchor.add(gltf.scene.clone(true));
+        shotAYitianmenPineAnchor.add(pineProto.clone(true));
+        shotAYitianmenUpperPineAnchor.add(pineProto.clone(true));
+        shotBOuterPineL.add(pineProto.clone(true));
+        shotBOuterPineR.add(pineProto.clone(true));
+        shotBPineLeftAnchor.add(pineProto.clone(true));
+        shotBPineRightAnchor.add(pineProto.clone(true));
+        notifySanctuaryWarmup(pineProto);
       },
-      undefined,
       () => {
         const perchBarkMat = new THREE.MeshStandardMaterial({
           color: 0x2c2119,
@@ -800,12 +865,12 @@ export function buildAct3Nanyan({
     [20.8, -131.6],
     [14.8, -154.6],
   ] as const) {
-    addBox(root, 0.22, 0.48, segLen, act3AshlarMat, -5.5, TERRACE3_Y + 0.38, segZ, {
+    pushStaticBox(0.22, 0.48, segLen, act3AshlarMat, -5.5, TERRACE3_Y + 0.38, segZ, {
       castShadow: true,
       receiveShadow: true,
     });
     // Slim dressed stone parapet coping (center +0.66, height 0.07 -> top = +0.695, cleanly cradling Feishu paws without belly clipping!)
-    addBox(root, 0.26, 0.07, segLen + 0.02, act3VoussoirMat, -5.5, TERRACE3_Y + 0.66, segZ, {
+    pushStaticBox(0.26, 0.07, segLen + 0.02, act3VoussoirMat, -5.5, TERRACE3_Y + 0.66, segZ, {
       receiveShadow: true,
     });
   }
@@ -815,11 +880,11 @@ export function buildAct3Nanyan({
     const pH = lowPost ? 0.6 : 0.84;
     const pY = lowPost ? TERRACE3_Y + 0.42 : TERRACE3_Y + 0.54;
     const capY = lowPost ? TERRACE3_Y + 0.755 : TERRACE3_Y + 1.0;
-    addBox(root, 0.28, pH, 0.28, act3AshlarMat, -5.5, pY, pz, {
+    pushStaticBox(0.28, pH, 0.28, act3AshlarMat, -5.5, pY, pz, {
       castShadow: true,
       receiveShadow: true,
     });
-    addBox(root, 0.34, 0.08, 0.34, act3VoussoirMat, -5.5, capY, pz);
+    pushStaticBox(0.34, 0.08, 0.34, act3VoussoirMat, -5.5, capY, pz);
   }
   // Crisp soft-edged dark contact-shadow AO pad atop left parapet coping grounding Feishu's paws (eliminates floating sticker look!)
   const feishuContactAoMat = new THREE.ShaderMaterial({
@@ -848,18 +913,37 @@ export function buildAct3Nanyan({
   root.add(feishuShadowStrip);
 
   // Cantilevered Cliffside Mossy Stone Viewing Balcony strictly OUTSIDE nanyanWalkL (x in [-7.13, -5.59])
-  addBox(root, 1.54, 0.28, 5.24, act3AshlarMat, -6.36, TERRACE3_Y + 0.02, -144.6, {
+  pushStaticBox(1.54, 0.28, 5.24, act3AshlarMat, -6.36, TERRACE3_Y + 0.02, -144.6, {
     receiveShadow: true,
   });
-  addBox(root, 2.84, 0.68, 5.04, act3DarkAshlarMat, -5.7, TERRACE3_Y - 0.46, -144.6);
+  pushStaticBox(2.84, 0.68, 5.04, act3DarkAshlarMat, -5.7, TERRACE3_Y - 0.46, -144.6);
+
+  // Merge all static Stairway 2 & Nanyan masonry boxes by material (~76 draws -> ~9 draws)
+  addMergedByMaterial(root, act3StaticCastRecv, { castShadow: true, receiveShadow: true });
+  addMergedByMaterial(root, act3StaticRecv, { castShadow: false, receiveShadow: true });
+  addMergedByMaterial(root, act3StaticNoShadow, { castShadow: false, receiveShadow: false });
 
   // Warm Glowing Wall-Bracket Palace Lantern Sconces flanking artworks along Right Cinnabar Gallery (matches act3_target_a!)
   for (const lz of [-143.8, -152.6, -153.8, -159.2] as const) {
     buildMinimalLantern(5.44, TERRACE3_Y + 3.52, lz, 0.92, false, 1);
   }
-  const teaGlowLight = new THREE.PointLight(0xffcb88, 0.0, 11.0, 1.45);
-  teaGlowLight.position.set(4.4, TERRACE3_Y + 2.85, -154.0);
-  (root.parent ?? root).add(teaGlowLight);
+  const teaGlowLight = shared.pointLightPool
+    ? shared.pointLightPool.register({
+        id: 'act3_tea_glow',
+        color: 0xffcb88,
+        intensity: 0.0,
+        distance: 11.0,
+        decay: 1.45,
+        x: 4.4,
+        y: TERRACE3_Y + 2.85,
+        z: -154.0,
+      })
+    : (() => {
+        const l = new THREE.PointLight(0xffcb88, 0.0, 11.0, 1.45);
+        l.position.set(4.4, TERRACE3_Y + 2.85, -154.0);
+        (root.parent ?? root).add(l);
+        return l;
+      })();
 
   /* --------------------------------------------------------------------------
      2B. ARCHITECTURAL CLIFF VIEWING SHRINE: 「两仪殿绝壁石窟洞窗 · 天下第一龙头香」
@@ -1257,6 +1341,7 @@ export function buildAct3Nanyan({
         });
         dragonFallback3D.visible = false;
         dragonIncense3DAnchor.add(gltf.scene);
+        notifySanctuaryWarmup(gltf.scene);
       },
       undefined,
       () => {
@@ -1279,6 +1364,7 @@ export function buildAct3Nanyan({
       uniforms: {
         uTime: { value: 0 },
         uBoost: { value: 0.0 },
+        uSmokeParams: { value: new THREE.Vector3(baseOpacity, spreadStart, spreadEnd) },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -1287,6 +1373,7 @@ export function buildAct3Nanyan({
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uBoost;
+        uniform vec3 uSmokeParams;
         varying vec2 vUv;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1307,7 +1394,7 @@ export function buildAct3Nanyan({
                       + sin(y * 11.4 - uTime * 1.85) * (0.015 + 0.045 * y);
           float sway2 = cos(y * 4.9 - uTime * 0.92 + 1.4) * (0.035 + 0.12 * y)
                       + sin(y * 13.2 - uTime * 1.65 + 2.1) * (0.012 + 0.038 * y);
-          float spread = mix(${spreadStart.toFixed(3)}, ${spreadEnd.toFixed(3)}, y);
+          float spread = mix(uSmokeParams.y, uSmokeParams.z, y);
           float dx1 = (vUv.x - 0.48 - sway1) / max(spread * 0.56, 0.015);
           float dx2 = (vUv.x - 0.54 - sway2) / max(spread * 0.48, 0.015);
           float filament = exp(-(dx1 * dx1)) * 0.72 + exp(-(dx2 * dx2)) * 0.58;
@@ -1316,7 +1403,7 @@ export function buildAct3Nanyan({
           float wispTex = 0.45 + 0.35 * n1 + 0.20 * n2;
           float edgeX = smoothstep(0.0, 0.22, vUv.x) * smoothstep(0.0, 0.22, 1.0 - vUv.x);
           float env = smoothstep(0.0, 0.14, y) * (1.0 - smoothstep(0.62, 1.0, y)) * edgeX;
-          float alpha = filament * env * wispTex * (${baseOpacity.toFixed(3)} + 0.36 * uBoost);
+          float alpha = filament * env * wispTex * (uSmokeParams.x + 0.36 * uBoost);
           vec3 col = mix(vec3(0.95, 0.96, 0.97), vec3(1.0, 0.91, 0.70), 0.38 + 0.42 * uBoost);
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.74));
           #include <tonemapping_fragment>

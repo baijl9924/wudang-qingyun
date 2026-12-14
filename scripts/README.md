@@ -3,7 +3,7 @@
 These scripts are **offline authoring tools** decoupled from the Vite + TypeScript web build (`npm run build`).
 
 ## Active Web-Asset Baker & Deployment Utilities (Node)
-- `bake_pbr_textures.mjs` (`npm run bake:pbr`): Reproduces the exact procedural heightfield math for chiseled Wudang bluestone and Ming glazed barrel tiles (peacock blue & emerald green), outputting 7 pre-baked `384x384` WebP maps to `public/pbr/baked/`.
+- `bake_pbr_textures.mjs` (`npm run bake:pbr`): Reproduces the exact procedural heightfield math for chiseled Wudang bluestone and Ming glazed barrel tiles (peacock blue & emerald green), outputting 7 pre-baked `384x384` WebP maps to `public/pbr/baked/` (alongside 6 additional Ming plaster, balustrade & Hexi Caihua WebP maps in the same folder, 13 total).
 - `sync_r2_assets.mjs` (`npm run r2:sync`): Zero-dependency AWS SigV4 uploader that mirrors heavy media assets (`models/*.glb`, `soundtrack/*.mp3`, `pbr/*.hdr`, `real_v7/prologue_mix/*.{mp4,webm}`) from `public/` to Cloudflare R2 with accurate MIME types (`model/gltf-binary`, `audio/mpeg`, `video/mp4`, `video/webm`) and ETag deduplication. Reads `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and optional `R2_BUCKET` from environment variables. Supports `--dry-run`, `--force`, `--all`, and `--help`/`-h`; fails fast on unknown flags or empty file selections, isolates per-file errors with a final summary, and exits non-zero if any upload fails. **Operational note**: runtime URLs in `src/` remain same-origin (`./dist` via `wrangler.jsonc` Workers Static Assets under `'self'` CSP); uploading to R2 acts as an optional mirror/staging bucket and requires external Cloudflare edge routing or a Worker R2 binding (plus matching CSP if cross-origin) to serve live requests from R2.
 
 ## Offline 3D Model Bakers (Python / Blender — Retained As-Is)
@@ -11,7 +11,6 @@ These scripts are **offline authoring tools** decoupled from the Vite + TypeScri
 - `bake_twelve_beams_glb.py`: Builds scene `twelve_beams_baked.glb` (now stored at `public/models/twelve_beams_baked.glb`).
 - `bake_taiji_master_glb.py`: Builds scene `public/models/wudang_taiji_master.glb`.
 - `bake_xuanwu_glb.py`: Builds scene `public/models/wudang_xuanwu.glb`.
-- `bake_feishu_glb.py`: Legacy NumPy SDF Feishu script *(superseded by `scripts/blender/build_feishu_v2.py`)*.
 - `blender/wudang_blender_lib.py`: Blender 4.2 LTS Cycles/BVH-AO GLB helper library.
 - `blender/build_feishu_v2.py`: Builds shared gliding `public/models/wudang_feishu.glb`.
 - `blender/build_feishu_ground.py`: Builds dedicated grounded quadruped `public/models/wudang_feishu_ground.glb`.
@@ -31,5 +30,4 @@ These scripts are **offline authoring tools** decoupled from the Vite + TypeScri
 ## Offline Media & Audio Remastering (Python — Retained As-Is)
 - `remaster_audio.py`: EBU-R128 mastering & pitch-unification for `public/soundtrack/*.mp3` + physical-modeling DSP SFX generation for `public/opening_candidates/audio_lite/*.mp3`.
 - `prepare_zixiao_diorama_assets.py`: Generates Act 2 `public/real_v7/zixiao_diorama/*.webp`.
-- `prepare_prologue.py`, `prepare_scroll_plate.py`: Legacy prologue plate prep scripts (`wudang.svg`, `scripts/archive/map_01_songxu_ming_wudang.webp`).
-- `paint_prologue_title.py`: Legacy procedural brush script *(output `qingyun.webp` retired with the `68ee39f` prologue)*.
+- `prepare_prologue.py`: Generates active derived prologue/recall assets (`wudang.svg`, `tianzhu.webp`, `zixiao.webp`, `breath.webp`, `wisp.webp`). *(Archived reference map `scripts/archive/map_01_songxu_ming_wudang.webp` is retained offline outside `public/`.)*

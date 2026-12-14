@@ -44,7 +44,6 @@ import type {
   Canvas2DContextLike,
   CanvasGradientLike,
   CanvasSurfaceLike,
-  ShichenCanvasFormat,
   ShichenConfig,
   ShichenExportFormat,
   ShichenExportOptions,
@@ -692,17 +691,6 @@ export function renderPostcardBack(
 
   ctx.restore();
   return { sealBox, fingerprintHex: fp };
-}
-
-export function renderShichenCanvas(
-  canvas: CanvasSurfaceLike | null | undefined,
-  config: ShichenConfig | null | undefined,
-  format: ShichenCanvasFormat = 'preview',
-  onAsyncReady: ((img: HTMLImageElement | null) => void) | null = null,
-): ShichenRenderMeta | null {
-  return format === 'back'
-    ? renderPostcardBack(canvas, config, onAsyncReady)
-    : renderPostcardFront(canvas, config, onAsyncReady);
 }
 
 /* ============================================================================

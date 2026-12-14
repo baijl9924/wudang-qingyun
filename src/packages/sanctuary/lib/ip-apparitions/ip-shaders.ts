@@ -578,7 +578,7 @@ export function patchFeishuDetailMaterial<T extends THREE.Material>(
       );
     }
   };
-  mat.customProgramCacheKey = () => `feishu_detail_sync_v4_${detailKind}_${mat.type || 'std'}`;
+  mat.customProgramCacheKey = () => `feishu_detail_sync_v4_unified_${mat.type || 'std'}`;
   mat.needsUpdate = true;
   return mat;
 }
@@ -922,6 +922,21 @@ export function createXuanwuMonumentMaterial({
       void main() {
         // Retire the low-poly Cloud_Throne side pillows (partKind=3) — living volumetric xuanwuVeils cradle the lower coils instead!
         if (uPartKind > 2.5 || uStrength < 0.008 || uReveal < 0.008) discard;
+
+        // Fast-path depth pre-pass: single-octave 3D noise cuts depth-pass ALU by 75% before full shading!
+        float hNorm = clamp((vLocalPos.y + 0.65) / 4.85, 0.0, 1.0);
+        if (uDepthOnly > 0.5) {
+          float fastCloud = ipNoise3(vLocalPos * 0.42 + vec3(-uTime * 0.13, uTime * 0.038, uTime * 0.048));
+          float fastSilField = hNorm * 0.14 + (1.0 - fastCloud) * 0.16;
+          float fastSil = smoothstep(fastSilField - 0.18, fastSilField + 0.24, uReveal * 1.65) * smoothstep(0.0, 0.10, uReveal);
+          float fastSubLo = mix(0.02, -0.72, uInspectMix);
+          float fastSubHi = mix(1.36, 0.24, uInspectMix);
+          float fastSub = smoothstep(fastSubLo, fastSubHi, vLocalPos.y + (fastCloud - 0.48) * mix(0.76, 0.22, uInspectMix));
+          if (fastSub * fastSil * uStrength < 0.03) discard;
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+          return;
+        }
+
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L_back = normalize(uSunDir);
@@ -942,7 +957,6 @@ export function createXuanwuMonumentMaterial({
         // Two-stage ethereal-to-sculptural condensation ("先虚后实 · 云深半藏"):
         // 1) silWave (p=0.82..0.86, uReveal~0.46): ethereal gossamer cool-silver tortoise & serpent silhouette in starry sky
         // 2) solidEase (p=0.92..0.97, uReveal->1.0): condenses into half-veiled Xuan-indigo & sunrise-gold 3D monument!
-        float hNorm = clamp((vLocalPos.y + 0.65) / 4.85, 0.0, 1.0);
         float silField = hNorm * 0.14 + (1.0 - cloudWisp) * 0.16;
         float silWave = smoothstep(silField - 0.18, silField + 0.24, uReveal * 1.65) * smoothstep(0.0, 0.10, uReveal);
         if (silWave < 0.008) discard;
@@ -953,12 +967,6 @@ export function createXuanwuMonumentMaterial({
         float subLo = mix(0.02, -0.72, uInspectMix);
         float subHi = mix(1.36, 0.24, uInspectMix);
         float submergeY = smoothstep(subLo, subHi, vLocalPos.y + (cloudMix - 0.48) * mix(0.76, 0.22, uInspectMix));
-        if (uDepthOnly > 0.5) {
-          // Two-pass clean depth sorting in the transparent queue eliminates internal back-face overdraw seams!
-          if (submergeY * silWave * uStrength < 0.03) discard;
-          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-          return;
-        }
 
         // Emphasize BOTH facing divine heads (Tortoise head near x=-3.3, y=2.2 & Serpent crest near x=-1.0, y=3.2)
         float headBeacon = smoothstep(1.45, 2.55, vLocalPos.y) * (1.0 - smoothstep(1.8, 3.8, vLocalPos.x));

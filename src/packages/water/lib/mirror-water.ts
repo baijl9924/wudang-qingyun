@@ -248,6 +248,7 @@ export function createMirrorWaterSystem({
 
   let wasOnTerrace1 = true;
   let wasLiveTerrace1 = false;
+  let prevActiveZeroIdx = -1;
 
   function setActiveTerrace(idx: number, camZ: number | null = null): void {
     // Strict single-Reflector handoff at mid-bridge/doorway cutoffs (NEVER run 2x 1024^2 MSAA Reflectors simultaneously!)
@@ -255,6 +256,16 @@ export function createMirrorWaterSystem({
       typeof camZ === 'number'
         ? getRouteTerraceIdx(camZ)
         : Math.max(0, Math.min(3, (Number.isFinite(idx) ? Math.trunc(idx) : 1) - 1));
+
+    // Release dormant Reflector FBO/MSAA VRAM on terrace handoff while keeping rt.width/height intact for lazy re-allocation
+    if (prevActiveZeroIdx >= 0 && prevActiveZeroIdx !== activeZeroIdx) {
+      try {
+        mirrorTerraces[prevActiveZeroIdx]?.refl.getRenderTarget?.()?.dispose();
+      } catch {
+        // Ignore harmless disposal errors in headless contexts
+      }
+    }
+    prevActiveZeroIdx = activeZeroIdx;
 
     const onTerrace1 = activeZeroIdx === 0;
     const liveTerrace1 = Boolean(
@@ -408,6 +419,7 @@ export function createMirrorWaterSystem({
   const waterSplashPoints = new THREE.Points(splashGeo, waterSplashMat);
   waterSplashPoints.frustumCulled = false;
   waterSplashPoints.renderOrder = 7;
+  waterSplashPoints.visible = false;
   scene.add(waterSplashPoints);
 
   let splashBurstCursor = 0;
@@ -509,6 +521,7 @@ export function createMirrorWaterSystem({
       posAttr.needsUpdate = true;
       velAttr.needsUpdate = true;
       startAttr.needsUpdate = true;
+      waterSplashPoints.visible = true;
     }
 
     // 4. Gentle radial ripple push on nearby floating golden ginkgo leaves
@@ -554,6 +567,7 @@ export function createMirrorWaterSystem({
     if (typeof nextDpr === 'number' && Number.isFinite(nextDpr)) {
       waterSplashMat.uniforms.uPixelRatio.value = nextDpr;
     }
+    waterSplashPoints.visible = t >= lastSplashTs && t - lastSplashTs < 1.85;
   }
 
   function setAncientMirrorMode(mode: AncientMirrorMode | string): void {

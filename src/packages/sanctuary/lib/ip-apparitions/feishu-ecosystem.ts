@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TERRACE3_Y } from '../../../topography';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import {
   createFeishuSharedAnimUniforms,
   createFeishuVelvetMaterial,
@@ -786,15 +787,6 @@ export function buildNanyanFeishuEcosystem({
   });
 
   let feishuLoadStarted = false;
-  function disposeGltfTree(obj: THREE.Object3D | null, disposeGeo = true): void {
-    if (!obj) return;
-    obj.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      if (disposeGeo && o.geometry) o.geometry.dispose();
-      const ms = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of ms) m?.dispose?.();
-    });
-  }
 
   function mountFeishuGltf(gltfScene: THREE.Object3D, slotKind: 'glide' | 'ground'): void {
     let hasBody = false;
@@ -804,15 +796,8 @@ export function buildNanyanFeishuEcosystem({
       }
     });
     if (!hasBody) {
-      disposeGltfTree(gltfScene, true);
       return;
     }
-    const origMats = new Set<THREE.Material>();
-    gltfScene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const ms = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of ms) if (m) origMats.add(m);
-    });
     feishuFlock.forEach((entry) => {
       const clone = gltfScene.clone(true);
       const furSet = slotKind === 'ground' ? entry.groundFurMats : entry.furMats;
@@ -848,39 +833,22 @@ export function buildNanyanFeishuEcosystem({
       });
       targetSlot.add(clone);
     });
-    for (const m of origMats) m.dispose?.();
     if (slotKind === 'ground') groundModelLoaded = true;
+    notifySanctuaryWarmup(feishuFlock[0]?.grp ?? null);
   }
 
   function ensureFeishuLoaded(): void {
     if (feishuLoadStarted || isDisposedFn()) return;
     feishuLoadStarted = true;
-    deferredGltfLoader.load(
-      '/models/wudang_feishu.glb',
-      (gltf) => {
-        if (!gltf || !gltf.scene) return;
-        if (isDisposedFn()) {
-          disposeGltfTree(gltf.scene, true);
-          return;
-        }
-        mountFeishuGltf(gltf.scene, 'glide');
-      },
-      undefined,
-      () => {},
-    );
-    deferredGltfLoader.load(
-      '/models/wudang_feishu_ground.glb',
-      (gltf) => {
-        if (!gltf || !gltf.scene) return;
-        if (isDisposedFn()) {
-          disposeGltfTree(gltf.scene, true);
-          return;
-        }
-        mountFeishuGltf(gltf.scene, 'ground');
-      },
-      undefined,
-      () => {},
-    );
+    void deferredGltfLoader;
+    loadCachedSanctuaryGltf('/models/wudang_feishu.glb', (gltf) => {
+      if (!gltf || !gltf.scene || isDisposedFn()) return;
+      mountFeishuGltf(gltf.scene, 'glide');
+    });
+    loadCachedSanctuaryGltf('/models/wudang_feishu_ground.glb', (gltf) => {
+      if (!gltf || !gltf.scene || isDisposedFn()) return;
+      mountFeishuGltf(gltf.scene, 'ground');
+    });
   }
 
   let feishuSwoopBoost = 0;
@@ -1185,7 +1153,7 @@ export function buildNanyanFeishuEcosystem({
     }
     wasInspecting = isInspecting;
 
-    const approach = THREE.MathUtils.smoothstep(-camera.position.z, 54.0, 102.0);
+    const approach = THREE.MathUtils.smoothstep(-camera.position.z, 102.0, 122.0);
     const depart = 1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 162.0, 180.0);
     feishuAppear = isInspecting
       ? 1.0
@@ -1632,8 +1600,8 @@ export function buildNanyanFeishuEcosystem({
       const isOpaqueSolid = gliderOp >= 0.96 || (idx === 0 && isInspecting);
       const solidDepth = gliderOp > 0.35 || isOpaqueSolid;
 
-      // Sync unified articulation uniforms onto both glide & grounded rigs (never toggle material.transparent at runtime!)
-      for (const au of [f.animUniforms, f.groundAnimUniforms]) {
+      // Sync unified articulation uniforms onto both rigs without array spread allocations so pose swaps are seamless
+      const syncAu = (au: FeishuSharedAnimUniforms, groundPose: number): void => {
         au.uTime.value = t;
         au.uBank.value = f.curBank;
         au.uPerch.value = f.curPerch;
@@ -1649,18 +1617,25 @@ export function buildNanyanFeishuEcosystem({
         au.uWalkPhase.value = f.curWalkPhase;
         au.uWalkAmp.value = f.curWalkAmp;
         au.uShake.value = 0.0;
-      }
-      f.animUniforms.uGroundPose.value = 0.0;
-      f.groundAnimUniforms.uGroundPose.value = 1.0;
+        au.uGroundPose.value = groundPose;
+      };
+      syncAu(f.animUniforms, 0.0);
+      syncAu(f.groundAnimUniforms, 1.0);
 
-      for (const fm of [...f.furMats, ...f.groundFurMats]) {
-        fm.uniforms.uInspectMix!.value = idx === 0 ? feishuInspectMix : feishuInspectMix * 0.45;
-        fm.uniforms.uOpacity!.value = isOpaqueSolid ? 1.0 : gliderOp;
+      const activeFurMats = showGround ? f.groundFurMats : f.furMats;
+      const inspVal = idx === 0 ? feishuInspectMix : feishuInspectMix * 0.45;
+      const opVal = isOpaqueSolid ? 1.0 : gliderOp;
+      for (let i = 0; i < activeFurMats.length; i++) {
+        const fm = activeFurMats[i]!;
+        fm.uniforms.uInspectMix!.value = inspVal;
+        fm.uniforms.uOpacity!.value = opVal;
         fm.depthWrite = solidDepth;
         if (curFog) (fm.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
       }
-      for (const dm of [...f.detailMats.all, ...f.groundDetailMats.all]) {
-        dm.opacity = isOpaqueSolid ? 1.0 : gliderOp;
+      const activeDetailMats = showGround ? f.groundDetailMats.all : f.detailMats.all;
+      for (let i = 0; i < activeDetailMats.length; i++) {
+        const dm = activeDetailMats[i]!;
+        dm.opacity = opVal;
         dm.depthWrite = solidDepth;
       }
 

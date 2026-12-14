@@ -144,8 +144,19 @@ function ensureLoop(
   }
 }
 
+const retainedScratch = new Set<MusicTrackKey>();
+
 function releaseMusicBuffer(state: AudioEngineInternalState, key: MusicTrackKey): void {
   if (state.loops[key]) return;
+  const ctrl = state.loadAbortControllers[key];
+  if (ctrl) {
+    try {
+      ctrl.abort();
+    } catch {
+      // Ignore abort errors
+    }
+    delete state.loadAbortControllers[key];
+  }
   const hadEntry = Boolean(state.buffers[key] || state.loadPromises[key]);
   delete state.buffers[key];
   delete state.loadPromises[key];
@@ -167,6 +178,8 @@ function evictDistantMusicBuffers(state: AudioEngineInternalState): void {
     state.sceneMode,
     state.currentProgress,
     state.targetMusicKey,
+    state.preloadProgress,
+    retainedScratch,
   );
   for (const key of MUSIC_TRACK_KEYS) {
     if (!retained.has(key) && !state.loops[key]) {
@@ -730,19 +743,27 @@ export function createSpatialAudioEngine(
   }
 
   function updateScene3DMix(input: Scene3DMixInput): void {
-    const routeDefaults = computeRouteAudioState(input.currentP);
     const currentP = input.currentP;
+    const needsRouteDefaults =
+      input.morningMix === undefined ||
+      input.nanyanEnter === undefined ||
+      input.nanyanMix === undefined ||
+      input.mistGateMix === undefined ||
+      input.summitMix === undefined ||
+      input.windScale === undefined;
+    const routeDefaults = needsRouteDefaults ? computeRouteAudioState(currentP) : null;
     const altitudeM = input.altitudeM ?? sampleRoute(currentP).alt;
-    const morningMix = input.morningMix ?? routeDefaults.morningMix;
-    const nanyanEnter = input.nanyanEnter ?? routeDefaults.nanyanEnter;
-    const nanyanMix = input.nanyanMix ?? routeDefaults.nanyanMix;
-    const mistGateMix = input.mistGateMix ?? routeDefaults.mistGateMix;
-    const summitMix = input.summitMix ?? routeDefaults.summitMix;
+    const morningMix = input.morningMix ?? routeDefaults!.morningMix;
+    const nanyanEnter = input.nanyanEnter ?? routeDefaults!.nanyanEnter;
+    const nanyanMix = input.nanyanMix ?? routeDefaults!.nanyanMix;
+    const mistGateMix = input.mistGateMix ?? routeDefaults!.mistGateMix;
+    const summitMix = input.summitMix ?? routeDefaults!.summitMix;
     const hallInteriorMix = input.hallInteriorMix ?? 0;
-    const windScale = input.windScale ?? routeDefaults.windScale;
+    const windScale = input.windScale ?? routeDefaults!.windScale;
     const elapsedSec = input.elapsedSec ?? 0;
 
     state.currentProgress = currentP;
+    state.preloadProgress = input.preloadP ?? currentP;
     state.lastMixArgs = {
       currentP,
       altitudeM,
@@ -1163,9 +1184,20 @@ export function createSpatialAudioEngine(
     }
 
     state.paramState.clear();
+    for (const key of Object.keys(state.loadAbortControllers) as AudioTrackKey[]) {
+      try {
+        state.loadAbortControllers[key]?.abort();
+      } catch {
+        // Ignore abort errors during teardown
+      }
+      delete state.loadAbortControllers[key];
+    }
     state.buffers = Object.create(null) as Partial<Record<AudioTrackKey, AudioBufferLike>>;
     state.loadPromises = Object.create(null) as Partial<
       Record<AudioTrackKey, Promise<AudioBufferLike | null>>
+    >;
+    state.loadAbortControllers = Object.create(null) as Partial<
+      Record<AudioTrackKey, AbortController>
     >;
     resetRuntimeStateOnDispose(state);
 

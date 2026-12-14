@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createWudangGltfLoader } from '../craft/gltf-loader';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 
 /**
  * Summit 3D Celadon-Mist Spirit Flying Squirrel (`wudang_feishu.glb`, 冰青水雾 · 灵鼯幻影)
@@ -32,28 +32,6 @@ export interface SummitFeishuSpiritController {
   readonly root: THREE.Group;
   update(options: SummitFeishuSpiritUpdateOptions): void;
   dispose(): void;
-}
-
-function disposeGltfScene(root: THREE.Object3D): void {
-  const mats = new Set<THREE.Material>();
-  const geos = new Set<THREE.BufferGeometry>();
-  root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
-      if (obj.geometry) geos.add(obj.geometry);
-      const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of ms) {
-        if (m) mats.add(m);
-      }
-    }
-  });
-  for (const g of geos) g.dispose();
-  for (const m of mats) {
-    try {
-      m.dispose();
-    } catch {
-      // ignore already-disposed material
-    }
-  }
 }
 
 export function createSummitFeishuSpirit({
@@ -364,25 +342,16 @@ export function createSummitFeishuSpirit({
   function ensureLoaded(): void {
     if (loadStarted || disposed) return;
     loadStarted = true;
-    const loader = createWudangGltfLoader();
     try {
-      loader.load(
+      loadCachedSanctuaryGltf(
         '/models/wudang_feishu.glb',
         (gltf) => {
-          if (disposed || !gltf?.scene) {
-            if (gltf?.scene) disposeGltfScene(gltf.scene);
-            return;
-          }
-          glbScene = gltf.scene;
-          const origMats = new Set<THREE.Material>();
+          if (disposed || !gltf?.scene) return;
+          glbScene = gltf.scene.clone(true);
           const depthPairs: Array<readonly [THREE.Mesh, THREE.ShaderMaterial]> = [];
 
           glbScene.traverse((obj) => {
             if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
-            const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const m of ms) {
-              if (m) origMats.add(m);
-            }
             obj.castShadow = false;
             obj.receiveShadow = false;
 
@@ -425,17 +394,10 @@ export function createSummitFeishuSpirit({
             src.parent?.add(dm);
           }
 
-          for (const m of origMats) {
-            try {
-              m.dispose();
-            } catch {
-              // ignore already-disposed material
-            }
-          }
           modelSlot.add(glbScene);
           loaded = true;
+          notifySanctuaryWarmup(glbScene);
         },
-        undefined,
         () => {
           loadFailed = true;
         },

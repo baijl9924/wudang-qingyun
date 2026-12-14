@@ -1550,9 +1550,17 @@ export function createHudInspectAdapter({
     }
   }
 
+  let lastAltReadoutInt = Number.NaN;
+  let lastAltFillTransform = '';
+  let scrollCueShown = true;
+
   function updateStageUI(p: number, alt: number): void {
     state.route.lastKnownAlt = alt;
-    if (altReadoutNum) altReadoutNum.textContent = `ALT ${alt}M`;
+    const altInt = Math.round(alt);
+    if (altReadoutNum && altInt !== lastAltReadoutInt) {
+      lastAltReadoutInt = altInt;
+      altReadoutNum.textContent = `ALT ${alt}M`;
+    }
     const cp = THREE.MathUtils.clamp(p, 0, 1);
     let fillFrac = cp;
     if (altStopPs.length > 1) {
@@ -1569,8 +1577,17 @@ export function createHudInspectAdapter({
       const localU = p1 > p0 ? THREE.MathUtils.clamp((cp - p0) / (p1 - p0), 0, 1) : 0;
       fillFrac = (seg + localU) / (altStopPs.length - 1);
     }
-    if (altFill) altFill.style.transform = `scaleY(${fillFrac.toFixed(4)})`;
-    if (p > 0.045 && scrollCue) scrollCue.classList.remove('show');
+    if (altFill) {
+      const nextFill = `scaleY(${fillFrac.toFixed(4)})`;
+      if (nextFill !== lastAltFillTransform) {
+        lastAltFillTransform = nextFill;
+        altFill.style.transform = nextFill;
+      }
+    }
+    if (p > 0.045 && scrollCue && scrollCueShown) {
+      scrollCueShown = false;
+      scrollCue.classList.remove('show');
+    }
     if (p <= 0.03) {
       if (topBarRestTimer) {
         clearTimeout(topBarRestTimer);

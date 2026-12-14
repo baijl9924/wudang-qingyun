@@ -36,12 +36,32 @@ export function isMusicTrackKey(key: AudioTrackKey | null | undefined): key is M
  * scene mode and route progress. Keeps active + immediate crossfade neighbor (<= 2 tracks during
  * ascent, 1 track at Summit / Epilogue) while releasing distant ~40–90 MB decoded PCM buffers.
  */
+function addRetainedForScene3DProgress(p: number, out: Set<MusicTrackKey>): void {
+  if (p < 0.16) {
+    out.add('act1');
+  } else if (p < 0.48) {
+    out.add('act1');
+    out.add('act23');
+  } else if (p < 0.65) {
+    out.add('act23');
+    out.add('act3');
+  } else if (p < 0.86) {
+    out.add('act3');
+    out.add('act4');
+  } else {
+    out.add('act4');
+  }
+}
+
 export function getRetainedMusicBuffers(
   sceneMode: SceneMode,
   currentP: number,
   targetMusicKey: AudioTrackKey | null,
+  preloadP?: number,
+  outSet?: Set<MusicTrackKey>,
 ): ReadonlySet<MusicTrackKey> {
-  const keep = new Set<MusicTrackKey>();
+  const keep = outSet ?? new Set<MusicTrackKey>();
+  keep.clear();
   if (isMusicTrackKey(targetMusicKey)) {
     keep.add(targetMusicKey);
   }
@@ -60,20 +80,16 @@ export function getRetainedMusicBuffers(
     }
     return keep;
   }
-  // scene3d: strictly bounded to active act + immediate crossfade neighbor
-  if (currentP < 0.16) {
-    keep.add('act1');
-  } else if (currentP < 0.48) {
-    keep.add('act1');
-    keep.add('act23');
-  } else if (currentP < 0.65) {
-    keep.add('act23');
-    keep.add('act3');
-  } else if (currentP < 0.86) {
-    keep.add('act3');
-    keep.add('act4');
-  } else {
-    keep.add('act4');
+  // scene3d: retain active act + immediate crossfade neighbor, plus active lookahead preload target
+  // so syncAudioStemsForProgress(targetP) and evictDistantMusicBuffers(currentP) never thrash fetches!
+  addRetainedForScene3DProgress(currentP, keep);
+  if (
+    typeof preloadP === 'number' &&
+    Number.isFinite(preloadP) &&
+    Math.abs(preloadP - currentP) > 0.001 &&
+    Math.abs(preloadP - currentP) <= 0.36
+  ) {
+    addRetainedForScene3DProgress(preloadP, keep);
   }
   return keep;
 }

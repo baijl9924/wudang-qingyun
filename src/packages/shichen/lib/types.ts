@@ -155,8 +155,6 @@ export interface ShichenRenderMeta {
   readonly fingerprintHex: string;
 }
 
-export type ShichenCanvasFormat = 'preview' | 'front' | 'back';
-
 export type ShichenExportFormat = 'postcard' | 'flatlay' | 'wallpaper';
 
 export interface ShichenExportOptions {

@@ -267,7 +267,7 @@ export function evalDanbiReliefHeight(u: number, v: number): number {
 export function applyWudangBluestoneCraftShader(
   mat: THREE.MeshStandardMaterial,
   {
-    cacheKey,
+    cacheKey: _cacheKey,
     baseY,
     indirectScale = 0.5,
     directScale = 1.3,
@@ -282,7 +282,14 @@ export function applyWudangBluestoneCraftShader(
     readonly mortarGain?: number;
   },
 ): THREE.MeshStandardMaterial {
+  void _cacheKey;
+  const uStoneBaseY = { value: baseY };
+  const uStoneParams = {
+    value: new THREE.Vector4(indirectScale, directScale, mossGain, mortarGain),
+  };
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uStoneBaseY = uStoneBaseY;
+    shader.uniforms.uStoneParams = uStoneParams;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -302,6 +309,8 @@ export function applyWudangBluestoneCraftShader(
       .replace(
         '#include <common>',
         `#include <common>
+         uniform float uStoneBaseY;
+         uniform vec4 uStoneParams;
          varying vec3 vStoneW;
          varying vec3 vStoneWN;
          float stHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
@@ -310,7 +319,7 @@ export function applyWudangBluestoneCraftShader(
         '#include <color_fragment>',
         `#include <color_fragment>
          // World-space weathered mossy grey Wudang bluestone ashlar blocks, dark mortar seams & damp base patina (ZERO pinkish lavender!)
-         vec2 blockCoord = vec2(vStoneW.x * 1.15 + vStoneW.z * 0.95, (vStoneW.y - ${baseY.toFixed(2)}) * 2.65);
+         vec2 blockCoord = vec2(vStoneW.x * 1.15 + vStoneW.z * 0.95, (vStoneW.y - uStoneBaseY) * 2.65);
          float rowIdx = floor(blockCoord.y);
          vec2 ashCell = vec2(blockCoord.x + mod(rowIdx, 2.0) * 0.5, blockCoord.y);
          vec2 cellId = floor(ashCell);
@@ -318,22 +327,22 @@ export function applyWudangBluestoneCraftShader(
          float blockVar = 0.88 + 0.24 * stHash(cellId);
          float mortarH = smoothstep(0.0, 0.055, cellF.y) * (1.0 - smoothstep(0.945, 1.0, cellF.y));
          float mortarV = smoothstep(0.0, 0.032, cellF.x) * (1.0 - smoothstep(0.968, 1.0, cellF.x));
-         float mortar = mix(1.0 - ${mortarGain.toFixed(2)}, 1.0, mortarH * mortarV);
-         float baseDamp = 1.0 - smoothstep(-0.08, 0.88, vStoneW.y - ${baseY.toFixed(2)});
+         float mortar = mix(1.0 - uStoneParams.w, 1.0, mortarH * mortarV);
+         float baseDamp = 1.0 - smoothstep(-0.08, 0.88, vStoneW.y - uStoneBaseY);
          float mossNoise = stHash(floor(vStoneW.xz * 2.2) + floor(vStoneW.y * 2.0));
          // Neutral-cool aged granite-limestone tint + subtle damp olive-moss weathering along terrace bases
          diffuseColor.rgb *= vec3(0.96, 0.98, 0.94) * blockVar * mortar;
-         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.64, 0.52), baseDamp * ${mossGain.toFixed(2)} * (0.55 + 0.45 * mossNoise));`,
+         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.64, 0.52), baseDamp * uStoneParams.z * (0.55 + 0.45 * mossNoise));`,
       )
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
          // Crisp morning golden-sun vs cool mountain-shadow balustrade/step contrast (matches act2_target_b!)
-         reflectedLight.indirectDiffuse *= vec3(0.76, 0.84, 0.96) * ${indirectScale.toFixed(2)};
-         reflectedLight.directDiffuse *= vec3(1.16, 1.07, 0.92) * ${directScale.toFixed(2)};`,
+         reflectedLight.indirectDiffuse *= vec3(0.76, 0.84, 0.96) * uStoneParams.x;
+         reflectedLight.directDiffuse *= vec3(1.16, 1.07, 0.92) * uStoneParams.y;`,
       );
   };
-  mat.customProgramCacheKey = () => cacheKey;
+  mat.customProgramCacheKey = () => 'wudang_bluestone_craft_unified_v1';
   mat.needsUpdate = true;
   return mat;
 }

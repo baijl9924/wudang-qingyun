@@ -1058,6 +1058,10 @@ body.epilogue-2d-fallback #epiAudioBtn {
   white-space: nowrap;
   pointer-events: none;
   animation: epiNudge 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+body.in-epilogue .epi-poem-nudge {
+  animation-play-state: running;
 }
 @keyframes epiNudge {
   0%, 100% { transform: translate(-50%, 0); opacity: 0.78; }

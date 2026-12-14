@@ -538,6 +538,10 @@ body.lightbox-open .bagua-cursor,
   border-radius: 50%;
   border: 1px solid rgba(240, 201, 120, 0.85);
   animation: flDotPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+.fl-tag.is-live .fl-dot::after {
+  animation-play-state: running;
 }
 @keyframes flDotPulse {
   0%   { transform: scale(0.75); opacity: 0.9; }

@@ -18,7 +18,6 @@ import type {
   AudioBufferSourceNodeLike,
   AudioBusNodes,
   AudioContextLike,
-  AudioFetchFn,
   AudioParamLike,
   AudioTrackKey,
   BiquadFilterNodeLike,
@@ -513,17 +512,31 @@ export function loadBuffer(
   const ctx = ensureContext(state);
   if (!ctx) return Promise.resolve(null);
 
-  const fetcher: AudioFetchFn | undefined =
-    state.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
-  if (!fetcher) return Promise.resolve(null);
+  const customFetcher = state.fetchFn;
+  const nativeFetch = !customFetcher && typeof fetch === 'function' ? fetch : undefined;
+  if (!customFetcher && !nativeFetch) return Promise.resolve(null);
 
-  const p: Promise<AudioBufferLike | null> = fetcher(url)
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
+  const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  if (abortCtrl) {
+    state.loadAbortControllers[key] = abortCtrl;
+  }
+
+  const fetchPromise = customFetcher
+    ? customFetcher(url)
+    : nativeFetch!(url, abortCtrl ? { signal: abortCtrl.signal } : undefined);
+
+  const p: Promise<AudioBufferLike | null> = fetchPromise
+    .then((r) => (r.ok && !abortCtrl?.signal.aborted ? r.arrayBuffer() : null))
     .then((arr) =>
-      arr && state.ctx && state.loadPromises[key] === p ? state.ctx.decodeAudioData(arr) : null,
+      arr && state.ctx && !abortCtrl?.signal.aborted && state.loadPromises[key] === p
+        ? state.ctx.decodeAudioData(arr)
+        : null,
     )
     .then((buf) => {
-      if (state.loadPromises[key] !== p) {
+      if (state.loadAbortControllers[key] === abortCtrl) {
+        delete state.loadAbortControllers[key];
+      }
+      if (state.loadPromises[key] !== p || abortCtrl?.signal.aborted) {
         return null;
       }
       if (buf) {
@@ -534,6 +547,9 @@ export function loadBuffer(
       return buf ?? null;
     })
     .catch(() => {
+      if (state.loadAbortControllers[key] === abortCtrl) {
+        delete state.loadAbortControllers[key];
+      }
       if (state.loadPromises[key] === p) {
         delete state.loadPromises[key];
       }

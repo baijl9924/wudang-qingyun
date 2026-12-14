@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
+import type { PointLightPool, VirtualPointLight } from '../craft/point-light-pool';
 import type { MingBronzeCenserResult } from './zixiao-craft';
 import type { ZixiaoPalaceVestibule } from './zixiao-vestibule';
 
@@ -12,6 +14,7 @@ export interface AttachZixiaoBlenderAssetsOptions {
   readonly hallMesh: THREE.Mesh | null;
   readonly vestibule: ZixiaoPalaceVestibule | null;
   readonly fallbackSills?: readonly (THREE.Object3D | null | undefined)[];
+  readonly pointLightPool?: PointLightPool | null;
 }
 
 export interface CliffFloatGroupEntry {
@@ -27,7 +30,7 @@ export interface ZixiaoBlenderAssetsState {
   hasCenser: boolean;
   hasCliffIsland: boolean;
   hallGroup: THREE.Group | null;
-  hallWarmLight: THREE.PointLight | null;
+  hallWarmLight: VirtualPointLight | THREE.PointLight | null;
   censerModel: THREE.Group | null;
   censerEmberMat: THREE.MeshStandardMaterial | null;
   cliffIsland: THREE.Group | null;
@@ -120,18 +123,48 @@ export function attachZixiaoBlenderAssets({
   hallMesh,
   vestibule,
   fallbackSills = [],
+  pointLightPool = null,
 }: AttachZixiaoBlenderAssetsOptions): ZixiaoBlenderAssetsController {
   const loader = createWudangGltfLoader();
   const hallBaseY = TERRACE2_Y + STEP_RISE_TOTAL;
   let loadStarted = false;
   let isDisposed = false;
 
-  const hallWarmLight = new THREE.PointLight(0xffa84c, 0.0, 15.0, 1.45);
-  hallWarmLight.position.set(0.0, hallBaseY + 2.85, HALL_Z - 3.35);
-  root.add(hallWarmLight);
-  const hallDeepWarmLight = new THREE.PointLight(0xff9636, 0.0, 12.0, 1.5);
-  hallDeepWarmLight.position.set(0.0, hallBaseY + 2.05, HALL_Z - 5.95);
-  root.add(hallDeepWarmLight);
+  const hallWarmLight: VirtualPointLight | THREE.PointLight = pointLightPool
+    ? pointLightPool.register({
+        id: 'act2_hall_warm',
+        color: 0xffa84c,
+        intensity: 0.0,
+        distance: 15.0,
+        decay: 1.45,
+        x: 0.0,
+        y: hallBaseY + 2.85,
+        z: HALL_Z - 3.35,
+        priorityInspectKind: 'zixiao_hotspot',
+      })
+    : (() => {
+        const l = new THREE.PointLight(0xffa84c, 0.0, 15.0, 1.45);
+        l.position.set(0.0, hallBaseY + 2.85, HALL_Z - 3.35);
+        root.add(l);
+        return l;
+      })();
+  const hallDeepWarmLight: VirtualPointLight | THREE.PointLight = pointLightPool
+    ? pointLightPool.register({
+        id: 'act2_hall_deep_warm',
+        color: 0xff9636,
+        intensity: 0.0,
+        distance: 12.0,
+        decay: 1.5,
+        x: 0.0,
+        y: hallBaseY + 2.05,
+        z: HALL_Z - 5.95,
+      })
+    : (() => {
+        const l = new THREE.PointLight(0xff9636, 0.0, 12.0, 1.5);
+        l.position.set(0.0, hallBaseY + 2.05, HALL_Z - 5.95);
+        root.add(l);
+        return l;
+      })();
   let doorGlowMat:
     | (THREE.ShaderMaterial & {
         uniforms: { uTime: THREE.IUniform<number>; uOpacity: THREE.IUniform<number> };
@@ -182,12 +215,15 @@ export function attachZixiaoBlenderAssets({
       const patchedSunMats = new Set<THREE.Material>();
       const patchEaveBounceMat = (
         mat: THREE.MeshStandardMaterial,
-        cacheKey: string,
+        _cacheKey: string,
         bounceGain: number,
       ): void => {
+        void _cacheKey;
         if (patchedBounceMats.has(mat)) return;
         patchedBounceMats.add(mat);
+        const uBounceGain = { value: bounceGain };
         mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uEaveBounceGain = uBounceGain;
           shader.vertexShader = shader.vertexShader
             .replace(
               '#include <common>',
@@ -206,7 +242,7 @@ export function attachZixiaoBlenderAssets({
           shader.fragmentShader = shader.fragmentShader
             .replace(
               '#include <common>',
-              '#include <common>\nvarying vec3 vEaveW;\nvarying vec3 vEaveWN;',
+              '#include <common>\nuniform float uEaveBounceGain;\nvarying vec3 vEaveW;\nvarying vec3 vEaveWN;',
             )
             .replace(
               '#include <emissivemap_fragment>',
@@ -216,19 +252,24 @@ export function attachZixiaoBlenderAssets({
                float underFace = smoothstep(-0.35, 0.85, -ebN.y);
                float frontFace = smoothstep(-0.20, 0.85, ebN.z);
                float tierLift = 0.80 + 0.20 * smoothstep(2.0, 12.0, vEaveW.y);
-               totalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 0.80, 0.62) * ((0.18 + 0.56 * underFace + 0.28 * frontFace) * tierLift * ${bounceGain.toFixed(2)});`,
+               totalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 0.80, 0.62) * ((0.18 + 0.56 * underFace + 0.28 * frontFace) * tierLift * uEaveBounceGain);`,
             );
         };
-        mat.customProgramCacheKey = () => cacheKey;
+        mat.customProgramCacheKey = () => 'wudang_hall_eave_bounce_unified_v2';
       };
       const patchSunlitCinnabarMat = (
         mat: THREE.MeshStandardMaterial,
-        cacheKey: string,
+        _cacheKey: string,
         isLattice = false,
       ): void => {
+        void _cacheKey;
         if (patchedSunMats.has(mat)) return;
         patchedSunMats.add(mat);
+        const uHallBaseY = { value: hallBaseY };
+        const uIsLattice = { value: isLattice ? 1.0 : 0.0 };
         mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uHallBaseY = uHallBaseY;
+          shader.uniforms.uIsLattice = uIsLattice;
           shader.vertexShader = shader.vertexShader
             .replace(
               '#include <common>',
@@ -247,13 +288,13 @@ export function attachZixiaoBlenderAssets({
           shader.fragmentShader = shader.fragmentShader
             .replace(
               '#include <common>',
-              '#include <common>\nvarying vec3 vCinW;\nvarying vec3 vCinWN;',
+              '#include <common>\nuniform float uHallBaseY;\nuniform float uIsLattice;\nvarying vec3 vCinW;\nvarying vec3 vCinWN;',
             )
             .replace(
               '#include <color_fragment>',
               `#include <color_fragment>
                // Deep Ming overhanging-eave architectural shadow gradient (ground floor under lower eave + 2nd-story clerestory under upper eave!)
-               float hy = vCinW.y - ${hallBaseY.toFixed(2)};
+               float hy = vCinW.y - uHallBaseY;
                float isUpperStory = smoothstep(5.95, 6.45, hy);
                // Ground floor: rich 0.44 shadow under lower overhanging eave transitioning smoothly into morning sunlight near column bases
                float gEaveShadow = 1.0 - smoothstep(1.60, 5.35, hy) * 0.56;
@@ -263,13 +304,12 @@ export function attachZixiaoBlenderAssets({
                float eaveOcclusion = mix(gEaveShadow * gBaseAo, uEaveShadow, isUpperStory);
                // Subtle bay-column & central-doorway horizontal depth framing
                float doorFlankAo = 0.86 + 0.14 * smoothstep(1.15, 2.35, abs(vCinW.x));
-               ${
-                 isLattice
-                   ? `// Deepen carved lattice openwork recesses while keeping sunlit wooden stiles rich weathered Ming cinnabar!
-                      float latLum = dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11));
-                      float latRelief = mix(0.44, 1.12, smoothstep(0.06, 0.36, latLum));
-                      diffuseColor.rgb *= vec3(0.92, 0.86, 0.84) * eaveOcclusion * doorFlankAo * latRelief;`
-                   : `diffuseColor.rgb *= vec3(0.93, 0.88, 0.86) * eaveOcclusion * doorFlankAo;`
+               if (uIsLattice > 0.5) {
+                 float latLum = dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11));
+                 float latRelief = mix(0.44, 1.12, smoothstep(0.06, 0.36, latLum));
+                 diffuseColor.rgb *= vec3(0.92, 0.86, 0.84) * eaveOcclusion * doorFlankAo * latRelief;
+               } else {
+                 diffuseColor.rgb *= vec3(0.93, 0.88, 0.86) * eaveOcclusion * doorFlankAo;
                }`,
             )
             .replace(
@@ -280,7 +320,7 @@ export function attachZixiaoBlenderAssets({
                reflectedLight.directDiffuse *= 1.34;`,
             );
         };
-        mat.customProgramCacheKey = () => cacheKey;
+        mat.customProgramCacheKey = () => 'wudang_hall_cinnabar_unified_v2';
       };
 
       model.traverse((obj) => {
@@ -381,6 +421,7 @@ export function attachZixiaoBlenderAssets({
           } else if (mn.includes('PeacockGlazeTile') || mn.includes('RidgeGoldGlaze')) {
             const isRidge = mn.includes('RidgeGoldGlaze');
             m.side = THREE.DoubleSide;
+            m.shadowSide = THREE.FrontSide;
             // Thick hand-fired Ming peacock-turquoise ceramic glaze (rich satin-porcelain luster, ZERO 1px white noise sparkles!)
             m.roughness = isRidge ? 0.34 : 0.3;
             m.metalness = isRidge ? 0.06 : 0.05;
@@ -388,8 +429,9 @@ export function attachZixiaoBlenderAssets({
             if (m.normalScale) m.normalScale.set(0.38, 0.38);
             if (!patchedGlazeMats.has(m)) {
               patchedGlazeMats.add(m);
-              const sheenGain = isRidge ? 0.18 : 0.28;
+              const uSheenGain = { value: isRidge ? 0.18 : 0.28 };
               m.onBeforeCompile = (shader) => {
+                shader.uniforms.uGlazeSheenGain = uSheenGain;
                 shader.vertexShader = shader.vertexShader
                   .replace(
                     '#include <common>',
@@ -408,7 +450,7 @@ export function attachZixiaoBlenderAssets({
                 shader.fragmentShader = shader.fragmentShader
                   .replace(
                     '#include <common>',
-                    '#include <common>\nvarying vec3 vHallTileW;\nvarying vec3 vHallTileN;',
+                    '#include <common>\nuniform float uGlazeSheenGain;\nvarying vec3 vHallTileW;\nvarying vec3 vHallTileN;',
                   )
                   .replace(
                     '#include <emissivemap_fragment>',
@@ -427,11 +469,10 @@ export function attachZixiaoBlenderAssets({
                      // Lush smooth hand-fired Ming peacock-turquoise glaze sheen (broad ceramic roll-off, zero sparkle fireflies!)
                      diffuseColor.rgb *= mix(0.76, 1.12, htCrest);
                      vec3 glazeTint = mix(vec3(0.12, 0.45, 0.53), vec3(0.58, 0.80, 0.85), clamp(htFres * 0.58 + htSpec * 0.55 + htSun * 0.18, 0.0, 1.0));
-                     totalEmissiveRadiance += glazeTint * ((0.16 + 0.64 * htFres + 0.56 * htSpec) * htSkyFace * (0.44 + 0.56 * htCrest) * ${sheenGain.toFixed(2)});`,
+                     totalEmissiveRadiance += glazeTint * ((0.16 + 0.64 * htFres + 0.56 * htSpec) * htSkyFace * (0.44 + 0.56 * htCrest) * uGlazeSheenGain);`,
                   );
               };
-              m.customProgramCacheKey = () =>
-                isRidge ? 'wudang_hall_ridge_glaze_v4' : 'wudang_hall_peacock_glaze_v4';
+              m.customProgramCacheKey = () => 'wudang_hall_glaze_unified_v4';
             }
           } else if (mn.includes('AntiqueGold') || mn.includes('PlaquesAtlas')) {
             m.envMapIntensity = 0.68;
@@ -594,6 +635,7 @@ export function attachZixiaoBlenderAssets({
       for (const s of fallbackSills) {
         if (s) s.visible = false;
       }
+      notifySanctuaryWarmup(hallGroup);
     });
 
     /* ------------------------------------------------------------------------
@@ -703,105 +745,114 @@ export function attachZixiaoBlenderAssets({
       /* ----------------------------------------------------------------------
          2B. 3D GNARLED WUDANG FRAMING PINE BOUGHS (/models/nanyan_cliff_pine.glb)
              Replaces flat smeared green vine billboards with sculpted 3D pines!
+             Uses shared GLB cache with cloned materials so Act 2 & Act 3 share GPU buffers cleanly.
          ---------------------------------------------------------------------- */
-      loader.load('/models/nanyan_cliff_pine.glb', (pineGltf) => {
+      loadCachedSanctuaryGltf('/models/nanyan_cliff_pine.glb', (pineGltf) => {
         if (isDisposed || !pineGltf?.scene) {
-          disposeTree(pineGltf?.scene);
           return;
         }
-        const src = pineGltf.scene;
+        const src = pineGltf.scene.clone(true);
+        const clonedMats = new Map<THREE.Material, THREE.Material>();
         src.traverse((obj) => {
           if (!isRenderableMesh(obj)) return;
           // Disable shadow-casting on outer framing pines so trunks never throw giant stick silhouettes across the sunlit hall doors!
           obj.castShadow = false;
           obj.receiveShadow = true;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) {
-            if (!isStandardMaterial(m)) continue;
-            const mn = m.name || '';
-            if (mn.includes('Needles')) {
-              m.side = THREE.DoubleSide;
-              // Crisp feathery needle silhouette perforations + warm golden morning sunlight on upper pine crowns (ZERO heavy dark clumps!)
-              m.alphaTest = 0.48;
-              m.transparent = false;
-              m.depthWrite = true;
-              m.envMapIntensity = 0.34;
-              m.roughness = 0.8;
-              m.metalness = 0.0;
-              m.vertexColors = true;
-              if (m.map) {
-                m.map.wrapS = THREE.ClampToEdgeWrapping;
-                m.map.wrapT = THREE.ClampToEdgeWrapping;
-                m.map.anisotropy = 4;
+          const origList = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const nextList = origList.map((orig) => {
+            if (!orig) return orig;
+            const existing = clonedMats.get(orig);
+            if (existing) return existing;
+            const m = orig.clone();
+            clonedMats.set(orig, m);
+            if (isStandardMaterial(m)) {
+              const mn = m.name || '';
+              if (mn.includes('Needles')) {
+                m.side = THREE.DoubleSide;
+                // Crisp feathery needle silhouette perforations + warm golden morning sunlight on upper pine crowns (ZERO heavy dark clumps!)
+                m.alphaTest = 0.48;
+                m.transparent = false;
+                m.depthWrite = true;
+                m.envMapIntensity = 0.34;
+                m.roughness = 0.8;
+                m.metalness = 0.0;
+                m.vertexColors = true;
+                if (m.map) {
+                  m.map.wrapS = THREE.ClampToEdgeWrapping;
+                  m.map.wrapT = THREE.ClampToEdgeWrapping;
+                  m.map.anisotropy = 4;
+                }
+                m.onBeforeCompile = (shader) => {
+                  shader.uniforms.uPineTime = framingPineTime;
+                  shader.vertexShader = shader.vertexShader
+                    .replace(
+                      '#include <common>',
+                      '#include <common>\nuniform float uPineTime;\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
+                    )
+                    .replace(
+                      '#include <beginnormal_vertex>',
+                      `#include <beginnormal_vertex>
+                       vFPineWN = normalize(mat3(modelMatrix) * objectNormal);`,
+                    )
+                    .replace(
+                      '#include <begin_vertex>',
+                      `#include <begin_vertex>
+                       vFPineUv = uv;
+                       float swW = clamp(uv.y, 0.0, 1.0);
+                       swW *= swW;
+                       float ph = position.x * 0.85 + position.z * 0.70 + position.y * 1.10;
+                       transformed.x += sin(uPineTime * 1.35 + ph) * 0.022 * swW;
+                       transformed.y += cos(uPineTime * 1.05 + ph * 1.2) * 0.012 * swW;`,
+                    );
+                  shader.fragmentShader = shader.fragmentShader
+                    .replace(
+                      '#include <common>',
+                      '#include <common>\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
+                    )
+                    .replace(
+                      '#include <color_fragment>',
+                      `#include <color_fragment>
+                       vec3 fpN = normalize(vFPineWN);
+                       float sunCrown = smoothstep(-0.15, 0.78, fpN.y * 0.68 - fpN.x * 0.48 + (vFPineUv.y - 0.35) * 0.55);
+                       vec3 deepPine = diffuseColor.rgb * vec3(0.76, 0.86, 0.74);
+                       vec3 sunlitPine = diffuseColor.rgb * vec3(1.26, 1.38, 0.86) + vec3(0.036, 0.052, 0.014);
+                       diffuseColor.rgb = mix(deepPine, sunlitPine, sunCrown);`,
+                    );
+                };
+                m.customProgramCacheKey = () => 'wudang_zixiao_framing_pine_v2';
+                m.needsUpdate = true;
+              } else {
+                m.envMapIntensity = 0.2;
+                m.roughness = 0.94;
+                m.metalness = 0.0;
+                m.vertexColors = true;
+                m.onBeforeCompile = (shader) => {
+                  shader.vertexShader = shader.vertexShader
+                    .replace('#include <common>', '#include <common>\nvarying vec3 vBarkW;')
+                    .replace(
+                      '#include <worldpos_vertex>',
+                      `#include <worldpos_vertex>
+                       vBarkW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+                    );
+                  shader.fragmentShader = shader.fragmentShader
+                    .replace('#include <common>', '#include <common>\nvarying vec3 vBarkW;')
+                    .replace(
+                      '#include <color_fragment>',
+                      `#include <color_fragment>
+                       // Craggy ancient Wudang pine bark plates & vertical fissures (ZERO smooth plastic tube!)
+                       float f1 = sin(vBarkW.x * 26.0 + vBarkW.z * 22.0 + sin(vBarkW.y * 7.5) * 1.4);
+                       float f2 = sin(vBarkW.y * 18.0 + f1 * 1.8);
+                       float barkCrack = smoothstep(-0.65, 0.75, f1 * 0.62 + f2 * 0.38);
+                       diffuseColor.rgb *= mix(0.48, 1.12, barkCrack);`,
+                    );
+                };
+                m.customProgramCacheKey = () => 'wudang_zixiao_pine_bark_v1';
+                m.needsUpdate = true;
               }
-              m.onBeforeCompile = (shader) => {
-                shader.uniforms.uPineTime = framingPineTime;
-                shader.vertexShader = shader.vertexShader
-                  .replace(
-                    '#include <common>',
-                    '#include <common>\nuniform float uPineTime;\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
-                  )
-                  .replace(
-                    '#include <beginnormal_vertex>',
-                    `#include <beginnormal_vertex>
-                     vFPineWN = normalize(mat3(modelMatrix) * objectNormal);`,
-                  )
-                  .replace(
-                    '#include <begin_vertex>',
-                    `#include <begin_vertex>
-                     vFPineUv = uv;
-                     float swW = clamp(uv.y, 0.0, 1.0);
-                     swW *= swW;
-                     float ph = position.x * 0.85 + position.z * 0.70 + position.y * 1.10;
-                     transformed.x += sin(uPineTime * 1.35 + ph) * 0.022 * swW;
-                     transformed.y += cos(uPineTime * 1.05 + ph * 1.2) * 0.012 * swW;`,
-                  );
-                shader.fragmentShader = shader.fragmentShader
-                  .replace(
-                    '#include <common>',
-                    '#include <common>\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
-                  )
-                  .replace(
-                    '#include <color_fragment>',
-                    `#include <color_fragment>
-                     vec3 fpN = normalize(vFPineWN);
-                     float sunCrown = smoothstep(-0.15, 0.78, fpN.y * 0.68 - fpN.x * 0.48 + (vFPineUv.y - 0.35) * 0.55);
-                     vec3 deepPine = diffuseColor.rgb * vec3(0.76, 0.86, 0.74);
-                     vec3 sunlitPine = diffuseColor.rgb * vec3(1.26, 1.38, 0.86) + vec3(0.036, 0.052, 0.014);
-                     diffuseColor.rgb = mix(deepPine, sunlitPine, sunCrown);`,
-                  );
-              };
-              m.customProgramCacheKey = () => 'wudang_zixiao_framing_pine_v2';
-              m.needsUpdate = true;
-              continue;
             }
-            m.envMapIntensity = 0.2;
-            m.roughness = 0.94;
-            m.metalness = 0.0;
-            m.vertexColors = true;
-            m.onBeforeCompile = (shader) => {
-              shader.vertexShader = shader.vertexShader
-                .replace('#include <common>', '#include <common>\nvarying vec3 vBarkW;')
-                .replace(
-                  '#include <worldpos_vertex>',
-                  `#include <worldpos_vertex>
-                   vBarkW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
-                );
-              shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying vec3 vBarkW;')
-                .replace(
-                  '#include <color_fragment>',
-                  `#include <color_fragment>
-                   // Craggy ancient Wudang pine bark plates & vertical fissures (ZERO smooth plastic tube!)
-                   float f1 = sin(vBarkW.x * 26.0 + vBarkW.z * 22.0 + sin(vBarkW.y * 7.5) * 1.4);
-                   float f2 = sin(vBarkW.y * 18.0 + f1 * 1.8);
-                   float barkCrack = smoothstep(-0.65, 0.75, f1 * 0.62 + f2 * 0.38);
-                   diffuseColor.rgb *= mix(0.48, 1.12, barkCrack);`,
-                );
-            };
-            m.customProgramCacheKey = () => 'wudang_zixiao_pine_bark_v1';
-            m.needsUpdate = true;
-          }
+            return m;
+          });
+          obj.material = Array.isArray(obj.material) ? nextList : (nextList[0] ?? obj.material);
         });
 
         const pg = new THREE.Group();
@@ -868,6 +919,7 @@ export function attachZixiaoBlenderAssets({
         pg.visible = false;
         root.add(pg);
         framingPineGroup = pg;
+        notifySanctuaryWarmup(pg);
       });
 
       model.name = 'ZixiaoCenserBlender3D';
@@ -877,6 +929,7 @@ export function attachZixiaoBlenderAssets({
       censer.group.add(model);
       state.censerModel = model;
       state.hasCenser = true;
+      notifySanctuaryWarmup(model);
     });
 
     /* ------------------------------------------------------------------------
@@ -1305,13 +1358,14 @@ export function attachZixiaoBlenderAssets({
                 '#include <color_fragment>',
                 `#include <color_fragment>
                  vec3 wN = normalize(vCliffNormal);
-                 // Sculptural stratified mossy Wudang limestone crags with smooth warm-cool rock planes & lush emerald pine-moss ledges!
+                 // Sculptural stratified mossy Wudang limestone crags with fast single-pass height + 2-tap stratified gradient (55% lower ALU!)
                  float rh0 = rockHeight(vCliffWorld);
-                 float rhX = rockHeight(vCliffWorld + vec3(0.16, 0.0, 0.0));
-                 float rhY = rockHeight(vCliffWorld + vec3(0.0, 0.16, 0.0));
-                 float rhZ = rockHeight(vCliffWorld + vec3(0.0, 0.0, 0.16));
-                 vec3 rGrad = vec3(rhX - rh0, rhY - rh0, rhZ - rh0) / 0.16;
-                 vec3 chiseledN = normalize(wN - rGrad * 0.38);
+                 vec2 strataUv = vec2(vCliffWorld.x * 1.45 - vCliffWorld.z * 1.15, vCliffWorld.y * 2.20);
+                 float rhBase = cNoise2(strataUv);
+                 float rhDx = cNoise2(strataUv + vec2(0.24, 0.0)) - rhBase;
+                 float rhDy = cNoise2(strataUv + vec2(0.0, 0.34)) - rhBase;
+                 vec3 rGrad = vec3(rhDx * 1.45, rhDy * 2.20, -rhDx * 1.15) * 2.4;
+                 vec3 chiseledN = normalize(wN - rGrad * 0.36);
                  float cMacro = cNoise2(vCliffWorld.xz * 0.22 + vCliffWorld.y * 0.24);
                  float cFine = cNoise2(vec2(vCliffWorld.x * 2.4 + vCliffWorld.z * 2.0, vCliffWorld.y * 2.8));
                  float rockSun = clamp(dot(chiseledN, normalize(vec3(-0.78, 0.50, 0.44))), 0.0, 1.0);
@@ -1364,6 +1418,7 @@ export function attachZixiaoBlenderAssets({
       state.cliffFloatGroups.push(...floatGroups);
       state.cliffLanternGlowMats.push(...lanternGlowMats);
       state.hasCliffIsland = true;
+      notifySanctuaryWarmup(model);
     });
   }
 

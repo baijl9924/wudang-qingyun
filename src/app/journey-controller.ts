@@ -687,6 +687,8 @@ export function createJourneyController({
   function restore3DFromEpilogue(p = 0.88): void {
     cancelEpilogueTransition();
     stopSummit();
+    // Release the Epilogue Vitrine's 2nd WebGLRenderer & VRAM when returning to the main 3D sanctuary
+    realEpilogue?.releaseVitrine?.();
     if (!state.runtime.entered) enterExperience(false, { silent: true });
     cancelEntryGlide();
     cancelScrollTween();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { STAIR_Z1, TERRACE4_Y, type SummitDawnState } from '../../../topography';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { buildNanyanFeishuEcosystem, type FeishuFlockEntry } from './feishu-ecosystem';
 import {
@@ -177,44 +178,36 @@ export function buildCloudIpApparitions({
   function ensureMasterLoaded(): void {
     if (masterLoadStarted || isDisposed) return;
     masterLoadStarted = true;
-    deferredGltfLoader.load(
-      '/models/wudang_taiji_master.glb',
-      (gltf) => {
-        if (!gltf || !gltf.scene) return;
-        if (isDisposed) {
-          disposeObjectTree(gltf.scene);
-          return;
+    loadCachedSanctuaryGltf('/models/wudang_taiji_master.glb', (gltf) => {
+      if (!gltf || !gltf.scene || isDisposed) return;
+      const model = gltf.scene.clone(true);
+      let matchedAny = false;
+      model.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
+        const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
+        if (obj.name === 'Master_Figure' && hasBaked) {
+          obj.material = masterMaterials.figure;
+          obj.renderOrder = 2;
+          matchedAny = true;
+        } else if (obj.name === 'Master_Sashes' && hasBaked) {
+          obj.material = masterMaterials.sash;
+          obj.renderOrder = 3;
+          matchedAny = true;
+        } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
+          obj.material = masterMaterials.cliff;
+          obj.renderOrder = 1;
+          matchedAny = true;
+        } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
+          obj.material = masterMaterials.qi;
+          obj.renderOrder = 4;
+          matchedAny = true;
         }
-        const model = gltf.scene;
-        let matchedAny = false;
-        model.traverse((obj) => {
-          if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
-          const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
-          if (obj.name === 'Master_Figure' && hasBaked) {
-            obj.material = masterMaterials.figure;
-            obj.renderOrder = 2;
-            matchedAny = true;
-          } else if (obj.name === 'Master_Sashes' && hasBaked) {
-            obj.material = masterMaterials.sash;
-            obj.renderOrder = 3;
-            matchedAny = true;
-          } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
-            obj.material = masterMaterials.cliff;
-            obj.renderOrder = 1;
-            matchedAny = true;
-          } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
-            obj.material = masterMaterials.qi;
-            obj.renderOrder = 4;
-            matchedAny = true;
-          }
-        });
-        if (matchedAny) {
-          masterVignette.add(model);
-        }
-      },
-      undefined,
-      () => {},
-    );
+      });
+      if (matchedAny) {
+        masterVignette.add(model);
+        notifySanctuaryWarmup(masterVignette);
+      }
+    });
   }
 
   const masterHit = new THREE.Mesh(
@@ -509,12 +502,15 @@ export function buildCloudIpApparitions({
           } else if (obj.name === 'Cloud_Throne' && hasBaked) {
             obj.material = xuanwuMats.cloud;
             obj.renderOrder = 1;
+            // Cloud_Throne fragment shader unconditionally discards 100% of pixels; skip drawing it!
+            obj.visible = false;
             matchedAny = true;
           }
         });
         for (const d of depthMeshes) d.parent.add(d.mesh);
         if (matchedAny) {
           xuanwuMesh.add(model);
+          notifySanctuaryWarmup(xuanwuMesh);
         }
       },
       undefined,

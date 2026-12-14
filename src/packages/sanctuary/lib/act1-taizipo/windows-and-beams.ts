@@ -6,7 +6,7 @@ import {
   resolveRedWallBayHalfWidth,
   type CorridorWindow,
 } from '../../../topography';
-import { createWudangGltfLoader } from '../craft/gltf-loader';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import type { SanctuaryMaterials, SanctuaryTexLoader } from '../craft/materials';
 import {
   PORTAL_WALL_HALF_T,
@@ -403,9 +403,17 @@ export function buildWindowsAndBeams({
   const artifactGroup = new THREE.Group();
   artifactGroup.position.set(-2.35, 1.55, -43.2);
   // Warm golden morning rim-light sculpting the tiered Twelve Beams stand cleanly against the stairs
-  const beamsRimLight = new THREE.PointLight(0xffcb6b, 11.5, 7.5, 1.25);
-  beamsRimLight.position.set(-1.15, 0.95, 1.15);
-  artifactGroup.add(beamsRimLight);
+  const beamsRimLight = materials.pointLightPool.register({
+    id: 'act1_beams_rim',
+    color: 0xffcb6b,
+    intensity: 11.5,
+    distance: 7.5,
+    decay: 1.25,
+    x: -2.35 - 1.15,
+    y: 1.55 + 0.95,
+    z: -43.2 + 1.15,
+    priorityInspectKind: 'artifact',
+  });
   scene.add(artifactGroup);
 
   const plinthBasalt = basaltWallMat || slateWallMat || stoneMat;
@@ -691,14 +699,12 @@ export function buildWindowsAndBeams({
   function ensureBeamsLoaded(): void {
     if (beamsLoadStarted) return;
     beamsLoadStarted = true;
-    const beamsGltfLoader = createWudangGltfLoader(deferBeams ? undefined : loadMgr);
-    beamsGltfLoader.load(
+    loadCachedSanctuaryGltf(
       '/models/twelve_beams_baked.glb',
       (gltf) => {
-        const glbRoot = gltf.scene;
+        const glbRoot = gltf.scene.clone(true);
         // Slender weathered bronze-lacquer architectural profile harmonizing gracefully with the misty stair base!
         glbRoot.scale.set(0.74, 0.86, 0.74);
-        const replacedOrigMats = new Set<THREE.Material>();
         const guideVerts: number[] = [];
         const seenGuideKeys = new Set<string>();
 
@@ -708,7 +714,6 @@ export function buildWindowsAndBeams({
           obj.receiveShadow = true;
           const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
           const mName = origMat?.name ?? '';
-          if (origMat && typeof origMat.dispose === 'function') replacedOrigMats.add(origMat);
 
           if (mName.includes('Stone')) {
             obj.material = glbSharedMats.stone;
@@ -763,14 +768,6 @@ export function buildWindowsAndBeams({
           }
         });
 
-        for (const m of replacedOrigMats) {
-          try {
-            m.dispose();
-          } catch {
-            // ignore disposal error on shared source material
-          }
-        }
-
         if (guideVerts.length > 0) {
           const gGeo = new THREE.BufferGeometry();
           gGeo.setAttribute('position', new THREE.Float32BufferAttribute(guideVerts, 3));
@@ -783,11 +780,12 @@ export function buildWindowsAndBeams({
         beamsCore.add(glbRoot);
         fallbackBeamsGroup.visible = false;
         beamsGlbLoaded = true;
+        notifySanctuaryWarmup(glbRoot);
       },
-      undefined,
       () => {
         // Fallback geometry remains visible if GLB fails to load
       },
+      deferBeams ? undefined : loadMgr,
     );
   }
   if (!deferBeams) ensureBeamsLoaded();
@@ -797,7 +795,7 @@ export function buildWindowsAndBeams({
     act1WinTexLoaded = true;
     for (const we of windowEntries) {
       if (!we.isPortal) continue;
-      const t = deferredTexLoader.load(we.win.img);
+      const t = deferredTexLoader.load(we.win.img, (loaded) => notifySanctuaryWarmup(loaded));
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
       we.mat.uniforms.uMap.value = t;
@@ -809,7 +807,7 @@ export function buildWindowsAndBeams({
     act3WinTexLoaded = true;
     for (const we of windowEntries) {
       if (we.isPortal) continue;
-      const t = deferredTexLoader.load(we.win.img);
+      const t = deferredTexLoader.load(we.win.img, (loaded) => notifySanctuaryWarmup(loaded));
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
       we.mat.uniforms.uMap.value = t;
@@ -870,8 +868,12 @@ export function buildWindowsAndBeams({
         we.inspectMix < 0.01 &&
         we.hoverVal < 0.01
       ) {
+        we.group.visible = false;
+        we.mountGrp.visible = false;
         continue;
       }
+      we.group.visible = true;
+      we.mountGrp.visible = true;
       const targetH =
         state.hoveredObj === we.hitPlane || state.hoveredObj === we.plane || isFocused ? 1.0 : 0.0;
       we.hoverVal += (targetH - we.hoverVal) * Math.min(1, dt * 5.0);
@@ -1016,7 +1018,9 @@ export function buildWindowsAndBeams({
     }
 
     const isInspectArt = Boolean(state.inspecting && state.inspecting.kind === 'artifact');
-    artifactGroup.visible = camZ > -68.5 || isInspectArt;
+    const showArtifact = camZ > -68.5 || isInspectArt;
+    artifactGroup.visible = showArtifact;
+    beamsRimLight.intensity = showArtifact ? 11.5 : 0.0;
     if (camZ < -66.0 && !isInspectArt) return;
     const isHoverArt = state.hoveredObj === artifactHit;
     beamsFocusMix = THREE.MathUtils.damp(

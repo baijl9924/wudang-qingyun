@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createWudangGltfLoader } from '../craft/gltf-loader';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 
 /**
  * Summit 3D Celestial Celadon-Mist 「一柱十二梁」 Spectral Phantom (V2 Xianxia Upgrade)
@@ -75,28 +75,6 @@ type MovablePart =
       readonly kind: 'crown';
       readonly basePos: THREE.Vector3;
     };
-
-function disposeGltfScene(root: THREE.Object3D): void {
-  const mats = new Set<THREE.Material>();
-  const geos = new Set<THREE.BufferGeometry>();
-  root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments) {
-      if (obj.geometry) geos.add(obj.geometry);
-      const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const m of ms) {
-        if (m) mats.add(m);
-      }
-    }
-  });
-  for (const g of geos) g.dispose();
-  for (const m of mats) {
-    try {
-      m.dispose();
-    } catch {
-      // ignore already-disposed material
-    }
-  }
-}
 
 function getSafePixelRatio(): number {
   return typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.8) : 1;
@@ -683,17 +661,12 @@ export function createSummitBeamsPhantom({
   function ensureLoaded(): void {
     if (loadStarted || disposed) return;
     loadStarted = true;
-    const loader = createWudangGltfLoader();
     try {
-      loader.load(
+      loadCachedSanctuaryGltf(
         '/models/twelve_beams_baked.glb',
         (gltf) => {
-          if (disposed || !gltf?.scene) {
-            if (gltf?.scene) disposeGltfScene(gltf.scene);
-            return;
-          }
-          glbRoot = gltf.scene;
-          const replacedMats = new Set<THREE.Material>();
+          if (disposed || !gltf?.scene) return;
+          glbRoot = gltf.scene.clone(true);
           const depthPairs: THREE.Mesh[] = [];
           const guideVerts: number[] = [];
           const seenKeys = new Set<string>();
@@ -706,10 +679,7 @@ export function createSummitBeamsPhantom({
             const origMats = Array.isArray(obj.material) ? obj.material : [obj.material];
             let mName = '';
             for (const origMat of origMats) {
-              if (origMat) {
-                if (!mName && origMat.name) mName = origMat.name;
-                replacedMats.add(origMat);
-              }
+              if (origMat && !mName && origMat.name) mName = origMat.name;
             }
 
             const ex = (obj.userData ?? {}) as BeamUserData;
@@ -770,13 +740,6 @@ export function createSummitBeamsPhantom({
             dm.renderOrder = 9;
             src.add(dm);
           }
-          for (const m of replacedMats) {
-            try {
-              m.dispose();
-            } catch {
-              // ignore already-disposed material
-            }
-          }
 
           glbRoot.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(glbRoot);
@@ -804,8 +767,8 @@ export function createSummitBeamsPhantom({
 
           spinGroup.add(glbRoot);
           loaded = true;
+          notifySanctuaryWarmup(glbRoot);
         },
-        undefined,
         () => {
           loadFailed = true;
         },

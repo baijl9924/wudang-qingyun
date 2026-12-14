@@ -866,4 +866,65 @@ describe('@wudang/audio SpatialAudioEngine', () => {
 
     engine.dispose();
   });
+
+  it('does not thrash duplicate fetches when targetP crosses preload threshold ahead of currentP', async () => {
+    const fetchedUrls: string[] = [];
+    let resolveAct23!: () => void;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      fetchedUrls.push(url);
+      if (url.includes('oss_act23_meditation02')) {
+        await new Promise<void>((resolve) => {
+          resolveAct23 = resolve;
+        });
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+    const state = {
+      audioOn: false,
+      preferredSound: true,
+      interludeActive: false,
+      currentP: 0.14,
+      targetP: 0.22,
+      inEpilogue: false,
+    };
+    const adapter = createOpeningAudioAdapter({
+      wudangAudio: engine,
+      state,
+      camera: { position: { x: 0, z: -20 } },
+      getInterlude: () => null,
+    });
+
+    await adapter.initAudio({ fadeSec: 0.2, playEntryBell: false });
+
+    // Simulate 10 consecutive RAF ticks where targetP >= 0.16 while currentP is still catching up (< 0.16)
+    for (let i = 0; i < 10; i++) {
+      adapter.syncAudioStemsForProgress(Math.max(state.currentP, state.targetP), false);
+      engine.updateScene3DMix({
+        currentP: state.currentP + i * 0.001,
+        preloadP: state.targetP,
+        altitudeM: 320,
+        elapsedSec: i * 0.016,
+      });
+    }
+
+    const act23Fetches = fetchedUrls.filter((u) => u.includes('oss_act23_meditation02'));
+    expect(act23Fetches).toHaveLength(1);
+
+    resolveAct23();
+    await engine.loadBuffer('act23');
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act23');
+
+    adapter.dispose();
+    engine.dispose();
+  });
 });

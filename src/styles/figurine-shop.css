@@ -379,6 +379,9 @@
   visibility: hidden;
   pointer-events: none;
 }
+.fig-loader-veil.is-hidden .fig-loader-ring {
+  animation-play-state: paused;
+}
 
 .fig-loader-ring {
   width: 28px;

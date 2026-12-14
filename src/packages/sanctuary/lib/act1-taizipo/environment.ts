@@ -462,6 +462,11 @@ export function buildMountainEnvironment({
   /* ==========================================================================
      6. 3-TIER LAYERED WUDANG MOUNTAINS, INK PINES, FLOATING LEAVES & MIST
      ========================================================================== */
+  function parseVec3Csv(csv: string): THREE.Vector3 {
+    const parts = csv.split(',').map((s) => Number(s.trim()));
+    return new THREE.Vector3(parts[0] || 0, parts[1] || 0, parts[2] || 0);
+  }
+
   function makeMountainRing({
     radius,
     height,
@@ -495,6 +500,10 @@ export function buildMountainEnvironment({
       uMorningMix: { value: 0.0 },
       uDawnMix: { value: 0.0 },
       uColdMist: { value: 0.0 },
+      uRingParamsA: { value: new THREE.Vector4(seed, baseH, amp * 0.88, amp * 0.14) },
+      uRingParamsB: { value: new THREE.Vector3(rimGain, cloudBelt, fogBlend) },
+      uPeakColA: { value: parseVec3Csv(peakColA) },
+      uPeakColB: { value: parseVec3Csv(peakColB) },
     };
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -515,6 +524,10 @@ export function buildMountainEnvironment({
         uniform float uMorningMix;
         uniform float uDawnMix;
         uniform float uColdMist;
+        uniform vec4 uRingParamsA;
+        uniform vec3 uRingParamsB;
+        uniform vec3 uPeakColA;
+        uniform vec3 uPeakColB;
         varying vec2 vUv;
         float hash1(float n) { return fract(sin(n) * 43758.5453123); }
         float noise1(float x) {
@@ -533,13 +546,13 @@ export function buildMountainEnvironment({
           return v;
         }
         void main() {
-          float a = vUv.x * 6.2831853 + ${seed.toFixed(2)};
+          float a = vUv.x * 6.2831853 + uRingParamsA.x;
           // Organic rolling Wudang mountain domes blended with subtle forested ridges (eliminates spiky shark-tooth cutouts!)
           float smoothDome = noise1(a * 2.1 + 0.7) * 0.62 + noise1(a * 4.6 + 2.3) * 0.28 + noise1(a * 9.5 + 5.1) * 0.10;
           float ridge = mix(smoothDome, ridged1(a * 2.1 + 1.3), 0.36);
           float pineCrest = smoothstep(0.48, 0.92, noise1(a * 38.0 + 4.1)) * 0.012;
-          float h = ${baseH.toFixed(3)} + ${(amp * 0.88).toFixed(3)} * (ridge - 0.42) + pineCrest
-                  + ${(amp * 0.14).toFixed(3)} * sin(a * 3.0 + 0.5);
+          float h = uRingParamsA.y + uRingParamsA.z * (ridge - 0.42) + pineCrest
+                  + uRingParamsA.w * sin(a * 3.0 + 0.5);
 
           float mtn = 1.0 - smoothstep(h - 0.012, h + 0.012, vUv.y);
           if (mtn < 0.01) discard;
@@ -547,7 +560,7 @@ export function buildMountainEnvironment({
           float cliffCrease = ridged1(a * 11.0 + vUv.y * 2.4);
           float valleyMist = smoothstep(0.08, 0.58, vUv.y);
           float ridgeBand = smoothstep(h - 0.065, h, vUv.y);
-          vec3 baseCol = mix(vec3(${peakColA}), vec3(${peakColB}), uMorningMix);
+          vec3 baseCol = mix(uPeakColA, uPeakColB, uMorningMix);
           baseCol *= (0.78 + 0.32 * cliffCrease);
           baseCol = mix(baseCol, baseCol * vec3(1.06, 0.92, 0.80), uDawnMix * 0.58);
           vec3 mistBase = mix(uFogColor * 0.92, vec3(0.84, 0.81, 0.74), 0.44 - 0.14 * uMorningMix);
@@ -555,15 +568,15 @@ export function buildMountainEnvironment({
           vec3 col = mix(mistBase, baseCol, valleyMist);
           vec3 rimCol = mix(vec3(0.92, 0.84, 0.68), vec3(0.84, 0.80, 0.70), uMorningMix);
           rimCol = mix(rimCol, vec3(0.88, 0.72, 0.44), uDawnMix);
-          col = mix(col, rimCol, ridgeBand * (${rimGain.toFixed(2)} + 0.08 + uDawnMix * 0.12));
+          col = mix(col, rimCol, ridgeBand * (uRingParamsB.x + 0.08 + uDawnMix * 0.12));
 
           float cWave = 0.5 + 0.5 * sin(a * 5.0 + uTime * 0.09 + vUv.y * 14.0);
           float beltD = (vUv.y - 0.30) / 0.14;
-          float belt = exp(-(beltD * beltD)) * (0.55 + 0.45 * cWave) * ${cloudBelt.toFixed(2)};
+          float belt = exp(-(beltD * beltD)) * (0.55 + 0.45 * cWave) * uRingParamsB.y;
           vec3 cloudCol = mix(uFogColor * 0.94, vec3(0.88, 0.85, 0.79), 0.44 - 0.12 * uMorningMix);
           cloudCol = mix(cloudCol, vec3(0.78, 0.68, 0.54), uDawnMix * 0.68);
           col = mix(col, cloudCol, clamp(belt, 0.0, 0.76));
-          col = mix(col, uFogColor, max(${fogBlend.toFixed(2)} * (1.0 - ridgeBand * 0.45), uColdMist * 0.94));
+          col = mix(col, uFogColor, max(uRingParamsB.z * (1.0 - ridgeBand * 0.45), uColdMist * 0.94));
           col = min(col, mix(vec3(0.96), uFogColor * 0.92 + vec3(0.06, 0.04, 0.01) * ridgeBand, uDawnMix));
 
           float bottomFade = smoothstep(0.0, 0.08, vUv.y);
@@ -636,6 +649,9 @@ export function buildMountainEnvironment({
       uFogColor: { value: fogAct1.clone() },
       uMorningMix: { value: 0 },
       uDawnMix: { value: 0 },
+      uCliffParams: { value: new THREE.Vector4(seed, fogMix, opacity, act1Only ? 1.0 : 0.0) },
+      uBaseColA: { value: parseVec3Csv(baseColA) },
+      uBaseColB: { value: parseVec3Csv(baseColB) },
     };
     return new THREE.ShaderMaterial({
       transparent: true,
@@ -655,6 +671,9 @@ export function buildMountainEnvironment({
         uniform vec3 uFogColor;
         uniform float uMorningMix;
         uniform float uDawnMix;
+        uniform vec4 uCliffParams;
+        uniform vec3 uBaseColA;
+        uniform vec3 uBaseColB;
         varying vec2 vUv;
         float h1(float n) { return fract(sin(n) * 43758.5453); }
         float n1(float x) {
@@ -680,7 +699,7 @@ export function buildMountainEnvironment({
                      mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
         }
         void main() {
-          float x = vUv.x * 7.2 + ${seed.toFixed(2)};
+          float x = vUv.x * 7.2 + uCliffParams.x;
           float rMain = ridge1(x * 0.72);
           float pineTeeth = smoothstep(0.45, 0.95, n1(x * 26.0)) * 0.022 * smoothstep(0.28, 0.65, rMain);
           float h = 0.24 + 0.44 * rMain + 0.07 * ridge1(x * 2.8 + 4.1) + pineTeeth;
@@ -689,7 +708,7 @@ export function buildMountainEnvironment({
           float edgeFade = smoothstep(0.0, 0.10, vUv.x) * (1.0 - smoothstep(0.90, 1.0, vUv.x));
 
           float strata = vn(vec2(x * 5.2, vUv.y * 16.0)) * 0.65 + vn(vec2(x * 14.0, vUv.y * 6.0)) * 0.35;
-          vec3 rock = mix(vec3(${baseColA}), vec3(${baseColB}), uMorningMix) * (0.72 + 0.48 * strata);
+          vec3 rock = mix(uBaseColA, uBaseColB, uMorningMix) * (0.72 + 0.48 * strata);
           float crestLight = smoothstep(h - 0.075, h, vUv.y);
           rock = mix(rock, vec3(0.84, 0.87, 0.88), crestLight * 0.26);
 
@@ -697,9 +716,9 @@ export function buildMountainEnvironment({
           float waistMist = (1.0 - smoothstep(0.08, 0.56, vUv.y)) * (0.48 + 0.52 * mNoise);
           vec3 mistCol = mix(uFogColor * 0.94, vec3(0.89, 0.86, 0.80), 0.46 - 0.12 * uMorningMix);
           vec3 col = mix(rock, mistCol, clamp(waistMist * 0.86, 0.0, 0.92));
-          float actGate = ${act1Only ? '1.0 - smoothstep(0.01, 0.18, uMorningMix)' : '1.0'};
-          col = mix(col, uFogColor, ${fogMix.toFixed(2)});
-          gl_FragColor = vec4(col, mask * edgeFade * actGate * ${opacity.toFixed(2)});
+          float actGate = uCliffParams.w > 0.5 ? (1.0 - smoothstep(0.01, 0.18, uMorningMix)) : 1.0;
+          col = mix(col, uFogColor, uCliffParams.y);
+          gl_FragColor = vec4(col, mask * edgeFade * actGate * uCliffParams.z);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -735,6 +754,10 @@ export function buildMountainEnvironment({
   scene.add(midCliffL);
   mountainMats.push(midCliffMat);
 
+  const act1EnvGroup = new THREE.Group();
+  act1EnvGroup.name = 'Act1EnvPlatesGroup';
+  scene.add(act1EnvGroup);
+
   // Ultra-Crisp Photographed Wudang Karst Peak Skyline & Ancient Cliff Pines (1600x900 pixel-perfect RGBA karst plate — ZERO procedural cones or flat cardboard cutouts!)
   if (typeof loadTex === 'function') {
     const karstPeaksTex = loadTex('/real_v7/zixiao_diorama/wudang_karst_peaks.webp', true);
@@ -769,6 +792,10 @@ export function buildMountainEnvironment({
         uFogColor: { value: fogAct1.clone() },
         uMorningMix: { value: 0 },
         uDawnMix: { value: 0 },
+        uKarstParamsA: { value: new THREE.Vector4(flipX ? 1.0 : 0.0, fogMix, warmLift, opacity) },
+        uKarstParamsB: {
+          value: new THREE.Vector3(act1Only ? 1.0 : 0.0, edgeSoft, edgeSoft <= 0.09 ? 1.0 : 0.0),
+        },
       };
       return new THREE.ShaderMaterial({
         transparent: true,
@@ -786,19 +813,22 @@ export function buildMountainEnvironment({
           uniform vec3 uFogColor;
           uniform float uMorningMix;
           uniform float uDawnMix;
+          uniform vec4 uKarstParamsA;
+          uniform vec3 uKarstParamsB;
           varying vec2 vUv;
           void main() {
-            float ux = ${flipX ? '1.0 - vUv.x' : 'vUv.x'};
+            float ux = uKarstParamsA.x > 0.5 ? (1.0 - vUv.x) : vUv.x;
             vec4 smp = texture2D(uMap, vec2(ux, vUv.y));
-            float actFade = ${act1Only ? '1.0 - smoothstep(0.01, 0.18, uMorningMix)' : '1.0'};
-            float edgeX = smoothstep(0.0, ${edgeSoft.toFixed(2)}, vUv.x) * (1.0 - smoothstep(${(1.0 - edgeSoft).toFixed(2)}, 1.0, vUv.x));
+            float actFade = uKarstParamsB.x > 0.5 ? (1.0 - smoothstep(0.01, 0.18, uMorningMix)) : 1.0;
+            float es = max(uKarstParamsB.y, 0.001);
+            float edgeX = smoothstep(0.0, es, vUv.x) * (1.0 - smoothstep(1.0 - es, 1.0, vUv.x));
             float edgeTop = 1.0 - smoothstep(0.95, 1.0, vUv.y);
-            float alpha = smp.a * edgeX * edgeTop * actFade * ${opacity.toFixed(2)};
+            float alpha = smp.a * edgeX * edgeTop * actFade * uKarstParamsA.w;
             if (alpha < 0.02) discard;
             // Preserve true crisp photographed Wudang stratified limestone fissures & pine-bristling serrated ridges (ZERO flat grey clamping or blurry sine-wave overwrites!)
             float shotAMtn = smoothstep(-13.2, -5.2, cameraPosition.z);
             float colLum = dot(smp.rgb, vec3(0.299, 0.587, 0.114));
-            float isDistantPeak = ${edgeSoft <= 0.09 ? '1.0' : '0.0'};
+            float isDistantPeak = uKarstParamsB.z;
             // Preserve crisp photographed rock strata & dark pine contrast while unifying with warm morning atmosphere
             vec3 crispPhoto = mix(vec3(colLum), smp.rgb, 0.88);
             vec3 distantRock = crispPhoto * vec3(0.76, 0.82, 0.86);
@@ -808,7 +838,7 @@ export function buildMountainEnvironment({
               isDistantPeak
             );
             float leftSun = smoothstep(0.08, 0.72, 1.0 - vUv.x) * smoothstep(0.24, 0.88, vUv.y);
-            rockCol += vec3(0.22, 0.17, 0.10) * leftSun * ${warmLift.toFixed(2)} * (1.0 - uMorningMix * 0.4);
+            rockCol += vec3(0.22, 0.17, 0.10) * leftSun * uKarstParamsA.z * (1.0 - uMorningMix * 0.4);
             // Delicate valley mist at base + light warm golden morning aerial perspective keeping rock fissures & serrated pine ridges sharp!
             float baseMist = isDistantPeak > 0.5
               ? (1.0 - smoothstep(0.02, 0.24, vUv.y))
@@ -821,7 +851,7 @@ export function buildMountainEnvironment({
               : vec3(0.56, 0.55, 0.52);
             float distFog = isDistantPeak > 0.5
               ? mix(0.38, 0.44, shotAMtn)
-              : ${fogMix.toFixed(2)};
+              : uKarstParamsA.y;
             vec3 col = mix(rockCol, aerialTint, clamp(distFog + baseMist * (isDistantPeak > 0.5 ? 0.36 : 0.40), 0.0, 0.84));
             float softAlpha = alpha * smoothstep(0.0, 0.36, smp.a) * mix(1.0, mix(0.94, 0.88, shotAMtn), isDistantPeak) * shotASpireFade;
             gl_FragColor = vec4(col, softAlpha);
@@ -843,6 +873,7 @@ export function buildMountainEnvironment({
         uFogColor: { value: fogAct1.clone() },
         uMorningMix: { value: 0 },
         uDawnMix: { value: 0 },
+        uCypressParams: { value: new THREE.Vector2(fogMix, opacity) },
       };
       return new THREE.ShaderMaterial({
         transparent: true,
@@ -860,6 +891,7 @@ export function buildMountainEnvironment({
           uniform vec3 uFogColor;
           uniform float uMorningMix;
           uniform float uDawnMix;
+          uniform vec2 uCypressParams;
           varying vec2 vUv;
           void main() {
             vec4 smp = texture2D(uMap, vUv);
@@ -868,10 +900,10 @@ export function buildMountainEnvironment({
             float whiteEdge = smoothstep(0.70, 0.93, lum) * (1.0 - smoothstep(0.04, 0.18, sat));
             float edgeFade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(0.0, 0.14, 1.0 - vUv.x)
                            * smoothstep(0.0, 0.14, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
-            float alpha = smp.a * (1.0 - whiteEdge) * edgeFade * ${opacity.toFixed(2)};
+            float alpha = smp.a * (1.0 - whiteEdge) * edgeFade * uCypressParams.y;
             if (alpha < 0.02) discard;
             vec3 col = smp.rgb * vec3(0.36, 0.48, 0.30);
-            col = mix(col, uFogColor, ${fogMix.toFixed(2)});
+            col = mix(col, uFogColor, uCypressParams.x);
             gl_FragColor = vec4(col, alpha);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -892,7 +924,7 @@ export function buildMountainEnvironment({
     const heroKarstPlate = new THREE.Mesh(new THREE.PlaneGeometry(132, 42), heroKarstMat);
     heroKarstPlate.position.set(14.0, 20.2, -106.0);
     heroKarstPlate.renderOrder = -3;
-    scene.add(heroKarstPlate);
+    act1EnvGroup.add(heroKarstPlate);
     mountainMats.push(heroKarstMat);
 
     // 3. Towering Sunlit Golden Fractured Wudang Karst Gorge Cliffs pushed cleanly behind CloudSeaTaijiMaster (x ≈ -22) so walk-by sightlines & click-inspect never clip!
@@ -909,7 +941,7 @@ export function buildMountainEnvironment({
     foreCanyonWall.position.set(-21.8, 3.0, -16.0);
     foreCanyonWall.rotation.y = Math.PI * 0.5 - 0.08;
     foreCanyonWall.renderOrder = -2;
-    scene.add(foreCanyonWall);
+    act1EnvGroup.add(foreCanyonWall);
     mountainMats.push(leftCanyonMat);
 
     const midCanyonMat = makeKarstPlateMat({
@@ -925,7 +957,7 @@ export function buildMountainEnvironment({
     midCanyonWall.position.set(-22.8, 3.2, -40.5);
     midCanyonWall.rotation.y = Math.PI * 0.5 - 0.08;
     midCanyonWall.renderOrder = -2;
-    scene.add(midCanyonWall);
+    act1EnvGroup.add(midCanyonWall);
     mountainMats.push(midCanyonMat);
 
     const foreLeftPineMat = makePhotoCypressMat(cypressLeftTex, 0.22, 0.96);
@@ -933,7 +965,7 @@ export function buildMountainEnvironment({
     foreLeftPine.position.set(-10.8, 3.0, -10.5);
     foreLeftPine.rotation.y = Math.PI * 0.5 - 0.22;
     foreLeftPine.renderOrder = -1;
-    scene.add(foreLeftPine);
+    act1EnvGroup.add(foreLeftPine);
     mountainMats.push(foreLeftPineMat);
 
     // Crisp dark-emerald sculptural gnarled Wudang cliff pines hugging the rock crags beside the left stair edge (kept cleanly east of CloudSeaTaijiMaster sightlines!)
@@ -942,7 +974,7 @@ export function buildMountainEnvironment({
     midCragPine.position.set(-8.2, 3.25, -46.6);
     midCragPine.rotation.y = 0.36;
     midCragPine.renderOrder = -1;
-    scene.add(midCragPine);
+    act1EnvGroup.add(midCragPine);
     mountainMats.push(midCragPineMat);
 
     const gateLeftPineMat = makePhotoCypressMat(cypressRightTex, 0.05, 0.99);
@@ -950,7 +982,7 @@ export function buildMountainEnvironment({
     gateLeftPine.position.set(-5.8, 3.6, -49.5);
     gateLeftPine.rotation.y = 0.24;
     gateLeftPine.renderOrder = -1;
-    scene.add(gateLeftPine);
+    act1EnvGroup.add(gateLeftPine);
     mountainMats.push(gateLeftPineMat);
 
     // Deep shadowed emerald Wudang pine & lower flanking foliage completely concealing the angular pale-grey rock wedge right of the stairs in Shot B!
@@ -959,7 +991,7 @@ export function buildMountainEnvironment({
     gateRightPine.position.set(5.0, 2.25, -50.8);
     gateRightPine.rotation.y = -0.22;
     gateRightPine.renderOrder = -1;
-    scene.add(gateRightPine);
+    act1EnvGroup.add(gateRightPine);
     mountainMats.push(gateRightPineMat);
 
     const gateRightLowPineMat = makePhotoCypressMat(cypressRightTex, 0.04, 0.99);
@@ -967,7 +999,7 @@ export function buildMountainEnvironment({
     gateRightLowPine.position.set(4.55, 1.35, -50.2);
     gateRightLowPine.rotation.y = -0.18;
     gateRightLowPine.renderOrder = -1;
-    scene.add(gateRightLowPine);
+    act1EnvGroup.add(gateRightLowPine);
     mountainMats.push(gateRightLowPineMat);
 
     // 4. Crisp photographed ancient Wudang pine crown peeking beside Shot A's upper-right palace hall (100% off-screen in Shot B, zero blurry mist smear along wall tiles!)
@@ -976,7 +1008,7 @@ export function buildMountainEnvironment({
     rightPalacePine.position.set(9.0, 6.3, -27.5);
     rightPalacePine.rotation.y = -0.22;
     rightPalacePine.renderOrder = -2;
-    scene.add(rightPalacePine);
+    act1EnvGroup.add(rightPalacePine);
     mountainMats.push(rightPalacePineMat);
   }
 
@@ -1151,6 +1183,8 @@ export function buildMountainEnvironment({
       uFogColor: { value: fogAct1.clone() },
       uMorningMix: { value: 0 },
       uDawnMix: { value: 0 },
+      uCloudParams: { value: new THREE.Vector4(scaleX, scaleY, seed, speed) },
+      uCloudOpacity: { value: opacity },
     };
     return new THREE.ShaderMaterial({
       transparent: true,
@@ -1170,6 +1204,8 @@ export function buildMountainEnvironment({
         uniform vec3 uFogColor;
         uniform float uMorningMix;
         uniform float uDawnMix;
+        uniform vec4 uCloudParams;
+        uniform float uCloudOpacity;
         varying vec2 vUv;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vn(vec2 p) {
@@ -1188,15 +1224,15 @@ export function buildMountainEnvironment({
           return v;
         }
         void main() {
-          vec2 p = vec2(vUv.x * ${scaleX.toFixed(2)} + ${seed.toFixed(2)} - uTime * ${speed.toFixed(4)}, vUv.y * ${scaleY.toFixed(2)});
+          vec2 p = vec2(vUv.x * uCloudParams.x + uCloudParams.z - uTime * uCloudParams.w, vUv.y * uCloudParams.y);
           vec2 q = vec2(fbm(p + vec2(0.0, uTime * 0.015)), fbm(p + vec2(3.7, -uTime * 0.012)));
           float n = fbm(p + q * 1.45);
           float billow = smoothstep(0.24, 0.78, n);
 
-          float crestLine = 0.62 + 0.24 * sin(vUv.x * 12.0 - uTime * 0.22 + ${seed.toFixed(2)}) + 0.14 * (q.x - 0.5);
+          float crestLine = 0.62 + 0.24 * sin(vUv.x * 12.0 - uTime * 0.22 + uCloudParams.z) + 0.14 * (q.x - 0.5);
           float vertMask = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(crestLine - 0.16, crestLine + 0.10, vUv.y));
           float edgeMask = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
-          float alpha = billow * vertMask * edgeMask * ${opacity.toFixed(2)};
+          float alpha = billow * vertMask * edgeMask * uCloudOpacity;
           if (alpha < 0.008) discard;
 
           float topSun = smoothstep(0.18, 0.85, n * 0.68 + vUv.y * 0.42);
@@ -1316,6 +1352,13 @@ export function buildMountainEnvironment({
   });
   const floatingLeaves: FloatingLeafEntry[] = [];
   const leafGeo = new THREE.PlaneGeometry(0.24, 0.24);
+  const instLeavesLower = new THREE.InstancedMesh(leafGeo, leafMat, 26);
+  instLeavesLower.receiveShadow = true;
+  instLeavesLower.frustumCulled = false;
+  const instLeavesUpper = new THREE.InstancedMesh(leafGeo, leafMat, 10);
+  instLeavesUpper.receiveShadow = true;
+  instLeavesUpper.frustumCulled = false;
+  scene.add(instLeavesLower, instLeavesUpper);
 
   // Naturally lit fallen golden ginkgo leaves visible in lower-left, center & lower-right foreground water of BOTH Shot A (z=-1..-14) and Shot B (z=-19..-30)!
   const heroLeafCoords: readonly (readonly [number, number, number])[] = [
@@ -1344,12 +1387,16 @@ export function buildMountainEnvironment({
     const y = (isUpper ? TERRACE2_Y : TERRACE1_Y) + 0.008;
     const sc = heroSpec ? heroSpec[2] : 0.68 + ((i * 0.37) % 0.36);
     const mesh = new THREE.Mesh(leafGeo, leafMat);
-    mesh.receiveShadow = true;
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = (i * 1.9) % (Math.PI * 2);
     mesh.position.set(x, y, z);
     mesh.scale.setScalar(sc);
-    scene.add(mesh);
+    mesh.updateMatrix();
+    if (isUpper) {
+      instLeavesUpper.setMatrixAt(i - 26, mesh.matrix);
+    } else {
+      instLeavesLower.setMatrixAt(i, mesh.matrix);
+    }
     floatingLeaves.push({
       mesh,
       isUpper,
@@ -1361,6 +1408,8 @@ export function buildMountainEnvironment({
       ph: i * 1.37,
     });
   }
+  instLeavesLower.instanceMatrix.needsUpdate = true;
+  instLeavesUpper.instanceMatrix.needsUpdate = true;
 
   const MOTE_COUNT = isMobile ? 96 : 210;
   const motePos = new Float32Array(MOTE_COUNT * 3);
@@ -1610,14 +1659,20 @@ export function buildMountainEnvironment({
     archPortalMesh.visible = archOpen < 0.992 && archDist > -0.6;
 
     const camZ = camera.position.z;
+    act1EnvGroup.visible = camZ > -72.0;
+    mistMotes.visible = camZ > -122.0;
+    nearCliffL.visible = camZ > -115.0;
+    midCliffL.visible = camZ > -135.0;
+    for (const cs of cloudSheets) {
+      cs.mesh.visible = Math.abs(camZ - cs.mesh.position.z) < 76.0;
+    }
     for (const rc of rollingCloudEntries) {
-      rc.mesh.visible = Math.abs(camZ - rc.cz) < 92.0;
+      rc.mesh.visible = Math.abs(camZ - rc.cz) < 78.0;
     }
 
     return { act2CurtainVis, act4CurtainVis };
   }
 
-  let leavesWereVisible = true;
   function updateFloatingLeaves({
     t,
     dt,
@@ -1626,19 +1681,17 @@ export function buildMountainEnvironment({
     camera,
     vel,
   }: UpdateFloatingLeavesOptions): void {
-    const showLeaves = activeTIdx <= 2;
-    if (!showLeaves) {
-      if (leavesWereVisible) {
-        leavesWereVisible = false;
-        for (const lf of floatingLeaves) lf.mesh.visible = false;
-      }
-      return;
-    }
-    if (!leavesWereVisible) {
-      leavesWereVisible = true;
-      for (const lf of floatingLeaves) lf.mesh.visible = true;
-    }
-    for (const lf of floatingLeaves) {
+    const showLower = activeTIdx <= 1 || camera.position.z > -68.0;
+    const showUpper = activeTIdx === 2 || (camera.position.z < -48.0 && camera.position.z > -115.0);
+    instLeavesLower.visible = showLower;
+    instLeavesUpper.visible = showUpper;
+    if (!showLower && !showUpper) return;
+    const damp = Math.exp(-dt * 2.4);
+    let lowerDirty = false;
+    let upperDirty = false;
+    for (let i = 0; i < floatingLeaves.length; i++) {
+      const lf = floatingLeaves[i]!;
+      if (lf.isUpper ? !showUpper : !showLower) continue;
       const p = lf.mesh.position;
       if ((lf.isUpper && activeTIdx === 2) || (!lf.isUpper && activeTIdx === 1)) {
         const dx = p.x - cursorWorld.x;
@@ -1662,12 +1715,22 @@ export function buildMountainEnvironment({
       const tz = lf.homeZ + Math.cos(t * 0.22 + lf.ph) * 0.2;
       lf.vx += (tx - p.x) * 0.35 * dt;
       lf.vz += (tz - p.z) * 0.35 * dt;
-      lf.vx *= Math.exp(-dt * 2.4);
-      lf.vz *= Math.exp(-dt * 2.4);
+      lf.vx *= damp;
+      lf.vz *= damp;
       p.x += lf.vx * dt;
       p.z += lf.vz * dt;
       lf.mesh.rotation.z += lf.angV * dt + (lf.vx - lf.vz) * 0.35 * dt;
+      lf.mesh.updateMatrix();
+      if (lf.isUpper) {
+        instLeavesUpper.setMatrixAt(i - 26, lf.mesh.matrix);
+        upperDirty = true;
+      } else {
+        instLeavesLower.setMatrixAt(i, lf.mesh.matrix);
+        lowerDirty = true;
+      }
     }
+    if (lowerDirty) instLeavesLower.instanceMatrix.needsUpdate = true;
+    if (upperDirty) instLeavesUpper.instanceMatrix.needsUpdate = true;
   }
 
   return {

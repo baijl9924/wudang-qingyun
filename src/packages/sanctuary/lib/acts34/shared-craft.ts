@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { onMingArchKitReady } from '../craft/ming-arch-kit';
+import type { PointLightPool } from '../craft/point-light-pool';
 
 export interface MingXieshanRoofPart {
   readonly geometry: THREE.BufferGeometry;
@@ -33,6 +35,7 @@ export interface Acts34MaterialsPort {
   readonly glazedEaveMats?: THREE.Material | readonly THREE.Material[] | null;
   readonly bluestoneMaps?: unknown;
   readonly fogColor?: THREE.Color | THREE.ColorRepresentation | null;
+  readonly pointLightPool?: PointLightPool | null;
 }
 
 export interface Acts34CurvedArchRoofOptions {
@@ -156,6 +159,7 @@ export interface Acts34SharedCraft {
   readonly timberMat: THREE.Material | null | undefined;
   readonly glazedEaveMats: THREE.Material | THREE.Material[] | null | undefined;
   readonly bluestoneMaps: unknown;
+  readonly pointLightPool: PointLightPool | null;
   readonly baseFogColor: THREE.Color;
   readonly glazedTileMat: THREE.Material;
   readonly gildedHairlineMat: THREE.MeshStandardMaterial;
@@ -1319,6 +1323,7 @@ export function createActs34SharedCraft({
         tex.anisotropy = anisotropy;
         tex.needsUpdate = true;
         entry.tex = tex;
+        notifySanctuaryWarmup(tex);
         for (const fn of entry.listeners) fn(tex);
         entry.listeners.length = 0;
       },
@@ -2328,6 +2333,7 @@ export function createActs34SharedCraft({
       ? [...(glazedEaveMats as readonly THREE.Material[])]
       : (glazedEaveMats as THREE.Material | null | undefined),
     bluestoneMaps,
+    pointLightPool: materials.pointLightPool ?? null,
     baseFogColor,
     glazedTileMat,
     gildedHairlineMat,

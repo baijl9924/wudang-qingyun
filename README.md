@@ -54,7 +54,7 @@
 │   ├── data/                         # wudang-figurines.json, wudang-routes.json
 │   ├── fonts/                        # Noto Serif CJK SC (OFL 1.1) & AR PL UKai CN (Arphic)
 │   ├── models/                       # 19 份全量无损 Meshopt GLB（遵循 ADR-0003，含全幕古建、ming_arch_kit、双态飞鼠与 5 件文创展品）
-│   ├── pbr/baked/                    # 7 张离线预烘青石/孔雀蓝/翠绿琉璃瓦 384×384 WebP（134 KB）
+│   ├── pbr/baked/                    # 13 张预烘 PBR WebP 贴图（青石/琉璃瓦 7 张由 bake_pbr_textures.mjs 生成 + 灰泥/栏板/和玺彩画 6 张）
 │   └── real_v7/ real_v3/ gallery_real/ soundtrack/ opening_candidates/
 ├── scripts/                          # bake_pbr_textures.mjs、sync_r2_assets.mjs（含参数/空集/单文件容错守卫）及离线 Python/Blender 烘焙脚本
 ├── tests/                            # 静态契约守卫、产物/Meshopt 完整性、15 组 143 项 Vitest 单测与 Playwright 严格 CSP 端到端验收
