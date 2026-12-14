@@ -331,6 +331,7 @@ export function createHudInspectAdapter({
   let lastRippleTs = -10;
   let altWakeTimer = 0;
   let capRestTimer = 0;
+  let topBarRestTimer = 0;
   let capMorphTimer = 0;
   let wonderToastTimer = 0;
   let inspectFocusRaf = 0;
@@ -407,6 +408,58 @@ export function createHudInspectAdapter({
       stageCaption.classList.add('resting');
     }, 4200);
   }
+
+  function scheduleTopBarRest(): void {
+    if (!topBarEl) return;
+    clearTimeout(topBarRestTimer);
+    if (
+      !state.runtime.entered ||
+      state.runtime.inEpilogue ||
+      state.runtime.interludeActive ||
+      state.interaction.inspecting ||
+      state.route.currentP <= 0.03
+    ) {
+      topBarRestTimer = 0;
+      topBarEl.classList.remove('resting');
+      return;
+    }
+    topBarRestTimer = window.setTimeout(() => {
+      topBarRestTimer = 0;
+      if (
+        !disposed &&
+        state.runtime.entered &&
+        !state.runtime.inEpilogue &&
+        !state.runtime.interludeActive &&
+        !state.interaction.inspecting &&
+        state.route.currentP > 0.03
+      ) {
+        topBarEl.classList.add('resting');
+      }
+    }, 2800);
+  }
+
+  function wakeTopBar(): void {
+    if (!topBarEl) return;
+    topBarEl.classList.remove('resting');
+    scheduleTopBarRest();
+  }
+
+  listen(topBarEl, 'pointerenter', () => {
+    clearTimeout(topBarRestTimer);
+    topBarRestTimer = 0;
+    topBarEl?.classList.remove('resting');
+  });
+  listen(topBarEl, 'pointerleave', () => {
+    scheduleTopBarRest();
+  });
+  listen(topBarEl, 'focusin', () => {
+    clearTimeout(topBarRestTimer);
+    topBarRestTimer = 0;
+    topBarEl?.classList.remove('resting');
+  });
+  listen(topBarEl, 'focusout', () => {
+    scheduleTopBarRest();
+  });
 
   function populateInspectStage(
     info: InspectableInfo,
@@ -1518,6 +1571,15 @@ export function createHudInspectAdapter({
     }
     if (altFill) altFill.style.transform = `scaleY(${fillFrac.toFixed(4)})`;
     if (p > 0.045 && scrollCue) scrollCue.classList.remove('show');
+    if (p <= 0.03) {
+      if (topBarRestTimer) {
+        clearTimeout(topBarRestTimer);
+        topBarRestTimer = 0;
+      }
+      topBarEl?.classList.remove('resting');
+    } else if (topBarEl && !topBarRestTimer && !topBarEl.classList.contains('resting')) {
+      scheduleTopBarRest();
+    }
 
     const stageP = state.runtime.inEpilogue ? p : Math.min(p, 0.965);
     const st = STAGES.find((s) => stageP <= s.maxP) ?? STAGES[STAGES.length - 1];
@@ -1528,6 +1590,7 @@ export function createHudInspectAdapter({
       altStops.forEach((b, i) => b.classList.toggle('active', i === stopTarget));
       wakeAltRuler();
       wakeStageCaption();
+      wakeTopBar();
       if (stageCaption) {
         stageCaption.classList.add('morphing');
         clearTimeout(capMorphTimer);
@@ -1614,6 +1677,7 @@ export function createHudInspectAdapter({
     disposed = true;
     clearTimeout(altWakeTimer);
     clearTimeout(capRestTimer);
+    clearTimeout(topBarRestTimer);
     clearTimeout(capMorphTimer);
     clearTimeout(wonderToastTimer);
     if (inspectFocusRaf && typeof cancelAnimationFrame === 'function') {

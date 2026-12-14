@@ -898,6 +898,7 @@ function bootWudangApp(): void {
 
   let lastChimeTerrace = 0;
   let acts34Primed = false;
+  let lastSkyDark = false;
   let lastWakeTs = -10;
   let lastCascadeRipple = 0;
   let focusMixGlobal = 0.0;
@@ -1569,6 +1570,12 @@ function bootWudangApp(): void {
     skyU.uRimWarm.value = dawn.cloudRimMix * (prefersReduced ? 0.45 : 1.0);
     skyU.uColdMist.value = mistGateMix * 0.25;
     skyU.uFogColor.value.copy(curFog);
+
+    const isSkyDark = camera.position.z < -182.0;
+    if (isSkyDark !== lastSkyDark && typeof document !== 'undefined') {
+      lastSkyDark = isSkyDark;
+      document.body.classList.toggle('sky-dark', isSkyDark);
+    }
 
     for (const cs of envSystem.cloudSheets) {
       cs.mat.uniforms.uTime.value = animT;

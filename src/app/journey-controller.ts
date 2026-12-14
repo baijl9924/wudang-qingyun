@@ -1124,11 +1124,24 @@ export function createJourneyController({
   function replayInterlude(): void {
     stopSummit();
     if (state.runtime.interludeActive || state.route.portalZooming) return;
+    const fromEpilogue = state.runtime.inEpilogue;
+    if (fromEpilogue) {
+      cancelEpilogueTransition();
+      state.runtime.inEpilogue = false;
+      if (typeof document !== 'undefined') {
+        document.body.classList.remove('in-epilogue', 'epilogue-fading');
+      }
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    }
     mirrorWater.ancientMirror?.cancelDemo?.(true);
     closeDrawer();
-    preReplayP = state.runtime.entered
-      ? THREE.MathUtils.clamp(state.route.currentP, 0, SEAL)
-      : null;
+    preReplayP = fromEpilogue
+      ? 0
+      : state.runtime.entered
+        ? THREE.MathUtils.clamp(state.route.currentP, 0, SEAL)
+        : null;
     state.runtime.revealed3DForRun = false;
     state.runtime.interludeActive = true;
     state.runtime.glPaused = true;

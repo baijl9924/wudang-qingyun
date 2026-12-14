@@ -126,6 +126,7 @@
         <div class="epi-fin-links">
           <button class="epi-fin-btn" id="epiFinShopBtn" type="button">赏造物展馆</button>
           <button class="epi-fin-btn" id="epiFinShichenBtn" type="button">落印取时辰笺</button>
+          <button class="epi-fin-btn" id="replayIntroBtn" type="button" hidden>重温序幕</button>
           <button class="epi-fin-btn" id="epiFinGateBtn" type="button">重返玄岳山门 ↑</button>
         </div>
       </div>
@@ -181,12 +182,19 @@
   </section>
   <header class="top-bar">
     <div class="hero-identity"><img width="128" height="41" src="/real_v7/prologue_mix/wudang.svg" alt="武当文旅" /></div>
-    <a class="brand-mark" href="#openingTrack">
-      <span class="seal-sq">道</span><span class="brand-name">青云问道 · 武当</span><span class="brand-tag sans">大岳太和 · 五幕实景</span>
+    <a class="brand-mark" href="#openingTrack" title="返回玄岳山门">
+      <span class="seal-sq">道</span><span class="brand-name">青云问道 · 武当</span>
     </a>
     <div class="top-actions sans">
-      <button class="hair-btn" id="replayIntroBtn" type="button" hidden>重温序幕</button>
-      <button class="hair-btn" id="audioBtn" type="button"><span class="audio-led"></span><span id="audioTxt">开启山涧声景</span></button>
+      <button class="hair-btn audio-icon-btn" id="audioBtn" type="button" aria-label="开启山涧声景" aria-pressed="false" title="开启山涧声景">
+        <svg class="audio-ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9.5h3.8L12.5 5v14l-4.7-4.5H4Z" />
+          <path class="audio-wave" d="M16 8.8a4.6 4.6 0 0 1 0 6.4M18.8 6.2a8.2 8.2 0 0 1 0 11.6" />
+          <path class="audio-slash" d="M16.2 9.2 21.2 14.2M21.2 9.2 16.2 14.2" />
+        </svg>
+        <span class="audio-led" aria-hidden="true"></span>
+        <span class="sr-only" id="audioTxt">开启山涧声景</span>
+      </button>
       <button class="hair-btn gold-outline" id="routeBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zm7-2v16m6-14v16"/></svg>路线与预约</button>
       <button id="entryScreen" type="button" aria-pressed="false" title="全屏" aria-label="全屏" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     </div>

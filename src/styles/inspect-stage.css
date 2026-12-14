@@ -224,24 +224,34 @@
 /* Keep top-bar brand & actions luminous ABOVE dark inspect scrim */
 body.inspecting .top-bar {
   z-index: 54;
-  background: linear-gradient(180deg, rgba(10, 15, 22, 0.74) 0%, rgba(12, 18, 26, 0.36) 56%, rgba(12, 18, 26, 0) 100%);
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(10, 15, 22, 0.68) 0%, rgba(12, 18, 26, 0.28) 56%, rgba(12, 18, 26, 0) 100%);
 }
 body.inspecting .brand-mark,
 body.inspecting .hair-btn {
   color: rgba(246, 241, 231, 0.96);
   text-shadow: 0 1px 16px rgba(6, 10, 16, 0.90);
-  border-bottom-color: rgba(246, 241, 231, 0.36);
 }
 body.inspecting .brand-name {
   color: rgba(246, 241, 231, 0.96);
   text-shadow: 0 1px 16px rgba(6, 10, 16, 0.90);
 }
-body.inspecting .brand-tag {
-  color: rgba(246, 241, 231, 0.74);
-  border-left-color: rgba(246, 241, 231, 0.28);
-  text-shadow: 0 1px 12px rgba(6, 10, 16, 0.85);
+body.inspecting .audio-ico {
+  filter: drop-shadow(0 1px 12px rgba(6, 10, 16, 0.90));
 }
-body.inspecting .hair-btn.gold-outline { color: var(--gold); border-bottom-color: rgba(212, 175, 106, 0.76); }
+body.inspecting .hair-btn:hover {
+  color: var(--gold);
+  border-bottom-color: rgba(212, 175, 106, 0.76);
+}
+body.inspecting .hair-btn.audio-icon-btn:hover {
+  border-bottom-color: transparent;
+  background: rgba(246, 241, 231, 0.10);
+}
+body.inspecting .hair-btn.on .audio-led {
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(212, 175, 106, 0.72);
+}
+body.inspecting .hair-btn.gold-outline { color: var(--gold); }
 
 @media (max-width: 820px) {
   .inspect-left { left: calc(18px + env(safe-area-inset-left, 0px)); right: calc(18px + env(safe-area-inset-right, 0px)); width: auto; top: calc(74px + env(safe-area-inset-top, 0px)); }

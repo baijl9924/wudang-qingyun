@@ -76,7 +76,8 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     await page.locator('.wdi-btn-skip').click();
 
     await expect(page.locator('body')).not.toHaveClass(/\blocked\b/, { timeout: 45_000 });
-    await expect(page.locator('#replayIntroBtn')).toBeVisible();
+    await expect(page.locator('#audioBtn')).toBeVisible();
+    await expect(page.locator('#routeBtn')).toBeVisible();
     await expect(page.locator('#altReadoutNum')).toContainText('180M');
 
     // 3. Click Terrace 1 Mirror Pool canvas without errors
@@ -131,6 +132,7 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     await expect(page.locator('#epiAccordionList .epi-acc-item')).toHaveCount(5, {
       timeout: 10_000,
     });
+    await expect(page.locator('#replayIntroBtn')).toBeVisible();
 
     // Wait for smooth scrollToEpilogue animation to settle before interacting with poem actions
     await page.waitForTimeout(900);

@@ -533,13 +533,9 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   .hero-foot { font-size: 11px; letter-spacing: .22em; }
 }
 @media (max-width: 640px) {
-  /* Make the 3D replay action reachable on phones too. */
-  body:not(.locked) .top-actions { gap: 13px; }
-  body:not(.locked):not(.in-epilogue) #replayIntroBtn:not([hidden]):not([style*="display:none"]) { display: inline-flex !important; }
-  body:not(.locked) #replayIntroBtn { font-size: 0; letter-spacing: 0; }
-  body:not(.locked) #replayIntroBtn::before { content: "重播"; font-size: 12px; }
-  body:not(.locked) .hair-btn { font-size: 11px; letter-spacing: .02em; min-height: 44px; }
-  body:not(.locked) .brand-name { letter-spacing: .04em; }
+  body:not(.locked) .top-actions { gap: 10px; }
+  body:not(.locked) .hair-btn { font-size: 11px; letter-spacing: .04em; min-height: 44px; }
+  body:not(.locked) .brand-name { letter-spacing: .08em; }
 }
 @media (max-width: 384px) {
   body:not(.locked) .brand-name { display: none; }
