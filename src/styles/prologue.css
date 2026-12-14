@@ -161,6 +161,12 @@ body.locked #entryScreen:hover,
 }
 .gate-layer.has-film .gate-cloud-band { transition: opacity .7s; opacity: .22; }
 .gate-layer.has-film.has-video .gate-cloud-band { opacity: 0; }
+.gate-layer.has-video .gate-cloud-band::before,
+.gate-layer.has-video .gate-cloud-band::after,
+.gate-layer[hidden] .gate-cloud-band::before,
+.gate-layer[hidden] .gate-cloud-band::after {
+  animation-play-state: paused;
+}
 .gate-geese {
   position: absolute;
   width: clamp(135px, 16.5vw, 360px);

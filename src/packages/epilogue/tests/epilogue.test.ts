@@ -1595,4 +1595,52 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       restoreImage();
     }
   });
+
+  it('defers back-canvas painting until card flip and resizes atlas cards in-place without DOM recreation', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const audio = createStubAudio();
+
+    try {
+      vi.useFakeTimers();
+      const frontCanvas = document.getElementById('shichenFrontCanvas') as HTMLCanvasElement;
+      const backCanvas = document.getElementById('shichenBackCanvas') as HTMLCanvasElement;
+      const getCtxSpy = HTMLCanvasElement.prototype.getContext as unknown as ReturnType<
+        typeof vi.spyOn
+      >;
+      getCtxSpy.mockClear();
+
+      const atelier = mountEpilogueAtelier({ audio, fetchFn });
+      atelier.openShichenModal();
+
+      const frontCallsInitial = getCtxSpy.mock.instances.filter((c) => c === frontCanvas).length;
+      const backCallsInitial = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
+      expect(frontCallsInitial).toBeGreaterThanOrEqual(1);
+      expect(backCallsInitial).toBe(0);
+
+      // Flipping to the back face lazily flushes the deferred back-canvas paint
+      document.getElementById('shichenFlipBtn')!.click();
+      const backCallsAfterFlip = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
+      expect(backCallsAfterFlip).toBeGreaterThanOrEqual(1);
+      atelier.closeShichenModal();
+
+      // Load atlas gallery and verify window resize preserves existing .wcat-card nodes in-place
+      atelier.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(20);
+      const initialCard = document.querySelector<HTMLElement>('.wcat-card[data-idx="0"]');
+      expect(initialCard).not.toBeNull();
+
+      window.dispatchEvent(new Event('resize'));
+      await vi.advanceTimersByTimeAsync(220);
+      const afterResizeCard = document.querySelector<HTMLElement>('.wcat-card[data-idx="0"]');
+      expect(afterResizeCard).toBe(initialCard);
+
+      atelier.dispose();
+    } finally {
+      vi.useRealTimers();
+      restoreImage();
+    }
+  });
 });

@@ -90,11 +90,23 @@ export function sanitizePreviewImageUrl(url: unknown): string {
   return sanitizeImagePath(trimmed);
 }
 
+let cachedMatchMediaFn: typeof window.matchMedia | undefined;
+let cachedReducedMotionMql: MediaQueryList | null = null;
+
 export function isReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
-  );
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  if (cachedReducedMotionMql && window.matchMedia === cachedMatchMediaFn) {
+    return cachedReducedMotionMql.matches;
+  }
+  const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (typeof MediaQueryList !== 'undefined' && mql instanceof MediaQueryList) {
+    cachedMatchMediaFn = window.matchMedia;
+    cachedReducedMotionMql = mql;
+  } else {
+    cachedMatchMediaFn = undefined;
+    cachedReducedMotionMql = null;
+  }
+  return Boolean(mql?.matches);
 }
 
 export function vibrateSafe(pattern: VibratePattern): void {

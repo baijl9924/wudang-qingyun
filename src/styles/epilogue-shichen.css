@@ -59,8 +59,8 @@
   transform: scale(calc(0.96 - var(--hold-p) * 0.04));
   border-color: rgba(226, 88, 73, 0.90);
   box-shadow:
-    0 0 calc(32px + var(--hold-p) * 34px) rgba(176, 52, 40, calc(0.35 + var(--hold-p) * 0.42)),
-    0 0 calc(16px + var(--hold-p) * 26px) rgba(212, 175, 106, calc(0.22 + var(--hold-p) * 0.38));
+    0 0 42px rgba(176, 52, 40, 0.52),
+    0 0 22px rgba(212, 175, 106, 0.36);
 }
 .sh-hold-btn.is-holding .sh-qi-aura,
 .sh-qi-stage.is-active .sh-qi-mist-veil {
@@ -359,12 +359,20 @@
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.36) rotate(-2deg); }
 }
 
-.shichen-modal.from-seal .sh-backdrop {
-  animation: shModalSealHalo 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+.sh-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 68% 58% at 50% 62%, rgba(168, 46, 36, 0.34) 0%, rgba(28, 18, 22, 0.42) 56%, rgba(8, 11, 16, 0) 100%);
+}
+.shichen-modal.from-seal .sh-backdrop::after {
+  animation: shModalSealHalo 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 @keyframes shModalSealHalo {
-  0%   { background: radial-gradient(ellipse 68% 58% at 50% 62%, rgba(168, 46, 36, 0.34) 0%, rgba(28, 18, 22, 0.92) 56%, rgba(8, 11, 16, 0.97) 100%); }
-  100% { background: radial-gradient(ellipse 68% 58% at 50% 48%, rgba(212, 175, 106, 0.12) 0%, rgba(15, 20, 28, 0.88) 52%, rgba(8, 11, 16, 0.96) 100%); }
+  0%   { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -372,7 +380,7 @@
   .sh-qi-stage.is-stamping .sh-seal-wash-outer,
   .sh-qi-stage.is-stamping .sh-seal-wash-inner,
   .sh-qi-stage.is-stamping .sh-seal-chop,
-  .shichen-modal.from-seal .sh-backdrop {
+  .shichen-modal.from-seal .sh-backdrop::after {
     animation: none;
   }
   .sh-qi-ring {
@@ -577,9 +585,14 @@ body.lightbox-open {
 }
 .sh-card-floor-glow {
   position: absolute;
-  inset: 10% 6% -6% 6%;
-  background: radial-gradient(ellipse at center, rgba(212, 175, 106, 0.22) 0%, rgba(0, 0, 0, 0) 70%);
-  filter: blur(26px);
+  inset: 2% -2% -14% -2%;
+  background: radial-gradient(
+    ellipse 52% 46% at 50% 52%,
+    rgba(212, 175, 106, 0.22) 0%,
+    rgba(212, 175, 106, 0.11) 36%,
+    rgba(212, 175, 106, 0.03) 64%,
+    rgba(0, 0, 0, 0) 86%
+  );
   pointer-events: none;
   transform-origin: center center;
 }
@@ -1909,9 +1922,7 @@ body.in-epilogue .epi-poem-nudge {
   position: fixed;
   inset: 0;
   z-index: 85;
-  background: rgba(6, 9, 13, 0.92);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(6, 9, 13, 0.95);
   display: flex;
   align-items: flex-start;
   align-items: safe center;
