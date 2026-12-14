@@ -438,6 +438,72 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     expect(healthy.getCloseCount()).toBe(1);
   });
 
+  it('retries a transiently failed act1 stem on later mix frames instead of latching silent', async () => {
+    const fetchedUrls: string[] = [];
+    let act1Attempts = 0;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      fetchedUrls.push(url);
+      if (url.includes('oss_act1_ripples')) {
+        act1Attempts += 1;
+        // First two attempts fail transiently (CDN blip); the third succeeds.
+        if (act1Attempts <= 2) {
+          return {
+            ok: false,
+            async arrayBuffer() {
+              return new ArrayBuffer(0);
+            },
+          };
+        }
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+    const flushAsync = async () => {
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+    };
+
+    // Landing in Act 1: the primary act1 fetch fails, so no music loop starts.
+    await engine.startScene3D({ fadeSec: 0.2, playEntryBell: false, currentP: 0.05 });
+    expect(act1Attempts).toBe(1);
+    expect(engine.getDiagnostics().activeLoops).not.toContain('act1');
+    expect(engine.getDiagnostics().targetMusicKey).toBe('act1');
+
+    // Later mix frames at the same progress must retry the missing primary
+    // stem (act23/act3/act4 already do via their ensure* cooldowns); the
+    // second attempt also fails and arms the retry cooldown.
+    engine.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: 1 });
+    await flushAsync();
+    expect(act1Attempts).toBe(2);
+    expect(engine.getDiagnostics().activeLoops).not.toContain('act1');
+
+    // Inside the cooldown, per-frame mix updates must not hammer the CDN.
+    for (let i = 0; i < 5; i++) {
+      engine.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: 1 + i * 0.016 });
+    }
+    await flushAsync();
+    expect(act1Attempts).toBe(2);
+
+    // After the cooldown the next mix frame retries, succeeds, and the
+    // Act 1 music loop finally starts without scrolling away or toggling.
+    await vi.advanceTimersByTimeAsync(4001);
+    engine.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: 6 });
+    await flushAsync();
+    expect(act1Attempts).toBe(3);
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act1');
+    expect(engine.getDiagnostics().activeLoops).toContain('act1');
+
+    engine.dispose();
+  });
+
   it('fetches clean asset URLs without ?v= query strings and deduplicates buffer loading', async () => {
     const fetchedUrls: string[] = [];
     const handle = createFakeAudioContext();

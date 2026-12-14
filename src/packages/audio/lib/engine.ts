@@ -595,6 +595,39 @@ export function createSpatialAudioEngine(
     });
   }
 
+  function ensureAct1Track(): void {
+    if (!state.ctx || !state.soundOn || state.sceneMode !== 'scene3d') return;
+    if (state.buffers.act1) {
+      if (state.currentProgress < 0.38 && !state.loops.act1) {
+        ensureLoop(state, 'act1', EPS_FLOOR);
+      }
+      return;
+    }
+    // act1 is the only primary stem without an ensure*/retry path: if its
+    // landing fetch fails transiently, targetMusicKey already equals the
+    // desired primary, so no later mix frame would ever retry and Act 1
+    // stays music-silent until the visitor scrolls away or toggles sound.
+    // Retry on later mix frames with the same 4s cooldown as act3/act4.
+    if (state.loadPromises.act1 || getNowMs() < state.act1RetryAfter) return;
+    void loadBuffer(state, 'act1').then((buf) => {
+      if (!buf) {
+        if (state.ctx) state.act1RetryAfter = getNowMs() + 4000;
+        return;
+      }
+      if (
+        !state.ctx ||
+        !state.soundOn ||
+        state.sceneMode !== 'scene3d' ||
+        state.currentProgress >= 0.38 ||
+        state.loops.act1
+      ) {
+        return;
+      }
+      ensureLoop(state, 'act1', EPS_FLOOR);
+      if (state.lastMixArgs) updateScene3DMix(state.lastMixArgs);
+    });
+  }
+
   function ensureAct3Track(): Promise<AudioBufferLike | null> | void {
     return ensureActTrack('act3', 0.5, 0.48, true);
   }
@@ -827,6 +860,10 @@ export function createSpatialAudioEngine(
           if (state.lastMixArgs) updateScene3DMix(state.lastMixArgs);
         });
       }
+    }
+
+    if (!state.bootstrappingScene3D && desiredPrimary === 'act1' && !state.loops.act1) {
+      ensureAct1Track();
     }
 
     if (
