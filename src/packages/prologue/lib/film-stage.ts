@@ -1,8 +1,10 @@
 /**
- * Shared WebGL2 Rift Film / Anime Cinema × Dual-Slot Live 3D Stage.
- * - `rift-film-3d`: 14.8s Rift cinema film (`THREE.VideoTexture`, portrait-safe framing) ->
- *   dawn-mist dissolve directly into real-time 3D Xuanyue Gate (`live_xuanyue_3d`, 1:1 landing onto Act 0 `p=0.00`).
- * - `anime-cinema-3d` (legacy): 2 layered anime key-art plates + 3 live 3D cuts.
+ * Shared WebGL2 Prologue Cinema × Dual-Slot Live 3D Stage.
+ * - `rift-film-3d` (active default): 24.0s Poxiao cinema film (`THREE.VideoTexture`, portrait-safe framing) ->
+ *   radial water-ripple refraction portal dissolve directly into `live_xuanyue_3d` (1:1 onto Act 0 `p=0.00`).
+ * - `ginkgo-cinema-3d` (compatibility): real-time 3D Ginkgo-Taiji sequence (`createGinkgoPrologue3DRenderer`) ->
+ *   radial water-ripple portal dissolve into `live_xuanyue_3d`.
+ * - `anime-cinema-3d` (legacy compatibility): 2 layered anime key-art plates + 3 live 3D cuts.
  */
 
 import * as THREE from 'three';
@@ -355,10 +357,35 @@ export function createFilmStage({
     liveModeUniform.value = 0.0;
 
     if (shot?.video) {
+      // Project the ginkgo leaf water-touchdown UV (0.585, 0.525) into screen-space uRippleCenter
+      // so the radial water-ripple portal erupts directly from the leaf on both landscape and portrait screens.
+      const vAspect = Math.max(1.0, videoFilm?.getAspect() ?? edit.video?.aspect ?? 2.352941);
+      const leafU = 0.585;
+      const leafV = 0.525;
+      if (ratio < 1.25) {
+        const bandZoom = 1.02;
+        const bandH = Math.min(0.68, Math.max(0.2, (ratio / vAspect) * bandZoom));
+        const y0 = 0.44 - bandH * 0.5;
+        u.uRippleCenter.value.set(
+          Math.min(0.92, Math.max(0.08, (leafU - 0.5) * bandZoom + 0.5)),
+          Math.min(0.92, Math.max(0.08, y0 + leafV * bandH)),
+        );
+      } else {
+        const bars = u.uBars.value;
+        const innerH = Math.max(0.2, 1.0 - 2.0 * bars);
+        const innerAspect = ratio / innerH;
+        const apX = innerAspect >= vAspect ? leafU : (leafU - 0.5) / (innerAspect / vAspect) + 0.5;
+        const apY = innerAspect >= vAspect ? (leafV - 0.5) / (vAspect / innerAspect) + 0.5 : leafV;
+        u.uRippleCenter.value.set(
+          Math.min(0.92, Math.max(0.08, apX)),
+          Math.min(0.92, Math.max(0.08, bars + apY * innerH)),
+        );
+      }
+
       const vidTex = ensureVideoTexture();
       if (vidTex) {
         hasVideoUniform.value = 1.0;
-        u.uVideoAspect.value = videoFilm?.getAspect() ?? edit.video?.aspect ?? 2.352941;
+        u.uVideoAspect.value = vAspect;
         photoUniform.value = vidTex;
         fieldUniform.value = activeGpu.neutral;
         cropUniform.value.set(0, 0, 1, 1);
@@ -403,6 +430,9 @@ export function createFilmStage({
     const activeGpu = gpu ?? setup();
     const u = activeGpu.uniforms;
 
+    // Compute letterbox aperture BEFORE bindShot so video uRippleCenter uses the current frame's uBars.
+    u.uBars.value = cinemaBarHeight(pos, ratio, crossing, reduced);
+
     const fromId = bindShot(activeGpu, 'A', 0, cut.a, cut.uA, edit, cut.frame, time, dt, crossing);
     let toId = -1;
     if (cut.b >= 0) {
@@ -431,7 +461,6 @@ export function createFilmStage({
     u.uFgPine.value = fgPineImg ? texture(activeGpu, fgPineImg) : activeGpu.emptyAlpha;
     u.uFgPetals.value = fgPetalsImg ? texture(activeGpu, fgPetalsImg) : activeGpu.emptyAlpha;
     u.uExit.value = crossing;
-    u.uBars.value = cinemaBarHeight(pos, ratio, crossing, reduced);
     u.uExposure.value = renderer.toneMappingExposure ?? 0.96;
     u.uMistOpen.value = Math.max(ramp(2.52, 2.86, pos), crossing);
 

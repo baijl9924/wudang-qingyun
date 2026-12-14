@@ -81,13 +81,9 @@ export function createInterludeRootDOM(
   const ariaTitle = isGinkgo3D
     ? '序幕 · 听风入山'
     : isRiftFilm
-      ? '序幕 · 破卷入山'
+      ? '序幕 · 一叶入山'
       : '序幕 · 青绿破云';
-  const locationTitle = isGinkgo3D
-    ? '青云问道 · 听风序幕'
-    : isRiftFilm
-      ? '青云问道 · 破卷序幕'
-      : '青云问道 · 动画序幕';
+  const locationTitle = isGinkgo3D || isRiftFilm ? '青云问道 · 听风序幕' : '青云问道 · 动画序幕';
   const root = document.createElement('section');
   root.id = 'wudangInterlude';
   root.className = 'wdi-root';
@@ -232,7 +228,10 @@ export function createInterludeRootDOM(
       }
     }
 
-    const isXuanyueLanding = Boolean(shot?.live3d === 'xuanyue');
+    const incomingShot = cut.b >= 0 ? edit.shots[cut.b] : undefined;
+    const isXuanyueLanding = Boolean(
+      shot?.live3d === 'xuanyue' || (incomingShot?.live3d === 'xuanyue' && cut.blend >= 0.15),
+    );
     root.classList.toggle('is-landing', isXuanyueLanding);
 
     const localT = clamp01((pos - i * chSpan) / chSpan);

@@ -54,6 +54,7 @@ export interface SealAndModalOptions {
   readonly getBehaviorStats?: () => EpilogueBehaviorStats;
   readonly ensureArtworksPreloaded?: () => void;
   readonly isLightboxOpen?: () => boolean;
+  readonly onModalOpened?: (() => void) | null;
   readonly onModalClosed?: () => void;
   readonly getFullState?: () => EpilogueState;
 }
@@ -83,6 +84,7 @@ export function createSealAndModalController({
   getBehaviorStats = () => ({}),
   ensureArtworksPreloaded = () => {},
   isLightboxOpen = () => false,
+  onModalOpened = null,
   onModalClosed = () => {},
   getFullState,
 }: SealAndModalOptions): SealAndModalController {
@@ -791,13 +793,21 @@ export function createSealAndModalController({
   ): EpilogueState | RitualAndModalState {
     ensureArtworksPreloaded();
     cancelPendingExport({ clearSnapshot: true });
-    if (!modalOpen && typeof document !== 'undefined') modalReturnFocusEl = document.activeElement;
     if (sealOpenTimer) {
       clearTimeout(sealOpenTimer);
       sealOpenTimer = 0;
     }
+    const wasModalOpen = modalOpen;
     activeConfig = buildResolvedShichenConfig(opts, getBehaviorStats);
     modalOpen = true;
+    try {
+      onModalOpened?.();
+    } catch {
+      // Ignore host overlay cleanup errors while opening modal.
+    }
+    if (!wasModalOpen && typeof document !== 'undefined') {
+      modalReturnFocusEl = document.activeElement;
+    }
     setSummitTriggerVisible(false);
     stopCard3DLoop();
 

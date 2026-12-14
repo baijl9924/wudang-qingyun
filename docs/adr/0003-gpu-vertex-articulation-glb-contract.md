@@ -4,5 +4,5 @@ The Cloud-Wonder sculptures (`wudang_taiji_master.glb`, `wudang_feishu.glb`, `wu
 
 ## Consequences
 
-- GLB node names (`Body_Plush`, `Wing_Patagium_L/R`, `Tail_Plume`, `Eye_Catchlights`, `Master_Figure`, `Master_Sashes`, `Taiji_Qi_Ribbons`, `Cliff_And_Pine`, `Tortoise_Carapace`, etc.) are part of the shader and material contract and must not be renamed without updating `src/packages/sanctuary/lib/ip-apparitions/`, `src/packages/sanctuary/lib/recall/`, and `src/packages/epilogue/lib/vitrine-materials.ts`.
+- GLB node names (`Body_Plush`, `Wing_Patagium_L/R`, `Tail_Plume`, `Eye_Catchlights`, `Master_Figure`, `Master_Sashes`, `Taiji_Qi_Ribbons`, `Cliff_And_Pine`, `Tortoise_Carapace`, etc.) are part of the shader and material contract and must not be renamed without updating `src/packages/prologue/lib/ginkgo-taiji-master.ts`, `src/packages/sanctuary/lib/ip-apparitions/`, `src/packages/sanctuary/lib/recall/`, and `src/packages/epilogue/lib/vitrine-materials.ts`.
 - `MeshBasicMaterial` eye catchlight patches must declare `_fPosSync` unconditionally because `MeshBasicMaterial` lacks `<beginnormal_vertex>`.

@@ -44,6 +44,7 @@ export interface EpilogueMountOptions {
   readonly onToggleAudio?: (() => void) | null;
   readonly onPlayBell?: () => void;
   readonly onSealChargeChange?: ((charge: number, phase: SealChargePhase) => void) | null;
+  readonly onModalOpened?: (() => void) | null;
   readonly getBehaviorStats?: () => EpilogueBehaviorStats;
   readonly captureLive3DSnapshot?: (() => unknown) | null;
   readonly audio?: SpatialAudioEngine;
@@ -253,9 +254,16 @@ export interface VitrineShopController {
 
 export interface VitrinePbrMaps {
   readonly bronzeBump?: THREE.CanvasTexture;
+  readonly bronzeRough?: THREE.CanvasTexture;
   readonly woodGrainBump?: THREE.CanvasTexture;
+  readonly woodGrainRough?: THREE.CanvasTexture;
   readonly stoneChiselBump?: THREE.CanvasTexture;
+  readonly stoneChiselRough?: THREE.CanvasTexture;
   readonly celadonCrackleBump?: THREE.CanvasTexture;
+  readonly celadonCrackleRough?: THREE.CanvasTexture;
+  readonly silkWeaveBump?: THREE.CanvasTexture;
+  readonly silkWeaveRough?: THREE.CanvasTexture;
+  readonly lacquerGrainBump?: THREE.CanvasTexture;
 }
 
 export type VitrineMaterialPicker = (name: string, origMatName?: string) => THREE.Material;
@@ -342,6 +350,7 @@ export interface EpilogueAtelierController {
   readonly openShichenModal: (opts?: OpenShichenModalOptions) => EpilogueState;
   readonly closeShichenModal: () => void;
   readonly scrollToEpilogue: () => void;
+  readonly gotoShop: () => Promise<void>;
   readonly exportShichen: (format?: ShichenExportFormat) => ShichenExportMeta | null;
   readonly ensureEpiloguePreloaded: () => void;
   readonly getState: () => EpilogueState;

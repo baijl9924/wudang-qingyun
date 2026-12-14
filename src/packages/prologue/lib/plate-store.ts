@@ -1,7 +1,8 @@
 /**
- * Two-pass streaming plate store for Anime Cinema × Live 3D Prologue.
- * Pass 1 decodes Cut 1 anime peaks + depth field + cloud flow + foreground ink pine.
- * Pass 2 streams Cut 2 master + golden petals while Cuts 3–5 run as live 3D fly-throughs.
+ * Two-pass streaming plate store for Prologue Cinema (`ginkgo-cinema-3d` active default,
+ * plus compatibility `rift-film-3d` and legacy 5-cut `anime-cinema-3d`).
+ * Pass 1 decodes the active shot backdrop/fallback plate + depth field + shared cloud/foreground layers.
+ * Pass 2 streams secondary plates asynchronously without blocking first paint or live 3D rendering.
  */
 
 import { HEAD_FRAMES, MANIFEST_URL, readEdit, tallScreen } from './edit-timeline';

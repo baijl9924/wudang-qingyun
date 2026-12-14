@@ -40,11 +40,6 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = clamp01((x - e0) / Math.max(1e-5, e1 - e0));
-  return t * t * (3 - 2 * t);
-}
-
 function createBronzeBellTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -872,8 +867,8 @@ export function createGinkgoPrologue3DRenderer({
     //   Ch 2 (0.24..0.48): Leaf glides past gnarled pine into Master's open palm (贰 · 松间)
     //   Ch 3 (0.48..0.78): Master paints calligraphic ink Taiji around rising sun (叁 · 画圆)
     //   Ch 4 (0.78..1.00): Leaf spirals down onto mirror water, touching down at u=0.90 (肆 · 入山)
-    const ch1To2 = smoothstep(0.14, 0.42, prog);
-    const ch3To4 = smoothstep(0.77, 0.96, prog);
+    const ch1To2 = THREE.MathUtils.smoothstep(prog, 0.14, 0.42);
+    const ch3To4 = THREE.MathUtils.smoothstep(prog, 0.77, 0.96);
 
     // 1. Camera C2-continuous choreography
     const camX =
@@ -917,25 +912,27 @@ export function createGinkgoPrologue3DRenderer({
 
     // 3. Sculpted Taiji Master & Calligraphic Taiji Circle (Ch 2 + Ch 3: prog 0.22..0.82 -> actPhase 0..1)
     const masterActPhase = clamp01((prog - 0.22) / 0.6);
-    const masterVis = smoothstep(0.16, 0.25, prog) * (1.0 - smoothstep(0.76, 0.84, prog));
+    const masterVis =
+      THREE.MathUtils.smoothstep(prog, 0.16, 0.25) *
+      (1.0 - THREE.MathUtils.smoothstep(prog, 0.76, 0.84));
 
     // Pre-compute rough leaf target before palm refinement
     const circleRadius = 1.24;
     if (prog < 0.44) {
       // Ch 1 -> Ch 2: sweeping wind glide from bronze bell across cloud sea toward Master's palm
       const f = clamp01(prog / 0.44);
-      const lx = THREE.MathUtils.lerp(-0.15, 6.72, smoothstep(0.0, 1.0, f));
+      const lx = THREE.MathUtils.lerp(-0.15, 6.72, THREE.MathUtils.smoothstep(f, 0.0, 1.0));
       const ly =
         0.48 +
         Math.sin(f * Math.PI * 2.2) * 0.36 +
         Math.sin(t * 3.1) * 0.06 -
-        smoothstep(0.65, 1.0, f) * 0.12;
+        THREE.MathUtils.smoothstep(f, 0.65, 1.0) * 0.12;
       const lz = THREE.MathUtils.lerp(-2.4, -0.78, f) + Math.sin(f * Math.PI) * 0.55;
       leafPos.set(lx, ly, lz);
     } else if (prog < 0.79) {
       // Ch 3: Leaf orbits clockwise around the rising sun painting the Taiji ring, then settles into Yin eye!
       const orbitU = clamp01((prog - 0.48) / 0.23); // 0..1 full 360° circle
-      const settleU = smoothstep(0.71, 0.78, prog);
+      const settleU = THREE.MathUtils.smoothstep(prog, 0.71, 0.78);
       // Start at 9 o'clock (PI), sweep clockwise over top sun (PI/2 -> 0 -> -PI/2 -> -PI)
       const ang = Math.PI - orbitU * Math.PI * 2.0;
       const ox = circleCenter.x + Math.cos(ang) * circleRadius * 1.02;
@@ -977,7 +974,9 @@ export function createGinkgoPrologue3DRenderer({
     });
 
     // Blend leaf smoothly right into the Master's open right palm during the catch beat (prog 0.38..0.49)
-    const palmBlend = smoothstep(0.36, 0.43, prog) * (1.0 - smoothstep(0.46, 0.51, prog));
+    const palmBlend =
+      THREE.MathUtils.smoothstep(prog, 0.36, 0.43) *
+      (1.0 - THREE.MathUtils.smoothstep(prog, 0.46, 0.51));
     if (palmBlend > 0.005 && masterVis > 0.01) {
       masterRig.getRightPalmWorld(palmPos);
       palmPos.y += 0.16;
@@ -986,7 +985,7 @@ export function createGinkgoPrologue3DRenderer({
 
     // Position & flutter-orient the golden ginkgo leaf
     leafMesh.position.copy(leafPos);
-    const landed = smoothstep(0.895, 0.92, prog);
+    const landed = THREE.MathUtils.smoothstep(prog, 0.895, 0.92);
     const airRotX = 0.42 + Math.sin(t * 2.9) * 0.34;
     const airRotY = Math.sin(t * 1.8) * 0.55 + prog * 3.8;
     const airRotZ = -0.35 + Math.cos(t * 2.4) * 0.42;
@@ -996,13 +995,13 @@ export function createGinkgoPrologue3DRenderer({
       THREE.MathUtils.lerp(airRotZ, 0.18, landed),
     );
     const leafScale =
-      THREE.MathUtils.lerp(0.68, 0.82, smoothstep(0.35, 0.55, prog)) *
+      THREE.MathUtils.lerp(0.68, 0.82, THREE.MathUtils.smoothstep(prog, 0.35, 0.55)) *
       THREE.MathUtils.lerp(1.0, 0.94, landed);
     leafMesh.scale.setScalar(leafScale);
-    leafUniforms.uOpacity.value = smoothstep(0.015, 0.06, prog);
+    leafUniforms.uOpacity.value = THREE.MathUtils.smoothstep(prog, 0.015, 0.06);
 
     // 4. Mirror-water surface & physical concentric ginkgo touchdown ripples (Ch 4)
-    const waterVis = smoothstep(0.76, 0.85, prog);
+    const waterVis = THREE.MathUtils.smoothstep(prog, 0.76, 0.85);
     waterMesh.visible = waterVis > 0.005;
     if (waterMesh.visible) {
       waterUniforms.uTime.value = t;

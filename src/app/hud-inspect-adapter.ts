@@ -333,6 +333,7 @@ export function createHudInspectAdapter({
   let capRestTimer = 0;
   let capMorphTimer = 0;
   let wonderToastTimer = 0;
+  let inspectFocusRaf = 0;
   let activeStageIdx = -1;
   let inspectReturnFocusEl: Element | null = null;
   let disposed = false;
@@ -464,9 +465,14 @@ export function createHudInspectAdapter({
       inspectStage.setAttribute('aria-hidden', 'false');
     }
     wudangAudio.setInspectDucking(true);
+    if (inspectFocusRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(inspectFocusRaf);
+      inspectFocusRaf = 0;
+    }
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => {
-        if (insCloseBtn && state.interaction.inspecting) {
+      inspectFocusRaf = requestAnimationFrame(() => {
+        inspectFocusRaf = 0;
+        if (!disposed && insCloseBtn && state.interaction.inspecting) {
           insCloseBtn.focus({ preventScroll: true });
         }
       });
@@ -751,6 +757,10 @@ export function createHudInspectAdapter({
     const wasOpen = Boolean(state.interaction.inspecting);
     state.interaction.inspecting = null;
     state.interaction.beamsExploded = false;
+    if (inspectFocusRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(inspectFocusRaf);
+      inspectFocusRaf = 0;
+    }
     if (typeof document !== 'undefined') {
       document.body.classList.remove('inspecting');
     }
@@ -874,7 +884,7 @@ export function createHudInspectAdapter({
   if (typeof window !== 'undefined') {
     listen(window, 'keydown', (ev) => {
       const e = ev as KeyboardEvent;
-      if (state.runtime.interludeActive) return;
+      if (state.runtime.interludeActive || isOverlayModalOpen()) return;
       if (e.key === 'Escape') {
         if (state.interaction.inspecting) closeDrawer();
         return;
@@ -907,7 +917,6 @@ export function createHudInspectAdapter({
         }
         return;
       }
-      if (isOverlayModalOpen()) return;
       if (state.interaction.inspecting && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
         if (stepInspect(e.key === 'ArrowRight' ? 1 : -1)) {
           e.preventDefault();
@@ -1166,7 +1175,8 @@ export function createHudInspectAdapter({
           !state.runtime.interludeActive &&
           !state.route.portalZooming &&
           !state.interaction.inspecting &&
-          !state.runtime.inEpilogue
+          !state.runtime.inEpilogue &&
+          !isOverlayModalOpen()
         ) {
           inspectWindow(we.win);
         }
@@ -1195,7 +1205,8 @@ export function createHudInspectAdapter({
             !state.runtime.interludeActive &&
             !state.route.portalZooming &&
             !state.interaction.inspecting &&
-            !state.runtime.inEpilogue
+            !state.runtime.inEpilogue &&
+            !isOverlayModalOpen()
           ) {
             onClick();
           }
@@ -1214,7 +1225,8 @@ export function createHudInspectAdapter({
               !state.runtime.interludeActive &&
               !state.route.portalZooming &&
               !state.interaction.inspecting &&
-              !state.runtime.inEpilogue
+              !state.runtime.inEpilogue &&
+              !isOverlayModalOpen()
             ) {
               inspectZixiaoHotspot(he.spot);
             }
@@ -1597,6 +1609,10 @@ export function createHudInspectAdapter({
     clearTimeout(capRestTimer);
     clearTimeout(capMorphTimer);
     clearTimeout(wonderToastTimer);
+    if (inspectFocusRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(inspectFocusRaf);
+      inspectFocusRaf = 0;
+    }
     for (const cleanup of cleanups) {
       cleanup();
     }

@@ -9,6 +9,7 @@ import {
   MANIFEST_URL,
   MAX_POS,
   PROLOGUE_AUDIO_CUES,
+  PROLOGUE_VIDEO_BASE_VOLUME,
   cinemaBarHeight,
   createCinema3DCutRenderer,
   createGinkgoPrologue3DRenderer,
@@ -117,23 +118,31 @@ describe('@wudang/prologue public contract', () => {
       });
     });
 
-    it('parses the ginkgo-cinema-3d (16.5s real-time 3D Wind Bell -> Taiji -> Ripple -> Xuanyue) manifest cleanly', () => {
+    it('parses the active Poxiao rift-film-3d (24.0s Moonlit Windbell -> Taiji Dawn -> Ginkgo Ripple -> Xuanyue) manifest cleanly', () => {
       const raw = loadRealManifestJson();
       const edit = readEdit(raw);
       expect(edit).not.toBeNull();
       if (!edit) return;
 
-      expect(edit.mode).toBe('ginkgo-cinema-3d');
+      expect(edit.mode).toBe('rift-film-3d');
       expect(edit.fps).toBe(25);
-      expect(edit.timelineFrames).toBe(360);
-      expect(edit.duration).toBeCloseTo(14.4, 5);
-      expect(edit.handoffSeconds).toBe(2.1);
-      expect(edit.video).toBeUndefined();
+      expect(edit.timelineFrames).toBe(612);
+      expect(edit.duration).toBeCloseTo(24.48, 5);
+      expect(edit.handoffSeconds).toBe(1.35);
+      expect(edit.video).toEqual({
+        src: '/real_v7/prologue_mix/prologue-poxiao.mp4',
+        webm: '/real_v7/prologue_mix/prologue-poxiao.webm',
+        poster: '/real_v7/prologue_mix/poxiao-poster.webp',
+        duration: 24.0,
+        aspect: 2.352941,
+      });
+      expect(PROLOGUE_VIDEO_BASE_VOLUME).toBeGreaterThan(0.4);
+      expect(PROLOGUE_VIDEO_BASE_VOLUME).toBeLessThan(0.75);
       expect(edit.chapters).toHaveLength(4);
       expect(edit.chapters.map((c) => c.id)).toEqual(['wind', 'pine', 'circle', 'gate']);
       expect(edit.shots).toHaveLength(2);
-      expect(edit.shots.map((s) => s.id)).toEqual(['live_ginkgo_3d', 'live_xuanyue_3d']);
-      expect(edit.shots[0]?.live3d).toBe('ginkgo');
+      expect(edit.shots.map((s) => s.id)).toEqual(['film_rift', 'live_xuanyue_3d']);
+      expect(edit.shots[0]?.video).toBe(true);
       expect(edit.shots[1]?.live3d).toBe('xuanyue');
       expect(edit.shots[1]?.place).toBe('实时 3D · 180 m 玄岳第一山门');
       expect(edit.shots[1]?.verse).toBe('一叶点天镜，涟漪散处见玄岳。');
@@ -172,35 +181,35 @@ describe('@wudang/prologue public contract', () => {
   describe('cutAt, lens, and cinemaBarHeight', () => {
     const edit = readEdit(loadRealManifestJson()) as PrologueEdit;
 
-    it('resolves cuts across Ginkgo 3D chapters, radial ripple overlap, live 3D Xuanyue landing, and reduced motion', () => {
-      // Chapter 0 (wind): live_ginkgo_3d
+    it('resolves cuts across Poxiao film chapters, radial ripple overlap, live 3D Xuanyue landing, and reduced motion', () => {
+      // Chapter 0 (wind): film_rift
       const s0 = cutAt(edit, 0.0);
       expect(s0).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 0 });
 
-      // Chapter 2 (circle): live_ginkgo_3d stays active even if static image plates report unloaded
+      // Chapter 2 (circle): film_rift stays active even if static image plates report unloaded
       const s2 = cutAt(edit, 1.8, () => false);
       expect(s2).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 2 });
 
-      // Chapter 3 before ripple wipe (frame = 288 -> pos = 2.4)
-      const sPreRipple = cutAt(edit, 2.4, () => false);
+      // Chapter 3 before ripple wipe (frame = 510 -> pos = 2.5)
+      const sPreRipple = cutAt(edit, 2.5, () => false);
       expect(sPreRipple).toMatchObject({ a: 0, b: -1, primary: 0, blend: 0, chapter: 3 });
 
-      // Radial water-ripple overlap (frame = 324, overlap 314..344 -> 31 frames)
-      const overlapPos = (324 / 360) * 3;
+      // Radial water-ripple overlap (frame = 569, overlap 556..594 -> 39 frames)
+      const overlapPos = (569 / 612) * 3;
       const sOverlap = cutAt(edit, overlapPos, () => false);
       expect(sOverlap.a).toBe(0);
       expect(sOverlap.b).toBe(1);
-      expect(sOverlap.blend).toBeCloseTo(10 / 31, 5);
+      expect(sOverlap.blend).toBeCloseTo(13 / 39, 5);
       expect(sOverlap.primary).toBe(0);
 
-      // Past midpoint (frame = 332) primary hands over to live_xuanyue_3d
-      const sOverlapPast = cutAt(edit, (332 / 360) * 3, () => false);
+      // Past midpoint (frame = 580) primary hands over to live_xuanyue_3d
+      const sOverlapPast = cutAt(edit, (580 / 612) * 3, () => false);
       expect(sOverlapPast.a).toBe(0);
       expect(sOverlapPast.b).toBe(1);
       expect(sOverlapPast.primary).toBe(1);
 
       // Reduced motion snaps transition blend to 0 or 1
-      const sOverlapReduced = cutAt(edit, (332 / 360) * 3, () => true, true);
+      const sOverlapReduced = cutAt(edit, (580 / 612) * 3, () => true, true);
       expect(sOverlapReduced.blend).toBe(1);
       expect(sOverlapReduced.primary).toBe(1);
 
@@ -220,8 +229,8 @@ describe('@wudang/prologue public contract', () => {
         video: false,
         zoom: [1.03, 1.3] as const,
       };
-      const startCrop = lens(stillShot, 0, 16 / 9, 16 / 9, false, false);
-      const endCrop = lens(stillShot, 344, 16 / 9, 16 / 9, false, false);
+      const startCrop = lens(stillShot, stillShot.startFrame, 16 / 9, 16 / 9, false, false);
+      const endCrop = lens(stillShot, stillShot.endFrame, 16 / 9, 16 / 9, false, false);
       expect(startCrop[2]).toBeCloseTo(1 / 1.03, 4);
       expect(endCrop[2]).toBeCloseTo(1 / 1.3, 4);
       expect(endCrop[2]).toBeLessThan(startCrop[2]);
@@ -493,6 +502,8 @@ describe('@wudang/prologue public contract', () => {
       expect(shaderSrc).toContain('linearToSRGB(acesFilmic(linearCol, uExposure))');
       expect(shaderSrc).toContain('uniform vec2 uRippleCenter;');
       expect(shaderSrc).toContain('uLiveModeA > 3.5 && uLiveModeB > 2.5');
+      expect(shaderSrc).toContain('uHasVideoA > 0.5 && uLiveModeB > 2.5');
+      expect(shaderSrc).toContain('cooledOut');
     });
 
     it('animates the articulated 3D Taiji Master rig and renders the Ginkgo 3D prologue with projected ripple UV', () => {

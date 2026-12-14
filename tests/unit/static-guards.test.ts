@@ -72,6 +72,22 @@ describe('repository static zero-regression invariants', () => {
     expect(violations).toEqual([]);
   });
 
+  it('never declares a TS smoothstep helper with GLSL (edge0, edge1, x) parameter order', () => {
+    const violations: string[] = [];
+    const glslOrderDeclRe =
+      /\bfunction\s+smoothstep\s*\(\s*(?:e0|edge0|min)\b|\bconst\s+smoothstep\s*=\s*\(\s*(?:e0|edge0|min)\b/;
+    for (const file of tsFiles) {
+      const rel = path.relative(ROOT, file);
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, idx) => {
+        if (glslOrderDeclRe.test(line)) {
+          violations.push(`${rel}:${idx + 1} ${line.trim()}`);
+        }
+      });
+    }
+    expect(violations).toEqual([]);
+  });
+
   it('never introduces legacy cache-busting ?v= query strings or forbidden copy in src/', () => {
     const qvHits: string[] = [];
     const copyHits: string[] = [];

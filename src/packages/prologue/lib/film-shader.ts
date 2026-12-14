@@ -1,9 +1,12 @@
 /**
- * Rift Film / Anime Cinema × Live 3D Single-Pass WebGL2 Compositor Shader.
- * - `rift-film-3d`: 14.8s 2.35:1 ink-Taiji / folding-fan / paper-rift film (`THREE.VideoTexture`)
- *   with responsive portrait ambient ink-mist framing, dissolving via luminous Act-1 dawn mist (`#ccdae4`)
+ * Prologue Cinema × Live 3D Single-Pass WebGL2 Compositor Shader.
+ * - `rift-film-3d` (active default): 24.0s 2.35:1 Poxiao cinema film (`THREE.VideoTexture`, bronze windbell ->
+ *   cliffside Daoist -> moonlit Taiji dawn -> ginkgo water ripples) with portrait-safe ambient ink-mist framing,
+ *   dissolving via a screen-space radial water-ripple refraction portal (`uRippleCenter`) + dawn-mist harmonization
  *   straight into real-time 3D Xuanyue Gate (`live_xuanyue_3d`, 1:1 landing onto Act 0 `p=0.00`).
- * - `anime-cinema-3d` (legacy): 2 layered anime key-art plates + 3 live 3D cuts (Zixiao / Summit / Xuanyue).
+ * - `ginkgo-cinema-3d` (compatibility): linear HDR `live_ginkgo_3d` with ACESFilmic/sRGB parity and radial
+ *   water-ripple portal dissolve into `live_xuanyue_3d`.
+ * - `anime-cinema-3d` (legacy compatibility): 2 layered anime key-art plates + 3 live 3D cuts (Zixiao / Summit / Xuanyue).
  */
 
 export const vertexShader = /* glsl */ `
@@ -323,14 +326,34 @@ export const fragmentShader = /* glsl */ `
         col += vec3(0.95, 0.86, 0.62) * crestGlint * 0.34;
         col += vec3(0.76, 0.88, 0.92) * secondaryRing * 0.16;
       } else if (uHasVideoA > 0.5 && uLiveModeB > 2.5) {
-        // Silky Act-1 dawn-mist cloud-parting dissolve from Rift video's #cddae3 mist tail into Live 3D Xuanyue!
-        float centerGlow = length((p - vec2(0.5, 0.46)) * vec2(0.82, 1.08));
-        float mistField = centerGlow * 0.48 + p.y * 0.24;
-        float sweep = uMix * 1.44 - 0.22 - (mistField + inkNoise * 0.52) * 0.62;
-        float spread = smoothstep(-0.38, 0.38, sweep);
-        float mistBand = (1.0 - smoothstep(0.0, 0.42, abs(sweep))) * 4.0 * uMix * (1.0 - uMix);
-        col = mix(col, incoming, spread);
-        col = mix(col, vec3(0.804, 0.855, 0.890), mistBand * 0.52);
+        // Radial water-ripple refraction match-cut anchored on the ginkgo leaf touchdown UV (uRippleCenter),
+        // harmonizing the warm golden dawn water smoothly into Live 3D Xuanyue cool morning mist (#ccdae4).
+        vec2 dRip = (p - uRippleCenter) * ratio;
+        float dist = length(dRip);
+        vec2 ripDir = dRip / max(0.001, dist);
+        float maxRad = length(max(uRippleCenter, vec2(1.0) - uRippleCenter) * ratio) + 0.24;
+        float waveRad = smoothstep(0.0, 1.0, uMix) * maxRad;
+        float organic = (cloud.r - 0.5) * 0.042 + (cloud.g - 0.5) * 0.026;
+        float signedD = dist + organic - waveRad;
+        float reveal = 1.0 - smoothstep(-0.11, 0.08, signedD);
+        float mixEnv = 4.0 * uMix * (1.0 - uMix);
+        float ringBand = (1.0 - smoothstep(0.0, 0.16, abs(signedD))) * mixEnv;
+        float trailRip = (1.0 - smoothstep(0.0, 0.30, max(0.0, -signedD))) * ringBand;
+        float refractAmt = sin(signedD * 52.0 - uTime * 4.2) * (0.010 * ringBand + 0.0045 * trailRip);
+        vec2 refractedP = clamp(p + ripDir * refractAmt, 0.001, 0.999);
+        vec3 refractedIn = expose(
+          uPhotoB, uFieldB, uLiveB, uHasLiveB, uLiveModeB, uHasVideoB,
+          uCropB, uTo, uUB, uSunB, refractedP, cloud, trail, gradeAmt
+        );
+        // Cool the outgoing warm-gold dawn water gently toward Act-1 mist as the ripple expands
+        vec3 cooledOut = mix(col, vec3(0.804, 0.855, 0.890), smoothstep(0.15, 0.95, uMix) * 0.32);
+        col = mix(cooledOut, refractedIn, reveal);
+        float crestGlint = (1.0 - smoothstep(0.0, 0.042, abs(signedD))) * mixEnv;
+        float secondaryRing = (1.0 - smoothstep(0.0, 0.024, abs(signedD + 0.105))) * mixEnv;
+        float mistHalo = (1.0 - smoothstep(0.0, 0.24, abs(signedD))) * mixEnv;
+        col = mix(col, vec3(0.804, 0.855, 0.890), mistHalo * 0.28);
+        col += vec3(0.95, 0.86, 0.62) * crestGlint * 0.30;
+        col += vec3(0.76, 0.88, 0.92) * secondaryRing * 0.16;
       } else {
         float fieldLine = 0.68 * (1.0 - p.x) + 0.32 * p.y;
         float feather = 0.18;

@@ -13,6 +13,13 @@
 import { clamp01 } from './edit-timeline';
 import type { PrologueVideoSpec } from './types';
 
+/**
+ * Nominal playback gain calibrated to Act 1 Web Audio loudness
+ * (`MASTER_NOMINAL_GAIN 0.78 * MUSIC_LEVEL 0.62 ~= 0.484` on `-15.6 LUFS` music + stream ambience),
+ * eliminating the jarring ~10 dB volume drop when transitioning from the prologue film into Terrace 1.
+ */
+export const PROLOGUE_VIDEO_BASE_VOLUME = 0.58;
+
 export interface VideoFilmStartOptions {
   readonly withSound: boolean;
   readonly reduced: boolean;
@@ -120,7 +127,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
 
   function applyAudioState(): void {
     if (!video) return;
-    const effective = soundOn ? clamp01(volumeScale) : 0;
+    const effective = soundOn ? clamp01(volumeScale) * PROLOGUE_VIDEO_BASE_VOLUME : 0;
     video.muted = !soundOn || effective <= 0.001;
     try {
       video.volume = effective;
@@ -177,7 +184,8 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
   function warm(): void {
     const el = ensureElement();
     if (!el) return;
-    attachSource(el, 'auto');
+    // Fetch only moov metadata during idle warm-up so streaming bytes never compete with hero/3D first paint.
+    attachSource(el, 'metadata');
   }
 
   function start({ withSound, reduced }: VideoFilmStartOptions): void {

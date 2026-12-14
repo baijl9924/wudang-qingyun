@@ -11,8 +11,8 @@
   --pr-top: calc(var(--pr-offset) + env(safe-area-inset-top, 0px));
   --pr-shadow: 0 1px 5px #0a192ac9, 0 2px 24px #07172bb3;
 }
-body.locked, body.interlude-active { overscroll-behavior: none; background: #102633; }
-body.locked #gl-stage { background: #102633; }
+body.locked, body.interlude-active { overscroll-behavior: none; background: #081626; }
+body.locked #gl-stage { background: #081626; }
 body.interlude-active { overflow: hidden; }
 body.locked .brand-mark, body:not(.locked) .hero-identity,
 body:not(.locked) #routeBtn svg, body:not(.locked):not(:fullscreen) #entryScreen,
@@ -107,7 +107,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   }
 }
 .gate-peaks {
-  background: linear-gradient(132deg, #132d3c 20%, #968674 44%, #254956 57%, #11212d 82%);
+  background: linear-gradient(132deg, #071425 20%, #0e243e 48%, #102b44 68%, #071321 90%);
   transition: opacity .58s ease;
 }
 .gate-print img, .gate-still { object-fit: cover; object-position: 54% 48%; }
@@ -172,8 +172,8 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   align-items: center;
   padding: var(--pr-top) var(--pr-right) var(--pr-bottom) max(9vw, var(--pr-left));
   background:
-    linear-gradient(180deg,#05152563,transparent 20%,transparent 70%,#06182799),
-    radial-gradient(ellipse 55% 70% at 10% 57%, #091c2b80, #0b1f3326 70%, transparent);
+    linear-gradient(180deg, #040d1b78, transparent 22%, transparent 68%, #040d1ba6),
+    radial-gradient(ellipse 56% 72% at 14% 54%, #0613258c, #07182d26 68%, transparent);
   transition: opacity .7s ease, visibility .7s;
 }
 .hero-veil.entered { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -229,19 +229,19 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 }
 .hero-title-text {
   display: block;
-  font-family: var(--serif);
-  font-weight: 600;
-  font-size: clamp(46px, min(5.9vw, 10.6vh), 96px);
-  line-height: 1.08;
-  letter-spacing: .22em;
-  margin-right: -.22em;
+  font-family: var(--kai), var(--serif);
+  font-weight: 500;
+  font-size: clamp(50px, min(6.4vw, 11.4vh), 104px);
+  line-height: 1.06;
+  letter-spacing: .16em;
+  margin-right: -.16em;
   white-space: nowrap;
   color: var(--pr-ivory);
-  background: linear-gradient(180deg, #fffdf8 0%, #f9f0dc 62%, #e3c898 100%);
+  background: linear-gradient(180deg, #fffef9 0%, #faefd7 58%, #e4c68e 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 5px 20px #061827c4) drop-shadow(0 1px 3px #061827eb);
+  filter: drop-shadow(0 6px 22px #040e1dd6) drop-shadow(0 1px 4px #040d1aeb);
 }
 .hero-stamp {
   position: relative;
@@ -518,26 +518,27 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   transform: translateX(4px);
 }
 
-/* Auto-quiet cinema chrome: keeps 2.39:1 film frame completely immersive until hovered/touched */
+/* Auto-quiet cinema chrome: keeps 2.35:1 film frame immersive while softly illuminating chapter progress */
 .wdi-top,
 .wdi-bottom {
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .wdi-root.is-quiet .wdi-top { opacity: 0.56; }
-.wdi-root.is-quiet .wdi-bottom { opacity: 0.58; transform: translateY(2px); }
+.wdi-root.is-quiet .wdi-bottom { opacity: 0.64; transform: none; }
+.wdi-root.is-quiet .wdi-bar-item[aria-current="true"] { color: var(--pr-metal); }
 .wdi-root.is-quiet .wdi-top:hover,
 .wdi-root.is-quiet .wdi-bottom:hover,
 .wdi-root.is-quiet .wdi-top:focus-within,
 .wdi-root.is-quiet .wdi-bottom:focus-within { opacity: 1; transform: none; }
 @media (pointer: coarse) {
   .wdi-root.is-quiet .wdi-top { opacity: 0.72; }
-  .wdi-root.is-quiet .wdi-bottom { opacity: 0.64; transform: none; }
+  .wdi-root.is-quiet .wdi-bottom { opacity: 0.68; transform: none; }
 }
 
-/* Cloud-break Xuanyue 3D landing: dissolve cinema vignette & top/bottom chrome cleanly (overrides .is-quiet & :hover) */
+/* Water-ripple Xuanyue 3D landing: dissolve cinema vignette & top/bottom chrome promptly before 3D handoff */
 .wdi-root.is-landing::before {
   opacity: 0;
-  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .wdi-root.is-landing .wdi-top,
 .wdi-root.is-landing.is-quiet .wdi-top,
@@ -546,7 +547,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   opacity: 0;
   transform: translateY(-8px);
   pointer-events: none;
-  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .wdi-root.is-landing .wdi-bottom,
 .wdi-root.is-landing.is-quiet .wdi-bottom,
@@ -555,7 +556,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .wdi-root.is-landing .wdi-story-block {
   text-shadow:

@@ -22,6 +22,7 @@ export function mountEpilogueAtelier({
   onToggleAudio = null,
   onPlayBell = () => {},
   onSealChargeChange = null,
+  onModalOpened = null,
   getBehaviorStats = () => ({}),
   captureLive3DSnapshot = null,
   audio = wudangAudio,
@@ -103,6 +104,7 @@ export function mountEpilogueAtelier({
     getBehaviorStats,
     ensureArtworksPreloaded,
     isLightboxOpen: () => atlasRoutes.isLightboxOpen(),
+    onModalOpened,
     onModalClosed: () => {
       atlasRoutes.refreshShopWonders();
       atlasRoutes.wakeShopLoop();
@@ -283,6 +285,9 @@ export function mountEpilogueAtelier({
     },
     closeShichenModal: sealModal.closeShichenModal,
     scrollToEpilogue,
+    gotoShop: async () => {
+      await atlasRoutes.gotoShop();
+    },
     exportShichen: sealModal.exportShichen,
     ensureEpiloguePreloaded,
     getState,

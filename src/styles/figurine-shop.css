@@ -205,13 +205,14 @@
   flex-direction: column;
   border: 1px solid rgba(246, 241, 231, 0.13);
   background:
-    radial-gradient(ellipse 72% 62% at 50% 44%, rgba(212, 175, 106, 0.105) 0%, rgba(22, 30, 42, 0.56) 46%, rgba(8, 11, 16, 0.96) 100%);
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(212, 175, 106, 0.115) 0%, rgba(107, 31, 24, 0.045) 36%, rgba(16, 22, 31, 0.62) 60%, rgba(7, 10, 14, 0.98) 100%);
   overflow: hidden;
+  transition: background 0.45s ease;
 }
 
 .fig-stage-col.light-cool {
   background:
-    radial-gradient(ellipse 72% 62% at 50% 44%, rgba(132, 176, 198, 0.14) 0%, rgba(18, 28, 38, 0.62) 48%, rgba(8, 11, 16, 0.96) 100%);
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(122, 196, 220, 0.155) 0%, rgba(36, 76, 98, 0.085) 38%, rgba(14, 24, 34, 0.66) 62%, rgba(7, 10, 14, 0.98) 100%);
 }
 
 .fig-stage-viewport {

@@ -1,35 +1,42 @@
 {
-  "title": "青云问道 · 武当｜序 · 听风入山",
-  "mode": "ginkgo-cinema-3d",
+  "title": "青云问道 · 武当｜序 · 一叶入山 · 松间破晓",
+  "mode": "rift-film-3d",
   "fps": 25,
-  "timelineFrames": 360,
+  "timelineFrames": 612,
   "shotCount": 2,
-  "handoffSeconds": 2.1,
+  "handoffSeconds": 1.35,
+  "video": {
+    "src": "/real_v7/prologue_mix/prologue-poxiao.mp4",
+    "webm": "/real_v7/prologue_mix/prologue-poxiao.webm",
+    "poster": "/real_v7/prologue_mix/poxiao-poster.webp",
+    "duration": 24.0,
+    "aspect": 2.352941
+  },
   "chapters": [
     {
       "id": "wind",
       "startFrame": 0,
       "title": "听风",
-      "place": "武当晓风 · 青铜太极铃",
-      "verse": "铜铃振晓风，一叶金杏掠云来。"
+      "place": "月夜云海 · 青铜太极铃",
+      "verse": "铜铃振夜风，一叶金杏掠云来。"
     },
     {
       "id": "pine",
-      "startFrame": 90,
+      "startFrame": 153,
       "title": "松间",
       "place": "孤崖古松 · 云手接叶",
       "verse": "孤崖古松立，云手接叶蓄清风。"
     },
     {
       "id": "circle",
-      "startFrame": 180,
-      "title": "画圆",
-      "place": "以腰带臂 · 朝阳太极",
-      "verse": "腰转太极圆，朝阳金叶入墨痕。"
+      "startFrame": 306,
+      "title": "回风",
+      "place": "借月画圆 · 破夜见晓",
+      "verse": "一笔太极圆，月色化晓映仙山。"
     },
     {
       "id": "gate",
-      "startFrame": 270,
+      "startFrame": 459,
       "title": "入山",
       "place": "一叶点水 · 镜开玄岳",
       "verse": "一叶点天镜，涟漪散处见玄岳。"
@@ -37,29 +44,29 @@
   ],
   "shots": [
     {
-      "id": "live_ginkgo_3d",
+      "id": "film_rift",
       "chapter": "wind",
-      "live3d": "ginkgo",
+      "video": true,
       "startFrame": 0,
-      "endFrame": 344,
-      "src": "/real_v7/prologue_mix/ginkgo-dawn-bg.webp",
+      "endFrame": 594,
+      "src": "/real_v7/prologue_mix/poxiao-poster.webp",
       "field": "/real_v7/prologue_mix/anime-peaks-field.webp",
-      "portrait": "/real_v7/prologue_mix/ginkgo-dawn-bg.webp",
+      "portrait": "/real_v7/prologue_mix/poxiao-poster.webp",
       "portraitField": "/real_v7/prologue_mix/anime-peaks-tall-field.webp",
-      "credit": "实时 WebGL2 3D · 听风松间画圆入山序幕",
-      "byline": "实时 3D · 听风画圆",
-      "caption": "青铜太极风铃起晓风，金杏叶掠过云海松崖，太极宗师以腰带臂云手画圆，落叶点水涟漪化开玄岳山门。",
+      "credit": "原创电影级序幕 · 青铜太极铃、孤崖接叶、借月画圆破夜转晓与落叶点水",
+      "byline": "月夜破晓 · 一叶入山",
+      "caption": "月下青铜太极风铃起夜风，一叶金杏掠云入松崖；宗师接叶借月画太极推开破晓晨光，金叶点水荡开涟漪直入玄岳门。",
       "focus": [0.5, 0.5],
       "tallFocus": [0.5, 0.5],
       "zoom": [1.0, 1.0],
-      "sun": [0.68, 0.3]
+      "sun": [0.7, 0.28]
     },
     {
       "id": "live_xuanyue_3d",
       "chapter": "gate",
       "live3d": "xuanyue",
-      "startFrame": 314,
-      "endFrame": 359,
+      "startFrame": 556,
+      "endFrame": 611,
       "src": "/real_v7/prologue_mix/anime-mirror.webp",
       "field": "/real_v7/prologue_mix/anime-mirror-field.webp",
       "credit": "实时 WebGL2 3D · 涟漪散处落回 180M 玄岳叠水天镜",

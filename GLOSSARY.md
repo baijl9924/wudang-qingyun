@@ -23,11 +23,11 @@ _Avoid_: `waterPortal`, `mirrorMode`
 ## Prologue & Narrative Staging
 
 **Prologue Cinema**:
-The five-cut prologue sequence—two anime key-art cuts followed by three live-3D fly-through cuts (Zixiao Hall, Xuanwu Golden Summit, and Xuanyue landing; `一息入山`)—that shares the main WebGL2 renderer and **Spatial Audio** context before handing off 1:1 to Terrace 1.
+The active 24.0s 2.35:1 cinema video prologue (`rift-film-3d`, `prologue-poxiao.mp4/.webm`, four chapters: `听风 · 月夜青铜太极铃 → 松间 · 孤崖云手接叶 → 回风 · 借月画圆破夜见晓 → 入山 · 一叶点水涟漪镜开玄岳`) composited via `THREE.VideoTexture` in the shared WebGL2 renderer and dissolved through a screen-space radial water-ripple refraction portal anchored at the ginkgo leaf touchdown UV into `live_xuanyue_3d` at Terrace 1, with calibrated loudness parity into the single **Spatial Audio** `AudioContext`. Legacy `ginkgo-cinema-3d` (real-time 3D) and `anime-cinema-3d` (five-cut anime/live-3D fly-through) pipelines remain supported in `src/packages/prologue` as compatibility modes.
 _Avoid_: intro slideshow, video player, splash screen
 
 **Aperture Crossing**:
-The final landing handoff (`pos 3.0..3.45`) in **Prologue Cinema** that glides the live 3D Xuanyue camera 1:1 onto Act 0 (`p = 0.00`) while retracting the 2.39:1 cinema letterbox bars and dissolving the film grade into the interactive viewport.
+The final landing handoff (`pos 3.0..3.45`) in **Prologue Cinema** that carries the radial water-ripple refraction portal transition from `film_rift` / `live_ginkgo_3d` into the live 3D Xuanyue camera landing 1:1 onto Act 0 (`p = 0.00`) while retracting the cinema letterbox bars, dissolving prologue HUD chrome early during the ripple overlap, and matching the interactive viewport pixel-for-pixel.
 _Avoid_: `portalZoom`, `fadeOut`
 
 **Bifold Palace Portal**:
@@ -45,7 +45,7 @@ Scroll-driven five-stage lighting progression (`72%–96.8%` **Route Progress**,
 _Avoid_: sunrise animation, weather
 
 **Summit Recall**:
-Velocity-capped `85.5%–99.0%` ascent finale (`#32`) combining Northern Seven-Star descent, 44m parallax Star-Abyss ripples, dual curved water-silk memory veils, real 3D Fresnel Twelve-Beams / Martial Arts Master / Taiji Bagua phantoms, 3D celadon-mist Feishu spirit, personalized couplets, and damped pull-to-enter Epilogue handoff after locking at the **Gather-Qi Seal Ritual**.
+Velocity-capped `85.5%–99.0%` ascent finale (`#32`) combining Northern Seven-Star descent, 44m parallax Star-Abyss ripples, dual curved water-silk memory veils, real 3D Fresnel Twelve-Beams / Martial Arts Master / Taiji Bagua phantoms, 3D celadon-mist Feishu spirit, personalized couplets, and a gradual native-scroll mist transition into the Epilogue after reaching the **Gather-Qi Seal Ritual**.
 _Avoid_: ending, climax
 
 **Cloud-Wonder**:

@@ -90,9 +90,12 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders #wudangInterlude with CSSOM-only style updates, serene ginkgo-cinema-3d audio cues, per-shot Xuanyue override, quiet mode, keyboard controls, and dispose', async () => {
+  it('renders #wudangInterlude with CSSOM-only style updates, Poxiao video film HUD, early ripple landing chrome dissolve, quiet mode, keyboard controls, and dispose', async () => {
     vi.useFakeTimers();
     installInstantImageStub();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 
     const rawManifest = loadRealManifestJson();
     globalThis.fetch = vi.fn(async () => ({
@@ -112,6 +115,7 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
       onComplete,
     });
 
+    await director.preloadPass1();
     await director.play({ withSound: true });
 
     const root = document.getElementById('wudangInterlude');
@@ -138,7 +142,7 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     expect(Array.from(bars ?? []).map((b) => b.textContent)).toEqual([
       '壹 · 听风',
       '贰 · 松间',
-      '叁 · 画圆',
+      '叁 · 回风',
       '肆 · 入山',
     ]);
 
@@ -164,37 +168,35 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     soundBtn?.click();
     expect(director.getState().soundOn).toBe(true);
 
-    // Pure real-time 3D ginkgo mode activates Web Audio prologue stream + act1 preload
+    // Video-backed Poxiao film unlocks Web Audio & preloads act1 without double-playing prologue.mp3
     expect(audioPort.unlockFromGesture).toHaveBeenCalled();
-    expect(audioPort.startPrologue).toHaveBeenCalledWith({
-      withSound: true,
-      playWelcomeQing: false,
-    });
+    expect(audioPort.startPrologue).not.toHaveBeenCalled();
+    expect(audioPort.loadBuffer).toHaveBeenCalledWith('act1');
 
-    // Step through timeline via seek() to trigger bronze bell, silk swish, water drop, and Daoist qing
+    // Step through timeline via seek() to trigger handoff mountain wind, water drop, and Daoist qing
     for (let p = 0.08; p <= 2.9; p += 0.08) {
       director.seek(p);
     }
-    expect(audioPort.loadBuffer).toHaveBeenCalledWith('act1');
-    expect(audioPort.playTempleBell).toHaveBeenCalledTimes(1);
-    expect(audioPort.playSilkWindSwish).toHaveBeenCalled();
+    expect(audioPort.ensurePrologueWind).toHaveBeenCalled();
     expect(audioPort.playWaterDropChime).toHaveBeenCalledTimes(1);
     expect(audioPort.playDaoistQing).toHaveBeenCalled();
-    expect(audioPort.playZixiaoRevealChord).not.toHaveBeenCalled();
-    expect(audioPort.playSummitCloudBreakClimax).not.toHaveBeenCalled();
 
-    // Verify Chapter 4 ginkgo dive vs per-shot override (live_xuanyue_3d)
+    // Verify Chapter 4 water ripple pre-overlap vs early is-landing trigger during Xuanyue ripple overlap
     const kicker = root?.querySelector<HTMLElement>('.wdi-story span');
     const verse = root?.querySelector<HTMLElement>('.wdi-subtitle');
     const credit = root?.querySelector<HTMLElement>('.wdi-shot-credit');
 
-    director.seek(2.35); // frame 282 -> live_ginkgo_3d inside chapter 'gate'
+    director.seek(2.45); // frame ~500 -> film_rift inside chapter 'gate'
     expect(kicker?.textContent).toBe('一叶点水 · 镜开玄岳');
     expect(verse?.textContent).toBe('一叶点天镜，涟漪散处见玄岳。');
-    expect(credit?.textContent).toBe('实时 3D · 听风画圆');
+    expect(credit?.textContent).toBe('月夜破晓 · 一叶入山');
     expect(root?.classList.contains('is-landing')).toBe(false);
 
-    director.seek(2.85); // frame 342 -> live_xuanyue_3d overrides place & dissolves cinema chrome
+    // Early ripple overlap (frame ~566, blend ~= 0.26 >= 0.15) immediately dissolves top/skip chrome
+    director.seek((566 / 612) * 3);
+    expect(root?.classList.contains('is-landing')).toBe(true);
+
+    director.seek(2.94); // frame ~600 -> pure live_xuanyue_3d overrides place & keeps landing chrome dissolved
     expect(kicker?.textContent).toBe('实时 3D · 180 m 玄岳第一山门');
     expect(verse?.textContent).toBe('一叶点天镜，涟漪散处见玄岳。');
     expect(credit?.textContent).toBe('实时 3D · 玄岳门');
@@ -216,66 +218,16 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     director.dispose();
   });
 
-  it('stops active 3D scene loops when replaying legacy Rift film prologue so video audio never overlaps scene BGM', async () => {
+  it('stops active 3D scene loops when replaying Poxiao film prologue so video audio never overlaps scene BGM', async () => {
     installInstantImageStub();
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 
-    const baseManifest = loadRealManifestJson() as Record<string, unknown>;
-    const legacyRiftManifest = {
-      ...baseManifest,
-      mode: 'rift-film-3d',
-      timelineFrames: 400,
-      video: {
-        src: '/real_v7/prologue_mix/prologue-rift.mp4',
-        poster: '/real_v7/prologue_mix/rift-poster.webp',
-        duration: 14.8,
-        aspect: 2.352941,
-      },
-      chapters: [
-        {
-          id: 'scroll',
-          startFrame: 0,
-          title: '启卷',
-          place: '宣纸太极',
-          verse: '云纸泼墨起太极。',
-        },
-        { id: 'fan', startFrame: 100, title: '合扇', place: '青衣执扇', verse: '折扇收云风骨立。' },
-        {
-          id: 'rift',
-          startFrame: 200,
-          title: '破卷',
-          place: '破卷穿云',
-          verse: '一扇挥开宣纸境。',
-        },
-        {
-          id: 'gate',
-          startFrame: 300,
-          title: '入山',
-          place: '溶雾归山',
-          verse: '轻岚化雾降玄岳。',
-        },
-      ],
-      shots: [
-        {
-          ...(baseManifest.shots as Array<Record<string, unknown>>)[0],
-          id: 'film_rift',
-          video: true,
-          live3d: undefined,
-          startFrame: 0,
-          endFrame: 369,
-        },
-        {
-          ...(baseManifest.shots as Array<Record<string, unknown>>)[1],
-          startFrame: 352,
-          endFrame: 399,
-        },
-      ],
-    };
+    const rawManifest = loadRealManifestJson();
     globalThis.fetch = vi.fn(async () => ({
       ok: true,
-      json: async () => legacyRiftManifest,
+      json: async () => rawManifest,
     })) as unknown as typeof fetch;
 
     const gateLayer = createGateLayerFixture();
@@ -300,6 +252,73 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     expect(audioPort.stopLoop).toHaveBeenCalledWith('stream', 0.35);
     expect(audioPort.stopLoop).toHaveBeenCalledWith('wind', 0.35);
 
+    director.dispose();
+  });
+
+  it('retains serene ginkgo-cinema-3d Web Audio cue choreography in compatibility mode', async () => {
+    installInstantImageStub();
+    const baseManifest = loadRealManifestJson() as Record<string, unknown>;
+    const ginkgoCompatManifest = {
+      ...baseManifest,
+      mode: 'ginkgo-cinema-3d',
+      timelineFrames: 360,
+      handoffSeconds: 2.1,
+      video: undefined,
+      chapters: [
+        { id: 'wind', startFrame: 0, title: '听风', place: '武当晓风', verse: '铜铃振晓风。' },
+        { id: 'pine', startFrame: 90, title: '松间', place: '孤崖古松', verse: '云手接叶蓄清风。' },
+        { id: 'circle', startFrame: 180, title: '画圆', place: '朝阳太极', verse: '腰转太极圆。' },
+        {
+          id: 'gate',
+          startFrame: 270,
+          title: '入山',
+          place: '镜开玄岳',
+          verse: '涟漪散处见玄岳。',
+        },
+      ],
+      shots: [
+        {
+          ...(baseManifest.shots as Array<Record<string, unknown>>)[0],
+          id: 'live_ginkgo_3d',
+          video: undefined,
+          live3d: 'ginkgo',
+          src: '/real_v7/prologue_mix/ginkgo-dawn-bg.webp',
+          portrait: '/real_v7/prologue_mix/ginkgo-dawn-bg.webp',
+          startFrame: 0,
+          endFrame: 344,
+        },
+        {
+          ...(baseManifest.shots as Array<Record<string, unknown>>)[1],
+          startFrame: 314,
+          endFrame: 359,
+        },
+      ],
+    };
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ginkgoCompatManifest,
+    })) as unknown as typeof fetch;
+
+    const gateLayer = createGateLayerFixture();
+    const audioPort = createSpyAudioPort();
+    const director = createPrologueDirector({
+      gateLayer,
+      audioPort,
+      manifestUrl: MANIFEST_URL,
+    });
+
+    await director.play({ withSound: true });
+    expect(audioPort.startPrologue).toHaveBeenCalledWith({
+      withSound: true,
+      playWelcomeQing: false,
+    });
+    for (let p = 0.08; p <= 2.9; p += 0.08) {
+      director.seek(p);
+    }
+    expect(audioPort.playTempleBell).toHaveBeenCalledTimes(1);
+    expect(audioPort.playSilkWindSwish).toHaveBeenCalled();
+    expect(audioPort.playZixiaoRevealChord).not.toHaveBeenCalled();
+    expect(audioPort.playSummitCloudBreakClimax).not.toHaveBeenCalled();
     director.dispose();
   });
 

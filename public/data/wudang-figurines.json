@@ -56,8 +56,8 @@
         "elevY": 0.0,
         "initRotY": -0.32,
         "initPitch": 0.22,
-        "dist": 4.92,
-        "lookY": 0.48,
+        "dist": 5.12,
+        "lookY": 0.44,
         "flightStand": false,
         "explodable": false
       }
@@ -114,8 +114,8 @@
         "elevY": 0.0,
         "initRotY": -0.22,
         "initPitch": 0.16,
-        "dist": 5.95,
-        "lookY": 0.88,
+        "dist": 6.08,
+        "lookY": 0.84,
         "flightStand": false,
         "explodable": false
       }
@@ -171,8 +171,8 @@
         "elevY": 0.0,
         "initRotY": 0.42,
         "initPitch": 0.20,
-        "dist": 5.95,
-        "lookY": 0.86,
+        "dist": 6.08,
+        "lookY": 0.82,
         "flightStand": false,
         "explodable": true
       }
@@ -230,8 +230,8 @@
         "zOffset": -0.44,
         "initRotY": 0.42,
         "initPitch": 0.21,
-        "dist": 4.65,
-        "lookY": 0.56,
+        "dist": 4.82,
+        "lookY": 0.50,
         "flightStand": true,
         "explodable": false
       }
@@ -292,10 +292,10 @@
       "camera": {
         "scaleTarget": 2.24,
         "elevY": 0.12,
-        "initRotY": 0.26,
-        "initPitch": 0.13,
-        "dist": 5.75,
-        "lookY": 0.60,
+        "initRotY": 0.30,
+        "initPitch": 0.19,
+        "dist": 4.55,
+        "lookY": 0.46,
         "flightStand": false,
         "explodable": false,
         "isPostcard": true

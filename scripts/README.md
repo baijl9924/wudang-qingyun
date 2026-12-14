@@ -4,7 +4,7 @@ These scripts are **offline authoring tools** decoupled from the Vite + TypeScri
 
 ## Active Web-Asset Baker & Deployment Utilities (Node)
 - `bake_pbr_textures.mjs` (`npm run bake:pbr`): Reproduces the exact procedural heightfield math for chiseled Wudang bluestone and Ming glazed barrel tiles (peacock blue & emerald green), outputting 7 pre-baked `384x384` WebP maps to `public/pbr/baked/`.
-- `sync_r2_assets.mjs` (`npm run r2:sync`): Zero-dependency AWS SigV4 uploader that mirrors heavy media assets (`models/*.glb`, `soundtrack/*.mp3`, `pbr/*.hdr`, `real_v7/prologue_mix/*.{mp4,webm}`) from `public/` to Cloudflare R2 with accurate MIME types (`model/gltf-binary`, `audio/mpeg`, `video/mp4`, `video/webm`) and ETag deduplication. Reads `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and optional `R2_BUCKET` from environment variables. Supports `--dry-run`, `--force`, and `--all`.
+- `sync_r2_assets.mjs` (`npm run r2:sync`): Zero-dependency AWS SigV4 uploader that mirrors heavy media assets (`models/*.glb`, `soundtrack/*.mp3`, `pbr/*.hdr`, `real_v7/prologue_mix/*.{mp4,webm}`) from `public/` to Cloudflare R2 with accurate MIME types (`model/gltf-binary`, `audio/mpeg`, `video/mp4`, `video/webm`) and ETag deduplication. Reads `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and optional `R2_BUCKET` from environment variables. Supports `--dry-run`, `--force`, and `--all`. **Operational note**: runtime URLs in `src/` remain same-origin (`./dist` via `wrangler.jsonc` Workers Static Assets under `'self'` CSP); uploading to R2 acts as an optional mirror/staging bucket and requires external Cloudflare edge routing or a Worker R2 binding (plus matching CSP if cross-origin) to serve live requests from R2.
 
 ## Offline 3D Model Bakers (Python / Blender — Retained As-Is)
 - `wudang_sculpt_lib.py`: Pure Python/NumPy SDF + Surface Nets GLB baking library.
@@ -15,6 +15,7 @@ These scripts are **offline authoring tools** decoupled from the Vite + TypeScri
 - `blender/wudang_blender_lib.py`: Blender 4.2 LTS Cycles/BVH-AO GLB helper library.
 - `blender/build_feishu_v2.py`: Builds shared gliding `public/models/wudang_feishu.glb`.
 - `blender/build_feishu_ground.py`: Builds dedicated grounded quadruped `public/models/wudang_feishu_ground.glb`.
+- `blender/build_vitrine_feishu_stand.py`: Builds bespoke Nanyan cliff-pine & cast-bronze auspicious cloud flight stand `public/models/vitrine_feishu_stand.glb`.
 - `blender/build_vitrine_xuanwu.py`: Builds `public/models/vitrine_xuanwu.glb`.
 - `blender/build_vitrine_taiji_master.py`: Builds `public/models/vitrine_taiji_master.glb`.
 - `blender/build_vitrine_twelve_beams.py`: Builds `public/models/vitrine_twelve_beams.glb`.

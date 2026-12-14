@@ -1,8 +1,9 @@
 /**
  * Wudang Craft Atelier — Three.js 3D Turntable Vitrine Stage Controller
- * Manages isolated WebGLRenderer, dark-museum softbox PMREM, studio lights, marble plinth,
- * orbit/drag rotation, lazy GLB loading, Twelve-Beams explode, postcard flip,
- * resize observer, RAF loop, and clean WebGL disposal.
+ * Manages isolated WebGLRenderer, feathered dark-museum softbox PMREM, studio lights,
+ * sculpted Wudang Ming lacquer & bronze Sumeru turntable, engraved Xiantian Bagua dial,
+ * Feishu sculpted stand GLB wiring, orbit/drag rotation, lazy GLB loading, Twelve-Beams explode,
+ * postcard flip, resize observer, RAF loop, and clean WebGL disposal.
  */
 
 import * as THREE from 'three';
@@ -11,19 +12,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { create3DPostcardExhibit, type PostcardExhibitUserData } from '../../shichen/mesh3d';
 import { isReducedMotion, sanitizeGlbUrl } from './dom-security';
 import {
+  buildFeishuStandMaterials,
   buildFigurineMaterials,
-  createPlinthTopTexture,
+  createPlinthTopMaps,
   createVitrinePbrMaps,
   disposeObjectResources,
+  type PlinthTopMaps,
 } from './vitrine-materials';
 import type {
   FigurineFinish,
   FigurineItem,
   LiveShichenInfo,
+  VitrineLightMode,
   VitrinePbrMaps,
   VitrineRuntimeState,
   VitrineStudioController,
 } from './types';
+
+const FEISHU_STAND_GLB_URL = '/models/vitrine_feishu_stand.glb';
 
 interface ExplodableBeamEntry {
   readonly obj: THREE.Object3D;
@@ -100,6 +106,476 @@ function createVitrineGltfLoader(): GLTFLoader {
   return loader;
 }
 
+/** Smooth radial feathered diffuser map so PMREM softboxes never cast sharp mirror stripes. */
+function createFeatheredSoftboxTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 128;
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return null;
+  const cx = size * 0.5;
+  const grad = ctx.createRadialGradient(cx, cx, size * 0.04, cx, cx, size * 0.5);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.42, 'rgba(255,255,255,0.72)');
+  grad.addColorStop(0.76, 'rgba(255,255,255,0.20)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Build a crisp chamfered Ming architectural trim ring via LatheGeometry (no sausage toruses). */
+function createChamferedRingGeo(
+  rInner: number,
+  rOuter: number,
+  yBottom: number,
+  yTop: number,
+  chamfer: number,
+  radialSegments = 72,
+): THREE.LatheGeometry {
+  const c = Math.min(chamfer, (yTop - yBottom) * 0.42, (rOuter - rInner) * 0.42);
+  const pts: THREE.Vector2[] = [
+    new THREE.Vector2(rInner, yBottom),
+    new THREE.Vector2(rOuter - c, yBottom),
+    new THREE.Vector2(rOuter, yBottom + c),
+    new THREE.Vector2(rOuter, yTop - c),
+    new THREE.Vector2(rOuter - c, yTop),
+    new THREE.Vector2(rInner, yTop),
+  ];
+  return new THREE.LatheGeometry(pts, radialSegments);
+}
+
+/**
+ * Build a curved, beveled, openwork Ming double-scroll Ruyi cloud cartouche plaque
+ * (`如意卷云束腰铜饰`) bent cylindrically to hug the concave cinnabar Sumeru waist.
+ */
+function createRuyiCartoucheGeo(): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  // Symmetrical double-scroll Ruyi cloud silhouette centered around y = -0.124
+  shape.moveTo(0.0, -0.07);
+  shape.lineTo(0.032, -0.07);
+  // Upper-right outward-curling Ruyi volute
+  shape.bezierCurveTo(0.058, -0.066, 0.098, -0.068, 0.106, -0.088);
+  shape.bezierCurveTo(0.112, -0.104, 0.094, -0.116, 0.072, -0.116);
+  // Pinched cloud waist
+  shape.quadraticCurveTo(0.054, -0.124, 0.072, -0.132);
+  // Lower-right outward-curling Ruyi volute
+  shape.bezierCurveTo(0.094, -0.132, 0.112, -0.144, 0.106, -0.16);
+  shape.bezierCurveTo(0.098, -0.18, 0.058, -0.182, 0.032, -0.178);
+  shape.lineTo(0.0, -0.178);
+  shape.lineTo(-0.032, -0.178);
+  // Lower-left symmetrical Ruyi volute
+  shape.bezierCurveTo(-0.058, -0.182, -0.098, -0.18, -0.106, -0.16);
+  shape.bezierCurveTo(-0.112, -0.144, -0.094, -0.132, -0.072, -0.132);
+  // Pinched left waist
+  shape.quadraticCurveTo(-0.054, -0.124, -0.072, -0.116);
+  // Upper-left symmetrical Ruyi volute
+  shape.bezierCurveTo(-0.094, -0.116, -0.112, -0.104, -0.106, -0.088);
+  shape.bezierCurveTo(-0.098, -0.068, -0.058, -0.066, -0.032, -0.07);
+  shape.closePath();
+
+  // Paired filigree openwork cutouts so rich crimson cinnabar lacquer shows through
+  for (const sx of [-1, 1] as const) {
+    for (const sy of [-1, 1] as const) {
+      const cy = -0.124 + sy * 0.031;
+      const hole = new THREE.Path();
+      hole.absellipse(sx * 0.064, cy, 0.017, 0.011, 0, Math.PI * 2, false, 0);
+      shape.holes.push(hole);
+    }
+  }
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.016,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+
+  // Bend vertices cylindrically onto the concave cinnabar waist (R ~ 1.088..1.096)
+  const pos = geo.attributes.position;
+  if (pos) {
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const yNorm = (y + 0.124) / 0.058;
+      const rWaist = 1.088 + yNorm * yNorm * 0.008;
+      const r = rWaist + z;
+      const ang = x / rWaist;
+      pos.setXYZ(i, Math.sin(ang) * r, y, Math.cos(ang) * r);
+    }
+    pos.needsUpdate = true;
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Raised central sculpted bronze pearl-spine bar centered inside each Ruyi waist plaque. */
+function createRuyiSpineGeo(): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -0.068);
+  shape.quadraticCurveTo(0.012, -0.095, 0.016, -0.124);
+  shape.quadraticCurveTo(0.012, -0.153, 0, -0.18);
+  shape.quadraticCurveTo(-0.012, -0.153, -0.016, -0.124);
+  shape.quadraticCurveTo(-0.012, -0.095, 0, -0.068);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelThickness: 0.0045,
+    bevelSize: 0.0035,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+
+  const pos = geo.attributes.position;
+  if (pos) {
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const yNorm = (y + 0.124) / 0.058;
+      const rWaist = 1.092 + yNorm * yNorm * 0.008;
+      const r = rWaist + z;
+      const ang = x / rWaist;
+      pos.setXYZ(i, Math.sin(ang) * r, y, Math.cos(ang) * r);
+    }
+    pos.needsUpdate = true;
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Create the bespoke Wudang Ming Lacquer & Cast-Bronze Sumeru Turntable
+ * (`武当玄漆鎏金八卦须弥展台`, height 0.34, top gallery surface flush at Y = 0.000).
+ */
+function buildSumeruTurntable(
+  plinthTopMaps: PlinthTopMaps,
+  pbrMaps: VitrinePbrMaps,
+): {
+  readonly group: THREE.Group;
+  readonly bronzeMat: THREE.MeshPhysicalMaterial;
+} {
+  const group = new THREE.Group();
+  group.name = 'Wudang_Sumeru_Turntable';
+
+  // Velvety Ming Obsidian-Ebony Push-Lacquer (`玄黑推光大漆`) — deep museum ink-lacquer gravitas
+  const lacquerMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0e1218,
+    roughness: 0.45,
+    metalness: 0.07,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.34,
+    bumpMap: pbrMaps.lacquerGrainBump ?? null,
+    bumpScale: 0.003,
+    envMapIntensity: 0.74,
+  });
+
+  // Matte-satin Ming Imperial Cinnabar recessed lacquer band (`#6F1E18`) across the tall Sumeru waist
+  const cinnabarBandMat = new THREE.MeshPhysicalMaterial({
+    color: 0x6f1e18,
+    roughness: 0.44,
+    metalness: 0.05,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.36,
+    bumpMap: pbrMaps.lacquerGrainBump ?? null,
+    bumpScale: 0.003,
+    envMapIntensity: 0.8,
+  });
+
+  // Engraved 1024px Taiji × Xiantian Bagua × 24 Solar Terms top dial with paired roughness & bump
+  const topDiskMat = new THREE.MeshPhysicalMaterial({
+    map: plinthTopMaps.map,
+    roughness: plinthTopMaps.roughnessMap ? 1.0 : 0.44,
+    roughnessMap: plinthTopMaps.roughnessMap,
+    bumpMap: plinthTopMaps.bumpMap,
+    bumpScale: 0.01,
+    metalness: 0.28,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 0.98,
+  });
+
+  // Brushed antique Ming cast-bronze moldings & ornate Ruyi cloud plaques
+  const bronzeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd0a85c,
+    roughness: pbrMaps.bronzeRough ? 0.84 : 0.32,
+    roughnessMap: pbrMaps.bronzeRough ?? null,
+    bumpMap: pbrMaps.bronzeBump ?? null,
+    bumpScale: 0.006,
+    metalness: 0.9,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.28,
+    emissive: 0x201506,
+    emissiveIntensity: 0.07,
+    envMapIntensity: 1.24,
+  });
+
+  // 1. Taller Sculpted Ming Sumeru Body (`LatheGeometry`, 72 segs, Y = -0.340..0.000)
+  const sumeruProfile: THREE.Vector2[] = [
+    new THREE.Vector2(0.0, -0.34),
+    new THREE.Vector2(1.22, -0.34),
+    // Recessed shadow toe-kick
+    new THREE.Vector2(1.22, -0.332),
+    new THREE.Vector2(1.298, -0.326),
+    new THREE.Vector2(1.304, -0.306),
+    // Sweeping Ming ogee/bell-curve obsidian foot (`下枭须弥座`)
+    new THREE.Vector2(1.292, -0.296),
+    new THREE.Vector2(1.268, -0.278),
+    new THREE.Vector2(1.224, -0.254),
+    new THREE.Vector2(1.168, -0.228),
+    new THREE.Vector2(1.124, -0.208),
+    new THREE.Vector2(1.104, -0.194),
+    // Tall recessed concave Ming Sumeru waist backing (`束腰`, Y = -0.186..-0.060)
+    new THREE.Vector2(1.094, -0.184),
+    new THREE.Vector2(1.086, -0.154),
+    new THREE.Vector2(1.083, -0.124),
+    new THREE.Vector2(1.086, -0.094),
+    new THREE.Vector2(1.094, -0.064),
+    // Flared upper obsidian crown collar rising to top bronze cornice
+    new THREE.Vector2(1.116, -0.052),
+    new THREE.Vector2(1.148, -0.036),
+    new THREE.Vector2(1.17, -0.022),
+    new THREE.Vector2(1.168, -0.008),
+    new THREE.Vector2(1.152, -0.002),
+    new THREE.Vector2(1.146, -0.008),
+  ];
+  const sumeruBody = new THREE.Mesh(new THREE.LatheGeometry(sumeruProfile, 72), lacquerMat);
+  sumeruBody.name = 'Sumeru_Lacquer_Body';
+  sumeruBody.receiveShadow = true;
+
+  // 2. Flush Top Engraved Taiji × Xiantian Bagua Dial Disk at Y = 0.000 (R = 1.150)
+  const topDial = new THREE.Mesh(new THREE.CircleGeometry(1.15, 72), topDiskMat);
+  topDial.name = 'Bagua_Top_Dial';
+  topDial.rotation.x = -Math.PI * 0.5;
+  topDial.position.y = 0.0;
+  topDial.receiveShadow = true;
+
+  // 3. Proud Recessed Ming Imperial Cinnabar Sumeru Waist (`#6F1E18`, Y = -0.184..-0.064)
+  const cinnabarProfile: THREE.Vector2[] = [
+    new THREE.Vector2(1.092, -0.185),
+    new THREE.Vector2(1.097, -0.18),
+    new THREE.Vector2(1.091, -0.152),
+    new THREE.Vector2(1.088, -0.124),
+    new THREE.Vector2(1.091, -0.096),
+    new THREE.Vector2(1.097, -0.068),
+    new THREE.Vector2(1.092, -0.063),
+  ];
+  const cinnabarBand = new THREE.Mesh(
+    new THREE.LatheGeometry(cinnabarProfile, 72),
+    cinnabarBandMat,
+  );
+  cinnabarBand.name = 'Sumeru_Cinnabar_Waist';
+  cinnabarBand.receiveShadow = true;
+
+  // 4. Bold Chamfered Brushed-Bronze Architectural Cornice & Base Moldings
+  const topBezelRing = new THREE.Mesh(
+    createChamferedRingGeo(1.148, 1.186, -0.022, 0.0045, 0.0055),
+    bronzeMat,
+  );
+  topBezelRing.name = 'Sumeru_Top_Cornice_Ring';
+
+  const waistUpperRing = new THREE.Mesh(
+    createChamferedRingGeo(1.092, 1.132, -0.068, -0.052, 0.0042),
+    bronzeMat,
+  );
+  waistUpperRing.name = 'Sumeru_Waist_Upper_Molding';
+
+  const waistLowerRing = new THREE.Mesh(
+    createChamferedRingGeo(1.092, 1.128, -0.196, -0.18, 0.0042),
+    bronzeMat,
+  );
+  waistLowerRing.name = 'Sumeru_Waist_Lower_Molding';
+
+  const footRing = new THREE.Mesh(
+    createChamferedRingGeo(1.27, 1.314, -0.338, -0.304, 0.006),
+    bronzeMat,
+  );
+  footRing.name = 'Sumeru_Foot_Molding';
+
+  // 5. 8 Curved Ornate Bronze Double-Scroll Ruyi Cloud Waist Plaques (`如意卷云束腰铜饰`)
+  const plaqueInst = new THREE.InstancedMesh(createRuyiCartoucheGeo(), bronzeMat, 8);
+  plaqueInst.name = 'Sumeru_Ruyi_Waist_Plaques';
+  plaqueInst.receiveShadow = true;
+
+  const spineInst = new THREE.InstancedMesh(createRuyiSpineGeo(), bronzeMat, 8);
+  spineInst.name = 'Sumeru_Ruyi_Spine_Beads';
+  spineInst.receiveShadow = true;
+
+  // 6. 8 Miniature Cast-Bronze Octagonal Compass Studs (`八卦方位金钉`, inset around top deck)
+  const studGeo = new THREE.CylinderGeometry(0.014, 0.021, 0.009, 8);
+  const studInst = new THREE.InstancedMesh(studGeo, bronzeMat, 8);
+  studInst.name = 'Bagua_Compass_Studs';
+  studInst.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 8; i++) {
+    const theta = (i + 0.5) * (Math.PI / 4);
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+
+    // Curved plaques & spines are pre-bent around R_waist at angle 0 (+Z), so pure Y rotation places all 8
+    dummy.position.set(0, 0, 0);
+    dummy.rotation.set(0, theta, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    plaqueInst.setMatrixAt(i, dummy.matrix);
+    spineInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(cosT * 1.106, 0.0035, sinT * 1.106);
+    dummy.rotation.set(0, -theta + Math.PI / 8, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    studInst.setMatrixAt(i, dummy.matrix);
+  }
+  plaqueInst.instanceMatrix.needsUpdate = true;
+  spineInst.instanceMatrix.needsUpdate = true;
+  studInst.instanceMatrix.needsUpdate = true;
+
+  group.add(
+    sumeruBody,
+    topDial,
+    cinnabarBand,
+    topBezelRing,
+    waistUpperRing,
+    waistLowerRing,
+    footRing,
+    plaqueInst,
+    spineInst,
+    studInst,
+  );
+
+  return { group, bronzeMat };
+}
+
+/**
+ * Sleek procedural Ming bronze cloud-cradle fallback shown inside `flightStandGroup`
+ * before `/models/vitrine_feishu_stand.glb` completes loading or if offline.
+ */
+function buildProceduralFeishuStandFallback(bronzeMat: THREE.Material): THREE.Group {
+  const fb = new THREE.Group();
+  fb.name = 'Feishu_Stand_Fallback';
+
+  // Octagonal stepped bronze base socket resting at Y = 0
+  const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.165, 0.045, 8), bronzeMat);
+  baseFoot.position.set(0, 0.0225, -0.18);
+  baseFoot.castShadow = true;
+  baseFoot.receiveShadow = true;
+
+  const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.032, 16), bronzeMat);
+  baseCollar.position.set(0, 0.06, -0.18);
+
+  // Graceful sculpted S-curve Ming cloud stem rising cleanly to cradle at (0, 0.566, 0)
+  const stemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.05, -0.18),
+    new THREE.Vector3(0, 0.22, -0.24),
+    new THREE.Vector3(0, 0.42, -0.12),
+    new THREE.Vector3(0, 0.558, 0.0),
+  ]);
+  const stemMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(stemCurve, 28, 0.019, 12, false),
+    bronzeMat,
+  );
+  stemMesh.castShadow = true;
+
+  // Delicate curled Ming cloud flourish hugging the stem waist
+  const curlCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.21, -0.235),
+    new THREE.Vector3(0.045, 0.26, -0.25),
+    new THREE.Vector3(0.075, 0.305, -0.21),
+    new THREE.Vector3(0.048, 0.325, -0.17),
+  ]);
+  const curlMesh = new THREE.Mesh(new THREE.TubeGeometry(curlCurve, 18, 0.01, 8, false), bronzeMat);
+
+  // Flared lotus-petal cradle cup cradling Feishu cleanly at Y = 0.568
+  const cupProfile: THREE.Vector2[] = [
+    new THREE.Vector2(0.0, 0.548),
+    new THREE.Vector2(0.022, 0.552),
+    new THREE.Vector2(0.046, 0.562),
+    new THREE.Vector2(0.062, 0.574),
+    new THREE.Vector2(0.054, 0.576),
+    new THREE.Vector2(0.026, 0.565),
+    new THREE.Vector2(0.0, 0.562),
+  ];
+  const cradleCup = new THREE.Mesh(new THREE.LatheGeometry(cupProfile, 24), bronzeMat);
+
+  fb.add(baseFoot, baseCollar, stemMesh, curlMesh, cradleCup);
+  return fb;
+}
+
+/**
+ * Grounded museum studio shadow-catcher & subtle warm/cool Wudang incense-mist halo
+ * sitting directly underneath the turntable base (`Y = -0.285`).
+ */
+function createStudioFloorHalo(): {
+  readonly mesh: THREE.Mesh;
+  readonly material: THREE.ShaderMaterial;
+} {
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uCoolMix: { value: 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uCoolMix;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+
+        // Grounded contact ambient-occlusion shadow directly beneath the turntable footprint
+        float aoMask = 1.0 - smoothstep(0.30, 0.50, r);
+        float aoAlpha = aoMask * aoMask * 0.84;
+
+        // Restrained Palace Museum floor-bounce & subtle Wudang incense-mist penumbra
+        float ringIn = smoothstep(0.34, 0.46, r);
+        float ringOut = 1.0 - smoothstep(0.46, 0.78, r);
+        float halo = ringIn * ringOut;
+        float haloAlpha = halo * halo * 0.11;
+
+        // Rich dark-museum amber-gold vs cool Qinglan mountain mist undertone (never milky grey)
+        vec3 warmHalo = mix(vec3(0.24, 0.10, 0.06), vec3(0.40, 0.28, 0.13), smoothstep(0.38, 0.64, r));
+        vec3 coolHalo = mix(vec3(0.06, 0.13, 0.20), vec3(0.15, 0.32, 0.42), smoothstep(0.38, 0.64, r));
+        vec3 mistCol = mix(warmHalo, coolHalo, uCoolMix);
+        vec3 shadowCol = vec3(0.012, 0.015, 0.022);
+
+        float totalAlpha = clamp(aoAlpha + haloAlpha, 0.0, 0.88);
+        float glowShare = haloAlpha / max(0.0001, aoAlpha + haloAlpha);
+        vec3 finalCol = mix(shadowCol, mistCol, glowShare);
+
+        gl_FragColor = vec4(finalCol, totalAlpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), material);
+  mesh.name = 'Studio_Floor_Mist_Halo';
+  mesh.rotation.x = -Math.PI * 0.5;
+  mesh.position.y = -0.345;
+  return { mesh, material };
+}
+
 export function createVitrineStudio({
   state,
   getActiveItem,
@@ -121,14 +597,20 @@ export function createVitrineStudio({
   let scene: THREE.Scene | null = null;
   let camera: THREE.PerspectiveCamera | null = null;
   let pmremRT: THREE.WebGLRenderTarget | null = null;
-  let plinthTopTex: THREE.CanvasTexture | null = null;
+  let envLightMode: VitrineLightMode | null = null;
+  let plinthTopMaps: PlinthTopMaps = { map: null, roughnessMap: null, bumpMap: null };
   let pbrMaps: VitrinePbrMaps = {};
   let keyLight: THREE.DirectionalLight | null = null;
   let rimLight: THREE.DirectionalLight | null = null;
   let fillLight: THREE.DirectionalLight | null = null;
   let hemiLight: THREE.HemisphereLight | null = null;
+  let floorHaloMesh: THREE.Mesh | null = null;
+  let floorHaloMat: THREE.ShaderMaterial | null = null;
   let plinthGroup: THREE.Group | null = null;
   let flightStandGroup: THREE.Group | null = null;
+  let flightStandFallback: THREE.Group | null = null;
+  let flightStandModelWrap: THREE.Group | null = null;
+  let flightStandLoaded = false;
   let modelStage: THREE.Group | null = null;
   let gltfLoader: GLTFLoader | null = null;
   let resizeObserver: ResizeObserver | null = null;
@@ -221,6 +703,106 @@ export function createVitrineStudio({
     activeMovables = [];
   }
 
+  function loadCachedGlb(url: string): Promise<THREE.Group> {
+    const cached = glbCache.get(url);
+    if (cached) return Promise.resolve(cached);
+    let pending = glbPending.get(url);
+    if (!pending) {
+      pending = new Promise<THREE.Group>((resolve, reject) => {
+        if (!gltfLoader) {
+          reject(new Error('GLTF loader unavailable'));
+          return;
+        }
+        gltfLoader.load(
+          url,
+          (gltf) => {
+            glbPending.delete(url);
+            if (!gltf || !gltf.scene) {
+              reject(new Error('Empty GLTF scene'));
+              return;
+            }
+            if (state.disposed) {
+              disposeObjectResources(gltf.scene, { disposeGeometry: true, onlyShopOwned: false });
+              reject(new Error('Disposed'));
+              return;
+            }
+            glbCache.set(url, gltf.scene);
+            resolve(gltf.scene);
+          },
+          undefined,
+          (err) => {
+            glbPending.delete(url);
+            reject(err instanceof Error ? err : new Error('GLB load failed'));
+          },
+        );
+      });
+      glbPending.set(url, pending);
+    }
+    return pending;
+  }
+
+  function applyFinishToFeishuStand(finishId: string): void {
+    if (!flightStandModelWrap || !flightStandLoaded) return;
+    disposeObjectResources(flightStandModelWrap, { disposeGeometry: false, onlyShopOwned: true });
+    const matPicker = buildFeishuStandMaterials(finishId, pbrMaps);
+    flightStandModelWrap.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const objData = mesh.userData as VitrineSceneUserData;
+      if (!objData.origMatName) {
+        const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        objData.origMatName = m?.name || '';
+      }
+      mesh.material = matPicker(mesh.name || '', objData.origMatName);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    });
+  }
+
+  function mountFeishuStandScene(parsedStand: THREE.Group, finishId: string): void {
+    if (!flightStandModelWrap || !flightStandFallback || state.disposed) return;
+    disposeObjectResources(flightStandModelWrap, { disposeGeometry: false, onlyShopOwned: true });
+    flightStandModelWrap.clear();
+
+    const clone = parsedStand.clone(true);
+    clone.position.set(0, 0, 0);
+    clone.scale.setScalar(1.0);
+    flightStandModelWrap.add(clone);
+    flightStandLoaded = true;
+    applyFinishToFeishuStand(finishId);
+    flightStandFallback.visible = false;
+    flightStandModelWrap.visible = true;
+    renderOneFrame();
+  }
+
+  function ensureFeishuStandLoaded(finishId: string): void {
+    if (!flightStandModelWrap || !gltfLoader) return;
+    if (flightStandLoaded) {
+      applyFinishToFeishuStand(finishId);
+      if (flightStandFallback) flightStandFallback.visible = false;
+      flightStandModelWrap.visible = true;
+      return;
+    }
+    const standUrl = sanitizeGlbUrl(FEISHU_STAND_GLB_URL);
+    if (!standUrl) return;
+    const cached = glbCache.get(standUrl);
+    if (cached) {
+      mountFeishuStandScene(cached, finishId);
+      return;
+    }
+    void loadCachedGlb(standUrl).then(
+      (standScene) => {
+        if (state.disposed) return;
+        const curItem = activeModelItem || getActiveItem();
+        const curFin = curItem ? (getSelectedFinish(curItem)?.id ?? finishId) : finishId;
+        mountFeishuStandScene(standScene, curFin);
+      },
+      () => {
+        // Keep sleek procedural Ming bronze cloud-cradle fallback visible if stand GLB fails.
+      },
+    );
+  }
+
   function handleVisibilityChange(): void {
     if (typeof document !== 'undefined' && !document.hidden && state.inView && !state.disposed) {
       wakeLoop();
@@ -235,7 +817,7 @@ export function createVitrineStudio({
     }
   }
 
-  function rebuildEnvironment(): void {
+  function rebuildEnvironment(mode: VitrineLightMode = state.lightMode): void {
     if (!renderer || !scene || isSoftwareGL) return;
     if (pmremRT) {
       try {
@@ -245,11 +827,14 @@ export function createVitrineStudio({
       }
       pmremRT = null;
     }
-    // Custom Dark-Museum Luxury Softbox Studio PMREM
+    const cool = mode === 'cool';
+    // Custom Palace Museum Dark-Gallery Feathered Softbox Studio PMREM
     const pmremGen = new THREE.PMREMGenerator(renderer);
     const studioScene = new THREE.Scene();
-    studioScene.background = new THREE.Color(0x0b0e15);
-    const addStrip = (
+    studioScene.background = new THREE.Color(cool ? 0x090f17 : 0x0b0e14);
+    const softboxTex = createFeatheredSoftboxTexture();
+
+    const addSoftbox = (
       w: number,
       h: number,
       colorHex: number,
@@ -261,28 +846,68 @@ export function createVitrineStudio({
         new THREE.PlaneGeometry(w, h),
         new THREE.MeshBasicMaterial({
           color: new THREE.Color(colorHex).multiplyScalar(intensity),
+          map: softboxTex,
           side: THREE.DoubleSide,
+          transparent: Boolean(softboxTex),
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
         }),
       );
       m.position.set(pos[0], pos[1], pos[2]);
       m.lookAt(lookAtTarget[0], lookAtTarget[1], lookAtTarget[2]);
       studioScene.add(m);
     };
-    addStrip(3.8, 9.5, 0xfff2da, 5.8, [7.2, 4.6, 5.6], [0, 0.8, 0]);
-    addStrip(8.0, 5.5, 0xedf4ff, 3.0, [0.0, 8.6, 1.0], [0, 0.5, 0]);
-    addStrip(2.8, 8.5, 0xffd07a, 6.4, [-6.4, 3.8, -5.8], [0, 0.8, 0]);
-    addStrip(4.6, 6.0, 0x8fc0d8, 2.2, [-6.8, 2.2, 4.6], [0, 0.7, 0]);
-    addStrip(14.0, 14.0, 0x1e2530, 0.7, [0, -5.2, 0], [0, 0, 0]);
 
-    pmremRT = pmremGen.fromScene(studioScene, 0.032);
+    // 1. Broad architectural overhead gallery skylight strip
+    addSoftbox(
+      11.0,
+      7.5,
+      cool ? 0xdcf0ff : 0xf7eee0,
+      cool ? 2.75 : 2.6,
+      [0.0, 9.2, 0.8],
+      [0, 0.5, 0],
+    );
+    // 2. Feathered primary key softbox (warm ivory-gold vs crisp Qinglan mountain daylight)
+    addSoftbox(
+      5.4,
+      9.5,
+      cool ? 0xd8ecff : 0xffeccf,
+      cool ? 4.4 : 4.8,
+      [6.8, 5.4, 5.4],
+      [0, 0.75, 0],
+    );
+    // 3. Sculpting back-rim diffuser (burnished gold kick vs celadon mountain rim)
+    addSoftbox(
+      4.0,
+      8.8,
+      cool ? 0x7ac5e0 : 0xffcb72,
+      cool ? 5.2 : 5.6,
+      [-6.2, 4.4, -5.6],
+      [0, 0.75, 0],
+    );
+    // 4. Elevated gentle celadon shadow fill (raised to Y=4.2 so it never paints a blue band on plinth wall)
+    addSoftbox(
+      5.6,
+      5.8,
+      cool ? 0x8cc8e0 : 0x7daec6,
+      cool ? 2.1 : 1.3,
+      [-6.4, 4.2, 4.4],
+      [0, 0.85, 0],
+    );
+    // 5. Subtle museum dark-wood floor bounce
+    addSoftbox(14.0, 14.0, cool ? 0x162432 : 0x261f18, 0.55, [0, -5.2, 0], [0, 0, 0]);
+
+    pmremRT = pmremGen.fromScene(studioScene, 0.044);
     studioScene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
       if (mesh.material && !Array.isArray(mesh.material)) mesh.material.dispose();
     });
+    if (softboxTex) softboxTex.dispose();
     pmremGen.dispose();
     scene.environment = pmremRT.texture;
-    scene.environmentIntensity = 1.06;
+    scene.environmentIntensity = cool ? 1.04 : 1.02;
+    envLightMode = mode;
   }
 
   function stopLoop(): void {
@@ -310,6 +935,14 @@ export function createVitrineStudio({
       stageCleanups.length = 0;
       if (typeof onDisposeExternal === 'function') onDisposeExternal();
       clearActiveModel();
+      if (flightStandModelWrap) {
+        disposeObjectResources(flightStandModelWrap, {
+          disposeGeometry: false,
+          onlyShopOwned: true,
+        });
+        flightStandModelWrap.clear();
+        flightStandLoaded = false;
+      }
       glbPending.clear();
       for (const cachedScene of glbCache.values()) {
         disposeObjectResources(cachedScene, { disposeGeometry: true, onlyShopOwned: false });
@@ -318,14 +951,22 @@ export function createVitrineStudio({
       if (plinthGroup) {
         disposeObjectResources(plinthGroup, { disposeGeometry: true, onlyShopOwned: false });
       }
+      if (floorHaloMesh) {
+        floorHaloMesh.geometry.dispose();
+        floorHaloMesh = null;
+      }
+      if (floorHaloMat) {
+        floorHaloMat.dispose();
+        floorHaloMat = null;
+      }
       if (pmremRT) {
         pmremRT.dispose();
         pmremRT = null;
       }
-      if (plinthTopTex) {
-        plinthTopTex.dispose();
-        plinthTopTex = null;
-      }
+      plinthTopMaps.map?.dispose();
+      plinthTopMaps.roughnessMap?.dispose();
+      plinthTopMaps.bumpMap?.dispose();
+      plinthTopMaps = { map: null, roughnessMap: null, bumpMap: null };
       for (const tx of Object.values(pbrMaps)) {
         if (tx && typeof tx.dispose === 'function') tx.dispose();
       }
@@ -384,7 +1025,7 @@ export function createVitrineStudio({
     );
     renderer.setSize(w, h, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.14;
+    renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = !isSoftwareGL;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -399,8 +1040,10 @@ export function createVitrineStudio({
     listenStage(renderer.domElement, 'webglcontextrestored', () => {
       if (state.disposed) return;
       state.contextLost = false;
-      rebuildEnvironment();
-      if (plinthTopTex) plinthTopTex.needsUpdate = true;
+      rebuildEnvironment(state.lightMode);
+      if (plinthTopMaps.map) plinthTopMaps.map.needsUpdate = true;
+      if (plinthTopMaps.roughnessMap) plinthTopMaps.roughnessMap.needsUpdate = true;
+      if (plinthTopMaps.bumpMap) plinthTopMaps.bumpMap.needsUpdate = true;
       const ud = activeModelWrap?.userData as VitrineSceneUserData | undefined;
       if (ud?.isPostcardExhibit && typeof ud.repaint === 'function') {
         ud.repaint();
@@ -416,14 +1059,14 @@ export function createVitrineStudio({
     camera.position.set(0, 1.35, 5.65);
     camera.lookAt(0, 0.56, 0);
 
-    rebuildEnvironment();
+    rebuildEnvironment(state.lightMode);
     pbrMaps = createVitrinePbrMaps();
 
-    hemiLight = new THREE.HemisphereLight(0xf5e8d2, 0x161d28, 0.52);
+    hemiLight = new THREE.HemisphereLight(0xf6e8d0, 0x1c1916, 0.54);
     scene.add(hemiLight);
 
-    keyLight = new THREE.DirectionalLight(0xfff1d6, 2.45);
-    keyLight.position.set(3.6, 5.4, 4.4);
+    keyLight = new THREE.DirectionalLight(0xfff0d4, 2.48);
+    keyLight.position.set(3.6, 5.5, 4.4);
     keyLight.castShadow = true;
     const shadowRes = isMobileVitrine ? 1024 : 2048;
     keyLight.shadow.mapSize.set(shadowRes, shadowRes);
@@ -437,78 +1080,37 @@ export function createVitrineStudio({
     });
     keyLight.shadow.bias = -0.00018;
     keyLight.shadow.normalBias = 0.036;
+    keyLight.shadow.radius = 2.4;
     scene.add(keyLight);
 
-    rimLight = new THREE.DirectionalLight(0xe4bc6c, 1.85);
-    rimLight.position.set(-4.2, 3.2, -3.8);
+    rimLight = new THREE.DirectionalLight(0xe8be6e, 1.92);
+    rimLight.position.set(-4.2, 3.4, -3.8);
     scene.add(rimLight);
 
-    fillLight = new THREE.DirectionalLight(0x8cb8d4, 0.68);
-    fillLight.position.set(-3.0, 1.7, 3.6);
+    fillLight = new THREE.DirectionalLight(0x8fb5cc, 0.62);
+    fillLight.position.set(-3.2, 2.1, 3.6);
     scene.add(fillLight);
 
-    plinthGroup = new THREE.Group();
-    plinthTopTex = createPlinthTopTexture();
-    const lacquerMat = new THREE.MeshPhysicalMaterial({
-      color: 0x141922,
-      roughness: 0.28,
-      metalness: 0.18,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.24,
-    });
-    const topDiskMat = new THREE.MeshPhysicalMaterial({
-      map: plinthTopTex,
-      roughness: 0.34,
-      metalness: 0.22,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.22,
-    });
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xd4af6a,
-      roughness: 0.26,
-      metalness: 0.88,
-    });
+    // Grounded museum floor shadow-catcher & luminous warm/cool mist halo beneath turntable
+    const floorHalo = createStudioFloorHalo();
+    floorHaloMesh = floorHalo.mesh;
+    floorHaloMat = floorHalo.material;
+    scene.add(floorHaloMesh);
 
-    const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.18, 0.13, 48), [
-      lacquerMat,
-      topDiskMat,
-      lacquerMat,
-    ]);
-    upperDeck.position.y = -0.065;
-    upperDeck.receiveShadow = true;
-
-    const lowerBase = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.28, 0.13, 48), lacquerMat);
-    lowerBase.position.y = -0.195;
-    lowerBase.receiveShadow = true;
-
-    const brassRim = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.014, 12, 64), brassMat);
-    brassRim.rotation.x = Math.PI / 2;
-    brassRim.position.y = -0.002;
-
-    const brassBaseRim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.011, 10, 64), brassMat);
-    brassBaseRim.rotation.x = Math.PI / 2;
-    brassBaseRim.position.y = -0.13;
-
-    plinthGroup.add(upperDeck, lowerBase, brassRim, brassBaseRim);
+    // Sculpted Wudang Ming Lacquer & Cast-Bronze Sumeru Turntable + Engraved Xiantian Bagua Dial
+    plinthTopMaps = createPlinthTopMaps();
+    const builtPlinth = buildSumeruTurntable(plinthTopMaps, pbrMaps);
+    plinthGroup = builtPlinth.group;
     scene.add(plinthGroup);
 
+    // Exhibit #04 Feishu Flight Stand (sleek bronze cloud-cradle fallback + lazy sculpted GLB mount)
     flightStandGroup = new THREE.Group();
-    // Flush magnetic brass flight stand cupping Feishu's belly cleanly at Y=0.568 (ZERO chest impalement!)
-    const standCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, -0.18),
-      new THREE.Vector3(0, 0.24, -0.22),
-      new THREE.Vector3(0, 0.45, -0.1),
-      new THREE.Vector3(0, 0.565, 0.0),
-    ]);
-    const rodMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(standCurve, 24, 0.017, 10, false),
-      brassMat,
-    );
-    const socketMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.04, 24), brassMat);
-    socketMesh.position.set(0, 0.02, -0.18);
-    const cradleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.026, 0.022, 16), brassMat);
-    cradleCap.position.set(0, 0.568, 0.0);
-    flightStandGroup.add(rodMesh, socketMesh, cradleCap);
+    flightStandGroup.name = 'Feishu_Flight_Stand_Root';
+    flightStandFallback = buildProceduralFeishuStandFallback(builtPlinth.bronzeMat);
+    flightStandModelWrap = new THREE.Group();
+    flightStandModelWrap.name = 'Feishu_Stand_Glb_Wrap';
+    flightStandModelWrap.visible = false;
+    flightStandGroup.add(flightStandFallback, flightStandModelWrap);
     flightStandGroup.visible = false;
     plinthGroup.add(flightStandGroup);
 
@@ -672,12 +1274,23 @@ export function createVitrineStudio({
   function applyStudioLighting(): void {
     if (!keyLight || !rimLight || !fillLight || !hemiLight) return;
     const cool = state.lightMode === 'cool';
-    keyLight.color.setHex(cool ? 0xeaf4ff : 0xfff1d6);
-    keyLight.intensity = cool ? 2.28 : 2.52;
-    rimLight.color.setHex(cool ? 0x92c8e0 : 0xe4bc6c);
-    rimLight.intensity = cool ? 1.8 : 1.88;
-    fillLight.color.setHex(cool ? 0xc2dce8 : 0x8cb8d4);
-    hemiLight.color.setHex(cool ? 0xdcebf5 : 0xf5e8d2);
+    if (envLightMode !== state.lightMode) {
+      rebuildEnvironment(state.lightMode);
+    }
+    keyLight.color.setHex(cool ? 0xe2f2ff : 0xfff0d4);
+    keyLight.intensity = cool ? 2.32 : 2.48;
+    rimLight.color.setHex(cool ? 0x7ac4dc : 0xe8be6e);
+    rimLight.intensity = cool ? 2.05 : 1.92;
+    fillLight.color.setHex(cool ? 0x9bc8de : 0x8fb5cc);
+    fillLight.intensity = cool ? 0.78 : 0.62;
+    hemiLight.color.setHex(cool ? 0xd4ebf8 : 0xf6e8d0);
+    hemiLight.groundColor.setHex(cool ? 0x101c26 : 0x1c1916);
+    hemiLight.intensity = cool ? 0.58 : 0.54;
+
+    if (floorHaloMat?.uniforms.uCoolMix) {
+      floorHaloMat.uniforms.uCoolMix.value = cool ? 1.0 : 0.0;
+    }
+
     const stageCol = getStageCol();
     const lightBtn = getLightBtn();
     if (stageCol) stageCol.classList.toggle('light-cool', cool);
@@ -710,6 +1323,9 @@ export function createVitrineStudio({
       mesh.castShadow = true;
       mesh.receiveShadow = true;
     });
+    if (item.camera?.flightStand) {
+      applyFinishToFeishuStand(finishId);
+    }
     renderOneFrame();
   }
 
@@ -819,10 +1435,18 @@ export function createVitrineStudio({
     activeModelWrap = wrap;
     activeModelItem = item;
     modelStage.add(wrap);
-    if (flightStandGroup) flightStandGroup.visible = Boolean(item.camera?.flightStand);
 
     const fin = getSelectedFinish(item);
-    applyFinishToActiveModel(item, fin?.id ?? '');
+    const finId = fin?.id ?? '';
+    const usesFlightStand = Boolean(item.camera?.flightStand);
+    if (flightStandGroup) {
+      flightStandGroup.visible = usesFlightStand;
+      if (usesFlightStand) {
+        ensureFeishuStandLoaded(finId);
+      }
+    }
+
+    applyFinishToActiveModel(item, finId);
 
     state.exploded = false;
     state.explodeVal = 0;
@@ -867,36 +1491,7 @@ export function createVitrineStudio({
     const shortTitle = (item.title.split('·')[0] ?? item.title).trim();
     setLoaderState(`正在入柜《${shortTitle}》3D 原模…`, { spinner: true, retry: false });
 
-    let pendingPromise = glbPending.get(url);
-    if (!pendingPromise) {
-      pendingPromise = new Promise<THREE.Group>((resolve, reject) => {
-        gltfLoader?.load(
-          url,
-          (gltf) => {
-            glbPending.delete(url);
-            if (!gltf || !gltf.scene) {
-              reject(new Error('Empty GLTF scene'));
-              return;
-            }
-            if (state.disposed) {
-              disposeObjectResources(gltf.scene, { disposeGeometry: true, onlyShopOwned: false });
-              reject(new Error('Disposed'));
-              return;
-            }
-            glbCache.set(url, gltf.scene);
-            resolve(gltf.scene);
-          },
-          undefined,
-          (err) => {
-            glbPending.delete(url);
-            reject(err instanceof Error ? err : new Error('GLB load failed'));
-          },
-        );
-      });
-      glbPending.set(url, pendingPromise);
-    }
-
-    void pendingPromise.then(
+    void loadCachedGlb(url).then(
       (sceneObj) => {
         if (state.disposed || seq !== loadSeq) return;
         mountParsedModel(item, sceneObj);

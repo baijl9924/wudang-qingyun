@@ -128,6 +128,8 @@ export function createAtlasAndRoutesController({
   let lightboxIdx = -1;
   let lbReturnFocusEl: Element | null = null;
   let routesData: RoutesData | null = null;
+  let atlasLoaded = false;
+  let routesLoaded = false;
   let dataLoaded = false;
   let dataLoadPromise: Promise<void> | null = null;
   let epilogueDataObserver: IntersectionObserver | null = null;
@@ -980,66 +982,91 @@ export function createAtlasAndRoutesController({
   }
 
   /* ---------- Deferred JSON Fetch (only within 800px of Epilogue or on scrollToEpilogue) ---------- */
-  function ensureEpilogueDataLoaded(): Promise<void> {
-    if (disposed) return Promise.resolve();
-    if (epilogueDataObserver) {
-      epilogueDataObserver.disconnect();
-      epilogueDataObserver = null;
+  function safeFetchJsonSource(url: string): Promise<Response | null> {
+    try {
+      return Promise.resolve(fetchFn(url)).catch(() => null);
+    } catch {
+      return Promise.resolve(null);
     }
+  }
+
+  function ensureEpilogueDataLoaded(): Promise<void> {
+    if (disposed || dataLoaded) return Promise.resolve();
     if (dataLoadPromise) return dataLoadPromise;
-    dataLoadPromise = (async () => {
+    let settled = false;
+    let pending: Promise<void> | null = null;
+    pending = (async () => {
       try {
         const [atlasRes, routesRes] = await Promise.all([
-          fetchFn('/real_v7/wudang_atlas.json'),
-          fetchFn('/data/wudang-routes.json'),
+          atlasLoaded ? Promise.resolve(null) : safeFetchJsonSource('/real_v7/wudang_atlas.json'),
+          routesLoaded ? Promise.resolve(null) : safeFetchJsonSource('/data/wudang-routes.json'),
         ]);
         if (disposed) return;
 
-        let rawItems: AtlasItemRaw[] = [];
-        if (atlasRes.ok) {
-          const atlasJson = (await atlasRes.json()) as { items?: AtlasItemRaw[] };
-          rawItems = Array.isArray(atlasJson.items) ? atlasJson.items : [];
+        if (!atlasLoaded && atlasRes?.ok) {
+          try {
+            const atlasJson = (await atlasRes.json()) as { items?: AtlasItemRaw[] };
+            if (disposed) return;
+            const rawItems = Array.isArray(atlasJson.items) ? atlasJson.items : [];
+            atlasItems = rawItems
+              .filter((it) => Boolean(sanitizeImagePath(it.img)))
+              .map((it): AtlasItem => {
+                const filter = mapAtlasItemFilter(it);
+                const altM = parseAltitudeM(it, filter);
+                return {
+                  id: it.id ?? '',
+                  img: sanitizeImagePath(it.img),
+                  act: it.act ?? '',
+                  category: it.category ?? '',
+                  title: it.title ?? '',
+                  place: it.place ?? '',
+                  artist: it.artist ?? '',
+                  license: it.license ?? '',
+                  credit: it.credit ?? '',
+                  width: Number(it.width) || 1600,
+                  height: Number(it.height) || 1200,
+                  _filter: filter,
+                  _altM: altM,
+                };
+              })
+              .sort((a, b) => a._altM - b._altM);
+            atlasLoaded = true;
+            buildGalleryChrome();
+          } catch {
+            // Keep atlasLoaded false so a subsequent retry can recover from malformed JSON.
+          }
         }
 
-        atlasItems = rawItems
-          .filter((it) => Boolean(sanitizeImagePath(it.img)))
-          .map((it): AtlasItem => {
-            const filter = mapAtlasItemFilter(it);
-            const altM = parseAltitudeM(it, filter);
-            return {
-              id: it.id ?? '',
-              img: sanitizeImagePath(it.img),
-              act: it.act ?? '',
-              category: it.category ?? '',
-              title: it.title ?? '',
-              place: it.place ?? '',
-              artist: it.artist ?? '',
-              license: it.license ?? '',
-              credit: it.credit ?? '',
-              width: Number(it.width) || 1600,
-              height: Number(it.height) || 1200,
-              _filter: filter,
-              _altM: altM,
-            };
-          })
-          .sort((a, b) => a._altM - b._altM);
-
-        if (routesRes.ok) {
-          routesData = (await routesRes.json()) as RoutesData;
+        if (!routesLoaded && routesRes?.ok) {
+          try {
+            const parsedRoutes = (await routesRes.json()) as RoutesData;
+            if (disposed) return;
+            routesData = parsedRoutes;
+            routesLoaded = true;
+            renderTravelAccordion(routesData);
+            renderFooterMeta(routesData);
+          } catch {
+            // Keep routesLoaded false so a subsequent retry can recover from malformed JSON.
+          }
         }
+
         if (disposed) return;
-        dataLoaded = true;
-        buildGalleryChrome();
-        if (routesData) {
-          renderTravelAccordion(routesData);
-          renderFooterMeta(routesData);
+        dataLoaded = atlasLoaded && routesLoaded;
+        if (dataLoaded && epilogueDataObserver) {
+          epilogueDataObserver.disconnect();
+          epilogueDataObserver = null;
         }
-      } catch {
-        dataLoaded = false;
-        dataLoadPromise = null;
+      } finally {
+        settled = true;
+        if (dataLoadPromise === pending && !dataLoaded) {
+          dataLoadPromise = null;
+        }
       }
     })();
-    return dataLoadPromise;
+    if (!settled) {
+      dataLoadPromise = pending;
+    }
+    return pending;
   }
 
   // Viewport-proximity lazy triggers (zero cold-start fetches or vitrine WebGL init!)

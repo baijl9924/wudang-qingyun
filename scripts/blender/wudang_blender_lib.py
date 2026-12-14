@@ -1194,11 +1194,15 @@ def export_all_formats(mesh_objs, out_base, export_stl=True, save_blend=True):
         kw['export_attributes'] = True
     if 'export_extras' in props:
         kw['export_extras'] = True
+    if 'export_meshopt_compression_enable' in props:
+        kw['export_meshopt_compression_enable'] = True
+    if 'export_meshopt_extension' in props:
+        kw['export_meshopt_extension'] = 'EXT_meshopt_compression'
 
     bpy.ops.export_scene.gltf(**kw)
 
     stl_path = None
-    if export_stl:
+    if export_stl and os.environ.get("WUDANG_SKIP_STL") != "1":
         stl_path = f"{out_base}.stl"
         try:
             bpy.ops.wm.stl_export(filepath=stl_path, export_selected_objects=True, apply_modifiers=True)
@@ -1209,7 +1213,7 @@ def export_all_formats(mesh_objs, out_base, export_stl=True, save_blend=True):
                 stl_path = None
 
     blend_path = None
-    if save_blend:
+    if save_blend and os.environ.get("WUDANG_SKIP_BLEND") != "1":
         blend_path = f"{out_base}.blend"
         bpy.ops.wm.save_as_mainfile(filepath=blend_path)
 

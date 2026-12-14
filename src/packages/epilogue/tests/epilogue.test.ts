@@ -681,4 +681,139 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       restoreImage();
     }
   });
+
+  it('recovers independently from partial routes 503 failure without re-fetching atlas or resetting gallery position', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const atlasJson = readPublicJson('real_v7/wudang_atlas.json');
+    const routesJson = readPublicJson('data/wudang-routes.json');
+    const figurinesJson = readPublicJson('data/wudang-figurines.json');
+    const requestedUrls: string[] = [];
+    let routesHealthy = false;
+
+    const fetchFn: EpilogueFetchFn = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      requestedUrls.push(url);
+      if (url === '/real_v7/wudang_atlas.json') {
+        return { ok: true, status: 200, json: async () => atlasJson } as Response;
+      }
+      if (url === '/data/wudang-routes.json') {
+        if (!routesHealthy) {
+          return { ok: false, status: 503, json: async () => ({}) } as Response;
+        }
+        return { ok: true, status: 200, json: async () => routesJson } as Response;
+      }
+      if (url === '/data/wudang-figurines.json') {
+        return { ok: true, status: 200, json: async () => figurinesJson } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    };
+
+    try {
+      const atelier = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+
+      // First attempt: atlas succeeds (200), routes fails (503) -> gallery renders, dataLoaded stays false
+      atelier.ensureEpiloguePreloaded();
+      await vi.waitFor(() => {
+        expect(atelier.getState().atlasTotal).toBe(34);
+      });
+      await Promise.resolve();
+
+      expect(atelier.getState().dataLoaded).toBe(false);
+      expect(atelier.getState().routesCount).toBe(0);
+      expect(document.querySelectorAll('#wcatComb i').length).toBe(34);
+      expect(document.querySelectorAll('#epiAccordionList .epi-acc-item').length).toBe(0);
+
+      // Navigate gallery away from index 1 so we can prove retry does not reset catCur
+      const chapters = document.querySelectorAll<HTMLButtonElement>('#wcatChapters .wcat-ch-btn');
+      chapters[3]?.click();
+      await vi.waitFor(() => {
+        expect(document.getElementById('wcatRuler')!.getAttribute('aria-valuenow')).not.toBe('1');
+      });
+      const selectedBeforeRetry = document
+        .getElementById('wcatRuler')!
+        .getAttribute('aria-valuenow');
+
+      // Second attempt after transient outage clears: only routes is re-fetched
+      routesHealthy = true;
+      atelier.ensureEpiloguePreloaded();
+      await vi.waitFor(() => {
+        expect(atelier.getState().dataLoaded).toBe(true);
+      });
+
+      expect(atelier.getState().routesCount).toBe(2);
+      expect(document.querySelectorAll('#epiAccordionList .epi-acc-item').length).toBe(5);
+      expect(document.getElementById('wcatRuler')!.getAttribute('aria-valuenow')).toBe(
+        selectedBeforeRetry,
+      );
+      expect(requestedUrls.filter((u) => u === '/real_v7/wudang_atlas.json')).toHaveLength(1);
+      expect(requestedUrls.filter((u) => u === '/data/wudang-routes.json')).toHaveLength(2);
+
+      // Third attempt once dataLoaded === true issues zero additional atlas/routes fetches
+      const countAfterLoaded = requestedUrls.length;
+      atelier.ensureEpiloguePreloaded();
+      await Promise.resolve();
+      expect(requestedUrls.length).toBe(countAfterLoaded);
+
+      atelier.dispose();
+    } finally {
+      restoreImage();
+    }
+  });
+
+  it('mounts #epiShopSection before scrolling in gotoShop() and invokes onModalOpened before focus capture', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+
+    try {
+      const triggerBtn = document.createElement('button');
+      triggerBtn.id = 'externalTriggerBtn';
+      const inspectCloseBtn = document.createElement('button');
+      inspectCloseBtn.id = 'simulatedInspectCloseBtn';
+      document.body.append(triggerBtn, inspectCloseBtn);
+
+      const onModalOpened = vi.fn(() => {
+        // Simulates closeDrawer() restoring focus to the underlying trigger before modal captures return focus
+        triggerBtn.focus();
+      });
+
+      const atelier = mountEpilogueAtelier({
+        audio: createStubAudio(),
+        fetchFn,
+        onModalOpened,
+      });
+
+      const shopEl = document.getElementById('epiShopSection')!;
+      expect(shopEl.children.length).toBe(0);
+
+      let childCountAtScroll = -1;
+      shopEl.scrollIntoView = vi.fn(() => {
+        childCountAtScroll = shopEl.children.length;
+      });
+
+      await atelier.gotoShop();
+      expect(atelier.getState().shopState?.loaded).toBe(true);
+      expect(document.querySelectorAll('#figShelfRail .fig-shelf-tab').length).toBe(5);
+      expect(shopEl.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(childCountAtScroll).toBeGreaterThan(0);
+
+      // onModalOpened fires when #shichenModal opens, and closing restores focus to triggerBtn (not inspectCloseBtn)
+      inspectCloseBtn.focus();
+      expect(document.activeElement).toBe(inspectCloseBtn);
+      atelier.openShichenModal();
+      expect(onModalOpened).toHaveBeenCalledTimes(1);
+      expect(atelier.getState().modalOpen).toBe(true);
+
+      atelier.closeShichenModal();
+      expect(atelier.getState().modalOpen).toBe(false);
+      expect(document.activeElement).toBe(triggerBtn);
+
+      atelier.dispose();
+    } finally {
+      restoreImage();
+    }
+  });
 });
