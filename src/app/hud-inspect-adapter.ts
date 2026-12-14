@@ -635,13 +635,17 @@ export function createHudInspectAdapter({
   }
 
   function inspectTaijiMaster(): void {
+    const mp = cloudIp?.MASTER_POS;
+    const mx = mp ? mp.x : -14.2;
+    const my = mp ? mp.y : 1.45;
+    const mz = mp ? mp.z : -46.8;
     openStaticInspect({
       kind: 'taiji_master',
       id: TAIJI_MASTER_INFO.id,
       viewP: 0.14,
       info: TAIJI_MASTER_INFO,
-      camPos: new THREE.Vector3(-9.2, 3.65, -31.8),
-      lookPos: new THREE.Vector3(-15.2, 4.35, -41.5),
+      camPos: new THREE.Vector3(mx + 6.0, my + 1.3, mz + 9.7),
+      lookPos: new THREE.Vector3(mx, my + 2.0, mz),
       onEnter: () => {
         state.interaction.masterSeen = true;
         cloudIp?.triggerTaijiMasterPulse?.();
@@ -1355,7 +1359,8 @@ export function createHudInspectAdapter({
           hideTag(item);
           continue;
         }
-        projVec.set(-15.2, 6.85, -41.5);
+        const mp = cloudIp.MASTER_POS;
+        projVec.set(mp.x, mp.y + 4.5, mp.z);
         maxDist = 44.0;
         minDist = 14.0;
       } else if (item.kind === 'taiji_cloud') {

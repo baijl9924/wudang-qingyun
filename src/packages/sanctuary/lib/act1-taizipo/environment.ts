@@ -895,7 +895,7 @@ export function buildMountainEnvironment({
     scene.add(heroKarstPlate);
     mountainMats.push(heroKarstMat);
 
-    // 3. Towering Sunlit Golden Fractured Wudang Karst Gorge Cliffs & Overhanging Bonsai Crag rising dramatically out of billowing left-valley cloud-sea mist!
+    // 3. Towering Sunlit Golden Fractured Wudang Karst Gorge Cliffs pushed cleanly behind CloudSeaTaijiMaster (x ≈ -22) so walk-by sightlines & click-inspect never clip!
     const leftCanyonMat = makeKarstPlateMat({
       tex: canyonCliffTex,
       flipX: true,
@@ -905,9 +905,9 @@ export function buildMountainEnvironment({
       act1Only: true,
       edgeSoft: 0.12,
     });
-    const foreCanyonWall = new THREE.Mesh(new THREE.PlaneGeometry(38, 16.0), leftCanyonMat);
-    foreCanyonWall.position.set(-14.8, 2.3, -15.5);
-    foreCanyonWall.rotation.y = Math.PI * 0.5 - 0.12;
+    const foreCanyonWall = new THREE.Mesh(new THREE.PlaneGeometry(40, 19.0), leftCanyonMat);
+    foreCanyonWall.position.set(-21.8, 3.0, -16.0);
+    foreCanyonWall.rotation.y = Math.PI * 0.5 - 0.08;
     foreCanyonWall.renderOrder = -2;
     scene.add(foreCanyonWall);
     mountainMats.push(leftCanyonMat);
@@ -921,9 +921,9 @@ export function buildMountainEnvironment({
       act1Only: true,
       edgeSoft: 0.12,
     });
-    const midCanyonWall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16.4), midCanyonMat);
-    midCanyonWall.position.set(-15.4, 2.4, -35.5);
-    midCanyonWall.rotation.y = Math.PI * 0.5 - 0.16;
+    const midCanyonWall = new THREE.Mesh(new THREE.PlaneGeometry(44, 20.0), midCanyonMat);
+    midCanyonWall.position.set(-22.8, 3.2, -40.5);
+    midCanyonWall.rotation.y = Math.PI * 0.5 - 0.08;
     midCanyonWall.renderOrder = -2;
     scene.add(midCanyonWall);
     mountainMats.push(midCanyonMat);
@@ -936,11 +936,11 @@ export function buildMountainEnvironment({
     scene.add(foreLeftPine);
     mountainMats.push(foreLeftPineMat);
 
-    // Crisp dark-emerald sculptural gnarled Wudang cliff pines hugging the rock crags & overhanging beside the left stair edge (ZERO pale washed-out card look!)
+    // Crisp dark-emerald sculptural gnarled Wudang cliff pines hugging the rock crags beside the left stair edge (kept cleanly east of CloudSeaTaijiMaster sightlines!)
     const midCragPineMat = makePhotoCypressMat(cypressLeftTex, 0.06, 0.98);
-    const midCragPine = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 6.2), midCragPineMat);
-    midCragPine.position.set(-9.6, 3.3, -44.5);
-    midCragPine.rotation.y = 0.42;
+    const midCragPine = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 5.8), midCragPineMat);
+    midCragPine.position.set(-8.2, 3.25, -46.6);
+    midCragPine.rotation.y = 0.36;
     midCragPine.renderOrder = -1;
     scene.add(midCragPine);
     mountainMats.push(midCragPineMat);

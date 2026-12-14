@@ -157,8 +157,8 @@ export function buildCloudIpApparitions({
      Positioned squarely along the sightline through the open 6.8m colonnade
      bay (z = -26.2 .. -33.0) for unobstructed Song-garden '框景 / 借景' framing.
      ========================================================================== */
-  // Restore exact origin/main coordinates (-15.2, 2.35, -41.5) matching hud-inspect-adapter.ts lookPos (-15.2, 4.35, -41.5) for 0° click-inspect alignment!
-  const MASTER_POS = new THREE.Vector3(-15.2, 2.35, -41.5);
+  // Framed squarely through the open 6.8m colonnade bay (z = -26.2..-33.0) at p=0.09..0.185 (including Taizipo p=0.16 hero stop), below the corridor eave lip & 0° synced with hud-inspect-adapter.ts!
+  const MASTER_POS = new THREE.Vector3(-14.2, 1.45, -46.8);
   const masterVignette = new THREE.Group();
   masterVignette.name = 'CloudSeaTaijiMaster';
   masterVignette.position.copy(MASTER_POS);
@@ -265,8 +265,8 @@ export function buildCloudIpApparitions({
     masterQiPhase += dt * (0.85 + masterPulse * 0.65);
 
     const distFade = inAct1View
-      ? THREE.MathUtils.smoothstep(-camera.position.z, 24.0, 30.0) *
-        (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 36.0, 44.0))
+      ? THREE.MathUtils.smoothstep(-camera.position.z, 1.5, 9.0) *
+        (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 35.0, 44.0))
       : 0.0;
     const breath = 0.88 + 0.12 * Math.sin(t * 0.48);
     const targetOp = isInspecting ? 1.0 : Math.min(1.0, distFade * breath + masterPulse * 0.25);
