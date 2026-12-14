@@ -134,12 +134,12 @@ describe('sanctuary deep module', () => {
     });
     expect(acts34.group).toBeInstanceOf(THREE.Group);
 
-    // Verify upgraded Act 4 Auspicious Cranes: 7 cranes, 5 sculpted meshes each, volumetric wings & zero NaN
+    // Verify upgraded Act 4 Auspicious Cranes: 7 cranes, 4 sculpted meshes each (body+legs merged), volumetric wings & zero NaN
     const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes');
     expect(cranesGroup).toBeInstanceOf(THREE.Group);
     expect(cranesGroup?.children.length).toBe(7);
     const sampleCrane = cranesGroup?.children[0];
-    expect(sampleCrane?.children.length).toBe(5);
+    expect(sampleCrane?.children.length).toBe(4);
     const wingMesh = sampleCrane?.children[0] as THREE.Mesh | undefined;
     const bodyMesh = sampleCrane?.children[1] as THREE.Mesh | undefined;
     const surfaceAttr = wingMesh?.geometry.getAttribute('aSurface');
@@ -1917,5 +1917,81 @@ describe('sanctuary deep module', () => {
     // Disposing zixiaoDiorama must NOT dispose shared cached nanyan_cliff_pine geometry
     zixiao.dispose();
     expect(pineDisposeSpy).not.toHaveBeenCalled();
+  });
+
+  it('optimizes Acts 3-4 triplanar guards, instanced summit clouds, crane merge, and Feishu StandardMaterials', () => {
+    const scene = new THREE.Scene();
+    const fogAct1 = new THREE.Color(0xc5d2d8);
+    const { loadTex } = createStubTexLoader();
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+    });
+
+    // Triplanar shaders guard negligible axis samples (> 0.02) and karstCliffMat is opaque (Early-Z)
+    let sawStoneTriplanarGuard = false;
+    let sawCrimsonTriplanarGuard = false;
+    let sawKarstOpaqueAndGuarded = false;
+    let instancedCloudRingCount = 0;
+    let uninstancedCloudRingCount = 0;
+    acts34.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
+        const fs = obj.material.fragmentShader;
+        if (fs.includes('onStair3') && fs.includes('tw.x > 0.02')) sawStoneTriplanarGuard = true;
+        if (fs.includes('isRightGallery') && fs.includes('tw.x > 0.02')) {
+          sawCrimsonTriplanarGuard = true;
+        }
+        if (
+          fs.includes('uRockMap') &&
+          fs.includes('tw.x > 0.02') &&
+          obj.material.transparent === false
+        ) {
+          sawKarstOpaqueAndGuarded = true;
+        }
+        if (fs.includes('sunCrest') && fs.includes('midPuff')) {
+          if (obj instanceof THREE.InstancedMesh) instancedCloudRingCount += 1;
+          else uninstancedCloudRingCount += 1;
+        }
+      }
+    });
+    expect(sawStoneTriplanarGuard).toBe(true);
+    expect(sawCrimsonTriplanarGuard).toBe(true);
+    expect(sawKarstOpaqueAndGuarded).toBe(true);
+    expect(instancedCloudRingCount).toBeGreaterThanOrEqual(2);
+    expect(instancedCloudRingCount).toBeLessThanOrEqual(6);
+    expect(uninstancedCloudRingCount).toBe(0);
+
+    // Each Act 4 crane merges body+legs -> 4 meshes per crane instead of 5
+    const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes') as THREE.Group;
+    expect(cranesGroup.children.length).toBe(7);
+    expect((cranesGroup.children[0] as THREE.Group).children.length).toBe(4);
+
+    // Feishu detail materials avoid MeshPhysicalMaterial clearcoat/sheen compile stalls
+    const cloudIp = buildCloudIpApparitions({
+      scene,
+      fogAct1,
+      interactables: [],
+      isMobile: false,
+      onUnlockWonder: vi.fn(),
+      onPlayFoley: vi.fn(),
+    });
+    for (const f of cloudIp.feishuFlock) {
+      for (const m of [...f.detailMats.all, ...f.groundDetailMats.all]) {
+        expect(m instanceof THREE.MeshPhysicalMaterial).toBe(false);
+      }
+    }
+    cloudIp.dispose();
   });
 });

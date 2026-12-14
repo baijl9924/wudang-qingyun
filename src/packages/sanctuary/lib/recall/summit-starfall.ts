@@ -755,7 +755,7 @@ export function createSummitStarfall({
     // 1. Northern Seven Mansions star-vein charge pulse (85.5% -> 88.2%)
     const veinOp = smooth(p, 0.855, 0.86) * (1 - smooth(p, 0.875, 0.884));
     veinLine.visible = veinOp > 0.005;
-    if (!sourceCaptured || veinLine.visible) {
+    if (!sourceCaptured) {
       syncConstellation();
     }
     if (veinLine.visible) {
@@ -815,7 +815,6 @@ export function createSummitStarfall({
         ep.needsUpdate = true;
         el.needsUpdate = true;
         emberMat.uniforms.uOpacity!.value = starVis * 0.88;
-        emberMat.uniforms.uPixelRatio!.value = getSafePixelRatio();
       }
     }
 
@@ -841,7 +840,6 @@ export function createSummitStarfall({
       riseMat.uniforms.uOpacity!.value = riseOp * (0.86 + 0.18 * Math.sin(converge * Math.PI));
       riseMat.uniforms.uSweepR!.value = sweepRadius;
       riseMat.uniforms.uConverge!.value = converge;
-      riseMat.uniforms.uPixelRatio!.value = getSafePixelRatio();
     }
 
     // 5. Sleek needle-tapered cyan-to-gold converging spirit filaments & starlight tips pouring INTO roof crown!

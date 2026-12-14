@@ -598,16 +598,17 @@ export function createSummitBeamsPhantom({
   spiralGroup.add(silkMeshA, silkMeshB);
   tiltGroup.add(spiralGroup);
 
-  // 32 Ascending Mortise Stardust Pearls rising gently around the interlocking beams
+  // 32 Ascending Mortise Stardust Pearls animated purely on GPU (zero per-frame buffer uploads)
   const SPARK_N = 32;
   const sparkPos = new Float32Array(SPARK_N * 3);
   const sparkSeed = new Float32Array(SPARK_N);
   for (let i = 0; i < SPARK_N; i++) sparkSeed[i] = (i * 0.6180339) % 1;
   const sparkGeo = new THREE.BufferGeometry();
-  const sparkPosAttr = new THREE.BufferAttribute(sparkPos, 3);
-  sparkGeo.setAttribute('position', sparkPosAttr);
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
   sparkGeo.setAttribute('aSeed', new THREE.BufferAttribute(sparkSeed, 1));
   const sparkUniforms = {
+    uTime: sharedUniforms.uTime,
+    uMotion: sharedUniforms.uMotion,
     uOpacity: { value: 0 },
     uPixelRatio: { value: getSafePixelRatio() },
   };
@@ -619,11 +620,18 @@ export function createSummitBeamsPhantom({
     uniforms: sparkUniforms,
     vertexShader: /* glsl */ `
       attribute float aSeed;
+      uniform float uTime;
+      uniform float uMotion;
       uniform float uPixelRatio;
       varying float vSeed;
       void main() {
         vSeed = aSeed;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float t = uTime * uMotion;
+        float cyc = uMotion > 0.5 ? fract(t * 0.24 + aSeed) : aSeed;
+        float ang = aSeed * 43.98229715 + t * (0.45 + aSeed * 0.35);
+        float rad = 0.72 + (1.0 - cyc) * 0.95 + sin(cyc * 3.14159265) * 0.32;
+        vec3 pos = vec3(cos(ang) * rad, 0.35 + cyc * 3.85, sin(ang) * rad);
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_PointSize = clamp(
           (15.0 * (0.55 + 0.45 * aSeed) * uPixelRatio) / max(-mv.z, 1.0),
           2.0 * uPixelRatio,
@@ -872,16 +880,7 @@ export function createSummitBeamsPhantom({
       tr.mesh.rotation.z = tr.cfg.tiltZ + (reduced ? 0.0 : t * (i % 2 === 0 ? 0.28 : -0.34));
     }
 
-    for (let i = 0; i < SPARK_N; i++) {
-      const s = sparkSeed[i] ?? 0;
-      const cyc = reduced ? s : (((t * 0.24 + s) % 1.0) + 1.0) % 1.0;
-      const ang = s * Math.PI * 14.0 + (reduced ? 0.0 : t * (0.45 + s * 0.35));
-      const rad = 0.72 + (1.0 - cyc) * 0.95 + Math.sin(cyc * Math.PI) * 0.32;
-      sparkPosAttr.setXYZ(i, Math.cos(ang) * rad, 0.35 + cyc * 3.85, Math.sin(ang) * rad);
-    }
-    sparkPosAttr.needsUpdate = true;
     sparkUniforms.uOpacity.value = op * (1.0 - dis * 0.75) * 0.62;
-    sparkUniforms.uPixelRatio.value = getSafePixelRatio();
 
     haloUniforms.uTime.value = t;
     haloUniforms.uOpacity.value = op * (1.0 - dis * 0.88) * 0.78;

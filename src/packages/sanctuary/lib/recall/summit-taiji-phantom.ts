@@ -655,16 +655,17 @@ export function createSummitTaijiPhantom({
   ribbonsGroup.add(ribbonYangMesh, ribbonYinMesh);
   center.add(ribbonsGroup);
 
-  // G. 28 Orbiting Yin-Yang Stardust Pearls trailing the Taiji celestial vortex
+  // G. 28 Orbiting Yin-Yang Stardust Pearls animated purely on GPU (zero per-frame buffer uploads)
   const SPARK_N = 28;
   const sparkPos = new Float32Array(SPARK_N * 3);
   const sparkSeed = new Float32Array(SPARK_N);
   for (let i = 0; i < SPARK_N; i++) sparkSeed[i] = (i * 0.6180339) % 1;
   const sparkGeo = new THREE.BufferGeometry();
-  const sparkPosAttr = new THREE.BufferAttribute(sparkPos, 3);
-  sparkGeo.setAttribute('position', sparkPosAttr);
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
   sparkGeo.setAttribute('aSeed', new THREE.BufferAttribute(sparkSeed, 1));
   const sparkUniforms = {
+    uTime: sharedU.uTime,
+    uMotion: sharedU.uMotion,
     uOpacity: { value: 0 },
     uPixelRatio: { value: getSafePixelRatio() },
   };
@@ -676,11 +677,22 @@ export function createSummitTaijiPhantom({
     uniforms: sparkUniforms,
     vertexShader: /* glsl */ `
       attribute float aSeed;
+      uniform float uTime;
+      uniform float uMotion;
       uniform float uPixelRatio;
       varying float vSeed;
       void main() {
         vSeed = aSeed;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float t = uTime * uMotion;
+        float ang = aSeed * 50.26548246 + t * (0.42 + aSeed * 0.36);
+        float tilt = (aSeed - 0.5) * 1.4;
+        float rad = 1.45 + sin(aSeed * 9.0 + t * 0.6) * 0.65;
+        vec3 pos = vec3(
+          cos(ang) * rad,
+          sin(ang * 1.2 + tilt) * rad * 0.72,
+          sin(ang) * rad * 0.68
+        );
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_PointSize = clamp(
           (15.0 * (0.52 + 0.48 * aSeed) * uPixelRatio) / max(-mv.z, 1.0),
           2.0 * uPixelRatio,
@@ -772,21 +784,7 @@ export function createSummitTaijiPhantom({
       ribbonsGroup.rotation.z = Math.sin(t * 0.62) * 0.22;
     }
 
-    for (let i = 0; i < SPARK_N; i++) {
-      const s = sparkSeed[i] ?? 0;
-      const ang = s * Math.PI * 16.0 + (reduced ? 0.0 : t * (0.42 + s * 0.36));
-      const tilt = (s - 0.5) * 1.4;
-      const rad = 1.45 + Math.sin(s * 9.0 + t * 0.6) * 0.65;
-      sparkPosAttr.setXYZ(
-        i,
-        Math.cos(ang) * rad,
-        Math.sin(ang * 1.2 + tilt) * rad * 0.72,
-        Math.sin(ang) * rad * 0.68,
-      );
-    }
-    sparkPosAttr.needsUpdate = true;
     sparkUniforms.uOpacity.value = op * (1.0 - dis * 0.75) * 0.58;
-    sparkUniforms.uPixelRatio.value = getSafePixelRatio();
 
     sharedU.uTime.value = t;
     sharedU.uRise.value = rise;

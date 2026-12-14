@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { notifySanctuaryWarmup } from '../craft/asset-cache';
+import { addMergedByMaterial } from '../craft/geometry-utils';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { onMingArchKitReady } from '../craft/ming-arch-kit';
 import type { PointLightPool } from '../craft/point-light-pool';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 
 export interface MingXieshanRoofPart {
   readonly geometry: THREE.BufferGeometry;
@@ -199,6 +202,7 @@ export interface Acts34SharedCraft {
   ensureAct3CraftTexturesLoaded(): void;
   onMingXieshanRoofReady(cb: (kit: MingXieshanRoofKit) => void): void;
   addSculptedKarstCrag(parent: THREE.Object3D, spec: KarstCragSpec): THREE.Mesh;
+  addMergedKarstCrags(parent: THREE.Object3D, specs: readonly KarstCragSpec[]): THREE.Mesh | null;
   addBox(
     parent: THREE.Object3D,
     w: number,
@@ -373,8 +377,6 @@ export function createActs34SharedCraft({
     (redShaderU?.uMap?.value as THREE.Texture | undefined) ?? plasterFallbackDiff;
   const act3PlasterNor =
     (redShaderU?.uNorMap?.value as THREE.Texture | undefined) ?? rockFallbackNor;
-  const act3PlasterRough =
-    (redShaderU?.uRoughMap?.value as THREE.Texture | undefined) ?? roughFallbackTex;
 
   const tileStd = glazedTileMat as THREE.MeshPhysicalMaterial;
 
@@ -465,7 +467,8 @@ export function createActs34SharedCraft({
         void main() {
           vec3 N0 = normalize(vN);
           vec3 an = abs(N0);
-          vec3 tw = pow(an, vec3(5.0));
+          vec3 an2 = an * an;
+          vec3 tw = an2 * an2 * an;
           tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
           // Per-step world-Z random UV offset on Stairway 3 eliminates ALL repeating vertical stripes across steps!
@@ -477,22 +480,30 @@ export function createActs34SharedCraft({
             aHash(vec2(stepIdx, 7.91)) * 3.7
           ) * onStair3;
 
-          vec2 uvX = vW.zy * uUvScale;
-          vec2 uvY = vW.xz * uUvScale + stepJitter;
-          vec2 uvZ = vW.xy * uUvScale + vec2(stepJitter.x, 0.0);
-
-          vec3 tx = texture2D(uMap, uvX).rgb * tw.x
-                  + texture2D(uMap, uvY).rgb * tw.y
-                  + texture2D(uMap, uvZ).rgb * tw.z;
-          vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
-          vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
-          vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
-          vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
-                            + vec3(nY.x, 0.0, nY.y) * tw.y
-                            + vec3(nZ.x, nZ.y, 0.0) * tw.z;
-          float rough = texture2D(uRoughMap, uvX).r * tw.x
-                      + texture2D(uRoughMap, uvY).r * tw.y
-                      + texture2D(uRoughMap, uvZ).r * tw.z;
+          vec3 tx = vec3(0.0);
+          vec3 worldPerturb = vec3(0.0);
+          float rough = 0.0;
+          if (tw.x > 0.02) {
+            vec2 uvX = vW.zy * uUvScale;
+            tx += texture2D(uMap, uvX).rgb * tw.x;
+            vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
+            worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
+            rough += texture2D(uRoughMap, uvX).r * tw.x;
+          }
+          if (tw.y > 0.02) {
+            vec2 uvY = vW.xz * uUvScale + stepJitter;
+            tx += texture2D(uMap, uvY).rgb * tw.y;
+            vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
+            worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
+            rough += texture2D(uRoughMap, uvY).r * tw.y;
+          }
+          if (tw.z > 0.02) {
+            vec2 uvZ = vW.xy * uUvScale + vec2(stepJitter.x, 0.0);
+            tx += texture2D(uMap, uvZ).rgb * tw.z;
+            vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
+            worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
+            rough += texture2D(uRoughMap, uvZ).r * tw.z;
+          }
           vec3 N = normalize(N0 + worldPerturb * uBumpGain);
 
           // Organic multi-scale stone block tonal variation (pure photographed ashlar — ZERO synthetic repeating grid bars!)
@@ -667,7 +678,6 @@ export function createActs34SharedCraft({
     uniforms: {
       uMap: { value: act3PlasterDiff },
       uNorMap: { value: act3PlasterNor },
-      uRoughMap: { value: act3PlasterRough },
       uFogColor: { value: baseFogColor.clone() },
       uFogDensity: { value: 0.0042 },
     },
@@ -684,7 +694,6 @@ export function createActs34SharedCraft({
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap;
       uniform sampler2D uNorMap;
-      uniform sampler2D uRoughMap;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       varying vec3 vW;
@@ -713,23 +722,31 @@ export function createActs34SharedCraft({
       void main() {
         vec3 N0 = normalize(vN);
         vec3 an = abs(N0);
-        vec3 tw = pow(an, vec3(5.0));
+        vec3 an2 = an * an;
+        vec3 tw = an2 * an2 * an;
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
         float uvScale = 0.38;
-        vec2 uvX = vW.zy * uvScale;
-        vec2 uvY = vW.xz * uvScale;
-        vec2 uvZ = vW.xy * uvScale;
-
-        vec3 tx = texture2D(uMap, uvX).rgb * tw.x
-                + texture2D(uMap, uvY).rgb * tw.y
-                + texture2D(uMap, uvZ).rgb * tw.z;
-        vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
-        vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
-        vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
-        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
-                          + vec3(nY.x, 0.0, nY.y) * tw.y
-                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec3 tx = vec3(0.0);
+        vec3 worldPerturb = vec3(0.0);
+        if (tw.x > 0.02) {
+          vec2 uvX = vW.zy * uvScale;
+          tx += texture2D(uMap, uvX).rgb * tw.x;
+          vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
+        }
+        if (tw.y > 0.02) {
+          vec2 uvY = vW.xz * uvScale;
+          tx += texture2D(uMap, uvY).rgb * tw.y;
+          vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
+        }
+        if (tw.z > 0.02) {
+          vec2 uvZ = vW.xy * uvScale;
+          tx += texture2D(uMap, uvZ).rgb * tw.z;
+          vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        }
         vec3 N = normalize(N0 + worldPerturb * 1.15);
 
         vec2 pUv = an.x > an.z ? vW.zy : vW.xy;
@@ -1404,7 +1421,7 @@ export function createActs34SharedCraft({
      & sharp ax-cut Song 斧劈皴 faceted rock spires harmonized 1:1 with Act 2 Zixiao Floating Island!
      -------------------------------------------------------------------------- */
   const karstCliffMat = new THREE.ShaderMaterial({
-    transparent: true,
+    transparent: false,
     depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
@@ -1452,23 +1469,31 @@ export function createActs34SharedCraft({
         // Crisp Song 斧劈皴 chiseled angular rock facet normals + world-space triplanar Scharr normal relief!
         vec3 N0 = normalize(vN);
         vec3 an = abs(N0);
-        vec3 tw = pow(an, vec3(5.0));
+        vec3 an2 = an * an;
+        vec3 tw = an2 * an2 * an;
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
         float rs = 0.22;
-        vec2 uvX = vW.zy * rs;
-        vec2 uvY = vW.xz * rs;
-        vec2 uvZ = vW.xy * rs;
-
-        vec3 rockTex = texture2D(uRockMap, uvX).rgb * tw.x
-                     + texture2D(uRockMap, uvY).rgb * tw.y
-                     + texture2D(uRockMap, uvZ).rgb * tw.z;
-        vec3 nX = texture2D(uRockNor, uvX).rgb * 2.0 - 1.0;
-        vec3 nY = texture2D(uRockNor, uvY).rgb * 2.0 - 1.0;
-        vec3 nZ = texture2D(uRockNor, uvZ).rgb * 2.0 - 1.0;
-        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
-                          + vec3(nY.x, 0.0, nY.y) * tw.y
-                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec3 rockTex = vec3(0.0);
+        vec3 worldPerturb = vec3(0.0);
+        if (tw.x > 0.02) {
+          vec2 uvX = vW.zy * rs;
+          rockTex += texture2D(uRockMap, uvX).rgb * tw.x;
+          vec3 nX = texture2D(uRockNor, uvX).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
+        }
+        if (tw.y > 0.02) {
+          vec2 uvY = vW.xz * rs;
+          rockTex += texture2D(uRockMap, uvY).rgb * tw.y;
+          vec3 nY = texture2D(uRockNor, uvY).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
+        }
+        if (tw.z > 0.02) {
+          vec2 uvZ = vW.xy * rs;
+          rockTex += texture2D(uRockMap, uvZ).rgb * tw.z;
+          vec3 nZ = texture2D(uRockNor, uvZ).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        }
         vec3 N = normalize(N0 + worldPerturb * 0.64);
 
         vec3 L = normalize(uSunDir);
@@ -1510,10 +1535,8 @@ export function createActs34SharedCraft({
         vec3 cloudCol = mix(uFogColor * 0.90, vec3(0.84, 0.89, 0.94), 0.42);
 
         col = mix(col, uFogColor, distFog);
-        col = mix(col, cloudCol, rootMist * 0.88);
-        float alpha = 1.0 - smoothstep(0.66, 0.99, rootMist);
-        if (alpha < 0.03) discard;
-        gl_FragColor = vec4(col, alpha);
+        col = mix(col, cloudCol, rootMist * 0.94);
+        gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -1625,24 +1648,21 @@ export function createActs34SharedCraft({
     );
   }
 
-  function addSculptedKarstCrag(
-    parent: THREE.Object3D,
-    {
-      cx,
-      cz,
-      rx,
-      rz,
-      yTop,
-      yBot,
-      segs = 16,
-      tiers = 10,
-      seed = 1.0,
-      taperPow = 0.98,
-      rectPow = 2.0,
-      skewX = 0,
-      skewZ = 0,
-    }: KarstCragSpec,
-  ): THREE.Mesh {
+  function buildSculptedKarstCragGeometry({
+    cx,
+    cz,
+    rx,
+    rz,
+    yTop,
+    yBot,
+    segs = 16,
+    tiers = 10,
+    seed = 1.0,
+    taperPow = 0.98,
+    rectPow = 2.0,
+    skewX = 0,
+    skewZ = 0,
+  }: KarstCragSpec): THREE.BufferGeometry {
     const h = Math.max(0.5, yTop - yBot);
     // Crisp Song 斧劈皴 angular rock prism facets (14-16 uneven polygonal faces instead of smooth 26-seg drums!)
     const effSegs = Math.max(12, Math.min(16, segs));
@@ -1769,7 +1789,34 @@ export function createActs34SharedCraft({
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('aMeta', new THREE.Float32BufferAttribute(meta, 3));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, karstCliffMat);
+    return geo;
+  }
+
+  function addSculptedKarstCrag(parent: THREE.Object3D, spec: KarstCragSpec): THREE.Mesh {
+    const mesh = new THREE.Mesh(buildSculptedKarstCragGeometry(spec), karstCliffMat);
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function addMergedKarstCrags(
+    parent: THREE.Object3D,
+    specs: readonly KarstCragSpec[],
+  ): THREE.Mesh | null {
+    if (specs.length === 0) return null;
+    if (specs.length === 1) return addSculptedKarstCrag(parent, specs[0]!);
+    const geos = specs.map((spec) => buildSculptedKarstCragGeometry(spec));
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) {
+      let last: THREE.Mesh | null = null;
+      for (const spec of specs) last = addSculptedKarstCrag(parent, spec);
+      return last;
+    }
+    const mesh = new THREE.Mesh(merged, karstCliffMat);
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     parent.add(mesh);
     return mesh;
   }
@@ -1881,8 +1928,24 @@ export function createActs34SharedCraft({
   ): THREE.Group {
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
+    const mountParts: THREE.Mesh[] = [];
+    const pushMount = (
+      w: number,
+      h: number,
+      d: number,
+      mat: THREE.Material,
+      px: number,
+      py: number,
+      pz: number,
+      rotZ = 0,
+    ): void => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(px, py, pz);
+      if (rotZ) m.rotation.z = rotZ;
+      mountParts.push(m);
+    };
     if (onPost) {
-      addBox(grp, 0.1 * scale, 1.05 * scale, 0.1 * scale, darkBronzeMat, 0, 0.52 * scale, 0);
+      pushMount(0.1 * scale, 1.05 * scale, 0.1 * scale, darkBronzeMat, 0, 0.52 * scale, 0);
     }
     const ly = onPost ? 1.16 * scale : 0;
     if (wallMountSide !== 0) {
@@ -1891,8 +1954,7 @@ export function createActs34SharedCraft({
       const wallDir = Math.sign(wallMountSide);
       const reach = Math.abs(wallX);
       // Flush wall backplate spanning cleanly from lower brace (-0.28) to upper hook bar (+0.36)
-      addBox(
-        grp,
+      pushMount(
         0.04 * scale,
         0.72 * scale,
         0.14 * scale,
@@ -1902,8 +1964,7 @@ export function createActs34SharedCraft({
         0,
       );
       // Upper hook arm supporting sculpted palace_lantern_frame crown (maxY = +0.366 * 1.05) cleanly above body
-      addBox(
-        grp,
+      pushMount(
         reach + 0.04 * scale,
         0.036 * scale,
         0.042 * scale,
@@ -1913,8 +1974,7 @@ export function createActs34SharedCraft({
         0,
       );
       // Lower brace arm cradling sculpted palace_lantern_frame base (minY = -0.295 * 1.05) without piercing core
-      addBox(
-        grp,
+      pushMount(
         reach + 0.02 * scale,
         0.028 * scale,
         0.036 * scale,
@@ -1927,8 +1987,7 @@ export function createActs34SharedCraft({
       const strutDx = reach * 0.45;
       const strutDy = 0.18 * scale;
       const braceLen = Math.hypot(strutDx, strutDy);
-      addBox(
-        grp,
+      pushMount(
         braceLen,
         0.022 * scale,
         0.026 * scale,
@@ -1936,37 +1995,39 @@ export function createActs34SharedCraft({
         wallX - wallDir * strutDx * 0.5,
         ly + 0.27 * scale,
         0,
-        {
-          rotZ: -wallDir * Math.atan2(strutDy, strutDx),
-        },
+        -wallDir * Math.atan2(strutDy, strutDx),
       );
     }
+    if (mountParts.length > 0) addMergedByMaterial(grp, mountParts);
+
     const headFallback = new THREE.Group();
-    addBox(
-      headFallback,
-      0.28 * scale,
-      0.04 * scale,
-      0.28 * scale,
+    const headParts: THREE.Mesh[] = [];
+    const capTop = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28 * scale, 0.04 * scale, 0.28 * scale),
       darkBronzeMat,
-      0,
-      ly + 0.16 * scale,
-      0,
     );
-    addBox(headFallback, 0.18 * scale, 0.26 * scale, 0.18 * scale, amberLanternMat, 0, ly, 0);
-    addBox(
-      headFallback,
-      0.24 * scale,
-      0.04 * scale,
-      0.24 * scale,
+    capTop.position.set(0, ly + 0.16 * scale, 0);
+    const coreBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18 * scale, 0.26 * scale, 0.18 * scale),
+      amberLanternMat,
+    );
+    coreBox.position.set(0, ly, 0);
+    const capBot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24 * scale, 0.04 * scale, 0.24 * scale),
       gildedHairlineMat,
-      0,
-      ly - 0.15 * scale,
-      0,
     );
+    capBot.position.set(0, ly - 0.15 * scale, 0);
+    headParts.push(capTop, coreBox, capBot);
+    addMergedByMaterial(headFallback, headParts);
     grp.add(headFallback);
+    freezeStaticSubtree(grp);
 
     onMingArchKitReady((kit) => {
       headFallback.visible = false;
+      headFallback.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+      headFallback.parent?.remove(headFallback);
       const sculpted = new THREE.Group();
       // palace_lantern_frame has minY = -0.295 -> seat bottom cleanly onto post top (1.045 * scale)
       sculpted.position.y = onPost ? 1.33 * scale : ly;
@@ -1975,6 +2036,7 @@ export function createActs34SharedCraft({
       const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberLanternMat);
       sculpted.add(frameMesh, coreMesh);
       grp.add(sculpted);
+      freezeStaticSubtree(sculpted);
     });
     parent.add(grp);
     return grp;
@@ -2387,6 +2449,7 @@ export function createActs34SharedCraft({
     ensureAct3CraftTexturesLoaded,
     onMingXieshanRoofReady,
     addSculptedKarstCrag,
+    addMergedKarstCrags,
     addBox,
     makePlaqueMaterial,
     buildMinimalLantern,
