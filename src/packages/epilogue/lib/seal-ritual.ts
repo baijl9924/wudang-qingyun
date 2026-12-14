@@ -46,6 +46,8 @@ const HOLD_DEFAULT_TEXT = '长按太极 1.2 秒 · 聚气松手落印取笺';
 const ARC_CIRCUMFERENCE = 2 * Math.PI * 44; // r = 44 in SVG viewBox 0 0 100 100
 const SHICHEN_DEFAULT_HINT =
   '左右拖拽 360° 盘玩或轻点翻面 · 轻点朱砂白文印可换一字 · 武当实景鎏金典藏';
+const CLOSE_LABEL_DEFAULT = '关闭';
+const CLOSE_LABEL_TO_EPILOGUE = '收笺入终章';
 const DRAG_THRESHOLD_PX = 6;
 
 export interface SealAndModalOptions {
@@ -103,6 +105,7 @@ export function createSealAndModalController({
   const modalEl = byId<HTMLElement>('shichenModal');
   const modalBackdrop = byId<HTMLElement>('shichenBackdrop');
   const closeBtn = byId<HTMLButtonElement>('shichenCloseBtn');
+  const closeLabelEl = byId<HTMLElement>('shichenCloseLabel');
   const daoistCodeEl = byId<HTMLElement>('shichenDaoistCode');
   const memoryLineEl = byId<HTMLElement>('shichenMemoryLine');
   const cardStageEl = byId<HTMLElement>('shichenCardStage');
@@ -818,6 +821,31 @@ export function createSealAndModalController({
     };
   }
 
+  function syncCloseButtonLabel(advanceToEpilogue: boolean): void {
+    const label = advanceToEpilogue ? CLOSE_LABEL_TO_EPILOGUE : CLOSE_LABEL_DEFAULT;
+    if (closeLabelEl) {
+      closeLabelEl.textContent = label;
+    } else if (closeBtn && typeof document !== 'undefined') {
+      const kbdHint = closeBtn.querySelector('.kbd-hint');
+      if (kbdHint) {
+        closeBtn.replaceChildren(kbdHint, document.createTextNode(label));
+      } else {
+        const span = document.createElement('span');
+        span.className = 'kbd-hint';
+        span.setAttribute('aria-hidden', 'true');
+        span.textContent = 'ESC · ';
+        closeBtn.replaceChildren(span, document.createTextNode(label));
+      }
+    }
+    if (closeBtn) {
+      closeBtn.classList.toggle('to-epilogue', advanceToEpilogue);
+      closeBtn.setAttribute(
+        'aria-label',
+        advanceToEpilogue ? '收笺入终章，关闭时辰笺并步入终章' : '关闭时辰笺',
+      );
+    }
+  }
+
   function openShichenModal(
     opts: OpenShichenModalOptions = {},
   ): EpilogueState | RitualAndModalState {
@@ -831,6 +859,9 @@ export function createSealAndModalController({
     activeConfig = buildResolvedShichenConfig(opts, getBehaviorStats);
     modalOpen = true;
     modalOpenedFromSealBloom = Boolean(opts.fromSealBloom);
+    const inEpilogueNow =
+      typeof document !== 'undefined' && document.body.classList.contains('in-epilogue');
+    syncCloseButtonLabel(modalOpenedFromSealBloom && !inEpilogueNow);
     try {
       onModalOpened?.();
     } catch {

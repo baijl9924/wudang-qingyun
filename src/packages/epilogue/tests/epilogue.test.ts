@@ -1541,30 +1541,53 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
         onModalClosed,
       });
 
-      // 1. Opened from summit quick button (fromSealBloom: true) -> closing notifies fromSealBloom: true
+      const closeBtn = document.getElementById('shichenCloseBtn')!;
+
+      // 1. Opened from summit quick button (fromSealBloom: true, not in Epilogue) -> shows "ESC · 收笺入终章" & notifies fromSealBloom: true
       atelier.setSummitTriggerVisible(true);
       document.getElementById('shichenQuickBtn')!.click();
       vi.advanceTimersByTime(220);
       expect(atelier.getState().modalOpen).toBe(true);
-      document.getElementById('shichenCloseBtn')!.click();
+      expect(closeBtn.textContent).toBe('ESC · 收笺入终章');
+      expect(closeBtn.classList.contains('to-epilogue')).toBe(true);
+      expect(closeBtn.getAttribute('aria-label')).toContain('收笺入终章');
+      closeBtn.click();
       expect(atelier.getState().modalOpen).toBe(false);
       expect(onModalClosed).toHaveBeenCalledTimes(1);
       expect(onModalClosed).toHaveBeenLastCalledWith({ fromSealBloom: true });
 
-      // 2. Opened from inside Epilogue (#epiOpenShichenBtn) -> closing notifies fromSealBloom: false
+      // 2. Opened from inside Epilogue (#epiOpenShichenBtn) -> shows "ESC · 关闭" & notifies fromSealBloom: false
+      document.body.classList.add('in-epilogue');
       document.getElementById('epiOpenShichenBtn')!.click();
       expect(atelier.getState().modalOpen).toBe(true);
+      expect(closeBtn.textContent).toBe('ESC · 关闭');
+      expect(closeBtn.classList.contains('to-epilogue')).toBe(false);
+      expect(closeBtn.getAttribute('aria-label')).toBe('关闭时辰笺');
       document.getElementById('shichenBackdrop')!.click();
       expect(atelier.getState().modalOpen).toBe(false);
       expect(onModalClosed).toHaveBeenCalledTimes(2);
       expect(onModalClosed).toHaveBeenLastCalledWith({ fromSealBloom: false });
 
-      // 3. Explicit scrollToEpilogue() closing an open modal suppresses host onModalClosed
+      // 3. Even if fromSealBloom is true while already in Epilogue, close button stays "ESC · 关闭"
       atelier.openShichenModal({ fromSealBloom: true });
-      expect(atelier.getState().modalOpen).toBe(true);
+      expect(closeBtn.textContent).toBe('ESC · 关闭');
+      expect(closeBtn.classList.contains('to-epilogue')).toBe(false);
       atelier.scrollToEpilogue();
       expect(atelier.getState().modalOpen).toBe(false);
       expect(onModalClosed).toHaveBeenCalledTimes(2);
+
+      // 4. Dedicated #shichenCloseLabel span (real index.html markup) toggles cleanly without losing .kbd-hint
+      document.body.classList.remove('in-epilogue');
+      closeBtn.innerHTML =
+        '<span class="kbd-hint" aria-hidden="true">ESC · </span><span id="shichenCloseLabel">关闭</span>';
+      const atelierWithLabel = mountEpilogueAtelier({ audio, fetchFn });
+      atelierWithLabel.openShichenModal({ fromSealBloom: true });
+      expect(document.getElementById('shichenCloseLabel')!.textContent).toBe('收笺入终章');
+      expect(closeBtn.querySelector('.kbd-hint')?.textContent).toBe('ESC · ');
+      document.body.classList.add('in-epilogue');
+      atelierWithLabel.openShichenModal({ fromSealBloom: false });
+      expect(document.getElementById('shichenCloseLabel')!.textContent).toBe('关闭');
+      atelierWithLabel.dispose();
 
       atelier.dispose();
     } finally {
