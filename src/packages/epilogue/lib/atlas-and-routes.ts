@@ -45,7 +45,9 @@ export interface AtlasAndRoutesController {
   readonly ensureFigurineShopMounted: (opts?: {
     readonly scrollAfter?: boolean;
   }) => Promise<VitrineShopController | null>;
+  readonly releaseFigurineShop: () => void;
   readonly gotoShop: () => Promise<VitrineShopController | null>;
+  readonly gotoRoutes: () => Promise<void>;
   readonly refreshShopWonders: () => void;
   readonly wakeShopLoop: () => void;
   readonly stepGallery: (delta: number) => void;
@@ -101,6 +103,7 @@ export function createAtlasAndRoutesController({
   // Lightbox DOM
   const lightboxEl = byId<HTMLElement>('epiLightbox');
   const lbImgEl = byId<HTMLImageElement>('epiLbImg');
+  const lbCountEl = byId<HTMLElement>('epiLbCount');
   const lbTitleEl = byId<HTMLElement>('epiLbTitle');
   const lbMetaEl = byId<HTMLElement>('epiLbMeta');
   const lbCreditEl = byId<HTMLElement>('epiLbCredit');
@@ -125,8 +128,10 @@ export function createAtlasAndRoutesController({
   // Data & lazy-loading state
   let atlasItems: AtlasItem[] = [];
   let chapterStarts: Partial<Record<string, number>> = {};
+  let chapterEnds: Partial<Record<string, number>> = {};
   let lightboxIdx = -1;
   let lbReturnFocusEl: Element | null = null;
+  let lbSuppressBackdropClose = false;
   let routesData: RoutesData | null = null;
   let atlasLoaded = false;
   let routesLoaded = false;
@@ -146,11 +151,21 @@ export function createAtlasAndRoutesController({
   let catTarget = 0;
   let catActiveIdx = -1;
   let catRaf = 0;
+  let catLastTs = 0;
+  let catWheelSnapTimer = 0;
+  let galleryNudgeObserver: IntersectionObserver | null = null;
+  let galleryNudgeDelayTimer = 0;
+  let galleryNudgeReturnTimer = 0;
+  let galleryNudgeDone = false;
+  let galleryNudgeInFlight = false;
+  let galleryUserInteracted = false;
   const catCards = new Map<number, GalleryCardRecord>();
   let catBaseH = 340;
   let catStageW = 1280;
   let catStageH = 460;
   let catResizeTimer = 0;
+
+  const formatAltUnit = (text: string): string => text.replace(/(\d+)\s*m\b/g, '$1M');
 
   function wakeShopLoop(): void {
     if (figurineShop) figurineShop.wakeLoop();
@@ -216,9 +231,39 @@ export function createAtlasAndRoutesController({
     return ensureFigurineShopMounted({ scrollAfter: true });
   }
 
+  async function gotoRoutes(): Promise<void> {
+    await ensureEpilogueDataLoaded();
+    if (disposed || !epiRoutesEl) return;
+    if (epiAccordionListEl && !epiAccordionListEl.querySelector('.epi-acc-item[open]')) {
+      const firstVol = epiAccordionListEl.querySelector<HTMLDetailsElement>('.epi-acc-item');
+      if (firstVol) firstVol.open = true;
+    }
+    try {
+      epiRoutesEl.scrollIntoView({
+        behavior: isReducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    } catch {
+      // Ignore scrollIntoView errors in virtual DOMs.
+    }
+  }
+
   /* ---------- Lightbox Viewer ---------- */
+  function preloadAdjacentLightboxImages(idx: number): void {
+    if (typeof Image === 'undefined' || atlasItems.length < 2) return;
+    const total = atlasItems.length;
+    for (const offset of [-1, 1] as const) {
+      const neighbor = atlasItems[(idx + offset + total) % total];
+      if (!neighbor?.img) continue;
+      const pre = new Image();
+      pre.decoding = 'async';
+      pre.src = neighbor.img;
+    }
+  }
+
   function openLightbox(idx: number): void {
     if (!lightboxEl || !atlasItems.length || disposed) return;
+    cancelGalleryEntranceNudge({ markUserInteracted: true, snapIfInFlight: true });
     const wasOpen = lightboxEl.classList.contains('open');
     if (!wasOpen && typeof document !== 'undefined') lbReturnFocusEl = document.activeElement;
     lightboxIdx = ((idx % atlasItems.length) + atlasItems.length) % atlasItems.length;
@@ -228,13 +273,20 @@ export function createAtlasAndRoutesController({
       lbImgEl.src = item.img;
       lbImgEl.alt = item.title;
     }
+    if (lbCountEl) {
+      const n = String(lightboxIdx + 1).padStart(2, '0');
+      const total = String(atlasItems.length).padStart(2, '0');
+      lbCountEl.textContent = `NO. ${n} / ${total}`;
+    }
     if (lbTitleEl) lbTitleEl.textContent = item.title;
     if (lbMetaEl) {
-      lbMetaEl.textContent = `${item.act || ''} · ${item.place || item.category || '武当山实景'}`;
+      const place = formatAltUnit(item.place || item.category || '武当山实景');
+      lbMetaEl.textContent = `${item.act || ''} · ${place}`;
     }
     if (lbCreditEl) {
       lbCreditEl.textContent = `实拍署名：${item.credit || `${item.artist || 'Wikimedia'} · ${item.license || 'CC'}`}`;
     }
+    preloadAdjacentLightboxImages(lightboxIdx);
     setDialogVisibility(lightboxEl, true);
     if (typeof document !== 'undefined') document.body.classList.add('lightbox-open');
     try {
@@ -249,9 +301,13 @@ export function createAtlasAndRoutesController({
 
   function closeLightbox(): void {
     if (!lightboxEl) return;
+    const closedIdx = lightboxIdx;
     setDialogVisibility(lightboxEl, false);
     if (typeof document !== 'undefined') document.body.classList.remove('lightbox-open');
     lightboxIdx = -1;
+    if (closedIdx >= 0 && closedIdx < atlasItems.length && closedIdx !== catActiveIdx) {
+      jumpGalleryTo(closedIdx);
+    }
     if (!isModalOpen()) {
       try {
         audio.setInspectDucking(false);
@@ -274,8 +330,43 @@ export function createAtlasAndRoutesController({
   listen(lbPrevBtn, 'click', () => openLightbox(lightboxIdx - 1));
   listen(lbNextBtn, 'click', () => openLightbox(lightboxIdx + 1));
   listen(lightboxEl, 'click', (e) => {
+    if (lbSuppressBackdropClose) {
+      lbSuppressBackdropClose = false;
+      return;
+    }
     if (e.target === lightboxEl) closeLightbox();
   });
+
+  if (lightboxEl) {
+    let lbSwipeId: number | null = null;
+    let lbSwipeStartX = 0;
+    let lbSwipeStartY = 0;
+    listen(lightboxEl, 'pointerdown', (ev) => {
+      const e = ev as PointerEvent;
+      if (!lightboxEl.classList.contains('open') || lbSwipeId !== null || e.isPrimary === false) {
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target instanceof Element && e.target.closest('button')) return;
+      lbSwipeId = e.pointerId ?? 0;
+      lbSwipeStartX = e.clientX;
+      lbSwipeStartY = e.clientY;
+    });
+    const endLightboxSwipe = (ev: Event): void => {
+      const e = ev as PointerEvent;
+      if (lbSwipeId === null || (e.pointerId ?? 0) !== lbSwipeId) return;
+      lbSwipeId = null;
+      if (e.type !== 'pointerup' || !lightboxEl.classList.contains('open')) return;
+      const dx = e.clientX - lbSwipeStartX;
+      const dy = e.clientY - lbSwipeStartY;
+      if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        lbSuppressBackdropClose = true;
+        openLightbox(lightboxIdx + (dx < 0 ? 1 : -1));
+      }
+    };
+    listen(lightboxEl, 'pointerup', endLightboxSwipe);
+    listen(lightboxEl, 'pointercancel', endLightboxSwipe);
+  }
 
   /* ---------- 34-Photo 3D Perspective Gallery & Altitude Comb Ruler ---------- */
   function measureGallery(): void {
@@ -323,7 +414,7 @@ export function createAtlasAndRoutesController({
     const cap = document.createElement('div');
     cap.className = 'wcat-card-cap';
     const capPlace = document.createElement('span');
-    capPlace.textContent = it?.place || it?.act || '武当实拍';
+    capPlace.textContent = formatAltUnit(it?.place || it?.act || '武当实拍');
     const capAction = document.createElement('strong');
     capAction.textContent = '点击全屏细赏 ↗';
     cap.append(capPlace, capAction);
@@ -343,7 +434,8 @@ export function createAtlasAndRoutesController({
         },
         { once: true },
       );
-      if (typeof imgEl.decode === 'function')
+      // Only decode near-center eager cards upfront so loading="lazy" offscreen images are not force-fetched
+      if (isNearCenter && typeof imgEl.decode === 'function')
         imgEl
           .decode()
           .then(markLoaded)
@@ -361,12 +453,12 @@ export function createAtlasAndRoutesController({
     }
     if (wcatTitleEl) wcatTitleEl.textContent = it.title || '';
     if (wcatMetaEl) {
-      wcatMetaEl.innerHTML = [
-        `<span><b>${escapeHtml(it.act || '武当真景')}</b></span>`,
-        `<span>${escapeHtml(it.place || it.category || '武当山')}</span>`,
-        `<span>${escapeHtml(it.credit || `${it.artist || 'Wikimedia'} · ${it.license || 'CC'}`)}</span>`,
-      ].join('');
+      const place = formatAltUnit(it.place || it.category || '武当山');
+      const credit = it.credit || `${it.artist || 'Wikimedia'} · ${it.license || 'CC'}`;
+      wcatMetaEl.innerHTML = `<span class="wcat-meta-main"><b>${escapeHtml(it.act || '武当真景')}</b><span class="wcat-meta-dot" aria-hidden="true">·</span><span>${escapeHtml(place)}</span></span><span class="wcat-meta-credit">${escapeHtml(credit)}</span>`;
     }
+    if (wcatPrevBtn) wcatPrevBtn.disabled = idx <= 0;
+    if (wcatNextBtn) wcatNextBtn.disabled = idx >= atlasItems.length - 1;
     if (wcatCountEl) {
       const n = String(idx + 1).padStart(2, '0');
       const total = String(atlasItems.length).padStart(2, '0');
@@ -389,16 +481,29 @@ export function createAtlasAndRoutesController({
     }
   }
 
-  function renderGalleryFrame(): void {
+  function renderGalleryFrame(now?: number): void {
     catRaf = 0;
     const total = atlasItems.length;
-    if (!total || !wcatRowEl || disposed) return;
+    if (!total || !wcatRowEl || disposed) {
+      catLastTs = 0;
+      return;
+    }
+
+    const frameTs =
+      typeof now === 'number' && Number.isFinite(now)
+        ? now
+        : typeof performance !== 'undefined'
+          ? performance.now()
+          : Date.now();
+    const rawDt = catLastTs > 0 ? (frameTs - catLastTs) / 1000 : 1 / 60;
+    catLastTs = frameTs;
+    const dt = Math.max(0.001, Math.min(0.1, rawDt));
 
     const diff = catTarget - catCur;
     if (Math.abs(diff) < 0.0006 || isReducedMotion()) {
       catCur = catTarget;
     } else {
-      catCur += diff * 0.125;
+      catCur += diff * (1 - Math.exp(-9.5 * dt));
     }
 
     const winMin = Math.max(0, Math.floor(catCur) - 5);
@@ -491,7 +596,112 @@ export function createAtlasAndRoutesController({
 
     if (Math.abs(catTarget - catCur) >= 0.0006) {
       catRaf = requestAnimationFrame(renderGalleryFrame);
+    } else {
+      catLastTs = 0;
     }
+  }
+
+  function clearWheelSnapTimer(): void {
+    if (catWheelSnapTimer) {
+      clearTimeout(catWheelSnapTimer);
+      catWheelSnapTimer = 0;
+    }
+  }
+
+  function cancelGalleryEntranceNudge({
+    markUserInteracted = true,
+    snapIfInFlight = false,
+  }: { readonly markUserInteracted?: boolean; readonly snapIfInFlight?: boolean } = {}): void {
+    if (markUserInteracted) galleryUserInteracted = true;
+    if (galleryNudgeDelayTimer) {
+      clearTimeout(galleryNudgeDelayTimer);
+      galleryNudgeDelayTimer = 0;
+    }
+    if (galleryNudgeReturnTimer) {
+      clearTimeout(galleryNudgeReturnTimer);
+      galleryNudgeReturnTimer = 0;
+    }
+    if (galleryNudgeObserver) {
+      galleryNudgeObserver.disconnect();
+      galleryNudgeObserver = null;
+    }
+    if (galleryNudgeInFlight) {
+      galleryNudgeInFlight = false;
+      if (snapIfInFlight && atlasItems.length) {
+        catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catCur)));
+        scheduleGalleryRender();
+      }
+    }
+  }
+
+  function triggerGalleryEntranceNudge(): void {
+    if (
+      disposed ||
+      galleryNudgeDone ||
+      galleryUserInteracted ||
+      atlasItems.length < 2 ||
+      isReducedMotion() ||
+      lightboxEl?.classList.contains('open') ||
+      (typeof document !== 'undefined' && document.hidden)
+    ) {
+      return;
+    }
+    if (catActiveIdx > 0 || Math.abs(catTarget) >= 0.01) {
+      galleryNudgeDone = true;
+      cancelGalleryEntranceNudge({ markUserInteracted: false });
+      return;
+    }
+    galleryNudgeDone = true;
+    if (galleryNudgeObserver) {
+      galleryNudgeObserver.disconnect();
+      galleryNudgeObserver = null;
+    }
+    if (typeof window === 'undefined') return;
+    galleryNudgeDelayTimer = window.setTimeout(() => {
+      galleryNudgeDelayTimer = 0;
+      if (
+        disposed ||
+        galleryUserInteracted ||
+        isReducedMotion() ||
+        lightboxEl?.classList.contains('open')
+      ) {
+        return;
+      }
+      galleryNudgeInFlight = true;
+      catTarget = 0.36;
+      scheduleGalleryRender();
+      galleryNudgeReturnTimer = window.setTimeout(() => {
+        galleryNudgeReturnTimer = 0;
+        if (disposed || !galleryNudgeInFlight || galleryUserInteracted) return;
+        galleryNudgeInFlight = false;
+        catTarget = 0;
+        scheduleGalleryRender();
+      }, 560);
+    }, 240);
+  }
+
+  function observeGalleryEntranceNudge(): void {
+    if (
+      disposed ||
+      galleryNudgeDone ||
+      galleryUserInteracted ||
+      galleryNudgeObserver ||
+      !wcatStageEl ||
+      atlasItems.length < 2 ||
+      typeof IntersectionObserver === 'undefined' ||
+      isReducedMotion()
+    ) {
+      return;
+    }
+    galleryNudgeObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          triggerGalleryEntranceNudge();
+        }
+      },
+      { threshold: 0.35 },
+    );
+    galleryNudgeObserver.observe(wcatStageEl);
   }
 
   function scheduleGalleryRender(): void {
@@ -500,6 +710,8 @@ export function createAtlasAndRoutesController({
 
   function jumpGalleryTo(idx: number): void {
     if (!atlasItems.length) return;
+    cancelGalleryEntranceNudge({ markUserInteracted: true });
+    clearWheelSnapTimer();
     catTarget = Math.max(0, Math.min(atlasItems.length - 1, idx));
     if (Math.abs(catTarget - catCur) > 6) {
       catCur = catTarget - Math.sign(catTarget - catCur) * 4.5;
@@ -520,18 +732,27 @@ export function createAtlasAndRoutesController({
     const milestones = REALM_CHAPTERS.filter(
       (ch) => chapterStarts[ch.id] !== undefined && !(compact && ch.id === 'redwall'),
     );
-    const minGap = compact ? 25 : 13;
+    const minGap = compact ? 22 : 14;
     let lastPct = -99;
     wcatRulerLabelsEl.textContent = '';
     const frag = document.createDocumentFragment();
     for (let mIdx = 0; mIdx < milestones.length; mIdx++) {
       const ch = milestones[mIdx];
       if (!ch) continue;
-      const idx = chapterStarts[ch.id];
-      if (idx === undefined) continue;
-      let leftPct = (idx / denom) * 100;
-      if (mIdx === milestones.length - 1 && leftPct > 91) leftPct = 100;
-      else if (mIdx > 0 && leftPct - lastPct < minGap) leftPct = Math.min(86, lastPct + minGap);
+      const startIdx = chapterStarts[ch.id];
+      const endIdx = chapterEnds[ch.id] ?? startIdx;
+      if (startIdx === undefined || endIdx === undefined) continue;
+      let leftPct: number;
+      if (mIdx === 0) {
+        leftPct = 0;
+      } else if (mIdx === milestones.length - 1) {
+        // Anchor summit 1612M label directly beneath the 1612M summit end tick
+        leftPct = 100;
+      } else {
+        // Place intermediate chapter labels at their true span midpoints for collision-free alignment
+        leftPct = (((startIdx + endIdx) * 0.5) / denom) * 100;
+        if (leftPct - lastPct < minGap) leftPct = Math.min(84, lastPct + minGap);
+      }
       lastPct = leftPct;
 
       const edgeCls = mIdx === 0 ? ' is-edge-left' : leftPct >= 96 ? ' is-edge-right' : '';
@@ -549,8 +770,10 @@ export function createAtlasAndRoutesController({
     measureGallery();
 
     chapterStarts = {};
+    chapterEnds = {};
     atlasItems.forEach((it, idx) => {
       if (chapterStarts[it._filter] === undefined) chapterStarts[it._filter] = idx;
+      chapterEnds[it._filter] = idx;
     });
 
     if (wcatChaptersEl) {
@@ -595,26 +818,34 @@ export function createAtlasAndRoutesController({
     catActiveIdx = -1;
     updateGalleryHud(0);
     scheduleGalleryRender();
+    observeGalleryEntranceNudge();
   }
 
-  // Bind gallery stage interactions (click center -> lightbox, click side -> glide, drag -> scrub!)
+  // Bind gallery stage interactions (click center -> lightbox, click side -> glide, drag -> scrub + inertia!)
   if (wcatStageEl) {
     let stageDrag = false;
     let stagePointerId: number | null = null;
     let stageStartX = 0;
     let stageStartTarget = 0;
     let stageMoved = 0;
+    let stageLastTs = 0;
+    let stageVel = 0;
 
     listen(wcatStageEl, 'pointerdown', (ev) => {
       const e = ev as PointerEvent;
       if (e.target instanceof Element && e.target.closest('.wcat-arrow')) return;
       if (e.button !== undefined && e.button !== 0) return;
       if (stageDrag || e.isPrimary === false) return;
+      const wasNudging = galleryNudgeInFlight;
+      cancelGalleryEntranceNudge({ markUserInteracted: true });
+      clearWheelSnapTimer();
       stageDrag = true;
       stagePointerId = e.pointerId ?? 0;
       stageStartX = e.clientX;
-      stageStartTarget = catTarget;
+      stageStartTarget = wasNudging ? catCur : catTarget;
       stageMoved = 0;
+      stageVel = 0;
+      stageLastTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     });
 
     if (typeof window !== 'undefined') {
@@ -629,22 +860,42 @@ export function createAtlasAndRoutesController({
           if (stageMoved >= 6) {
             wcatStageEl.classList.add('is-drag');
           }
+          const prevTarget = catTarget;
           catTarget = Math.max(
             0,
             Math.min(atlasItems.length - 1, stageStartTarget - dx / Math.max(150, catBaseH * 0.72)),
           );
+          const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const dtSec = Math.max(0.008, Math.min(0.06, (nowTs - stageLastTs) / 1000));
+          stageVel = stageVel * 0.5 + ((catTarget - prevTarget) / dtSec) * 0.5;
+          stageLastTs = nowTs;
           scheduleGalleryRender();
         },
         { passive: true },
       );
 
-      const finishStageDrag = (): void => {
+      const finishStageDrag = (cancelled = false): void => {
         if (!stageDrag) return;
         stageDrag = false;
         stagePointerId = null;
         wcatStageEl.classList.remove('is-drag');
         if (stageMoved >= 8) {
-          catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catTarget)));
+          const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const releaseVel =
+            cancelled || nowTs - stageLastTs > 110 ? 0 : Math.max(-14, Math.min(14, stageVel));
+          let projected = catTarget + releaseVel * 0.14;
+          const startIdx = Math.round(stageStartTarget);
+          if (
+            Math.round(projected) === startIdx &&
+            Math.abs(releaseVel) > 1.2 &&
+            stageMoved >= 18
+          ) {
+            projected = startIdx + Math.sign(releaseVel);
+          }
+          catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(projected)));
+          scheduleGalleryRender();
+        } else if (Math.abs(catTarget - Math.round(catTarget)) > 0.005) {
+          catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catCur)));
           scheduleGalleryRender();
         }
       };
@@ -652,11 +903,11 @@ export function createAtlasAndRoutesController({
       const endStageDrag = (ev: Event): void => {
         const e = ev as PointerEvent;
         if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId) return;
-        finishStageDrag();
+        finishStageDrag(e.type === 'pointercancel');
       };
       listen(window, 'pointerup', endStageDrag, { passive: true });
       listen(window, 'pointercancel', endStageDrag, { passive: true });
-      listen(window, 'blur', finishStageDrag);
+      listen(window, 'blur', () => finishStageDrag(true));
     }
 
     listen(wcatStageEl, 'click', (e) => {
@@ -692,8 +943,18 @@ export function createAtlasAndRoutesController({
         if (!atlasItems.length) return;
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 && Math.abs(e.deltaX) > 4) {
           e.preventDefault();
+          cancelGalleryEntranceNudge({ markUserInteracted: true });
           catTarget = Math.max(0, Math.min(atlasItems.length - 1, catTarget + e.deltaX * 0.0045));
           scheduleGalleryRender();
+          clearWheelSnapTimer();
+          if (typeof window !== 'undefined') {
+            catWheelSnapTimer = window.setTimeout(() => {
+              catWheelSnapTimer = 0;
+              if (disposed || !atlasItems.length) return;
+              catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catTarget)));
+              scheduleGalleryRender();
+            }, 130);
+          }
         }
       },
       { passive: false },
@@ -723,6 +984,7 @@ export function createAtlasAndRoutesController({
         }
       }
       if (commit) {
+        cancelGalleryEntranceNudge({ markUserInteracted: true });
         catTarget = u * (atlasItems.length - 1);
         scheduleGalleryRender();
       }
@@ -738,6 +1000,7 @@ export function createAtlasAndRoutesController({
       if (e.button !== undefined && e.button !== 0) return;
       if (rulerDrag || e.isPrimary === false) return;
       e.preventDefault();
+      clearWheelSnapTimer();
       rulerDrag = true;
       rulerPointerId = e.pointerId ?? 0;
       wcatRulerEl.classList.add('is-drag');
@@ -829,9 +1092,9 @@ export function createAtlasAndRoutesController({
       const num = String(idx + 1).padStart(2, '0');
       const stopsHtml = (rt.stops ?? [])
         .map(
-          (st) => `
+          (st, sIdx) => `
         <li class="epi-stop-row">
-          <span class="epi-stop-m">${st.altitudeM}M</span>
+          <span class="epi-stop-m"><em class="epi-stop-order">${String(st.order ?? sIdx + 1).padStart(2, '0')}</em>${st.altitudeM}M</span>
           <div>
             <strong>${escapeHtml(st.name)}</strong>
             <small class="sans">${escapeHtml(st.transport)} · ${escapeHtml(st.duration)}</small>
@@ -847,7 +1110,7 @@ export function createAtlasAndRoutesController({
           <summary>
             <span class="epi-acc-num">${num}</span>
             <span class="epi-acc-title">${escapeHtml(rt.name)}</span>
-            <span class="epi-acc-summary">${escapeHtml(rt.elevationGain)} · ${escapeHtml(rt.duration)}</span>
+            <span class="epi-acc-summary">${escapeHtml(formatAltUnit(rt.elevationGain))} · ${escapeHtml(rt.duration)}</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
@@ -999,11 +1262,8 @@ export function createAtlasAndRoutesController({
       if (officialCard?.links?.length) {
         epiFinOfficialEl.innerHTML = officialCard.links
           .map(
-            (lk) => `
-          <a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>
-            ${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}
-          </a>
-        `,
+            (lk) =>
+              `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}</a>`,
           )
           .join('');
       }
@@ -1098,6 +1358,31 @@ export function createAtlasAndRoutesController({
     return pending;
   }
 
+  function attachShopObserver(): void {
+    if (typeof IntersectionObserver === 'undefined' || !epiShopEl || shopObserver || disposed) {
+      return;
+    }
+    // .fig-shop-section:empty has display:none until mounted, so also observe #epiRoutesSection
+    shopObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void ensureFigurineShopMounted();
+      },
+      { rootMargin: '180px 0px', threshold: 0.01 },
+    );
+    shopObserver.observe(epiShopEl);
+    if (epiRoutesEl) shopObserver.observe(epiRoutesEl);
+  }
+
+  function releaseFigurineShop(): void {
+    if (figurineShop) {
+      figurineShop.dispose();
+      figurineShop = null;
+    }
+    figurineShopPromise = null;
+    if (epiShopEl) epiShopEl.innerHTML = '';
+    if (!disposed) attachShopObserver();
+  }
+
   // Viewport-proximity lazy triggers (zero cold-start fetches or vitrine WebGL init!)
   if (typeof IntersectionObserver !== 'undefined') {
     if (epilogueEl) {
@@ -1105,22 +1390,12 @@ export function createAtlasAndRoutesController({
         (entries) => {
           if (entries.some((e) => e.isIntersecting)) void ensureEpilogueDataLoaded();
         },
-        { rootMargin: '800px 0px', threshold: 0.01 },
+        { rootMargin: '120px 0px', threshold: 0.01 },
       );
       epilogueDataObserver.observe(epilogueEl);
     }
 
-    if (epiShopEl) {
-      // .fig-shop-section:empty has display:none until mounted, so also observe #epiRoutesSection
-      shopObserver = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) void ensureFigurineShopMounted();
-        },
-        { rootMargin: '600px 0px', threshold: 0.01 },
-      );
-      shopObserver.observe(epiShopEl);
-      if (epiRoutesEl) shopObserver.observe(epiRoutesEl);
-    }
+    attachShopObserver();
   }
 
   // Direct WebGL-unavailable / ?view=epilogue entry immediately loads Epilogue data
@@ -1154,6 +1429,9 @@ export function createAtlasAndRoutesController({
       cancelAnimationFrame(catRaf);
       catRaf = 0;
     }
+    catLastTs = 0;
+    clearWheelSnapTimer();
+    cancelGalleryEntranceNudge({ markUserInteracted: false });
     if (catResizeTimer) {
       clearTimeout(catResizeTimer);
       catResizeTimer = 0;
@@ -1179,7 +1457,9 @@ export function createAtlasAndRoutesController({
   return {
     ensureEpilogueDataLoaded,
     ensureFigurineShopMounted,
+    releaseFigurineShop,
     gotoShop,
+    gotoRoutes,
     refreshShopWonders,
     wakeShopLoop,
     stepGallery,

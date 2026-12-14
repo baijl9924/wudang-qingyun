@@ -56,8 +56,8 @@
         "elevY": 0.0,
         "initRotY": -0.32,
         "initPitch": 0.22,
-        "dist": 5.12,
-        "lookY": 0.44,
+        "dist": 5.45,
+        "lookY": 0.50,
         "flightStand": false,
         "explodable": false
       }

@@ -36,13 +36,13 @@
 | 34-View Wudang Atlas (`wudang_atlas.json`) — Wikimedia Commons (31 photos) | `public/real_v7/photos/*`, `public/real_v7/photos_extra/*`, `public/gallery_real/*` | CC BY 2.0 / 2.5 / 3.0 & CC BY-SA 2.0 / 3.0 / 4.0 (Gisling, liuzr99, Yumeto, 折金扇, kl.fitness, Tauno Tõhk) | Exact per-photo author & license stored in `public/real_v7/wudang_atlas.json` and rendered in Epilogue Gallery |
 | Official Wudang Publicity Library (5 active photos + derived Summit/Prologue plates) | `public/real_v7/official/*` (`wudang_xianshan_panorama.webp`, `yunwai_qingdu_cloudsea.webp`, `dayue_taihe_cloudsea.webp`, `wudang_kungfu_fuchen.webp`, `zixiao_taichi_dawn.webp`) & derived plates in `public/real_v7/prologue_mix/` (`tianzhu.webp`, `zixiao.webp`, `breath.webp`, `wisp.webp`) | 武当山官方宣传图库（摄影：刘国胜、陆国庆、卢家亮、杨晓宁、邓丽芬） | Editorial/cultural credit in `wudang_atlas.json`, `public/data/wudang-routes.json`, and `README.md`; **checklist note**: confirm commercial rights before commercial deployment |
 | OpenGraph preview image | `public/gallery_real/jinding_classic.jpg` | Same source as `jinding_classic.webp` in `wudang_atlas.json` | Used solely by `<meta property="og:image">` |
-| Historical Maps & Scrolls | `public/real_v3/rotunda_ancient_scroll_360.webp` (Northern Song Wang Ximeng 《千里江山图》, active in Act 4); `scripts/archive/map_01_songxu_ming_wudang.webp` (Ming Song Xu 《武当山图》, archived offline source plate) | Public Domain (PD-Old) | Verified historical works |
+| Historical Maps & Scrolls | `scripts/archive/map_01_songxu_ming_wudang.webp` (Ming Song Xu 《武当山图》, archived offline source plate) | Public Domain (PD-Old) | Verified historical work |
 | Brand Identity & Original Prologue Art | `public/real_v7/prologue_mix/wudang.svg` (武当文旅 VI 横式反白标识), `prologue-poxiao.{mp4,webm}`, `hero-bell-loop.{mp4,webm}`, `poxiao-poster.webp`, `ginkgo-dawn-bg.webp`, `anime-*.webp`, `geese.svg` | VI trademark belongs to Wudang Culture & Tourism; original moonlit key art, Poxiao prologue film & score authored for this project | **Checklist note**: verify trademark authorization for `wudang.svg` outside cultural showcase use |
 
 ## 5. PBR Textures, HDRIs & 3D Models
 
 | Asset | Source | License | Audit Status |
 |---|---|---|---|
-| `public/pbr/kiara_1_dawn_1k.hdr`, `spruit_sunrise_1k.hdr`, `painted_plaster_wall_*`, `wood_table_worn_*`, `public/real_v7/skies/*` | Poly Haven | CC0 1.0 | Verified CC0 |
+| `public/pbr/kiara_1_dawn_1k.hdr`, `spruit_sunrise_1k.hdr`, `wood_table_worn_*`, `public/real_v7/skies/*` | Poly Haven | CC0 1.0 | Verified CC0 |
 | `public/pbr/baked/*.webp`, `public/pbr/wudang_quartzite_{diff,nor}.jpg`, `public/models/*.glb` | Generated via `scripts/bake_pbr_textures.mjs`, `scripts/blender_build_*.py`, `scripts/bake_*_glb.py`, `scripts/blender/*.py` | MIT (this repo) | Original procedural / Blender models |
 | `public/real_v3/water_normal_wudang.png` | Water normal map | **Needs provenance check** | **Checklist note**: confirm origin or replace with procedurally baked normal map if CC0 proof is required |

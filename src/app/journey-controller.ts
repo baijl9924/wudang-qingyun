@@ -287,7 +287,7 @@ export function createJourneyController({
   let finger: { y: number; fresh: boolean } | null = null;
   let frozen = false;
   let inspectSessionActive = false;
-  let pendingEpilogueAction: 'shichen' | 'shop' | null = null;
+  let pendingEpilogueAction: 'shichen' | 'shop' | 'routes' | null = null;
 
   const cleanups: Array<() => void> = [];
   const listen = <T extends EventTarget>(
@@ -434,6 +434,9 @@ export function createJourneyController({
         } else if (pendingEpilogueAction === 'shop') {
           pendingEpilogueAction = null;
           void realEpilogue.gotoShop();
+        } else if (pendingEpilogueAction === 'routes') {
+          pendingEpilogueAction = null;
+          void realEpilogue.gotoRoutes();
         }
       })
       .catch((err: unknown) => {
@@ -573,6 +576,21 @@ export function createJourneyController({
     if (epilogueSectionEl) epilogueSectionEl.inert = Boolean(!entered || interludeActive);
   }
 
+  function clearEpilogueOverlayState(): void {
+    state.runtime.inEpilogue = false;
+    state.runtime.epiloguePaused = false;
+    audioAdapter.updateEpilogueAudio(0);
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+      document.body.classList.remove('epilogue-fading', 'in-epilogue');
+    }
+    stageEl.style.opacity = '';
+    stageEl.style.pointerEvents = '';
+    if (altRulerEl) altRulerEl.style.opacity = '';
+    if (stageCaption) stageCaption.style.opacity = '';
+    if (floatLabelsEl) floatLabelsEl.style.opacity = '';
+  }
+
   function syncEpilogueScrollState(force = false): void {
     if (
       typeof window === 'undefined' ||
@@ -660,24 +678,14 @@ export function createJourneyController({
         if (floatLabelsEl) floatLabelsEl.style.opacity = '';
       }
     } else if (phase.kind === 'return-to-3d') {
-      state.runtime.inEpilogue = false;
-      state.runtime.epiloguePaused = false;
       if (phase.snapToSeal) {
         state.route.currentP = SEAL;
         state.route.targetP = SEAL;
         state.route.prevP = SEAL;
         stopSummit();
       }
-      audioAdapter.updateEpilogueAudio(0);
-      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
-      document.body.classList.remove('epilogue-fading');
-      document.body.classList.remove('in-epilogue');
+      clearEpilogueOverlayState();
       syncLayerInert();
-      stageEl.style.opacity = '';
-      stageEl.style.pointerEvents = '';
-      if (altRulerEl) altRulerEl.style.opacity = '';
-      if (stageCaption) stageCaption.style.opacity = '';
-      if (floatLabelsEl) floatLabelsEl.style.opacity = '';
     } else if (phase.kind === 'preload-epilogue') {
       ensureEpilogueLoaded();
     }
@@ -686,26 +694,16 @@ export function createJourneyController({
   function restore3DFromEpilogue(p = 0.88): void {
     cancelEpilogueTransition();
     stopSummit();
+    // Release the Epilogue Vitrine's 2nd WebGLRenderer & VRAM when returning to the main 3D sanctuary
+    realEpilogue?.releaseVitrine?.();
     if (!state.runtime.entered) enterExperience(false, { silent: true });
     cancelEntryGlide();
     cancelScrollTween();
     mirrorWater.ancientMirror?.cancelDemo?.(true);
     const clamped = THREE.MathUtils.clamp(p, 0, 1);
-    state.runtime.inEpilogue = false;
-    state.runtime.epiloguePaused = false;
-    audioAdapter.updateEpilogueAudio(0);
-    if (typeof document !== 'undefined') {
-      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
-      document.body.classList.remove('epilogue-fading');
-      document.body.classList.remove('in-epilogue');
-    }
+    clearEpilogueOverlayState();
     syncLayerInert();
     clear3DHoverChrome();
-    stageEl.style.opacity = '';
-    stageEl.style.pointerEvents = '';
-    if (altRulerEl) altRulerEl.style.opacity = '';
-    if (stageCaption) stageCaption.style.opacity = '';
-    if (floatLabelsEl) floatLabelsEl.style.opacity = '';
     const maxS = getTrackMaxScroll();
     syncWindowScroll(clamped * maxS, 420);
     state.route.targetP = clamped;
@@ -747,20 +745,9 @@ export function createJourneyController({
         (document.body.classList.contains('in-epilogue') ||
           document.body.classList.contains('epilogue-fading')))
     ) {
-      state.runtime.inEpilogue = false;
-      state.runtime.epiloguePaused = false;
-      if (typeof document !== 'undefined') {
-        document.documentElement.style.removeProperty('--epilogue-hud-alpha');
-        document.body.classList.remove('epilogue-fading');
-        document.body.classList.remove('in-epilogue');
-      }
+      clearEpilogueOverlayState();
       syncLayerInert();
       clear3DHoverChrome();
-      stageEl.style.opacity = '';
-      stageEl.style.pointerEvents = '';
-      if (altRulerEl) altRulerEl.style.opacity = '';
-      if (stageCaption) stageCaption.style.opacity = '';
-      if (floatLabelsEl) floatLabelsEl.style.opacity = '';
       syncWindowScroll(THREE.MathUtils.clamp(p, 0, 1) * getTrackMaxScroll(), 260);
     }
     const clamped = THREE.MathUtils.clamp(p, 0, 1);
@@ -1153,15 +1140,21 @@ export function createJourneyController({
   function replayInterlude(): void {
     stopSummit();
     if (state.runtime.interludeActive || state.route.portalZooming) return;
-    const fromEpilogue = state.runtime.inEpilogue;
+    const fromEpilogue = Boolean(
+      state.runtime.inEpilogue ||
+      state.runtime.epiloguePaused ||
+      stageEl.style.opacity !== '' ||
+      (typeof document !== 'undefined' &&
+        (document.body.classList.contains('in-epilogue') ||
+          document.body.classList.contains('epilogue-fading'))),
+    );
     if (fromEpilogue) {
       cancelEpilogueTransition();
-      state.runtime.inEpilogue = false;
-      if (typeof document !== 'undefined') {
-        document.body.classList.remove('in-epilogue', 'epilogue-fading');
-      }
+      realEpilogue?.releaseVitrine?.();
+      clearEpilogueOverlayState();
+      clear3DHoverChrome();
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        syncWindowScroll(0, 260);
       }
     }
     mirrorWater.ancientMirror?.cancelDemo?.(true);
@@ -1478,6 +1471,9 @@ export function createJourneyController({
       ensureEpilogueLoaded({ force: true });
     } else if (id === 'epiGotoShopBtn' || id === 'epiTopShopBtn' || id === 'epiFinShopBtn') {
       pendingEpilogueAction = 'shop';
+      ensureEpilogueLoaded({ force: true });
+    } else if (id === 'epiTopRoutesBtn') {
+      pendingEpilogueAction = 'routes';
       ensureEpilogueLoaded({ force: true });
     } else if (id === 'epiReturn3DBtn' || id === 'epiTopReturnBtn') {
       restore3DFromEpilogue(0.88);

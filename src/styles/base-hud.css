@@ -21,13 +21,10 @@
 }
 :root {
   --ink: #141920;
-  --ink-deep: #0e1218;
   --paper: #F6F1E7;
   --paper-muted: rgba(246, 241, 231, 0.72);
-  --paper-faint: rgba(246, 241, 231, 0.42);
   --cinnabar: #8C2D23;
   --gold: #D4AF6A;
-  --gold-line: rgba(212, 175, 106, 0.34);
   --serif: "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --kai: "WudangKai", "Kaiti SC", "STKaiti", "AR PL UKai CN", "KaiTi", var(--serif);
   --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -541,10 +538,10 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
 .alt-stop:focus-visible {
   color: #f7e1a6;
   font-weight: 600;
-  background: rgba(12, 16, 22, 0.44);
+  background: rgba(11, 16, 24, 0.78);
   box-shadow:
-    inset 0 0 0 1px rgba(212, 175, 106, 0.24),
-    0 2px 10px rgba(0, 0, 0, 0.24);
+    inset 0 0 0 1px rgba(212, 175, 106, 0.28),
+    0 2px 10px rgba(0, 0, 0, 0.28);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 .alt-stop:focus-visible {
@@ -677,7 +674,11 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   height: 14px;
   background: linear-gradient(180deg, var(--gold) 0%, transparent 100%);
   animation: cueDrop 2.2s ease-in-out infinite;
+  animation-play-state: paused;
   transform-origin: top;
+}
+.scroll-cue.show .scroll-cue-line {
+  animation-play-state: running;
 }
 @keyframes cueDrop {
   0% { transform: scaleY(0.15); opacity: 0; }

@@ -72,6 +72,8 @@ export interface UnblockedPreloader {
 
 export interface PreloaderRendererPort {
   getContext?(): unknown;
+  getRenderTarget?(): THREE.WebGLRenderTarget | null;
+  setRenderTarget?(target: THREE.WebGLRenderTarget | null): void;
   initTexture?(texture: THREE.Texture): void;
   compile?(scene: THREE.Object3D, camera: THREE.Camera, targetScene?: THREE.Scene | null): unknown;
   compileAsync?(
@@ -91,6 +93,7 @@ export interface WarmUpCoreEntryOptions {
   readonly renderer: PreloaderRendererPort | null;
   readonly scene: THREE.Scene | null;
   readonly camera: THREE.Camera | null;
+  readonly targetRenderTarget?: THREE.WebGLRenderTarget | null;
   readonly beforeCompile?: (() => void | Promise<void>) | null;
   readonly renderOneFrame?: (() => void) | null;
   readonly getPageDisposed?: () => boolean;
@@ -103,6 +106,7 @@ export interface BackgroundWarmupOptions {
   readonly renderer: PreloaderRendererPort | null;
   readonly scene: THREE.Scene | null;
   readonly camera: THREE.Camera | null;
+  readonly targetRenderTarget?: THREE.WebGLRenderTarget | null;
   readonly getPageDisposed?: () => boolean;
   readonly shouldPause?: () => boolean;
   readonly onComplete?: () => void;
@@ -114,6 +118,8 @@ export interface BackgroundWarmupHandle {
   isCancelled(): boolean;
   isDone(): boolean;
   getRemainingCount(): number;
+  enqueueObject?(obj: THREE.Object3D): void;
+  enqueueTexture?(tex: THREE.Texture): void;
 }
 
 export interface DisposableLike {
@@ -162,6 +168,7 @@ type MaterialInspectionView = THREE.Material & {
   isShaderMaterial?: boolean;
   isRawShaderMaterial?: boolean;
   clearcoat?: number;
+  alphaTest?: number;
   flatShading?: boolean;
   fog?: boolean;
 };
@@ -170,6 +177,7 @@ type RenderableObject3D = THREE.Object3D & {
   material?: THREE.Material | THREE.Material[];
   geometry?: THREE.BufferGeometry;
   isMesh?: boolean;
+  isInstancedMesh?: boolean;
   isPoints?: boolean;
   isLine?: boolean;
   isSprite?: boolean;
@@ -208,20 +216,23 @@ function collectTexturesFromMaterial(
   }
 }
 
-function getMaterialProgramKey(mat: THREE.Material): string {
+function getMaterialProgramKey(mat: THREE.Material, obj?: RenderableObject3D): string {
   const m = mat as MaterialInspectionView;
   const customKey = typeof m.customProgramCacheKey === 'function' ? m.customProgramCacheKey() : '';
+  const inst = obj?.isInstancedMesh ? 1 : 0;
+  const recvShadow = obj?.receiveShadow ? 1 : 0;
   if (m.isShaderMaterial || m.isRawShaderMaterial) {
     const vs = m.vertexShader ?? '';
     const fs = m.fragmentShader ?? '';
-    return `${m.type}|${customKey}|${vs.length}:${vs.slice(0, 64)}|${fs.length}:${fs.slice(-64)}|${Boolean(m.fog)}|${Boolean(m.transparent)}|${m.side}|${Boolean(m.toneMapped)}`;
+    return `${m.type}|${customKey}|${inst}|${vs.length}:${vs.slice(0, 64)}|${fs.length}:${fs.slice(-64)}|${Boolean(m.fog)}|${Boolean(m.transparent)}|${m.side}|${Boolean(m.toneMapped)}`;
   }
   const proto = Object.getPrototypeOf(m) as { onBeforeCompile?: unknown } | null;
   const obc =
     typeof m.onBeforeCompile === 'function' && m.onBeforeCompile !== proto?.onBeforeCompile
       ? String(m.onBeforeCompile).length
       : 0;
-  return `${m.type}|${customKey}|${obc}|${Number(Boolean(m.map))}${Number(Boolean(m.normalMap))}${Number(Boolean(m.roughnessMap))}${Number(Boolean(m.metalnessMap))}${Number(Boolean(m.emissiveMap))}${Number(Boolean(m.alphaMap))}${Number(Boolean(m.aoMap))}${Number(Boolean(m.bumpMap))}${Number(Boolean(m.vertexColors))}${Number(Boolean(m.fog))}${Number(Boolean(m.transparent))}${Number(Boolean(m.flatShading))}${Number((m.clearcoat ?? 0) > 0)}|${m.side}`;
+  const hasTangent = Boolean(obj?.geometry?.attributes?.tangent);
+  return `${m.type}|${customKey}|${obc}|${inst}${recvShadow}${Number((m.alphaTest ?? 0) > 0)}${Number(hasTangent)}|${Number(Boolean(m.map))}${Number(Boolean(m.normalMap))}${Number(Boolean(m.roughnessMap))}${Number(Boolean(m.metalnessMap))}${Number(Boolean(m.emissiveMap))}${Number(Boolean(m.alphaMap))}${Number(Boolean(m.aoMap))}${Number(Boolean(m.bumpMap))}${Number(Boolean(m.vertexColors))}${Number(Boolean(m.fog))}${Number(Boolean(m.transparent))}${Number(Boolean(m.flatShading))}${Number((m.clearcoat ?? 0) > 0)}|${m.side}`;
 }
 
 function collectWarmupTargets(root: THREE.Object3D, includeHidden: boolean): WarmupTargetsResult {
@@ -241,7 +252,7 @@ function collectWarmupTargets(root: THREE.Object3D, includeHidden: boolean): War
       for (const m of mats) {
         if (!m || m.visible === false) continue;
         collectTexturesFromMaterial(m, texSet);
-        const key = getMaterialProgramKey(m);
+        const key = getMaterialProgramKey(m, renderable);
         if (!seenPrograms.has(key)) {
           seenPrograms.add(key);
           hasNewProg = true;
@@ -297,7 +308,7 @@ function collectHiddenWarmupTargets(
         for (const tx of matTexs) {
           if (!alreadyVisibleTextures.has(tx)) texSet.add(tx);
         }
-        const key = getMaterialProgramKey(m);
+        const key = getMaterialProgramKey(m, renderable);
         if (!seenPrograms.has(key)) {
           seenPrograms.add(key);
           hasNewProg = true;
@@ -539,6 +550,7 @@ export async function warmUpCoreEntry({
   renderer,
   scene,
   camera,
+  targetRenderTarget = null,
   beforeCompile = null,
   renderOneFrame = null,
   getPageDisposed = () => false,
@@ -598,23 +610,36 @@ export async function warmUpCoreEntry({
         if (getPageDisposed()) return;
         const end = Math.min(compileTargets.length, i + materialsPerBatch);
         const batch = compileTargets.slice(i, end);
-        if (hasAsync && renderer.compileAsync) {
-          const jobs: Promise<unknown>[] = [];
-          for (const obj of batch) {
-            try {
-              jobs.push(renderer.compileAsync(obj, camera, scene).catch(() => undefined));
-            } catch {
-              // ignore compile rejection
+        const prevRt =
+          targetRenderTarget && typeof renderer.getRenderTarget === 'function'
+            ? renderer.getRenderTarget()
+            : null;
+        if (targetRenderTarget && typeof renderer.setRenderTarget === 'function') {
+          renderer.setRenderTarget(targetRenderTarget);
+        }
+        try {
+          if (hasAsync && renderer.compileAsync) {
+            const jobs: Promise<unknown>[] = [];
+            for (const obj of batch) {
+              try {
+                jobs.push(renderer.compileAsync(obj, camera, scene).catch(() => undefined));
+              } catch {
+                // ignore compile rejection
+              }
+            }
+            if (jobs.length > 0) await Promise.all(jobs);
+          } else if (hasSync && renderer.compile) {
+            for (const obj of batch) {
+              try {
+                renderer.compile(obj, camera, scene);
+              } catch {
+                // ignore sync compile error
+              }
             }
           }
-          if (jobs.length > 0) await Promise.all(jobs);
-        } else if (hasSync && renderer.compile) {
-          for (const obj of batch) {
-            try {
-              renderer.compile(obj, camera, scene);
-            } catch {
-              // ignore sync compile error
-            }
+        } finally {
+          if (targetRenderTarget && typeof renderer.setRenderTarget === 'function') {
+            renderer.setRenderTarget(prevRt);
           }
         }
         onProgress(texWeight + 0.56 * (end / compileTargets.length));
@@ -654,6 +679,7 @@ export function scheduleBackgroundWarmup({
   renderer,
   scene,
   camera,
+  targetRenderTarget = null,
   getPageDisposed = () => false,
   shouldPause = () => false,
   onComplete,
@@ -661,6 +687,7 @@ export function scheduleBackgroundWarmup({
 }: BackgroundWarmupOptions): BackgroundWarmupHandle {
   let cancelled = false;
   let done = false;
+  let completeNotified = false;
   let idleId: number | null = null;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -684,6 +711,8 @@ export function scheduleBackgroundWarmup({
       isCancelled: () => cancelled,
       isDone: () => done,
       getRemainingCount: () => 0,
+      enqueueObject: () => {},
+      enqueueTexture: () => {},
     };
   }
 
@@ -697,28 +726,44 @@ export function scheduleBackgroundWarmup({
       isCancelled: () => cancelled,
       isDone: () => done,
       getRemainingCount: () => 0,
+      enqueueObject: () => {},
+      enqueueTexture: () => {},
     };
   }
 
-  const visiblePrograms = new Set<string>();
+  const seenPrograms = new Set<string>();
+  const uploadedTexVersions = new WeakMap<THREE.Texture, number>();
   const visible = collectWarmupTargets(scene, false);
+  for (const tx of visible.textures) {
+    uploadedTexVersions.set(tx, tx.version);
+  }
   for (const obj of visible.compileTargets) {
-    const mats = (obj as RenderableObject3D).material;
+    const renderable = obj as RenderableObject3D;
+    const mats = renderable.material;
     if (!mats) continue;
     for (const m of Array.isArray(mats) ? mats : [mats]) {
-      if (m && m.visible !== false) visiblePrograms.add(getMaterialProgramKey(m));
+      if (m && m.visible !== false) seenPrograms.add(getMaterialProgramKey(m, renderable));
     }
   }
-  const hidden = collectHiddenWarmupTargets(scene, visiblePrograms, new Set(visible.textures));
-  const texQueue = hidden.textures;
-  const targetQueue = hidden.compileTargets;
+  const hidden = collectHiddenWarmupTargets(scene, seenPrograms, new Set(visible.textures));
+  for (const obj of hidden.compileTargets) {
+    const renderable = obj as RenderableObject3D;
+    const mats = renderable.material;
+    if (!mats) continue;
+    for (const m of Array.isArray(mats) ? mats : [mats]) {
+      if (m && m.visible !== false) seenPrograms.add(getMaterialProgramKey(m, renderable));
+    }
+  }
+  const texQueue: THREE.Texture[] = [...hidden.textures];
+  const queuedTexSet = new Set<THREE.Texture>(hidden.textures);
+  const targetQueue: THREE.Object3D[] = [...hidden.compileTargets];
   let texCursor = 0;
   let targetCursor = 0;
 
-  const sliceLimit = Math.max(1, Math.min(2, materialsPerSlice | 0));
+  const sliceLimit = Math.max(1, Math.min(6, materialsPerSlice | 0));
   const hasIdleCallback = typeof globalThis.requestIdleCallback === 'function';
 
-  function scheduleNext(delayMs = 48): void {
+  function scheduleNext(delayMs = 32): void {
     if (cancelled || done || getPageDisposed()) return;
     clearScheduled();
     if (hasIdleCallback && delayMs <= 48) {
@@ -734,33 +779,93 @@ export function scheduleBackgroundWarmup({
     }
   }
 
+  function enqueueTexture(tex: THREE.Texture): void {
+    if (cancelled || getPageDisposed() || !isTextureReady(tex)) return;
+    if (uploadedTexVersions.get(tex) === tex.version || queuedTexSet.has(tex)) return;
+    queuedTexSet.add(tex);
+    texQueue.push(tex);
+    if (done) {
+      done = false;
+      scheduleNext(32);
+    }
+  }
+
+  function enqueueObject(rootObj: THREE.Object3D): void {
+    if (cancelled || getPageDisposed() || !rootObj) return;
+    let added = false;
+    const walk = (obj: THREE.Object3D | undefined): void => {
+      if (!obj) return;
+      const renderable = obj as RenderableObject3D;
+      if (
+        renderable.material &&
+        (renderable.isMesh || renderable.isPoints || renderable.isLine || renderable.isSprite)
+      ) {
+        const mats = Array.isArray(renderable.material)
+          ? renderable.material
+          : [renderable.material];
+        let hasNewProg = false;
+        const matTexs = new Set<THREE.Texture>();
+        for (const m of mats) {
+          if (!m || m.visible === false) continue;
+          collectTexturesFromMaterial(m, matTexs);
+          const key = getMaterialProgramKey(m, renderable);
+          if (!seenPrograms.has(key)) {
+            seenPrograms.add(key);
+            hasNewProg = true;
+          }
+        }
+        for (const tx of matTexs) {
+          if (uploadedTexVersions.get(tx) !== tx.version && !queuedTexSet.has(tx)) {
+            queuedTexSet.add(tx);
+            texQueue.push(tx);
+            added = true;
+          }
+        }
+        if (hasNewProg) {
+          targetQueue.push(obj);
+          added = true;
+        }
+      }
+      const children = obj.children;
+      for (let i = 0; i < children.length; i += 1) {
+        walk(children[i]);
+      }
+    };
+    walk(rootObj);
+    if (added && done) {
+      done = false;
+      scheduleNext(32);
+    }
+  }
+
   async function runSlice(): Promise<void> {
     if (cancelled || done || getPageDisposed()) {
       clearScheduled();
       return;
     }
     if (shouldPause()) {
-      scheduleNext(120);
+      scheduleNext(96);
       return;
     }
 
+    // Upload up to 6 textures per slice without starving parallel shader compilation
     if (texCursor < texQueue.length && typeof renderer?.initTexture === 'function') {
-      const texEnd = Math.min(texQueue.length, texCursor + 1);
+      const texEnd = Math.min(texQueue.length, texCursor + 6);
       for (; texCursor < texEnd; texCursor += 1) {
         const tx = texQueue[texCursor];
         if (!tx) continue;
+        queuedTexSet.delete(tx);
+        if (!isTextureReady(tx) || uploadedTexVersions.get(tx) === tx.version) continue;
+        uploadedTexVersions.set(tx, tx.version);
         try {
           renderer.initTexture(tx);
         } catch {
           // ignore texture upload errors during background slice
         }
       }
-      if (!cancelled && !getPageDisposed()) {
-        scheduleNext(110);
-      }
-      return;
+    } else {
+      texCursor = texQueue.length;
     }
-    texCursor = texQueue.length;
 
     if (targetCursor < targetQueue.length && renderer && scene && camera) {
       const end = Math.min(targetQueue.length, targetCursor + sliceLimit);
@@ -771,28 +876,41 @@ export function scheduleBackgroundWarmup({
       const hasSync = typeof renderer.compile === 'function';
       const jobs: Promise<unknown>[] = [];
 
-      for (const obj of batch) {
-        const restored: THREE.Object3D[] = [];
-        for (let cur: THREE.Object3D | null = obj; cur && cur !== scene; cur = cur.parent) {
-          if (cur.visible === false) {
-            restored.push(cur);
-            cur.visible = true;
+      const prevRt =
+        targetRenderTarget && typeof renderer.getRenderTarget === 'function'
+          ? renderer.getRenderTarget()
+          : null;
+      if (targetRenderTarget && typeof renderer.setRenderTarget === 'function') {
+        renderer.setRenderTarget(targetRenderTarget);
+      }
+      try {
+        for (const obj of batch) {
+          const restored: THREE.Object3D[] = [];
+          for (let cur: THREE.Object3D | null = obj; cur && cur !== scene; cur = cur.parent) {
+            if (cur.visible === false) {
+              restored.push(cur);
+              cur.visible = true;
+            }
+          }
+          try {
+            if (hasAsync && renderer.compileAsync) {
+              jobs.push(renderer.compileAsync(obj, camera, scene).catch(() => undefined));
+            } else if (hasSync && renderer.compile) {
+              renderer.compile(obj, camera, scene);
+            }
+          } catch {
+            // ignore background shader compile failure
+          } finally {
+            // Restore hidden subtree visibility synchronously before any RAF render can observe it.
+            for (let r = restored.length - 1; r >= 0; r -= 1) {
+              const node = restored[r];
+              if (node) node.visible = false;
+            }
           }
         }
-        try {
-          if (hasAsync && renderer.compileAsync) {
-            jobs.push(renderer.compileAsync(obj, camera, scene).catch(() => undefined));
-          } else if (hasSync && renderer.compile) {
-            renderer.compile(obj, camera, scene);
-          }
-        } catch {
-          // ignore background shader compile failure
-        } finally {
-          // Restore hidden subtree visibility synchronously before any RAF render can observe it.
-          for (let r = restored.length - 1; r >= 0; r -= 1) {
-            const node = restored[r];
-            if (node) node.visible = false;
-          }
+      } finally {
+        if (targetRenderTarget && typeof renderer.setRenderTarget === 'function') {
+          renderer.setRenderTarget(prevRt);
         }
       }
 
@@ -805,18 +923,22 @@ export function scheduleBackgroundWarmup({
     if (texCursor >= texQueue.length && targetCursor >= targetQueue.length) {
       done = true;
       clearScheduled();
-      onComplete?.();
+      if (!completeNotified) {
+        completeNotified = true;
+        onComplete?.();
+      }
       return;
     }
 
-    scheduleNext(110);
+    scheduleNext(32);
   }
 
   if (texQueue.length === 0 && targetQueue.length === 0) {
     done = true;
+    completeNotified = true;
     onComplete?.();
   } else {
-    scheduleNext(110);
+    scheduleNext(32);
   }
 
   return {
@@ -828,6 +950,8 @@ export function scheduleBackgroundWarmup({
     isDone: () => done,
     getRemainingCount: () =>
       Math.max(0, texQueue.length - texCursor) + Math.max(0, targetQueue.length - targetCursor),
+    enqueueObject,
+    enqueueTexture,
   };
 }
 

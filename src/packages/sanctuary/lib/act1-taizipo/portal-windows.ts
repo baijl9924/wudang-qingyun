@@ -30,6 +30,9 @@ export interface PortalMaterials {
   readonly tileCanopyMat: THREE.Material;
   readonly soffitMat: THREE.Material;
   readonly chamberInteriorMat: THREE.MeshStandardMaterial;
+  readonly glassMat: THREE.ShaderMaterial;
+  readonly canopyShadowMat: THREE.MeshBasicMaterial;
+  readonly hitPlaneMat: THREE.MeshBasicMaterial;
 }
 
 export type SpotConeUniforms = {
@@ -208,6 +211,70 @@ export function createPortalMaterials({
     envMapIntensity: 0.22,
   });
 
+  const glassMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      varying vec3 vN;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vW;
+      varying vec3 vN;
+      float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float gNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec3 V = normalize(cameraPosition - vW);
+        vec3 N = normalize(vN);
+        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+        float om = max(1.0 - ndv, 0.0001);
+        float fres = clamp(0.22 + 0.36 * (om * om), 0.22, 0.58);
+        vec3 R = reflect(-V, N);
+        float skyH = clamp(R.y * 1.15 + vUv.y * 0.58, 0.0, 1.0);
+        float cloudWisp = gNoise(vec2(vW.z * 0.72 + vUv.x * 2.0, vUv.y * 2.4)) * 0.62 + gNoise(vec2(vW.z * 1.8, vUv.y * 4.6)) * 0.38;
+        float dg = ((vUv.x * 0.68 + vUv.y * 0.64) - 0.72) * 3.4;
+        float diagGlint = exp(-(dg * dg));
+        float innerPost = 1.0 - smoothstep(0.0, 0.08, abs(fract(vUv.x * 2.0 + 0.25) - 0.5));
+        float innerWarm = smoothstep(0.16, 0.76, vUv.y) * (1.0 - innerPost * 0.60);
+        vec3 interiorCol = mix(vec3(0.012, 0.013, 0.015), vec3(0.038, 0.030, 0.020), innerWarm * 0.75);
+        vec3 gardenDark = vec3(0.025, 0.034, 0.036);
+        vec3 dawnSky = mix(vec3(0.32, 0.34, 0.36), vec3(0.26, 0.38, 0.50), smoothstep(0.14, 0.86, skyH));
+        dawnSky = mix(dawnSky, vec3(0.56, 0.52, 0.45), smoothstep(0.36, 0.76, cloudWisp) * 0.62);
+        vec3 reflCol = mix(gardenDark, dawnSky, smoothstep(0.14, 0.70, vUv.y + (cloudWisp - 0.5) * 0.22));
+        reflCol += vec3(0.34, 0.28, 0.20) * diagGlint * smoothstep(0.18, 0.86, vUv.y);
+        vec3 col = mix(interiorCol, reflCol, fres * (0.54 + 0.34 * smoothstep(0.16, 0.88, vUv.y)));
+        gl_FragColor = vec4(col, 0.90);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const canopyShadowMat = new THREE.MeshBasicMaterial({
+    color: 0x160b07,
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false,
+  });
+  const hitPlaneMat = new THREE.MeshBasicMaterial({
+    visible: false,
+    depthWrite: false,
+    colorWrite: false,
+  });
+
   return {
     jadeStoneMat,
     lacquerFrameMat,
@@ -217,6 +284,9 @@ export function createPortalMaterials({
     tileCanopyMat,
     soffitMat,
     chamberInteriorMat,
+    glassMat,
+    canopyShadowMat,
+    hitPlaneMat,
   };
 }
 
@@ -290,6 +360,7 @@ function buildMingShutterLeaf(
   sideSign: number,
   woodMat: THREE.Material,
   giltMat: THREE.Material,
+  glassMat: THREE.Material,
   {
     isInner = false,
     zGeoOffset = 0,
@@ -441,60 +512,7 @@ function buildMingShutterLeaf(
     parts.push(pin);
   }
 
-  // Physically inspired Fresnel sky-and-courtyard reflecting antique palace glass (genuinely reflects golden-dawn sky, colonnade warmth & dark cedar interior depth — NEVER dead-black matte pane!)
-  const glassMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vW;
-      varying vec3 vN;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vW = wp.xyz;
-        vN = normalize(mat3(modelMatrix) * normal);
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vW;
-      varying vec3 vN;
-      float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float gNoise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
-      }
-      void main() {
-        vec3 V = normalize(cameraPosition - vW);
-        vec3 N = normalize(vN);
-        float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-        float om = max(1.0 - ndv, 0.0001);
-        // Glossy dark smoked antique palace glass with unmistakable sky & cloud specular reflection (clearly reads as reflective glass over dark interior!)
-        float fres = clamp(0.22 + 0.36 * (om * om), 0.22, 0.58);
-        vec3 R = reflect(-V, N);
-        float skyH = clamp(R.y * 1.15 + vUv.y * 0.58, 0.0, 1.0);
-        float cloudWisp = gNoise(vec2(vW.z * 0.72 + vUv.x * 2.0, vUv.y * 2.4)) * 0.62 + gNoise(vec2(vW.z * 1.8, vUv.y * 4.6)) * 0.38;
-        float dg = ((vUv.x * 0.68 + vUv.y * 0.64) - 0.72) * 3.4;
-        float diagGlint = exp(-(dg * dg));
-        float innerPost = 1.0 - smoothstep(0.0, 0.08, abs(fract(vUv.x * 2.0 + 0.25) - 0.5));
-        float innerWarm = smoothstep(0.16, 0.76, vUv.y) * (1.0 - innerPost * 0.60);
-        vec3 interiorCol = mix(vec3(0.012, 0.013, 0.015), vec3(0.038, 0.030, 0.020), innerWarm * 0.75);
-        vec3 gardenDark = vec3(0.025, 0.034, 0.036);
-        vec3 dawnSky = mix(vec3(0.32, 0.34, 0.36), vec3(0.26, 0.38, 0.50), smoothstep(0.14, 0.86, skyH));
-        dawnSky = mix(dawnSky, vec3(0.56, 0.52, 0.45), smoothstep(0.36, 0.76, cloudWisp) * 0.62);
-        vec3 reflCol = mix(gardenDark, dawnSky, smoothstep(0.14, 0.70, vUv.y + (cloudWisp - 0.5) * 0.22));
-        reflCol += vec3(0.34, 0.28, 0.20) * diagGlint * smoothstep(0.18, 0.86, vUv.y);
-        vec3 col = mix(interiorCol, reflCol, fres * (0.54 + 0.34 * smoothstep(0.16, 0.88, vUv.y)));
-        gl_FragColor = vec4(col, 0.90);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
+  // Shared Fresnel antique palace glass material across all shutter leaves (1 compiled program & material instead of 12)
   const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(innerSpan, uH), glassMat);
   glassPane.position.set(cx, uMidY, zGeoOffset - 0.004);
   glassPane.renderOrder = 2;
@@ -515,12 +533,13 @@ function buildMingBifoldPair(
   sideSign: number,
   woodMat: THREE.Material,
   giltMat: THREE.Material,
+  glassMat: THREE.Material,
 ): BifoldPair {
-  const outerPivot = buildMingShutterLeaf(panelW, leafH, sideSign, woodMat, giltMat, {
+  const outerPivot = buildMingShutterLeaf(panelW, leafH, sideSign, woodMat, giltMat, glassMat, {
     isInner: false,
     zGeoOffset: 0,
   });
-  const innerPivot = buildMingShutterLeaf(panelW, leafH, sideSign, woodMat, giltMat, {
+  const innerPivot = buildMingShutterLeaf(panelW, leafH, sideSign, woodMat, giltMat, glassMat, {
     isInner: true,
     zGeoOffset: 0.02,
   });
@@ -538,11 +557,13 @@ function buildMingWindowCanopy(
     soffitMat,
     lacquerFrameMat,
     giltWoodMat,
+    canopyShadowMat,
   }: {
     readonly tileCanopyMat: THREE.Material;
     readonly soffitMat: THREE.Material;
     readonly lacquerFrameMat: THREE.Material;
     readonly giltWoodMat: THREE.Material;
+    readonly canopyShadowMat: THREE.Material;
   },
 ): THREE.Group {
   const canopy = new THREE.Group();
@@ -609,12 +630,6 @@ function buildMingWindowCanopy(
     parts.push(corbel, cap);
   }
   // Crisp overhanging canopy contact shadow strip grounding the awning sharply onto the upper lintel & wall
-  const canopyShadowMat = new THREE.MeshBasicMaterial({
-    color: 0x160b07,
-    transparent: true,
-    opacity: 0.52,
-    depthWrite: false,
-  });
   const canopyShadowStrip = new THREE.Mesh(
     new THREE.PlaneGeometry(roofW + 0.12, 0.26),
     canopyShadowMat,
@@ -666,6 +681,9 @@ export function buildAct1PortalAssembly({
     tileCanopyMat,
     soffitMat,
     chamberInteriorMat,
+    glassMat,
+    canopyShadowMat,
+    hitPlaneMat,
   } = portalMats;
 
   const clearW = win.w;
@@ -740,6 +758,7 @@ export function buildAct1PortalAssembly({
     soffitMat,
     lacquerFrameMat,
     giltWoodMat,
+    canopyShadowMat,
   });
 
   // 4. Continuous Carved Weathered Grey Stone Ming Stepped Window Sill (continuous stepped stone ledge — zero chunky protruding corbel stubs!)
@@ -785,9 +804,23 @@ export function buildAct1PortalAssembly({
   const panelW = (win.w - 0.016) * 0.25;
   const leafH = win.h - 0.024;
   const hingeZ = PORTAL_WALL_HALF_T + 0.016;
-  const leftBifold = buildMingBifoldPair(panelW, leafH, 1, shutterLacquerMat, giltWoodMat);
+  const leftBifold = buildMingBifoldPair(
+    panelW,
+    leafH,
+    1,
+    shutterLacquerMat,
+    giltWoodMat,
+    glassMat,
+  );
   leftBifold.outerPivot.position.set(-win.w * 0.5 + 0.006, 0, hingeZ);
-  const rightBifold = buildMingBifoldPair(panelW, leafH, -1, shutterLacquerMat, giltWoodMat);
+  const rightBifold = buildMingBifoldPair(
+    panelW,
+    leafH,
+    -1,
+    shutterLacquerMat,
+    giltWoodMat,
+    glassMat,
+  );
   rightBifold.outerPivot.position.set(win.w * 0.5 - 0.006, 0, hingeZ);
   applyMingBifoldPose(leftBifold, rightBifold, 0.0);
 
@@ -893,31 +926,20 @@ export function buildAct1PortalAssembly({
   mistVeil.renderOrder = 4;
 
   // 8. Invisible Portal Aperture Click/Hover Catcher bounded strictly to open hole
-  const hitPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(win.w, win.h),
-    new THREE.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-      colorWrite: false,
-    }),
-  );
+  const hitPlane = new THREE.Mesh(new THREE.PlaneGeometry(win.w, win.h), hitPlaneMat);
   hitPlane.position.set(0, 0, PORTAL_WALL_HALF_T + 0.01);
   hitPlane.userData = { kind: 'window', win, group: grp };
+
+  addMergedByMaterial(
+    mountGrp,
+    [chBack, chLeft, chRight, chTop, chBot, wingL, wingR, wingT, wingB],
+    { castShadow: false, receiveShadow: false },
+  );
 
   mountGrp.add(
     canopy,
     leftBifold.outerPivot,
     rightBifold.outerPivot,
-    chBack,
-    chLeft,
-    chRight,
-    chTop,
-    chBot,
-    wingL,
-    wingR,
-    wingT,
-    wingB,
     beamPlaneA,
     beamPlaneB,
     mistVeil,

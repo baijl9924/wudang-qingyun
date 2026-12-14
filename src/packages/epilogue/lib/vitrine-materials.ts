@@ -503,14 +503,6 @@ export function createPlinthTopMaps(): PlinthTopMaps {
   return { map, roughnessMap, bumpMap };
 }
 
-/** Legacy single-texture accessor preserving backwards compatibility. */
-export function createPlinthTopTexture(): THREE.CanvasTexture | null {
-  const { map, roughnessMap, bumpMap } = createPlinthTopMaps();
-  roughnessMap?.dispose();
-  bumpMap?.dispose();
-  return map;
-}
-
 /**
  * Generate a 512×512 paired procedural PBR micro-texture suite (bump + roughness)
  * with seamless tileable value-noise in under ~15ms.

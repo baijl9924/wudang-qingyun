@@ -1,13 +1,13 @@
 /**
  * Cinema Audio Choreography for the Prologue Cinema × Live 3D Xuanyue Landing.
  *
- * - In active `ginkgo-cinema-3d` mode, drives `startPrologue` + mountain wind bed, bronze bell /
+ * - In active `videoBacked` (`rift-film-3d`) mode, the Poxiao film carries the beat-synced score
+ *   so we unlock Web Audio on gesture, warm `act1`, and fire `mirror_drop` + `gate_qing`
+ *   + mountain wind bed during the mist-dissolve handoff into Terrace 1 (`180M` Xuanyue Gate).
+ * - In compatibility `ginkgo-cinema-3d` mode, drives `startPrologue` + mountain wind bed, bronze bell /
  *   Yunshou silk swish / Ch 3 Taiji brush-arc sub-breath, and Terrace 1 `mirror_drop` + `gate_qing`
  *   cues (skipping legacy Zixiao/Summit fly-through chords to preserve the Act 4 reveal).
- * - In compatibility `videoBacked` (`rift-film-3d`) mode, the Rift video carries the beat-synced score
- *   (`0..14.8s`) so we unlock Web Audio on gesture, warm `act1`, and fire `mirror_drop` + `gate_qing`
- *   + mountain wind bed during the 1.5s mist-dissolve handoff into Terrace 1 (`180M` Xuanyue Gate).
- * - In legacy `anime-cinema-3d` mode (or video-decode fallback), drives all 7 cues + `startPrologue`.
+ * - In legacy `anime-cinema-3d` mode (or reduced-motion / video-decode fallback), drives all 7 cues + `startPrologue`.
  */
 
 import { DISSOLVE_START, MAX_POS } from './edit-timeline';

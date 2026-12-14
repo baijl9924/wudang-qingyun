@@ -32,6 +32,8 @@ import {
   buildZixiaoRoyalPlaza,
   createOpeningMaterials,
   disposeMingArchKit,
+  disposeSanctuaryAssetCache,
+  setSanctuaryWarmupSink,
   type Acts3And4Controller,
   type CloudIpApparitionsController,
   type CloudWonderId,
@@ -78,6 +80,10 @@ import {
   type WebGLContextRecoveryHandle,
 } from './ibl-and-recovery';
 import { createJourneyController, type JourneyController } from './journey-controller';
+import {
+  activateNoWebGLEpilogueFallback,
+  type NoWebGLEpilogueFallbackHandle,
+} from './no-webgl-fallback';
 import {
   collectVisibleWarmupTargets,
   createUnblockedPreloader,
@@ -738,6 +744,8 @@ function createCinemaLiveCutPort({
           programmaticJump: true,
         });
       }
+      archSystem.updateVisibility(camera.position.z, null);
+      materials.pointLightPool.update(camera.position, null);
     },
     restoreFrame(mode: CinemaLiveCutMode): void {
       if (scene.fog instanceof THREE.FogExp2) {
@@ -829,6 +837,8 @@ function createCinemaLiveCutPort({
         mirrorWater.getActiveTerraceIdx(camera.position.z),
         camera.position.z,
       );
+      archSystem.updateVisibility(camera.position.z, null);
+      materials.pointLightPool.update(camera.position, null);
     },
   };
 }
@@ -893,6 +903,7 @@ function bootWudangApp(): void {
   let audioAdapter: OpeningAudioAdapter | null = null;
   let hud: HudInspectAdapter | null = null;
   let journey: JourneyController | null = null;
+  let noWebglFallback: NoWebGLEpilogueFallbackHandle | null = null;
   let recall: SummitRecallController | null = null;
   let backgroundWarmupHandle: BackgroundWarmupHandle | null = null;
 
@@ -946,6 +957,23 @@ function bootWudangApp(): void {
     }
   }
 
+  const pendingWarmupObjects: THREE.Object3D[] = [];
+  const pendingWarmupTextures: THREE.Texture[] = [];
+  setSanctuaryWarmupSink((target) => {
+    if (store.state.runtime.pageDisposed) return;
+    const isTex = 'isTexture' in target && (target as { isTexture?: boolean }).isTexture === true;
+    if (backgroundWarmupHandle) {
+      if (isTex) backgroundWarmupHandle.enqueueTexture?.(target as THREE.Texture);
+      else backgroundWarmupHandle.enqueueObject?.(target as THREE.Object3D);
+      return;
+    }
+    if (isTex) {
+      if (pendingWarmupTextures.length < 96) pendingWarmupTextures.push(target as THREE.Texture);
+    } else if (pendingWarmupObjects.length < 64) {
+      pendingWarmupObjects.push(target as THREE.Object3D);
+    }
+  });
+
   function triggerBackgroundHydrationAndWarmup(): void {
     if (backgroundHydrated || store.state.runtime.pageDisposed) return;
     backgroundHydrated = true;
@@ -963,6 +991,7 @@ function bootWudangApp(): void {
         renderer,
         scene,
         camera,
+        targetRenderTarget: postFx?.composerTarget ?? null,
         getPageDisposed: () => store.state.runtime.pageDisposed,
         shouldPause: () => {
           const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -972,17 +1001,25 @@ function bootWudangApp(): void {
             store.state.runtime.glPaused ||
             store.state.route.portalZooming ||
             nowMs < postPrologueGraceUntil ||
-            Math.abs(store.state.route.targetP - store.state.route.currentP) > 0.004,
+            Math.abs(store.state.route.targetP - store.state.route.currentP) > 0.12,
           );
         },
-        materialsPerSlice: 1,
+        materialsPerSlice: isMobile ? 2 : 4,
       });
+      while (pendingWarmupObjects.length > 0) {
+        const obj = pendingWarmupObjects.shift();
+        if (obj) backgroundWarmupHandle.enqueueObject?.(obj);
+      }
+      while (pendingWarmupTextures.length > 0) {
+        const tex = pendingWarmupTextures.shift();
+        if (tex) backgroundWarmupHandle.enqueueTexture?.(tex);
+      }
     }
   }
 
   eventBus.on('prologue:completed', () => {
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    postPrologueGraceUntil = nowMs + 2600;
+    postPrologueGraceUntil = nowMs + 250;
     if (sunriseHdriTimer) {
       clearTimeout(sunriseHdriTimer);
       sunriseHdriTimer = 0;
@@ -991,7 +1028,7 @@ function bootWudangApp(): void {
       sunriseHdriTimer = window.setTimeout(() => {
         sunriseHdriTimer = 0;
         triggerDeferredActsHydration();
-      }, 2800);
+      }, 600);
     }
   });
 
@@ -1014,7 +1051,7 @@ function bootWudangApp(): void {
         backgroundHydrateTimer = window.setTimeout(() => {
           backgroundHydrateTimer = 0;
           triggerBackgroundHydrationAndWarmup();
-        }, 1200);
+        }, 450);
       }
     },
   });
@@ -1604,7 +1641,11 @@ function bootWudangApp(): void {
       prefersReduced ? 1.08 : 1.14,
       warmLightMix,
     );
+    const nearArtifactSpot =
+      (camera.position.z > -64.0 && camera.position.z < -22.0) || inspecting?.kind === 'artifact';
     materials.artifactSpot.intensity = camera.position.z > -64.0 ? 24.0 : 0.0;
+    materials.artifactSpot.shadow.autoUpdate = nearArtifactSpot;
+    materials.pointLightPool.update(camera.position, inspecting?.kind ?? null);
     envSystem.setTaijiInspectFade(inspecting?.kind === 'taiji_master' ? 1 : 0, dt);
 
     const sSnap = 0.25;
@@ -1682,8 +1723,21 @@ function bootWudangApp(): void {
       am.uniforms.uSunColor.value.copy(materials.curSunColor);
       am.uniforms.uCloudTime.value = animT;
     }
-    archSystem.cascadeMat.uniforms.uTime.value = animT;
-    archSystem.underCloudMat.uniforms.uTime.value = animT;
+    const inAct1Range = camera.position.z > -82.0;
+    archSystem.updateVisibility(camera.position.z, inspecting?.kind ?? null);
+    if (inAct1Range) {
+      archSystem.cascadeMat.uniforms.uTime.value = animT;
+      archSystem.underCloudMat.uniforms.uTime.value = animT;
+      archSystem.skylightCloudMat.uniforms.uTime.value = animT;
+      archSystem.skylightCloudMat.uniforms.uMorningMix.value = morningMix;
+      archSystem.sunbeamMat.uniforms.uTime.value = animT;
+      archSystem.sunbeamMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
+    }
+    if (camera.position.z > -122.0) {
+      envSystem.moteMat.uniforms.uTime.value = animT;
+      envSystem.moteMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
+      envSystem.moteMat.uniforms.uPixelRatio.value = curDpr;
+    }
 
     for (const mm of envSystem.mountainMats) {
       mm.uniforms.uTime.value = animT;
@@ -1692,13 +1746,6 @@ function bootWudangApp(): void {
       if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = warmLightMix;
       if (mm.uniforms.uColdMist) mm.uniforms.uColdMist.value = mistGateMix;
     }
-    archSystem.skylightCloudMat.uniforms.uTime.value = animT;
-    archSystem.skylightCloudMat.uniforms.uMorningMix.value = morningMix;
-    archSystem.sunbeamMat.uniforms.uTime.value = animT;
-    archSystem.sunbeamMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
-    envSystem.moteMat.uniforms.uTime.value = animT;
-    envSystem.moteMat.uniforms.uMorningMix.value = Math.max(morningMix, warmLightMix);
-    envSystem.moteMat.uniforms.uPixelRatio.value = curDpr;
 
     const skyU = materials.skyDomeMat.uniforms;
     skyU.uTime.value = animT;
@@ -1715,6 +1762,7 @@ function bootWudangApp(): void {
     }
 
     for (const cs of envSystem.cloudSheets) {
+      if (!cs.mesh.visible) continue;
       cs.mat.uniforms.uTime.value = animT;
       cs.mat.uniforms.uMorningMix.value = morningMix;
       cs.mesh.position.x = cs.baseX + (prefersReduced ? 0.0 : Math.sin(t * 0.14 + cs.ph) * 2.0);
@@ -1788,8 +1836,11 @@ function bootWudangApp(): void {
       vel,
     });
 
-    for (const fs of archSystem.floatingSteps) {
-      fs.grp.position.y = fs.baseY + (prefersReduced ? 0.0 : Math.sin(t * 1.05 + fs.phase) * 0.028);
+    if (inAct1Range) {
+      for (const fs of archSystem.floatingSteps) {
+        fs.grp.position.y =
+          fs.baseY + (prefersReduced ? 0.0 : Math.sin(t * 1.05 + fs.phase) * 0.028);
+      }
     }
 
     mirrorWater.updateWaterClickRings(t, camera, curDpr);
@@ -1833,6 +1884,9 @@ function bootWudangApp(): void {
           (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 102.6, 104.6));
         wudangAudio.updateScene3DMix({
           ...routeAudio,
+          preloadP: isProgrammaticJump
+            ? jumpTargetNow
+            : Math.max(route.currentP || 0, route.targetP || 0),
           altitudeM: sample.alt,
           hallInteriorMix: hallIn,
           elapsedSec: t,
@@ -1926,29 +1980,19 @@ function bootWudangApp(): void {
     // Step 1: Lightweight WebGL2 renderer, scene, camera & loaders
     preloader.setPhase('build', 0.14, '山岚渐起，正在启幕玄岳云台……');
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      // Desktop renders into 4x MSAA HalfFloat EffectComposer and blits a fullscreen quad, so MSAA on default swapchain is redundant
+      renderer = new THREE.WebGLRenderer({
+        antialias: isMobile,
+        powerPreference: 'high-performance',
+      });
     } catch {
       stopPreloaderRaf();
       stopHeroBellVideo();
-      document.body.classList.remove('locked', 'bagua-on');
-      document.body.classList.add('in-epilogue');
-      const epiEl = byId('epilogueSection');
-      if (epiEl) epiEl.inert = false;
-      heroVeilEl?.classList.add('entered');
-      entryMistVeilEl?.classList.add('cleared');
-      const gateEl = byId('gateLayer');
-      if (gateEl) gateEl.hidden = true;
-      const trackEl = byId('openingTrack');
-      if (trackEl) trackEl.hidden = true;
-      void import('../packages/epilogue')
-        .then((m) =>
-          m.mountEpilogueAtelier({
-            onReturnTo3D: () => {},
-            onReturnToGate: () => {},
-            audio: wudangAudio,
-          }),
-        )
-        .catch(() => {});
+      noWebglFallback = activateNoWebGLEpilogueFallback({
+        store,
+        audioState: ports.audioState,
+        wudangAudio,
+      });
       return;
     }
 
@@ -2024,8 +2068,19 @@ function bootWudangApp(): void {
     const deferredTexLoader = new THREE.TextureLoader();
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
+    const texCache = new Map<string, THREE.Texture>();
     const loadTex = (url: string, srgb = true, rx = 1, ry = 1): THREE.Texture => {
-      const t = (store.state.runtime.heroReady ? deferredTexLoader : texLoader).load(url);
+      const key = `${url}|${srgb ? 1 : 0}|${rx}|${ry}`;
+      const cached = texCache.get(key);
+      if (cached) return cached;
+      const t = (store.state.runtime.heroReady ? deferredTexLoader : texLoader).load(
+        url,
+        (loaded) => {
+          if (store.state.runtime.heroReady && backgroundWarmupHandle) {
+            backgroundWarmupHandle.enqueueTexture?.(loaded);
+          }
+        },
+      );
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = maxAniso;
       if (rx !== 1 || ry !== 1) {
@@ -2033,6 +2088,7 @@ function bootWudangApp(): void {
         t.wrapT = THREE.RepeatWrapping;
         t.repeat.set(rx, ry);
       }
+      texCache.set(key, t);
       return t;
     };
 
@@ -2115,6 +2171,7 @@ function bootWudangApp(): void {
         glazedEaveMats: materials.glazedEaveMats,
         bluestoneMaps: materials.bluestoneMaps,
         fogColor: FOG_ACT1,
+        pointLightPool: materials.pointLightPool,
       },
       helpers: {
         makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
@@ -2291,6 +2348,7 @@ function bootWudangApp(): void {
       curFogDensity: 0.0046,
       state: ports.zixiaoState,
     });
+    materials.pointLightPool.update(camera.position, null);
     acts34Primed = true;
 
     if (pendingRouteJump) {
@@ -2351,6 +2409,7 @@ function bootWudangApp(): void {
         renderer,
         scene,
         camera,
+        targetRenderTarget: postFx?.composerTarget ?? null,
         beforeCompile: () => {
           ibl?.ensureFallbackIbl();
         },
@@ -2400,6 +2459,9 @@ function bootWudangApp(): void {
       unbindFullscreen();
       backgroundWarmupHandle?.cancel();
       backgroundWarmupHandle = null;
+      setSanctuaryWarmupSink(null);
+      pendingWarmupObjects.length = 0;
+      pendingWarmupTextures.length = 0;
       if (sunriseHdriTimer) clearTimeout(sunriseHdriTimer);
       if (backgroundHydrateTimer) clearTimeout(backgroundHydrateTimer);
       if (prologueAct1CompileTimerA) clearTimeout(prologueAct1CompileTimerA);
@@ -2421,6 +2483,8 @@ function bootWudangApp(): void {
         recoveryHandle?.dispose();
         hud?.dispose();
         journey?.dispose();
+        noWebglFallback?.dispose();
+        noWebglFallback = null;
         disposeSceneGpuResources({
           scene,
           renderer,
@@ -2436,7 +2500,9 @@ function bootWudangApp(): void {
             acts34?.summitGoldenHall,
             cloudIp,
             wudangAudio,
+            materials?.pointLightPool,
             { dispose: disposeMingArchKit },
+            { dispose: disposeSanctuaryAssetCache },
           ],
           extraTextures: [
             materials?.bluestoneMaps.diff,

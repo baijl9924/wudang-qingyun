@@ -4,6 +4,9 @@ export {
   makeTaijiArrayTexture,
 } from './lib/craft/materials';
 export { disposeMingArchKit } from './lib/craft/ming-arch-kit';
+export { setSanctuaryWarmupSink, disposeSanctuaryAssetCache } from './lib/craft/asset-cache';
+export type { SanctuaryWarmupSink } from './lib/craft/asset-cache';
+export type { PointLightPool, VirtualPointLight } from './lib/craft/point-light-pool';
 export type {
   SanctuaryTexLoader,
   PbrMapSet,

@@ -131,6 +131,11 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
   let hudRects: HudRect[] = [];
   let hudCacheTs = -1;
   let lastStateSig = '';
+  let lastClassMask = -1;
+  let lastCoreTf = '';
+  let lastRingTf = '';
+  let lastCoreSvgTf = '';
+  let lastRingSvgTf = '';
 
   function invalidateHudCache(): void {
     hudCacheTs = -1;
@@ -324,6 +329,9 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
     else if (has3dHover) cursorMode = 'hot3d';
     else cursorMode = 'normal';
 
+    const isHot = cursorMode === 'hot3d';
+    const isUiAct = cursorMode === 'uiAction';
+    const isUiQuiet = cursorMode === 'uiQuiet';
     const isDarkBg = Boolean(
       !runtime.entered ||
       (runtime.interludeActive && !queryOne('.wdi-root.is-landing')) ||
@@ -334,10 +342,20 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
     const isSealTuck = Boolean(
       overSealBtn || (interaction.sealCharge ?? 0) > 0.01 || queryOne('.sh-qi-stage.is-stamping'),
     );
+    const mask =
+      (isHot ? 1 : 0) |
+      (isUiAct ? 2 : 0) |
+      (isUiQuiet ? 4 : 0) |
+      (isIdle ? 8 : 0) |
+      (touchHidden ? 16 : 0) |
+      (isDarkBg ? 32 : 0) |
+      (isSealTuck ? 64 : 0);
+    if (mask === lastClassMask) return;
+    lastClassMask = mask;
 
-    baguaCursorEl.classList.toggle('is-hot', cursorMode === 'hot3d');
-    baguaCursorEl.classList.toggle('is-ui-action', cursorMode === 'uiAction');
-    baguaCursorEl.classList.toggle('is-ui-quiet', cursorMode === 'uiQuiet');
+    baguaCursorEl.classList.toggle('is-hot', isHot);
+    baguaCursorEl.classList.toggle('is-ui-action', isUiAct);
+    baguaCursorEl.classList.toggle('is-ui-quiet', isUiQuiet);
     baguaCursorEl.classList.toggle('is-idle', isIdle);
     baguaCursorEl.classList.toggle('is-touch-hidden', touchHidden);
     baguaCursorEl.classList.toggle('is-dark-bg', isDarkBg);
@@ -397,6 +415,7 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
       );
       baguaCursorEl.classList.add('is-touch-hidden');
     }
+    lastClassMask = -1;
   }
 
   function clear(): void {
@@ -419,6 +438,7 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
         'is-seal-tuck',
       );
     }
+    lastClassMask = -1;
   }
 
   const cleanups: Array<() => void> = [];
@@ -691,16 +711,32 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
       ringAngle = (ringAngle + (ringVel + ringSpinBoost) * safeDt) % 360;
     }
 
-    bgCoreEl.style.transform = `translate3d(${bgX.toFixed(1)}px, ${bgY.toFixed(1)}px, 0)`;
-    bgRingEl.style.transform = `translate3d(${bgRingX.toFixed(1)}px, ${bgRingY.toFixed(1)}px, 0)`;
+    const nextCoreTf = `translate3d(${bgX.toFixed(1)}px, ${bgY.toFixed(1)}px, 0)`;
+    if (nextCoreTf !== lastCoreTf) {
+      lastCoreTf = nextCoreTf;
+      bgCoreEl.style.transform = nextCoreTf;
+    }
+    const nextRingTf = `translate3d(${bgRingX.toFixed(1)}px, ${bgRingY.toFixed(1)}px, 0)`;
+    if (nextRingTf !== lastRingTf) {
+      lastRingTf = nextRingTf;
+      bgRingEl.style.transform = nextRingTf;
+    }
 
     const cRot = reduced ? 0 : coreAngle;
     const rRot = reduced ? 0 : ringAngle;
     if (bgCoreSvg) {
-      bgCoreSvg.style.transform = `rotate(${cRot.toFixed(1)}deg) scale(${coreScale.toFixed(3)})`;
+      const nextCoreSvgTf = `rotate(${cRot.toFixed(1)}deg) scale(${coreScale.toFixed(3)})`;
+      if (nextCoreSvgTf !== lastCoreSvgTf) {
+        lastCoreSvgTf = nextCoreSvgTf;
+        bgCoreSvg.style.transform = nextCoreSvgTf;
+      }
     }
     if (bgRingSvg) {
-      bgRingSvg.style.transform = `rotate(${rRot.toFixed(1)}deg) scale(${ringScale.toFixed(3)})`;
+      const nextRingSvgTf = `rotate(${rRot.toFixed(1)}deg) scale(${ringScale.toFixed(3)})`;
+      if (nextRingSvgTf !== lastRingSvgTf) {
+        lastRingSvgTf = nextRingSvgTf;
+        bgRingSvg.style.transform = nextRingSvgTf;
+      }
     }
   }
 

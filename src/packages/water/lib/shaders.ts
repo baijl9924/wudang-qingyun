@@ -235,27 +235,24 @@ export function buildMirrorWaterShaderConfig({
         float camDist = length(cameraPosition - vWorldPos);
         float detailFade = 1.0 - smoothstep(12.0, 56.0, camDist);
 
-        // Organic multi-scale curl-warped wind patches (clean obsidian-emerald clarity without regular sine bands or muddy olive blur!)
+        // Organic multi-scale curl-warped wind patches using hardware-filtered periodic FFT normal taps + 2-octave wind patch (cuts 132 sin() hashes/px -> 8!)
         float wt = t * uMotion;
         float isAct1Pool = step(-54.0, vWorldPos.z);
         float isAct4Pool = step(vWorldPos.z, -170.0);
         float shotAWater = smoothstep(-13.2, -5.2, cameraPosition.z) * isAct1Pool;
-        vec2 curl = vec2(wFbm(p * 0.24 + vec2(wt * 0.022, 1.2)) - 0.5, wFbm(p * 0.24 + vec2(4.7, -wt * 0.018)) - 0.5);
-        float windPatch = smoothstep(0.16, 0.88, wFbm(p * 0.17 + curl * 0.82 + vec2(0.0, wt * 0.012)));
+        vec2 curl = texture2D(uNormalMap, p * 0.068 + vec2(wt * 0.006, -wt * 0.005)).rg - 0.5;
+        vec2 wpCoord = p * 0.17 + curl * 0.82 + vec2(0.0, wt * 0.012);
+        float windNoise = wNoise(wpCoord) * 0.68 + wNoise(mat2(0.82, -0.57, 0.57, 0.82) * wpCoord * 2.06 + vec2(3.1, 1.7)) * 0.32;
+        float windPatch = smoothstep(0.16, 0.88, windNoise);
         // Keep Shot B center reflection calmly organic while breaking naturally into wind ripples along foreground & sides
         float calmPortalB = (1.0 - shotAWater) * isAct1Pool * (1.0 - smoothstep(0.0, 20.0, length((p - vec2(0.0, -43.0)) * vec2(1.4, 0.75))));
         vec2 pw = p + curl * 0.64;
-        vec2 q1 = mat2(0.87, -0.49, 0.49, 0.87) * vec2(pw.x * 1.15, pw.y * 1.42) + vec2(wt * 0.03, wt * 0.04);
-        vec2 q2 = mat2(0.73,  0.68, -0.68, 0.73) * vec2(pw.x * 2.45, pw.y * 3.05) + vec2(-wt * 0.04, wt * 0.05);
-        vec2 q3 = mat2(0.93, -0.37, 0.37, 0.93) * vec2(pw.x * 4.90, pw.y * 6.00) + vec2(wt * 0.03, -wt * 0.03);
-        vec2 q4 = mat2(0.67,  0.74, -0.74, 0.67) * vec2(pw.x * 8.40, pw.y * 10.20) + vec2(-wt * 0.04, wt * 0.02);
         float nearSmooth = 1.0 - smoothstep(8.0, 44.0, camDist);
-        float eps = 0.045;
-        float capW = 0.52 + 0.48 * nearSmooth;
-        float h0 = wFbm(q1) * 0.36 + wFbm(q2) * 0.34 + wNoise(q3) * (0.20 * capW) + wNoise(q4) * (0.10 * nearSmooth);
-        float hx = wFbm(q1 + vec2(eps, 0.0)) * 0.36 + wFbm(q2 + vec2(eps, 0.0)) * 0.34 + wNoise(q3 + vec2(eps, 0.0)) * (0.20 * capW) + wNoise(q4 + vec2(eps, 0.0)) * (0.10 * nearSmooth);
-        float hz = wFbm(q1 + vec2(0.0, eps)) * 0.36 + wFbm(q2 + vec2(0.0, eps)) * 0.34 + wNoise(q3 + vec2(0.0, eps)) * (0.20 * capW) + wNoise(q4 + vec2(0.0, eps)) * (0.10 * nearSmooth);
-        vec2 nWave = vec2(hx - h0, hz - h0) / eps;
+        vec2 q1 = mat2(0.87, -0.49, 0.49, 0.87) * vec2(pw.x * 0.36, pw.y * 0.44) + vec2(wt * 0.008, wt * 0.011);
+        vec2 q2 = mat2(0.73,  0.68, -0.68, 0.73) * vec2(pw.x * 0.78, pw.y * 0.96) + vec2(-wt * 0.011, wt * 0.014);
+        vec2 nw1 = texture2D(uNormalMap, q1).rg * 2.0 - 1.0;
+        vec2 nw2 = texture2D(uNormalMap, q2).rg * 2.0 - 1.0;
+        vec2 nWave = (nw1 * 0.62 + nw2 * (0.52 + 0.24 * nearSmooth)) * 1.48;
         float calmFar = mix(0.84, 0.58 + 0.42 * smoothstep(-53.0, -34.0, vWorldPos.z), isAct1Pool);
         vec2 n1 = texture2D(uNormalMap, vec2(pw.x * 0.58, pw.y * 0.74) + vec2(wt * 0.002, wt * 0.003)).rg * 2.0 - 1.0;
         vec2 n2 = texture2D(uNormalMap, vec2(pw.x * 1.32, pw.y * 1.68) - vec2(wt * 0.003, wt * 0.004)).rg * 2.0 - 1.0;

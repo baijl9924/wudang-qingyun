@@ -219,4 +219,23 @@ describe('repository static zero-regression invariants', () => {
     expect(ipShadersTxt).toContain('vec3 _fPosSync = position;');
     expect(ipShadersTxt).toContain('transformed = _fPosSync;');
   });
+
+  it('keeps epilogue native cursors, hidden controls, epiAudioBtn aria-pressed, and 2D fallback intact', () => {
+    const inspectCss = fs.readFileSync(path.join(SRC_DIR, 'styles/inspect-stage.css'), 'utf8');
+    expect(inspectCss).toContain(
+      'body.bagua-on:not(.in-epilogue):not(.shichen-open):not(.lightbox-open)',
+    );
+    expect(inspectCss).not.toMatch(/body\.in-epilogue\s*\*\s*\{\s*cursor:\s*auto\s*!important/);
+
+    const epilogueCss = fs.readFileSync(path.join(SRC_DIR, 'styles/epilogue-shichen.css'), 'utf8');
+    expect(epilogueCss).toMatch(/\.epilogue-section\s+\[hidden\]/);
+
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    expect(indexHtml).toMatch(/id="epiAudioBtn"[^>]*aria-pressed="false"/);
+
+    const mainTs = fs.readFileSync(path.join(SRC_DIR, 'app/main.ts'), 'utf8');
+    expect(mainTs).toContain('activateNoWebGLEpilogueFallback');
+    expect(mainTs).not.toContain('onReturnTo3D: () => {}');
+    expect(mainTs).not.toContain('onReturnToGate: () => {}');
+  });
 });

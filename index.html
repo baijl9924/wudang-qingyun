@@ -29,9 +29,8 @@
         <span>青云问道 · 武当</span>
       </div>
       <div class="epi-topstrip-nav">
-        <button class="epi-link-btn" id="epiAudioBtn" type="button">声景 · 静</button>
-        <button class="epi-link-btn" id="epiTopShopBtn" type="button">造物展馆</button>
-        <button class="epi-link-btn" id="epiTopShichenBtn" type="button">云海时辰笺</button>
+        <button class="epi-link-btn" id="epiAudioBtn" type="button" aria-pressed="false">声景 · 静</button>
+        <button class="epi-link-btn" id="epiTopRoutesBtn" type="button">行前手札</button>
         <button class="epi-link-btn" id="epiTopReturnBtn" type="button">重返云端 ↑</button>
       </div>
     </div>
@@ -39,13 +38,12 @@
     <header class="epi-poem">
       <p class="epi-poem-kicker sans">终章 · 大岳太和 · ALT 180M — 1612M</p>
       <h2 class="epi-poem-quote">「行尽万重岭，云开是太和。」</h2>
-      <p class="epi-poem-sub">海拔 180M 至 1612M · 三十四幅武当实拍长卷与造物展馆</p>
+      <p class="epi-poem-sub">海拔 180M 至 1612M · <span class="epi-nowrap">三十四幅</span><span class="epi-nowrap">武当实拍长卷</span>、造物展馆与<span class="epi-nowrap">行前手札</span></p>
       <div class="epi-poem-actions">
-        <button class="epi-hair-action" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰笺</button>
-        <button class="epi-hair-action" id="epiGotoShopBtn" type="button">赏武当造物 · 3D 文创展馆 ↓</button>
-        <button class="epi-hair-action subtle" id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
+        <button class="epi-hair-action is-primary" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰笺</button>
+        <button class="epi-hair-action subtle" id="epiGotoShopBtn" type="button">赏武当造物 · 3D 文创展馆 ↓</button>
       </div>
-      <div class="epi-poem-nudge sans" aria-hidden="true">向下展开三十四幅武当实拍长卷与造物展馆 ↓</div>
+      <div class="epi-poem-nudge sans" aria-hidden="true">↓ 实拍长卷</div>
     </header>
 
     <section class="wcat-section" id="epiAtlasSection" aria-label="武当三十四景实拍透视长卷">
@@ -91,7 +89,7 @@
       <div class="epi-index-head">
         <div>
           <p class="epi-index-kicker sans">行旅索引 · 亲赴大岳太和</p>
-          <h3>线上见山 · 线下问道 · 行前手札</h3>
+          <h3>线上见山 · 线下问道 · <span class="epi-nowrap">行前手札</span></h3>
         </div>
         <p class="epi-index-note sans">
           云端所见五境，皆可于真山步步印证。以下五卷收拢游线、换乘、山脚夜游与文史脉络，点开即阅。
@@ -115,7 +113,7 @@
         <b>影像与声景署名</b>
         <p id="epiProvBrief">实景影像源自 Wikimedia Commons 署名摄影、武当山宣传图库与宋明公版古图；紫霄殿宇浮岛与武当雕塑均由 Blender 程序化建模生成，建筑 PBR 材质与环境光采自 Poly Haven（CC0）；配乐采自 Kevin MacLeod（incompetech.com，CC BY 4.0）与 Wikimedia（CC0）自然声景。</p>
         <details class="epi-prov-details">
-          <summary>查看素材署名明细 ↓</summary>
+          <summary>查看素材署名明细 <span class="epi-prov-arrow" aria-hidden="true">↓</span></summary>
           <div class="epi-prov-drawer" id="epiProvDrawer"></div>
         </details>
       </div>
@@ -323,6 +321,10 @@
           <span class="sh-flip-glyph">↻</span>
           <span id="shichenFlipLabel">翻面细赏花笺背面</span>
         </button>
+        <button class="sh-dock-btn seal" id="shichenSealBtn" type="button" aria-label="更换朱砂白文印">
+          <span class="sh-seal-mini" id="shichenSealLabel" aria-hidden="true">丰</span>
+          <span>换一字印</span>
+        </button>
         <button class="sh-dock-btn primary" id="shichenExportCardBtn" type="button">保存双面典藏明信片</button>
         <button class="sh-dock-btn subtle" id="shichenExportWallBtn" type="button">存为 9:16 锁屏壁纸</button>
       </div>
@@ -336,6 +338,7 @@
       <img id="epiLbImg" alt="" />
       <div class="epi-lb-caption">
         <div>
+          <span class="epi-lb-count sans" id="epiLbCount">NO. 01 / 34</span>
           <h4 id="epiLbTitle"></h4>
           <p class="sans" id="epiLbMeta"></p>
           <small class="sans" id="epiLbCredit"></small>

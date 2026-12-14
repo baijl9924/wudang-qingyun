@@ -106,7 +106,6 @@ export function buildThreeHeavenGates({
     registerPuffUniform,
     onMingXieshanRoofReady,
     addSculptedKarstCrag,
-    addBox,
     makePlaqueMaterial,
     buildMinimalLantern,
   } = shared;
@@ -118,21 +117,41 @@ export function buildThreeHeavenGates({
   /* --------------------------------------------------------------------------
      3A. GROUNDED WATERFRONT QUAY THRESHOLD + SYMMETRIC WEATHERED WING-WALLS (z = -162)
      -------------------------------------------------------------------------- */
-  addBox(root, 12.16, 0.3, 3.24, act3AshlarMat, 0.4, TERRACE3_Y + 0.01, STAIR3_Z0 - 1.55, {
+  const quayCastRecv: THREE.Mesh[] = [];
+  const quayRecv: THREE.Mesh[] = [];
+  const quayNoShadow: THREE.Mesh[] = [];
+  const pushQuayBox = (
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    opts?: { readonly castShadow?: boolean; readonly receiveShadow?: boolean },
+  ): void => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (opts?.castShadow) quayCastRecv.push(m);
+    else if (opts?.receiveShadow) quayRecv.push(m);
+    else quayNoShadow.push(m);
+  };
+
+  pushQuayBox(12.16, 0.3, 3.24, act3AshlarMat, 0.4, TERRACE3_Y + 0.01, STAIR3_Z0 - 1.55, {
     receiveShadow: true,
   });
-  addBox(root, 12.26, 5.4, 3.3, act3DarkAshlarMat, 0.4, TERRACE3_Y - 2.84, STAIR3_Z0 - 1.55);
-  addBox(root, 6.4, 0.24, 0.64, act3VoussoirMat, 0.0, TERRACE3_Y + 0.02, STAIR3_Z0 + 0.16, {
+  pushQuayBox(12.26, 5.4, 3.3, act3DarkAshlarMat, 0.4, TERRACE3_Y - 2.84, STAIR3_Z0 - 1.55);
+  pushQuayBox(6.4, 0.24, 0.64, act3VoussoirMat, 0.0, TERRACE3_Y + 0.02, STAIR3_Z0 + 0.16, {
     receiveShadow: true,
   });
 
   // Grounded dressed stone end-piers terminating left cliff parapet & right gallery wall at z = -162.0
-  addBox(root, 0.38, 0.92, 0.38, act3AshlarMat, -5.5, TERRACE3_Y + 0.48, STAIR3_Z0 - 0.06, {
+  pushQuayBox(0.38, 0.92, 0.38, act3AshlarMat, -5.5, TERRACE3_Y + 0.48, STAIR3_Z0 - 0.06, {
     castShadow: true,
     receiveShadow: true,
   });
-  addBox(root, 0.44, 0.08, 0.44, act3VoussoirMat, -5.5, TERRACE3_Y + 0.97, STAIR3_Z0 - 0.06);
-  addBox(root, 0.84, 5.32, 0.36, act3AshlarMat, 6.08, TERRACE3_Y + 2.66, STAIR3_Z0 - 0.06, {
+  pushQuayBox(0.44, 0.08, 0.44, act3VoussoirMat, -5.5, TERRACE3_Y + 0.97, STAIR3_Z0 - 0.06);
+  pushQuayBox(0.84, 5.32, 0.36, act3AshlarMat, 6.08, TERRACE3_Y + 2.66, STAIR3_Z0 - 0.06, {
     castShadow: true,
     receiveShadow: true,
   });
@@ -141,11 +160,10 @@ export function buildThreeHeavenGates({
     const outerSpanW = sd < 0 ? 0.92 : 0.98;
     const outerMidX = sd < 0 ? -5.2 : 5.25;
 
-    addBox(root, outerSpanW, 0.92, 0.44, act3AshlarMat, outerMidX, TERRACE3_Y + 0.56, -163.96, {
+    pushQuayBox(outerSpanW, 0.92, 0.44, act3AshlarMat, outerMidX, TERRACE3_Y + 0.56, -163.96, {
       receiveShadow: true,
     });
-    addBox(
-      root,
+    pushQuayBox(
       outerSpanW + 0.1,
       0.1,
       0.52,
@@ -155,19 +173,19 @@ export function buildThreeHeavenGates({
       -163.96,
     );
 
-    addBox(root, 0.82, 1.66, 0.56, act3AshlarMat, sd * 4.44, TERRACE3_Y + 0.92, -163.98, {
+    pushQuayBox(0.82, 1.66, 0.56, act3AshlarMat, sd * 4.44, TERRACE3_Y + 0.92, -163.98, {
       castShadow: true,
       receiveShadow: true,
     });
-    addBox(root, 0.52, 1.06, 0.06, act3CrimsonWallMat, sd * 4.44, TERRACE3_Y + 0.94, -163.68);
-    addBox(root, 0.96, 0.14, 0.72, act3PeacockTileMat, sd * 4.44, TERRACE3_Y + 1.82, -163.98);
-    addBox(root, 0.88, 0.05, 0.62, act3DarkAshlarMat, sd * 4.44, TERRACE3_Y + 1.72, -163.98);
+    pushQuayBox(0.52, 1.06, 0.06, act3CrimsonWallMat, sd * 4.44, TERRACE3_Y + 0.94, -163.68);
+    pushQuayBox(0.96, 0.14, 0.72, act3PeacockTileMat, sd * 4.44, TERRACE3_Y + 1.82, -163.98);
+    pushQuayBox(0.88, 0.05, 0.62, act3DarkAshlarMat, sd * 4.44, TERRACE3_Y + 1.72, -163.98);
 
     const curbLen = sd < 0 ? 1.56 : 1.48;
     const curbX = sd < 0 ? -5.5 : 5.52;
     const curbZ = -162.99;
-    addBox(root, 0.26, 0.52, curbLen, act3AshlarMat, curbX, TERRACE3_Y + 0.39, curbZ);
-    addBox(root, 0.3, 0.06, curbLen + 0.02, act3VoussoirMat, curbX, TERRACE3_Y + 0.68, curbZ);
+    pushQuayBox(0.26, 0.52, curbLen, act3AshlarMat, curbX, TERRACE3_Y + 0.39, curbZ);
+    pushQuayBox(0.3, 0.06, curbLen + 0.02, act3VoussoirMat, curbX, TERRACE3_Y + 0.68, curbZ);
 
     buildMinimalLantern(sd * 4.38, TERRACE3_Y + 0.16, -162.65, 0.78, true);
 
@@ -175,22 +193,11 @@ export function buildThreeHeavenGates({
     const wingW = sd < 0 ? 2.4 : 4.4;
     const wingH = sd < 0 ? 1.85 : 3.38;
     const wingX = sd * (4.05 + wingW * 0.5);
-    addBox(
-      root,
-      wingW,
-      wingH,
-      0.92,
-      act3AshlarMat,
-      wingX,
-      TERRACE3_Y + wingH * 0.5 - 0.05,
-      -165.4,
-      {
-        castShadow: true,
-        receiveShadow: true,
-      },
-    );
-    addBox(
-      root,
+    pushQuayBox(wingW, wingH, 0.92, act3AshlarMat, wingX, TERRACE3_Y + wingH * 0.5 - 0.05, -165.4, {
+      castShadow: true,
+      receiveShadow: true,
+    });
+    pushQuayBox(
       wingW + 0.12,
       0.14,
       1.04,
@@ -202,10 +209,13 @@ export function buildThreeHeavenGates({
     const merlonN = sd < 0 ? 2 : 3;
     for (let m = 0; m < merlonN; m++) {
       const mx = sd * (4.65 + m * 1.28);
-      addBox(root, 0.7, 0.34, 0.4, act3AshlarMat, mx, TERRACE3_Y + wingH + 0.24, -165.1);
-      addBox(root, 0.78, 0.07, 0.46, act3VoussoirMat, mx, TERRACE3_Y + wingH + 0.44, -165.1);
+      pushQuayBox(0.7, 0.34, 0.4, act3AshlarMat, mx, TERRACE3_Y + wingH + 0.24, -165.1);
+      pushQuayBox(0.78, 0.07, 0.46, act3VoussoirMat, mx, TERRACE3_Y + wingH + 0.44, -165.1);
     }
   }
+  addMergedByMaterial(root, quayCastRecv, { castShadow: true, receiveShadow: true });
+  addMergedByMaterial(root, quayRecv, { castShadow: false, receiveShadow: true });
+  addMergedByMaterial(root, quayNoShadow, { castShadow: false, receiveShadow: false });
 
   /* --------------------------------------------------------------------------
      3B. SPLIT WEATHERED BLUESTONE ASCENSION + LEVEL ERTIANMEN LANDING + CARVED BALUSTRADES
