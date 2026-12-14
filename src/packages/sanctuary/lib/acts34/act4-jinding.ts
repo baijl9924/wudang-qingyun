@@ -1120,7 +1120,7 @@ export function buildAct4Jinding({
   dawnHalo.visible = false;
   root.add(dawnHalo);
 
-  // Radiant golden sunrise sunburst jewel perched cleanly atop the Golden Hall main ridge crest (act4_target_b.jpg — warm telephoto solar bloom, ZERO sharp wireframe spikes!)
+  // Restrained warm golden dawn rim glow behind the main ridge (soft poetic backlight — NEVER a blinding white fireball bleaching Xuanwu!)
   const ridgeSunStarMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1137,21 +1137,19 @@ export function buildAct4Jinding({
         float r2 = dot(d, d);
         float r = sqrt(r2);
         if (r > 1.0) discard;
-        float env = smoothstep(0.06, 0.52, uSummitMix);
+        float env = smoothstep(0.08, 0.58, uSummitMix);
         if (env < 0.005) discard;
         float ang = atan(d.y, d.x);
-        // Gentle golden optical bloom wrapping slightly across the central main ridge tiles + broad radiant upper sunrise corona!
-        float aboveRidge = smoothstep(-0.42, 0.08, d.y);
-        float core = exp(-r2 * 64.0) * 3.10;
-        float innerHalo = exp(-r2 * 15.0) * 0.88;
-        float warmAura = exp(-r2 * 4.4) * 0.34 * smoothstep(-0.22, 0.28, d.y);
-        // Whisper-soft broad atmospheric solar rays radiating upward into the cumulus dragon-serpent (ZERO harsh thin lines!)
+        float aboveRidge = smoothstep(-0.32, 0.14, d.y);
+        float core = exp(-r2 * 48.0) * 0.46;
+        float innerHalo = exp(-r2 * 14.0) * 0.22;
+        float warmAura = exp(-r2 * 4.6) * 0.14 * smoothstep(-0.18, 0.28, d.y);
         float softRays = (0.55 + 0.45 * cos(ang * 6.0 + 0.4) * cos(ang * 3.0 - 0.2))
-          * exp(-r2 * 3.4) * smoothstep(-0.04, 0.34, d.y) * 0.24;
+          * exp(-r2 * 3.8) * smoothstep(-0.04, 0.34, d.y) * 0.08;
         float flick = 0.97 + 0.03 * sin(uTime * 1.4);
         float intensity = (core + innerHalo + warmAura + softRays) * (1.0 - smoothstep(0.46, 1.0, r)) * aboveRidge * flick * env;
-        vec3 col = mix(vec3(1.48, 0.82, 0.20), vec3(2.35, 2.05, 1.38), clamp(exp(-r2 * 34.0), 0.0, 1.0));
-        float alpha = clamp(intensity * 0.86, 0.0, 0.96);
+        vec3 col = mix(vec3(1.06, 0.62, 0.20), vec3(1.34, 0.96, 0.48), clamp(exp(-r2 * 30.0), 0.0, 1.0));
+        float alpha = clamp(intensity * 0.62, 0.0, 0.32);
         if (alpha < 0.005) discard;
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
@@ -1159,9 +1157,8 @@ export function buildAct4Jinding({
       }
     `,
   });
-  const ridgeSunStar = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2), ridgeSunStarMat);
-  // Perched directly on the upper main ridge crest center (just in front of z=-232.8 so solar jewel blooms naturally across the ridge!)
-  ridgeSunStar.position.set(0.0, TERRACE4_Y + 9.04, -232.15);
+  const ridgeSunStar = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 6.2), ridgeSunStarMat);
+  ridgeSunStar.position.set(0.0, TERRACE4_Y + 9.0, -232.25);
   ridgeSunStar.renderOrder = 6;
   ridgeSunStar.visible = false;
   root.add(ridgeSunStar);
@@ -1521,35 +1518,35 @@ export function buildAct4Jinding({
     return panel;
   }
 
-  // Left & Right Grand Overlapping Dawn/Sunset Real-Photo Mountain Scrolls (cleanly sky-keyed & positioned behind 3D Golden Hall!)
+  // Left & Right Grand Overlapping Wudang Sunrise/Sunset Real-Photo Mountain Scrolls (unfolding majestically behind 3D Golden Hall as dawn breaks!)
   const wingBaseOpts = {
-    arcRad: 1.12,
-    height: 12.6,
-    yCenter: 5.4,
-    radiusOffset: 17.5,
+    arcRad: 1.18,
+    height: 15.2,
+    yCenter: 7.45,
+    radiusOffset: 11.8,
     edgeSoftX: 0.34,
-    edgeSoftY: 0.14,
-    topAlphaSoft: 0.48,
-    warmTint: [1.14, 0.93, 0.72] as const,
-    skyKeyStrength: 0.88,
-    skyKeyMinY: 0.38,
-    dawnGrade: 0.48,
-    shadowLift: 0.14,
-    cloudVeilNear: 68.0,
-    cloudVeilFar: 108.0,
-    cloudVeilFade: 0.45,
-    fogScale: 0.16,
+    edgeSoftY: 0.12,
+    topAlphaSoft: 0.42,
+    warmTint: [1.1, 0.96, 0.82] as const,
+    skyKeyStrength: 0.56,
+    skyKeyMinY: 0.48,
+    dawnGrade: 0.36,
+    shadowLift: 0.22,
+    cloudVeilNear: 48.0,
+    cloudVeilFar: 88.0,
+    cloudVeilFade: 0.42,
+    fogScale: 0.22,
     renderOrder: 1,
   };
   const leftWingPanel = addCurvedPanoramicPanel({
     ...wingBaseOpts,
     texUrl: '/real_v7/photos/sunrise_wudang.webp',
-    centerTheta: Math.PI + 0.76,
+    centerTheta: Math.PI + 0.68,
   });
   const rightWingPanel = addCurvedPanoramicPanel({
     ...wingBaseOpts,
     texUrl: '/real_v7/photos/sunset_wudang_a.webp',
-    centerTheta: Math.PI - 0.76,
+    centerTheta: Math.PI - 0.68,
   });
 
   // Center Hero Curved Panoramic Canvas: Lazy Zero-Flash Fallback ONLY if 3D Golden Hall GLB fails to load!
@@ -2064,8 +2061,12 @@ export function buildAct4Jinding({
     lanternWindowMat.uniforms.uTime!.value = animT;
     lanternGlowHaloMat.uniforms.uTime!.value = animT;
     goldenHallGroup.visible = camZ < -115.0;
-    // Keep photo wing cards strictly for close-up inspection so main vista uses stretch-free 360° peaks & volumetric dawn clouds!
-    const wingVis = inspectKind === 'golden_hall' ? 0.92 : 0.0;
+    // Unfold the twin curved Wudang sunrise/sunset mountain scrolls strictly as dawn breaks (p >= 0.92),
+    // keeping entry mist & Starfall Recall uncluttered while giving Sunrise Climax rich panoramic flanking vistas!
+    const wingVis =
+      inspectKind === 'golden_hall'
+        ? 0.96
+        : THREE.MathUtils.smoothstep(bodyLit, 0.06, 0.78) * (1.0 - coldMist * 0.94) * 0.92;
     for (const sp of summitWingPanels) {
       sp.mat.uniforms.uTime!.value = animT;
       sp.mat.uniforms.uOpacity!.value = sp.loaded ? wingVis : 0.0;
@@ -2119,7 +2120,7 @@ export function buildAct4Jinding({
     ridgeSunStarMat.uniforms.uSummitMix!.value = haloDrive * haloScale;
     ridgeSunStar.visible = haloDrive * haloScale > 0.01 && camZ < -150.0;
 
-    const peakVisVal = visSummitMix * (1.0 - effColdMist * 0.9);
+    const peakVisVal = visSummitMix * (1.0 - effColdMist * 0.9) * (1.0 - wingVis * 0.55);
     const showPeaks = visSummitMix > 0.01 && camZ < -145.0;
     // Retire close-in R=36m cardboard cliffs permanently so the 1612m summit floats freely above misty distant peaks & endless Sea of Clouds (zero abrupt dissolve!)
     leftPineCliff.visible = false;

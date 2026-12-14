@@ -1383,7 +1383,7 @@ function bootWudangApp(): void {
 
     let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0028, morningMix);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0032, nanyanEnter);
-    const act4FogDensity = THREE.MathUtils.lerp(0.00205, 0.00145, warmFogMix);
+    const act4FogDensity = THREE.MathUtils.lerp(0.00285, 0.00145, warmFogMix);
     baseDensity = THREE.MathUtils.lerp(
       baseDensity,
       act4FogDensity,

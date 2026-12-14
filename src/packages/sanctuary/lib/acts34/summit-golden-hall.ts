@@ -185,6 +185,8 @@ export function attachTianzhuGoldenHall3D({
     roughness: 0.56,
     metalness: 0.36,
     envMapIntensity: 0.35,
+    transparent: true,
+    opacity: 0.0,
     fog: false,
   });
   const plaqueMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.06), plaqueMat);
@@ -284,6 +286,7 @@ export function attachTianzhuGoldenHall3D({
     uHallInspect: { value: 0.0 },
     uRidgeLight: { value: 1.0 },
     uBodyLight: { value: 1.0 },
+    uEntryShroud: { value: 0.0 },
   };
 
   // =========================================================================
@@ -329,25 +332,27 @@ export function attachTianzhuGoldenHall3D({
         void main() {
           if (!(uOpacity >= 0.004)) discard;
           vec2 c = (vUv - 0.5) * 2.0;
-          float r2 = dot(c * vec2(1.02, 1.16), c * vec2(1.02, 1.16));
-          float ovalBase = max(1.0 - smoothstep(0.08, 0.96, r2), 0.0);
+          float r2 = dot(c * vec2(0.96, 1.08), c * vec2(0.96, 1.08));
+          float ovalBase = max(1.0 - smoothstep(0.02, 0.98, r2), 0.0);
           if (ovalBase <= 0.001) discard;
-          float oval = pow(ovalBase, 1.45);
+          // Deeply feathered edge falloff + soft top/bottom cloud fade (ZERO horizontal seam or oval border in the sky!)
+          float vFeather = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.56, 0.98, vUv.y));
+          float oval = pow(ovalBase, 2.05) * (0.35 + 0.65 * vFeather);
           if (!(oval >= 0.006)) discard;
           vec2 uv1 = vUv * vec2(1.08, 1.04) + vec2(uTime * 0.008, -uTime * 0.003);
           vec2 uv2 = vUv * vec2(1.42, 1.24) - vec2(uTime * 0.005, uTime * 0.002);
           float p1 = texture2D(uMap, fract(uv1)).r;
           float p2 = texture2D(uMap, fract(uv2)).r;
           float billow = smoothstep(0.14, 0.78, p1 * 0.65 + p2 * 0.35);
-          // Luminous cool alpine silver-blue mist in twilight -> sunlit golden-apricot dawn silk clouds as sunrise breaks!
-          vec3 coolBelly = mix(uFogColor * 0.82, vec3(0.32, 0.42, 0.58), 0.36);
+          // Luminous cool alpine silver-blue mist in entry & Recall -> warm golden-apricot dawn silk clouds as sunrise breaks!
+          vec3 coolBelly = mix(uFogColor * 0.86, vec3(0.32, 0.42, 0.58), 0.34);
           vec3 warmBelly = mix(uFogColor * 0.80, vec3(0.54, 0.42, 0.40), 0.42);
           vec3 bellyCol = mix(coolBelly, warmBelly, clamp(uWarmTint, 0.0, 1.0));
-          vec3 coolRim = mix(uFogColor * 1.08, vec3(0.76, 0.84, 0.94), 0.42);
-          vec3 warmRim = mix(uFogColor * 1.06, vec3(1.06, 0.78, 0.44), 0.76);
+          vec3 coolRim = mix(uFogColor * 1.06, vec3(0.74, 0.82, 0.93), 0.38);
+          vec3 warmRim = mix(uFogColor * 1.04, vec3(1.02, 0.76, 0.42), 0.72);
           vec3 rimCol = mix(coolRim, warmRim, clamp(uWarmTint, 0.0, 1.0));
           vec3 col = mix(bellyCol, rimCol, smoothstep(0.20, 0.86, vUv.y));
-          float a = clamp(oval * (0.36 + 0.64 * billow) * uOpacity, 0.0, uMaxAlpha);
+          float a = clamp(oval * (0.42 + 0.58 * billow) * uOpacity, 0.0, uMaxAlpha);
           if (!(a >= 0.006)) discard;
           gl_FragColor = vec4(col, a);
           #include <tonemapping_fragment>
@@ -360,10 +365,10 @@ export function attachTianzhuGoldenHall3D({
   const hallCloudCurtains: HallCloudCurtain[] = [];
   const pedestalMistWisps: PedestalMistWisp[] = [];
   if (puffTexs.length > 0) {
-    // 3 Translucent Silk-Mist Cloud Banks honoring native summit-dawn choreography:
-    // Upper bank half-lifts in pre-dawn (revealing gilded roof ridge & Chiwen cleanly),
-    // lower banks cradle the Sumeru terrace flanks in 35%-45% translucent cool alpine mist,
-    // then ALL curtains glide smoothly wide as sunrise breaks (p=0.92..0.964) to reveal 100% of the sculpted craft!
+    // 3 Lush Feathered Silk-Mist Cloud Banks honoring true 3-beat mystery choreography:
+    // Beat 1 (Entry p=0.80..0.83): Thick billowing alpine mist shrouds the Golden Hall almost completely ("刚进入看不见的状态").
+    // Beat 2 (Recall p=0.855..0.915): Upper bank half-lifts so a refined misty roof silhouette emerges while lower clouds cradle the terrace.
+    // Beat 3 (Sunrise p=0.92..0.966): All 3 banks glide smoothly wide open, revealing 100% of the sculpted 24K bronze hall & Danbi!
     const curtainSpecs: ReadonlyArray<{
       readonly bx: number;
       readonly by: number;
@@ -379,44 +384,44 @@ export function attachTianzhuGoldenHall3D({
       readonly tier: 'lower' | 'upper';
     }> = [
       {
-        bx: -6.8,
-        by: TERRACE4_Y + 1.45,
-        bz: -219.4,
-        w: 24.5,
-        h: 5.6,
+        bx: -5.6,
+        by: TERRACE4_Y + 2.2,
+        bz: -217.6,
+        w: 32.0,
+        h: 9.2,
         side: -1,
-        spread: 20.5,
-        lift: -0.5,
-        op: 0.44,
-        maxAlpha: 0.48,
+        spread: 21.0,
+        lift: -0.4,
+        op: 0.84,
+        maxAlpha: 0.88,
         texIdx: 0,
         tier: 'lower',
       },
       {
-        bx: 6.8,
-        by: TERRACE4_Y + 1.5,
-        bz: -219.8,
-        w: 24.5,
-        h: 5.6,
+        bx: 5.6,
+        by: TERRACE4_Y + 2.3,
+        bz: -218.2,
+        w: 32.0,
+        h: 9.2,
         side: 1,
-        spread: 20.5,
-        lift: -0.5,
-        op: 0.44,
-        maxAlpha: 0.48,
+        spread: 21.0,
+        lift: -0.4,
+        op: 0.84,
+        maxAlpha: 0.88,
         texIdx: 1,
         tier: 'lower',
       },
       {
         bx: 0.0,
-        by: TERRACE4_Y + 6.5,
-        bz: -221.6,
-        w: 31.0,
-        h: 7.8,
+        by: TERRACE4_Y + 6.8,
+        bz: -220.4,
+        w: 42.0,
+        h: 12.6,
         side: 0,
         spread: 0.0,
-        lift: 9.0,
-        op: 0.36,
-        maxAlpha: 0.42,
+        lift: 10.5,
+        op: 0.9,
+        maxAlpha: 0.92,
         texIdx: 2,
         tier: 'upper',
       },
@@ -527,6 +532,7 @@ export function attachTianzhuGoldenHall3D({
       shader.uniforms.uHallInspect = veilUniforms.uHallInspect;
       shader.uniforms.uRidgeLight = veilUniforms.uRidgeLight;
       shader.uniforms.uBodyLight = veilUniforms.uBodyLight;
+      shader.uniforms.uEntryShroud = veilUniforms.uEntryShroud;
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -552,6 +558,7 @@ export function attachTianzhuGoldenHall3D({
            uniform float uHallInspect;
            uniform float uRidgeLight;
            uniform float uBodyLight;
+           uniform float uEntryShroud;
            varying vec3 vHallWorldPos;
            varying vec3 vHallWorldNormal;`,
         )
@@ -601,12 +608,12 @@ export function attachTianzhuGoldenHall3D({
            float backRim   = pow(max(dot(hN, lTop) * 0.5 + 0.5, 0.0001), 2.0) * hFres * grazeAtten;
            float specCap   = min(frontSpec * ${isBeasts ? '0.14' : '0.12'} + topSpec * ${isBeasts ? '0.16' : '0.14'} + backRim * 0.10, 0.22);
            gl_FragColor.rgb += vec3(0.96, 0.62, 0.18) * specCap * dawnReveal * (1.0 - isZhenwuAlcove);
-           // Shot A '屋脊初金': luminous burnished 24K satin-gold glints kissing the upper main ridge, Chiwen & upper front roof slope (matches act4_target_a.jpg — ZERO dark dull copper!)
-           float ridgeCrest = ${isBeasts ? 'smoothstep(6.80, 8.45, hRel)' : 'smoothstep(6.25, 8.55, hRel)'};
-           float sunCatch = smoothstep(0.10, 0.88, dot(hN, normalize(vec3(-0.08, 0.88, 0.46))) * 0.5 + 0.5);
-           float metalVar = 0.36 + 0.64 * smoothstep(0.06, 0.48, roofLuma);
-           float firstGlint = ridgeCrest * sunCatch * metalVar * eastGraze * uRidgeLight * (1.0 - uBodyLight * 0.88) * (1.0 - uHallInspect);
-           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.36, 0.96, 0.34) * (0.48 + 0.74 * sunCatch * metalVar), firstGlint * ${isBeasts ? '0.88' : '0.74'});
+           // Restrained poetic Recall '屋脊微金': delicate metallic champagne-gold edge shimmer on Chiwen & upper ridge (ZERO flat pasted yellow bar!)
+           float ridgeCrest = ${isBeasts ? 'smoothstep(7.15, 8.65, hRel)' : 'smoothstep(6.95, 8.80, hRel)'};
+           float sunCatch = smoothstep(0.16, 0.90, dot(hN, normalize(vec3(-0.08, 0.88, 0.46))) * 0.5 + 0.5);
+           float metalVar = 0.34 + 0.66 * smoothstep(0.06, 0.48, roofLuma);
+           float firstGlint = ridgeCrest * sunCatch * metalVar * eastGraze * uRidgeLight * (1.0 - uBodyLight * 0.90) * (1.0 - uHallInspect);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.10, 0.84, 0.44) * (0.42 + 0.58 * sunCatch * metalVar), firstGlint * ${isBeasts ? '0.46' : '0.38'});
            // Reverent warm candlelit burnished-gold radiance on the sculpted seated Zhenwu & pierced halo ring inside the dark #0a0604 sanctuary doorway!
            if (isZhenwuAlcove > 0.5) {
              float zFront = clamp(hN.z * 0.65 + 0.35, 0.0, 1.0);
@@ -615,9 +622,9 @@ export function attachTianzhuGoldenHall3D({
              zGold += vec3(0.72, 0.38, 0.09) * pow(max(zFront, 0.0001), 2.6) * (0.50 + 0.50 * uBodyLight);
              gl_FragColor.rgb = zGold * (0.58 + 0.62 * uBodyLight);
            }
-           // Shot B ridge-center sunburst catchlight bathing central main ridge & top tiles in molten 24K amber-gold!
-           float ridgeCenterSun = exp(-(vHallWorldPos.x * vHallWorldPos.x) * 0.42) * smoothstep(7.35, 8.95, hRel) * uBodyLight * (1.0 - isZhenwuAlcove);
-           gl_FragColor.rgb += vec3(0.68, 0.40, 0.09) * ridgeCenterSun;
+           // Subtle Shot B ridge-center dawn warmth (restrained so 24K tile ribs stay sculpted and NEVER blow out to white!)
+           float ridgeCenterSun = exp(-(vHallWorldPos.x * vHallWorldPos.x) * 0.46) * smoothstep(7.55, 9.05, hRel) * uBodyLight * (1.0 - isZhenwuAlcove);
+           gl_FragColor.rgb += vec3(0.18, 0.11, 0.03) * ridgeCenterSun;
            // Luminance-preserving 24K satin burnished-gold shoulder compression (preserves rich warm 24K hue — ZERO pale lemon-green per-channel hue-shift!)
            float roofLumIn = max(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0001);
            float capKnee = ${isBeasts ? '0.52' : '0.60'};
@@ -677,20 +684,24 @@ export function attachTianzhuGoldenHall3D({
            gl_FragColor.rgb = vec3(0.0055, 0.0032, 0.0020) + vec3(0.095, 0.038, 0.008) * altarCandle;`
                : ''
            }
-           // Balanced 1612m alpine mysticism + preserved 24K bronze & Hanbaiyu craft (drops cleanly to 0 on 3D Inspect!)
+           // 3-Stage 1612m Alpine Mist Shroud:
+           // 1) Entry (uEntryShroud -> 1.0): Hall deeply shrouded inside thick rolling summit clouds ("刚进入看不见的状态")
+           // 2) Recall (dawnReveal=0): Poetic 62% cool silver-blue mist veils lower walls, marble & doorway so Recall stays ethereal and refined!
+           // 3) Sunrise (dawnReveal -> 1.0): Clears smoothly to light 0.055 golden air so 24K bronze, Zhenwu & Hanbaiyu Danbi shine 100% crisp!
            float hallDist = length(cameraPosition - vHallWorldPos);
            float mistWisp = 0.5 + 0.5 * sin(vHallWorldPos.x * 0.28 - uHallTime * 0.34 + vHallWorldPos.y * 0.36);
-           float lowPedestalBand = 1.0 - smoothstep(uTerraceY + 0.3, uTerraceY + 4.8, vHallWorldPos.y);
-           float aerialHaze = ${isLamp || isRock ? '0.0' : '(0.064 + 0.036 * lowPedestalBand) * (1.0 - uHallInspect)'};
-           float bodyVeilBoost = ${isLamp || isRock ? '0.0' : `(1.0 - dawnReveal) * ${isMarble ? '0.16' : '0.22'} * (1.0 - uHallInspect)`};
-           float farVeil = ${isLamp || isRock ? '0.0' : 'smoothstep(42.0, 78.0, hallDist) * (1.0 - uHallInspect * 0.96)'};
-           float totalMist = clamp(max(aerialHaze, max(farVeil * (0.58 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.58);
-           vec3 dawnMistTone = mix(uHallMistCol * 0.98, vec3(0.84, 0.62, 0.38), 0.36 * uBodyLight);
+           float lowPedestalBand = 1.0 - smoothstep(uTerraceY + 0.3, uTerraceY + 5.2, vHallWorldPos.y);
+           float aerialHaze = ${isLamp ? '0.0' : isRock ? '(1.0 - uBodyLight) * 0.52 * (1.0 - uHallInspect)' : '(0.055 + 0.038 * lowPedestalBand) * (1.0 - uHallInspect)'};
+           float bodyVeilBoost = ${isLamp ? '0.0' : `(1.0 - dawnReveal) * ${isMarble ? '(0.62 + 0.14 * lowPedestalBand)' : isRock ? '0.68' : '(0.58 + 0.12 * lowPedestalBand)'} * (1.0 - uHallInspect)`};
+           float entryMist = ${isLamp ? '0.0' : 'uEntryShroud * (0.88 + 0.08 * mistWisp) * (1.0 - uHallInspect)'};
+           float farVeil = ${isLamp ? '0.0' : 'smoothstep(40.0, 74.0, hallDist) * (1.0 - uHallInspect * 0.96)'};
+           float totalMist = clamp(max(max(aerialHaze, entryMist), max(farVeil * (0.64 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.94);
+           vec3 dawnMistTone = mix(uHallMistCol * 0.98, vec3(0.84, 0.62, 0.38), 0.38 * uBodyLight);
            gl_FragColor.rgb = mix(gl_FragColor.rgb, dawnMistTone * (0.96 + 0.06 * mistWisp), totalMist);
            #include <tonemapping_fragment>`,
         );
     };
-    m.customProgramCacheKey = () => `tianzhu_golden_hall_veil_v12_${keySuffix}`;
+    m.customProgramCacheKey = () => `tianzhu_golden_hall_veil_v13_${keySuffix}`;
   }
 
   function configureGoldenHallModel(model: THREE.Object3D): boolean {
@@ -885,8 +896,15 @@ export function attachTianzhuGoldenHall3D({
     const lowerOpen = THREE.MathUtils.lerp(baseLower, 1.0, insp);
     const ridgeLight = THREE.MathUtils.lerp(baseRidge, 1.0, insp);
     const bodyLight = THREE.MathUtils.lerp(baseBody, 1.0, insp);
+    // Deep entry shroud right upon exiting Santianmen (p < 0.84 -> Golden Hall concealed inside alpine cloud-sea!)
+    const entryShroud = (1.0 - THREE.MathUtils.smoothstep(currentP, 0.816, 0.858)) * (1.0 - insp);
     veilUniforms.uRidgeLight.value = ridgeLight;
     veilUniforms.uBodyLight.value = bodyLight;
+    veilUniforms.uEntryShroud.value = entryShroud;
+    // Dissolve the dark '金殿' calligraphy plaque gently during misty entry & Recall (zero dark sticker!) -> crisp on Sunrise & Inspect
+    const plaqueOp = THREE.MathUtils.smoothstep(Math.max(bodyLight, insp), 0.12, 0.72);
+    plaqueMat.opacity = plaqueOp;
+    plaqueMesh.visible = plaqueOp > 0.01;
 
     // Staggered parting cloud curtains: translucent cool silk-mist veils terrace flanks in twilight, then glides open at sunrise!
     const approachFade = THREE.MathUtils.smoothstep(-camZ, 152.0, 168.0);
