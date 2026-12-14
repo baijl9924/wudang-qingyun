@@ -31,6 +31,7 @@ import {
   buildWindowsAndBeams,
   buildZixiaoRoyalPlaza,
   createOpeningMaterials,
+  disposeMingArchKit,
   type Acts3And4Controller,
   type CloudIpApparitionsController,
   type CloudWonderId,
@@ -2133,6 +2134,7 @@ function bootWudangApp(): void {
             acts34?.summitGoldenHall,
             cloudIp,
             wudangAudio,
+            { dispose: disposeMingArchKit },
           ],
           extraTextures: [
             materials?.bluestoneMaps.diff,

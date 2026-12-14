@@ -1,7 +1,7 @@
 # 《青云问道 · 武当》
 
 > **一轴青云道，步步见武当。**  
-> 基于 **Vite + TypeScript + Three.js WebGL2 + GSAP + Cloudflare Workers Static Assets / R2** 构建的五幕穿云登高武当数字文旅空间站。
+> 基于 **Vite + TypeScript + Three.js WebGL2 + GSAP + Cloudflare Workers Static Assets** 构建的五幕穿云登高武当数字文旅空间站。
 
 在线预览：[wudang.baiforge.me](https://wudang.baiforge.me/)（Cloudflare Workers 边缘节点） · [wudang.bbroot.com](https://wudang.bbroot.com/)
 
@@ -49,7 +49,7 @@
 │   ├── models/                       # 全量无损 Meshopt GLB（遵循 ADR-0003 保护 float32 顶点/骨骼，含 ming_arch_kit.glb、双态飞鼠与文创展馆）
 │   ├── pbr/baked/                    # 7 张离线预烘青石/孔雀蓝/翠绿琉璃瓦 384×384 WebP（134 KB）
 │   └── real_v7/ real_v3/ gallery_real/ soundtrack/ opening_candidates/
-├── scripts/                          # bake_pbr_textures.mjs、sync_r2_assets.mjs（R2 同步）及离线 Python/Blender 资产烘焙脚本
+├── scripts/                          # bake_pbr_textures.mjs、sync_r2_assets.mjs（可选 R2 资产镜像同步）及离线 Python/Blender 烘焙脚本
 ├── tests/                            # 静态契约守卫、产物/Meshopt 完整性与 Playwright 严格 CSP 端到端验收
 └── wrangler.jsonc                    # Cloudflare Workers Static Assets (./dist, not_found_handling: 404-page, logs & traces；亦支持 Nginx 静态托管)
 ```
@@ -77,7 +77,9 @@ npm run test:e2e
 # 一键部署至 Cloudflare Workers Static Assets
 npm run build && npx wrangler deploy
 
-# （可选）同步重型媒体资产（GLB / MP3 / MP4 / WebM / HDR）至 Cloudflare R2
+# （可选）将重型媒体资产（GLB / MP3 / MP4 / WebM / HDR）镜像同步至 Cloudflare R2
+# 说明：线上默认全部走同源 Cloudflare Workers Static Assets（./dist + 'self' CSP）；
+# 仅上传 R2 不会自动改写前端资源路径，如需由 R2 承接流量需另行配置边缘路由/Worker 绑定（跨域时同步放开 CSP）
 # 需预先导出 R2_ENDPOINT、R2_ACCESS_KEY_ID、R2_SECRET_ACCESS_KEY（可选 R2_BUCKET）
 npm run r2:sync -- --dry-run
 npm run r2:sync

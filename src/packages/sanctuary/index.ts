@@ -3,6 +3,7 @@ export {
   createOpeningMaterials,
   makeTaijiArrayTexture,
 } from './lib/craft/materials';
+export { disposeMingArchKit } from './lib/craft/ming-arch-kit';
 export type {
   SanctuaryTexLoader,
   PbrMapSet,

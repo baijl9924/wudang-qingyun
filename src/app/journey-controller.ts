@@ -32,6 +32,15 @@ import {
 } from '../packages/topography';
 import type { MirrorWaterSystem } from '../packages/water';
 import type { AppEventBus } from './event-bus';
+import {
+  computeSummitTriggerPolicy,
+  decideScrollTriggerUpdate,
+  decideTouchMoveAction,
+  decideWheelScrollAction,
+  evaluateEpilogueScrollPhase,
+  selectTopArtworkFromDwell,
+  shouldCaptureSummitTouch,
+} from './journey-scroll-logic';
 import type { AppStore } from './store';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -239,17 +248,10 @@ export function createJourneyController({
 
   function readBehavior(): BehaviorSnapshot {
     const mem = store.getMemoryStats();
-    let topArtworkId: string | null = null;
-    let topSec = 0;
-    for (const [wid, sec] of Object.entries(mem.dwellByWindow)) {
-      if (sec > topSec) {
-        topSec = sec;
-        topArtworkId = wid;
-      }
-    }
+    const { topArtworkId } = selectTopArtworkFromDwell(mem.dwellByWindow);
     return {
-      topArtworkId: topSec > 0.6 ? topArtworkId : null,
-      topStopId: topSec > 0.6 ? topArtworkId : null,
+      topArtworkId,
+      topStopId: topArtworkId,
       dwellByWindow: mem.dwellByWindow,
       dwellByStage: mem.dwellByStage,
       unlockedWonders: mem.unlockedWonders,
@@ -346,10 +348,6 @@ export function createJourneyController({
     return trackEl ? Math.max(1, trackEl.offsetHeight - winH) : 1;
   }
 
-  function getSealScrollY(maxS = getTrackMaxScroll()): number {
-    return Math.round(maxS * SEAL);
-  }
-
   function ensureEpilogueLoaded(): void {
     if (disposed || realEpilogue) return;
     if (!epilogueModPromise) {
@@ -412,35 +410,21 @@ export function createJourneyController({
     realEpilogue?.setSummitTriggerVisible(pendTrig);
   }
 
-  // Reveal Taiji seal right as the finale verse begins fading in past CLEAR (0.966 -> 0.974)
-  const SUMMIT_FINALE_TRIGGER_P = 0.968;
-
   function syncSummitTriggerVisibility(): void {
     if (typeof window === 'undefined') return;
-    const maxS = getTrackMaxScroll();
-    const sy = window.scrollY || window.pageYOffset || 0;
-    const over = sy - maxS;
-    const sealY = getSealScrollY(maxS);
-    const curtainMargin = Math.max(24, Math.round((maxS - sealY) * 0.35));
-    if (
-      over <= 0 &&
-      state.runtime.entered &&
-      state.route.currentP >= VIEW &&
-      !state.runtime.interludeActive &&
-      !state.runtime.inEpilogue
-    ) {
+    const policy = computeSummitTriggerPolicy({
+      scrollY: window.scrollY || window.pageYOffset || 0,
+      maxScroll: getTrackMaxScroll(),
+      entered: state.runtime.entered,
+      currentP: state.route.currentP,
+      inspecting: Boolean(state.interaction.inspecting),
+      interludeActive: state.runtime.interludeActive,
+      inEpilogue: state.runtime.inEpilogue,
+    });
+    if (policy.shouldPreloadEpilogue) {
       ensureEpilogueLoaded();
     }
-    setSummitTriggerVisible(
-      over <= 0 &&
-        sy <= sealY + curtainMargin &&
-        state.runtime.entered &&
-        state.route.currentP >= SUMMIT_FINALE_TRIGGER_P &&
-        state.route.currentP < 0.992 &&
-        !state.interaction.inspecting &&
-        !state.runtime.interludeActive &&
-        !state.runtime.inEpilogue,
-    );
+    setSummitTriggerVisible(policy.triggerVisible);
   }
 
   function holding(): boolean {
@@ -551,57 +535,62 @@ export function createJourneyController({
       return;
     }
     const maxS = getTrackMaxScroll();
-    const sealY = getSealScrollY(maxS);
     const sy = window.scrollY || window.pageYOffset || 0;
-    const over = sy - maxS;
+    const hasEpilogueVisualResidue = Boolean(
+      state.runtime.epiloguePaused ||
+      stageEl.style.opacity !== '' ||
+      document.body.classList.contains('in-epilogue') ||
+      document.body.classList.contains('epilogue-fading'),
+    );
+    const phase = evaluateEpilogueScrollPhase({
+      scrollY: sy,
+      maxScroll: maxS,
+      viewportHeight: window.innerHeight,
+      currentP: state.route.currentP,
+      targetP: state.route.targetP,
+      inEpilogue: state.runtime.inEpilogue,
+      hasEpilogueTransition: Boolean(epilogueTransitionTween),
+      hasActiveScrollTween: Boolean(activeScrollTween),
+      locked: locked(),
+      lastSyncedScrollY,
+      hasEpilogueVisualResidue,
+    });
 
-    // Catch native momentum only before SEAL so #32 summit recall stays paced;
-    // once at SEAL (>= 0.99), native scrolling glides continuously into the Epilogue.
-    if (
-      !state.runtime.inEpilogue &&
-      !epilogueTransitionTween &&
-      state.route.currentP < SEAL &&
-      sy > maxS * VIEW + 1
-    ) {
-      if (Math.abs(sy - lastSyncedScrollY) < 1 && over <= 0) return;
-      if (!activeScrollTween && state.route.currentP < VIEW && !locked()) {
+    if (phase.kind === 'clamp-summit-momentum') {
+      if (phase.skipSync) return;
+      if (phase.clampTargetToView) {
         state.route.targetP = VIEW;
       }
       syncTarget();
       return;
     }
 
-    if (over > 0 || Boolean(epilogueTransitionTween)) {
+    if (phase.kind === 'epilogue-fade') {
       ensureEpilogueLoaded();
-      const rawFrac = THREE.MathUtils.clamp(
-        Math.max(0, over) / Math.max(1, window.innerHeight * 0.85),
-        0,
-        1,
-      );
-      const frac = rawFrac * rawFrac * (3 - 2 * rawFrac);
-      const hudAlpha = THREE.MathUtils.clamp(1.0 - rawFrac / 0.35, 0, 1);
-      const enteredFull = rawFrac >= 0.35 || Boolean(epilogueTransitionTween);
       const wasInEpilogue = state.runtime.inEpilogue;
 
       if (typeof document !== 'undefined') {
-        document.documentElement.style.setProperty('--epilogue-hud-alpha', hudAlpha.toFixed(3));
-        document.body.classList.toggle('epilogue-fading', !enteredFull && over > 0);
+        document.documentElement.style.setProperty(
+          '--epilogue-hud-alpha',
+          phase.hudAlpha.toFixed(3),
+        );
+        document.body.classList.toggle('epilogue-fading', phase.fading);
       }
 
       if (epilogueSectionEl) epilogueSectionEl.inert = false;
       clear3DHoverChrome();
       state.interaction.bgVisible = false;
-      stageEl.style.opacity = (1.0 - frac).toFixed(3);
+      stageEl.style.opacity = (1.0 - phase.frac).toFixed(3);
       stageEl.style.pointerEvents = 'none';
       scrollCue?.classList.remove('show');
-      audioAdapter.updateEpilogueAudio(frac);
+      audioAdapter.updateEpilogueAudio(phase.frac);
 
-      if (enteredFull) {
+      if (phase.enteredFull) {
         if (!wasInEpilogue) {
           wudangAudio.cancelPendingCues({ stopActiveVoices: true });
         }
         state.runtime.inEpilogue = true;
-        state.runtime.epiloguePaused = frac >= 0.96;
+        state.runtime.epiloguePaused = phase.epiloguePaused;
         document.body.classList.add('in-epilogue');
         if (altRulerEl) altRulerEl.style.opacity = '0';
         if (stageCaption) stageCaption.style.opacity = '0';
@@ -619,17 +608,10 @@ export function createJourneyController({
         if (stageCaption) stageCaption.style.opacity = '';
         if (floatLabelsEl) floatLabelsEl.style.opacity = '';
       }
-    } else if (
-      state.runtime.inEpilogue ||
-      state.runtime.epiloguePaused ||
-      stageEl.style.opacity !== '' ||
-      document.body.classList.contains('in-epilogue') ||
-      document.body.classList.contains('epilogue-fading')
-    ) {
-      const wasInEpilogue = state.runtime.inEpilogue;
+    } else if (phase.kind === 'return-to-3d') {
       state.runtime.inEpilogue = false;
       state.runtime.epiloguePaused = false;
-      if (wasInEpilogue && state.route.targetP > VIEW) {
+      if (phase.snapToSeal) {
         state.route.currentP = SEAL;
         state.route.targetP = SEAL;
         state.route.prevP = SEAL;
@@ -645,7 +627,7 @@ export function createJourneyController({
       if (altRulerEl) altRulerEl.style.opacity = '';
       if (stageCaption) stageCaption.style.opacity = '';
       if (floatLabelsEl) floatLabelsEl.style.opacity = '';
-    } else if (state.route.currentP >= SEAL && sy > sealY) {
+    } else if (phase.kind === 'preload-epilogue') {
       ensureEpilogueLoaded();
     }
   }
@@ -1210,38 +1192,49 @@ export function createJourneyController({
         }
         if (isModalOpen()) return;
         const maxS = getTrackMaxScroll();
-        const sealY = getSealScrollY(maxS);
         const sy = window.scrollY || window.pageYOffset || 0;
-        if (sy > maxS + 4) return;
-        if (!state.interaction.inspecting) {
-          // Inside the feathered mist-curtain band (sealY .. maxS): pure native scroll in both directions
-          if (sy > sealY + 2) return;
-          // At Act 4 SEAL scrolling downward: let native scroll transition gradually into Epilogue
-          if (state.route.currentP >= SEAL && e.deltaY > 0) {
+        const insRight = state.interaction.inspecting ? targetEl?.closest('.inspect-right') : null;
+        const hasScrollableInspectPanel = Boolean(
+          insRight && insRight.scrollHeight > insRight.clientHeight + 2,
+        );
+        const decision = decideWheelScrollAction({
+          scrollY: sy,
+          maxScroll: maxS,
+          currentP: state.route.currentP,
+          inspecting: Boolean(state.interaction.inspecting),
+          deltaY: e.deltaY,
+          deltaMode: e.deltaMode,
+          nowMs: now,
+          wheelExitGuardMs: state.route.wheelExitGuard,
+          hasScrollableInspectPanel,
+        });
+        if (decision.kind === 'native') {
+          if (state.interaction.inspecting && hasScrollableInspectPanel) {
             cancelEntryGlide();
             cancelScrollTween();
-            ensureEpilogueLoaded();
-            return;
+            mirrorWater.ancientMirror?.cancelDemo?.(true);
           }
+          return;
+        }
+        if (decision.kind === 'native-into-epilogue') {
+          cancelEntryGlide();
+          cancelScrollTween();
+          ensureEpilogueLoaded();
+          return;
         }
         cancelEntryGlide();
         cancelScrollTween();
         mirrorWater.ancientMirror?.cancelDemo?.(true);
-        if (state.interaction.inspecting) {
-          const insRight = targetEl?.closest('.inspect-right');
-          if (insRight && insRight.scrollHeight > insRight.clientHeight + 2) return;
-          e.preventDefault();
-          if (now - state.route.wheelExitGuard > 450 && Math.abs(e.deltaY) > 12) {
-            inspectCloseGuardUntil = now + 420;
-            closeDrawer();
-          }
+        e.preventDefault();
+        if (decision.kind === 'inspect-close') {
+          inspectCloseGuardUntil = now + 420;
+          closeDrawer();
           return;
         }
-        let dy = e.deltaY;
-        if (e.deltaMode === 1) dy *= 26;
-        else if (e.deltaMode === 2) dy *= 240;
-        e.preventDefault();
-        finishInput(walk.wheel(dy, now));
+        if (decision.kind === 'inspect-block') {
+          return;
+        }
+        finishInput(walk.wheel(decision.normalizedDeltaY, now));
       },
       { passive: false },
     );
@@ -1265,11 +1258,17 @@ export function createJourneyController({
         cancelEntryGlide();
         cancelScrollTween();
         const maxS = getTrackMaxScroll();
-        const sealY = getSealScrollY(maxS);
         const sy = window.scrollY || window.pageYOffset || 0;
-        if (sy > sealY + 2) return;
         const firstTouch = e.touches[0];
-        if (firstTouch && (state.route.currentP >= 0.81 || state.route.targetP >= VIEW)) {
+        if (
+          firstTouch &&
+          shouldCaptureSummitTouch({
+            scrollY: sy,
+            maxScroll: maxS,
+            currentP: state.route.currentP,
+            targetP: state.route.targetP,
+          })
+        ) {
           finger = { y: firstTouch.clientY, fresh: true };
         }
       },
@@ -1285,20 +1284,22 @@ export function createJourneyController({
         if (!firstTouch) return;
         const y = firstTouch.clientY;
         const dy = finger.y - y;
-        if (Math.abs(dy) < (finger.fresh ? 5 : 1)) return;
-        if (state.route.currentP >= SEAL && dy > 0) {
+        const decision = decideTouchMoveAction({
+          dy,
+          fresh: finger.fresh,
+          currentP: state.route.currentP,
+          viewportHeight: window.innerHeight,
+        });
+        if (decision.kind === 'ignore') return;
+        if (decision.kind === 'native-into-epilogue') {
           finger = null;
           ensureEpilogueLoaded();
           return;
         }
         e.preventDefault();
         finger.y = y;
-        const fresh = finger.fresh;
         finger.fresh = false;
-        const d = dy / Math.max(1, window.innerHeight);
-        const local = state.route.currentP >= VIEW && !(state.route.currentP === VIEW && d < 0);
-        const touchGain = local ? 0.036 * 0.9 : state.route.currentP >= 0.808 ? 0.092 * 0.9 : 0.092;
-        finishInput(walk.drive(d * touchGain, fresh));
+        finishInput(walk.drive(decision.deltaP, decision.fresh));
       },
       { passive: false },
     );
@@ -1343,27 +1344,30 @@ export function createJourneyController({
         if (Math.abs(self.progress - state.route.targetP) > 0.002) {
           mirrorWater.ancientMirror?.markUserInteracted?.();
         }
-        if (holding()) {
+        const decision = decideScrollTriggerUpdate({
+          progress: self.progress,
+          scrollY: sy,
+          maxScroll: getTrackMaxScroll(),
+          currentP: state.route.currentP,
+          inEpilogue: state.runtime.inEpilogue,
+          holding: holding(),
+        });
+        if (decision.kind === 'sync-target') {
           syncTarget();
           return;
         }
-        if (!state.runtime.inEpilogue && self.progress > VIEW && state.route.currentP >= VIEW) {
-          if (state.route.currentP >= SEAL) {
-            const maxS = getTrackMaxScroll();
-            const sealY = getSealScrollY(maxS);
-            if (sy >= sealY - 2) {
-              syncEpilogueScrollState();
-              return;
-            }
-            // Native scroll momentum crossed upward past SEAL: follow smoothly back into Act 4
-            state.route.targetP = Math.max(VIEW, self.progress);
-            syncEpilogueScrollState();
-            return;
-          }
-          syncTarget();
+        if (decision.kind === 'sync-epilogue') {
+          syncEpilogueScrollState();
           return;
         }
-        if (!state.runtime.inEpilogue) state.route.targetP = Math.min(VIEW, self.progress);
+        if (decision.kind === 'follow-back-into-act4') {
+          state.route.targetP = decision.nextTargetP;
+          syncEpilogueScrollState();
+          return;
+        }
+        if (decision.nextTargetP !== null) {
+          state.route.targetP = decision.nextTargetP;
+        }
         wakeAltRuler();
         syncEpilogueScrollState();
       },

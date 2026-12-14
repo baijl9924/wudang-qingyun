@@ -10,6 +10,7 @@ import {
   buildWindowsAndBeams,
   buildZixiaoRoyalPlaza,
   createSanctuaryMaterials,
+  disposeMingArchKit,
 } from '../index';
 
 function createStubTexLoader() {
@@ -26,6 +27,7 @@ function createStubTexLoader() {
 
 describe('sanctuary deep module', () => {
   afterEach(() => {
+    disposeMingArchKit();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -933,5 +935,92 @@ describe('sanctuary deep module', () => {
         }
       }
     }
+  });
+
+  it('invalidates in-flight loads and disposes cached ming_arch_kit geometries via disposeMingArchKit()', () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+    vi.stubGlobal('fetch', vi.fn());
+
+    const buildKitGltf = () => {
+      const root = new THREE.Group();
+      const geos: THREE.BufferGeometry[] = [];
+      for (const name of [
+        'dougong',
+        'chiwen',
+        'lotus_finial',
+        'palace_lantern_frame',
+        'palace_lantern_core',
+        'cloud_bridge_step',
+      ]) {
+        const geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+        vi.spyOn(geo, 'dispose');
+        geos.push(geo);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+        mesh.name = name;
+        root.add(mesh);
+      }
+      return { gltf: { scene: root } as unknown as GLTF, geos };
+    };
+
+    const pendingOnLoad: Array<(gltf: GLTF) => void> = [];
+    const loadSpy = vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+      pendingOnLoad.push(onLoad);
+    });
+
+    const scene1 = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const mats1 = createSanctuaryMaterials({
+      scene: scene1,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    buildTerrace12Architecture({ scene: scene1, fogAct1, materials: mats1 });
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    // Dispose while first GLB load is still in flight -> stale arrival must dispose itself & stay uncached
+    disposeMingArchKit();
+    const stalePayload = buildKitGltf();
+    pendingOnLoad[0]?.(stalePayload.gltf);
+    for (const geo of stalePayload.geos) {
+      expect(geo.dispose).toHaveBeenCalledTimes(1);
+    }
+
+    // Rebuilding after dispose starts a fresh load, caches its geometries, and disposes them cleanly on teardown
+    const scene2 = new THREE.Scene();
+    const mats2 = createSanctuaryMaterials({
+      scene: scene2,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    buildTerrace12Architecture({ scene: scene2, fogAct1, materials: mats2 });
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+
+    const activePayload = buildKitGltf();
+    pendingOnLoad[1]?.(activePayload.gltf);
+    for (const geo of activePayload.geos) {
+      expect(geo.dispose).not.toHaveBeenCalled();
+    }
+
+    disposeMingArchKit();
+    for (const geo of activePayload.geos) {
+      expect(geo.dispose).toHaveBeenCalledTimes(1);
+    }
+
+    // Subsequent build after teardown reloads cleanly instead of reusing disposed geometries
+    const scene3 = new THREE.Scene();
+    const mats3 = createSanctuaryMaterials({
+      scene: scene3,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    buildTerrace12Architecture({ scene: scene3, fogAct1, materials: mats3 });
+    expect(loadSpy).toHaveBeenCalledTimes(3);
   });
 });

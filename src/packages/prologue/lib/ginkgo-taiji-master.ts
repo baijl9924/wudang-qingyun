@@ -74,11 +74,6 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / Math.max(1e-5, edge1 - edge0));
-  return t * t * (3 - 2 * t);
-}
-
 function createPrologueMasterMaterial(opts: {
   readonly isSash: boolean;
   readonly isCliff: boolean;
@@ -493,8 +488,9 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
     lastT = t;
 
     const p = clamp01(actPhase);
-    const wCatch = smoothstep(0.22, 0.38, p);
-    const wCircle = smoothstep(0.4, 0.48, p) * (1.0 - smoothstep(0.84, 0.94, p));
+    const wCatch = THREE.MathUtils.smoothstep(p, 0.22, 0.38);
+    const wCircle =
+      THREE.MathUtils.smoothstep(p, 0.4, 0.48) * (1.0 - THREE.MathUtils.smoothstep(p, 0.84, 0.94));
     const circleU = clamp01((p - 0.42) / 0.44);
     const circleAngle = circleU * Math.PI * 2.0;
 
@@ -538,13 +534,18 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
     qiMatPack.uniforms.uTime.value = t;
     qiMatPack.uniforms.uPulse.value = clamp01(wCatch * 0.45 + wCircle * 0.95);
     qiMatPack.uniforms.uOpacity.value =
-      vis * smoothstep(0.18, 0.36, p) * (1.0 - smoothstep(0.86, 0.98, p));
+      vis *
+      THREE.MathUtils.smoothstep(p, 0.18, 0.36) *
+      (1.0 - THREE.MathUtils.smoothstep(p, 0.86, 0.98));
 
     // Calligraphic Dry-Brush Ink Taiji Circle framing the rising sun (Yang eye) & ginkgo leaf (Yin eye)
-    const strokeProg = smoothstep(0.42, 0.82, p);
-    const yinFill = smoothstep(0.58, 0.84, p);
-    const dissolve = smoothstep(0.86, 0.99, p);
-    const circleVis = smoothstep(0.4, 0.45, p) * (1.0 - smoothstep(0.95, 1.0, p)) * vis;
+    const strokeProg = THREE.MathUtils.smoothstep(p, 0.42, 0.82);
+    const yinFill = THREE.MathUtils.smoothstep(p, 0.58, 0.84);
+    const dissolve = THREE.MathUtils.smoothstep(p, 0.86, 0.99);
+    const circleVis =
+      THREE.MathUtils.smoothstep(p, 0.4, 0.45) *
+      (1.0 - THREE.MathUtils.smoothstep(p, 0.95, 1.0)) *
+      vis;
 
     taijiCircleMesh.visible = circleVis > 0.005;
     if (taijiCircleMesh.visible) {

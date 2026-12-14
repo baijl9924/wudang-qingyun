@@ -3,6 +3,17 @@
  * Sync heavy static media assets from `public/` to a Cloudflare R2 bucket via
  * zero-dependency AWS S3 Signature Version 4 (`AWS4-HMAC-SHA256`).
  *
+ * Operational scope & runtime boundary:
+ *   - By default, the web app loads all assets from same-origin paths (`/models/*`,
+ *     `/soundtrack/*`, `/pbr/*`, `/real_v7/*`) served directly by Cloudflare Workers
+ *     Static Assets (`./dist` in `wrangler.jsonc`) under `public/_headers`'s strict
+ *     `'self'`-only CSP.
+ *   - Running `npm run r2:sync` mirrors heavy media into R2 (backup / mirror / origin
+ *     staging), and does NOT by itself rewrite runtime URLs or attach an R2 binding in
+ *     `wrangler.jsonc`. To serve live traffic from R2, pair the bucket with same-origin
+ *     Cloudflare edge routing / Worker proxy rules (or update `public/_headers` CSP if
+ *     serving from a separate R2 custom domain).
+ *
  * Required environment variables:
  *   R2_ENDPOINT           e.g. https://<account_id>.r2.cloudflarestorage.com
  *   R2_ACCESS_KEY_ID      R2 S3 API Access Key ID
