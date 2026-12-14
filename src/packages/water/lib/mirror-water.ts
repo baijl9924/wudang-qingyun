@@ -568,12 +568,15 @@ export function createMirrorWaterSystem({
     }
   }
 
-  let curReflSize = isMobile ? 512 : 1024;
+  let curReflSize = isSoftwareWebGL ? 256 : isMobile ? 512 : 1024;
   function setReflectionResolution(size: number): void {
     const num = Number(size);
     const sz = Math.max(
       256,
-      Math.min(1024, Math.round(Number.isFinite(num) && num > 0 ? num : curReflSize)),
+      Math.min(
+        isSoftwareWebGL ? 256 : 1024,
+        Math.round(Number.isFinite(num) && num > 0 ? num : curReflSize),
+      ),
     );
     if (sz === curReflSize) return;
     curReflSize = sz;
