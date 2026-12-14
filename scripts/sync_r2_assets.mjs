@@ -59,6 +59,14 @@ const MIME_BY_EXT = {
 const DEFAULT_MEDIA_PREFIXES = ['models/', 'soundtrack/', 'pbr/', 'real_v7/prologue_mix/'];
 const DEFAULT_MEDIA_EXTS = new Set(['.glb', '.mp3', '.mp4', '.webm', '.hdr']);
 
+const KNOWN_FLAGS = new Set(['--dry-run', '--force', '--all', '--help', '-h']);
+const USAGE = `Usage: node scripts/sync_r2_assets.mjs [--dry-run] [--force] [--all]
+
+  --dry-run   List files that would be uploaded without network writes
+  --force     Upload even when remote ETag matches local MD5
+  --all       Upload all files in public/ (default: heavy media only)
+  --help, -h  Show this help`;
+
 function sha256Hex(data) {
   return crypto.createHash('sha256').update(data).digest('hex');
 }
@@ -188,7 +196,19 @@ async function putObject(cfg, key, body, contentType) {
 }
 
 async function main() {
-  const args = new Set(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const unknown = argv.filter((arg) => !KNOWN_FLAGS.has(arg));
+  if (unknown.length > 0) {
+    // Fail fast: a typo such as --dryrun must never fall through to a real upload.
+    console.error(`[r2-sync] Unknown argument(s): ${unknown.join(', ')}`);
+    console.error(USAGE);
+    process.exit(1);
+  }
+  const args = new Set(argv);
+  if (args.has('--help') || args.has('-h')) {
+    console.log(USAGE);
+    return;
+  }
   const dryRun = args.has('--dry-run');
   const force = args.has('--force');
   const includeAll = args.has('--all');
@@ -214,6 +234,14 @@ async function main() {
     `[r2-sync] Selected ${allFiles.length} file(s) (${(totalBytes / 1024 / 1024).toFixed(2)} MB) for bucket "${bucket}"${dryRun ? ' [DRY RUN]' : ''}`,
   );
 
+  if (allFiles.length === 0) {
+    console.error(
+      '[r2-sync] No files selected — check that public/ exists and contains heavy media ' +
+        '(models/, soundtrack/, pbr/, real_v7/prologue_mix/), or pass --all.',
+    );
+    process.exit(1);
+  }
+
   if (dryRun) {
     for (const f of allFiles) {
       const ext = path.extname(f.key).toLowerCase();
@@ -237,28 +265,40 @@ async function main() {
   const cfg = { endpoint, bucket, cacheControl, accessKeyId, secretAccessKey };
   let uploaded = 0;
   let skipped = 0;
+  const failures = [];
 
   for (const f of allFiles) {
-    const body = fs.readFileSync(f.abs);
-    const ext = path.extname(f.key).toLowerCase();
-    const mime = MIME_BY_EXT[ext] || 'application/octet-stream';
-    const localMd5 = md5Hex(body);
+    try {
+      const body = fs.readFileSync(f.abs);
+      const ext = path.extname(f.key).toLowerCase();
+      const mime = MIME_BY_EXT[ext] || 'application/octet-stream';
+      const localMd5 = md5Hex(body);
 
-    if (!force) {
-      const remoteEtag = await headRemoteEtag(cfg, f.key);
-      if (remoteEtag && remoteEtag === localMd5) {
-        skipped += 1;
-        console.log(`  = skip (unchanged) ${f.key}`);
-        continue;
+      if (!force) {
+        const remoteEtag = await headRemoteEtag(cfg, f.key);
+        if (remoteEtag && remoteEtag === localMd5) {
+          skipped += 1;
+          console.log(`  = skip (unchanged) ${f.key}`);
+          continue;
+        }
       }
-    }
 
-    await putObject(cfg, f.key, body, mime);
-    uploaded += 1;
-    console.log(`  ↑ uploaded ${f.key} (${(body.length / 1024).toFixed(1)} KB, ${mime})`);
+      await putObject(cfg, f.key, body, mime);
+      uploaded += 1;
+      console.log(`  ↑ uploaded ${f.key} (${(body.length / 1024).toFixed(1)} KB, ${mime})`);
+    } catch (err) {
+      // One failed object must not abort the rest of the mirror sync.
+      failures.push(f.key);
+      console.error(`  ✗ failed ${f.key}: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
-  console.log(`[r2-sync] Done: ${uploaded} uploaded, ${skipped} unchanged.`);
+  console.log(
+    `[r2-sync] Done: ${uploaded} uploaded, ${skipped} unchanged, ${failures.length} failed.`,
+  );
+  if (failures.length > 0) {
+    process.exit(1);
+  }
 }
 
 main().catch((err) => {
