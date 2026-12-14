@@ -49,6 +49,8 @@ export interface Act4JindingUpdateOptions {
   readonly routeBodyLit?: number | null;
   readonly lowTier?: boolean;
   readonly reducedMotion?: boolean;
+  readonly camX?: number;
+  readonly curDpr?: number;
 }
 
 export interface Act4JindingController {
@@ -1163,100 +1165,6 @@ export function buildAct4Jinding({
   ridgeSunStar.visible = false;
   root.add(ridgeSunStar);
 
-  // Real Photographic Stratified Pine-Forested Wudang Granite Cliffs & Distant Misty Karst Peaks (ZERO blurry Play-Doh lumps!)
-  const makeStratifiedCliffMat = (
-    flipX: boolean,
-    uMin: number,
-    uMax: number,
-  ): THREE.ShaderMaterial =>
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uMap: { value: photoFallbackTex },
-        uLoaded: { value: 0.0 },
-        uTime: { value: 0 },
-        uWarmMix: { value: 0 },
-        uSummitMix: { value: 0 },
-        uFogColor: { value: baseFogColor.clone() },
-      },
-      vertexShader: PASS_UV_VERT,
-      fragmentShader: /* glsl */ `
-        uniform sampler2D uMap;
-        uniform float uLoaded;
-        uniform float uTime;
-        uniform float uWarmMix;
-        uniform float uSummitMix;
-        uniform vec3 uFogColor;
-        varying vec2 vUv;
-        void main() {
-          float vis = smoothstep(0.04, 0.48, uSummitMix);
-          if (vis < 0.005 || uLoaded < 0.5) discard;
-          float sx = ${flipX ? '1.0 - vUv.x' : 'vUv.x'};
-          float u = mix(${uMin.toFixed(3)}, ${uMax.toFixed(3)}, sx);
-          // Skip the bottom 13% pre-baked white fade of wudang_canyon_cliff.webp so our shader blends it organically into Sea of Clouds!
-          float v = mix(0.14, 0.99, vUv.y);
-          vec4 tx = texture2D(uMap, vec2(u, v));
-          if (tx.a < 0.04) discard;
-
-          // Linear-space photographic stratified granite cliff & dark gnarled pine grading:
-          // Shot A (uWarmMix=0): deep cool sapphire-indigo twilight cliffs & dark pines (act4_target_a.jpg)!
-          // Shot B (uWarmMix=1): sunlit olive-emerald Wudang pines & warm golden-grazed stratified limestone cliffs (act4_target_b.jpg)!
-          vec3 lin = tx.rgb;
-          float lum = dot(lin, vec3(0.30, 0.58, 0.12));
-          vec3 coolCliff = mix(lin * vec3(0.18, 0.27, 0.42), vec3(lum) * vec3(0.14, 0.22, 0.36), 0.34);
-          vec3 warmCliff = lin * vec3(0.76, 0.72, 0.56);
-          // Subtle warm sunrise rim kissing upper pine crowns & sun-facing inner cliff edge
-          float sunEdge = smoothstep(0.35, 0.95, sx) * smoothstep(0.25, 0.85, vUv.y);
-          warmCliff += vec3(0.28, 0.16, 0.05) * sunEdge * smoothstep(0.12, 0.65, lum);
-          vec3 col = mix(coolCliff, warmCliff, uWarmMix);
-
-          // Organic valley Sea-of-Clouds wrap along lower cliff base (vUv.y < 0.30)
-          float mistWisp = 0.5 + 0.5 * sin(vUv.x * 16.0 + uTime * 0.09) * cos(vUv.y * 12.0 - uTime * 0.06);
-          float baseMist = 1.0 - smoothstep(0.06, 0.30 + 0.06 * mistWisp, vUv.y);
-          vec3 valleyCloud = mix(vec3(0.28, 0.36, 0.50), vec3(0.96, 0.78, 0.56), uWarmMix);
-          col = mix(col, valleyCloud, baseMist * 0.84);
-
-          // Soft inner valley edge feathering so cliff plates blend invisibly into sky & valley clouds (keep outer rocky cliff solid!)
-          float sideFade = ${flipX ? 'smoothstep(0.0, 0.14, vUv.x)' : '(1.0 - smoothstep(0.86, 1.0, vUv.x))'};
-          float botFade = smoothstep(0.0, 0.08, vUv.y);
-          float a = tx.a * sideFade * botFade * vis * 0.98;
-          if (a < 0.01) discard;
-          gl_FragColor = vec4(col, a);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-    });
-
-  // Asymmetric photographic pine-clad Wudang flanking cliffs (R=36.0m):
-  // - Shot A (z=-195.5): Towering asymmetric pine-crowned granite cliffs frame BOTH left & right outer borders cleanly (act4_target_a.jpg!)
-  // - Shot B (warmMix -> 1.0): Smoothly dissolve into rising dawn Sea of Clouds so Shot B borders stay 100% open & rock-clipping-free!
-  const leftCliffMat = makeStratifiedCliffMat(true, 0.0, 0.62);
-  const rightCliffMat = makeStratifiedCliffMat(false, 0.06, 0.68);
-  fogAwareMats.push(leftCliffMat, rightCliffMat);
-
-  // LEFT cliff (-X): sheer pine-crowned granite cliff rising boldly along outer left border & sloping smoothly into valley mist
-  const leftPineCliff = new THREE.Mesh(
-    new THREE.CylinderGeometry(36.0, 36.0, 22.8, 32, 1, true, Math.PI * 1.155, Math.PI * 0.22),
-    leftCliffMat,
-  );
-  leftPineCliff.position.set(0, TERRACE4_Y + 4.9, SUMMIT_CENTER_Z);
-  leftPineCliff.renderOrder = 2;
-  leftPineCliff.visible = false;
-  root.add(leftPineCliff);
-
-  // RIGHT cliff (+X): asymmetric lower pine-crowned granite cliff framing outer right border cleanly in Shot A!
-  const rightPineCliff = new THREE.Mesh(
-    new THREE.CylinderGeometry(36.0, 36.0, 19.2, 32, 1, true, Math.PI * 0.655, Math.PI * 0.21),
-    rightCliffMat,
-  );
-  rightPineCliff.position.set(0, TERRACE4_Y + 3.2, SUMMIT_CENTER_Z);
-  rightPineCliff.renderOrder = 2;
-  rightPineCliff.visible = false;
-  root.add(rightPineCliff);
-
   // Distant Misty Wudang Karst Mountain Silhouettes behind the valley Sea of Clouds (speckle-free atmospheric depth!)
   const summitPeaksMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -1615,6 +1523,8 @@ export function buildAct4Jinding({
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
   moteGeo.setAttribute('aSeed', new THREE.BufferAttribute(moteSeed, 1));
+  const initialDpr =
+    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2.0) : 1.0;
   const moteMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1622,10 +1532,12 @@ export function buildAct4Jinding({
     uniforms: {
       uTime: { value: 0 },
       uSummitMix: { value: 0.0 },
+      uPixelRatio: { value: initialDpr },
     },
     vertexShader: /* glsl */ `
       attribute float aSeed;
       uniform float uTime;
+      uniform float uPixelRatio;
       varying float vAlpha;
       void main() {
         vec3 p = position;
@@ -1633,7 +1545,7 @@ export function buildAct4Jinding({
         p.y += sin(uTime * 0.38 + aSeed * 1.6) * 0.34;
         p.z += cos(uTime * 0.22 + aSeed * 1.2) * 0.52;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = clamp(24.0 / max(-mv.z, 1.0), 1.4, 5.2);
+        gl_PointSize = clamp((24.0 * uPixelRatio) / max(-mv.z, 1.0), 1.4 * uPixelRatio, 5.2 * uPixelRatio);
         vAlpha = 0.38 + 0.48 * sin(uTime * 1.2 + aSeed * 2.9);
         gl_Position = projectionMatrix * mv;
       }
@@ -1651,6 +1563,9 @@ export function buildAct4Jinding({
     `,
   });
   const summitMotes = new THREE.Points(moteGeo, moteMat);
+  summitMotes.onBeforeRender = (renderer) => {
+    moteMat.uniforms.uPixelRatio!.value = renderer.getPixelRatio();
+  };
   summitMotes.visible = false;
   root.add(summitMotes);
 
@@ -1685,24 +1600,31 @@ export function buildAct4Jinding({
       ...extra,
     });
   // Vertex-colored lofted plumage shared by body/neck/head/crown & trailing feathered legs
-  const craneBodyMat = mkCraneMat('#ffffff', '#d8b67c', 0.16, 0.7, 0.04, {
+  const craneBodyMat = mkCraneMat('#ffffff', '#4e6686', 0.08, 0.7, 0.04, {
     vertexColors: true,
   });
-  const craneInkMat = mkCraneMat('#19212a', '#10161e', 0.08, 0.78, 0.05, {
+  const craneInkMat = mkCraneMat('#19212a', '#10161e', 0.06, 0.78, 0.05, {
     side: THREE.DoubleSide,
   });
-  const craneBeakMat = mkCraneMat('#cfb36e', '#9c7d3c', 0.2, 0.44, 0.06);
+  const craneBeakMat = mkCraneMat('#cfb36e', '#4c5c72', 0.08, 0.44, 0.06);
+  const craneCoolEmissive = new THREE.Color('#4e6686');
+  const craneWarmEmissive = new THREE.Color('#d8b67c');
+  const craneBeakCoolEmissive = new THREE.Color('#4c5c72');
+  const craneBeakWarmEmissive = new THREE.Color('#9c7d3c');
+  const craneCoolTint = new THREE.Color(0.76, 0.84, 0.95);
+  const craneWarmTint = new THREE.Color(1.0, 0.99, 0.96);
 
   function makeCraneWingMat(phaseOffset: number, flapSpeed: number): THREE.ShaderMaterial {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: true,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
       uniforms: {
         uTime: { value: 0 },
         uPhase: { value: phaseOffset },
         uSpeed: { value: flapSpeed },
         uOpacity: { value: 0.0 },
+        uWarmMix: { value: 0.0 },
         uFogColor: { value: baseFogColor.clone() },
         uFogDensity: { value: 0.0046 },
       },
@@ -1713,37 +1635,63 @@ export function buildAct4Jinding({
         uniform float uSpeed;
         varying vec2 vUv;
         varying vec3 vW;
+        varying vec3 vWorldNormal;
         varying float vLift;
         varying float vSurface;
+
+        vec2 rotXY(vec2 v, float a) {
+          float cs = cos(a);
+          float sn = sin(a);
+          return vec2(cs * v.x - sn * v.y, sn * v.x + cs * v.y);
+        }
 
         void main() {
           vUv = uv;
           vSurface = aSurface;
           vec3 p = position;
+          vec3 n = normal;
           float s = uv.x; // 0 shoulder -> 1 wingtip
+          float side = p.x >= 0.0 ? 1.0 : -1.0;
           float ph = uTime * uSpeed + uPhase;
-          // Serene Taoist wingbeat cadence: slow deep beats alternating with effortless thermal glide
-          float glideCycle = 0.62 + 0.38 * sin(uTime * 0.42 + uPhase * 1.7);
-          float innerFlap = sin(ph) * 0.42 * glideCycle;
-          float outerLag = sin(ph - 0.85 * s) * 0.58 * glideCycle;
-          float yOff = (innerFlap * s + outerLag * s * s) * 0.88 + 0.08 * s * (1.0 - 0.35 * glideCycle);
-          p.y += yOff;
-          float tuck = 1.0 - abs(yOff) * 0.14 * s;
-          p.x *= tuck;
-          p.y += cos(ph - 0.5 * s) * 0.045 * uv.y * s * glideCycle;
 
-          vLift = yOff;
+          // True avian flap-burst -> flat-glide cadence: tranquil soaring punctuated by deep wingbeats
+          float glideCycle = smoothstep(0.15, 0.55, sin(uTime * 0.42 + uPhase * 1.7));
+
+          // Arc-length-preserving 2-hinge rotation: carpal wrist fold (s = 0.36) then shoulder hinge (x = ±0.044)
+          float wOuter = smoothstep(0.32, 0.42, s);
+          float wristAng = sin(ph - 0.95) * 0.34 * glideCycle - 0.06 * (1.0 - glideCycle);
+          vec2 wristP = vec2(side * 0.476, 0.043);
+          float outerAng = side * wristAng * wOuter;
+          p.xy = wristP + rotXY(p.xy - wristP, outerAng);
+          n.xy = rotXY(n.xy, outerAng);
+
+          float wShoulder = smoothstep(0.02, 0.14, s);
+          float shoulderAng = sin(ph) * 0.32 * glideCycle + 0.07 * (1.0 - glideCycle);
+          vec2 shoulderP = vec2(side * 0.044, 0.015);
+          float innerAng = side * shoulderAng * wShoulder;
+          p.xy = shoulderP + rotXY(p.xy - shoulderP, innerAng);
+          n.xy = rotXY(n.xy, innerAng);
+
+          // Subtle aerodynamic feather pronation/supination twist during active wingbeats
+          float twist = cos(ph - 0.5 * s) * 0.045 * (uv.y - 0.35) * s * glideCycle;
+          p.y += twist;
+          n.yz = rotXY(n.yz, twist * 1.4);
+
+          vLift = p.y - position.y;
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vW = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * n);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform float uOpacity;
+        uniform float uWarmMix;
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         varying vec2 vUv;
         varying vec3 vW;
+        varying vec3 vWorldNormal;
         varying float vLift;
         varying float vSurface;
 
@@ -1758,20 +1706,46 @@ export function buildAct4Jinding({
           float inkMask = clamp(max(tipInk, trailInk * 0.96), 0.0, 1.0);
 
           float ribs = 0.95 + 0.05 * sin(s * 62.0 + c * 4.5);
-          // Upper airfoil catches warm sunrise light; underside receives subtle cool sky-bounce & backlit feather glow
-          vec3 upperWhite = vec3(0.98, 0.95, 0.89) * ribs;
-          vec3 lowerWhite = vec3(0.84, 0.87, 0.90) * (0.94 + 0.06 * ribs);
-          vec3 whitePlume = mix(lowerWhite, upperWhite, isUpper);
-          vec3 inkPlume = vec3(0.045, 0.065, 0.095) * (0.90 + 0.10 * ribs);
 
-          float sunKiss = (1.0 - c) * (0.55 + 0.45 * smoothstep(-0.3, 0.45, vLift));
+          // Dawn-synchronized plumage palette: cool moonlit slate-silver in Shot A twilight (uWarmMix=0) -> warm golden sunrise in Shot B (uWarmMix=1)
+          vec3 coolUpperWhite = vec3(0.56, 0.64, 0.76) * ribs;
+          vec3 coolLowerWhite = vec3(0.40, 0.48, 0.60) * (0.94 + 0.06 * ribs);
+          vec3 warmUpperWhite = vec3(0.98, 0.95, 0.89) * ribs;
+          vec3 warmLowerWhite = vec3(0.84, 0.87, 0.90) * (0.94 + 0.06 * ribs);
+          vec3 whitePlume = mix(
+            mix(coolLowerWhite, coolUpperWhite, isUpper),
+            mix(warmLowerWhite, warmUpperWhite, isUpper),
+            uWarmMix
+          );
+          vec3 coolInk = vec3(0.030, 0.048, 0.082) * (0.90 + 0.10 * ribs);
+          vec3 warmInk = vec3(0.048, 0.065, 0.092) * (0.90 + 0.10 * ribs);
+          vec3 inkPlume = mix(coolInk, warmInk, uWarmMix);
+
+          // Directional dawn-sun diffuse & grazing Fresnel rim lighting from analytically rotated world normal
+          vec3 N = normalize(vWorldNormal);
+          vec3 V = normalize(cameraPosition - vW);
+          vec3 sunDir = normalize(vec3(-0.28, 0.46, -0.84));
+          float wrapDiff = clamp(dot(N, sunDir) * 0.5 + 0.5, 0.0, 1.0);
+          float directSun = max(dot(N, sunDir), 0.0);
+          float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float fres = pow(max(1.0 - ndv, 0.0), 2.2);
+
           vec3 col = mix(whitePlume, inkPlume, inkMask);
-          col += vec3(0.24, 0.16, 0.06) * sunKiss * (0.35 + 0.65 * isUpper) * (1.0 - inkMask * 0.72);
-          // Translucent dawn backlighting through thin trailing feathers on the underside
+          col *= mix(0.76 + 0.28 * wrapDiff, 0.72 + 0.32 * wrapDiff + 0.24 * directSun, uWarmMix);
+
+          float sunKiss = (1.0 - c) * (0.48 + 0.52 * smoothstep(-0.3, 0.45, vLift)) * (0.45 + 0.55 * wrapDiff);
+          vec3 twilightKiss = vec3(0.14, 0.22, 0.34) * sunKiss * (0.35 + 0.65 * isUpper) * (1.0 - inkMask * 0.72);
+          vec3 sunriseKiss = vec3(0.28, 0.18, 0.07) * sunKiss * (0.35 + 0.65 * isUpper) * (1.0 - inkMask * 0.72);
+          col += mix(twilightKiss, sunriseKiss, uWarmMix);
+
+          // Translucent sunrise backlighting through thin trailing feathers on underside (suppressed in cool twilight)
           float backLit = (1.0 - isUpper) * smoothstep(0.30, 0.95, c) * (1.0 - inkMask * 0.72) * (0.52 + 0.48 * smoothstep(-0.2, 0.45, vLift));
-          col += vec3(0.30, 0.20, 0.09) * backLit;
-          float rim = exp(-c * 8.5) * (0.18 + 0.14 * isUpper);
-          col += vec3(1.06, 0.88, 0.54) * rim;
+          col += vec3(0.30, 0.20, 0.09) * backLit * uWarmMix;
+
+          // Leading-edge + Fresnel rim: moonlit silver-indigo at twilight -> gilded dawn rim at sunrise
+          float edgeRim = exp(-c * 8.5) * (0.16 + 0.14 * isUpper) + fres * 0.28 * (1.0 - inkMask * 0.55);
+          vec3 rimCol = mix(vec3(0.46, 0.62, 0.86), vec3(1.06, 0.86, 0.50), uWarmMix);
+          col += rimCol * edgeRim;
 
           // Feathered primary wingtip silhouette cutout at outer tip (s > 0.82) for delicate splayed crane feathers
           float tipFade = 1.0;
@@ -1782,11 +1756,15 @@ export function buildAct4Jinding({
             tipFade = 1.0 - cut * smoothstep(0.84, 0.98, s);
           }
 
+          // Match Three.js FogExp2 identically so wings & body dissolve together into alpine mist
           float dist = length(cameraPosition - vW);
-          float fd = uFogDensity * dist * 0.26;
-          col = mix(col, uFogColor, clamp(1.0 - exp(-(fd * fd)), 0.0, 0.22));
+          float fd = uFogDensity * dist;
+          float fogFactor = clamp(1.0 - exp(-(fd * fd)), 0.0, 1.0);
+          col = mix(col, uFogColor, fogFactor);
 
-          float finalA = uOpacity * tipFade;
+          // Crisp alpha-cutout when depthWrite is active (uOpacity > 0.92) to avoid translucent tip depth-buffer artifacts
+          if (uOpacity > 0.92 && tipFade < 0.45) discard;
+          float finalA = uOpacity > 0.92 ? uOpacity : uOpacity * tipFade;
           if (finalA < 0.02) discard;
           gl_FragColor = vec4(col, finalA);
           #include <tonemapping_fragment>
@@ -1798,104 +1776,118 @@ export function buildAct4Jinding({
     return mat;
   }
 
-  // 7 harmonized Auspicious Cranes: two graceful flanking flocks orbiting strictly INSIDE Shot B's frustum (|x| in [6.4..11.2]) — 5-7 complete unclipped soaring cranes in BOTH Shot A & Shot B (ZERO sliced border wings!)
+  // 7 harmonized Auspicious Cranes: sweeping 3.2–5.5m perimeter ellipses strictly clear of Golden Hall eaves (|x| > 6.5m),
+  // separated altitude tiers (>= 1.4m per side -> zero mid-air wingtip collisions) & graceful ~0.9–1.4 m/s soaring airspeed!
   const CRANE_SPECS: readonly CraneSpec[] = [
     {
-      cx: -8.6,
-      rx: 1.55,
-      rz: 1.4,
-      cz: -228.2,
-      yBase: TERRACE4_Y + 6.6,
-      yAmp: 0.34,
-      speed: 0.14,
+      cx: -10.3,
+      rx: 3.4,
+      rz: 4.8,
+      cz: -231.5,
+      yBase: TERRACE4_Y + 6.2,
+      yAmp: 0.28,
+      speed: 0.28,
       phase: 0.35,
       scale: 0.56,
       flap: 2.85,
     },
     {
-      cx: -10.4,
-      rx: 1.35,
-      rz: 1.5,
-      cz: -230.2,
-      yBase: TERRACE4_Y + 7.9,
-      yAmp: 0.32,
-      speed: 0.13,
+      cx: -10.8,
+      rx: 3.6,
+      rz: 5.2,
+      cz: -232.8,
+      yBase: TERRACE4_Y + 7.8,
+      yAmp: 0.26,
+      speed: 0.25,
       phase: -0.75,
       scale: 0.48,
       flap: 2.76,
     },
     {
-      cx: -7.2,
-      rx: 1.4,
-      rz: 1.3,
-      cz: -229.6,
-      yBase: TERRACE4_Y + 9.2,
-      yAmp: 0.3,
-      speed: -0.145,
+      cx: -10.0,
+      rx: 3.2,
+      rz: 4.4,
+      cz: -233.6,
+      yBase: TERRACE4_Y + 9.4,
+      yAmp: 0.24,
+      speed: -0.29,
       phase: 1.35,
       scale: 0.42,
       flap: 2.7,
     },
     {
-      cx: 8.8,
-      rx: 1.6,
-      rz: 1.5,
-      cz: -228.4,
-      yBase: TERRACE4_Y + 7.1,
-      yAmp: 0.36,
-      speed: -0.145,
+      cx: 10.2,
+      rx: 3.3,
+      rz: 4.6,
+      cz: -231.2,
+      yBase: TERRACE4_Y + 5.6,
+      yAmp: 0.28,
+      speed: -0.29,
       phase: -0.35,
       scale: 0.54,
       flap: 2.9,
     },
     {
-      cx: 10.6,
-      rx: 1.4,
-      rz: 1.6,
-      cz: -230.4,
-      yBase: TERRACE4_Y + 8.4,
-      yAmp: 0.34,
-      speed: -0.13,
+      cx: 10.7,
+      rx: 3.5,
+      rz: 5.4,
+      cz: -232.6,
+      yBase: TERRACE4_Y + 7.0,
+      yAmp: 0.28,
+      speed: -0.255,
       phase: 0.85,
       scale: 0.46,
       flap: 2.74,
     },
     {
-      cx: 7.5,
-      rx: 1.35,
-      rz: 1.35,
-      cz: -229.2,
-      yBase: TERRACE4_Y + 5.9,
-      yAmp: 0.32,
-      speed: 0.14,
+      cx: 10.4,
+      rx: 3.4,
+      rz: 4.9,
+      cz: -233.2,
+      yBase: TERRACE4_Y + 8.5,
+      yAmp: 0.26,
+      speed: 0.275,
       phase: -1.45,
       scale: 0.44,
       flap: 2.92,
     },
     {
-      cx: 9.8,
-      rx: 1.35,
-      rz: 1.45,
-      cz: -231.2,
-      yBase: TERRACE4_Y + 9.6,
-      yAmp: 0.3,
-      speed: 0.125,
+      cx: 11.0,
+      rx: 3.8,
+      rz: 5.5,
+      cz: -234.2,
+      yBase: TERRACE4_Y + 10.0,
+      yAmp: 0.24,
+      speed: 0.24,
       phase: 2.05,
       scale: 0.38,
       flap: 2.8,
     },
   ];
 
+  let lastCamX = 0.0;
   const summitCranes: SummitCrane[] = CRANE_SPECS.map((spec, idx) => {
     const grp = new THREE.Group();
     grp.scale.setScalar(spec.scale);
     const wingMat = makeCraneWingMat(idx * 1.45, spec.flap);
-    const addPart = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): void => {
+    const addPart = (
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      x = 0,
+      y = 0,
+      z = 0,
+    ): THREE.Mesh => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
       grp.add(m);
+      return m;
     };
-    addPart(craneGeos.wings, wingMat, 0, 0.024, 0.03);
+    const wingMesh = addPart(craneGeos.wings, wingMat, 0, 0.024, 0.03);
+    if (idx === 0) {
+      wingMesh.onBeforeRender = (_renderer, _scene, camera) => {
+        lastCamX = camera.position.x;
+      };
+    }
     addPart(craneGeos.body, craneBodyMat);
     addPart(craneGeos.beak, craneBeakMat);
     addPart(craneGeos.tail, craneInkMat);
@@ -1994,8 +1986,6 @@ export function buildAct4Jinding({
     for (const uc of upperSkyClouds) uc.mesh.visible = false;
     dawnHalo.visible = false;
     ridgeSunStar.visible = false;
-    leftPineCliff.visible = false;
-    rightPineCliff.visible = false;
     summitPeakHorizon.visible = false;
     outerHorizonRing.visible = false;
     taijiCanopy.visible = false;
@@ -2018,8 +2008,16 @@ export function buildAct4Jinding({
       routeBodyLit = null,
       lowTier = false,
       reducedMotion = false,
+      camX,
+      curDpr,
     }: Act4JindingUpdateOptions = {},
   ): void {
+    if (typeof camX === 'number' && Number.isFinite(camX)) {
+      lastCamX = camX;
+    }
+    if (typeof curDpr === 'number' && Number.isFinite(curDpr) && curDpr > 0) {
+      moteMat.uniforms.uPixelRatio!.value = curDpr;
+    }
     // Act 4 Golden Summit: ALWAYS physically present behind Three-Heaven-Gates clouds — ZERO distance pop-in!
     const inSummitRimRange = camZ < -108.0;
     const inSummitZone = camZ < -140.0;
@@ -2122,9 +2120,6 @@ export function buildAct4Jinding({
 
     const peakVisVal = visSummitMix * (1.0 - effColdMist * 0.9) * (1.0 - wingVis * 0.55);
     const showPeaks = visSummitMix > 0.01 && camZ < -145.0;
-    // Retire close-in R=36m cardboard cliffs permanently so the 1612m summit floats freely above misty distant peaks & endless Sea of Clouds (zero abrupt dissolve!)
-    leftPineCliff.visible = false;
-    rightPineCliff.visible = false;
     summitPeaksMat.uniforms.uTime!.value = animT;
     summitPeaksMat.uniforms.uWarmMix!.value = warmMix;
     summitPeaksMat.uniforms.uSummitMix!.value = peakVisVal;
@@ -2141,20 +2136,39 @@ export function buildAct4Jinding({
     summitMotes.visible = tierDecorScale > 0.02 && bodyLit > 0.18;
 
     // Update 7 gliding Song-ink Cloud Cranes flanking left & right of Golden Hall cleanly in BOTH Shot A & Shot B
-    const craneOp = THREE.MathUtils.smoothstep(-camZ, 174.0, 186.0) * (0.58 + 0.42 * bodyLit);
+    const craneOp =
+      THREE.MathUtils.smoothstep(-camZ, 174.0, 186.0) *
+      (1.0 - effColdMist) *
+      (0.58 + 0.42 * bodyLit);
     summitCranesGroup.visible = inSummitZone && craneOp > 0.005;
     if (summitCranesGroup.visible) {
+      const craneDepthWrite = craneOp > 0.92;
       craneBodyMat.opacity = craneOp;
+      craneBodyMat.depthWrite = craneDepthWrite;
+      craneBodyMat.color.copy(craneCoolTint).lerp(craneWarmTint, warmMix);
+      craneBodyMat.emissive.copy(craneCoolEmissive).lerp(craneWarmEmissive, warmMix);
+      craneBodyMat.emissiveIntensity = THREE.MathUtils.lerp(0.08, 0.16, warmMix);
       craneInkMat.opacity = craneOp;
+      craneInkMat.depthWrite = craneDepthWrite;
       craneBeakMat.opacity = craneOp;
+      craneBeakMat.depthWrite = craneDepthWrite;
+      craneBeakMat.emissive.copy(craneBeakCoolEmissive).lerp(craneBeakWarmEmissive, warmMix);
+      craneBeakMat.emissiveIntensity = THREE.MathUtils.lerp(0.07, 0.2, warmMix);
+
       for (const cr of summitCranes) {
         const s = cr.spec;
         const ang = s.phase + animT * s.speed;
-        const angNext = ang + Math.sign(s.speed) * 0.06;
-        // Subtle aerodynamic body counter-bob synchronized with wingbeat phase
+        const angNext = ang + Math.sign(s.speed) * 0.04;
+        const phaseOff = cr.idx * 1.45;
+        const glideCycle = THREE.MathUtils.smoothstep(
+          Math.sin(animT * 0.42 + phaseOff * 1.7),
+          0.15,
+          0.55,
+        );
+        // Subtle aerodynamic body counter-bob synchronized with flap-burst -> flat-glide cadence
         const wingBeatBob = reducedMotion
           ? 0.0
-          : -Math.sin(animT * s.flap + cr.idx * 1.45) * 0.038 * s.scale;
+          : -Math.sin(animT * s.flap + phaseOff) * 0.038 * s.scale * glideCycle;
         cr.grp.position.set(
           s.cx + Math.sin(ang) * s.rx,
           s.yBase + Math.sin(ang * 2.0 + cr.idx) * s.yAmp + wingBeatBob,
@@ -2166,22 +2180,26 @@ export function buildAct4Jinding({
           s.cz + Math.cos(angNext) * s.rz,
         );
         cr.grp.lookAt(_craneNextPos);
-        cr.grp.rotateZ(Math.sign(s.speed) * -0.22);
+        cr.grp.rotateZ(Math.sign(s.speed) * -0.16);
+        cr.wingMat.depthWrite = craneDepthWrite;
         cr.wingMat.uniforms.uTime!.value = animT;
         cr.wingMat.uniforms.uOpacity!.value = craneOp;
+        cr.wingMat.uniforms.uWarmMix!.value = warmMix;
       }
       // Occasional distant spatial red-crowned crane call (鹤唳九霄) at 1612m Golden Summit:
-      // gated strictly by route progress (never inspect viewP) and lazily armed so it never blasts right at 88.4%!
+      // gated strictly by route progress (never inspect viewP) and armed once dawn lights up!
       const routeLitNow = typeof routeBodyLit === 'number' ? routeBodyLit : baseBodyLit;
-      if (routeLitNow < 0.45) {
+      if (routeLitNow < 0.4) {
         nextCraneCallT = -1.0;
-      } else if (!inspectKind && routeLitNow > 0.65 && typeof onPlayFoley === 'function') {
+      } else if (!inspectKind && routeLitNow > 0.55 && typeof onPlayFoley === 'function') {
         if (nextCraneCallT < 0.0) {
-          nextCraneCallT = t + 18.0 + Math.random() * 8.0;
+          nextCraneCallT = t + 5.0 + Math.random() * 5.0;
         } else if (t >= nextCraneCallT) {
-          nextCraneCallT = t + 18.0 + Math.random() * 10.0;
+          nextCraneCallT = t + 16.0 + Math.random() * 8.0;
           const lead = summitCranes[Math.floor(Math.random() * summitCranes.length)];
-          const pan = lead ? THREE.MathUtils.clamp(lead.grp.position.x * 0.04, -0.68, 0.68) : 0.0;
+          const pan = lead
+            ? THREE.MathUtils.clamp((lead.grp.position.x - lastCamX) * 0.045, -0.68, 0.68)
+            : 0.0;
           onPlayFoley('crane_call', { pan, intensity: 0.48 });
         }
       }

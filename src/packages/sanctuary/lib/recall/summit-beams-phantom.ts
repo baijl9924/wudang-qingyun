@@ -646,7 +646,11 @@ export function createSummitBeamsPhantom({
       void main() {
         vSeed = aSeed;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((15.0 * (0.55 + 0.45 * aSeed) * uPixelRatio) / max(-mv.z, 1.0), 2.0, 11.0);
+        gl_PointSize = clamp(
+          (15.0 * (0.55 + 0.45 * aSeed) * uPixelRatio) / max(-mv.z, 1.0),
+          2.0 * uPixelRatio,
+          11.0 * uPixelRatio
+        );
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -662,10 +666,15 @@ export function createSummitBeamsPhantom({
         float a = g * uOpacity;
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
   const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+  sparkPoints.onBeforeRender = (renderer) => {
+    sparkUniforms.uPixelRatio.value = renderer.getPixelRatio();
+  };
   sparkPoints.renderOrder = 11;
   sparkPoints.frustumCulled = false;
   tiltGroup.add(sparkPoints);

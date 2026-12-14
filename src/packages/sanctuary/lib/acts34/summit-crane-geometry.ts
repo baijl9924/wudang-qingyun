@@ -175,7 +175,9 @@ function buildCraneBodyGeometry(): THREE.BufferGeometry {
     { z: 0.64, y: 0.067, rx: 0.026, ry: 0.028 },
     { z: 0.76, y: 0.068, rx: 0.027, ry: 0.029 },
     { z: 0.84, y: 0.065, rx: 0.035, ry: 0.036 },
+    { z: 0.875, y: 0.0655, rx: 0.04, ry: 0.041, crownLift: 0.006 },
     { z: 0.895, y: 0.065, rx: 0.042, ry: 0.043, crownLift: 0.009 },
+    { z: 0.918, y: 0.0635, rx: 0.039, ry: 0.039, crownLift: 0.007 },
     { z: 0.94, y: 0.062, rx: 0.034, ry: 0.034, crownLift: 0.004 },
     { z: 0.978, y: 0.056, rx: 0.018, ry: 0.02 },
   ];
@@ -185,7 +187,7 @@ function buildCraneBodyGeometry(): THREE.BufferGeometry {
     return t * t * (3 - 2 * t);
   };
 
-  return buildLoftedMesh(stations, 16, (_idx, _count, theta, st, out) => {
+  const bodyLoft = buildLoftedMesh(stations, 16, (_idx, _count, theta, st, out) => {
     const sinT = Math.sin(theta);
     const absCosT = Math.abs(Math.cos(theta));
     const z = st.z;
@@ -220,7 +222,7 @@ function buildCraneBodyGeometry(): THREE.BufferGeometry {
       out.lerp(INK, loreInk * 0.92);
     }
 
-    // Smoothly contoured cinnabar-red crown on top of the cranium
+    // Smoothly contoured oval cinnabar-red crown cap spanning multiple skull rings
     const crownZ = smooth(0.855, 0.885, z) * (1.0 - smooth(0.92, 0.952, z));
     const crownTop = smooth(0.52, 0.82, sinT);
     const crownMix = crownZ * crownTop;
@@ -228,6 +230,34 @@ function buildCraneBodyGeometry(): THREE.BufferGeometry {
       out.lerp(CROWN, crownMix);
     }
   });
+
+  // Merge lofted body + two tiny glossy dark obsidian eye beads at (±0.036, 0.068, 0.928)
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  appendGeometry(positions, colors, indices, bodyLoft);
+
+  const EYE_INK = new THREE.Color('#090d12');
+  for (const side of [-1, 1] as const) {
+    const eyeGeo = new THREE.SphereGeometry(0.0085, 8, 6);
+    eyeGeo.translate(side * 0.036, 0.068, 0.928);
+    const eyePos = eyeGeo.getAttribute('position');
+    const eyeCol = new Float32Array(eyePos.count * 3);
+    for (let i = 0; i < eyePos.count; i++) {
+      eyeCol[i * 3 + 0] = EYE_INK.r;
+      eyeCol[i * 3 + 1] = EYE_INK.g;
+      eyeCol[i * 3 + 2] = EYE_INK.b;
+    }
+    eyeGeo.setAttribute('color', new THREE.BufferAttribute(eyeCol, 3));
+    appendGeometry(positions, colors, indices, eyeGeo);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function buildCraneBeakGeometry(): THREE.BufferGeometry {
@@ -373,12 +403,21 @@ function buildCraneWingPairGeometry(): THREE.BufferGeometry {
   const surfaces: number[] = [];
   const indices: number[] = [];
 
+  const stride = CHORD_SEGS + 1;
+
   for (const side of [-1, 1] as const) {
+    let upperBase = 0;
+    let lowerBase = 0;
     for (const surfaceSign of [1, -1] as const) {
       const baseVertex = positions.length / 3;
+      if (surfaceSign > 0) upperBase = baseVertex;
+      else lowerBase = baseVertex;
+
       for (let i = 0; i <= SPAN_SEGS; i++) {
         const s = i / SPAN_SEGS; // 0 = tucked shoulder root, 1 = primary wingtip
-        const x = side * (0.044 + s * WING_SPAN);
+        // Tuck shoulder root inward (x = ±0.018 at s=0) and fair smoothly into outer wing span
+        const rootFair = THREE.MathUtils.smoothstep(s, 0.0, 0.16);
+        const x = side * (0.018 + 0.026 * rootFair + s * WING_SPAN);
 
         // Authentic crane wing planform: slight forward sweep to carpal wrist (~s=0.36), then gentle sweep back to primary tips
         const wristSweep = Math.sin(Math.pow(s, 0.85) * Math.PI * 0.88) * 0.16;
@@ -386,7 +425,10 @@ function buildCraneWingPairGeometry(): THREE.BufferGeometry {
 
         const taper = Math.pow(Math.max(0, 1.0 - s), 0.56);
         const featherNotch = s > 0.7 ? Math.sin((s - 0.7) * 46.0) * 0.022 * (1.0 - s * 0.35) : 0.0;
-        const chordWidth = 0.49 * taper + 0.056 * (1.0 - s * 0.65) + featherNotch;
+        // Shorten inner root chord slightly near s=0 so trailing edge stays embedded inside torso
+        const rootTuck = 1.0 - THREE.MathUtils.smoothstep(s, 0.0, 0.22);
+        const chordWidth =
+          0.49 * taper + 0.056 * (1.0 - s * 0.65) + featherNotch - 0.14 * rootTuck * rootTuck;
         const trailZ = leadZ - Math.max(0.032, chordWidth);
 
         const camberY = Math.sin(s * Math.PI) * 0.054 - s * 0.016;
@@ -408,8 +450,7 @@ function buildCraneWingPairGeometry(): THREE.BufferGeometry {
         }
       }
 
-      const stride = CHORD_SEGS + 1;
-      // Outward normals: upper skin faces +Y, lower skin faces -Y
+      // Outward normals: upper skin faces +Y, lower skin faces -Y across all 4 wing skins
       const flipWinding = side > 0 !== surfaceSign > 0;
       for (let i = 0; i < SPAN_SEGS; i++) {
         for (let j = 0; j < CHORD_SEGS; j++) {
@@ -420,11 +461,36 @@ function buildCraneWingPairGeometry(): THREE.BufferGeometry {
           if (flipWinding) {
             indices.push(a, c, b, c, d, b);
           } else {
-            indices.push(a, c, b, c, d, b);
+            indices.push(a, b, c, c, b, d);
           }
         }
       }
     }
+
+    // Close root (s=0) and tip (s=1) airfoil cross-sections for a genuinely watertight closed volume
+    const addEndCap = (spanIdx: number, outwardSign: 1 | -1): void => {
+      const rowOff = spanIdx * stride;
+      const faceNegX = outwardSign < 0;
+      for (let j = 0; j < CHORD_SEGS; j++) {
+        const u0 = upperBase + rowOff + j;
+        const u1 = u0 + 1;
+        const l0 = lowerBase + rowOff + j;
+        const l1 = l0 + 1;
+        if (j === 0) {
+          if (faceNegX) indices.push(u0, u1, l1);
+          else indices.push(u0, l1, u1);
+        } else if (j === CHORD_SEGS - 1) {
+          if (faceNegX) indices.push(u0, u1, l0);
+          else indices.push(u0, l0, u1);
+        } else if (faceNegX) {
+          indices.push(u0, u1, l0, u1, l1, l0);
+        } else {
+          indices.push(u0, l0, u1, u1, l0, l1);
+        }
+      }
+    };
+    addEndCap(0, -side as 1 | -1);
+    addEndCap(SPAN_SEGS, side);
   }
 
   const geo = new THREE.BufferGeometry();

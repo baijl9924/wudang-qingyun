@@ -38,6 +38,7 @@ export type FeishuFoleyHandler = (
 ) => void;
 
 export interface BuildNanyanFeishuOptions {
+  readonly scene?: THREE.Scene | null;
   readonly root: THREE.Object3D;
   readonly interactables: THREE.Object3D[];
   readonly fogAct1: THREE.Color;
@@ -60,6 +61,11 @@ export interface FeishuDetailMaterials {
 export interface FeishuGliderTrail {
   readonly mesh: THREE.Mesh;
   readonly geo: THREE.BufferGeometry;
+  readonly mat: THREE.ShaderMaterial;
+}
+
+export interface FeishuContactShadow {
+  readonly mesh: THREE.Mesh;
   readonly mat: THREE.ShaderMaterial;
 }
 
@@ -109,9 +115,15 @@ export interface FeishuFlockEntry {
   readonly detailMats: FeishuDetailMaterials;
   readonly groundDetailMats: FeishuDetailMaterials;
   useGroundModel: boolean;
+  groundBlend: number;
   readonly hit: THREE.Mesh;
   readonly trail: FeishuGliderTrail;
+  readonly contactShadow: FeishuContactShadow;
   readonly history: THREE.Vector3[];
+  trailAccum: number;
+  trailOpacity: number;
+  shadowSurfaceY: number;
+  shadowActive: boolean;
   scale: number;
   speed: number;
   u: number;
@@ -186,6 +198,7 @@ export interface NanyanFeishuEcosystem {
 }
 
 export function buildNanyanFeishuEcosystem({
+  scene = null,
   root,
   interactables,
   fogAct1,
@@ -198,20 +211,31 @@ export function buildNanyanFeishuEcosystem({
   feishuRoot.name = 'NanyanFeishuFlock';
   root.add(feishuRoot);
 
-  // Sculpted pine bough saddle & cliffside slate parapet surface-top landmarks (verified collision-free in act3-nanyan.ts!)
-  const FEISHU_PERCH_POS = new THREE.Vector3(-7.65, TERRACE3_Y + 1.98, -135.75);
-  const FEISHU_PERCH_LOOK = new THREE.Vector3(-4.2, TERRACE3_Y + 1.98, -131.6);
+  const resolveHostScene = (): THREE.Scene | null => {
+    if (scene) return scene;
+    let cur: THREE.Object3D | null = root;
+    while (cur) {
+      if (cur instanceof THREE.Scene) return cur;
+      cur = cur.parent;
+    }
+    return null;
+  };
+
+  // Sculpted pine bough saddle & cliffside slate parapet surface-top landmarks (matched to decoded Nanyan_Pine_Bark & act3-nanyan.ts coping top!)
+  const FEISHU_PERCH_POS = new THREE.Vector3(-7.65, TERRACE3_Y + 2.025, -135.75);
+  // Oriented ~15° off pine branch axis (+0.60, 0, -0.09) toward viewer so all 4 paws sit solidly on bark; head gazes toward viewer via curHeadYaw
+  const FEISHU_PERCH_LOOK = new THREE.Vector3(-3.68, TERRACE3_Y + 2.025, -135.3);
   const PINE_BOUGH_CURVE = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-7.36, TERRACE3_Y + 1.94, -135.79),
-    new THREE.Vector3(-7.65, TERRACE3_Y + 1.98, -135.75),
-    new THREE.Vector3(-7.96, TERRACE3_Y + 2.02, -135.7),
+    new THREE.Vector3(-7.36, TERRACE3_Y + 1.996, -135.79),
+    new THREE.Vector3(-7.65, TERRACE3_Y + 2.025, -135.75),
+    new THREE.Vector3(-7.96, TERRACE3_Y + 2.027, -135.7),
   ]);
   const PARAPET_S_POST_TOP = new THREE.Vector3(-5.5, TERRACE3_Y + 1.04, -133.0);
   const PARAPET_N_POST_TOP = new THREE.Vector3(-5.5, TERRACE3_Y + 1.04, -155.0);
   const PARAPET_S_Z: readonly [number, number] = [-134.1, -140.7]; // Clear of -133.0 & -142.0 posts, right beside Act 3 viewer!
   const PARAPET_N_Z: readonly [number, number] = [-148.5, -153.8]; // Clear of -147.2 & -155.0 posts (north resident lane)
-  // Exact top surface of Act 3 golden parapet coping (center TERRACE3_Y + 0.72, height 0.035 -> top = +0.7375)
-  const PARAPET_TOP_Y = TERRACE3_Y + 0.7375;
+  // Exact top surface of Act 3 dressed stone parapet coping (center TERRACE3_Y + 0.66, height 0.07 -> top = +0.695)
+  const PARAPET_TOP_Y = TERRACE3_Y + 0.695;
   const GROUNDED_STATES = new Set<FeishuSlotState>([
     'PERCH_IDLE',
     'REST_NAP',
@@ -315,6 +339,10 @@ export function buildNanyanFeishuEcosystem({
   }
 
   const TRAIL_SEGS = 22;
+  const TRAIL_SAMPLE_DT = 1.0 / 45.0; // Frame-rate independent ribbon history cadence (45 Hz)
+  const SWAP_ELEVATION_M = 0.22; // Minimum clearance above bark/stone before showing spread-wing glider
+  const MODEL_CROSSFADE_SEC = 0.15;
+
   function createGliderTrail(): FeishuGliderTrail {
     const pos = new Float32Array((TRAIL_SEGS + 1) * 6);
     const uvs = new Float32Array((TRAIL_SEGS + 1) * 4);
@@ -338,16 +366,40 @@ export function buildNanyanFeishuEcosystem({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { uOpacity: { value: 0.42 }, uTime: { value: 0 } },
-      vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      uniforms: {
+        uOpacity: { value: 0.0 },
+        uTime: { value: 0 },
+        uFogColor: { value: fogAct1.clone() },
+        uFogDensity: { value: 0.0042 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
       fragmentShader: /* glsl */ `
-        uniform float uOpacity; uniform float uTime; varying vec2 vUv;
+        uniform float uOpacity;
+        uniform float uTime;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
         void main() {
           float across = sin(vUv.y * 3.14159);
           float along = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.22, 1.0, vUv.x));
           float a = across * across * along * uOpacity * 0.44;
           if (a < 0.004) discard;
-          gl_FragColor = vec4(mix(vec3(0.88, 0.92, 0.96), vec3(0.98, 0.90, 0.74), 1.0 - vUv.x), a);
+          vec3 baseCol = mix(vec3(0.88, 0.92, 0.96), vec3(0.98, 0.90, 0.74), 1.0 - vUv.x);
+          float dist = length(cameraPosition - vWorldPos);
+          float fd = uFogDensity * dist;
+          float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.92);
+          vec3 col = mix(baseCol, uFogColor, fogF);
+          gl_FragColor = vec4(col, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -355,8 +407,66 @@ export function buildNanyanFeishuEcosystem({
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
+    mesh.visible = false;
     feishuRoot.add(mesh);
     return { mesh, geo, mat };
+  }
+
+  // Dynamic 0.32m × 0.56m soft radial contact-shadow decal grounding each squirrel on parapet/pine bark
+  const contactShadowGeo = new THREE.PlaneGeometry(0.32, 0.56);
+  contactShadowGeo.rotateX(-Math.PI * 0.5);
+
+  function createContactShadow(): FeishuContactShadow {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      uniforms: {
+        uOpacity: { value: 0.0 },
+        uFogColor: { value: fogAct1.clone() },
+        uFogDensity: { value: 0.0042 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        void main() {
+          if (uOpacity < 0.005) discard;
+          vec2 c = (vUv - 0.5) * 2.0;
+          float r2 = dot(c, c);
+          if (r2 > 1.0) discard;
+          float radial = exp(-r2 * 3.1) * (1.0 - smoothstep(0.55, 1.0, r2));
+          float a = radial * uOpacity * 0.68;
+          if (a < 0.006) discard;
+          float dist = length(cameraPosition - vWorldPos);
+          float fd = uFogDensity * dist;
+          float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.92);
+          vec3 col = mix(vec3(0.025, 0.03, 0.028), uFogColor, fogF);
+          gl_FragColor = vec4(col, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+    const mesh = new THREE.Mesh(contactShadowGeo, mat);
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    feishuRoot.add(mesh);
+    return { mesh, mat };
   }
 
   // 6 Collision-Proof Aerodynamic Routes (Routes 0 & 5 loop cleanly back for smooth flare landing!)
@@ -496,10 +606,12 @@ export function buildNanyanFeishuEcosystem({
     entry.curve = curve;
     entry.tpl = tpl;
     entry.routeIdx = rIdx;
-    entry.scale = entry.idx === 0 ? 1.04 : 0.88 + Math.random() * 0.14;
+    entry.scale = entry.idx === 0 ? 0.95 : 0.86 + Math.random() * 0.09;
     entry.speed = tpl.speedBase * (0.92 + Math.random() * 0.16);
     entry.u = startU;
     entry.state = 'THERMAL_GLIDE';
+    entry.useGroundModel = false;
+    entry.groundBlend = 0.0;
     entry.initialized = false;
     entry.nearPassSfxPlayed = false;
     entry.chirpPlayed = false;
@@ -627,7 +739,11 @@ export function buildNanyanFeishuEcosystem({
     const dotF = _toCam.x * _fwdXZ.x + _toCam.z * _fwdXZ.z;
     const dotL = _toCam.x * _fwdXZ.z - _toCam.z * _fwdXZ.x;
     const horiz = Math.hypot(_toCam.x, _toCam.z);
-    const camYaw = THREE.MathUtils.clamp(Math.atan2(dotL, Math.max(0.35, dotF)) * 0.76, -0.5, 0.5);
+    const camYaw = THREE.MathUtils.clamp(
+      Math.atan2(dotL, Math.max(0.35, dotF)) * 0.78,
+      -0.68,
+      0.68,
+    );
     const camPitch = THREE.MathUtils.clamp(
       Math.atan2(_toCam.y, Math.max(1.2, horiz)) * 0.55,
       -0.2,
@@ -654,6 +770,8 @@ export function buildNanyanFeishuEcosystem({
     grp.name = `NanyanFeishuGlider_${idx + 1}`;
     const modelSlot = new THREE.Group();
     const glideSlot = new THREE.Group();
+    // Align glider torso/head center (+0.19m) with grounded quadruped model so swaps have zero vertical jump
+    glideSlot.position.y = 0.19;
     const groundSlot = new THREE.Group();
     groundSlot.visible = false;
     modelSlot.add(glideSlot, groundSlot);
@@ -680,7 +798,7 @@ export function buildNanyanFeishuEcosystem({
     const detailMats = createFeishuDetailMats(animUniforms);
     const groundDetailMats = createFeishuDetailMats(groundAnimUniforms);
     const hit = new THREE.Mesh(
-      new THREE.SphereGeometry(1.75, 8, 6),
+      new THREE.SphereGeometry(0.95, 8, 6),
       new THREE.MeshBasicMaterial({ visible: false }),
     );
     hit.userData = { kind: 'feishu' };
@@ -689,6 +807,7 @@ export function buildNanyanFeishuEcosystem({
     feishuRoot.add(grp);
 
     const trail = createGliderTrail();
+    const contactShadow = createContactShadow();
     const isResident = idx === 0 || idx === 3;
     const initRoute = initRoutes[idx % initRoutes.length] ?? 0;
     const { curve, tpl } = buildPerturbedCurve(initRoute);
@@ -722,11 +841,17 @@ export function buildNanyanFeishuEcosystem({
       detailMats,
       groundDetailMats,
       useGroundModel: isResident,
+      groundBlend: isResident ? 1.0 : 0.0,
       hit,
       trail,
+      contactShadow,
       history,
-      // Resident scale kept <= 1.04 so all 4 paws fit 100% inside the 0.28m golden parapet coping!
-      scale: idx === 0 ? 1.04 : idx === 3 ? 0.94 : 0.9 + idx * 0.04,
+      trailAccum: 0.0,
+      trailOpacity: 0.0,
+      shadowSurfaceY: startPt.y,
+      shadowActive: isResident,
+      // Resident scale capped <= 0.95 so all 4 paws sit 100% inside the 0.26m stone parapet coping!
+      scale: idx === 0 ? 0.95 : idx === 3 ? 0.92 : 0.88 + idx * 0.02,
       speed: tpl.speedBase,
       u: startU,
       // Hero starts curious on pine; companion #3 starts napping cozily on north parapet!
@@ -901,6 +1026,25 @@ export function buildNanyanFeishuEcosystem({
   const _fUp = new THREE.Vector3(0, 1, 0);
   const _tmpPt = new THREE.Vector3();
   const _wantDir = new THREE.Vector3();
+  const _hoverPrev = new THREE.Vector3();
+  const _hoverNext = new THREE.Vector3();
+  const _hoverTan = new THREE.Vector3();
+  const _hoverTanPrev = new THREE.Vector3();
+  const _perchDir = new THREE.Vector3().subVectors(FEISHU_PERCH_LOOK, FEISHU_PERCH_POS).normalize();
+
+  function evalInspectHoverPos(uVal: number, out: THREE.Vector3): THREE.Vector3 {
+    const a = uVal * Math.PI * 2.0;
+    const env =
+      Math.sin(Math.min(1, uVal * 4.5) * Math.PI * 0.5) *
+      Math.sin(Math.min(1, (1 - uVal) * 4.5) * Math.PI * 0.5);
+    // Graceful horizontal figure-8 hover strictly >= +0.24m above pine bark
+    out.set(
+      FEISHU_PERCH_POS.x + Math.sin(a) * 0.52 * env,
+      FEISHU_PERCH_POS.y + 0.34 + Math.sin(a * 2.0) * 0.08 * env,
+      FEISHU_PERCH_POS.z + 0.22 * env + Math.sin(a * 2.0) * 0.24 * env,
+    );
+    return out;
+  }
 
   function startShortHop(
     f: FeishuFlockEntry,
@@ -1062,67 +1206,89 @@ export function buildNanyanFeishuEcosystem({
     };
 
     if (c < 2.2) {
-      // Grounded curious head-tilt greeting squarely planted on pine bough (ZERO vertical bob / ZERO shiver!)
+      // Grounded curious head-tilt greeting squarely planted along pine bough (ZERO vertical bob / ZERO shiver!)
       f.useGroundModel = true;
       f.showTrail = false;
-      f.initialized = false;
+      f.shadowActive = true;
+      f.shadowSurfaceY = FEISHU_PERCH_POS.y;
       f.curPos.copy(FEISHU_PERCH_POS);
       f.nextPos.copy(FEISHU_PERCH_LOOK);
       const env = Math.sin(Math.min(1, c / 2.2) * Math.PI);
+      const gaze = computeGazeAndTilt(f, t, camera, 0.7);
       pose.perch = 0.35 + 0.18 * env;
-      pose.roll = 0.24 * env;
-      pose.yaw = 0.16 * env;
+      pose.roll = 0.22 * env;
+      pose.yaw = THREE.MathUtils.clamp(gaze.yaw + 0.12 * env, -0.65, 0.65);
+      pose.pitch = gaze.pitch;
       inspectChirpFired = false;
     } else if (c < 2.85) {
-      // Smooth grounded crouch anticipation right before spreading wings to soar
+      // Smooth grounded crouch anticipation -> elevate >= 0.22m before swapping to spread-wing glider
       const u = (c - 2.2) / 0.65;
-      f.useGroundModel = u < 0.78;
+      const liftH = THREE.MathUtils.smoothstep(u, 0.45, 1.0) * 0.34;
+      f.useGroundModel = liftH < SWAP_ELEVATION_M;
       f.showTrail = false;
+      f.shadowActive = true;
+      f.shadowSurfaceY = FEISHU_PERCH_POS.y;
       pose.perch = THREE.MathUtils.lerp(0.35, 0.0, u);
       pose.crouch = Math.sin(u * Math.PI);
       pose.pitch = -0.14 * pose.crouch;
-      pose.flap = Math.max(0, (u - 0.62) / 0.38) * 0.62;
+      pose.flap = Math.max(0, (u - 0.52) / 0.48) * 0.62;
       f.curPos.copy(FEISHU_PERCH_POS);
-      f.curPos.y += Math.max(0, u - 0.72) * 0.85;
+      f.curPos.y += liftH;
       f.nextPos.copy(FEISHU_PERCH_LOOK);
       if (!inspectChirpFired && u > 0.35 && typeof onPlayFoley === 'function') {
         inspectChirpFired = true;
         onPlayFoley('feishu_chirp', { pan: -0.22, intensity: 0.64 });
       }
     } else if (c < 8.15) {
-      // Smooth buoyant spread-wing figure-8 hover
+      // Smooth buoyant spread-wing figure-8 hover: body follows true velocity tangent while head glances toward viewer
       const u = (c - 2.85) / 5.3;
       const a = u * Math.PI * 2.0;
       const env =
         Math.sin(Math.min(1, u * 4.5) * Math.PI * 0.5) *
         Math.sin(Math.min(1, (1 - u) * 4.5) * Math.PI * 0.5);
       f.useGroundModel = false;
-      f.curPos.set(
-        FEISHU_PERCH_POS.x + Math.sin(a) * 0.3 * env,
-        FEISHU_PERCH_POS.y + 0.26 + Math.sin(a * 2.0) * 0.11 * env + Math.sin(t * 2.6) * 0.025,
-        FEISHU_PERCH_POS.z - Math.sin(a) * 0.22 * env + (1.0 - Math.cos(a)) * 0.14 * env,
-      );
-      f.nextPos.set(
-        camera.position.x + Math.cos(a) * 1.15,
-        f.curPos.y + Math.cos(a * 2.0) * 0.14 + 0.02,
-        camera.position.z - Math.cos(a) * 0.85,
-      );
+      f.shadowActive = true;
+      f.shadowSurfaceY = FEISHU_PERCH_POS.y;
+      evalInspectHoverPos(u, f.curPos);
+      evalInspectHoverPos(Math.max(0.0, u - 0.025), _hoverPrev);
+      evalInspectHoverPos(Math.min(1.0, u + 0.025), _hoverNext);
+      _hoverTan.subVectors(_hoverNext, f.curPos);
+      _hoverTanPrev.subVectors(f.curPos, _hoverPrev);
+      if (_hoverTan.lengthSq() > 1e-6) {
+        _hoverTan.normalize();
+      } else {
+        _hoverTan.copy(_perchDir);
+      }
+      if (_hoverTanPrev.lengthSq() > 1e-6) {
+        _hoverTanPrev.normalize();
+      } else {
+        _hoverTanPrev.copy(_hoverTan);
+      }
+      const tanBlend = THREE.MathUtils.smoothstep(env, 0.06, 0.28);
+      _hoverTan.lerp(_perchDir, 1.0 - tanBlend).normalize();
+      f.curPos.y += Math.sin(t * 2.6) * 0.02;
+      f.nextPos.copy(f.curPos).add(_hoverTan);
       f.showTrail = env > 0.22;
+      const turnY = _hoverTanPrev.x * _hoverTan.z - _hoverTanPrev.z * _hoverTan.x;
+      const gaze = computeGazeAndTilt(f, t, camera, 0.45);
       pose.perch = 0;
       pose.flap = Math.sin(t * 6.0) * 0.52 + 0.14;
-      pose.bank = THREE.MathUtils.clamp(-Math.cos(a) * 0.34, -0.38, 0.38);
+      pose.bank = THREE.MathUtils.clamp(turnY * 3.8, -0.38, 0.38);
       pose.lift = 0.42 + Math.cos(a * 2.0) * 0.32;
       pose.speed = 0.2;
-      pose.yaw = Math.sin(a) * 0.22;
+      pose.yaw = THREE.MathUtils.clamp(gaze.yaw * 0.65, -0.42, 0.42);
       pose.pitch = 0.02;
-      pose.pitchOff = 0.1 + Math.cos(a * 2.0) * 0.05;
+      pose.pitchOff = 0.08 + Math.cos(a * 2.0) * 0.05;
     } else if (c < 9.35) {
-      // Smooth glide flare touchdown -> seamless swap to grounded paws on pine bough (ZERO shake!)
+      // Smooth glide flare touchdown -> swap to grounded paws while >= 0.22m above bark (zero bark clipping!)
       const u = (c - 8.15) / 1.2;
       const s = u * u * (3 - 2 * u);
-      f.useGroundModel = u >= 0.78;
+      const elev = (1.0 - s) * 0.34;
+      f.useGroundModel = elev < SWAP_ELEVATION_M;
       f.showTrail = false;
-      f.curPos.set(FEISHU_PERCH_POS.x, FEISHU_PERCH_POS.y + (1.0 - s) * 0.26, FEISHU_PERCH_POS.z);
+      f.shadowActive = true;
+      f.shadowSurfaceY = FEISHU_PERCH_POS.y;
+      f.curPos.set(FEISHU_PERCH_POS.x, FEISHU_PERCH_POS.y + elev, FEISHU_PERCH_POS.z);
       f.nextPos.copy(FEISHU_PERCH_LOOK);
       pose.perch = s * 0.4;
       pose.lift = (1.0 - s) * 0.8;
@@ -1133,6 +1299,8 @@ export function buildNanyanFeishuEcosystem({
       const rEnv = Math.sin(((c - 9.35) / 1.25) * Math.PI);
       f.useGroundModel = true;
       f.showTrail = false;
+      f.shadowActive = true;
+      f.shadowSurfaceY = FEISHU_PERCH_POS.y;
       f.curPos.copy(FEISHU_PERCH_POS);
       f.nextPos.copy(FEISHU_PERCH_LOOK);
       pose.perch = (1.0 - rEnv) * 0.35;
@@ -1170,6 +1338,7 @@ export function buildNanyanFeishuEcosystem({
       hero.curRest = 0;
       hero.curPerch = 0.35;
       hero.useGroundModel = true;
+      hero.groundBlend = 1.0;
       hero.curPos.copy(FEISHU_PERCH_POS);
       hero.nextPos.copy(FEISHU_PERCH_LOOK);
       hero.smoothLookDir.subVectors(FEISHU_PERCH_LOOK, FEISHU_PERCH_POS).normalize();
@@ -1181,6 +1350,7 @@ export function buildNanyanFeishuEcosystem({
       hero.wakeShakeT = 0;
       hero.curShake = 0;
       hero.useGroundModel = true;
+      hero.groundBlend = 1.0;
       hero.initialized = false;
     }
     wasInspecting = isInspecting;
@@ -1209,6 +1379,7 @@ export function buildNanyanFeishuEcosystem({
     feishuFlock.forEach((f, idx) => {
       f.op = 0.0;
       f.showTrail = false;
+      f.shadowActive = false;
       if (isInspecting && idx === 0) {
         updateHeroInspectGreet(f, t, dt, camera);
         return;
@@ -1222,6 +1393,8 @@ export function buildNanyanFeishuEcosystem({
         f.op = feishuAppear;
         f.useGroundModel = true;
         sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
+        f.shadowActive = true;
+        f.shadowSurfaceY = sampleZoneSurface(f.zone, f.zoneU, _tmpPt).y;
         defaultZoneLook(f.zone, f.curPos, f.nextPos);
         const g = computeGazeAndTilt(f, t, camera, 1.0);
         dampPose(f, dt, t, {
@@ -1242,6 +1415,8 @@ export function buildNanyanFeishuEcosystem({
         f.op = feishuAppear;
         f.useGroundModel = true;
         sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
+        f.shadowActive = true;
+        f.shadowSurfaceY = sampleZoneSurface(f.zone, f.zoneU, _tmpPt).y;
         defaultZoneLook(f.zone, f.curPos, f.nextPos);
         dampPose(f, dt, t, {
           rest: 1.0,
@@ -1271,6 +1446,8 @@ export function buildNanyanFeishuEcosystem({
         if (f.walkPauseT > 0) {
           f.walkPauseT -= dt;
           sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
+          f.shadowActive = true;
+          f.shadowSurfaceY = sampleZoneSurface(f.zone, f.zoneU, _tmpPt).y;
           sampleZonePoint(
             f.zone,
             THREE.MathUtils.clamp(f.zoneU + (f.walkTargetU >= f.zoneU ? 0.08 : -0.08), 0, 1),
@@ -1293,6 +1470,8 @@ export function buildNanyanFeishuEcosystem({
         f.zoneU += dir * Math.min(Math.abs(f.walkTargetU - f.zoneU), f.walkSpeed * dt);
         sampleZonePoint(f.zone, f.zoneU, f.curPos, f);
         f.curWalkPhase += f.curPos.distanceTo(prevPos) * 11.5; // Foot-locked quadruped stride cadence!
+        f.shadowActive = true;
+        f.shadowSurfaceY = sampleZoneSurface(f.zone, f.zoneU, _tmpPt).y;
         // Keep nextPos strictly flush with curPos surface (ZERO CPU vertical bounce -> ZERO lookAt pitch jitter!)
         sampleZonePoint(f.zone, THREE.MathUtils.clamp(f.zoneU + dir * 0.12, 0, 1), f.nextPos, f);
         dampPose(f, dt, t, {
@@ -1320,10 +1499,12 @@ export function buildNanyanFeishuEcosystem({
         f.hopT += dt;
         const u = Math.min(1.0, f.hopT / f.hopDur);
         f.op = feishuAppear;
+        f.shadowActive = true;
         if (u < 0.22) {
           const cu = u / 0.22;
           f.useGroundModel = true;
           f.curPos.copy(f.hopFrom);
+          f.shadowSurfaceY = f.hopFrom.y;
           f.nextPos.copy(f.hopTo);
           dampPose(f, dt, t, {
             perch: 0.25,
@@ -1333,9 +1514,12 @@ export function buildNanyanFeishuEcosystem({
         } else {
           const au = (u - 0.22) / 0.78;
           const ease = au * au * (3 - 2 * au);
-          f.useGroundModel = au >= 0.94;
+          const baseY = THREE.MathUtils.lerp(f.hopFrom.y, f.hopTo.y, ease);
           f.curPos.lerpVectors(f.hopFrom, f.hopTo, ease);
-          f.curPos.y += Math.sin(au * Math.PI) * f.hopArcH;
+          f.curPos.y = baseY + Math.sin(au * Math.PI) * f.hopArcH;
+          const surfaceRefY = Math.max(au < 0.5 ? f.hopFrom.y : f.hopTo.y, baseY);
+          f.useGroundModel = f.curPos.y - surfaceRefY < SWAP_ELEVATION_M;
+          f.shadowSurfaceY = surfaceRefY;
           f.nextPos.lerpVectors(f.hopFrom, f.hopTo, Math.min(1.0, ease + 0.14));
           f.nextPos.y += Math.sin(Math.min(1.0, au + 0.1) * Math.PI) * f.hopArcH;
           f.showTrail = f.hopArcH > 0.6 && au > 0.15 && au < 0.85;
@@ -1360,6 +1544,7 @@ export function buildNanyanFeishuEcosystem({
           f.zone = f.hopDestZone;
           f.zoneU = f.hopDestU;
           f.useGroundModel = true;
+          f.groundBlend = 1.0;
           f.wakeShakeT = 0;
           if (f.zone === 'parapet_s' || f.zone === 'parapet_n') {
             startGroundWalk(f, f.zoneU < 0.5 ? 0.82 : 0.16);
@@ -1376,6 +1561,8 @@ export function buildNanyanFeishuEcosystem({
         f.launchT += dt;
         const u = Math.min(1.0, f.launchT / 1.08);
         f.op = feishuAppear;
+        f.shadowActive = true;
+        f.shadowSurfaceY = f.launchStart.y;
         const launchEnd = f.curve.getPoint(0.02, _launchEnd);
         const launchNext = f.curve.getPoint(0.08, _launchNext);
         if (u < 0.46) {
@@ -1391,9 +1578,9 @@ export function buildNanyanFeishuEcosystem({
         } else {
           const su = (u - 0.46) / 0.54;
           const ease = 1.0 - Math.pow(1.0 - su, 2.2);
-          f.useGroundModel = false;
           f.curPos.lerpVectors(f.launchStart, launchEnd, ease);
           f.curPos.y += Math.sin(su * Math.PI) * 0.45;
+          f.useGroundModel = f.curPos.y - f.launchStart.y < SWAP_ELEVATION_M;
           f.nextPos.copy(launchNext);
           f.showTrail = su > 0.35;
           dampPose(f, dt, t, {
@@ -1414,6 +1601,7 @@ export function buildNanyanFeishuEcosystem({
         if (u >= 1.0) {
           f.state = 'THERMAL_GLIDE';
           f.useGroundModel = false;
+          f.groundBlend = 0.0;
           f.u = 0.02;
           f.initialized = false;
           f.nearPassSfxPlayed = false;
@@ -1427,9 +1615,12 @@ export function buildNanyanFeishuEcosystem({
         const u = Math.min(1.0, f.landT / f.landDur);
         const s = 1.0 - Math.pow(1.0 - u, 2.35);
         f.op = feishuAppear;
-        f.useGroundModel = u >= 0.88;
         f.showTrail = u < 0.62;
         f.landCurve.getPoint(s, f.curPos);
+        const landSurfY = f.landCurve.points[f.landCurve.points.length - 1]?.y ?? f.curPos.y;
+        f.useGroundModel = f.curPos.y - landSurfY < SWAP_ELEVATION_M;
+        f.shadowActive = true;
+        f.shadowSurfaceY = landSurfY;
         if (u < 0.85) f.landCurve.getPoint(Math.min(1.0, s + 0.06), f.nextPos);
         else defaultZoneLook(f.landZone, f.curPos, f.nextPos);
         const flare = THREE.MathUtils.smoothstep(u, 0.35, 0.92);
@@ -1445,6 +1636,7 @@ export function buildNanyanFeishuEcosystem({
         if (u >= 1.0) {
           f.zone = f.landZone;
           f.useGroundModel = true;
+          f.groundBlend = 1.0;
           f.zoneU = f.landU;
           f.state = 'PERCH_IDLE';
           f.timer = 3.8 + Math.random() * 2.4;
@@ -1557,13 +1749,40 @@ export function buildNanyanFeishuEcosystem({
       }
     }
 
-    // Pass 3: apply transforms, smooth turn damping, unified shader uniforms & cloud-wake trails
+    // Resolve live scene FogExp2 density so furMats, detailMats, trails & contact shadows dissolve identically
+    const hostScene = resolveHostScene();
+    const fogDensity = hostScene?.fog instanceof THREE.FogExp2 ? hostScene.fog.density : 0.0042;
+
+    // Pass 3: apply transforms, smooth turn damping, unified shader uniforms, contact shadows & cloud-wake trails
     feishuFlock.forEach((f, idx) => {
       const gliderOp = f.op || 0.0;
       const gVis = gliderOp > 0.015;
       f.grp.visible = gVis;
-      f.trail.mesh.visible = gVis && f.showTrail;
-      if (!gVis) return;
+
+      // Smoothly damp glider trail opacity to 0 instead of 1-frame visibility pop
+      const targetTrailOp = gVis && f.showTrail ? (0.34 + feishuSwoopBoost * 0.32) * gliderOp : 0.0;
+      f.trailOpacity = THREE.MathUtils.damp(
+        f.trailOpacity,
+        targetTrailOp,
+        targetTrailOp > f.trailOpacity ? 10.0 : 5.5,
+        dt,
+      );
+      f.trail.mesh.visible = f.trailOpacity > 0.005;
+      if (!f.trail.mesh.visible) {
+        f.initialized = false;
+        f.trailAccum = 0.0;
+      }
+
+      if (!gVis) {
+        f.contactShadow.mesh.visible = false;
+        if (f.trail.mesh.visible) {
+          f.trail.mat.uniforms.uTime!.value = t;
+          f.trail.mat.uniforms.uOpacity!.value = f.trailOpacity;
+          if (curFog) (f.trail.mat.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
+          f.trail.mat.uniforms.uFogDensity!.value = fogDensity;
+        }
+        return;
+      }
 
       const isPinned = (idx === 0 && isInspecting) || GROUNDED_STATES.has(f.state);
       f.sepOffset.multiplyScalar(Math.exp(-dt * 2.5));
@@ -1604,6 +1823,24 @@ export function buildNanyanFeishuEcosystem({
         ? 0.0
         : THREE.MathUtils.clamp(-f.curBank * 0.18, -0.18, 0.18);
 
+      // Update dynamic 0.32m × 0.56m soft radial contact-shadow decal beneath grounded/launching squirrels
+      if (f.shadowActive) {
+        const elev = Math.max(0.0, _fPos.y - f.shadowSurfaceY);
+        const hFade = 1.0 - THREE.MathUtils.smoothstep(elev, 0.02, 0.45);
+        const shadowOp = gliderOp * hFade;
+        f.contactShadow.mesh.visible = shadowOp > 0.008;
+        if (f.contactShadow.mesh.visible) {
+          f.contactShadow.mesh.position.set(_fPos.x, f.shadowSurfaceY + 0.005, _fPos.z);
+          f.contactShadow.mesh.rotation.y = Math.atan2(f.smoothLookDir.x, f.smoothLookDir.z);
+          f.contactShadow.mesh.scale.setScalar(f.scale * (1.0 + elev * 0.45));
+          f.contactShadow.mat.uniforms.uOpacity!.value = shadowOp;
+          if (curFog) (f.contactShadow.mat.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
+          f.contactShadow.mat.uniforms.uFogDensity!.value = fogDensity;
+        }
+      } else {
+        f.contactShadow.mesh.visible = false;
+      }
+
       if (
         !isPinned &&
         !f.nearPassSfxPlayed &&
@@ -1621,16 +1858,30 @@ export function buildNanyanFeishuEcosystem({
         }
       }
 
-      // Toggle between dedicated grounded quadruped model (`wudang_feishu_ground.glb`) & spread-wing glider (`wudang_feishu.glb`)
-      const showGround = f.useGroundModel && groundModelLoaded;
-      f.groundSlot.visible = showGround;
-      f.glideSlot.visible = !showGround;
+      // Smooth 0.15s cross-fade between grounded quadruped (`wudang_feishu_ground.glb`) & spread-wing glider (`wudang_feishu.glb`)
+      const targetGround = f.useGroundModel && groundModelLoaded ? 1.0 : 0.0;
+      const blendStep = dt > 0 ? Math.min(1.0, dt / MODEL_CROSSFADE_SEC) : 1.0;
+      if (targetGround > f.groundBlend) {
+        f.groundBlend = Math.min(1.0, f.groundBlend + blendStep);
+      } else if (targetGround < f.groundBlend) {
+        f.groundBlend = Math.max(0.0, f.groundBlend - blendStep);
+      }
+      const groundWeight = groundModelLoaded ? f.groundBlend : 0.0;
+      const glideWeight = 1.0 - groundWeight;
+      f.groundSlot.visible = groundWeight > 0.005;
+      f.glideSlot.visible = glideWeight > 0.005;
 
       f.modelSlot.scale.setScalar(
-        f.scale * THREE.MathUtils.lerp(1.0, idx === 0 ? 1.12 : 0.92, feishuInspectMix),
+        f.scale * THREE.MathUtils.lerp(1.0, idx === 0 ? 1.08 : 0.92, feishuInspectMix),
       );
-      const isOpaqueSolid = gliderOp >= 0.96 || (idx === 0 && isInspecting);
-      const solidDepth = gliderOp > 0.35 || isOpaqueSolid;
+      const baseOp = gliderOp >= 0.96 || (idx === 0 && isInspecting) ? 1.0 : gliderOp;
+      const groundOp = baseOp * groundWeight;
+      const glideOp = baseOp * glideWeight;
+      const groundDepth = groundOp > 0.85;
+      const glideDepth = glideOp > 0.85;
+      // Extinguish bright eye catchlights cleanly while blinking or napping (zero glowing white slits!)
+      const catchlightFade = 1.0 - THREE.MathUtils.smoothstep(f.curBlink, 0.45, 0.85);
+      const inspectMixVal = idx === 0 ? feishuInspectMix : feishuInspectMix * 0.45;
 
       // Sync unified articulation uniforms onto both glide & grounded rigs (never toggle material.transparent at runtime!)
       for (const au of [f.animUniforms, f.groundAnimUniforms]) {
@@ -1653,30 +1904,53 @@ export function buildNanyanFeishuEcosystem({
       f.animUniforms.uGroundPose.value = 0.0;
       f.groundAnimUniforms.uGroundPose.value = 1.0;
 
-      for (const fm of [...f.furMats, ...f.groundFurMats]) {
-        fm.uniforms.uInspectMix!.value = idx === 0 ? feishuInspectMix : feishuInspectMix * 0.45;
-        fm.uniforms.uOpacity!.value = isOpaqueSolid ? 1.0 : gliderOp;
-        fm.depthWrite = solidDepth;
+      for (const fm of f.furMats) {
+        fm.uniforms.uInspectMix!.value = inspectMixVal;
+        fm.uniforms.uOpacity!.value = glideOp;
+        fm.uniforms.uFogDensity!.value = fogDensity;
+        fm.depthWrite = glideDepth;
         if (curFog) (fm.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
       }
-      for (const dm of [...f.detailMats.all, ...f.groundDetailMats.all]) {
-        dm.opacity = isOpaqueSolid ? 1.0 : gliderOp;
-        dm.depthWrite = solidDepth;
+      for (const fm of f.groundFurMats) {
+        fm.uniforms.uInspectMix!.value = inspectMixVal;
+        fm.uniforms.uOpacity!.value = groundOp;
+        fm.uniforms.uFogDensity!.value = fogDensity;
+        fm.depthWrite = groundDepth;
+        if (curFog) (fm.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
+      }
+      for (const dm of f.detailMats.all) {
+        const isCatchlight = dm === f.detailMats.catchlight;
+        dm.opacity = isCatchlight ? glideOp * catchlightFade : glideOp;
+        dm.depthWrite = isCatchlight ? glideDepth && catchlightFade > 0.5 : glideDepth;
+      }
+      for (const dm of f.groundDetailMats.all) {
+        const isCatchlight = dm === f.groundDetailMats.catchlight;
+        dm.opacity = isCatchlight ? groundOp * catchlightFade : groundOp;
+        dm.depthWrite = isCatchlight ? groundDepth && catchlightFade > 0.5 : groundDepth;
       }
 
-      if (!f.showTrail) return;
+      if (!f.trail.mesh.visible) return;
       f.trail.mat.uniforms.uTime!.value = t;
-      f.trail.mat.uniforms.uOpacity!.value = (0.34 + feishuSwoopBoost * 0.32) * gliderOp;
+      f.trail.mat.uniforms.uOpacity!.value = f.trailOpacity;
+      if (curFog) (f.trail.mat.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
+      f.trail.mat.uniforms.uFogDensity!.value = fogDensity;
 
       const curPos = f.grp.position;
       if (!f.initialized) {
         for (let i = 0; i <= TRAIL_SEGS; i++) f.history[i]?.copy(curPos);
+        f.trailAccum = 0.0;
         f.initialized = true;
-      } else {
-        for (let i = TRAIL_SEGS; i > 0; i--) {
-          const prevHist = f.history[i - 1];
-          if (prevHist) f.history[i]?.copy(prevHist);
+      } else if (f.showTrail) {
+        f.trailAccum += Math.min(dt, 0.1);
+        while (f.trailAccum >= TRAIL_SAMPLE_DT) {
+          f.trailAccum -= TRAIL_SAMPLE_DT;
+          for (let i = TRAIL_SEGS; i > 0; i--) {
+            const prevHist = f.history[i - 1];
+            if (prevHist) f.history[i]?.copy(prevHist);
+          }
+          f.history[0]?.copy(curPos);
         }
+        // Keep head segment seamlessly attached to squirrel every rendered frame
         f.history[0]?.copy(curPos);
       }
 
@@ -1710,6 +1984,7 @@ export function buildNanyanFeishuEcosystem({
   }
 
   function dispose(): void {
+    contactShadowGeo.dispose();
     for (const f of feishuFlock) {
       for (const fm of f.furMats) fm.dispose?.();
       for (const fm of f.groundFurMats) fm.dispose?.();
@@ -1717,6 +1992,7 @@ export function buildNanyanFeishuEcosystem({
       for (const dm of f.groundDetailMats.all) dm.dispose?.();
       f.trail.geo?.dispose?.();
       f.trail.mat?.dispose?.();
+      f.contactShadow.mat?.dispose?.();
     }
   }
 

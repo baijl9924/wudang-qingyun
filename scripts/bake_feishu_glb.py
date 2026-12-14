@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """
+DEPRECATED: Legacy NumPy SDF Feishu generator.
+Superseded by `scripts/blender/build_feishu_v2.py` — do NOT use this script to
+regenerate production `public/models/wudang_feishu*.glb` assets; edit and run
+`scripts/blender/build_feishu_v2.py` instead.
+
 Bake sculpted 3D Wudang Red-and-White Giant Flying Squirrel (武当红白鼯鼠)
 (武当红白鼯鼠 · Petaurista alborufus) -> public/models/wudang_feishu.glb.
 

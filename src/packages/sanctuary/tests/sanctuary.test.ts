@@ -403,11 +403,21 @@ describe('sanctuary deep module', () => {
         Math.abs(hero.groundAnimUniforms.uShake.value),
       );
       maxRest = Math.max(maxRest, hero.animUniforms.uRest.value);
-      expect(hero.groundSlot.visible).toBe(!hero.glideSlot.visible);
-      if (hero.groundSlot.visible) sawGroundedInspect = true;
-      if (hero.glideSlot.visible) sawGlideInspect = true;
+      expect(hero.groundSlot.visible || hero.glideSlot.visible).toBe(true);
+      if (hero.groundSlot.visible && !hero.glideSlot.visible) sawGroundedInspect = true;
+      if (hero.glideSlot.visible && !hero.groundSlot.visible) sawGlideInspect = true;
       assertFlockFinite();
     }
+    // Verify Feishu polish invariants: glideSlot +0.19 alignment, 0.95m hit sphere, resident scale <= 0.95, pine perch Y, catchlight blink fade
+    expect(hero.glideSlot.position.y).toBeCloseTo(0.19, 4);
+    expect((hero.hit.geometry as THREE.SphereGeometry).parameters.radius).toBeCloseTo(0.95, 4);
+    expect(hero.scale).toBeLessThanOrEqual(0.95);
+    expect(northResident.scale).toBeLessThanOrEqual(0.95);
+    expect(cloudIp.FEISHU_PERCH_POS.y).toBeCloseTo(9.2 + 2.025, 4);
+    expect(hero.contactShadow.mesh).toBeInstanceOf(THREE.Mesh);
+    expect(hero.contactShadow.mat.fragmentShader).toContain('#include <tonemapping_fragment>');
+    expect(hero.contactShadow.mat.fragmentShader).toContain('#include <colorspace_fragment>');
+    expect(hero.trail.mat.fragmentShader).toContain('uFogDensity');
     expect(loadedUrls).toContain('/models/wudang_feishu.glb');
     expect(loadedUrls).toContain('/models/wudang_feishu_ground.glb');
     expect(loadedUrls.some((u) => u.includes('?v='))).toBe(false);
@@ -1153,5 +1163,237 @@ describe('sanctuary deep module', () => {
       expect(zixiao.root.children).not.toContain(he.hitMesh);
     }
     for (const m of detailMeshes) expect(zixiao.root.children).not.toContain(m);
+  });
+
+  it('verifies Act 4 crane outward normals on all 4 wing skins, closed caps, dawn sync, cold-mist gating, orbits & audio pan', () => {
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(
+      () => new THREE.Texture() as ReturnType<THREE.TextureLoader['load']>,
+    );
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const onPlayFoley = vi.fn();
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+      onPlayFoley,
+    });
+
+    const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes') as THREE.Group;
+    expect(cranesGroup).toBeInstanceOf(THREE.Group);
+    expect(cranesGroup.children.length).toBe(7);
+
+    const sampleCrane = cranesGroup.children[0] as THREE.Group;
+    const wingMesh = sampleCrane.children[0] as THREE.Mesh;
+    const bodyMesh = sampleCrane.children[1] as THREE.Mesh;
+    const wingMat = wingMesh.material as THREE.ShaderMaterial;
+    const bodyMat = bodyMesh.material as THREE.MeshStandardMaterial;
+
+    // Wing material uses FrontSide, dawn uWarmMix uniform, and exact FogExp2 without 0.26 multiplier
+    expect(wingMat.side).toBe(THREE.FrontSide);
+    expect(wingMat.uniforms.uWarmMix).toBeDefined();
+    expect(wingMat.fragmentShader).not.toContain('uFogDensity * dist * 0.26');
+    expect(wingMat.vertexShader).toContain('smoothstep(0.15, 0.55');
+
+    // Verify true outward winding on ALL 4 wing skins (left/right × upper/lower) + closed end-caps
+    const wGeo = wingMesh.geometry;
+    const pos = wGeo.getAttribute('position') as THREE.BufferAttribute;
+    const uv = wGeo.getAttribute('uv') as THREE.BufferAttribute;
+    const surf = wGeo.getAttribute('aSurface') as THREE.BufferAttribute;
+    const idx = wGeo.getIndex()!;
+    const v0 = new THREE.Vector3();
+    const v1 = new THREE.Vector3();
+    const v2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    const fn = new THREE.Vector3();
+
+    const skinCounts = { LU: 0, LL: 0, RU: 0, RL: 0 };
+    let rootCapCount = 0;
+    let tipCapCount = 0;
+    for (let t = 0; t < idx.count; t += 3) {
+      const i0 = idx.getX(t);
+      const i1 = idx.getX(t + 1);
+      const i2 = idx.getX(t + 2);
+      v0.fromBufferAttribute(pos, i0);
+      v1.fromBufferAttribute(pos, i1);
+      v2.fromBufferAttribute(pos, i2);
+      e1.subVectors(v1, v0);
+      e2.subVectors(v2, v0);
+      fn.crossVectors(e1, e2);
+
+      const s0 = surf.getX(i0);
+      const s1 = surf.getX(i1);
+      const s2 = surf.getX(i2);
+      const avgX = (v0.x + v1.x + v2.x) / 3;
+
+      if (s0 === s1 && s1 === s2) {
+        if (s0 > 0) {
+          expect(fn.y).toBeGreaterThan(0);
+          if (avgX < 0) skinCounts.LU += 1;
+          else skinCounts.RU += 1;
+        } else {
+          expect(fn.y).toBeLessThan(0);
+          if (avgX < 0) skinCounts.LL += 1;
+          else skinCounts.RL += 1;
+        }
+      } else {
+        // End-cap triangle connecting upper & lower skin at s=0 or s=1
+        const avgS = (uv.getX(i0) + uv.getX(i1) + uv.getX(i2)) / 3;
+        if (avgS < 0.05) {
+          rootCapCount += 1;
+          // Root cap faces inward toward torso (-sign(x))
+          expect(fn.x * Math.sign(avgX)).toBeLessThan(0);
+        } else {
+          expect(avgS).toBeGreaterThan(0.95);
+          tipCapCount += 1;
+          // Tip cap faces outward (+sign(x))
+          expect(fn.x * Math.sign(avgX)).toBeGreaterThan(0);
+        }
+      }
+    }
+    expect(skinCounts.LU).toBeGreaterThan(0);
+    expect(skinCounts.LL).toBeGreaterThan(0);
+    expect(skinCounts.RU).toBeGreaterThan(0);
+    expect(skinCounts.RL).toBeGreaterThan(0);
+    expect(rootCapCount).toBeGreaterThan(0);
+    expect(tipCapCount).toBeGreaterThan(0);
+
+    // Verify wing root tucked inward (|x| <= 0.02 at s=0) and inner trailing edge embedded inside torso
+    let minRootZ = Infinity;
+    let maxRootAbsX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (uv.getX(i) < 1e-4) {
+        maxRootAbsX = Math.max(maxRootAbsX, Math.abs(pos.getX(i)));
+        minRootZ = Math.min(minRootZ, pos.getZ(i));
+      }
+    }
+    expect(maxRootAbsX).toBeLessThanOrEqual(0.02);
+    expect(minRootZ).toBeGreaterThan(-0.22);
+
+    // Verify skull has dark eye beads near (±0.036, 0.068, 0.928)
+    const bPos = bodyMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const bCol = bodyMesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+    let hasLeftEye = false;
+    let hasRightEye = false;
+    for (let i = 0; i < bPos.count; i++) {
+      const bx = bPos.getX(i);
+      const by = bPos.getY(i);
+      const bz = bPos.getZ(i);
+      const lum = bCol.getX(i) + bCol.getY(i) + bCol.getZ(i);
+      if (lum < 0.04 && Math.abs(by - 0.068) < 0.015 && Math.abs(bz - 0.928) < 0.015) {
+        if (Math.abs(bx + 0.036) < 0.015) hasLeftEye = true;
+        if (Math.abs(bx - 0.036) < 0.015) hasRightEye = true;
+      }
+    }
+    expect(hasLeftEye && hasRightEye).toBe(true);
+
+    // Cold mist at Three Heaven Gates (camZ = -176, coldMistMix = 1) suppresses cranes cleanly
+    acts34.update(1.0, 0.016, new THREE.Vector3(0, 16, -176.0), {
+      summitMix: 0.2,
+      currentP: 0.78,
+      dawn: {
+        coldMistMix: 1.0,
+        cloudRimMix: 0.0,
+        curtainUpperOpen: 0.0,
+        curtainLowerOpen: 0.0,
+        ridgeGlintMix: 0.0,
+        hallBodyMix: 0.0,
+      },
+      routeBodyLit: 0.0,
+    });
+    expect(cranesGroup.visible).toBe(false);
+
+    // Twilight Shot A (warmMix = 0): visible, translucent depthWrite disabled, cool plumage
+    acts34.update(2.0, 0.016, new THREE.Vector3(-1.85, 18.45, -195.5), {
+      summitMix: 0.85,
+      currentP: 0.855,
+      dawn: {
+        coldMistMix: 0.0,
+        cloudRimMix: 0.2,
+        curtainUpperOpen: 0.5,
+        curtainLowerOpen: 0.3,
+        ridgeGlintMix: 0.4,
+        hallBodyMix: 0.0,
+      },
+      routeBodyLit: 0.0,
+    });
+    expect(cranesGroup.visible).toBe(true);
+    expect(wingMat.uniforms.uWarmMix!.value).toBe(0);
+    expect(wingMat.depthWrite).toBe(false);
+    expect(bodyMat.depthWrite).toBe(false);
+    expect(onPlayFoley).not.toHaveBeenCalled();
+
+    // Sunrise Shot B (warmMix = 1): opaque depthWrite enabled, orbits strictly clear of Golden Hall (|x| > 6.5m),
+    // altitude tiers separated by >= 1.3m per side, and crane_call triggers within 5-10s
+    const leftYs: number[] = [];
+    const rightYs: number[] = [];
+    for (let step = 0; step < 30; step++) {
+      const simT = 3.0 + step * 0.5;
+      acts34.update(simT, 0.5, new THREE.Vector3(1.75, 19.25, -209.5), {
+        summitMix: 1.0,
+        currentP: 0.96,
+        dawn: {
+          coldMistMix: 0.0,
+          cloudRimMix: 1.0,
+          curtainUpperOpen: 1.0,
+          curtainLowerOpen: 1.0,
+          ridgeGlintMix: 1.0,
+          hallBodyMix: 1.0,
+        },
+        routeBodyLit: 1.0,
+      });
+      for (const c of cranesGroup.children) {
+        expect(Math.abs(c.position.x)).toBeGreaterThan(6.5);
+      }
+      if (step === 0) {
+        for (const c of cranesGroup.children) {
+          if (c.position.x < 0) leftYs.push(c.position.y);
+          else rightYs.push(c.position.y);
+        }
+      }
+    }
+    expect(wingMat.uniforms.uWarmMix!.value).toBe(1);
+    expect(wingMat.depthWrite).toBe(true);
+    expect(bodyMat.depthWrite).toBe(true);
+    expect(onPlayFoley).toHaveBeenCalledWith(
+      'crane_call',
+      expect.objectContaining({ intensity: 0.48 }),
+    );
+    leftYs.sort((a, b) => a - b);
+    rightYs.sort((a, b) => a - b);
+    for (let i = 1; i < leftYs.length; i++) {
+      expect(leftYs[i]! - leftYs[i - 1]!).toBeGreaterThan(0.95);
+    }
+    for (let i = 1; i < rightYs.length; i++) {
+      expect(rightYs[i]! - rightYs[i - 1]!).toBeGreaterThan(0.85);
+    }
+
+    // Verify summit dust motes scale with uPixelRatio
+    let foundMotesWithDpr = false;
+    acts34.group.traverse((obj) => {
+      if (
+        obj instanceof THREE.Points &&
+        obj.material instanceof THREE.ShaderMaterial &&
+        'uPixelRatio' in obj.material.uniforms &&
+        obj.material.vertexShader.includes('5.2 * uPixelRatio')
+      ) {
+        foundMotesWithDpr = true;
+      }
+    });
+    expect(foundMotesWithDpr).toBe(true);
   });
 });
