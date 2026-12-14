@@ -1931,20 +1931,26 @@ function bootWudangApp(): void {
       stopPreloaderRaf();
       stopHeroBellVideo();
       document.body.classList.remove('locked');
-      document.body.classList.add('in-epilogue');
+      document.body.classList.add('in-epilogue', 'epilogue-2d-fallback');
       const epiEl = byId('epilogueSection');
       if (epiEl) epiEl.inert = false;
-      heroVeilEl?.classList.add('entered');
+      if (heroVeilEl) {
+        heroVeilEl.classList.add('entered');
+        heroVeilEl.inert = true;
+      }
       entryMistVeilEl?.classList.add('cleared');
       const gateEl = byId('gateLayer');
       if (gateEl) gateEl.hidden = true;
       const trackEl = byId('openingTrack');
       if (trackEl) trackEl.hidden = true;
+      const scrollTopFallback = () => {
+        window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+      };
       void import('../packages/epilogue')
         .then((m) =>
           m.mountEpilogueAtelier({
-            onReturnTo3D: () => {},
-            onReturnToGate: () => {},
+            onReturnTo3D: scrollTopFallback,
+            onReturnToGate: scrollTopFallback,
             audio: wudangAudio,
           }),
         )

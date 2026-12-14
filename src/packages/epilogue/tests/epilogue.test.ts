@@ -38,7 +38,8 @@ function createEpilogueDomFixture(): void {
   document.body.innerHTML = `
     <section class="epilogue-section" id="epilogueSection" inert>
       <div class="epi-topstrip-nav">
-        <button id="epiAudioBtn" type="button">声景 · 静</button>
+        <button id="epiAudioBtn" type="button" aria-pressed="false">声景 · 静</button>
+        <button id="epiTopRoutesBtn" type="button">行前手札</button>
         <button id="epiTopShopBtn" type="button">造物展馆</button>
         <button id="epiTopShichenBtn" type="button">云海时辰笺</button>
         <button id="epiTopReturnBtn" type="button">重返云端</button>
@@ -111,6 +112,7 @@ function createEpilogueDomFixture(): void {
         </div>
       </div>
       <button id="shichenFlipBtn" type="button"><span id="shichenFlipLabel"></span></button>
+      <button id="shichenSealBtn" type="button"><span id="shichenSealLabel">丰</span><span>换一字印</span></button>
       <button id="shichenExportCardBtn" type="button">保存双面典藏明信片</button>
       <button id="shichenExportWallBtn" type="button">存为 9:16 锁屏壁纸</button>
       <div id="shichenExportHint"></div>
@@ -118,6 +120,7 @@ function createEpilogueDomFixture(): void {
 
     <div class="epi-lightbox" id="epiLightbox" role="dialog" aria-modal="true" aria-hidden="true" inert>
       <img id="epiLbImg" alt="" />
+      <span id="epiLbCount"></span>
       <h4 id="epiLbTitle"></h4>
       <p id="epiLbMeta"></p>
       <small id="epiLbCredit"></small>
@@ -869,6 +872,208 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
 
       atelier.dispose();
     } finally {
+      restoreImage();
+    }
+  });
+
+  it('supports gallery boundary disabled states, lightbox count & close-sync, wheel snap, gotoRoutes auto-open, and Shichen seal cycling', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const audio = createStubAudio();
+
+    try {
+      const atelier = mountEpilogueAtelier({ audio, fetchFn });
+      atelier.ensureEpiloguePreloaded();
+      await vi.waitFor(() => {
+        expect(atelier.getState().dataLoaded).toBe(true);
+        expect(atelier.getState().atlasTotal).toBe(34);
+      });
+
+      // Boundary disabled states on prev/next arrows + unified 南岩 chapter label + right-edge 1612M ruler anchor
+      const prevBtn = document.getElementById('wcatPrevBtn') as HTMLButtonElement;
+      const nextBtn = document.getElementById('wcatNextBtn') as HTMLButtonElement;
+      expect(prevBtn.disabled).toBe(true);
+      expect(nextBtn.disabled).toBe(false);
+
+      const chapterLabels = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('#wcatChapters .wcat-ch-btn'),
+      ).map((b) => b.textContent);
+      expect(chapterLabels).toContain('南岩');
+      expect(chapterLabels).not.toContain('绝壁');
+
+      const rulerLabels = Array.from(
+        document.querySelectorAll<HTMLElement>('#wcatRulerLabels .wcat-ruler-lbl'),
+      );
+      expect(rulerLabels.some((el) => el.textContent?.includes('1612M'))).toBe(true);
+      expect(rulerLabels[rulerLabels.length - 1]?.classList.contains('is-edge-right')).toBe(true);
+
+      // Route stop order badges (01..) and clean footer links
+      const firstRouteOrders = Array.from(
+        document.querySelectorAll<HTMLElement>('#epiAccordionList .epi-stop-order'),
+      ).map((el) => el.textContent);
+      expect(firstRouteOrders[0]).toBe('01');
+      expect(firstRouteOrders[1]).toBe('02');
+      const footerLinks = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>('#epiFinOfficial a'),
+      );
+      expect(footerLinks.length).toBeGreaterThan(0);
+      for (const a of footerLinks) {
+        expect(a.textContent).toBe(a.textContent?.trim());
+      }
+
+      // Lightbox displays counter and syncs background gallery index on close
+      const centerCard = document.querySelector<HTMLElement>('#wcatRow .wcat-card.is-center');
+      expect(centerCard).not.toBeNull();
+      centerCard?.click();
+      expect(document.getElementById('epiLbCount')?.textContent).toBe('NO. 01 / 34');
+      document.getElementById('epiLbNext')!.click();
+      document.getElementById('epiLbNext')!.click();
+      expect(document.getElementById('epiLbCount')?.textContent).toBe('NO. 03 / 34');
+      document.getElementById('epiLbClose')!.click();
+      await vi.waitFor(() => {
+        expect(atelier.getState().activeAtlasIdx).toBe(2);
+        expect(prevBtn.disabled).toBe(false);
+      });
+
+      // Jump to final slide disables next arrow
+      document
+        .getElementById('wcatRuler')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      await vi.waitFor(() => {
+        expect(atelier.getState().activeAtlasIdx).toBe(33);
+        expect(nextBtn.disabled).toBe(true);
+        expect(prevBtn.disabled).toBe(false);
+      });
+
+      // Horizontal wheel scrolling scrubs and snaps cleanly after 130ms
+      const stage = document.getElementById('wcatStage')!;
+      stage.dispatchEvent(
+        new WheelEvent('wheel', { deltaX: -280, deltaY: 0, bubbles: true, cancelable: true }),
+      );
+      await vi.waitFor(() => {
+        expect(atelier.getState().activeAtlasIdx).toBeLessThan(33);
+      });
+
+      // Accordions stay collapsed initially; gotoRoutes() opens Vol. 01 when none are open
+      const accItems = Array.from(
+        document.querySelectorAll<HTMLDetailsElement>('#epiAccordionList .epi-acc-item'),
+      );
+      expect(accItems.every((d) => !d.open)).toBe(true);
+      const routesEl = document.getElementById('epiRoutesSection')!;
+      routesEl.scrollIntoView = vi.fn();
+      await atelier.gotoRoutes();
+      expect(accItems[0]?.open).toBe(true);
+      expect(routesEl.scrollIntoView).toHaveBeenCalledTimes(1);
+
+      // If another volume is already open, gotoRoutes() preserves it instead of forcing Vol. 01
+      accItems[0]!.open = false;
+      accItems[2]!.open = true;
+      await atelier.gotoRoutes();
+      expect(accItems[0]?.open).toBe(false);
+      expect(accItems[2]?.open).toBe(true);
+
+      // Shichen modal #shichenSealBtn cycles seal character and syncs mini chop label + aria-label
+      atelier.openShichenModal({ motifId: 'jinding_dawn' });
+      const initialSeal = atelier.getState().sealChar;
+      const sealBtn = document.getElementById('shichenSealBtn') as HTMLButtonElement;
+      const sealLabel = document.getElementById('shichenSealLabel')!;
+      expect(sealLabel.textContent).toBe(initialSeal);
+      sealBtn.click();
+      const nextSeal = atelier.getState().sealChar;
+      expect(nextSeal).not.toBe(initialSeal);
+      expect(sealLabel.textContent).toBe(nextSeal);
+      expect(sealBtn.getAttribute('aria-label')).toContain(nextSeal ?? '');
+      expect(audio.playSealStamp).toHaveBeenCalled();
+
+      atelier.dispose();
+    } finally {
+      restoreImage();
+    }
+  });
+
+  it('plays a single gentle entrance nudge when gallery enters viewport and cancels immediately on user click', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const origIO = globalThis.IntersectionObserver;
+
+    const observed: Array<{ target: Element; cb: IntersectionObserverCallback }> = [];
+    class MockIO {
+      private cb: IntersectionObserverCallback;
+      constructor(cb: IntersectionObserverCallback) {
+        this.cb = cb;
+      }
+      observe(target: Element): void {
+        observed.push({ target, cb: this.cb });
+      }
+      disconnect(): void {}
+      unobserve(): void {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+      root = null;
+      rootMargin = '';
+      thresholds = [];
+    }
+    globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    try {
+      const atelier = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelier.ensureEpiloguePreloaded();
+      await vi.waitFor(() => {
+        expect(atelier.getState().atlasTotal).toBe(34);
+      });
+
+      const stage = document.getElementById('wcatStage')!;
+      const stageObs = observed.find((entry) => entry.target === stage);
+      expect(stageObs).toBeDefined();
+
+      // Trigger first viewport entry -> plays subtle 0 -> 0.36 -> 0 nudge
+      const firstCard = document.querySelector<HTMLElement>('#wcatRow .wcat-card[data-idx="0"]')!;
+      const initialTransform = firstCard.style.transform;
+      stageObs!.cb(
+        [
+          {
+            isIntersecting: true,
+            intersectionRatio: 0.6,
+            target: stage,
+          } as unknown as IntersectionObserverEntry,
+        ],
+        {} as IntersectionObserver,
+      );
+
+      await vi.waitFor(() => {
+        expect(firstCard.style.transform).not.toBe(initialTransform);
+      });
+      // Still keeps slide 0 active without flickering HUD
+      expect(atelier.getState().activeAtlasIdx).toBe(0);
+
+      // User clicks next mid-nudge -> immediately cancels nudge return and advances cleanly to slide 1
+      document.getElementById('wcatNextBtn')!.click();
+      await vi.waitFor(() => {
+        expect(atelier.getState().activeAtlasIdx).toBe(1);
+      });
+      // Wait beyond the 560ms nudge return window to prove it never pulls back to 0
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      expect(atelier.getState().activeAtlasIdx).toBe(1);
+
+      atelier.dispose();
+    } finally {
+      globalThis.IntersectionObserver = origIO;
       restoreImage();
     }
   });

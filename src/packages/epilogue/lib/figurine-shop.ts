@@ -423,7 +423,6 @@ export function initWudangFigurineShop({
                   <span class="fig-wonder-dot" aria-hidden="true"></span>
                   <span id="figWonderText"></span>
                 </div>
-                <span class="fig-stage-hint sans">左右拖拽 360° 细赏 · Ctrl / ⌘ + 滚轮缩放</span>
               </div>
             </div>
 
@@ -444,6 +443,7 @@ export function initWudangFigurineShop({
               <button type="button" class="fig-ctrl-btn fig-ctrl-icon" id="figZoomOutBtn" aria-label="拉远视角">−</button>
               <button type="button" class="fig-ctrl-btn" id="figResetBtn">复位</button>
             </div>
+            <span class="fig-stage-hint sans">左右拖拽 360° 细赏 · Ctrl / ⌘ + 滚轮缩放</span>
           </div>
         </div>
 

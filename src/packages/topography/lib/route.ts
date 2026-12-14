@@ -548,7 +548,7 @@ export const REALM_CHAPTERS: readonly RealmChapter[] = Object.freeze([
   }),
   Object.freeze({
     id: 'nanyan',
-    label: '绝壁',
+    label: '南岩',
     altFallback: 1050,
     rulerLabel: '1050M · 南岩',
     shortLabel: '1050M',

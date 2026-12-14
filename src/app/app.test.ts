@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAdaptiveQualityController } from './adaptive-quality';
+import { createOpeningAudioAdapter, type SpatialAudioEngine } from '../packages/audio';
 import { createBaguaCursorController } from './bagua-cursor';
 import { createAppEventBus } from './event-bus';
+import type { MirrorWaterSystem } from '../packages/water';
 import {
   DAWN_HDRI_URL,
   SUNRISE_HDRI_URL,
@@ -651,5 +653,184 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     swIbl.ensureSunriseHdri();
     expect(swPmremSpy).not.toHaveBeenCalled();
     swIbl.dispose();
+  });
+});
+
+describe('src/app/journey-controller & opening-adapter — Epilogue regressions', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.className = '';
+    document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+    vi.restoreAllMocks();
+  });
+
+  it('resets epilogue paused state, 3D stage opacity/pointer-events, HUD chrome, and audio when replaying intro from Epilogue', async () => {
+    const originalMatchMedia = window.matchMedia;
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((query: string) => ({
+          matches: false,
+          media: query,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      });
+    }
+    try {
+      const { createJourneyController } = await import('./journey-controller');
+      document.body.innerHTML = `
+      <div id="openingTrack"></div>
+      <section id="epilogueSection"></section>
+      <section id="heroVeil"></section>
+      <div id="entryMistVeil"></div>
+      <div id="portalFlashVeil"></div>
+      <div id="gateLayer"></div>
+      <div id="gatePeaks"></div>
+      <nav id="altRuler"></nav>
+      <div id="stageCaption"></div>
+      <div id="scrollCue"></div>
+      <div id="floatLabels"></div>
+      <div id="gl-stage"></div>
+      <button id="replayIntroBtn" type="button">重温序幕</button>
+    `;
+      const stageEl = document.getElementById('gl-stage')!;
+      const altRulerEl = document.getElementById('altRuler')!;
+      const stageCaption = document.getElementById('stageCaption')!;
+      const floatLabelsEl = document.getElementById('floatLabels')!;
+
+      // Simulate deep-in-epilogue visual & runtime lockout state
+      document.body.classList.add('in-epilogue', 'epilogue-fading');
+      document.documentElement.style.setProperty('--epilogue-hud-alpha', '0');
+      stageEl.style.opacity = '0';
+      stageEl.style.pointerEvents = 'none';
+      altRulerEl.style.opacity = '0';
+      stageCaption.style.opacity = '0';
+      floatLabelsEl.style.opacity = '0';
+
+      const store = createAppStore();
+      store.state.runtime.entered = true;
+      store.state.runtime.inEpilogue = true;
+      store.state.runtime.epiloguePaused = true;
+      store.state.route.currentP = 1.0;
+
+      const eventBus = createAppEventBus();
+      const updateEpilogueAudio = vi.fn();
+      const clear3DHoverChrome = vi.fn();
+      const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+
+      const journey = createJourneyController({
+        store,
+        eventBus,
+        camera: new THREE.PerspectiveCamera(),
+        renderer: {} as THREE.WebGLRenderer,
+        stageEl,
+        prefersReduced: true,
+        hud: {
+          gateLayer: document.getElementById('gateLayer'),
+          gatePeaks: document.getElementById('gatePeaks'),
+          altRulerEl,
+          stageCaption,
+          scrollCue: document.getElementById('scrollCue'),
+          floatLabelsEl,
+          wakeAltRuler: vi.fn(),
+          closeDrawer: vi.fn(),
+          clear3DHoverChrome,
+          updateStageUI: vi.fn(),
+        },
+        mirrorWater: {
+          mirrorTerrace1: null,
+          getActiveTerraceIdx: () => 1,
+          setActiveTerrace: vi.fn(),
+          triggerRipple: vi.fn(),
+          ancientMirror: { cancelDemo: vi.fn() },
+        } as unknown as MirrorWaterSystem,
+        wudangAudio: {
+          unlockFromGesture: vi.fn(),
+          isSoundOn: vi.fn(() => false),
+          setSoundEnabled: vi.fn(),
+          playPrologue: vi.fn(),
+          stopPrologue: vi.fn(),
+        } as unknown as SpatialAudioEngine,
+        audioAdapter: {
+          initAudio: vi.fn(async () => {}),
+          toggleAudio: vi.fn(),
+          syncAudioUI: vi.fn(),
+          syncAudioStemsForProgress: vi.fn(),
+          updateEpilogueAudio,
+          playWaterDropChime: vi.fn(),
+          dispose: vi.fn(),
+        },
+        cinema3D: null,
+        renderOne3DFrame: vi.fn(),
+        completeHeroPreloader: vi.fn(),
+      });
+
+      const playSpy = vi.spyOn(journey.interlude, 'play').mockResolvedValue();
+      document.getElementById('replayIntroBtn')!.click();
+
+      expect(playSpy).toHaveBeenCalledWith({ withSound: true, replay: true });
+      expect(store.state.runtime.inEpilogue).toBe(false);
+      expect(store.state.runtime.epiloguePaused).toBe(false);
+      expect(store.state.runtime.interludeActive).toBe(true);
+      expect(document.body.classList.contains('in-epilogue')).toBe(false);
+      expect(document.body.classList.contains('epilogue-fading')).toBe(false);
+      expect(document.documentElement.style.getPropertyValue('--epilogue-hud-alpha')).toBe('');
+      expect(stageEl.style.opacity).toBe('');
+      expect(stageEl.style.pointerEvents).toBe('');
+      expect(altRulerEl.style.opacity).toBe('');
+      expect(stageCaption.style.opacity).toBe('');
+      expect(floatLabelsEl.style.opacity).toBe('');
+      expect(clear3DHoverChrome).toHaveBeenCalledTimes(1);
+      expect(updateEpilogueAudio).toHaveBeenCalledWith(0);
+      expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+
+      journey.dispose();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+
+  it('syncs aria-pressed on #epiAudioBtn alongside #audioBtn in syncAudioUI()', () => {
+    document.body.innerHTML = `
+      <button id="audioBtn" type="button" aria-pressed="false"></button>
+      <span id="audioTxt"></span>
+      <button id="epiAudioBtn" type="button" aria-pressed="false">声景 · 静</button>
+    `;
+    const state = {
+      audioOn: false,
+      preferredSound: false,
+      interludeActive: false,
+      currentP: 0,
+      targetP: 0,
+      inEpilogue: true,
+    };
+    const adapter = createOpeningAudioAdapter({
+      wudangAudio: {
+        hasContext: () => false,
+      } as unknown as SpatialAudioEngine,
+      state,
+    });
+
+    adapter.syncAudioUI();
+    const epiBtn = document.getElementById('epiAudioBtn')!;
+    expect(epiBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(epiBtn.classList.contains('is-on')).toBe(false);
+
+    state.audioOn = true;
+    adapter.syncAudioUI();
+    expect(epiBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(epiBtn.classList.contains('is-on')).toBe(true);
+    expect(epiBtn.textContent).toBe('声景 · 开');
+
+    adapter.dispose();
   });
 });

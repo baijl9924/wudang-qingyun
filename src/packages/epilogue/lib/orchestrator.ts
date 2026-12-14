@@ -36,6 +36,7 @@ export function mountEpilogueAtelier({
   const epilogueEl = byId<HTMLElement>('epilogueSection');
   const epiGotoShopBtn = byId<HTMLButtonElement>('epiGotoShopBtn');
   const epiTopShopBtn = byId<HTMLButtonElement>('epiTopShopBtn');
+  const epiTopRoutesBtn = byId<HTMLButtonElement>('epiTopRoutesBtn');
   const epiFinShopBtn = byId<HTMLButtonElement>('epiFinShopBtn');
   const epiOpenShichenBtn = byId<HTMLButtonElement>('epiOpenShichenBtn');
   const epiReturn3DBtn = byId<HTMLButtonElement>('epiReturn3DBtn');
@@ -231,6 +232,9 @@ export function mountEpilogueAtelier({
   listen(epiGotoShopBtn, 'click', triggerGotoShop);
   listen(epiTopShopBtn, 'click', triggerGotoShop);
   listen(epiFinShopBtn, 'click', triggerGotoShop);
+  listen(epiTopRoutesBtn, 'click', () => {
+    void atlasRoutes.gotoRoutes();
+  });
 
   const triggerReturn3D = (): void => {
     try {
@@ -287,6 +291,9 @@ export function mountEpilogueAtelier({
     scrollToEpilogue,
     gotoShop: async () => {
       await atlasRoutes.gotoShop();
+    },
+    gotoRoutes: async () => {
+      await atlasRoutes.gotoRoutes();
     },
     exportShichen: sealModal.exportShichen,
     ensureEpiloguePreloaded,

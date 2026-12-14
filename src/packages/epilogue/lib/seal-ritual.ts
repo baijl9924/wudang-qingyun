@@ -117,6 +117,8 @@ export function createSealAndModalController({
     : [];
   const flipBtn = byId<HTMLButtonElement>('shichenFlipBtn');
   const flipLabelEl = byId<HTMLElement>('shichenFlipLabel');
+  const sealCycleBtn = byId<HTMLButtonElement>('shichenSealBtn');
+  const sealCycleLabelEl = byId<HTMLElement>('shichenSealLabel');
   const exportWallBtn = byId<HTMLButtonElement>('shichenExportWallBtn');
   const exportCardBtn = byId<HTMLButtonElement>('shichenExportCardBtn');
   const exportHintEl = byId<HTMLElement>('shichenExportHint');
@@ -725,26 +727,52 @@ export function createSealAndModalController({
     else startCard3DLoop();
   }
 
+  function appendWrappedNoBreak(container: HTMLElement, text: string, pattern: RegExp): void {
+    container.textContent = '';
+    if (typeof document === 'undefined' || !text) return;
+    let lastIndex = 0;
+    for (const match of text.matchAll(pattern)) {
+      const start = match.index ?? 0;
+      if (start > lastIndex) {
+        container.appendChild(document.createTextNode(text.slice(lastIndex, start)));
+      }
+      const span = document.createElement('span');
+      span.className = 'epi-nowrap';
+      span.textContent = match[0];
+      container.appendChild(span);
+      lastIndex = start + match[0].length;
+    }
+    if (lastIndex < text.length) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
   function syncShichenHeader(): void {
     if (!activeConfig) return;
     const altVal = activeConfig.altitude ?? activeConfig.motif?.alt ?? 1612;
+    const curSeal = activeConfig.sealChar || activeConfig.motif?.hexChar || '道';
     const wonderNames = (activeConfig.unlockedWonders ?? [])
       .filter((id): id is CloudWonderId => Object.hasOwn(CLOUD_WONDER_META, id))
       .map((id) => CLOUD_WONDER_META[id].label);
     if (daoistCodeEl && typeof document !== 'undefined') {
-      daoistCodeEl.textContent = '';
       const codePrefix = activeConfig.daoist?.code ?? '';
-      daoistCodeEl.appendChild(document.createTextNode(`${codePrefix}  ·  ALT ${altVal}M`));
+      const fullCode = `${codePrefix}  ·  ALT ${altVal}M`;
+      appendWrappedNoBreak(daoistCodeEl, fullCode, /百刻第\d+刻[\u4e00-\u9fa5]*|ALT\s+\d+M/g);
       if (wonderNames.length) {
         const badgeLine = document.createElement('span');
-        badgeLine.style.display = 'block';
-        badgeLine.style.marginTop = '4px';
-        badgeLine.style.opacity = '0.92';
+        badgeLine.className = 'sh-daoist-wonders';
         badgeLine.textContent = `云海印记：${wonderNames.join(' · ')}`;
         daoistCodeEl.appendChild(badgeLine);
       }
     }
-    if (memoryLineEl) memoryLineEl.textContent = activeConfig.memoryLine ?? '';
+    if (memoryLineEl) {
+      const memText = (activeConfig.memoryLine ?? '').replace(/(\d+)\s*m\b/g, '$1M');
+      appendWrappedNoBreak(memoryLineEl, memText, /《[^》]+》/g);
+    }
+    if (sealCycleLabelEl) sealCycleLabelEl.textContent = curSeal;
+    if (sealCycleBtn) {
+      sealCycleBtn.setAttribute('aria-label', `更换朱砂白文印，当前为「${curSeal}」`);
+    }
   }
 
   function redrawShichenPreview({
@@ -1217,6 +1245,7 @@ export function createSealAndModalController({
   }
 
   listen(flipBtn, 'click', () => flipCardByStep(1, true));
+  listen(sealCycleBtn, 'click', () => triggerSealCycle());
   listen(closeBtn, 'click', closeShichenModal);
   listen(modalBackdrop, 'click', closeShichenModal);
   listen(exportWallBtn, 'click', () => exportShichen('wallpaper'));

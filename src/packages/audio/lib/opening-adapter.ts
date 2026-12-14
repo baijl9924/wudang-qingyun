@@ -36,6 +36,7 @@ export function createOpeningAudioAdapter({
     if (epiAudioBtn) {
       epiAudioBtn.textContent = state.audioOn ? '声景 · 开' : '声景 · 静';
       epiAudioBtn.classList.toggle('is-on', state.audioOn);
+      epiAudioBtn.setAttribute('aria-pressed', state.audioOn ? 'true' : 'false');
     }
   }
 

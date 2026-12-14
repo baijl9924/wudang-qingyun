@@ -55,7 +55,7 @@
   font-size: 12.5px;
   line-height: 1.7;
   letter-spacing: 1px;
-  color: rgba(246, 241, 231, 0.62);
+  color: rgba(246, 241, 231, 0.66);
 }
 
 .fig-head-colophon {
@@ -79,7 +79,7 @@
 .fig-head-colophon span {
   font-size: 11px;
   letter-spacing: 1px;
-  color: rgba(246, 241, 231, 0.58);
+  color: rgba(246, 241, 231, 0.64);
 }
 
 /* ----- TOP 5-EXHIBIT CURATORIAL INDEX STRIP (IMMEDIATELY VISIBLE ABOVE VITRINE) ----- */
@@ -323,9 +323,10 @@
 
 .fig-stage-hint {
   font-size: 10.5px;
-  letter-spacing: 1.4px;
-  color: rgba(246, 241, 231, 0.60);
+  letter-spacing: 1.2px;
+  color: var(--epi-ink-48, rgba(246, 241, 231, 0.62));
   text-align: right;
+  white-space: nowrap;
 }
 
 .fig-canvas-wrap {
@@ -339,7 +340,8 @@
   -webkit-user-select: none;
 }
 
-.fig-canvas-wrap.is-dragging {
+.fig-canvas-wrap.is-dragging,
+.fig-canvas-wrap.is-dragging * {
   cursor: grabbing;
 }
 
@@ -349,6 +351,7 @@
   display: block;
   width: 100%;
   height: 100%;
+  cursor: inherit;
 }
 
 .fig-loader-veil {
@@ -419,10 +422,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   padding: 10px 16px;
   border-top: 1px solid rgba(246, 241, 231, 0.10);
   background: rgba(10, 14, 20, 0.92);
+}
+
+.fig-stage-bar .fig-stage-hint {
+  margin-left: auto;
 }
 
 .fig-stage-controls {
@@ -655,7 +662,7 @@
 .fig-ed-desc {
   font-size: 11px;
   line-height: 1.5;
-  color: rgba(246, 241, 231, 0.62);
+  color: rgba(246, 241, 231, 0.66);
 }
 
 /* Craft Specs 2x2 Grid */
@@ -747,7 +754,7 @@
   font-size: 11px;
   line-height: 1.6;
   letter-spacing: 0.6px;
-  color: rgba(246, 241, 231, 0.58);
+  color: rgba(246, 241, 231, 0.64);
 }
 
 .fig-catalog-fallback {
@@ -772,20 +779,16 @@
   outline-offset: -2px;
 }
 
-/* Explicit cursor cascade override against inspect-stage.css `body.in-epilogue * { cursor: auto !important; }` */
-@media (hover: hover) and (pointer: fine) {
-  body.in-epilogue .fig-canvas-wrap,
-  body.in-epilogue .fig-canvas-wrap canvas { cursor: grab !important; }
-  body.in-epilogue .fig-canvas-wrap.is-dragging,
-  body.in-epilogue .fig-canvas-wrap.is-dragging * { cursor: grabbing !important; }
-  body.in-epilogue .fig-shop-section button,
-  body.in-epilogue .fig-shop-section button * { cursor: pointer !important; }
-}
-
 /* ----- RESPONSIVE BREAKPOINTS ----- */
 @media (max-width: 1380px) {
   .fig-finish-grid.is-four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1180px) {
+  .fig-stage-bar .fig-stage-hint {
+    display: none;
   }
 }
 
@@ -837,18 +840,25 @@
     letter-spacing: 1px;
   }
   .fig-stage-viewport {
-    min-height: 330px;
-    height: 340px;
+    min-height: 0;
+    height: auto;
+  }
+  .fig-stage-viewport::before {
+    display: none;
   }
   .fig-canvas-wrap {
-    min-height: 330px;
+    min-height: 310px;
+    height: 310px;
   }
   .fig-stage-top {
-    top: 16px;
-    left: 16px;
-    right: 16px;
+    position: static;
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(246, 241, 231, 0.09);
+    background: rgba(10, 14, 20, 0.65);
     flex-wrap: wrap;
+    align-items: center;
     row-gap: 6px;
+    pointer-events: auto;
   }
   .fig-stage-top-right {
     align-items: flex-start;
@@ -897,9 +907,21 @@
 @media (max-width: 640px), (pointer: coarse) {
   .fig-ctrl-btn {
     height: 44px;
+    min-width: 44px;
   }
   .fig-ctrl-icon {
     min-width: 44px;
+  }
+  .fig-finish-btn {
+    min-height: 44px;
+  }
+  .fig-retry-btn {
+    min-height: 44px;
+    align-items: center;
+  }
+  .fig-cta-primary,
+  .fig-cta-secondary {
+    min-height: 44px;
   }
 }
 
