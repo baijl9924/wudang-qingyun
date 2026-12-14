@@ -543,6 +543,8 @@ export function buildThreeHeavenGates({
         float a = ex * ey * 0.78;
         if (a < 0.01) discard;
         gl_FragColor = vec4(vec3(0.02, 0.02, 0.02), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -1616,8 +1618,8 @@ export function buildThreeHeavenGates({
           shadowParts.push(rm);
         }
 
-        // Twin Warm Glowing Palace Wall-Bracket Sconces centered cleanly on the widened terracotta piers flanking Santianmen's arch!
-        addWallBracketLantern(sd * 3.84, 6.55, halfD + 0.14, 0.98);
+        // Twin Warm Glowing Palace Wall-Bracket Sconces mounted flush on s3PlasterFacade (z = halfD + 0.06 = 0.83) flanking Santianmen's arch!
+        addWallBracketLantern(sd * 3.84, 6.55, halfD + 0.06, 0.98);
       }
 
       // === Lower Imperial Pavilion Story (compact stately Ming proportions keeping double-eave roof 100% framed through Ertianmen!) ===

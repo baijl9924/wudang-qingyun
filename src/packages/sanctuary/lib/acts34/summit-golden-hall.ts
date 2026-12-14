@@ -142,7 +142,12 @@ export function attachTianzhuGoldenHall3D({
     cv.width = 256;
     cv.height = 384;
     const ctx = cv.getContext('2d');
-    if (ctx) {
+    const paint = (): void => {
+      if (!ctx) return;
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
       // Deep aged dark-bronze lacquer field integrated cleanly with the upper clerestory (antique chased bronze, NOT pasted neon!)
       const bg = ctx.createLinearGradient(0, 0, 0, 384);
       bg.addColorStop(0, '#18100a');
@@ -160,7 +165,8 @@ export function attachTianzhuGoldenHall3D({
       // Dignified Ming vertical calligraphy '金 殿' in weathered antique burnished gold
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '700 108px "KaiTi", "STKaiti", "Songti SC", "SimSun", serif';
+      ctx.font =
+        '700 108px "WudangKai", "WudangSerif", "KaiTi", "STKaiti", "Songti SC", "SimSun", serif';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.90)';
       ctx.shadowBlur = 8;
       ctx.shadowOffsetX = 3;
@@ -172,11 +178,20 @@ export function attachTianzhuGoldenHall3D({
       ctx.fillStyle = gTxt;
       ctx.fillText('金', 128, 128);
       ctx.fillText('殿', 128, 262);
-    }
+    };
+    paint();
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     tex.needsUpdate = true;
+    if (document.fonts?.ready) {
+      document.fonts.ready
+        .then(() => {
+          paint();
+          tex.needsUpdate = true;
+        })
+        .catch(() => {});
+    }
     return tex;
   };
   const plaqueTex = makeImperialPlaqueTexture();

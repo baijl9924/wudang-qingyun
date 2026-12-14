@@ -106,10 +106,11 @@ function buildNormalCanvasFromHeight(
   strength: number,
   wrapX = true,
   wrapY = true,
+  targetCanvas?: HTMLCanvasElement,
 ): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = H;
+  const cv = targetCanvas ?? document.createElement('canvas');
+  if (cv.width !== W) cv.width = W;
+  if (cv.height !== H) cv.height = H;
   const ctx = cv.getContext('2d');
   if (!ctx) return cv;
   const img = ctx.createImageData(W, H);
@@ -515,97 +516,111 @@ function makeMingBronzeCenserMaps(maxAniso = 4): PbrThreeMapSet {
   const ctx = relCv.getContext('2d');
   if (!ctx) return createBlankMapSet([64, 50, 34]);
 
-  ctx.fillStyle = '#4a4a4a';
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.fillStyle = '#c0c0c0';
-  ctx.fillRect(0, 44, W, 6);
-  ctx.fillRect(0, 74, W, 5);
-  ctx.fillRect(0, 178, W, 6);
-  ctx.fillRect(0, 204, W, 5);
-
-  ctx.strokeStyle = '#bcbcbc';
-  ctx.lineWidth = 2.4;
-  for (let x = 4; x < W; x += 24) {
-    ctx.strokeRect(x, 53, 18, 17);
-    ctx.strokeRect(x + 4, 57, 10, 9);
-    ctx.strokeRect(x, 187, 18, 13);
-  }
-  ctx.fillStyle = '#d8d8d8';
-  for (let x = 12; x < W; x += 24) {
-    ctx.beginPath();
-    ctx.arc(x, 224, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = '#f0f0f0';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '700 44px "WudangSerif", "Noto Serif SC", "Songti SC", Georgia, serif';
-  for (const cx of [W * 0.25, W * 0.75]) {
-    ctx.fillText('紫  霄  宮', cx, 128);
-  }
-
-  const relData = ctx.getImageData(0, 0, W, H).data;
   const hBuf = new Float32Array(W * H);
   const diffCv = document.createElement('canvas');
   const rghCv = document.createElement('canvas');
-  diffCv.width = rghCv.width = W;
-  diffCv.height = rghCv.height = H;
+  const norCv = document.createElement('canvas');
+  diffCv.width = rghCv.width = norCv.width = W;
+  diffCv.height = rghCv.height = norCv.height = H;
   const dCtx = diffCv.getContext('2d');
   const gCtx = rghCv.getContext('2d');
   if (!dCtx || !gCtx) return createBlankMapSet([64, 50, 34]);
 
-  const dImg = dCtx.createImageData(W, H);
-  const gImg = gCtx.createImageData(W, H);
+  const bake = (): void => {
+    ctx.fillStyle = '#4a4a4a';
+    ctx.fillRect(0, 0, W, H);
 
-  for (let y = 0; y < H; y++) {
-    const v = y / H;
-    for (let x = 0; x < W; x++) {
-      const u = x / W;
-      const idx = (y * W + x) * 4;
-      const rel = (relData[idx] ?? 0) / 255.0;
-      const castGrain =
-        vnoise(u * 24, v * 12, 24, 12) * 0.55 + vnoise(u * 64, v * 32, 64, 32) * 0.45;
-      const patinaNoise = vnoise(u * 10 + 3.1, v * 6 + 1.7, 10, 6);
-      hBuf[y * W + x] = rel * 0.8 + castGrain * 0.2;
+    ctx.fillStyle = '#c0c0c0';
+    ctx.fillRect(0, 44, W, 6);
+    ctx.fillRect(0, 74, W, 5);
+    ctx.fillRect(0, 178, W, 6);
+    ctx.fillRect(0, 204, W, 5);
 
-      const isRelief = Math.max(0, Math.min(1, (rel - 0.42) / 0.48));
-      const verdigris =
-        (1.0 - isRelief) * Math.max(0, patinaNoise - 0.52) * 1.45 * (0.45 + 0.55 * v);
-
-      let r = 64 + (castGrain - 0.5) * 16;
-      let g = 50 + (castGrain - 0.5) * 14;
-      let b = 34 + (castGrain - 0.5) * 10;
-      r = r * (1 - verdigris) + 62 * verdigris;
-      g = g * (1 - verdigris) + 98 * verdigris;
-      b = b * (1 - verdigris) + 86 * verdigris;
-      r = r * (1 - isRelief) + 188 * isRelief;
-      g = g * (1 - isRelief) + 150 * isRelief;
-      b = b * (1 - isRelief) + 86 * isRelief;
-
-      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(r)));
-      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(g)));
-      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(b)));
-      dImg.data[idx + 3] = 255;
-
-      const rough = Math.min(
-        0.92,
-        Math.max(0.24, 0.58 - isRelief * 0.28 + verdigris * 0.26 + (0.5 - castGrain) * 0.12),
-      );
-      const rv = Math.round(rough * 255);
-      gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
-      gImg.data[idx + 3] = 255;
+    ctx.strokeStyle = '#bcbcbc';
+    ctx.lineWidth = 2.4;
+    for (let x = 4; x < W; x += 24) {
+      ctx.strokeRect(x, 53, 18, 17);
+      ctx.strokeRect(x + 4, 57, 10, 9);
+      ctx.strokeRect(x, 187, 18, 13);
     }
-  }
-  dCtx.putImageData(dImg, 0, 0);
-  gCtx.putImageData(gImg, 0, 0);
-  const norCv = buildNormalCanvasFromHeight(hBuf, W, H, 5.2, true, false);
-  return {
-    map: toTex(diffCv, true, maxAniso, true),
-    normalMap: toTex(norCv, false, maxAniso, true),
-    roughnessMap: toTex(rghCv, false, maxAniso, true),
+    ctx.fillStyle = '#d8d8d8';
+    for (let x = 12; x < W; x += 24) {
+      ctx.beginPath();
+      ctx.arc(x, 224, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#f0f0f0';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 44px "WudangSerif", "Noto Serif SC", "Songti SC", Georgia, serif';
+    for (const cx of [W * 0.25, W * 0.75]) {
+      ctx.fillText('紫  霄  宮', cx, 128);
+    }
+
+    const relData = ctx.getImageData(0, 0, W, H).data;
+    const dImg = dCtx.createImageData(W, H);
+    const gImg = gCtx.createImageData(W, H);
+
+    for (let y = 0; y < H; y++) {
+      const v = y / H;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        const idx = (y * W + x) * 4;
+        const rel = (relData[idx] ?? 0) / 255.0;
+        const castGrain =
+          vnoise(u * 24, v * 12, 24, 12) * 0.55 + vnoise(u * 64, v * 32, 64, 32) * 0.45;
+        const patinaNoise = vnoise(u * 10 + 3.1, v * 6 + 1.7, 10, 6);
+        hBuf[y * W + x] = rel * 0.8 + castGrain * 0.2;
+
+        const isRelief = Math.max(0, Math.min(1, (rel - 0.42) / 0.48));
+        const verdigris =
+          (1.0 - isRelief) * Math.max(0, patinaNoise - 0.52) * 1.45 * (0.45 + 0.55 * v);
+
+        let r = 64 + (castGrain - 0.5) * 16;
+        let g = 50 + (castGrain - 0.5) * 14;
+        let b = 34 + (castGrain - 0.5) * 10;
+        r = r * (1 - verdigris) + 62 * verdigris;
+        g = g * (1 - verdigris) + 98 * verdigris;
+        b = b * (1 - verdigris) + 86 * verdigris;
+        r = r * (1 - isRelief) + 188 * isRelief;
+        g = g * (1 - isRelief) + 150 * isRelief;
+        b = b * (1 - isRelief) + 86 * isRelief;
+
+        dImg.data[idx] = Math.min(255, Math.max(0, Math.round(r)));
+        dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(g)));
+        dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(b)));
+        dImg.data[idx + 3] = 255;
+
+        const rough = Math.min(
+          0.92,
+          Math.max(0.24, 0.58 - isRelief * 0.28 + verdigris * 0.26 + (0.5 - castGrain) * 0.12),
+        );
+        const rv = Math.round(rough * 255);
+        gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
+        gImg.data[idx + 3] = 255;
+      }
+    }
+    dCtx.putImageData(dImg, 0, 0);
+    gCtx.putImageData(gImg, 0, 0);
+    buildNormalCanvasFromHeight(hBuf, W, H, 5.2, true, false, norCv);
   };
+
+  bake();
+  const map = toTex(diffCv, true, maxAniso, true);
+  const normalMap = toTex(norCv, false, maxAniso, true);
+  const roughnessMap = toTex(rghCv, false, maxAniso, true);
+  if (document.fonts?.ready) {
+    document.fonts.ready
+      .then(() => {
+        bake();
+        map.needsUpdate = true;
+        normalMap.needsUpdate = true;
+        roughnessMap.needsUpdate = true;
+      })
+      .catch(() => {});
+  }
+  return { map, normalMap, roughnessMap };
 }
 
 /* ============================================================================
@@ -911,6 +926,8 @@ export function buildMingBronzeCenser({
         float glow = exp(-r * r * 2.8) * breath;
         vec3 col = mix(vec3(0.86, 0.30, 0.08), vec3(1.0, 0.74, 0.34), glow * 0.7);
         gl_FragColor = vec4(col, clamp(glow * 0.78, 0.0, 0.92));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as CenserEmberShaderMat;
@@ -1045,6 +1062,8 @@ const lanternHaloMatShared = new THREE.ShaderMaterial({
       if (r2 > 1.0) discard;
       float g = exp(-r2 * 3.4) * (1.0 - smoothstep(0.16, 1.0, r2));
       gl_FragColor = vec4(vec3(1.0, 0.64, 0.22), g * 0.34);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }
   `,
 });
@@ -1089,10 +1108,15 @@ export function buildMingCourtyardLantern({
   capFinial.position.y = 1.505;
   headFallback.add(tray, core, capLower, capUpper, capFinial);
 
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), lanternHaloMatShared);
-  halo.position.set(0, 1.24, 0.14);
+  const haloGeo = new THREE.PlaneGeometry(1.15, 1.15);
+  const halo = new THREE.Mesh(haloGeo, lanternHaloMatShared);
+  halo.position.set(0, 1.24, 0);
   halo.renderOrder = 4;
-  grp.add(plinth, plinthCap, stem, headFallback, halo);
+  const haloCross = new THREE.Mesh(haloGeo, lanternHaloMatShared);
+  haloCross.position.set(0, 1.24, 0);
+  haloCross.rotation.y = Math.PI * 0.5;
+  haloCross.renderOrder = 4;
+  grp.add(plinth, plinthCap, stem, headFallback, halo, haloCross);
 
   onMingArchKitReady((kit) => {
     headFallback.visible = false;

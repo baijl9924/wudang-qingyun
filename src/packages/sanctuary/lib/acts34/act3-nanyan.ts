@@ -416,16 +416,19 @@ export function buildAct3Nanyan({
     museumGlassGroup.add(glassMesh);
 
     // Slim dark oxidized antique-bronze museum frame molding capping bright tan edges
-    const bT = 0.082;
-    const fD = 0.105;
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(fD, bT, ww + bT * 2), act3IronMat);
-    topBar.position.set(5.688, wy + (wh + bT) * 0.5, wz);
-    const botBar = new THREE.Mesh(new THREE.BoxGeometry(fD, bT, ww + bT * 2), act3IronMat);
-    botBar.position.set(5.688, wy - (wh + bT) * 0.5, wz);
-    const lBar = new THREE.Mesh(new THREE.BoxGeometry(fD, wh, bT), act3IronMat);
-    lBar.position.set(5.688, wy, wz - (ww + bT) * 0.5);
-    const rBar = new THREE.Mesh(new THREE.BoxGeometry(fD, wh, bT), act3IronMat);
-    rBar.position.set(5.688, wy, wz + (ww + bT) * 0.5);
+    // Inset inner reveal by 10mm and expand outer casing by 10mm & depth by 11-19mm so ZERO coplanar Z-fighting occurs against WINDOWS[3..6] bronze frames!
+    const bT = 0.095;
+    const fD = 0.12;
+    const inH = wh - 0.02;
+    const inW = ww - 0.02;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(fD, bT, inW + bT * 2), act3IronMat);
+    topBar.position.set(5.696, wy + (inH + bT) * 0.5, wz);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(fD, bT, inW + bT * 2), act3IronMat);
+    botBar.position.set(5.696, wy - (inH + bT) * 0.5, wz);
+    const lBar = new THREE.Mesh(new THREE.BoxGeometry(fD, inH, bT), act3IronMat);
+    lBar.position.set(5.696, wy, wz - (inW + bT) * 0.5);
+    const rBar = new THREE.Mesh(new THREE.BoxGeometry(fD, inH, bT), act3IronMat);
+    rBar.position.set(5.696, wy, wz + (inW + bT) * 0.5);
     museumFrameParts.push(topBar, botBar, lBar, rBar);
   }
   addMergedByMaterial(museumGlassGroup, museumFrameParts, {
@@ -621,7 +624,7 @@ export function buildAct3Nanyan({
     receiveShadow: true,
     rotY: 0.28,
   });
-  addBox(root, 1.5, 0.72, 1.7, act3VoussoirMat, -6.9, TERRACE3_Y + 1.38, -165.7, {
+  addBox(root, 1.8, 0.86, 2.2, act3VoussoirMat, -6.9, TERRACE3_Y + 1.42, -165.9, {
     receiveShadow: true,
     rotY: 0.14,
   });
@@ -634,7 +637,7 @@ export function buildAct3Nanyan({
   shotAYitianmenPineAnchor.scale.setScalar(1.18);
   const shotAYitianmenUpperPineAnchor = new THREE.Group();
   shotAYitianmenUpperPineAnchor.name = 'ShotAYitianmenUpperCliffPine';
-  shotAYitianmenUpperPineAnchor.position.set(-6.25, TERRACE3_Y + 2.65, -166.9);
+  shotAYitianmenUpperPineAnchor.position.set(-6.35, TERRACE3_Y + 1.5, -165.9);
   shotAYitianmenUpperPineAnchor.rotation.y = -0.38;
   shotAYitianmenUpperPineAnchor.scale.setScalar(0.94);
   root.add(shotAYitianmenPineAnchor, shotAYitianmenUpperPineAnchor);
@@ -644,6 +647,68 @@ export function buildAct3Nanyan({
   shotBBackdropGroup.name = 'ShotBWudangCliffAndPines';
   shotBBackdropGroup.visible = false;
   root.add(shotBBackdropGroup);
+
+  // Sculpted 3D Wudang karst crag anchors grounding all 4 Shot B cliff pines cleanly into solid rock (ZERO floating roots!)
+  for (const crag of [
+    {
+      cx: -11.0,
+      cz: -181.2,
+      rx: 2.35,
+      rz: 2.45,
+      yTop: TERRACE3_Y + 7.95,
+      yBot: TERRACE3_Y - 1.8,
+      segs: 16,
+      tiers: 9,
+      seed: 81.3,
+      taperPow: 0.78,
+      rectPow: 1.6,
+      skewX: -0.9,
+    },
+    {
+      cx: 11.2,
+      cz: -181.7,
+      rx: 2.35,
+      rz: 2.45,
+      yTop: TERRACE3_Y + 8.15,
+      yBot: TERRACE3_Y - 1.8,
+      segs: 16,
+      tiers: 9,
+      seed: 83.7,
+      taperPow: 0.78,
+      rectPow: 1.6,
+      skewX: 0.9,
+    },
+    {
+      cx: -10.2,
+      cz: -189.3,
+      rx: 2.15,
+      rz: 2.25,
+      yTop: TERRACE3_Y + 6.75,
+      yBot: TERRACE3_Y - 1.2,
+      segs: 16,
+      tiers: 9,
+      seed: 86.1,
+      taperPow: 0.82,
+      rectPow: 1.6,
+      skewX: -0.75,
+    },
+    {
+      cx: 10.2,
+      cz: -189.5,
+      rx: 2.15,
+      rz: 2.25,
+      yTop: TERRACE3_Y + 6.95,
+      yBot: TERRACE3_Y - 1.2,
+      segs: 16,
+      tiers: 9,
+      seed: 88.5,
+      taperPow: 0.82,
+      rectPow: 1.6,
+      skewX: 0.75,
+    },
+  ] as const) {
+    addSculptedKarstCrag(shotBBackdropGroup, crag);
+  }
 
   // Outer mountain-pass 3D gnarled Wudang pines crowning the towering sunlit cliffs outside Ertianmen's stone arch!
   const shotBOuterPineL = new THREE.Group();
@@ -720,12 +785,13 @@ export function buildAct3Nanyan({
                   .replace(
                     '#include <begin_vertex>',
                     `#include <begin_vertex>
-                     float swayW = clamp(uv.y, 0.0, 1.0);
+                     float swayW = clamp(1.0 - uv.y, 0.0, 1.0);
                      vPineCrown = swayW;
                      swayW *= swayW;
+                     float swayInv = 1.0 / max(length(modelMatrix[0].xyz), 1.0);
                      float ph = position.x * 0.95 + position.z * 0.75 + position.y * 1.15;
-                     transformed.x += sin(uPineTime * 1.50 + ph) * 0.024 * swayW;
-                     transformed.y += cos(uPineTime * 1.18 + ph * 1.3) * 0.014 * swayW;`,
+                     transformed.x += sin(uPineTime * 1.50 + ph) * 0.020 * swayInv * swayW;
+                     transformed.y += cos(uPineTime * 1.18 + ph * 1.3) * 0.012 * swayInv * swayW;`,
                   )
                   .replace(
                     '#include <worldpos_vertex>',
@@ -741,17 +807,21 @@ export function buildAct3Nanyan({
                     '#include <emissivemap_fragment>',
                     `#include <emissivemap_fragment>
                      // 3D directional morning sun-kissed canopy top vs deep forest-emerald shaded underside!
-                     vec3 pN = normalize(vPineN);
+                     vec3 pN = normalize(vPineN) * (gl_FrontFacing ? 1.0 : -1.0);
                      float sunTop = clamp(dot(pN, normalize(vec3(-0.55, 0.72, 0.42))) * 0.5 + 0.5, 0.0, 1.0);
                      float crownLit = smoothstep(0.22, 0.90, sunTop * 0.65 + vPineCrown * 0.35);
                      float pineDist = length(cameraPosition - vPineW);
-                     float mistLift = smoothstep(16.0, 42.0, pineDist) * 0.22;
-                     vec3 shadowEmerald = vec3(0.025, 0.062, 0.030);
-                     vec3 sunlitOlive = vec3(0.145, 0.225, 0.075);
-                     totalEmissiveRadiance += mix(shadowEmerald, sunlitOlive, crownLit) + vec3(0.14, 0.19, 0.19) * mistLift;`,
+                     float pFd = 0.024 * pineDist;
+                     float fogAtten = exp(-(pFd * pFd));
+                     float twilightAtten = 1.0 - smoothstep(172.0, 188.0, -vPineW.z) * 0.62;
+                     float mistLift = smoothstep(16.0, 42.0, pineDist) * 0.10 * twilightAtten;
+                     vec3 shadowEmerald = vec3(0.015, 0.038, 0.020);
+                     vec3 sunlitOlive = vec3(0.085, 0.135, 0.045);
+                     totalEmissiveRadiance += mix(shadowEmerald, sunlitOlive, crownLit) * fogAtten * twilightAtten
+                                            + vec3(0.08, 0.11, 0.12) * mistLift;`,
                   );
               };
-              m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v7_s3b';
+              m.customProgramCacheKey = () => 'wudang_nanyan_pine_needles_v8_s3b';
               m.needsUpdate = true;
               continue;
             }
@@ -821,31 +891,6 @@ export function buildAct3Nanyan({
     });
     addBox(root, 0.34, 0.08, 0.34, act3VoussoirMat, -5.5, capY, pz);
   }
-  // Crisp soft-edged dark contact-shadow AO pad atop left parapet coping grounding Feishu's paws (eliminates floating sticker look!)
-  const feishuContactAoMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {},
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        float dx = (vUv.x - 0.5) * 2.0;
-        float edgeX = 1.0 - smoothstep(0.32, 1.0, abs(dx));
-        float edgeY = smoothstep(0.0, 0.14, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
-        float a = edgeX * edgeY * 0.78;
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(vec3(0.03, 0.035, 0.03), a);
-      }
-    `,
-  });
-  const feishuShadowStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 6.8), feishuContactAoMat);
-  feishuShadowStrip.rotation.x = -Math.PI * 0.5;
-  feishuShadowStrip.position.set(-5.5, TERRACE3_Y + 0.698, -151.1);
-  root.add(feishuShadowStrip);
 
   // Cantilevered Cliffside Mossy Stone Viewing Balcony strictly OUTSIDE nanyanWalkL (x in [-7.13, -5.59])
   addBox(root, 1.54, 0.28, 5.24, act3AshlarMat, -6.36, TERRACE3_Y + 0.02, -144.6, {
@@ -854,8 +899,14 @@ export function buildAct3Nanyan({
   addBox(root, 2.84, 0.68, 5.04, act3DarkAshlarMat, -5.7, TERRACE3_Y - 0.46, -144.6);
 
   // Warm Glowing Wall-Bracket Palace Lantern Sconces flanking artworks along Right Cinnabar Gallery (matches act3_target_a!)
-  for (const lz of [-143.8, -152.6, -153.8, -159.2] as const) {
-    buildMinimalLantern(5.44, TERRACE3_Y + 3.52, lz, 0.92, false, 1);
+  // Mount pilaster lanterns (-143.8, -152.6) flush on x=5.67 stone pilaster face, and wall lanterns (-153.8, -159.2) flush on x=5.76 plaster face!
+  for (const [lx, lz, wallFaceX] of [
+    [5.36, -143.8, 5.67],
+    [5.36, -152.6, 5.67],
+    [5.44, -153.8, 5.76],
+    [5.44, -159.2, 5.76],
+  ] as const) {
+    buildMinimalLantern(lx, TERRACE3_Y + 3.52, lz, 0.92, false, 1, root, wallFaceX);
   }
   const teaGlowLight = new THREE.PointLight(0xffcb88, 0.0, 11.0, 1.45);
   teaGlowLight.position.set(4.4, TERRACE3_Y + 2.85, -154.0);
@@ -1072,7 +1123,23 @@ export function buildAct3Nanyan({
     subFg: 'rgba(218, 190, 134, 0.84)',
   });
   addBox(dragonArtifactGroup, 1.24, 0.34, 0.04, act3AntiqueBronzeMat, 0, 1.71, 0.045);
-  addBox(dragonArtifactGroup, 1.16, 0.29, 0.055, dragonPlaqueMat, 0, 1.71, 0.058);
+  addBox(
+    dragonArtifactGroup,
+    1.16,
+    0.29,
+    0.055,
+    [
+      act3AntiqueBronzeMat,
+      act3AntiqueBronzeMat,
+      act3AntiqueBronzeMat,
+      act3AntiqueBronzeMat,
+      dragonPlaqueMat,
+      act3AntiqueBronzeMat,
+    ],
+    0,
+    1.71,
+    0.058,
+  );
 
   // 4) Glossy Peacock-Turquoise Curved Ming Xieshan Shrine Roof (upgrades cleanly to ming_xieshan_roof.glb in browser!)
   const shrineRoofGrp = new THREE.Group();
@@ -1282,12 +1349,22 @@ export function buildAct3Nanyan({
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+        varying vec3 vN;
+        varying vec3 vW;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vW = wp.xyz;
+          vN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uBoost;
         varying vec2 vUv;
+        varying vec3 vN;
+        varying vec3 vW;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vnoise(vec2 p) {
@@ -1301,6 +1378,9 @@ export function buildAct3Nanyan({
         }
 
         void main() {
+          vec3 V = normalize(cameraPosition - vW);
+          float faceFade = smoothstep(0.18, 0.62, abs(dot(normalize(vN), V)));
+          if (faceFade < 0.01) discard;
           float y = vUv.y;
           // Dual interwoven delicate backlit sunlit incense tendrils curling upward
           float sway1 = sin(y * 5.8 - uTime * 1.15) * (0.04 + 0.14 * y)
@@ -1316,7 +1396,8 @@ export function buildAct3Nanyan({
           float wispTex = 0.45 + 0.35 * n1 + 0.20 * n2;
           float edgeX = smoothstep(0.0, 0.22, vUv.x) * smoothstep(0.0, 0.22, 1.0 - vUv.x);
           float env = smoothstep(0.0, 0.14, y) * (1.0 - smoothstep(0.62, 1.0, y)) * edgeX;
-          float alpha = filament * env * wispTex * (${baseOpacity.toFixed(3)} + 0.36 * uBoost);
+          float alpha = filament * env * wispTex * faceFade * (${baseOpacity.toFixed(3)} + 0.36 * uBoost);
+          if (alpha < 0.004) discard;
           vec3 col = mix(vec3(0.95, 0.96, 0.97), vec3(1.0, 0.91, 0.70), 0.38 + 0.42 * uBoost);
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.74));
           #include <tonemapping_fragment>
@@ -1329,14 +1410,22 @@ export function buildAct3Nanyan({
   const incenseSmokeMat = makeIncenseSmokeMat(0.29, 0.018, 0.135);
   const dragonFarSmokeMat = makeIncenseSmokeMat(0.19, 0.014, 0.11);
 
-  // Primary delicate sunlit smoke curling gracefully slightly rightward from the 3D tripod bronze censer incense sticks
-  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.24), incenseSmokeMat);
+  // Primary delicate sunlit smoke curling gracefully slightly rightward from the 3D tripod bronze censer incense sticks (crossed planes prevent edge-on thinning!)
+  const smokeGeo = new THREE.PlaneGeometry(0.56, 1.24);
+  const smokeRibbon = new THREE.Mesh(smokeGeo, incenseSmokeMat);
   smokeRibbon.position.set(0.09, 0.5, 0.04);
   smokeRibbon.rotation.set(-0.05, 0, -0.06);
+  const smokeRibbonCross = new THREE.Mesh(smokeGeo, incenseSmokeMat);
+  smokeRibbonCross.position.set(0.09, 0.5, 0.04);
+  smokeRibbonCross.rotation.set(-0.05, Math.PI * 0.5, -0.06);
   // Secondary whisper-thin wisp rising from the mini bronze burner atop the 3D carved stone dragon head
-  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.68), dragonFarSmokeMat);
+  const farSmokeGeo = new THREE.PlaneGeometry(0.42, 0.68);
+  const farSmokeRibbon = new THREE.Mesh(farSmokeGeo, dragonFarSmokeMat);
   farSmokeRibbon.position.set(0.04, 1.36, -0.44);
-  dragonArtifactGroup.add(smokeRibbon, farSmokeRibbon);
+  const farSmokeRibbonCross = new THREE.Mesh(farSmokeGeo, dragonFarSmokeMat);
+  farSmokeRibbonCross.position.set(0.04, 1.36, -0.44);
+  farSmokeRibbonCross.rotation.y = Math.PI * 0.5;
+  dragonArtifactGroup.add(smokeRibbon, smokeRibbonCross, farSmokeRibbon, farSmokeRibbonCross);
 
   // Clickable bounding plane preserving exact `kind: 'dragon'` hook across the entire archway
   const dragonHit = new THREE.Mesh(
@@ -1556,23 +1645,7 @@ export function buildAct3Nanyan({
       order: -3,
       shotAOnly: true,
     },
-    // Lush dark-emerald canyon pine accent crowning the sheer cliff face beside Yitianmen's left shoulder
-    {
-      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
-      pos: [-10.0, TERRACE3_Y + 3.6, -163.2],
-      rotY: 0.24,
-      w: 8.2,
-      h: 10.4,
-      warmTint: [0.64, 0.8, 0.58],
-      fogScale: 0.18,
-      op: 0.94,
-      mistBaseY: 0.0,
-      mistTopY: 0.14,
-      swayAmp: 0.07,
-      order: -1,
-      shotAOnly: true,
-    },
-    // Flanking deep emerald mountain pines behind Yitianmen's left & right stone shoulders
+    // Flanking deep emerald mountain pines behind Yitianmen's left & right stone shoulders (far from 3D pines -> zero 2D bisection!)
     {
       url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
       pos: [-11.8, TERRACE3_Y + 6.6, -174.5],
@@ -1603,8 +1676,7 @@ export function buildAct3Nanyan({
       order: -2,
       shotAOnly: true,
     },
-    // 3. SHOT B MONUMENTAL GROUNDED SUNLIT GRANITE CLIFFS & LUSH DEEP-EMERALD PINES ON BOTH OUTER PASS CORNERS!
-    //    Positioned cleanly behind the lowered tiled courtyard walls so stratified sunlit limestone cliffs + pines frame BOTH outer sky wedges!
+    // 3. SHOT B MONUMENTAL GROUNDED SUNLIT GRANITE CLIFFS ON BOTH OUTER PASS CORNERS (3D sculpted pines + crags own the pine bands!)
     {
       url: '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
       pos: [-12.2, TERRACE3_Y + 8.6, -183.4],
@@ -1635,78 +1707,26 @@ export function buildAct3Nanyan({
       order: -2,
       shotBOnly: true,
     },
-    // Soft misty sunlit pine-clad mountain ridges framing Santianmen cleanly inside the arch (ZERO floating rock scraps!)
-    {
-      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
-      pos: [-7.4, TERRACE3_Y + 7.2, -187.2],
-      rotY: 0.18,
-      w: 7.8,
-      h: 10.2,
-      warmTint: [0.68, 0.86, 0.6],
-      fogScale: 0.16,
-      op: 0.96,
-      mistBaseY: 0.0,
-      mistTopY: 0.14,
-      swayAmp: 0.06,
-      order: -1,
-      shotBOnly: true,
-    },
-    {
-      url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
-      pos: [7.6, TERRACE3_Y + 7.4, -187.4],
-      rotY: -0.18,
-      w: 8.0,
-      h: 10.4,
-      warmTint: [0.7, 0.88, 0.62],
-      fogScale: 0.16,
-      op: 0.96,
-      mistBaseY: 0.0,
-      mistTopY: 0.14,
-      swayAmp: 0.06,
-      order: -1,
-      shotBOnly: true,
-    },
-    // Outer upper-left & upper-right lush evergreen canopies grounding the towering outer pass cliffs cleanly above the tiled walls!
-    {
-      url: '/real_v7/zixiao_diorama/zixiao_cypress_l.webp',
-      pos: [-11.8, TERRACE3_Y + 8.6, -181.2],
-      rotY: 0.24,
-      w: 9.2,
-      h: 12.0,
-      warmTint: [0.66, 0.85, 0.58],
-      fogScale: 0.12,
-      op: 0.95,
-      mistBaseY: 0.0,
-      mistTopY: 0.1,
-      swayAmp: 0.06,
-      order: -1,
-      shotBOnly: true,
-    },
-    {
-      url: '/real_v7/zixiao_diorama/zixiao_cypress_r.webp',
-      pos: [12.0, TERRACE3_Y + 8.8, -181.4],
-      rotY: -0.24,
-      w: 9.4,
-      h: 12.2,
-      warmTint: [0.68, 0.87, 0.6],
-      fogScale: 0.12,
-      op: 0.95,
-      mistBaseY: 0.0,
-      mistTopY: 0.1,
-      swayAmp: 0.06,
-      order: -1,
-      shotBOnly: true,
-    },
   ];
 
-  const shotAOnlyMeshes: THREE.Mesh[] = [];
+  const shotACutouts: Array<{
+    readonly mesh: THREE.Mesh;
+    readonly mat: THREE.ShaderMaterial;
+    readonly baseOp: number;
+  }> = [];
+  const shotBCutouts: Array<{
+    readonly mesh: THREE.Mesh;
+    readonly mat: THREE.ShaderMaterial;
+    readonly baseOp: number;
+  }> = [];
   const cutoutMats: THREE.ShaderMaterial[] = [];
   for (const cs of canyonCutoutSpecs) {
+    const baseOp = cs.op ?? 0.94;
     const cMat = makeCutoutCliffMat(photoFallbackTex, {
       flipX: cs.flipX ?? false,
       warmTint: cs.warmTint ?? [1.0, 1.0, 0.96],
       fogScale: cs.fogScale ?? 0.3,
-      opacity: cs.op ?? 0.94,
+      opacity: baseOp,
       mistBaseY: cs.mistBaseY ?? 0.02,
       mistTopY: cs.mistTopY ?? 0.24,
       swayAmp: cs.swayAmp ?? 0.0,
@@ -1724,9 +1744,10 @@ export function buildAct3Nanyan({
     m.renderOrder = cs.order ?? -2;
     if (cs.shotBOnly) {
       shotBBackdropGroup.add(m);
+      shotBCutouts.push({ mesh: m, mat: cMat, baseOp });
     } else {
       act3BackdropGroup.add(m);
-      if (cs.shotAOnly) shotAOnlyMeshes.push(m);
+      if (cs.shotAOnly) shotACutouts.push({ mesh: m, mat: cMat, baseOp });
     }
   }
 
@@ -1765,6 +1786,7 @@ export function buildAct3Nanyan({
     },
   ];
 
+  const vistaEntries: Array<{ readonly mat: THREE.ShaderMaterial; readonly baseOp: number }> = [];
   for (const vp of vistaSpecs) {
     const vMat = makePanoramicPhotoMat(photoFallbackTex, {
       flipX: false,
@@ -1779,6 +1801,7 @@ export function buildAct3Nanyan({
       skyKeyMinY: 0.52,
     });
     act3DeferredPhotoBindings.push({ url: vp.url, mat: vMat });
+    vistaEntries.push({ mat: vMat, baseOp: vp.op });
     const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(vp.w, vp.h), vMat);
     vMesh.position.set(vp.pos[0], vp.pos[1], vp.pos[2]);
     vMesh.rotation.y = vp.rotY;
@@ -1950,12 +1973,26 @@ export function buildAct3Nanyan({
     const camX = camPos ? camPos.x : 0;
     museumGlassGroup.visible = camZ < -116.0 && camZ > -165.0 && camX < 3.2;
 
-    // Show Act 3 canyon cliff backdrops cleanly throughout Act 2->3 approach & Stairway 3, hide before Act 4 rim!
-    act3BackdropGroup.visible = camZ < -78.0 && camZ > -177.5;
-    const showShotACliffs = camZ > -161.5 && camZ < -78.0;
-    for (const sm of shotAOnlyMeshes) sm.visible = showShotACliffs;
-    // Shot B sunlit karst cliffs & lush 3D pines frame Ertianmen's arch cleanly, hidden in Shot A and Act 4!
-    shotBBackdropGroup.visible = camZ <= -159.5 && camZ > -179.0;
+    // Smooth Act 3 canyon cliff & Shot B pine backdrop transitions past Santianmen (camZ > -186.5) — ZERO single-frame popping!
+    const act3VistaFade = THREE.MathUtils.smoothstep(camZ, -186.5, -182.0);
+    act3BackdropGroup.visible = camZ < -78.0 && camZ > -186.5;
+    for (const ve of vistaEntries) {
+      ve.mat.uniforms.uOpacity!.value = ve.baseOp * act3VistaFade;
+    }
+    const shotAFade = camZ < -78.0 ? THREE.MathUtils.smoothstep(camZ, -163.5, -159.0) : 0.0;
+    for (const sc of shotACutouts) {
+      sc.mesh.visible = shotAFade > 0.005;
+      sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotAFade;
+    }
+    // Keep Shot B sunlit karst cliffs & lush 3D pines visible past Santianmen (-184.2) until camZ <= -186.5, fading cutouts smoothly!
+    const shotBIn = 1.0 - THREE.MathUtils.smoothstep(camZ, -161.5, -158.0);
+    const shotBOut = THREE.MathUtils.smoothstep(camZ, -186.5, -183.5);
+    const shotBCutoutFade = shotBIn * shotBOut;
+    shotBBackdropGroup.visible = camZ <= -158.0 && camZ > -186.5;
+    for (const sc of shotBCutouts) {
+      sc.mesh.visible = shotBCutoutFade > 0.005;
+      sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotBCutoutFade;
+    }
     for (const cm of cutoutMats) {
       cm.uniforms.uTime!.value = t;
     }

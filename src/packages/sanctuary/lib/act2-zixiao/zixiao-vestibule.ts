@@ -456,6 +456,8 @@ export function buildZixiaoPalaceVestibule({
         float softEdge = 1.0 - smoothstep(0.22, 1.0, r);
         float a = exp(-r * r * 4.2) * softEdge * 0.32 * flick;
         gl_FragColor = vec4(1.0, 0.68, 0.26, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as THREE.ShaderMaterial & { uniforms: { uTime: THREE.IUniform<number> } };
@@ -466,8 +468,10 @@ export function buildZixiaoPalaceVestibule({
     { x: -1.68, z: -101.45, y: 8.38 },
     { x: 1.68, z: -101.45, y: 8.38 },
   ];
+  const haloGeo = new THREE.PlaneGeometry(2.5, 2.5);
   for (const lc of lanternCoords) {
-    const rodLen = Math.max(0.4, CEIL_Y - lc.y - 0.45);
+    // Anchor rod top cleanly into ceilSlab bottom (CEIL_Y - 0.02 -> rodTop = lc.y + 0.36 + rodLen = CEIL_Y - 0.01)
+    const rodLen = Math.max(0.4, CEIL_Y - lc.y - 0.37);
     const lan = buildMingPalaceSilkLantern({
       darkBronzeMat,
       bronzeMat,
@@ -476,10 +480,14 @@ export function buildZixiaoPalaceVestibule({
       rodLen,
     });
     lan.position.set(lc.x, lc.y, lc.z);
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), lanternGlowMat);
-    halo.position.set(lc.x, lc.y + 0.03, lc.z + 0.02);
+    const halo = new THREE.Mesh(haloGeo, lanternGlowMat);
+    halo.position.set(lc.x, lc.y + 0.03, lc.z);
     halo.renderOrder = 2;
-    group.add(lan, halo);
+    const haloCross = new THREE.Mesh(haloGeo, lanternGlowMat);
+    haloCross.position.set(lc.x, lc.y + 0.03, lc.z);
+    haloCross.rotation.y = Math.PI * 0.5;
+    haloCross.renderOrder = 2;
+    group.add(lan, halo, haloCross);
   }
 
   const hallFloor = new THREE.Mesh(
@@ -499,12 +507,31 @@ export function buildZixiaoPalaceVestibule({
     group.add(runnerTrim);
   }
 
-  const floorGlowMat = new THREE.MeshBasicMaterial({
-    color: 0xd89142,
+  const floorGlowMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.14,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vec2 c = (vUv - 0.5) * 2.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float g = exp(-r2 * 2.6) * (1.0 - smoothstep(0.20, 1.0, r2));
+        float a = g * 0.22;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(vec3(0.85, 0.57, 0.26), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
   });
   const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 7.2), floorGlowMat);
   floorGlow.rotation.x = -Math.PI / 2;

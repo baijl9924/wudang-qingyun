@@ -58,7 +58,8 @@ function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '武当皇家道�
   cv.width = W;
   cv.height = H;
   const ctx = cv.getContext('2d');
-  if (ctx) {
+  const paint = (): void => {
+    if (!ctx) return;
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#0e0b09');
     grad.addColorStop(0.5, '#080605');
@@ -88,11 +89,20 @@ function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '武当皇家道�
     ctx.font = '500 32px "WudangSerif", "Noto Serif SC", "Songti SC", serif';
     ctx.fillStyle = 'rgba(218, 188, 126, 0.80)';
     ctx.fillText(sub, W * 0.5, H * 0.78);
-  }
+  };
+  paint();
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  if (document.fonts?.ready) {
+    document.fonts.ready
+      .then(() => {
+        paint();
+        tex.needsUpdate = true;
+      })
+      .catch(() => {});
+  }
   return tex;
 }
 
@@ -264,6 +274,8 @@ export function buildZixiaoMountainGateFacade({
         // Soft atmospheric warm amber glow halo (ZERO sharp white-orange starburst spike!)
         float g = exp(-r2 * 2.1) * (1.0 - smoothstep(0.10, 1.0, r2));
         gl_FragColor = vec4(vec3(1.0, 0.56, 0.14), g * 0.34);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -302,11 +314,15 @@ export function buildZixiaoMountainGateFacade({
     const lanTas = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.048, 0.3, 6), redWallMat);
     lanTas.position.y = -0.46;
     lanHeadFallback.add(lanCap, lanRim, lanCore, lanBot, lanTas);
-    const lanHalo = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.56), gateLanternHaloMat);
-    lanHalo.position.set(bx, by, bz + 0.05);
+    const lanHaloGeo = new THREE.PlaneGeometry(1.56, 1.56);
+    const lanHalo = new THREE.Mesh(lanHaloGeo, gateLanternHaloMat);
+    lanHalo.position.set(bx, by, bz);
+    const lanHaloCross = new THREE.Mesh(lanHaloGeo, gateLanternHaloMat);
+    lanHaloCross.position.set(bx, by, bz);
+    lanHaloCross.rotation.y = Math.PI * 0.5;
     const sconceLight = new THREE.PointLight(0xff9630, 2.4, 5.4, 1.6);
     sconceLight.position.set(bx, by, bz + 0.3);
-    grp.add(arm, brace, lanHeadFallback, lanHalo, sconceLight);
+    grp.add(arm, brace, lanHeadFallback, lanHalo, lanHaloCross, sconceLight);
 
     onMingArchKitReady((kit) => {
       lanHeadFallback.visible = false;
@@ -423,8 +439,8 @@ export function buildZixiaoMountainGateFacade({
       const bx = sd * (7.15 + k * 2.75);
       const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.34), slateWallMat);
       corbel.position.set(bx, TERRACE2_Y - 0.32, RETAIN_FRONT_Z + 0.06);
-      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.42), basaltMat);
-      pCap.position.set(bx, TERRACE2_Y + 0.04, RETAIN_FRONT_Z + 0.08);
+      const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.44), basaltMat);
+      pCap.position.set(bx, TERRACE2_Y + 0.01, RETAIN_FRONT_Z + 0.08);
       grp.add(corbel, pCap);
     }
 
@@ -442,7 +458,7 @@ export function buildZixiaoMountainGateFacade({
     const balFinialCoords: Array<readonly [number, number, number]> = [];
     for (let k = 0; k <= 3; k++) {
       const px = sd * (7.15 + k * 2.75);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.22), basaltMat);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.78, 0.24), basaltMat);
       post.position.set(px, balY + 0.39, RETAIN_FRONT_Z - 0.16);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.048, 0.26), bronzeMat);
       cap.position.set(px, balY + 0.8, RETAIN_FRONT_Z - 0.16);
@@ -495,14 +511,14 @@ export function buildZixiaoMountainGateFacade({
     wingWall.position.set(wwMidX, TERRACE2_Y + wwH * 0.5, WING_WALL_Z);
     wingWall.castShadow = true;
     wingWall.receiveShadow = true;
-    const wingDado = new THREE.Mesh(new THREE.BoxGeometry(wwLen + 0.08, 0.78, 0.6), slateWallMat);
+    const wingDado = new THREE.Mesh(new THREE.BoxGeometry(wwLen + 0.08, 0.78, 0.62), slateWallMat);
     wingDado.position.set(wwMidX, TERRACE2_Y + 0.39, WING_WALL_Z);
     const wingGold = new THREE.Mesh(new THREE.BoxGeometry(wwLen, 0.036, 0.54), bronzeMat);
     wingGold.position.set(wwMidX, TERRACE2_Y + wwH - 0.26, WING_WALL_Z);
     grp.add(wingWall, wingDado, wingGold);
 
     for (const wx of [9.0, 11.6, 13.85]) {
-      const wp = new THREE.Mesh(new THREE.BoxGeometry(0.26, wwH, 0.6), slateWallMat);
+      const wp = new THREE.Mesh(new THREE.BoxGeometry(0.26, wwH, 0.58), slateWallMat);
       wp.position.set(sd * wx, TERRACE2_Y + wwH * 0.5, WING_WALL_Z);
       grp.add(wp);
     }

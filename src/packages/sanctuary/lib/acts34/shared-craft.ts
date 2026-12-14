@@ -215,6 +215,7 @@ export interface Acts34SharedCraft {
     onPost?: boolean,
     wallMountSide?: number,
     parent?: THREE.Object3D,
+    wallFaceX?: number,
   ): THREE.Group;
   makePanoramicPhotoMat(tex: THREE.Texture, options?: PanoramicPhotoOptions): THREE.ShaderMaterial;
   makeCutoutCliffMat(tex: THREE.Texture, options?: CutoutCliffOptions): THREE.ShaderMaterial;
@@ -595,8 +596,8 @@ export function createActs34SharedCraft({
           // Tight localized fiery ember-amber lantern light pools (keeps foreground arch jambs cool weathered charcoal — ZERO mustard-tan wash!)
           vec3 dE1 = vW - vec3(-3.04, 14.12, -170.56);
           vec3 dE2 = vW - vec3( 3.04, 14.12, -170.56);
-          vec3 dS1 = vW - vec3(-2.92, 16.87, -183.10);
-          vec3 dS2 = vW - vec3( 2.92, 16.87, -183.10);
+          vec3 dS1 = vW - vec3(-3.84, 18.25, -182.96);
+          vec3 dS2 = vW - vec3( 3.84, 18.25, -182.96);
           vec3 dY1 = vW - vec3(-4.38, 10.22, -162.65);
           vec3 dY2 = vW - vec3( 4.38, 10.22, -162.65);
           float eLampTight = exp(-dot(dE1, dE1) * 2.15) + exp(-dot(dE2, dE2) * 2.15);
@@ -808,8 +809,8 @@ export function createActs34SharedCraft({
         vec3 eR = vW - vec3( 3.04, 14.12, -170.56);
         float eGlow = (exp(-dot(eL, eL) * 1.45) + exp(-dot(eR, eR) * 1.45)) * 0.96
                     + (1.0 / (1.0 + dot(eL, eL) * 5.2) + 1.0 / (1.0 + dot(eR, eR) * 5.2)) * 0.62;
-        vec3 sL = vW - vec3(-2.92, 16.87, -183.10);
-        vec3 sR = vW - vec3( 2.92, 16.87, -183.10);
+        vec3 sL = vW - vec3(-3.84, 18.25, -182.96);
+        vec3 sR = vW - vec3( 3.84, 18.25, -182.96);
         float sGlow = (exp(-dot(sL, sL) * 2.35) + exp(-dot(sR, sR) * 2.35)) * 0.94
                     + (1.0 / (1.0 + dot(sL, sL) * 6.5) + 1.0 / (1.0 + dot(sR, sR) * 6.5)) * 0.55;
         vec3 g1 = vW - vec3(5.55, 12.65, -143.8);
@@ -1266,6 +1267,8 @@ export function createActs34SharedCraft({
         vec3 col = mix(edgeAmber, midGold, smoothstep(0.08, 0.62, candleHeart));
         col = mix(col, hotFlame, smoothstep(0.58, 0.96, candleHeart));
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -1838,6 +1841,7 @@ export function createActs34SharedCraft({
     paint();
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = bsMaps?.diff?.anisotropy || 4;
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready
         .then(() => {
@@ -1849,10 +1853,11 @@ export function createActs34SharedCraft({
 
     return new THREE.MeshStandardMaterial({
       map: tex,
+      emissiveMap: tex,
       roughness: 0.36,
       metalness: 0.45,
-      emissive: 0x261d10,
-      emissiveIntensity: 0.22,
+      emissive: new THREE.Color(0xc89a4a),
+      emissiveIntensity: 0.24,
     });
   }
 
@@ -1867,6 +1872,7 @@ export function createActs34SharedCraft({
     onPost = false,
     wallMountSide = 0,
     parent: THREE.Object3D = root,
+    wallFaceX?: number,
   ): THREE.Group {
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
@@ -1875,18 +1881,22 @@ export function createActs34SharedCraft({
     }
     const ly = onPost ? 1.16 * scale : 0;
     if (wallMountSide !== 0) {
-      const wallX = wallMountSide > 0 ? 5.76 - x : -5.76 - x;
+      const targetWallX = wallFaceX ?? (wallMountSide > 0 ? 5.76 : -5.76);
+      const wallX = targetWallX - x;
+      const wallDir = Math.sign(wallMountSide);
       const reach = Math.abs(wallX);
+      // Flush wall backplate spanning cleanly from lower brace (-0.28) to upper hook bar (+0.36)
       addBox(
         grp,
         0.04 * scale,
-        0.48 * scale,
+        0.72 * scale,
         0.14 * scale,
         darkBronzeMat,
-        wallX,
+        wallX - wallDir * 0.02 * scale,
         ly + 0.04 * scale,
         0,
       );
+      // Upper hook arm supporting sculpted palace_lantern_frame crown (maxY = +0.366 * 1.05) cleanly above body
       addBox(
         grp,
         reach + 0.04 * scale,
@@ -1894,9 +1904,10 @@ export function createActs34SharedCraft({
         0.042 * scale,
         darkBronzeMat,
         wallX * 0.5,
-        ly + 0.19 * scale,
+        ly + 0.36 * scale,
         0,
       );
+      // Lower brace arm cradling sculpted palace_lantern_frame base (minY = -0.295 * 1.05) without piercing core
       addBox(
         grp,
         reach + 0.02 * scale,
@@ -1904,21 +1915,24 @@ export function createActs34SharedCraft({
         0.036 * scale,
         gildedHairlineMat,
         wallX * 0.5,
-        ly - 0.16 * scale,
+        ly - 0.28 * scale,
         0,
       );
-      const braceLen = Math.hypot(reach * 0.72, 0.24 * scale);
+      // Compact diagonal wall strut tucked strictly near the backplate (never entering the lantern core!)
+      const strutDx = reach * 0.45;
+      const strutDy = 0.18 * scale;
+      const braceLen = Math.hypot(strutDx, strutDy);
       addBox(
         grp,
         braceLen,
         0.022 * scale,
         0.026 * scale,
         darkBronzeMat,
-        wallX * 0.64,
-        ly + 0.05 * scale,
+        wallX - wallDir * strutDx * 0.5,
+        ly + 0.27 * scale,
         0,
         {
-          rotZ: (wallMountSide > 0 ? 1 : -1) * Math.atan2(0.24 * scale, reach * 0.72),
+          rotZ: -wallDir * Math.atan2(strutDy, strutDx),
         },
       );
     }
@@ -1949,7 +1963,8 @@ export function createActs34SharedCraft({
     onMingArchKitReady((kit) => {
       headFallback.visible = false;
       const sculpted = new THREE.Group();
-      sculpted.position.y = ly + (onPost ? 0.04 * scale : 0);
+      // palace_lantern_frame has minY = -0.295 -> seat bottom cleanly onto post top (1.045 * scale)
+      sculpted.position.y = onPost ? 1.33 * scale : ly;
       sculpted.scale.setScalar(scale * 1.05);
       const frameMesh = new THREE.Mesh(kit.palaceLanternFrame, darkBronzeMat);
       const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberLanternMat);
@@ -2291,10 +2306,13 @@ export function createActs34SharedCraft({
           float corridorFade = (uClipRightX < 500.0 ? (1.0 - smoothstep(uClipRightX - 2.6, uClipRightX, vW.x)) : 1.0)
                              * (uClipLeftX > -500.0 ? smoothstep(uClipLeftX, uClipLeftX + 2.6, vW.x) : 1.0);
           float crown = smoothstep(0.14, 0.88, vUv.y);
-          // Linear-calibrated sculptural sunlit cloud contrast (cool azure-slate base -> luminous sunlit rim!)
-          vec3 belly = mix(vec3(0.42, 0.54, 0.66), vec3(0.64, 0.50, 0.44), uWarm);
+          // Linear-calibrated sculptural sunlit cloud contrast harmonized with live act fog color!
+          vec3 baseBelly = mix(vec3(0.42, 0.54, 0.66), vec3(0.64, 0.50, 0.44), uWarm);
+          vec3 belly = mix(baseBelly, uFogColor * 0.88, 0.42);
           vec3 litTop = mix(vec3(1.04, 1.02, 0.98), vec3(1.10, 0.92, 0.66), uWarm);
           vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, litTop, crown);
+          float distFog = smoothstep(22.0, 95.0, camDist) * 0.52;
+          col = mix(col, uFogColor, distFog);
           float alpha = clamp(s.a * uStrength * nearFade * faceFade * uvEdge * floorFade * corridorFade, 0.0, 0.84);
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(col, alpha);
