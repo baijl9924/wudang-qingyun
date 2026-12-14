@@ -600,6 +600,7 @@ export function createAtlasAndRoutesController({
   // Bind gallery stage interactions (click center -> lightbox, click side -> glide, drag -> scrub!)
   if (wcatStageEl) {
     let stageDrag = false;
+    let stagePointerId: number | null = null;
     let stageStartX = 0;
     let stageStartTarget = 0;
     let stageMoved = 0;
@@ -608,7 +609,9 @@ export function createAtlasAndRoutesController({
       const e = ev as PointerEvent;
       if (e.target instanceof Element && e.target.closest('.wcat-arrow')) return;
       if (e.button !== undefined && e.button !== 0) return;
+      if (stageDrag || e.isPrimary === false) return;
       stageDrag = true;
+      stagePointerId = e.pointerId ?? 0;
       stageStartX = e.clientX;
       stageStartTarget = catTarget;
       stageMoved = 0;
@@ -621,7 +624,7 @@ export function createAtlasAndRoutesController({
         'pointermove',
         (ev) => {
           const e = ev as PointerEvent;
-          if (!stageDrag || !atlasItems.length) return;
+          if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId || !atlasItems.length) return;
           const dx = e.clientX - stageStartX;
           stageMoved = Math.max(stageMoved, Math.abs(dx));
           catTarget = Math.max(
@@ -633,9 +636,11 @@ export function createAtlasAndRoutesController({
         { passive: true },
       );
 
-      const endStageDrag = (): void => {
-        if (!stageDrag) return;
+      const endStageDrag = (ev: Event): void => {
+        const e = ev as PointerEvent;
+        if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId) return;
         stageDrag = false;
+        stagePointerId = null;
         wcatStageEl.classList.remove('is-drag');
         if (stageMoved >= 8) {
           catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catTarget)));
@@ -693,6 +698,7 @@ export function createAtlasAndRoutesController({
   // Bind altitude comb ruler scrubbing
   if (wcatRulerEl) {
     let rulerDrag = false;
+    let rulerPointerId: number | null = null;
     const scrubFromClientX = (clientX: number, commit = true): void => {
       if (!atlasItems.length) return;
       const rect = wcatRulerEl.getBoundingClientRect();
@@ -715,13 +721,17 @@ export function createAtlasAndRoutesController({
     };
 
     listen(wcatRulerEl, 'pointermove', (ev) => {
-      scrubFromClientX((ev as PointerEvent).clientX, rulerDrag);
+      const e = ev as PointerEvent;
+      const ownsDrag = rulerDrag && (e.pointerId ?? 0) === rulerPointerId;
+      scrubFromClientX(e.clientX, ownsDrag);
     });
     listen(wcatRulerEl, 'pointerdown', (ev) => {
       const e = ev as PointerEvent;
       if (e.button !== undefined && e.button !== 0) return;
+      if (rulerDrag || e.isPrimary === false) return;
       e.preventDefault();
       rulerDrag = true;
+      rulerPointerId = e.pointerId ?? 0;
       wcatRulerEl.classList.add('is-drag');
       try {
         wcatRulerEl.setPointerCapture(e.pointerId);
@@ -732,8 +742,9 @@ export function createAtlasAndRoutesController({
     });
     const endRuler = (ev: Event): void => {
       const e = ev as PointerEvent;
-      if (!rulerDrag) return;
+      if (!rulerDrag || (e.pointerId ?? 0) !== rulerPointerId) return;
       rulerDrag = false;
+      rulerPointerId = null;
       wcatRulerEl.classList.remove('is-drag');
       try {
         wcatRulerEl.releasePointerCapture(e.pointerId);

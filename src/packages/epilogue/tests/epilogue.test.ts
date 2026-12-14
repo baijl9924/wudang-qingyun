@@ -817,4 +817,59 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       restoreImage();
     }
   });
+
+  it('ignores a second pointer during gallery stage drag (pointerId ownership)', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+
+    const mkPointer = (
+      type: string,
+      pointerId: number,
+      clientX: number,
+      isPrimary: boolean,
+    ): MouseEvent => {
+      const ev = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX });
+      Object.defineProperty(ev, 'pointerId', { value: pointerId });
+      Object.defineProperty(ev, 'isPrimary', { value: isPrimary });
+      return ev;
+    };
+
+    try {
+      const atelier = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelier.ensureEpiloguePreloaded();
+      await vi.waitFor(() => {
+        expect(atelier.getState().dataLoaded).toBe(true);
+        expect(atelier.getState().atlasTotal).toBe(34);
+      });
+
+      const stage = document.getElementById('wcatStage')!;
+      // Finger A drags left: gallery scrubs forward.
+      stage.dispatchEvent(mkPointer('pointerdown', 1, 600, true));
+      window.dispatchEvent(mkPointer('pointermove', 1, 300, true));
+      await vi.waitFor(() => {
+        expect(atelier.getState().activeAtlasIdx).toBeGreaterThan(0);
+      });
+      const idxAfterA = atelier.getState().activeAtlasIdx;
+
+      // Finger B touches, sweeps right, and lifts: must not hijack or end A's drag.
+      stage.dispatchEvent(mkPointer('pointerdown', 2, 100, false));
+      window.dispatchEvent(mkPointer('pointermove', 2, 900, false));
+      window.dispatchEvent(mkPointer('pointerup', 2, 900, false));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      expect(atelier.getState().activeAtlasIdx).toBe(idxAfterA);
+
+      // A is still down and keeps scrubbing.
+      window.dispatchEvent(mkPointer('pointermove', 1, 100, true));
+      await vi.waitFor(() => {
+        expect(atelier.getState().activeAtlasIdx).toBeGreaterThan(idxAfterA);
+      });
+      window.dispatchEvent(mkPointer('pointerup', 1, 100, true));
+
+      atelier.dispose();
+    } finally {
+      restoreImage();
+    }
+  });
 });
