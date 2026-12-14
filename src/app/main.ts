@@ -66,6 +66,7 @@ import {
   type RouteSampleMutable,
 } from '../packages/topography';
 import {
+  REFLECTION_EXCLUDE_LAYER,
   createMirrorWaterSystem,
   type MirrorWaterSystem,
   type WaterMirrorRuntimeState,
@@ -397,6 +398,7 @@ function createCinemaLiveCutPort({
       camera.position.y + sunDirScratch.y * 36.0,
       camera.position.z - 14.0 + sunDirScratch.z * 36.0,
     );
+    materials.dirLight.shadow.needsUpdate = true;
     materials.hemiLight.intensity = hemiInt;
     scene.environmentIntensity = envInt;
 
@@ -769,6 +771,7 @@ function createCinemaLiveCutPort({
       materials.artifactSpot.intensity = savedArtifactSpotIntensity;
       materials.dirLight.position.copy(savedDirPos);
       materials.dirLight.target.position.copy(savedDirTargetPos);
+      materials.dirLight.shadow.needsUpdate = true;
       materials.skyDome.position.copy(savedSkyDomePos);
 
       const skyU = materials.skyDomeMat.uniforms;
@@ -948,6 +951,18 @@ function bootWudangApp(): void {
   let lastWakeTs = -10;
   let lastCascadeRipple = 0;
   let focusMixGlobal = 0.0;
+  let shadowDirty = true;
+  let artifactShadowDirty = true;
+  let lastShadowSnapX = Number.NaN;
+  let lastShadowSnapY = Number.NaN;
+  let lastShadowSnapZ = Number.NaN;
+  let lastShadowTerrace = -1;
+  let lastShadowInspect: string | null = null;
+  let lastShadowBeamsVal = -1;
+  let lastShadowAnimRefreshT = -10;
+  let lastArtifactNear = false;
+  let lastArtifactSpinShadowT = -10;
+  const lastShadowSunDir = new THREE.Vector3(0, 1, 0);
 
   const curFog = new THREE.Color();
   const curWaterTint = new THREE.Color();
@@ -971,6 +986,12 @@ function bootWudangApp(): void {
   setSanctuaryWarmupSink((target) => {
     if (store.state.runtime.pageDisposed) return;
     const isTex = 'isTexture' in target && (target as { isTexture?: boolean }).isTexture === true;
+    if (!isTex) {
+      // Newly hydrated GLB geometry may cast shadows or appear in reflections
+      shadowDirty = true;
+      artifactShadowDirty = true;
+      mirrorWater?.invalidateReflection();
+    }
     if (backgroundWarmupHandle) {
       if (isTex) backgroundWarmupHandle.enqueueTexture?.(target as THREE.Texture);
       else backgroundWarmupHandle.enqueueObject?.(target as THREE.Object3D);
@@ -1658,7 +1679,21 @@ function bootWudangApp(): void {
     const nearArtifactSpot =
       (camera.position.z > -64.0 && camera.position.z < -22.0) || inspecting?.kind === 'artifact';
     materials.artifactSpot.intensity = camera.position.z > -64.0 ? 24.0 : 0.0;
-    materials.artifactSpot.shadow.autoUpdate = nearArtifactSpot;
+    materials.artifactSpot.shadow.autoUpdate = false;
+    const beamsVal = interaction.beamsExplodeVal;
+    const beamsValChanged = Math.abs(beamsVal - lastShadowBeamsVal) > 1e-4;
+    if (
+      nearArtifactSpot &&
+      (artifactShadowDirty ||
+        !lastArtifactNear ||
+        beamsValChanged ||
+        (inspecting?.kind === 'artifact' && t - lastArtifactSpinShadowT >= 0.12))
+    ) {
+      materials.artifactSpot.shadow.needsUpdate = true;
+      artifactShadowDirty = false;
+      lastArtifactSpinShadowT = t;
+    }
+    lastArtifactNear = nearArtifactSpot;
     materials.pointLightPool.update(camera.position, inspecting?.kind ?? null);
     envSystem.setTaijiInspectFade(inspecting?.kind === 'taiji_master' ? 1 : 0, dt);
 
@@ -1672,6 +1707,34 @@ function bootWudangApp(): void {
       sty + materials.curSunDir.y * 36.0,
       stz + materials.curSunDir.z * 36.0,
     );
+    const curInspectKind = inspecting?.kind ?? null;
+    const snapMoved = stx !== lastShadowSnapX || sty !== lastShadowSnapY || stz !== lastShadowSnapZ;
+    const sunMoved = lastShadowSunDir.dot(materials.curSunDir) < 0.99998;
+    const act1AnimRefresh =
+      !prefersReduced &&
+      camera.position.z > -72.0 &&
+      t - lastShadowAnimRefreshT >= 0.25 &&
+      (camera.position.z < -30.0 || curInspectKind === 'artifact');
+    if (
+      shadowDirty ||
+      snapMoved ||
+      sunMoved ||
+      activeTIdx !== lastShadowTerrace ||
+      curInspectKind !== lastShadowInspect ||
+      beamsValChanged ||
+      act1AnimRefresh
+    ) {
+      materials.dirLight.shadow.needsUpdate = true;
+      shadowDirty = false;
+      lastShadowSnapX = stx;
+      lastShadowSnapY = sty;
+      lastShadowSnapZ = stz;
+      lastShadowSunDir.copy(materials.curSunDir);
+      lastShadowTerrace = activeTIdx;
+      lastShadowInspect = curInspectKind;
+      lastShadowBeamsVal = beamsVal;
+      if (act1AnimRefresh || snapMoved) lastShadowAnimRefreshT = t;
+    }
 
     if (!dawnHdriRequested && (runtime.entered || route.portalZooming)) {
       dawnHdriRequested = true;
@@ -2030,6 +2093,7 @@ function bootWudangApp(): void {
     scene.environmentIntensity = 0.78;
 
     camera = new THREE.PerspectiveCamera(44.5, winW / Math.max(1, winH), 0.15, 420);
+    camera.layers.enable(REFLECTION_EXCLUDE_LAYER);
     camera.position.set(0, 1.42, 5.4);
     camera.lookAt(0.0, 1.72, -26.0);
 
@@ -2058,6 +2122,9 @@ function bootWudangApp(): void {
         if (typeof document !== 'undefined') {
           document.body?.classList?.remove('webgl-context-lost');
         }
+        shadowDirty = true;
+        artifactShadowDirty = true;
+        mirrorWater?.invalidateReflection();
         if (!store.state.runtime.interludeActive) {
           store.state.runtime.glPaused = false;
         }

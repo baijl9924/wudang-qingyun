@@ -1064,6 +1064,8 @@ export function createOpeningMaterials({
   dirLight.shadow.bias = -0.00038;
   dirLight.shadow.normalBias = 0.02;
   dirLight.shadow.radius = 2.4;
+  dirLight.shadow.autoUpdate = false;
+  dirLight.shadow.needsUpdate = true;
   scene.add(dirLight);
   scene.add(dirLight.target);
 

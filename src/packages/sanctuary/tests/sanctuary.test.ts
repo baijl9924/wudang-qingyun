@@ -12,6 +12,7 @@ import {
   createSanctuaryMaterials,
   disposeMingArchKit,
 } from '../index';
+import { createSanctuaryPostFx } from '../postfx';
 
 function createStubTexLoader() {
   const loaded: Array<{ url: string; srgb: boolean; tex: THREE.DataTexture }> = [];
@@ -1788,5 +1789,45 @@ describe('sanctuary deep module', () => {
       disposeMingArchKit();
       vi.unstubAllGlobals();
     }
+  });
+
+  it('configures PostFX without MSAA depth resolve, skips redundant DPR resizes, and renders quarter-res bloom passes cleanly', () => {
+    const setRenderTarget = vi.fn();
+    const render = vi.fn();
+    const fakeRenderer = {
+      capabilities: { isWebGL2: true },
+      extensions: { has: () => true },
+      setRenderTarget,
+      render,
+    } as unknown as THREE.WebGLRenderer;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+
+    const postFx = createSanctuaryPostFx({
+      renderer: fakeRenderer,
+      scene,
+      camera,
+      isMobile: false,
+      isSoftwareWebGL: false,
+      curDpr: 1.5,
+    });
+
+    expect(postFx.composerTarget).not.toBeNull();
+    expect(postFx.composerTarget!.resolveDepthBuffer).toBe(false);
+    expect(postFx.composerTarget!.stencilBuffer).toBe(false);
+
+    // Identical DPR call must NOT trigger redundant FBO reallocation
+    const setSizeSpy = vi.spyOn(postFx.composerTarget!, 'setSize');
+    postFx.setPixelRatio(1.5);
+    expect(setSizeSpy).not.toHaveBeenCalled();
+
+    // Render executes scene -> quarter-res bloom downsample -> blur -> final composite
+    postFx.renderOne3DFrame();
+    expect(setRenderTarget).toHaveBeenCalledWith(postFx.composerTarget);
+    expect(setRenderTarget).toHaveBeenLastCalledWith(null);
+    // Final composite renders into null after bloom passes (>= 4 total render calls)
+    expect(render.mock.calls.length).toBeGreaterThanOrEqual(4);
+
+    postFx.dispose();
   });
 });

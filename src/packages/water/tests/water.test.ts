@@ -10,6 +10,7 @@ import {
   CLICK_AUDIO_COOLDOWN_SEC,
   MAX_RIPPLES,
   RAW_PAINTING_CROP,
+  REFLECTION_EXCLUDE_LAYER,
   WATER_RING_DUR,
   createMirrorWaterSystem,
   resolveAncientMirrorModeForTier,
@@ -713,5 +714,44 @@ describe('water package — createMirrorWaterSystem', () => {
 
     water.dispose();
     vi.useRealTimers();
+  });
+
+  it('shares one non-depth-resolving RT across all 4 terraces without disposing on terrace handoff, excludes FX from reflection layer, guards shader branches, and detaches scene nodes on dispose', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubLoadTex();
+    const water = createMirrorWaterSystem({ scene, loadTex, isMobile: false });
+
+    const sharedRt = water.mirrorTerrace1.refl.getRenderTarget();
+    expect(water.mirrorTerrace2.refl.getRenderTarget()).toBe(sharedRt);
+    expect(water.mirrorTerrace3.refl.getRenderTarget()).toBe(sharedRt);
+    expect(water.mirrorTerrace4.refl.getRenderTarget()).toBe(sharedRt);
+    expect(sharedRt.resolveDepthBuffer).toBe(false);
+    expect(sharedRt.stencilBuffer).toBe(false);
+
+    // Switching terraces never disposes the shared RT (zero terrace-handoff GPU stall)
+    const disposeSpy = vi.spyOn(sharedRt, 'dispose');
+    water.setActiveTerrace(2, -76.2);
+    water.setActiveTerrace(3, -141.6);
+    water.setActiveTerrace(4, -206.2);
+    water.setActiveTerrace(1, 5.4);
+    expect(disposeSpy).not.toHaveBeenCalled();
+
+    // Click rings, spires, and splash particles live on REFLECTION_EXCLUDE_LAYER (1), not reflection layer 0
+    expect(REFLECTION_EXCLUDE_LAYER).toBe(1);
+    expect(water.waterClickRings[0]!.mesh.layers.isEnabled(REFLECTION_EXCLUDE_LAYER)).toBe(true);
+    expect(water.waterClickRings[0]!.mesh.layers.isEnabled(0)).toBe(false);
+    expect(water.waterClickRings[0]!.spire.layers.isEnabled(REFLECTION_EXCLUDE_LAYER)).toBe(true);
+
+    // Fragment shader removes dead wFbm and guards nCapFine/subStone/ripple distance
+    const frag = water.mirrorTerrace1.refl.material.fragmentShader;
+    expect(frag).not.toContain('float wFbm(');
+    expect(frag).toContain('if (fineCapGain > 0.001)');
+    expect(frag).toContain('if (shallowMask > 0.001)');
+    expect(frag).toContain('if (d2 > maxR * maxR) continue;');
+
+    // dispose() removes all owned objects from scene
+    expect(scene.children.length).toBeGreaterThan(0);
+    water.dispose();
+    expect(scene.children.length).toBe(0);
   });
 });

@@ -817,6 +817,9 @@ export function createGinkgoPrologue3DRenderer({
       samples: renderer.capabilities?.isWebGL2 && !isSoftwareWebGL ? 4 : 0,
       depthBuffer: true,
       stencilBuffer: false,
+      resolveDepthBuffer: false,
+      resolveStencilBuffer: false,
+      storeMultisampledDepthBuffer: false,
     });
     return target;
   }
