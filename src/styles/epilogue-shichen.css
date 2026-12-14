@@ -2165,6 +2165,20 @@ body.in-epilogue .epi-poem-nudge {
     height: 6px;
   }
 }
+@media (max-width: 640px), (pointer: coarse) {
+  .brand-mark {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .alt-track { gap: 2px; }
+  .alt-stop {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+}
 
 /* Mobile / WeChat In-App Long-Press Save Preview Sheet for 「武当云海时辰笺」 */
 .sh-save-sheet {
