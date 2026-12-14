@@ -158,6 +158,8 @@ interface DistantPeakPhotoEntry {
   readonly isXianshan: boolean;
   readonly actTier: number;
   loaded: boolean;
+  ready: boolean;
+  loadFade: number;
 }
 
 function drawTrackedText(
@@ -1166,7 +1168,7 @@ export function buildMountainEnvironment({
     ];
 
     for (const [url, px, py, pz, pw, ph, rotY, op, isXianshan, actTier] of distantSpecs) {
-      const pMat = makeDistantPeakPhotoMat(op);
+      const pMat = makeDistantPeakPhotoMat(actTier === 1 ? op : 0.0);
       if (isXianshan) xianshanPanoramaMat = pMat;
       const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), pMat);
       pMesh.position.set(px, py, pz);
@@ -1181,6 +1183,8 @@ export function buildMountainEnvironment({
         isXianshan,
         actTier,
         loaded: false,
+        ready: false,
+        loadFade: actTier === 1 ? 1.0 : 0.0,
       });
     }
   }
@@ -1189,11 +1193,13 @@ export function buildMountainEnvironment({
     for (const dp of distantPeakPhotos) {
       if (dp.loaded || dp.actTier > maxTier) continue;
       dp.loaded = true;
-      const t = deferredEnvTexLoader.load(dp.url);
+      const t = deferredEnvTexLoader.load(dp.url, (loadedTex) => {
+        dp.ready = true;
+        const uMap = dp.mat.uniforms.uMap;
+        if (uMap) uMap.value = loadedTex;
+      });
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = maxAniso;
-      const uMap = dp.mat.uniforms.uMap;
-      if (uMap) uMap.value = t;
     }
   }
 
@@ -1201,10 +1207,16 @@ export function buildMountainEnvironment({
   function setTaijiInspectFade(mix: number, dt = 0.05): void {
     const target = THREE.MathUtils.clamp(Number(mix) || 0, 0, 1);
     taijiFadeCur = THREE.MathUtils.damp(taijiFadeCur, target, 4.0, dt);
+    const safeDt = Math.min(0.05, Math.max(0.0, dt));
     for (const dp of distantPeakPhotos) {
+      if (dp.ready && dp.loadFade < 1.0) {
+        dp.loadFade = Math.min(1.0, dp.loadFade + safeDt / 0.85);
+      }
       const uOpacity = dp.mat.uniforms.uOpacity;
       if (uOpacity) {
-        uOpacity.value = dp.baseOpacity * (1.0 - taijiFadeCur * (dp.isXianshan ? 0.92 : 0.38));
+        const smoothFade = dp.loadFade * dp.loadFade * (3.0 - 2.0 * dp.loadFade);
+        uOpacity.value =
+          dp.baseOpacity * smoothFade * (1.0 - taijiFadeCur * (dp.isXianshan ? 0.92 : 0.38));
       }
     }
   }

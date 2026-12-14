@@ -663,6 +663,7 @@ describe('sanctuary deep module', () => {
     expect(rockShader.fragmentShader).toContain('isFgIslet');
     expect(rockShader.fragmentShader).toContain('peakHalo');
     expect(rockShader.fragmentShader).toContain('#include <tonemapping_fragment>');
+    expect(rockShader.uniforms.uCliffReveal?.value).toBe(1);
 
     // Verify floating islets bobbing and cliff lantern glow pulsing on update()
     const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
@@ -709,6 +710,214 @@ describe('sanctuary deep module', () => {
     });
     expect(isletL.position.y).toBe(afterDisposeY);
     expect(lanternGlowMat.emissiveIntensity).toBe(afterDisposeGlow);
+  });
+
+  it('keeps Zixiao cliff island continuously visible across Act 0/1 without camZ=-16 pop-in and smoothly fades late GLB & Tier-2 peak arrivals', () => {
+    const loadedUrls: string[] = [];
+    const dummyTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+
+    const cliffRockMat = new THREE.MeshStandardMaterial({ name: 'CliffRock_Quartzite' });
+    const pineNeedlesMat = new THREE.MeshStandardMaterial({
+      name: 'CliffPine_Needles',
+      map: dummyTex,
+    });
+    const pineBarkMat = new THREE.MeshStandardMaterial({ name: 'CliffPine_Bark' });
+    const waterfallMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_Waterfall',
+      map: dummyTex,
+    });
+    const cloudRibbonMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_CloudRibbon',
+      map: dummyTex,
+    });
+    const goldenLeavesMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_GoldenLeaves',
+      map: dummyTex,
+    });
+    const lanternGlowMat = new THREE.MeshStandardMaterial({ name: 'CliffLantern_Glow' });
+    const lanternStoneMat = new THREE.MeshStandardMaterial({ name: 'CliffLantern_Stone' });
+
+    const texCallbacks = new Map<string, () => void>();
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      const tx = new THREE.DataTexture(
+        new Uint8Array([200, 200, 200, 255]),
+        1,
+        1,
+      ) as unknown as ReturnType<THREE.TextureLoader['load']>;
+      if (typeof onLoad === 'function') {
+        texCallbacks.set(url, () => onLoad(tx));
+      }
+      return tx;
+    });
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      loadedUrls.push(url);
+      if (url === '/models/zixiao_cliff_island.glb' && onLoad) {
+        const cliffScene = new THREE.Group();
+        const cliffMesh = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), cliffRockMat);
+        cliffMesh.name = 'Zixiao_Floating_Cliff_Island';
+        const pineNeedles = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pineNeedlesMat);
+        pineNeedles.name = 'Zixiao_Cliff_Pine_Needles';
+        const pineBark = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 4), pineBarkMat);
+        pineBark.name = 'Zixiao_Cliff_Pine_Bark';
+        const wfMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 8), waterfallMat);
+        wfMesh.name = 'Zixiao_Cliff_Waterfalls';
+        const crMesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), cloudRibbonMat);
+        crMesh.name = 'Zixiao_Cliff_CloudRibbons';
+        const leafMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), goldenLeavesMat);
+        leafMesh.name = 'Zixiao_Cliff_GoldenLeaves';
+        const lanternMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), [
+          lanternStoneMat,
+          lanternGlowMat,
+        ]);
+        lanternMesh.name = 'Zixiao_CliffLantern_R_Stone';
+        cliffScene.add(cliffMesh, pineNeedles, pineBark, wfMesh, crMesh, leafMesh, lanternMesh);
+        onLoad({ scene: cliffScene } as unknown as GLTF);
+      }
+    });
+
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0xe5decb);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    const zixiao = buildZixiaoRoyalPlaza({ scene, fogAct1, materials, interactables: [] });
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+
+    // 1. Cold-start at Act 0 (camZ = 5.4, t = 0.6 live view) triggers zero Act 2 downloads
+    //    and flags late arrival so an async GLB load fades in smoothly instead of popping.
+    camera.position.set(0, 1.42, 5.4);
+    zixiao.update({
+      t: 0.6,
+      dt: 0.016,
+      camera,
+      curFog: fogAct1,
+      curFogDensity: 0.0046,
+      state: {},
+    });
+    expect(loadedUrls).toEqual([]);
+
+    // 2. ensureCliffIslandLoaded() fetches ONLY the Act-1-visible cliff massif, keeping Hall/Censer deferred
+    zixiao.ensureCliffIslandLoaded();
+    expect(loadedUrls).toEqual(['/models/zixiao_cliff_island.glb']);
+
+    const cliffObj = zixiao.root.getObjectByName('ZixiaoCliffIslandBlender3D');
+    expect(cliffObj).toBeInstanceOf(THREE.Group);
+
+    const compileMat = (mat: THREE.MeshStandardMaterial) => {
+      const shader = {
+        uniforms: {} as Record<string, THREE.IUniform>,
+        vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader:
+          '#include <common>\n#include <map_fragment>\n#include <color_fragment>\n#include <tonemapping_fragment>',
+      };
+      mat.onBeforeCompile(
+        shader as unknown as THREE.WebGLProgramParametersWithUniforms,
+        {} as THREE.WebGLRenderer,
+      );
+      return shader;
+    };
+
+    const rockShader = compileMat(cliffRockMat);
+    const needlesShader = compileMat(pineNeedlesMat);
+    const barkShader = compileMat(pineBarkMat);
+    const wfShader = compileMat(waterfallMat);
+    const crShader = compileMat(cloudRibbonMat);
+    const leafShader = compileMat(goldenLeavesMat);
+    const lanternStoneShader = compileMat(lanternStoneMat);
+    const lanternGlowShader = compileMat(lanternGlowMat);
+
+    // All 8 cliff materials share the same uReveal uniform starting at 0
+    const uReveal = rockShader.uniforms.uCliffReveal!;
+    expect(uReveal.value).toBe(0);
+    expect(needlesShader.uniforms.uCliffReveal).toBe(uReveal);
+    expect(barkShader.uniforms.uCliffReveal).toBe(uReveal);
+    expect(wfShader.uniforms.uWfReveal).toBe(uReveal);
+    expect(crShader.uniforms.uCrReveal).toBe(uReveal);
+    expect(leafShader.uniforms.uLeafReveal).toBe(uReveal);
+    expect(lanternStoneShader.uniforms.uCliffReveal).toBe(uReveal);
+    expect(lanternGlowShader.uniforms.uCliffReveal).toBe(uReveal);
+
+    // 3. Continuously visible from Act 0 (z = 5.4) across the legacy -16.0 seam (z = -10, -15.5, -16.5)
+    //    while Act 2 interior censer stays culled and uReveal ramps smoothly 0 -> 1 (no 1-frame pop)
+    let prevReveal = 0;
+    for (const [stepIdx, z] of [5.4, -2.0, -10.0, -15.5, -16.5, -24.0].entries()) {
+      camera.position.set(0, 1.54, z);
+      zixiao.update({
+        t: 0.1 + stepIdx * 0.05,
+        dt: 0.05,
+        camera,
+        curFog: fogAct1,
+        curFogDensity: 0.0029,
+        state: {},
+      });
+      expect(cliffObj?.visible).toBe(true);
+      expect(zixiao.censerGroup.visible).toBe(false);
+      expect(uReveal.value).toBeGreaterThan(prevReveal);
+      expect(uReveal.value).toBeLessThan(1.0);
+      prevReveal = uReveal.value as number;
+    }
+
+    // Complete reveal ramp to 1.0 over ~1.1s total elapsed time
+    for (let i = 0; i < 24; i += 1) {
+      zixiao.update({
+        t: 0.5 + i * 0.05,
+        dt: 0.05,
+        camera,
+        curFog: fogAct1,
+        curFogDensity: 0.0029,
+        state: {},
+      });
+    }
+    expect(uReveal.value).toBe(1);
+
+    // 4. Culled cleanly once behind the camera in Acts 3-4 (camZ <= -128)
+    camera.position.set(0, 10.85, -135.0);
+    zixiao.update({
+      t: 3.0,
+      dt: 0.05,
+      camera,
+      curFog: fogAct1,
+      curFogDensity: 0.0032,
+      state: {},
+    });
+    expect(cliffObj?.visible).toBe(false);
+
+    // 5. Tier-2 distant peak photos in Act 1 start at 0 opacity and fade in smoothly once loaded
+    const env = buildMountainEnvironment({
+      scene,
+      fogAct1,
+      cloudPuffTexs: materials.cloudPuffTexs,
+      maxAniso: 4,
+      isMobile: false,
+      curDpr: 1,
+      loadTex,
+    });
+    const tier2Mats = env.mountainMats.filter(
+      (m) => m.uniforms.uOpacity !== undefined && m !== env.xianshanPanoramaMat,
+    );
+    expect(tier2Mats.length).toBe(2);
+    for (const m of tier2Mats) {
+      expect(m.uniforms.uOpacity!.value).toBe(0);
+    }
+    env.ensureDistantPeakPhotos(2);
+    for (const cb of texCallbacks.values()) cb();
+    env.setTaijiInspectFade(0, 0.05);
+    for (const m of tier2Mats) {
+      expect(m.uniforms.uOpacity!.value).toBeGreaterThan(0);
+      expect(m.uniforms.uOpacity!.value).toBeLessThan(0.2);
+    }
+    for (let i = 0; i < 25; i += 1) env.setTaijiInspectFade(0, 0.05);
+    for (const m of tier2Mats) {
+      expect(m.uniforms.uOpacity!.value).toBeGreaterThan(0.7);
+    }
+
+    zixiao.dispose();
   });
 
   it('keeps Act 3 hidden at cold-start, preloads Act 3 before Act 2, and renders Act 3 through the Zixiao doorway without leaking Act 4', () => {

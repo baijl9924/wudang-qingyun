@@ -37,6 +37,7 @@ export interface ZixiaoBlenderAssetsState {
   cliffUniforms: {
     readonly uTime: { value: number };
     readonly uFogColor: { value: THREE.Color };
+    readonly uReveal: { value: number };
   };
   cliffFloatGroups: CliffFloatGroupEntry[];
   cliffLanternGlowMats: THREE.MeshStandardMaterial[];
@@ -60,6 +61,7 @@ export interface ZixiaoBlenderAssetsUpdateArgs {
 
 export interface ZixiaoBlenderAssetsController {
   readonly state: ZixiaoBlenderAssetsState;
+  ensureCliffIslandLoaded(): void;
   ensureLoaded(): void;
   triggerSunSweep(): void;
   update(args: ZixiaoBlenderAssetsUpdateArgs): void;
@@ -127,7 +129,10 @@ export function attachZixiaoBlenderAssets({
 }: AttachZixiaoBlenderAssetsOptions): ZixiaoBlenderAssetsController {
   const loader = createWudangGltfLoader();
   const hallBaseY = TERRACE2_Y + STEP_RISE_TOTAL;
-  let loadStarted = false;
+  let interiorLoadStarted = false;
+  let cliffLoadStarted = false;
+  let cliffArrivedLate = false;
+  let cliffRevealProgress = 0.0;
   let isDisposed = false;
 
   const hallWarmLight: VirtualPointLight | THREE.PointLight = pointLightPool
@@ -177,6 +182,7 @@ export function attachZixiaoBlenderAssets({
   const cliffUniforms = {
     uTime: { value: 0 },
     uFogColor: { value: new THREE.Color(0xcadbe7) },
+    uReveal: { value: 0.0 },
   };
 
   const state: ZixiaoBlenderAssetsState = {
@@ -197,8 +203,9 @@ export function attachZixiaoBlenderAssets({
   };
 
   function ensureLoaded(): void {
-    if (loadStarted || isDisposed) return;
-    loadStarted = true;
+    ensureCliffIslandLoaded();
+    if (interiorLoadStarted || isDisposed) return;
+    interiorLoadStarted = true;
 
     /* ------------------------------------------------------------------------
        1. P0 HERO: TRUE 3D 紫霄大殿 (/models/zixiao_main_hall.glb)
@@ -949,6 +956,30 @@ export function attachZixiaoBlenderAssets({
       framingPineGroup = pg;
       notifySanctuaryWarmup(pg);
     });
+  }
+
+  function ensureCliffIslandLoaded(): void {
+    if (cliffLoadStarted || isDisposed) return;
+    cliffLoadStarted = true;
+
+    const patchOpaqueCliffReveal = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
+      shader.uniforms.uCliffReveal = cliffUniforms.uReveal;
+      shader.uniforms.uCliffFog = cliffUniforms.uFogColor;
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uCliffReveal;\nuniform vec3 uCliffFog;',
+        )
+        .replace(
+          '#include <tonemapping_fragment>',
+          `if (uCliffReveal < 0.995) {
+             float _cIgn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+             if (uCliffReveal <= 0.001 || _cIgn >= uCliffReveal) discard;
+             gl_FragColor.rgb = mix(uCliffFog, gl_FragColor.rgb, smoothstep(0.0, 0.92, uCliffReveal));
+           }
+           #include <tonemapping_fragment>`,
+        );
+    };
 
     /* ------------------------------------------------------------------------
        3. HIGH-CRAFT SCULPTED IMMORTAL SONG-SHANSHUI FLOATING CLIFF MASSIF (/models/zixiao_cliff_island.glb)
@@ -1032,6 +1063,7 @@ export function attachZixiaoBlenderAssets({
                    transformed.x += sin(uPineTime * 1.45 + ph) * 0.026 * swayW * invScale;
                    transformed.y += cos(uPineTime * 1.15 + ph * 1.3) * 0.015 * swayW * invScale;`,
                 );
+              patchOpaqueCliffReveal(shader);
             };
             m.customProgramCacheKey = () => 'wudang_cliff_pine_needles_v8';
             m.needsUpdate = true;
@@ -1043,6 +1075,10 @@ export function attachZixiaoBlenderAssets({
             m.metalness = 0.0;
             m.vertexColors = true;
             if (m.normalScale) m.normalScale.set(1.3, 1.3);
+            m.onBeforeCompile = (shader) => {
+              patchOpaqueCliffReveal(shader);
+            };
+            m.customProgramCacheKey = () => 'wudang_cliff_pine_bark_v2';
             m.needsUpdate = true;
             continue;
           }
@@ -1062,6 +1098,7 @@ export function attachZixiaoBlenderAssets({
             m.onBeforeCompile = (shader) => {
               shader.uniforms.uWfTime = cliffUniforms.uTime;
               shader.uniforms.uWfFog = cliffUniforms.uFogColor;
+              shader.uniforms.uWfReveal = cliffUniforms.uReveal;
               shader.vertexShader = shader.vertexShader
                 .replace(
                   '#include <common>',
@@ -1076,7 +1113,7 @@ export function attachZixiaoBlenderAssets({
               shader.fragmentShader = shader.fragmentShader
                 .replace(
                   '#include <common>',
-                  '#include <common>\nuniform float uWfTime;\nuniform vec3 uWfFog;\nvarying vec3 vWfWorld;\nvarying vec2 vWfUv;',
+                  '#include <common>\nuniform float uWfTime;\nuniform vec3 uWfFog;\nuniform float uWfReveal;\nvarying vec3 vWfWorld;\nvarying vec2 vWfUv;',
                 )
                 .replace(
                   '#include <map_fragment>',
@@ -1094,7 +1131,7 @@ export function attachZixiaoBlenderAssets({
                      float plungeFade = smoothstep(-10.6, -4.8, wfZ);
                      float topFeather = 1.0 - smoothstep(0.84, 1.0, vWfUv.y);
                      diffuseColor.rgb = mix(uWfFog * 0.96, wfCol, 0.24 + 0.56 * plungeFade);
-                     diffuseColor.a *= foam * topFeather * (0.20 + 0.62 * plungeFade) * 0.46;
+                     diffuseColor.a *= foam * topFeather * (0.20 + 0.62 * plungeFade) * 0.46 * uWfReveal;
                    #endif`,
                 );
             };
@@ -1118,6 +1155,7 @@ export function attachZixiaoBlenderAssets({
             m.onBeforeCompile = (shader) => {
               shader.uniforms.uCloudTime = cliffUniforms.uTime;
               shader.uniforms.uCloudFog = cliffUniforms.uFogColor;
+              shader.uniforms.uCrReveal = cliffUniforms.uReveal;
               shader.vertexShader = shader.vertexShader
                 .replace(
                   '#include <common>',
@@ -1132,7 +1170,7 @@ export function attachZixiaoBlenderAssets({
               shader.fragmentShader = shader.fragmentShader
                 .replace(
                   '#include <common>',
-                  '#include <common>\nuniform float uCloudTime;\nuniform vec3 uCloudFog;\nvarying vec2 vCrUv;',
+                  '#include <common>\nuniform float uCloudTime;\nuniform vec3 uCloudFog;\nuniform float uCrReveal;\nvarying vec2 vCrUv;',
                 )
                 .replace(
                   '#include <map_fragment>',
@@ -1152,7 +1190,7 @@ export function attachZixiaoBlenderAssets({
                   `// Gossamer view-angle Fresnel edge fade so 3D silk cloud ribbons melt seamlessly like drifting morning vapor!
                    float ndv = abs(dot(normalize(vNormal), normalize(vViewPosition)));
                    float edgeSoft = smoothstep(0.16, 0.64, ndv);
-                   gl_FragColor.a *= edgeSoft;
+                   gl_FragColor.a *= edgeSoft * uCrReveal;
                    if (gl_FragColor.a < 0.008) discard;
                    #include <tonemapping_fragment>`,
                 );
@@ -1253,6 +1291,7 @@ export function attachZixiaoBlenderAssets({
             }
             m.onBeforeCompile = (shader) => {
               shader.uniforms.uLeafTime = cliffUniforms.uTime;
+              shader.uniforms.uLeafReveal = cliffUniforms.uReveal;
               shader.vertexShader = shader.vertexShader
                 .replace(
                   '#include <common>',
@@ -1295,7 +1334,7 @@ export function attachZixiaoBlenderAssets({
               shader.fragmentShader = shader.fragmentShader
                 .replace(
                   '#include <common>',
-                  '#include <common>\nvarying float vLeafFade;\nvarying float vLeafGlint;\nvarying vec2 vLeafUv;',
+                  '#include <common>\nuniform float uLeafReveal;\nvarying float vLeafFade;\nvarying float vLeafGlint;\nvarying vec2 vLeafUv;',
                 )
                 .replace(
                   '#include <color_fragment>',
@@ -1305,7 +1344,7 @@ export function attachZixiaoBlenderAssets({
                    float moteR = length((tileUv - 0.5) * 2.0);
                    float softDot = 1.0 - smoothstep(0.55, 1.02, moteR);
                    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.18, 0.90, 0.44), 0.55) + vec3(0.42, 0.28, 0.08) * vLeafGlint;
-                   diffuseColor.a *= vLeafFade * softDot * 0.78;`,
+                   diffuseColor.a *= vLeafFade * softDot * 0.78 * uLeafReveal;`,
                 );
             };
             m.customProgramCacheKey = () => 'wudang_cliff_golden_leaves_v73';
@@ -1316,6 +1355,10 @@ export function attachZixiaoBlenderAssets({
             m.emissive = new THREE.Color(0xff9c34);
             m.emissiveIntensity = 2.6;
             m.roughness = 0.3;
+            m.onBeforeCompile = (shader) => {
+              patchOpaqueCliffReveal(shader);
+            };
+            m.customProgramCacheKey = () => 'wudang_cliff_lantern_glow_v2';
             lanternGlowMats.push(m);
             m.needsUpdate = true;
             continue;
@@ -1324,6 +1367,10 @@ export function attachZixiaoBlenderAssets({
             m.roughness = 0.9;
             m.metalness = 0.0;
             m.envMapIntensity = 0.2;
+            m.onBeforeCompile = (shader) => {
+              patchOpaqueCliffReveal(shader);
+            };
+            m.customProgramCacheKey = () => 'wudang_cliff_lantern_stone_v2';
             m.needsUpdate = true;
             continue;
           }
@@ -1341,6 +1388,7 @@ export function attachZixiaoBlenderAssets({
           m.onBeforeCompile = (shader) => {
             shader.uniforms.uCliffTime = cliffUniforms.uTime;
             shader.uniforms.uCliffFog = cliffUniforms.uFogColor;
+            shader.uniforms.uCliffReveal = cliffUniforms.uReveal;
             shader.vertexShader = shader.vertexShader
               .replace(
                 '#include <common>',
@@ -1360,6 +1408,7 @@ export function attachZixiaoBlenderAssets({
                 `#include <common>
                  uniform float uCliffTime;
                  uniform vec3 uCliffFog;
+                 uniform float uCliffReveal;
                  varying vec3 vCliffWorld;
                  varying vec3 vCliffNormal;
                  float cHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1420,7 +1469,10 @@ export function attachZixiaoBlenderAssets({
                  float peakHalo = smoothstep(2.0, 9.5, vCliffWorld.y) * fres * 0.08;
                  vec3 cloudCol = mix(uCliffFog * 0.95, vec3(0.90, 0.94, 0.96), 0.44);
                  gl_FragColor.rgb = mix(gl_FragColor.rgb, cloudCol, clamp(rootMist * 0.78 + peakHalo, 0.0, 0.92));
-                 float rootAlpha = 1.0 - smoothstep(0.68, 0.99, rootMist);
+                 if (uCliffReveal < 0.995) {
+                   gl_FragColor.rgb = mix(uCliffFog, gl_FragColor.rgb, smoothstep(0.0, 0.92, uCliffReveal));
+                 }
+                 float rootAlpha = (1.0 - smoothstep(0.68, 0.99, rootMist)) * uCliffReveal;
                  if (rootAlpha < 0.03) discard;
                  gl_FragColor.a *= rootAlpha;
                  #include <tonemapping_fragment>`,
@@ -1437,6 +1489,8 @@ export function attachZixiaoBlenderAssets({
 
       model.name = 'ZixiaoCliffIslandBlender3D';
       model.position.set(0.0, TERRACE2_Y, -66.52);
+      cliffRevealProgress = cliffArrivedLate ? 0.0 : 1.0;
+      cliffUniforms.uReveal.value = cliffRevealProgress;
       model.visible = false;
       root.add(model);
       state.cliffIsland = model;
@@ -1449,6 +1503,7 @@ export function attachZixiaoBlenderAssets({
 
   return {
     state,
+    ensureCliffIslandLoaded,
     ensureLoaded,
     triggerSunSweep() {
       state.sunSweepVal = 1.0;
@@ -1495,14 +1550,25 @@ export function attachZixiaoBlenderAssets({
         state.censerEmberMat.emissiveIntensity =
           1.65 + Math.sin(t * 2.8) * 0.25 + censerBoost * 2.8;
       }
+      if (!state.cliffIsland && t > 0.25 && camZ > -126.0) {
+        cliffArrivedLate = true;
+      }
       if (state.cliffIsland) {
-        // Keep visible across Act 1 approach (camZ < -16), Bridge, Act 2 Hall & Rear Courtyard,
-        // while staying culled at Act 0 / Xuanyue Gate (camZ >= -16) behind the opaque Zixiao Gate.
-        const cliffVis = camZ < -16.0 && camZ > -126.0;
+        // Keep continuously visible from Act 0 / Xuanyue Gate through Act 1 corridor, Taiji Bridge & Act 2,
+        // and only cull once behind the camera in Acts 3-4 (camZ <= -126). Because the cliff massif, pines,
+        // waterfalls & lanterns sit below and flanking Zixiao Gate (y < 3.6m, z up to -62.5m), gating at
+        // camZ < -16 caused an abrupt mid-Act 1 pop-in; smooth uReveal also masks late async GLB arrival.
+        const cliffVis = camZ > -126.0;
         state.cliffIsland.visible = cliffVis;
         cliffUniforms.uTime.value = t;
         if (curFog) cliffUniforms.uFogColor.value.copy(curFog);
         if (cliffVis) {
+          const safeDt = Math.min(0.05, Math.max(0.0, dt));
+          if (cliffRevealProgress < 1.0) {
+            cliffRevealProgress = Math.min(1.0, cliffRevealProgress + safeDt / 1.05);
+            const r = cliffRevealProgress;
+            cliffUniforms.uReveal.value = r * r * (3.0 - 2.0 * r);
+          }
           for (const fg of state.cliffFloatGroups) {
             fg.obj.position.y = fg.baseY + Math.sin(t * fg.spd + fg.phase) * fg.amp;
           }

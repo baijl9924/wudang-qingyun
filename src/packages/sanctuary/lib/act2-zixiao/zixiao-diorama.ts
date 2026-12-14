@@ -105,6 +105,7 @@ export interface ZixiaoRoyalPlaza {
   readonly peakMesh: THREE.Mesh;
   readonly censerGroup: THREE.Group;
   readonly censerPos: THREE.Vector3;
+  ensureCliffIslandLoaded(): void;
   ensurePreloaded(): void;
   readonly hotspotEntries: readonly ZixiaoHotspotEntry[];
   showDetailForHotspot(
@@ -1196,7 +1197,8 @@ export function buildZixiaoRoyalPlaza({
     if ((camZ > -16.0 || camZ < -128.0) && !inspectingZixiao) {
       const showGate = camZ > -128.0;
       const needsBlenderHide = Boolean(
-        blenderAssets.state.hallGroup?.visible || blenderAssets.state.cliffIsland?.visible,
+        blenderAssets.state.hallGroup?.visible ||
+        (!showGate && blenderAssets.state.cliffIsland?.visible),
       );
       if (wasAct2Active || gateFacade.group.visible !== showGate || needsBlenderHide) {
         wasAct2Active = false;
@@ -1212,6 +1214,12 @@ export function buildZixiaoRoyalPlaza({
         cliffRangeR.visible = false;
         hotspots.hideAll();
         vestibule.update(t, false);
+        if (!showGate) {
+          gateFacade.update(t, curFog, camZ);
+          blenderAssets.update({ t, dt, camZ, camera, curFog, censerBoost: 0 });
+        }
+      }
+      if (showGate) {
         gateFacade.update(t, curFog, camZ);
         blenderAssets.update({ t, dt, camZ, camera, curFog, censerBoost: 0 });
       }
@@ -1321,6 +1329,9 @@ export function buildZixiaoRoyalPlaza({
     peakMesh,
     censerGroup: censer.group,
     censerPos: censer.group.position,
+    ensureCliffIslandLoaded: () => {
+      blenderAssets.ensureCliffIslandLoaded();
+    },
     ensurePreloaded: () => {
       ensureBackdropTextures();
       blenderAssets.ensureLoaded();

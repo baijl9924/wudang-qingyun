@@ -443,6 +443,7 @@ function createCinemaLiveCutPort({
         }
         warmedXuanyue = true;
         envSystem.ensureDistantPeakPhotos(1);
+        zixiaoDiorama?.ensureCliffIslandLoaded?.();
         ibl.ensureFallbackIbl();
         ibl.ensureDawnHdri();
         return;
@@ -985,6 +986,7 @@ function bootWudangApp(): void {
     envSystem?.ensureDistantPeakPhotos(1);
     winBeams?.ensureAct1Ready();
     cloudIp?.ensureAct1Loaded();
+    zixiaoDiorama?.ensureCliffIslandLoaded();
 
     if (!backgroundWarmupHandle && renderer && scene && camera) {
       backgroundWarmupHandle = scheduleBackgroundWarmup({
@@ -1664,6 +1666,7 @@ function bootWudangApp(): void {
       ibl?.ensureDawnHdri();
       envSystem.ensureDistantPeakPhotos(1);
       winBeams.ensureAct1Ready();
+      zixiaoDiorama?.ensureCliffIslandLoaded();
     }
     if (
       runtime.entered &&
