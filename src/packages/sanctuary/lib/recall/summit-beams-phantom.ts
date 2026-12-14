@@ -895,17 +895,15 @@ export function createSummitBeamsPhantom({
     disposed = true;
     scene.remove(root);
     if (glbRoot) {
-      const disposedGeos = new Set<THREE.BufferGeometry>();
+      // Only dispose consumer-created LineSegments (mortise guide lines); GLB Mesh geometries belong to asset-cache.
+      const disposedLines = new Set<THREE.BufferGeometry>();
       glbRoot.traverse((obj) => {
-        if (
-          (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments) &&
-          obj.geometry &&
-          !disposedGeos.has(obj.geometry)
-        ) {
-          disposedGeos.add(obj.geometry);
+        if (obj instanceof THREE.LineSegments && obj.geometry && !disposedLines.has(obj.geometry)) {
+          disposedLines.add(obj.geometry);
           obj.geometry.dispose();
         }
       });
+      glbRoot = null;
     }
     guideMat.dispose();
     depthMat.dispose();

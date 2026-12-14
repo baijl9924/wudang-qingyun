@@ -587,15 +587,8 @@ export function createSummitMasterPhantom({
   function dispose(): void {
     disposed = true;
     scene.remove(root);
-    if (glbRoot) {
-      const disposedGeos = new Set<THREE.BufferGeometry>();
-      glbRoot.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.geometry && !disposedGeos.has(o.geometry)) {
-          disposedGeos.add(o.geometry);
-          o.geometry.dispose();
-        }
-      });
-    }
+    // glbRoot is cloned from loadCachedSanctuaryGltf: shared BufferGeometries are owned by asset-cache.
+    glbRoot = null;
     for (const m of Object.values(mats)) m.dispose();
     haloGeo.dispose();
     haloMat.dispose();

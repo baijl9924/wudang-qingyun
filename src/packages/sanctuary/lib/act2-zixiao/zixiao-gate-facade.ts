@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { SanctuaryMaterials } from '../craft/materials';
 import { addMergedByMaterial } from '../craft/geometry-utils';
+import { createInstancedGateCloudPuffs } from '../craft/instanced-cloud-puffs';
 import type { VirtualPointLight } from '../craft/point-light-pool';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import { buildMingCourtyardLantern } from './zixiao-craft';
 
 export interface BuildZixiaoMountainGateFacadeOptions {
@@ -29,22 +31,6 @@ type CloudSeaFloorShaderMat = THREE.ShaderMaterial & {
     uFogColor: THREE.IUniform<THREE.Color>;
   };
 };
-
-type CloudPuffShaderMat = THREE.ShaderMaterial & {
-  uniforms: {
-    uMap: THREE.IUniform<THREE.Texture>;
-    uOpacity: THREE.IUniform<number>;
-    uFogColor: THREE.IUniform<THREE.Color>;
-  };
-};
-
-interface AnimatedPuffEntry {
-  readonly mesh: THREE.Mesh;
-  readonly mat: CloudPuffShaderMat;
-  readonly baseX: number;
-  readonly baseOp: number;
-  readonly spd: number;
-}
 
 function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '武当皇家道观 · 780M'): THREE.Texture {
   if (typeof document === 'undefined') {
@@ -201,7 +187,7 @@ export function buildZixiaoMountainGateFacade({
   });
   voussoirGeo.translate(0, 0, -0.09);
   const instVoussoir = new THREE.InstancedMesh(voussoirGeo, gateArchStoneMat, voussoirCount);
-  instVoussoir.castShadow = true;
+  instVoussoir.castShadow = false;
   instVoussoir.receiveShadow = true;
   const voussoirJointGeo = new THREE.BoxGeometry(0.022, 0.3, 0.2);
   const instVoussoirJoint = new THREE.InstancedMesh(
@@ -285,6 +271,7 @@ export function buildZixiaoMountainGateFacade({
   const sconceLights: VirtualPointLight[] = [];
   const gateStaticParts: THREE.Mesh[] = [];
   const gateShadowParts: THREE.Mesh[] = [];
+  const gateHaloParts: THREE.Mesh[] = [];
 
   for (const sd of [-1, 1] as const) {
     const dado = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.88, 0.16), slateWallMat);
@@ -321,12 +308,12 @@ export function buildZixiaoMountainGateFacade({
     const lanTas = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.048, 0.3, 6), redWallMat);
     lanTas.position.y = -0.46;
     lanHeadFallback.add(lanCap, lanRim, lanCore, lanBot, lanTas);
-    const lanHaloGeo = new THREE.PlaneGeometry(1.56, 1.56);
-    const lanHalo = new THREE.Mesh(lanHaloGeo, gateLanternHaloMat);
+    const lanHalo = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.56), gateLanternHaloMat);
     lanHalo.position.set(bx, by, bz);
-    const lanHaloCross = new THREE.Mesh(lanHaloGeo, gateLanternHaloMat);
+    const lanHaloCross = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.56), gateLanternHaloMat);
     lanHaloCross.position.set(bx, by, bz);
     lanHaloCross.rotation.y = Math.PI * 0.5;
+    gateHaloParts.push(lanHalo, lanHaloCross);
     const sconceLight = materials.pointLightPool.register({
       id: sd < 0 ? 'act2_gate_sconce_l' : 'act2_gate_sconce_r',
       color: 0xff9630,
@@ -338,7 +325,7 @@ export function buildZixiaoMountainGateFacade({
       z: bz + 0.3,
     });
     sconceLights.push(sconceLight);
-    grp.add(lanHeadFallback, lanHalo, lanHaloCross);
+    grp.add(lanHeadFallback);
 
     onMingArchKitReady((kit) => {
       lanHeadFallback.visible = false;
@@ -352,6 +339,7 @@ export function buildZixiaoMountainGateFacade({
       const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberLanternMat);
       sculptedHead.add(frameMesh, coreMesh);
       grp.add(sculptedHead);
+      freezeStaticSubtree(sculptedHead);
     });
   }
 
@@ -571,6 +559,7 @@ export function buildZixiaoMountainGateFacade({
   }
   addMergedByMaterial(grp, gateShadowParts, { castShadow: true, receiveShadow: true });
   addMergedByMaterial(grp, gateStaticParts);
+  addMergedByMaterial(grp, gateHaloParts);
 
   const instBalFinial = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.06, 8, 6),
@@ -604,7 +593,6 @@ export function buildZixiaoMountainGateFacade({
      -------------------------------------------------------------------------- */
   const fogCol = fogAct1 ? fogAct1.clone() : new THREE.Color(0xc4d4de);
   const animatedCloudMats: CloudSeaFloorShaderMat[] = [];
-  const animatedPuffs: AnimatedPuffEntry[] = [];
   let seaFloorMesh: THREE.Mesh | null = null;
 
   if (cloudSeaRealTex) {
@@ -655,93 +643,42 @@ export function buildZixiaoMountainGateFacade({
     seaFloorMesh = seaFloor;
   }
 
-  if (cloudPuffTexs.length > 0) {
-    const basePuffSpecs: readonly {
-      readonly x: number;
-      readonly y: number;
-      readonly z: number;
-      readonly w: number;
-      readonly h: number;
-      readonly op: number;
-      readonly spd: number;
-      readonly ti: number;
-    }[] = [
-      { x: -19.5, y: -2.45, z: -64.4, w: 19.0, h: 5.0, op: 0.9, spd: 0.34, ti: 0 },
-      { x: -12.2, y: -2.75, z: -63.4, w: 17.5, h: 4.4, op: 0.92, spd: -0.26, ti: 1 },
-      { x: -5.6, y: -2.65, z: -63.0, w: 13.0, h: 4.0, op: 0.88, spd: 0.22, ti: 2 },
-      { x: 5.6, y: -2.65, z: -63.0, w: 13.0, h: 4.0, op: 0.88, spd: -0.22, ti: 3 },
-      { x: 12.2, y: -2.75, z: -63.4, w: 17.5, h: 4.4, op: 0.92, spd: 0.26, ti: 0 },
-      { x: 19.5, y: -2.45, z: -64.4, w: 19.0, h: 5.0, op: 0.9, spd: -0.34, ti: 1 },
-      { x: -13.5, y: -3.65, z: -68.2, w: 26.0, h: 6.0, op: 0.95, spd: 0.2, ti: 2 },
-      { x: 13.5, y: -3.65, z: -68.2, w: 26.0, h: 6.0, op: 0.95, spd: -0.2, ti: 3 },
-      { x: -11.8, y: -2.45, z: -58.6, w: 16.5, h: 3.6, op: 0.78, spd: 0.28, ti: 2 },
-      { x: 11.8, y: -2.45, z: -58.6, w: 16.5, h: 3.6, op: 0.78, spd: -0.28, ti: 3 },
-      { x: 0.0, y: -2.05, z: -64.4, w: 13.8, h: 3.4, op: 0.78, spd: 0.18, ti: 2 },
-      { x: 0.0, y: -2.25, z: -59.6, w: 12.8, h: 3.0, op: 0.68, spd: -0.2, ti: 3 },
-      { x: 0.0, y: -2.35, z: -54.8, w: 11.6, h: 2.6, op: 0.56, spd: 0.16, ti: 0 },
-      { x: -3.9, y: -2.05, z: -52.2, w: 6.2, h: 2.4, op: 0.44, spd: 0.19, ti: 1 },
-      { x: 3.9, y: -2.05, z: -52.2, w: 6.2, h: 2.4, op: 0.44, spd: -0.19, ti: 0 },
-      { x: -3.9, y: -2.15, z: -57.8, w: 7.2, h: 2.8, op: 0.54, spd: -0.21, ti: 2 },
-      { x: 3.9, y: -2.15, z: -57.8, w: 7.2, h: 2.8, op: 0.54, spd: 0.21, ti: 3 },
-      { x: -3.9, y: -2.1, z: -64.4, w: 7.6, h: 3.0, op: 0.58, spd: 0.17, ti: 0 },
-      { x: 3.9, y: -2.1, z: -64.4, w: 7.6, h: 3.0, op: 0.58, spd: -0.17, ti: 1 },
-      { x: -14.5, y: -1.05, z: -64.0, w: 11.5, h: 2.8, op: 0.34, spd: 0.3, ti: 1 },
-      { x: 14.8, y: -1.0, z: -64.0, w: 11.5, h: 2.8, op: 0.34, spd: -0.3, ti: 0 },
-      { x: -9.2, y: -1.35, z: -63.8, w: 9.5, h: 2.6, op: 0.28, spd: -0.24, ti: 3 },
-      { x: 9.2, y: -1.35, z: -63.8, w: 9.5, h: 2.6, op: 0.28, spd: 0.24, ti: 2 },
-      { x: -23.0, y: -0.35, z: -66.2, w: 16.0, h: 5.2, op: 0.8, spd: 0.26, ti: 3 },
-      { x: 23.0, y: -0.35, z: -66.2, w: 16.0, h: 5.2, op: 0.8, spd: -0.26, ti: 2 },
-    ];
+  const basePuffSpecs = [
+    { x: -19.5, y: -2.45, z: -64.4, w: 19.0, h: 5.0, op: 0.9, spd: 0.34, ti: 0 },
+    { x: -12.2, y: -2.75, z: -63.4, w: 17.5, h: 4.4, op: 0.92, spd: -0.26, ti: 1 },
+    { x: -5.6, y: -2.65, z: -63.0, w: 13.0, h: 4.0, op: 0.88, spd: 0.22, ti: 2 },
+    { x: 5.6, y: -2.65, z: -63.0, w: 13.0, h: 4.0, op: 0.88, spd: -0.22, ti: 3 },
+    { x: 12.2, y: -2.75, z: -63.4, w: 17.5, h: 4.4, op: 0.92, spd: 0.26, ti: 0 },
+    { x: 19.5, y: -2.45, z: -64.4, w: 19.0, h: 5.0, op: 0.9, spd: -0.34, ti: 1 },
+    { x: -13.5, y: -3.65, z: -68.2, w: 26.0, h: 6.0, op: 0.95, spd: 0.2, ti: 2 },
+    { x: 13.5, y: -3.65, z: -68.2, w: 26.0, h: 6.0, op: 0.95, spd: -0.2, ti: 3 },
+    { x: -11.8, y: -2.45, z: -58.6, w: 16.5, h: 3.6, op: 0.78, spd: 0.28, ti: 2 },
+    { x: 11.8, y: -2.45, z: -58.6, w: 16.5, h: 3.6, op: 0.78, spd: -0.28, ti: 3 },
+    { x: 0.0, y: -2.05, z: -64.4, w: 13.8, h: 3.4, op: 0.78, spd: 0.18, ti: 2 },
+    { x: 0.0, y: -2.25, z: -59.6, w: 12.8, h: 3.0, op: 0.68, spd: -0.2, ti: 3 },
+    { x: 0.0, y: -2.35, z: -54.8, w: 11.6, h: 2.6, op: 0.56, spd: 0.16, ti: 0 },
+    { x: -3.9, y: -2.05, z: -52.2, w: 6.2, h: 2.4, op: 0.44, spd: 0.19, ti: 1 },
+    { x: 3.9, y: -2.05, z: -52.2, w: 6.2, h: 2.4, op: 0.44, spd: -0.19, ti: 0 },
+    { x: -3.9, y: -2.15, z: -57.8, w: 7.2, h: 2.8, op: 0.54, spd: -0.21, ti: 2 },
+    { x: 3.9, y: -2.15, z: -57.8, w: 7.2, h: 2.8, op: 0.54, spd: 0.21, ti: 3 },
+    { x: -3.9, y: -2.1, z: -64.4, w: 7.6, h: 3.0, op: 0.58, spd: 0.17, ti: 0 },
+    { x: 3.9, y: -2.1, z: -64.4, w: 7.6, h: 3.0, op: 0.58, spd: -0.17, ti: 1 },
+    { x: -14.5, y: -1.05, z: -64.0, w: 11.5, h: 2.8, op: 0.34, spd: 0.3, ti: 1 },
+    { x: 14.8, y: -1.0, z: -64.0, w: 11.5, h: 2.8, op: 0.34, spd: -0.3, ti: 0 },
+    { x: -9.2, y: -1.35, z: -63.8, w: 9.5, h: 2.6, op: 0.28, spd: -0.24, ti: 3 },
+    { x: 9.2, y: -1.35, z: -63.8, w: 9.5, h: 2.6, op: 0.28, spd: 0.24, ti: 2 },
+    { x: -23.0, y: -0.35, z: -66.2, w: 16.0, h: 5.2, op: 0.8, spd: 0.26, ti: 3 },
+    { x: 23.0, y: -0.35, z: -66.2, w: 16.0, h: 5.2, op: 0.8, spd: -0.26, ti: 2 },
+  ] as const;
 
-    for (const ps of basePuffSpecs) {
-      const tex = cloudPuffTexs[ps.ti % cloudPuffTexs.length];
-      if (!tex) continue;
-      const pMat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: {
-          uMap: { value: tex },
-          uOpacity: { value: ps.op },
-          uFogColor: { value: fogCol.clone() },
-        },
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform sampler2D uMap;
-          uniform float uOpacity;
-          uniform vec3 uFogColor;
-          varying vec2 vUv;
-          void main() {
-            vec4 s = texture2D(uMap, vUv);
-            if (s.a < 0.015) discard;
-            float edge = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x))
-                       * smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
-            vec3 belly = mix(uFogColor * 0.84, vec3(0.68, 0.77, 0.84), 0.42);
-            vec3 crown = vec3(0.99, 0.99, 1.00);
-            float vol = smoothstep(0.14, 0.80, vUv.y) * (0.65 + 0.35 * s.r);
-            vec3 col = mix(belly, crown, clamp(vol, 0.0, 1.0));
-            float a = s.a * edge * uOpacity;
-            if (a < 0.006) discard;
-            gl_FragColor = vec4(col, a);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }
-        `,
-      }) as CloudPuffShaderMat;
-
-      const pm = new THREE.Mesh(new THREE.PlaneGeometry(ps.w, ps.h), pMat);
-      pm.position.set(ps.x, ps.y, ps.z);
-      pm.renderOrder = 2;
-      grp.add(pm);
-      animatedPuffs.push({ mesh: pm, mat: pMat, baseX: ps.x, baseOp: ps.op, spd: ps.spd });
-    }
-  }
+  const instancedPuffs = createInstancedGateCloudPuffs(
+    grp,
+    basePuffSpecs,
+    cloudPuffTexs,
+    fogCol,
+    2,
+  );
+  freezeStaticSubtree(grp);
 
   return {
     group: grp,
@@ -759,15 +696,7 @@ export function buildZixiaoMountainGateFacade({
           if (curFog) m.uniforms.uFogColor.value.copy(curFog);
         }
       }
-      for (const ap of animatedPuffs) {
-        ap.mesh.visible = bridgeVis > 0.01;
-        if (ap.mesh.visible) {
-          ap.mesh.position.x =
-            ap.baseX + Math.sin(t * 0.095 + ap.baseX * 0.17) * 1.45 * Math.sign(ap.spd);
-          ap.mat.uniforms.uOpacity.value = ap.baseOp * bridgeVis;
-          if (curFog) ap.mat.uniforms.uFogColor.value.copy(curFog);
-        }
-      }
+      instancedPuffs.update(t, bridgeVis, curFog);
     },
   };
 }

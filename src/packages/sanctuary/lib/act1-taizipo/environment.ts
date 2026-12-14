@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { STAIR_Z1, TERRACE1_Y, TERRACE2_Y, TERRACE3_Y, TERRACE4_Y } from '../../../topography';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import type { SanctuaryTexLoader } from '../craft/materials';
 import type { ArchPortalUniforms, TypedShaderMat } from './terrace-architecture';
 
@@ -152,6 +153,7 @@ export interface MountainEnvironment {
 }
 
 interface DistantPeakPhotoEntry {
+  readonly mesh: THREE.Mesh;
   readonly mat: MountainAtmosphereShaderMat;
   readonly url: string;
   readonly baseOpacity: number;
@@ -740,6 +742,8 @@ export function buildMountainEnvironment({
   nearCliffL.position.set(-28.5, 6.8, -32.0);
   nearCliffL.rotation.y = Math.PI / 2 - 0.1;
   nearCliffL.renderOrder = -3;
+  nearCliffL.matrixAutoUpdate = false;
+  nearCliffL.updateMatrix();
   scene.add(nearCliffL);
   mountainMats.push(nearCliffMat);
 
@@ -754,6 +758,8 @@ export function buildMountainEnvironment({
   midCliffL.position.set(-48.0, 10.5, -52.0);
   midCliffL.rotation.y = Math.PI / 2 - 0.05;
   midCliffL.renderOrder = -3;
+  midCliffL.matrixAutoUpdate = false;
+  midCliffL.updateMatrix();
   scene.add(midCliffL);
   mountainMats.push(midCliffMat);
 
@@ -987,63 +993,199 @@ export function buildMountainEnvironment({
     act1EnvGroup.add(midCanyonWall);
     mountainMats.push(midCanyonMat);
 
-    const foreLeftPineMat = makePhotoCypressMat(cypressLeftTex, 0.22, 0.96, true);
-    const foreLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 9.8, 4, 6), foreLeftPineMat);
-    foreLeftPine.position.set(-10.8, 3.0, -10.5);
-    foreLeftPine.rotation.y = Math.PI * 0.5 - 0.22;
-    foreLeftPine.renderOrder = 0;
-    act1EnvGroup.add(foreLeftPine);
-    mountainMats.push(foreLeftPineMat);
+    const makeInstancedPhotoCypress = (
+      tex: THREE.Texture,
+      specs: readonly {
+        readonly w: number;
+        readonly h: number;
+        readonly x: number;
+        readonly y: number;
+        readonly z: number;
+        readonly rotY: number;
+        readonly fogMix: number;
+        readonly opacity: number;
+        readonly act1Only: boolean;
+      }[],
+      renderOrder: number,
+    ): MountainAtmosphereShaderMat => {
+      const geo = new THREE.PlaneGeometry(1, 1, 4, 6);
+      const aSize = new Float32Array(specs.length * 2);
+      const aCypressParams = new Float32Array(specs.length * 3);
+      for (let i = 0; i < specs.length; i++) {
+        const s = specs[i]!;
+        aSize[i * 2 + 0] = s.w;
+        aSize[i * 2 + 1] = s.h;
+        aCypressParams[i * 3 + 0] = s.fogMix;
+        aCypressParams[i * 3 + 1] = s.opacity;
+        aCypressParams[i * 3 + 2] = s.act1Only ? 1.0 : 0.0;
+      }
+      geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(aSize, 2));
+      geo.setAttribute('aCypressParams', new THREE.InstancedBufferAttribute(aCypressParams, 3));
 
-    // Lush enveloping Wudang emerald cypress canopies framing both bridge flanks & casting rich
-    // green foliage depth onto the stairs/water without intersecting the Nine-Bend Red Wall
-    // (ends z=-51.0), colonnade (outer x=-7.1, ends z=-48.0), Twelve Beams, or bridge pillars (x=±3.85).
-    // renderOrder = 0 ensures they always composite cleanly after Zixiao_Floating_Cliff_Island (-1).
-    const midCragPineMat = makePhotoCypressMat(cypressLeftTex, 0.08, 0.96, true);
-    const midCragPine = new THREE.Mesh(new THREE.PlaneGeometry(8.0, 7.6, 4, 6), midCragPineMat);
-    midCragPine.position.set(-11.2, 3.85, -48.6);
-    midCragPine.rotation.y = 0.42;
-    midCragPine.renderOrder = 0;
-    act1EnvGroup.add(midCragPine);
-    mountainMats.push(midCragPineMat);
+      const uniforms = {
+        uMap: { value: tex },
+        uTime: { value: 0 },
+        uFogColor: { value: fogAct1.clone() },
+        uMorningMix: { value: 0 },
+        uDawnMix: { value: 0 },
+      };
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        side: THREE.DoubleSide,
+        uniforms,
+        vertexShader: /* glsl */ `
+          attribute vec2 aSize;
+          attribute vec3 aCypressParams;
+          uniform float uTime;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          varying vec3 vCypressParams;
+          void main() {
+            vUv = uv;
+            vCypressParams = aCypressParams;
+            vec3 p = vec3(position.x * aSize.x, position.y * aSize.y, position.z);
+            float swayW = uv.y * uv.y;
+            vec4 baseWp = modelMatrix * instanceMatrix * vec4(p, 1.0);
+            float ph = baseWp.x * 0.45 + baseWp.z * 0.35 + uv.x * 2.2;
+            p.x += sin(uTime * 1.05 + ph) * 0.14 * swayW;
+            p.z += cos(uTime * 0.82 + ph * 1.15) * 0.06 * swayW;
+            vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap;
+          uniform float uTime;
+          uniform vec3 uFogColor;
+          uniform float uMorningMix;
+          uniform float uDawnMix;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          varying vec3 vCypressParams;
+          void main() {
+            vec4 smp = texture2D(uMap, vUv);
+            float lum = dot(smp.rgb, vec3(0.299, 0.587, 0.114));
+            float sat = max(smp.rgb.r, max(smp.rgb.g, smp.rgb.b)) - min(smp.rgb.r, min(smp.rgb.g, smp.rgb.b));
+            float whiteEdge = smoothstep(0.70, 0.93, lum) * (1.0 - smoothstep(0.04, 0.18, sat));
+            float edgeFade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(0.0, 0.14, 1.0 - vUv.x)
+                           * smoothstep(0.0, 0.14, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
+            float actFade = mix(1.0, 1.0 - smoothstep(0.01, 0.18, uMorningMix), vCypressParams.z);
+            float alpha = smp.a * (1.0 - whiteEdge) * edgeFade * actFade * vCypressParams.y;
+            if (alpha < 0.02) discard;
+            vec3 col = smp.rgb * mix(vec3(0.36, 0.48, 0.30), vec3(0.46, 0.56, 0.38), uMorningMix);
+            col = mix(col, col * vec3(1.12, 0.96, 0.80), uDawnMix * 0.45);
+            float fd = length(cameraPosition - vWorldPos) * 0.011;
+            float distFog = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.72);
+            float fogFactor = clamp(max(vCypressParams.x, distFog), 0.0, 0.82);
+            col = mix(col, uFogColor, fogFactor);
+            gl_FragColor = vec4(col, alpha);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
+      }) as MountainAtmosphereShaderMat;
 
-    const gateLeftPineMat = makePhotoCypressMat(cypressRightTex, 0.06, 0.98, true);
-    const gateLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 7.8, 4, 6), gateLeftPineMat);
-    gateLeftPine.position.set(-8.6, 4.15, -56.4);
-    gateLeftPine.rotation.y = 0.24;
-    gateLeftPine.renderOrder = 0;
-    act1EnvGroup.add(gateLeftPine);
-    mountainMats.push(gateLeftPineMat);
+      const inst = new THREE.InstancedMesh(geo, mat, specs.length);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < specs.length; i++) {
+        const s = specs[i]!;
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.set(0, s.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingSphere();
+      if (inst.boundingSphere) inst.boundingSphere.radius += 6.0;
+      inst.renderOrder = renderOrder;
+      act1EnvGroup.add(inst);
+      mountainMats.push(mat);
+      return mat;
+    };
 
-    const gateLeftUpperPineMat = makePhotoCypressMat(cypressLeftTex, 0.09, 0.95, true);
-    const gateLeftUpperPine = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.4, 8.2, 4, 6),
-      gateLeftUpperPineMat,
+    // Batch 6 foreground emerald cypress canopies (renderOrder = 0) into 2 instanced draws (by texture)
+    makeInstancedPhotoCypress(
+      cypressLeftTex,
+      [
+        {
+          w: 7.2,
+          h: 9.8,
+          x: -10.8,
+          y: 3.0,
+          z: -10.5,
+          rotY: Math.PI * 0.5 - 0.22,
+          fogMix: 0.22,
+          opacity: 0.96,
+          act1Only: true,
+        },
+        {
+          w: 8.0,
+          h: 7.6,
+          x: -11.2,
+          y: 3.85,
+          z: -48.6,
+          rotY: 0.42,
+          fogMix: 0.08,
+          opacity: 0.96,
+          act1Only: true,
+        },
+        {
+          w: 9.4,
+          h: 8.2,
+          x: -12.2,
+          y: 5.9,
+          z: -63.8,
+          rotY: 0.16,
+          fogMix: 0.09,
+          opacity: 0.95,
+          act1Only: true,
+        },
+        {
+          w: 7.8,
+          h: 7.6,
+          x: 8.55,
+          y: 3.65,
+          z: -55.2,
+          rotY: -0.24,
+          fogMix: 0.06,
+          opacity: 0.98,
+          act1Only: true,
+        },
+      ],
+      0,
     );
-    gateLeftUpperPine.position.set(-12.2, 5.9, -63.8);
-    gateLeftUpperPine.rotation.y = 0.16;
-    gateLeftUpperPine.renderOrder = 0;
-    act1EnvGroup.add(gateLeftUpperPine);
-    mountainMats.push(gateLeftUpperPineMat);
-
-    const gateRightPineMat = makePhotoCypressMat(cypressLeftTex, 0.06, 0.98, true);
-    const gateRightPine = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 7.6, 4, 6), gateRightPineMat);
-    gateRightPine.position.set(8.55, 3.65, -55.2);
-    gateRightPine.rotation.y = -0.24;
-    gateRightPine.renderOrder = 0;
-    act1EnvGroup.add(gateRightPine);
-    mountainMats.push(gateRightPineMat);
-
-    const gateRightCanopyPineMat = makePhotoCypressMat(cypressRightTex, 0.08, 0.96, true);
-    const gateRightCanopyPine = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.2, 8.4, 4, 6),
-      gateRightCanopyPineMat,
+    makeInstancedPhotoCypress(
+      cypressRightTex,
+      [
+        {
+          w: 8.2,
+          h: 7.8,
+          x: -8.6,
+          y: 4.15,
+          z: -56.4,
+          rotY: 0.24,
+          fogMix: 0.06,
+          opacity: 0.98,
+          act1Only: true,
+        },
+        {
+          w: 9.2,
+          h: 8.4,
+          x: 11.4,
+          y: 5.4,
+          z: -63.0,
+          rotY: -0.18,
+          fogMix: 0.08,
+          opacity: 0.96,
+          act1Only: true,
+        },
+      ],
+      0,
     );
-    gateRightCanopyPine.position.set(11.4, 5.4, -63.0);
-    gateRightCanopyPine.rotation.y = -0.18;
-    gateRightCanopyPine.renderOrder = 0;
-    act1EnvGroup.add(gateRightCanopyPine);
-    mountainMats.push(gateRightCanopyPineMat);
 
     // 4. Crisp photographed ancient Wudang pine crown peeking beside Shot A's upper-right palace hall (clear of Red Wall eave, 100% off-screen in Shot B!)
     const rightPalacePineMat = makePhotoCypressMat(cypressRightTex, 0.12, 0.96, true);
@@ -1056,6 +1198,7 @@ export function buildMountainEnvironment({
     rightPalacePine.renderOrder = -2;
     act1EnvGroup.add(rightPalacePine);
     mountainMats.push(rightPalacePineMat);
+    freezeStaticSubtree(act1EnvGroup);
   }
 
   let xianshanPanoramaMat: MountainAtmosphereShaderMat | null = null;
@@ -1174,9 +1317,13 @@ export function buildMountainEnvironment({
       pMesh.position.set(px, py, pz);
       pMesh.rotation.y = rotY;
       pMesh.renderOrder = -2;
+      pMesh.visible = actTier === 1;
+      pMesh.matrixAutoUpdate = false;
+      pMesh.updateMatrix();
       scene.add(pMesh);
       mountainMats.push(pMat);
       distantPeakPhotos.push({
+        mesh: pMesh,
         mat: pMat,
         url,
         baseOpacity: op,
@@ -1414,10 +1561,10 @@ export function buildMountainEnvironment({
   const leafGeo = new THREE.PlaneGeometry(0.24, 0.24);
   const instLeavesLower = new THREE.InstancedMesh(leafGeo, leafMat, 26);
   instLeavesLower.receiveShadow = true;
-  instLeavesLower.frustumCulled = false;
+  instLeavesLower.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.02, -23.0), 32.0);
   const instLeavesUpper = new THREE.InstancedMesh(leafGeo, leafMat, 10);
   instLeavesUpper.receiveShadow = true;
-  instLeavesUpper.frustumCulled = false;
+  instLeavesUpper.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.0, 3.62, -76.2), 14.0);
   scene.add(instLeavesLower, instLeavesUpper);
 
   // Naturally lit fallen golden ginkgo leaves visible in lower-left, center & lower-right foreground water of BOTH Shot A (z=-1..-14) and Shot B (z=-19..-30)!
@@ -1568,6 +1715,10 @@ export function buildMountainEnvironment({
   }) as TypedShaderMat<MistMoteUniforms>;
 
   const mistMotes = new THREE.Points(moteGeo, moteMat);
+  // Layer 1 is excluded from planar sky-mirror reflections (rendered only by main camera).
+  mistMotes.layers.set(1);
+  mistMotes.matrixAutoUpdate = false;
+  mistMotes.updateMatrix();
   scene.add(mistMotes);
 
   function makeCloudSheetMat(
@@ -1674,10 +1825,11 @@ export function buildMountainEnvironment({
         : Math.max(0, curtainWordGate - dt / 0.35);
 
     const aspectScale = Math.min(1.0, camera.aspect / 1.48) * (camera.aspect < 1 ? 1.38 : 1.0);
-    raycaster.setFromCamera(mouseNdc, camera);
+    let rayPrepared = false;
+    let act2CurtainVis = 0.0;
+    let act4CurtainVis = 0.0;
 
     for (const c of curtainEntries) {
-      c.mesh.scale.setScalar(aspectScale * (c.scale ?? 1.0));
       const dist = camera.position.z - c.z;
       const rev = 1.0 - smooth01(dist, c.inNear, c.inFar);
       const rawDis = THREE.MathUtils.clamp((c.outFar - dist) / (c.outFar - c.outNear), 0, 1);
@@ -1692,7 +1844,15 @@ export function buildMountainEnvironment({
             : Math.max(rawDis, c.ov - dt / fallDiv);
       }
       const dis = c.ov * c.ov * (3.0 - 2.0 * c.ov);
+      const vis = curtainWordGate > 0.005 && rev > 0.003 && dis < 0.995 && dist > -3.0;
+      c.mesh.visible = vis;
 
+      if (!vis) {
+        c.visAlpha = 0.0;
+        continue;
+      }
+
+      c.mesh.scale.setScalar(aspectScale * (c.scale ?? 1.0));
       c.mesh.position.z = Math.min(
         c.z,
         camera.position.z - (c.outFar - c.ov * (c.outFar - c.outNear)),
@@ -1706,48 +1866,51 @@ export function buildMountainEnvironment({
       c.ty = reducedMotion ? 0 : THREE.MathUtils.damp(c.ty, mouseSmooth.y, 3.2, dt);
       c.mesh.rotation.set(-c.ty * 0.055, c.tx * 0.095, 0);
 
-      const vis = curtainWordGate > 0.005 && rev > 0.003 && dis < 0.995 && dist > -3.0;
-      c.mesh.visible = vis;
-
       const u = c.mat.uniforms;
       u.uTime.value = reducedMotion ? 0.0 : t;
       u.uReveal.value = rev;
       u.uDissolve.value = dis;
       const disFade = c.snappyDissolve ? 1.0 - dis * 0.85 : 1.0 - dis * 0.35;
       u.uOpacity.value = Math.min(1.0, rev * 5.5) * disFade * (curtainWordGate * curtainWordGate);
-      c.visAlpha = vis ? u.uOpacity.value * (1.0 - dis) : 0.0;
+      c.visAlpha = u.uOpacity.value * (1.0 - dis);
+      if (c.id === 'act2_zixiao') act2CurtainVis = c.visAlpha;
+      else if (c.id === 'act4_summit') act4CurtainVis = c.visAlpha;
 
-      if (vis) {
-        c.mesh.updateMatrixWorld();
-        const hit = raycaster.intersectObject(c.mesh, false)[0];
-        const lv = u.uLight.value;
-        if (hit && hit.uv) {
-          lv.x = THREE.MathUtils.damp(lv.x, hit.uv.x, 8.5, dt);
-          lv.y = THREE.MathUtils.damp(lv.y, hit.uv.y, 8.5, dt);
-          lv.z = THREE.MathUtils.damp(lv.z, 1.0, 5.5, dt);
-        } else {
-          lv.z = THREE.MathUtils.damp(lv.z, 0.0, 3.5, dt);
-        }
+      if (!rayPrepared) {
+        raycaster.setFromCamera(mouseNdc, camera);
+        rayPrepared = true;
+      }
+      c.mesh.updateMatrixWorld();
+      const hit = raycaster.intersectObject(c.mesh, false)[0];
+      const lv = u.uLight.value;
+      if (hit && hit.uv) {
+        lv.x = THREE.MathUtils.damp(lv.x, hit.uv.x, 8.5, dt);
+        lv.y = THREE.MathUtils.damp(lv.y, hit.uv.y, 8.5, dt);
+        lv.z = THREE.MathUtils.damp(lv.z, 1.0, 5.5, dt);
+      } else {
+        lv.z = THREE.MathUtils.damp(lv.z, 0.0, 3.5, dt);
       }
     }
-
-    const act2C = curtainEntries.find((c) => c.id === 'act2_zixiao');
-    const act4C = curtainEntries.find((c) => c.id === 'act4_summit');
-    const act2CurtainVis = act2C ? act2C.visAlpha : 0.0;
-    const act4CurtainVis = act4C ? act4C.visAlpha : 0.0;
 
     // Update Arched Cloud-Light Portal Curtain inside Zixiao Archway (z = -66.56)
     const archDist = camera.position.z - (STAIR_Z1 - 0.36);
     const archOpen = 1.0 - smooth01(archDist, 1.6, 10.5);
-    archPortalMat.uniforms.uTime.value = t;
-    archPortalMat.uniforms.uOpen.value = archOpen;
-    archPortalMesh.visible = archOpen < 0.992 && archDist > -0.6;
+    const showArchPortal = archOpen < 0.992 && archDist > -0.6;
+    archPortalMesh.visible = showArchPortal;
+    if (showArchPortal) {
+      archPortalMat.uniforms.uTime.value = t;
+      archPortalMat.uniforms.uOpen.value = archOpen;
+    }
 
     const camZ = camera.position.z;
     act1EnvGroup.visible = camZ > -72.0;
-    mistMotes.visible = camZ > -122.0;
+    // mistMotes are strictly Act 1 particles (z in [-60, -36]); cull past Act 1 cleanly
+    mistMotes.visible = camZ > -76.0;
     nearCliffL.visible = camZ > -115.0;
     midCliffL.visible = camZ > -135.0;
+    for (const dp of distantPeakPhotos) {
+      dp.mesh.visible = (dp.ready || dp.actTier === 1) && camZ > -115.0;
+    }
     for (const cs of cloudSheets) {
       cs.mesh.visible = Math.abs(camZ - cs.mesh.position.z) < 76.0;
     }

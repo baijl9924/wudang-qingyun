@@ -1830,4 +1830,92 @@ describe('sanctuary deep module', () => {
 
     postFx.dispose();
   });
+
+  it('batches high-count Act 1-4 meshes, freezes static matrices, drops redundant physical/shadow overhead, and protects shared GLB cache geometries on dispose', () => {
+    const sharedPineGeo = new THREE.BoxGeometry(1, 1, 1);
+    const pineDisposeSpy = vi.spyOn(sharedPineGeo, 'dispose');
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url.includes('nanyan_cliff_pine.glb')) {
+        const g = new THREE.Group();
+        const bark = new THREE.Mesh(sharedPineGeo, new THREE.MeshStandardMaterial());
+        bark.name = 'Pine_Bark';
+        g.add(bark);
+        onLoad({ scene: g } as unknown as GLTF);
+      }
+    });
+
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0xe5decb);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    // redPillarMat uses lean MeshStandardMaterial instead of clearcoat:0.04 MeshPhysicalMaterial
+    expect(materials.redPillarMat instanceof THREE.MeshPhysicalMaterial).toBe(false);
+    expect(materials.redPillarMat instanceof THREE.MeshStandardMaterial).toBe(true);
+
+    const arch = buildTerrace12Architecture({ scene, fogAct1, materials });
+    const env = buildMountainEnvironment({
+      scene,
+      fogAct1,
+      cloudPuffTexs: materials.cloudPuffTexs,
+      maxAniso: 4,
+      isMobile: false,
+      curDpr: 1,
+      loadTex,
+    });
+    const interactables: THREE.Object3D[] = [];
+    buildWindowsAndBeams({ scene, loadTex, fogAct1, materials, deferBeams: true });
+    const zixiao = buildZixiaoRoyalPlaza({
+      scene,
+      loadTex,
+      fogAct1,
+      materials,
+      interactables,
+    });
+    zixiao.ensurePreloaded();
+
+    // Count static frozen meshes across Act 1 + Act 2
+    let frozenCount = 0;
+    let totalMeshes = 0;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        totalMeshes += 1;
+        if (obj.matrixAutoUpdate === false) frozenCount += 1;
+      }
+    });
+    expect(frozenCount).toBeGreaterThanOrEqual(Math.floor(totalMeshes * 0.4));
+
+    // Act 1 mistMotes must be hidden past camZ < -76 (not kept alive to -122)
+    const cam = new THREE.PerspectiveCamera(45, 1.6, 0.1, 400);
+    cam.position.set(0, 4, -85);
+    cam.updateMatrixWorld();
+    env.updateLightCurtains({
+      t: 1,
+      dt: 0.016,
+      gateActive: true,
+      camera: cam,
+      raycaster: new THREE.Raycaster(),
+      mouseNdc: new THREE.Vector2(),
+      mouseSmooth: new THREE.Vector2(),
+      archPortalMat: arch.archPortalMat,
+      archPortalMesh: arch.archPortalMesh,
+    });
+    let moteVisibleAtAct2 = false;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Points && obj.material === env.moteMat) {
+        moteVisibleAtAct2 = obj.visible;
+      }
+    });
+    expect(moteVisibleAtAct2).toBe(false);
+
+    // Disposing zixiaoDiorama must NOT dispose shared cached nanyan_cliff_pine geometry
+    zixiao.dispose();
+    expect(pineDisposeSpy).not.toHaveBeenCalled();
+  });
 });

@@ -713,9 +713,7 @@ function createCinemaLiveCutPort({
           cs.mat.uniforms.uMorningMix.value = 0.0;
           cs.mesh.position.x = cs.baseX + Math.sin(sceneTime * 0.14 + cs.ph) * 2.0;
         }
-        for (const fs of archSystem.floatingSteps) {
-          fs.grp.position.y = fs.baseY + Math.sin(sceneTime * 1.05 + fs.phase) * 0.028;
-        }
+        archSystem.updateFloatingSteps(sceneTime, false);
         winBeams.updateWindowsAndBeams({
           t: sceneTime,
           dt,
@@ -1915,10 +1913,7 @@ function bootWudangApp(): void {
     });
 
     if (inAct1Range) {
-      for (const fs of archSystem.floatingSteps) {
-        fs.grp.position.y =
-          fs.baseY + (prefersReduced ? 0.0 : Math.sin(t * 1.05 + fs.phase) * 0.028);
-      }
+      archSystem.updateFloatingSteps(t, prefersReduced);
     }
 
     mirrorWater.updateWaterClickRings(t, camera, curDpr);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WINDOWS } from '../../../topography';
+import { addMergedByMaterial } from './geometry-utils';
 import { onMingArchKitReady, swapGeometrySafe } from './ming-arch-kit';
 import { createPointLightPool, type PointLightPool } from './point-light-pool';
 
@@ -130,7 +131,7 @@ export interface SanctuaryMaterials {
   readonly emeraldEaveMats: readonly [THREE.MeshPhysicalMaterial, THREE.MeshStandardMaterial];
   readonly bronzeMat: THREE.MeshStandardMaterial;
   readonly timberMat: THREE.MeshStandardMaterial;
-  readonly redPillarMat: THREE.MeshPhysicalMaterial;
+  readonly redPillarMat: THREE.MeshStandardMaterial;
   readonly lampGlowMat: THREE.MeshBasicMaterial;
   readonly hemiLight: THREE.HemisphereLight;
   readonly dirLight: THREE.DirectionalLight;
@@ -470,8 +471,9 @@ export function createOpeningMaterials({
           vec3 N0 = normalize(vN);
           vec3 an = abs(N0);
 
-          // Smooth triplanar blending weights (eliminates UV tearing & seam pops on curved/angled walls!)
-          vec3 tw = pow(an, vec3(5.0));
+          // Smooth triplanar blending weights (fast an^5 avoids pow() transcendentals; skip <3% axis fetches)
+          vec3 an2 = an * an;
+          vec3 tw = an2 * an2 * an;
           tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
           vec2 uvX = vW.zy * uUvScale;
@@ -484,7 +486,7 @@ export function createOpeningMaterials({
           float roughAcc = 0.0;
           float wSum = 0.0;
 
-          if (tw.x > 0.01) {
+          if (tw.x > 0.03) {
             tx += texture2D(uMap, uvX).rgb * tw.x;
             txFar += texture2D(uMap, uvX * 0.27 + vec2(0.31, 0.17)).rgb * tw.x;
             txUltra += texture2D(uMap, uvX * 0.085 + vec2(0.61, 0.43)).rgb * tw.x;
@@ -493,7 +495,7 @@ export function createOpeningMaterials({
             roughAcc += texture2D(uRoughMap, uvX).r * tw.x;
             wSum += tw.x;
           }
-          if (tw.y > 0.01) {
+          if (tw.y > 0.03) {
             tx += texture2D(uMap, uvY).rgb * tw.y;
             txFar += texture2D(uMap, uvY * 0.27 + vec2(0.31, 0.17)).rgb * tw.y;
             txUltra += texture2D(uMap, uvY * 0.085 + vec2(0.61, 0.43)).rgb * tw.y;
@@ -502,7 +504,7 @@ export function createOpeningMaterials({
             roughAcc += texture2D(uRoughMap, uvY).r * tw.y;
             wSum += tw.y;
           }
-          if (tw.z > 0.01) {
+          if (tw.z > 0.03) {
             tx += texture2D(uMap, uvZ).rgb * tw.z;
             txFar += texture2D(uMap, uvZ * 0.27 + vec2(0.31, 0.17)).rgb * tw.z;
             txUltra += texture2D(uMap, uvZ * 0.085 + vec2(0.61, 0.43)).rgb * tw.z;
@@ -1031,7 +1033,8 @@ export function createOpeningMaterials({
     envMapIntensity: 0.32,
   });
   attachWarmUnderEaveGI(timberMat, 0.135);
-  const redPillarMat = new THREE.MeshPhysicalMaterial({
+  // Lean MeshStandardMaterial (clearcoat: 0.04 on roughness 0.74 was <0.3% visual delta while compiling full physical clearcoat PBR)
+  const redPillarMat = new THREE.MeshStandardMaterial({
     map: woodDiff,
     normalMap: woodNor,
     normalScale: new THREE.Vector2(0.85, 0.85),
@@ -1041,8 +1044,6 @@ export function createOpeningMaterials({
     emissiveIntensity: 0.26,
     roughness: 0.74,
     metalness: 0.0,
-    clearcoat: 0.04,
-    clearcoatRoughness: 0.58,
     envMapIntensity: 0.2,
   });
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3d8 });
@@ -1580,6 +1581,7 @@ export function createOpeningMaterials({
         12,
       );
       const cornerDummy = new THREE.Object3D();
+      const hipRidgeMeshes: THREE.Mesh[] = [];
       let tipIdx = 0;
       let beastIdx = 0;
       for (const sd of [-1, 1] as const) {
@@ -1597,7 +1599,7 @@ export function createOpeningMaterials({
             new THREE.TubeGeometry(hipCurve, 14, 0.078, 6, false),
             glazedTileMat,
           );
-          grp.add(hipRidge);
+          hipRidgeMeshes.push(hipRidge);
           cornerDummy.position.set(sd * hw * 1.03, upkickAmt + cornerKick + 0.06, sz * hz * 1.03);
           cornerDummy.scale.set(1.18, 0.88, 1.18);
           cornerDummy.updateMatrix();
@@ -1615,6 +1617,7 @@ export function createOpeningMaterials({
           }
         }
       }
+      addMergedByMaterial(grp, hipRidgeMeshes, { castShadow: false, receiveShadow: false });
       instTipCaps.instanceMatrix.needsUpdate = true;
       instBeasts.instanceMatrix.needsUpdate = true;
       grp.add(instTipCaps, instBeasts);

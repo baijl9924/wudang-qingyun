@@ -15,6 +15,7 @@ import { notifySanctuaryWarmup } from '../craft/asset-cache';
 import { addMergedByMaterial } from '../craft/geometry-utils';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 
 export interface FloatingStepEntry {
   readonly grp: THREE.Group;
@@ -90,6 +91,7 @@ export interface Terrace12Architecture {
   readonly zixiaoCloudCanopy: null;
   readonly sunbeamMat: TypedShaderMat<SunbeamUniforms>;
   readonly beamConfigs: readonly SunbeamConfig[];
+  updateFloatingSteps(t: number, prefersReduced?: boolean): void;
   updateVisibility(camZ: number, inspectKind?: string | null): void;
 }
 
@@ -165,6 +167,7 @@ export function buildTerrace12Architecture({
     return [-dz * inv, dx * inv];
   }
 
+  const redWallRibbonMeshes: THREE.Mesh[] = [];
   function buildMiteredRedWallRibbon(zStart: number, zEnd: number, steps = 10): void {
     const yBot = -0.12;
     const yTop = WALL_H - 0.1;
@@ -229,7 +232,7 @@ export function buildTerrace12Architecture({
     const mesh = new THREE.Mesh(geo, redWallMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    act1Group.add(mesh);
+    redWallRibbonMeshes.push(mesh);
   }
 
   const act1PortalBays: WallBay[] = WINDOWS.filter((w) => w.actId === 'act1').map((win) => ({
@@ -260,6 +263,10 @@ export function buildTerrace12Architecture({
   if (spanCursorZ - -51.0 > 0.12) {
     buildMiteredRedWallRibbon(spanCursorZ, -51.0, 12);
   }
+  addMergedByMaterial(act1Group, redWallRibbonMeshes, {
+    castShadow: true,
+    receiveShadow: true,
+  });
 
   // Dark matte weathered stone reveal liner inside moon windows (hoisted outside bay loop to share programs/materials!)
   const moonRevealStoneMat = new THREE.MeshStandardMaterial({
@@ -1156,7 +1163,7 @@ export function buildTerrace12Architecture({
   const curbL1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 57.0), slateWallMat);
   curbL1.position.set(-3.84, 0.08, -21.8);
   curbL1.receiveShadow = true;
-  curbL1.castShadow = true;
+  curbL1.castShadow = false;
   act1Group.add(curbL1);
   // Sculpted Openwork Ming Stone Balustrade (透雕石栏杆 — true 3D open-air gaps between carved balusters so golden morning sunlight shafts slice directly across the left granite walkway!)
   const parapetBaseL1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 55.2), slateWallMat);
@@ -1212,11 +1219,11 @@ export function buildTerrace12Architecture({
     bronzeMat,
     colZList.length,
   );
-  instPlinthSquare.castShadow = true;
+  instPlinthSquare.castShadow = false;
   instPlinthSquare.receiveShadow = true;
-  instPlinth.castShadow = true;
+  instPlinth.castShadow = false;
   instPlinth.receiveShadow = true;
-  instDrumRim.castShadow = true;
+  instDrumRim.castShadow = false;
   instDrumRim.receiveShadow = true;
   instPillar.castShadow = true;
   instPillar.receiveShadow = true;
@@ -1403,7 +1410,7 @@ export function buildTerrace12Architecture({
     instTieBeam.setMatrixAt(idx, colDummy.matrix);
   });
   instQueti.instanceMatrix.needsUpdate = true;
-  instQueti.castShadow = true;
+  instQueti.castShadow = false;
   instTieBeam.instanceMatrix.needsUpdate = true;
   act1Group.add(instQueti, instTieBeam);
 
@@ -1437,11 +1444,11 @@ export function buildTerrace12Architecture({
 
   const colInnerPurlin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 51.6), timberMat);
   colInnerPurlin.position.set(-5.42, 4.2, -23.0);
-  colInnerPurlin.castShadow = true;
+  colInnerPurlin.castShadow = false;
   colInnerPurlin.receiveShadow = true;
   const colOuterPurlin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 51.6), timberMat);
   colOuterPurlin.position.set(-4.84, 4.02, -23.0);
-  colOuterPurlin.castShadow = true;
+  colOuterPurlin.castShadow = false;
   colOuterPurlin.receiveShadow = true;
   act1Group.add(colInnerPurlin, colOuterPurlin);
 
@@ -1651,7 +1658,7 @@ export function buildTerrace12Architecture({
 
   const colBeam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 51.6), eaveSoffitMat);
   colBeam.position.set(-6.05, 4.46, -23.0);
-  colBeam.castShadow = true;
+  colBeam.castShadow = false;
   act1Group.add(colBeam);
 
   const colEaveIn = new THREE.Mesh(
@@ -1697,17 +1704,80 @@ export function buildTerrace12Architecture({
   act1Group.add(instColWadang, colGlazedFasciaLip);
 
   // --- B. ETHEREAL WUDANG ASCENSION: 「太极浮石云桥 · 凌波登仙桥」 ---
+  // Batched into 3 InstancedMeshes (42 draws -> 3 draws!) with live bobbing animation via updateFloatingSteps()
   const CLOUD_STEP_COUNT = 14;
   const stepRun = (STAIR_Z0 - STAIR_Z1) / CLOUD_STEP_COUNT;
   const stepRise = (TERRACE2_Y - TERRACE1_Y) / CLOUD_STEP_COUNT;
   const floatingSteps: FloatingStepEntry[] = [];
 
-  const bridgeStepRefs: Array<{
-    slab: THREE.Mesh;
-    under: THREE.Mesh;
-    slabW: number;
-    slabD: number;
-  }> = [];
+  interface CloudStepMeta {
+    readonly x: number;
+    readonly yBase: number;
+    readonly z: number;
+    readonly slabW: number;
+    readonly slabD: number;
+    readonly phase: number;
+    readonly anchor: THREE.Group;
+  }
+  const cloudStepMetas: CloudStepMeta[] = [];
+
+  const instStepSlab = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, stepRise + 0.04, 1),
+    stoneMat,
+    CLOUD_STEP_COUNT,
+  );
+  instStepSlab.castShadow = true;
+  instStepSlab.receiveShadow = true;
+
+  const instStepUnder = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 0.08, 1),
+    slateWallMat,
+    CLOUD_STEP_COUNT,
+  );
+  const instStepFrontGold = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 0.022, 0.032),
+    copingMat,
+    CLOUD_STEP_COUNT,
+  );
+
+  const stepDummy = new THREE.Object3D();
+  let stepKitSwapped = false;
+
+  const writeFloatingStepMatrices = (t: number, prefersReduced = false): void => {
+    for (let i = 0; i < cloudStepMetas.length; i++) {
+      const s = cloudStepMetas[i]!;
+      const bob = prefersReduced ? 0.0 : Math.sin(t * 1.05 + s.phase) * 0.028;
+      const curY = s.yBase + bob;
+      s.anchor.position.y = curY;
+
+      // 1. Main tread slab (Box fallback vs sculpted kit.cloudBridgeStep)
+      stepDummy.rotation.set(0, 0, 0);
+      if (stepKitSwapped) {
+        stepDummy.position.set(s.x, curY, s.z);
+        stepDummy.scale.set(s.slabW, 1.38, s.slabD * 1.06);
+      } else {
+        stepDummy.position.set(s.x, curY - (stepRise + 0.04) * 0.5, s.z);
+        stepDummy.scale.set(s.slabW, 1.0, s.slabD);
+      }
+      stepDummy.updateMatrix();
+      instStepSlab.setMatrixAt(i, stepDummy.matrix);
+
+      // 2. Underside shadow plinth
+      stepDummy.position.set(s.x, curY - stepRise - 0.04, s.z);
+      stepDummy.scale.set(s.slabW * 0.96, 1.0, s.slabD * 0.94);
+      stepDummy.updateMatrix();
+      instStepUnder.setMatrixAt(i, stepDummy.matrix);
+
+      // 3. Front chiseled nosing lip
+      stepDummy.position.set(s.x, curY - 0.012, s.z + s.slabD * 0.5 + 0.008);
+      stepDummy.scale.set(s.slabW + 0.02, 1.0, 1.0);
+      stepDummy.updateMatrix();
+      instStepFrontGold.setMatrixAt(i, stepDummy.matrix);
+    }
+    instStepSlab.instanceMatrix.needsUpdate = true;
+    instStepUnder.instanceMatrix.needsUpdate = true;
+    instStepFrontGold.instanceMatrix.needsUpdate = true;
+  };
 
   for (let i = 0; i < CLOUD_STEP_COUNT; i++) {
     const u = (i + 0.5) / CLOUD_STEP_COUNT;
@@ -1716,42 +1786,26 @@ export function buildTerrace12Architecture({
     const sWaveX = Math.sin(u * Math.PI * 2.0) * 0.08;
     const slabW = 5.45 - Math.sin(u * Math.PI) * 0.22;
     const slabD = stepRun * 1.06;
-
-    const stepGrp = new THREE.Group();
-    stepGrp.position.set(sWaveX, yBase, zMid);
-
-    // Solid heavy beveled weathered bluestone stair tread + enclosed vertical riser (eliminates slatted gaps!)
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(slabW, stepRise + 0.04, slabD), stoneMat);
-    slab.position.y = -(stepRise + 0.04) * 0.5;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    stepGrp.add(slab);
-
-    const under = new THREE.Mesh(
-      new THREE.BoxGeometry(slabW * 0.96, 0.08, slabD * 0.94),
-      slateWallMat,
-    );
-    under.position.y = -stepRise - 0.04;
-    stepGrp.add(under);
-
-    const frontGold = new THREE.Mesh(new THREE.BoxGeometry(slabW + 0.02, 0.022, 0.032), copingMat);
-    frontGold.position.set(0, -0.012, slabD * 0.5 + 0.008);
-    stepGrp.add(frontGold);
-
-    bridgeGroup.add(stepGrp);
-    floatingSteps.push({ grp: stepGrp, baseY: yBase, phase: i * 0.45 });
-    bridgeStepRefs.push({ slab, under, slabW, slabD });
+    const anchor = new THREE.Group();
+    anchor.position.set(sWaveX, yBase, zMid);
+    cloudStepMetas.push({ x: sWaveX, yBase, z: zMid, slabW, slabD, phase: i * 0.45, anchor });
+    floatingSteps.push({ grp: anchor, baseY: yBase, phase: i * 0.45 });
   }
+  writeFloatingStepMatrices(0, true);
+  instStepSlab.computeBoundingSphere();
+  instStepUnder.computeBoundingSphere();
+  instStepFrontGold.computeBoundingSphere();
+  if (instStepSlab.boundingSphere) instStepSlab.boundingSphere.radius += 0.2;
+  if (instStepUnder.boundingSphere) instStepUnder.boundingSphere.radius += 0.2;
+  if (instStepFrontGold.boundingSphere) instStepFrontGold.boundingSphere.radius += 0.2;
+  bridgeGroup.add(instStepSlab, instStepUnder, instStepFrontGold);
 
   onMingArchKitReady((kit) => {
-    for (const ref of bridgeStepRefs) {
-      swapGeometrySafe(ref.slab, kit.cloudBridgeStep);
-      ref.slab.position.y = 0.0;
-      ref.slab.scale.set(ref.slabW, 1.38, ref.slabD * 1.06);
-      ref.slab.castShadow = true;
-      ref.slab.receiveShadow = true;
-      ref.under.visible = true;
-    }
+    swapGeometrySafe(instStepSlab, kit.cloudBridgeStep);
+    stepKitSwapped = true;
+    writeFloatingStepMatrices(0, true);
+    instStepSlab.computeBoundingSphere();
+    if (instStepSlab.boundingSphere) instStepSlab.boundingSphere.radius += 0.2;
   });
 
   // Solid stepped weathered bluestone cheek walls (垂带) + bridge piers/columns/stringers/tie-beams merged by material (~78 draws -> ~7 draws!)
@@ -2326,6 +2380,7 @@ export function buildTerrace12Architecture({
       }
     `,
   });
+  const portalBloomMeshes: THREE.Mesh[] = [];
   for (const [py, pz, pw, ph] of [
     [TERRACE2_Y + 0.32, STAIR_Z1 + 0.22, 6.4, 2.9],
     [TERRACE2_Y - 0.02, STAIR_Z1 + 1.05, 6.8, 2.5],
@@ -2333,9 +2388,17 @@ export function buildTerrace12Architecture({
   ] as const) {
     const pMist = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), portalBloomMat);
     pMist.position.set(0, py, pz);
-    pMist.renderOrder = 5;
-    bridgeGroup.add(pMist);
+    portalBloomMeshes.push(pMist);
   }
+  const portalBloomGrp = new THREE.Group();
+  addMergedByMaterial(portalBloomGrp, portalBloomMeshes, {
+    castShadow: false,
+    receiveShadow: false,
+  });
+  portalBloomGrp.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.renderOrder = 5;
+  });
+  bridgeGroup.add(portalBloomGrp);
   // Low water-hugging golden morning mist softening the stair base & bronze stand into the water in Shot A (cleanly parted in Shot B!)
   const stairBaseMistMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -2367,15 +2430,24 @@ export function buildTerrace12Architecture({
       }
     `,
   });
+  const stairBaseMistMeshes: THREE.Mesh[] = [];
   for (const [my, mz, mw, mh] of [
     [0.85, -47.6, 10.5, 2.4],
     [1.15, -50.2, 9.6, 2.6],
   ] as const) {
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), stairBaseMistMat);
     sm.position.set(-0.6, my, mz);
-    sm.renderOrder = 5;
-    bridgeGroup.add(sm);
+    stairBaseMistMeshes.push(sm);
   }
+  const stairBaseMistGroup = new THREE.Group();
+  addMergedByMaterial(stairBaseMistGroup, stairBaseMistMeshes, {
+    castShadow: false,
+    receiveShadow: false,
+  });
+  stairBaseMistGroup.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.renderOrder = 5;
+  });
+  bridgeGroup.add(stairBaseMistGroup);
 
   zixiaoArch.castShadow = true;
   zixiaoArch.receiveShadow = true;
@@ -2517,7 +2589,8 @@ export function buildTerrace12Architecture({
       crown.traverse((obj) => {
         if (!('isMesh' in obj) || !(obj as THREE.Mesh).isMesh) return;
         const mObj = obj as THREE.Mesh;
-        mObj.castShadow = true;
+        const isSmallOrnament = /Wadang|Beast|Dougong|Rib|Finial|Chiwen/i.test(mObj.name);
+        mObj.castShadow = !isSmallOrnament;
         mObj.receiveShadow = true;
         const orig = Array.isArray(mObj.material) ? mObj.material : [mObj.material];
         const mapped = orig.map((mat) => {
@@ -2533,6 +2606,7 @@ export function buildTerrace12Architecture({
         mObj.material = Array.isArray(mObj.material) ? mapped : (mapped[0] ?? crownTileMat);
       });
       gatehouseGroup.add(crown);
+      freezeStaticSubtree(crown);
       gateRoofFallback.visible = false;
       gateRoofFallback.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
@@ -2614,11 +2688,31 @@ export function buildTerrace12Architecture({
     { pos: [-2.8, 2.2, -46.8], rot: [0.0, 0.14, -0.78], size: [7.2, 4.4] },
     { pos: [-1.4, 2.4, -49.5], rot: [0.0, 0.08, -0.74], size: [6.6, 4.2] },
   ];
+  const sunbeamMeshes: THREE.Mesh[] = [];
   for (const bc of beamConfigs) {
     const bm = new THREE.Mesh(new THREE.PlaneGeometry(bc.size[0], bc.size[1]), sunbeamMat);
     bm.position.set(bc.pos[0], bc.pos[1], bc.pos[2]);
     bm.rotation.set(bc.rot[0], bc.rot[1], bc.rot[2]);
-    act1Group.add(bm);
+    sunbeamMeshes.push(bm);
+  }
+  const sunbeamGroup = new THREE.Group();
+  addMergedByMaterial(sunbeamGroup, sunbeamMeshes, {
+    castShadow: false,
+    receiveShadow: false,
+  });
+  act1Group.add(sunbeamGroup);
+
+  // Freeze all static Terrace 1-2 meshes (zero per-frame matrix compose/multiply overhead!)
+  freezeStaticSubtree(act1Group);
+  freezeStaticSubtree(bridgeGroup);
+  freezeStaticSubtree(gatehouseGroup);
+  freezeStaticSubtree(shotAVaultGroup);
+
+  let lastStepsReduced = false;
+  function updateFloatingSteps(t: number, prefersReduced = false): void {
+    if (prefersReduced && lastStepsReduced) return;
+    lastStepsReduced = prefersReduced;
+    writeFloatingStepMatrices(t, prefersReduced);
   }
 
   function updateVisibility(camZ: number, inspectKind: string | null = null): void {
@@ -2626,6 +2720,10 @@ export function buildTerrace12Architecture({
     bridgeGroup.visible = camZ > -72.0;
     gatehouseGroup.visible = camZ > -104.0;
     shotAVaultGroup.visible = camZ > -12.5;
+    // Shader alpha fades strictly to 0 past camZ <= -13.2; skip transparent draws completely!
+    const showShotAFx = camZ > -13.5;
+    stairBaseMistGroup.visible = showShotAFx;
+    sunbeamGroup.visible = showShotAFx;
   }
 
   return {
@@ -2645,6 +2743,7 @@ export function buildTerrace12Architecture({
     zixiaoCloudCanopy,
     sunbeamMat,
     beamConfigs,
+    updateFloatingSteps,
     updateVisibility,
   };
 }

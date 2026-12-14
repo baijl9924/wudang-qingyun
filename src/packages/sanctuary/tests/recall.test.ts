@@ -811,4 +811,52 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     taijiHarness.recall.dispose();
     h.recall.dispose();
   });
+
+  it('never disposes shared cached GLB BufferGeometries when Summit Recall disposes', () => {
+    const sharedGeos: THREE.BufferGeometry[] = [];
+    const spies: Array<ReturnType<typeof vi.spyOn>> = [];
+    const makeTrackedGeo = () => {
+      const g = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+      sharedGeos.push(g);
+      spies.push(vi.spyOn(g, 'dispose'));
+      return g;
+    };
+
+    const masterGeo = makeTrackedGeo();
+    const feishuGeo = makeTrackedGeo();
+    const beamsGeo = makeTrackedGeo();
+
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      const g = new THREE.Group();
+      if (url.includes('wudang_taiji_master')) {
+        const m = new THREE.Mesh(masterGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Master_Figure';
+        g.add(m);
+      } else if (url.includes('wudang_feishu')) {
+        const m = new THREE.Mesh(feishuGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Body_Plush';
+        g.add(m);
+      } else if (url.includes('twelve_beams_baked')) {
+        const m = new THREE.Mesh(beamsGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Center_Pillar';
+        g.add(m);
+      }
+      onLoad({ scene: g } as unknown as GLTF);
+    });
+
+    const hMaster = createStubRecallHarness({ squirrel: true, kind: 'sleeve', tier: 'high' });
+    hMaster.state.currentP = RECALL;
+    hMaster.recall.update(2.0);
+    hMaster.recall.dispose();
+
+    const hBeams = createStubRecallHarness({ squirrel: false, kind: 'beams', tier: 'high' });
+    hBeams.state.currentP = RECALL;
+    hBeams.recall.update(2.0);
+    hBeams.recall.dispose();
+
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+    for (const g of sharedGeos) g.dispose();
+  });
 });

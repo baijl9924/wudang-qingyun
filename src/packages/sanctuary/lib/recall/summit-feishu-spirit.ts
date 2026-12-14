@@ -583,15 +583,8 @@ export function createSummitFeishuSpirit({
   function dispose(): void {
     disposed = true;
     scene.remove(root);
-    if (glbScene) {
-      const disposedGeos = new Set<THREE.BufferGeometry>();
-      glbScene.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.geometry && !disposedGeos.has(o.geometry)) {
-          disposedGeos.add(o.geometry);
-          o.geometry.dispose();
-        }
-      });
-    }
+    // glbScene is cloned from loadCachedSanctuaryGltf: shared BufferGeometries are owned by asset-cache.
+    glbScene = null;
     sparkGeo.dispose();
     sparkMat.dispose();
     for (const m of Object.values(mats)) m.dispose();

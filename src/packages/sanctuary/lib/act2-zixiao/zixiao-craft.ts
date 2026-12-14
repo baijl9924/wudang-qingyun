@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { LandmarkInfo } from '../../../topography';
+import { addMergedByMaterial } from '../craft/geometry-utils';
 import type { SanctuaryMaterials } from '../craft/materials';
 import { onMingArchKitReady } from '../craft/ming-arch-kit';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 
 /**
  * Museum-Grade Procedural PBR Maps & Sculptural Ming Craftsmanship for Act 2 (紫霄崇台):
@@ -54,6 +56,7 @@ export interface MingBronzeCenserResult {
   readonly incenseMat: CenserIncenseShaderMat;
   readonly emberMat: CenserEmberShaderMat;
   readonly hitMesh: THREE.Mesh;
+  disposeFallback(): void;
 }
 
 export interface BuildMingCourtyardLanternOptions {
@@ -513,7 +516,10 @@ export function makeCarvedBalustradeMaps(maxAniso = 4): PbrThreeMapSet {
 /* ============================================================================
    3. ANTIQUE CAST MING BRONZE PATINA + EMBOSSED 「紫霄宫」 INSCRIPTION PBR
    ============================================================================ */
-function makeMingBronzeCenserMaps(maxAniso = 4): PbrThreeMapSet {
+function makeMingBronzeCenserMaps(
+  maxAniso = 4,
+  isDisposed: () => boolean = () => false,
+): PbrThreeMapSet {
   if (typeof document === 'undefined') {
     return createBlankMapSet([64, 50, 34]);
   }
@@ -622,6 +628,7 @@ function makeMingBronzeCenserMaps(maxAniso = 4): PbrThreeMapSet {
   if (document.fonts?.ready) {
     document.fonts.ready
       .then(() => {
+        if (isDisposed()) return;
         bake();
         map.needsUpdate = true;
         normalMap.needsUpdate = true;
@@ -728,7 +735,8 @@ export function buildMingBronzeCenser({
   const group = new THREE.Group();
   group.name = 'ZixiaoBronzeCenser';
 
-  const bronzeMaps = makeMingBronzeCenserMaps(maxAniso);
+  let fallbackDisposed = false;
+  const bronzeMaps = makeMingBronzeCenserMaps(maxAniso, () => fallbackDisposed);
   const castBronzeMat = new THREE.MeshStandardMaterial({
     map: bronzeMaps.map,
     normalMap: bronzeMaps.normalMap,
@@ -759,16 +767,23 @@ export function buildMingBronzeCenser({
   altarSub.position.set(0, -0.18, 0.14);
   altarSub.receiveShadow = true;
   altarPedestal.add(altarSquare, altarSub);
+  freezeStaticSubtree(altarPedestal);
+  group.add(altarPedestal);
+
+  // Batch all procedural fallback meshes (~60 -> ~5 draws) into a disposable subgroup replaced by zixiao_censer.glb
+  const fallbackGroup = new THREE.Group();
+  fallbackGroup.name = 'Censer_Procedural_Fallback';
+  const censerShadowParts: THREE.Mesh[] = [];
+  const censerStaticParts: THREE.Mesh[] = [];
 
   const octBase = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.96, 0.15, 8), stoneMat);
   octBase.rotation.y = Math.PI / 8;
   octBase.position.y = 0.15;
-  octBase.castShadow = true;
-  octBase.receiveShadow = true;
+  censerShadowParts.push(octBase);
   const octWaist = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.78, 0.09, 8), slateMat);
   octWaist.rotation.y = Math.PI / 8;
   octWaist.position.y = 0.265;
-  group.add(altarPedestal, octBase, octWaist);
+  censerStaticParts.push(octWaist);
 
   for (let i = 0; i < 3; i++) {
     const ang = (i / 3) * Math.PI * 2 + Math.PI / 6;
@@ -784,13 +799,13 @@ export function buildMingBronzeCenser({
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(legPts), 14, 0.072, 10, false),
       darkCastMat,
     );
-    legMesh.castShadow = true;
+    censerShadowParts.push(legMesh);
     const paw = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.135, 0.08, 10), basaltMat);
     paw.position.set(ca * 0.46, 0.34, sa * 0.46);
     const kneeRing = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.018, 8, 14), bronzeMat);
     kneeRing.position.set(ca * 0.47, 0.62, sa * 0.47);
     kneeRing.rotation.x = Math.PI / 2;
-    group.add(legMesh, paw, kneeRing);
+    censerStaticParts.push(paw, kneeRing);
   }
 
   const latheProfile = [
@@ -809,15 +824,14 @@ export function buildMingBronzeCenser({
   ];
   const cauldron = new THREE.Mesh(new THREE.LatheGeometry(latheProfile, 48), castBronzeMat);
   cauldron.rotation.y = Math.PI * 0.5;
-  cauldron.castShadow = true;
-  cauldron.receiveShadow = true;
+  censerShadowParts.push(cauldron);
   const mouthRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.022, 10, 36), bronzeMat);
   mouthRing.rotation.x = Math.PI / 2;
   mouthRing.position.y = 1.485;
   const shoulderRing = new THREE.Mesh(new THREE.TorusGeometry(0.545, 0.018, 8, 36), bronzeMat);
   shoulderRing.rotation.x = Math.PI / 2;
   shoulderRing.position.y = 1.22;
-  group.add(cauldron, mouthRing, shoulderRing);
+  censerStaticParts.push(mouthRing, shoulderRing);
 
   for (const sd of [-1, 1] as const) {
     const earPts = [
@@ -831,10 +845,10 @@ export function buildMingBronzeCenser({
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(earPts), 18, 0.034, 8, false),
       darkCastMat,
     );
-    ear.castShadow = true;
+    censerShadowParts.push(ear);
     const earBoss = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), bronzeMat);
     earBoss.position.set(sd * 0.74, 1.5, 0);
-    group.add(ear, earBoss);
+    censerStaticParts.push(earBoss);
   }
 
   const balRingBot = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.014, 6, 24), bronzeMat);
@@ -843,12 +857,12 @@ export function buildMingBronzeCenser({
   const balRingTop = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.014, 6, 24), bronzeMat);
   balRingTop.rotation.x = Math.PI / 2;
   balRingTop.position.y = 1.66;
-  group.add(balRingBot, balRingTop);
+  censerStaticParts.push(balRingBot, balRingTop);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 6), darkCastMat);
     sp.position.set(Math.cos(a) * 0.41, 1.595, Math.sin(a) * 0.41);
-    group.add(sp);
+    censerStaticParts.push(sp);
   }
 
   for (let i = 0; i < 6; i++) {
@@ -868,15 +882,14 @@ export function buildMingBronzeCenser({
     );
     const bell = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.055, 6), bronzeMat);
     bell.position.set(cx * 0.68, 1.97, cz * 0.68);
-    group.add(col, rib, bell);
+    censerStaticParts.push(col, rib, bell);
   }
   const roof1 = new THREE.Mesh(
     makeCurvedHexPagodaRoofGeo(0.24, 0.66, 0.24, 0.075, 0.028, 6),
     darkCastMat,
   );
   roof1.position.y = 1.99;
-  roof1.castShadow = true;
-  group.add(roof1);
+  censerShadowParts.push(roof1);
 
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
@@ -893,20 +906,25 @@ export function buildMingBronzeCenser({
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rib2Pts), 8, 0.01, 6, false),
       bronzeMat,
     );
-    group.add(c2, rib2);
+    censerStaticParts.push(c2, rib2);
   }
   const roof2 = new THREE.Mesh(
     makeCurvedHexPagodaRoofGeo(0.07, 0.41, 0.19, 0.062, 0.022, 6),
     darkCastMat,
   );
   roof2.position.y = 2.42;
-  roof2.castShadow = true;
+  censerShadowParts.push(roof2);
   const finialBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 0.06, 12), bronzeMat);
   finialBase.position.y = 2.62;
   const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), bronzeMat);
   finialOrb.scale.set(1.0, 1.45, 1.0);
   finialOrb.position.y = 2.71;
-  group.add(roof2, finialBase, finialOrb);
+  censerStaticParts.push(finialBase, finialOrb);
+
+  addMergedByMaterial(fallbackGroup, censerShadowParts, { castShadow: true, receiveShadow: true });
+  addMergedByMaterial(fallbackGroup, censerStaticParts);
+  freezeStaticSubtree(fallbackGroup);
+  group.add(fallbackGroup);
 
   const emberUniforms: CenserEmberUniforms = {
     uTime: { value: 0 },
@@ -944,7 +962,9 @@ export function buildMingBronzeCenser({
   const emberMesh = new THREE.Mesh(new THREE.CircleGeometry(0.36, 20), emberMat);
   emberMesh.rotation.x = -Math.PI / 2;
   emberMesh.position.y = 1.44;
-  group.add(emberMesh);
+  emberMesh.matrixAutoUpdate = false;
+  emberMesh.updateMatrix();
+  fallbackGroup.add(emberMesh);
 
   const incenseUniforms: CenserIncenseUniforms = {
     uTime: { value: 0 },
@@ -1045,7 +1065,22 @@ export function buildMingBronzeCenser({
   group.add(hitMesh);
   if (Array.isArray(interactables)) interactables.push(hitMesh);
 
-  return { group, incenseMat, emberMat, hitMesh };
+  const disposeFallback = (): void => {
+    if (fallbackDisposed) return;
+    fallbackDisposed = true;
+    fallbackGroup.visible = false;
+    fallbackGroup.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    fallbackGroup.parent?.remove(fallbackGroup);
+    castBronzeMat.dispose();
+    darkCastMat.dispose();
+    bronzeMaps.map.dispose();
+    bronzeMaps.normalMap.dispose();
+    bronzeMaps.roughnessMap.dispose();
+  };
+
+  return { group, incenseMat, emberMat, hitMesh, disposeFallback };
 }
 
 /* ============================================================================
@@ -1090,14 +1125,18 @@ export function buildMingCourtyardLantern({
   amberMat,
 }: BuildMingCourtyardLanternOptions): THREE.Group {
   const grp = new THREE.Group();
+  const baseParts: THREE.Mesh[] = [];
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.42), lanternCedarMatShared);
   plinth.position.y = 0.07;
   const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.32), darkBronzeMat);
   plinthCap.position.y = 0.16;
   const stem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.86, 0.12), lanternCedarMatShared);
   stem.position.y = 0.6;
-  stem.castShadow = true;
+  baseParts.push(plinth, plinthCap, stem);
+  addMergedByMaterial(grp, baseParts);
+
   const headFallback = new THREE.Group();
+  const headParts: THREE.Mesh[] = [];
   const tray = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.3), darkBronzeMat);
   tray.position.y = 1.04;
   const core = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.22), amberMat);
@@ -1106,7 +1145,7 @@ export function buildMingCourtyardLantern({
     for (const sz of [-1, 1] as const) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.36, 0.024), lanternCedarMatShared);
       m.position.set(sx * 0.112, 1.23, sz * 0.112);
-      headFallback.add(m);
+      headParts.push(m);
     }
   }
   const capLower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.42), darkBronzeMat);
@@ -1115,20 +1154,24 @@ export function buildMingCourtyardLantern({
   capUpper.position.y = 1.465;
   const capFinial = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.08), bronzeMat);
   capFinial.position.y = 1.505;
-  headFallback.add(tray, core, capLower, capUpper, capFinial);
+  headParts.push(tray, core, capLower, capUpper, capFinial);
+  addMergedByMaterial(headFallback, headParts);
 
-  const haloGeo = new THREE.PlaneGeometry(1.15, 1.15);
-  const halo = new THREE.Mesh(haloGeo, lanternHaloMatShared);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), lanternHaloMatShared);
   halo.position.set(0, 1.24, 0);
-  halo.renderOrder = 4;
-  const haloCross = new THREE.Mesh(haloGeo, lanternHaloMatShared);
+  const haloCross = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), lanternHaloMatShared);
   haloCross.position.set(0, 1.24, 0);
   haloCross.rotation.y = Math.PI * 0.5;
-  haloCross.renderOrder = 4;
-  grp.add(plinth, plinthCap, stem, headFallback, halo, haloCross);
+  const haloMerged = addMergedByMaterial(grp, [halo, haloCross]);
+  for (const hm of haloMerged) hm.renderOrder = 4;
+  grp.add(headFallback);
 
   onMingArchKitReady((kit) => {
     headFallback.visible = false;
+    headFallback.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    headFallback.parent?.remove(headFallback);
     const sculpted = new THREE.Group();
     sculpted.position.y = 1.24;
     sculpted.scale.setScalar(1.14);
@@ -1136,6 +1179,7 @@ export function buildMingCourtyardLantern({
     const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberMat);
     sculpted.add(frameMesh, coreMesh);
     grp.add(sculpted);
+    freezeStaticSubtree(sculpted);
   });
   return grp;
 }
@@ -1209,20 +1253,22 @@ export function buildMingCloisterWings({
     },
   );
 
+  const wingCastRecvParts: THREE.Mesh[] = [];
+  const wingRecvParts: THREE.Mesh[] = [];
+  const wingNoShadowParts: THREE.Mesh[] = [];
+
   for (const sd of [-1, 1] as const) {
     const sideDeck = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.36, wingLen + 0.7), stoneMat);
     sideDeck.position.set(sd * 11.45, TERRACE2_Y - 0.14, wingMidZ);
-    sideDeck.receiveShadow = true;
+    wingRecvParts.push(sideDeck);
     const retain = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.38, wingLen + 0.7), poolCurbMat);
     retain.position.set(sd * 11.45, TERRACE2_Y - 0.32, wingMidZ);
-    plazaGroup.add(sideDeck, retain);
+    wingNoShadowParts.push(retain);
 
-    // Clean weathered grey bluestone pool curb (ZERO garish orange-gold curbGold strip!)
+    // Clean weathered grey bluestone pool curb (16cm tall curb receives shadows; no shadow cast needed)
     const curb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, wingLen + 0.25), poolCurbMat);
     curb.position.set(sd * 7.22, TERRACE2_Y + 0.05, wingMidZ);
-    curb.castShadow = true;
-    curb.receiveShadow = true;
-    plazaGroup.add(curb);
+    wingRecvParts.push(curb);
 
     // Warm glowing wooden/bronze Ming courtyard bollard lanterns reflecting in the mirror pool (matching act2_target_a!)
     for (const lz of [-76.8, -83.4]) {
@@ -1244,23 +1290,16 @@ export function buildMingCloisterWings({
     const wallH = 2.65;
     const wallPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.56, clLen + 0.4), poolCurbMat);
     wallPlinth.position.set(clX, TERRACE2_Y + 0.28, clMidZ);
-    wallPlinth.castShadow = true;
-    wallPlinth.receiveShadow = true;
     const encWall = new THREE.Mesh(new THREE.BoxGeometry(0.46, wallH, clLen), courtyardWallMat);
     encWall.position.set(clX, TERRACE2_Y + wallH * 0.5 + 0.2, clMidZ);
-    encWall.castShadow = true;
-    encWall.receiveShadow = true;
     const wallCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.15, clLen + 0.2), poolCurbMat);
     wallCap.position.set(clX, TERRACE2_Y + wallH + 0.22, clMidZ);
-    wallCap.castShadow = true;
-    wallCap.receiveShadow = true;
-    plazaGroup.add(wallPlinth, encWall, wallCap);
+    wingCastRecvParts.push(wallPlinth, encWall, wallCap);
 
     // Subtle carved dado panels along lower enclosure wall inner face
     const dadoPanel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, clLen - 0.6), carvedBalMat);
     dadoPanel.position.set(clX - sd * 0.24, TERRACE2_Y + 0.62, clMidZ);
-    dadoPanel.receiveShadow = true;
-    plazaGroup.add(dadoPanel);
+    wingRecvParts.push(dadoPanel);
 
     // Peacock-turquoise glazed Ming coping eaves crowning the continuous courtyard walls
     const eaveIn = new THREE.Mesh(
@@ -1277,6 +1316,10 @@ export function buildMingCloisterWings({
     eaveOut.position.set(clX, TERRACE2_Y + wallH + 0.28, clMidZ);
     const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, clLen + 0.86), glazedTileMat);
     ridge.position.set(clX, TERRACE2_Y + wallH + 0.66, clMidZ);
-    plazaGroup.add(eaveIn, eaveOut, ridge);
+    plazaGroup.add(eaveIn, eaveOut);
+    wingNoShadowParts.push(ridge);
   }
+  addMergedByMaterial(plazaGroup, wingCastRecvParts, { castShadow: true, receiveShadow: true });
+  addMergedByMaterial(plazaGroup, wingRecvParts, { castShadow: false, receiveShadow: true });
+  addMergedByMaterial(plazaGroup, wingNoShadowParts, { castShadow: false, receiveShadow: false });
 }
