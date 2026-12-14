@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
+import {
+  buildTaperedSilkRibbonGeometry,
+  createRecallSilkRibbonMaterial,
+  createRecallWaterMistHalo,
+  getRecallPixelRatio,
+  RECALL_GLSL_NOISE3,
+} from './recall-shader-kit';
 
 /**
  * Summit 3D Celestial Celadon-Mist 「一柱十二梁」 Spectral Phantom (V2 Xianxia Upgrade)
@@ -76,10 +83,6 @@ type MovablePart =
       readonly basePos: THREE.Vector3;
     };
 
-function getSafePixelRatio(): number {
-  return typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.8) : 1;
-}
-
 export function createSummitBeamsPhantom({
   scene,
 }: CreateSummitBeamsPhantomOptions): SummitBeamsPhantomController {
@@ -94,31 +97,7 @@ export function createSummitBeamsPhantom({
   tiltGroup.add(spinGroup);
   root.add(tiltGroup);
 
-  const GLSL_NOISE3 = /* glsl */ `
-    float hash31(vec3 p) {
-      p = fract(p * 0.1031);
-      p += dot(p, p.yzx + 33.33);
-      return fract((p.x + p.y) * p.z);
-    }
-    float noise3(vec3 p) {
-      vec3 i = floor(p);
-      vec3 f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      float n000 = hash31(i);
-      float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-      float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-      float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-      float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-      float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-      float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-      float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-      return mix(
-        mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
-        mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
-        f.z
-      );
-    }
-  `;
+  const GLSL_NOISE3 = RECALL_GLSL_NOISE3;
 
   const sharedUniforms = {
     uTime: { value: 0 },
@@ -359,54 +338,22 @@ export function createSummitBeamsPhantom({
   });
 
   // Refined non-clipping celadon-gold water-mist compass halo beneath the levitating column
-  const haloUniforms = {
-    uTime: { value: 0 },
-    uOpacity: { value: 0 },
-    uLockGlow: { value: 0 },
-    uMotion: { value: 1.0 },
-  };
-  const haloMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+  const {
+    mesh: haloMesh,
+    geo: haloGeo,
+    mat: haloMat,
     uniforms: haloUniforms,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uOpacity;
-      uniform float uLockGlow;
-      uniform float uMotion;
-      varying vec2 vUv;
-      void main() {
-        vec2 c = (vUv - 0.5) * 2.0;
-        float r = length(c);
-        if (r > 1.0 || uOpacity < 0.005) discard;
-        float t = uTime * uMotion;
-        float a = atan(c.y, c.x) + t * 0.22;
-        float d1 = (r - 0.78) * 26.0;
-        float d2 = (r - 0.54) * 30.0;
-        float ring1 = exp(-d1 * d1);
-        float ring2 = exp(-d2 * d2) * (0.42 + 0.58 * step(0.0, sin(a * 12.0)));
-        float spokes = exp(-pow(abs(sin(a * 6.0)), 1.35) * 18.0) * smoothstep(0.22, 0.44, r) * (1.0 - smoothstep(0.75, 0.84, r)) * 0.24;
-        float soft = exp(-r * r * 4.0) * 0.18;
-        vec3 col = mix(vec3(0.18, 0.48, 0.60), vec3(0.92, 0.78, 0.46), 0.34 + 0.45 * ring2 + 0.25 * uLockGlow);
-        col = mix(col, vec3(0.84, 0.96, 1.0), ring1 * 0.52);
-        float alpha = (ring1 * 0.58 + ring2 * 0.46 + spokes + soft) * (1.0 - smoothstep(0.86, 1.0, r)) * uOpacity;
-        if (alpha < 0.004) discard;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
+  } = createRecallWaterMistHalo({
+    size: 4.8,
+    spinSpeed: 0.22,
+    ring2Freq: 12.0,
+    spokeFreq: 6.0,
+    spokeMinR: 0.22,
+    coreDecay: 4.0,
+    ring1RimMix: 0.52,
+    ring2GoldWeight: 0.45,
+    includeLockGlow: true,
   });
-  const haloGeo = new THREE.PlaneGeometry(4.8, 4.8);
-  const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-  haloMesh.rotation.x = -Math.PI / 2;
-  haloMesh.position.y = 0.08;
-  haloMesh.renderOrder = 11;
   root.add(haloMesh);
 
   // 3 Gossamer Architectural Celestial Astrolabe Rings surrounding the 3 cross-beam tiers
@@ -486,111 +433,32 @@ export function createSummitBeamsPhantom({
     yBot: number,
     yTop: number,
   ): THREE.BufferGeometry {
-    const segs = 68;
-    const pos = new Float32Array((segs + 1) * 2 * 3);
-    const uvs = new Float32Array((segs + 1) * 2 * 2);
-    const idx: number[] = [];
-    const pCur = new THREE.Vector3();
-    const pNxt = new THREE.Vector3();
-    const tan = new THREE.Vector3();
-    const rad = new THREE.Vector3();
-    const side = new THREE.Vector3();
-
-    const evalPt = (u: number, out: THREE.Vector3): void => {
-      const a = phaseOffset + u * Math.PI * 2.0 * turns;
-      const r = THREE.MathUtils.lerp(radiusBot, radiusTop, u) + Math.sin(u * Math.PI * 2.0) * 0.22;
-      const y = THREE.MathUtils.lerp(yBot, yTop, u);
-      out.set(Math.cos(a) * r, y, Math.sin(a) * r);
-    };
-
-    for (let i = 0; i <= segs; i++) {
-      const u = i / segs;
-      evalPt(u, pCur);
-      if (u < 1) {
-        evalPt(Math.min(1, u + 0.01), pNxt);
-        tan.subVectors(pNxt, pCur).normalize();
-      } else {
-        evalPt(Math.max(0, u - 0.01), pNxt);
-        tan.subVectors(pCur, pNxt).normalize();
-      }
-      rad.set(pCur.x, 0, pCur.z).normalize();
-      side.crossVectors(tan, rad).normalize();
-      const halfW = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.78) * 0.2;
-      const b = i * 6;
-      pos[b] = pCur.x - side.x * halfW;
-      pos[b + 1] = pCur.y - side.y * halfW;
-      pos[b + 2] = pCur.z - side.z * halfW;
-      pos[b + 3] = pCur.x + side.x * halfW;
-      pos[b + 4] = pCur.y + side.y * halfW;
-      pos[b + 5] = pCur.z + side.z * halfW;
-      const ub = i * 4;
-      uvs[ub] = u;
-      uvs[ub + 1] = 0;
-      uvs[ub + 2] = u;
-      uvs[ub + 3] = 1;
-      if (i < segs) {
-        const k = i * 2;
-        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    g.setIndex(idx);
-    return g;
-  }
-
-  function makeSilkMat(colAHex: number, colBHex: number): THREE.ShaderMaterial {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uTime: sharedUniforms.uTime,
-        uRise: sharedUniforms.uRise,
-        uDissolve: sharedUniforms.uDissolve,
-        uOpacity: sharedUniforms.uOpacity,
-        uMotion: sharedUniforms.uMotion,
-        uColA: { value: new THREE.Color(colAHex) },
-        uColB: { value: new THREE.Color(colBHex) },
+    return buildTaperedSilkRibbonGeometry({
+      segs: 68,
+      halfWidthMax: 0.2,
+      cylindricalRadial: true,
+      evalPoint: (u, out) => {
+        const a = phaseOffset + u * Math.PI * 2.0 * turns;
+        const r =
+          THREE.MathUtils.lerp(radiusBot, radiusTop, u) + Math.sin(u * Math.PI * 2.0) * 0.22;
+        out.set(Math.cos(a) * r, THREE.MathUtils.lerp(yBot, yTop, u), Math.sin(a) * r);
       },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform float uRise;
-        uniform float uDissolve;
-        uniform float uOpacity;
-        uniform float uMotion;
-        uniform vec3 uColA;
-        uniform vec3 uColB;
-        varying vec2 vUv;
-        void main() {
-          if (uOpacity < 0.006) discard;
-          float t = uTime * uMotion;
-          float core = pow(max(0.0, sin(clamp(vUv.y, 0.0, 1.0) * 3.14159)), 0.85);
-          float tip = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
-          float flow = 0.5 + 0.5 * sin(vUv.x * 11.5 - t * 2.1);
-          vec3 col = mix(uColA, uColB, clamp(flow * 0.62 + uDissolve * 0.4, 0.0, 1.0));
-          col = mix(col, vec3(0.84, 0.96, 1.0), core * 0.32);
-          float env = smoothstep(0.14, 0.90, uRise) * (1.0 - smoothstep(0.08, 0.88, uDissolve));
-          float a = core * tip * (0.24 + 0.36 * flow) * env * uOpacity;
-          if (a < 0.006) discard;
-          gl_FragColor = vec4(col, clamp(a, 0.0, 0.56));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
     });
   }
 
   const spiralGroup = new THREE.Group();
   const silkGeoA = buildSpiralSilkRibbon(0.0, 1.35, 1.65, 1.15, 0.35, 4.15);
   const silkGeoB = buildSpiralSilkRibbon(Math.PI, 1.2, 1.48, 1.4, 0.6, 3.85);
-  const silkMatA = makeSilkMat(0x20607a, 0xf2d17c);
-  const silkMatB = makeSilkMat(0x1b5068, 0xcaf3ff);
+  const silkMatA = createRecallSilkRibbonMaterial({
+    sharedUniforms,
+    colAHex: 0x20607a,
+    colBHex: 0xf2d17c,
+  });
+  const silkMatB = createRecallSilkRibbonMaterial({
+    sharedUniforms,
+    colAHex: 0x1b5068,
+    colBHex: 0xcaf3ff,
+  });
   const silkMeshA = new THREE.Mesh(silkGeoA, silkMatA);
   const silkMeshB = new THREE.Mesh(silkGeoB, silkMatB);
   silkMeshA.renderOrder = 11;
@@ -610,7 +478,7 @@ export function createSummitBeamsPhantom({
     uTime: sharedUniforms.uTime,
     uMotion: sharedUniforms.uMotion,
     uOpacity: { value: 0 },
-    uPixelRatio: { value: getSafePixelRatio() },
+    uPixelRatio: { value: getRecallPixelRatio() },
   };
   const sparkMat = new THREE.ShaderMaterial({
     transparent: true,

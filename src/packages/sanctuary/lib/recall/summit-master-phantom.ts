@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
+import { createRecallWaterMistHalo, RECALL_GLSL_NOISE3 } from './recall-shader-kit';
 
 /**
  * Summit 3D Martial Arts Master Spectral Phantom (武道宗师虚影 · 孤崖太极势)
@@ -51,80 +52,15 @@ export function createSummitMasterPhantom({
   const spinGroup = new THREE.Group();
   root.add(spinGroup);
 
-  const GLSL_NOISE3 = /* glsl */ `
-    float hash31(vec3 p) {
-      p = fract(p * 0.1031);
-      p += dot(p, p.yzx + 33.33);
-      return fract((p.x + p.y) * p.z);
-    }
-    float noise3(vec3 p) {
-      vec3 i = floor(p);
-      vec3 f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      float n000 = hash31(i);
-      float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-      float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-      float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-      float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-      float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-      float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-      float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-      return mix(
-        mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
-        mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
-        f.z
-      );
-    }
-  `;
-
-  const haloUniforms = {
-    uTime: { value: 0 },
-    uOpacity: { value: 0 },
-    uMotion: { value: 1.0 },
-  };
+  const GLSL_NOISE3 = RECALL_GLSL_NOISE3;
 
   // Floating celestial Bagua compass halo beneath the levitating Master's feet
-  const haloMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+  const {
+    mesh: haloMesh,
+    geo: haloGeo,
+    mat: haloMat,
     uniforms: haloUniforms,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uOpacity;
-      uniform float uMotion;
-      varying vec2 vUv;
-      void main() {
-        vec2 c = (vUv - 0.5) * 2.0;
-        float r = length(c);
-        if (r > 1.0 || uOpacity < 0.005) discard;
-        float t = uTime * uMotion;
-        float a = atan(c.y, c.x) + t * 0.24;
-        float d1 = (r - 0.78) * 26.0;
-        float d2 = (r - 0.54) * 30.0;
-        float ring1 = exp(-d1 * d1);
-        float ring2 = exp(-d2 * d2) * (0.42 + 0.58 * step(0.0, sin(a * 8.0)));
-        float spokes = exp(-pow(abs(sin(a * 4.0)), 1.35) * 18.0) * smoothstep(0.24, 0.44, r) * (1.0 - smoothstep(0.75, 0.84, r)) * 0.24;
-        float core = exp(-r * r * 4.2) * 0.18;
-        vec3 col = mix(vec3(0.18, 0.48, 0.60), vec3(0.92, 0.78, 0.46), 0.34 + 0.48 * ring2);
-        col = mix(col, vec3(0.84, 0.96, 1.0), ring1 * 0.55);
-        float alpha = (ring1 * 0.58 + ring2 * 0.46 + spokes + core) * (1.0 - smoothstep(0.86, 1.0, r)) * uOpacity;
-        if (alpha < 0.004) discard;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const haloGeo = new THREE.PlaneGeometry(4.6, 4.6);
-  const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-  haloMesh.rotation.x = -Math.PI / 2;
-  haloMesh.position.y = 0.08;
-  haloMesh.renderOrder = 11;
+  } = createRecallWaterMistHalo({ size: 4.6, ring1RimMix: 0.55 });
   root.add(haloMesh);
 
   const sharedU = {
