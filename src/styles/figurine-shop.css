@@ -867,13 +867,13 @@
     gap: 5px;
   }
   .fig-ctrl-btn {
-    height: 36px;
+    height: 44px;
     padding: 0 8px;
     font-size: 11px;
     letter-spacing: 0.8px;
   }
   .fig-ctrl-icon {
-    min-width: 36px;
+    min-width: 44px;
   }
   .fig-finish-grid,
   .fig-finish-grid.is-four {
@@ -896,10 +896,10 @@
 
 @media (max-width: 640px), (pointer: coarse) {
   .fig-ctrl-btn {
-    height: 36px;
+    height: 44px;
   }
   .fig-ctrl-icon {
-    min-width: 36px;
+    min-width: 44px;
   }
 }
 

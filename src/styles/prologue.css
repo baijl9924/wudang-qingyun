@@ -389,7 +389,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   body:not(.locked):not(.in-epilogue) #replayIntroBtn:not([hidden]):not([style*="display:none"]) { display: inline-flex !important; }
   body:not(.locked) #replayIntroBtn { font-size: 0; letter-spacing: 0; }
   body:not(.locked) #replayIntroBtn::before { content: "重播"; font-size: 12px; }
-  body:not(.locked) .hair-btn { font-size: 11px; letter-spacing: .02em; min-height: 36px; }
+  body:not(.locked) .hair-btn { font-size: 11px; letter-spacing: .02em; min-height: 44px; }
   body:not(.locked) .brand-name { letter-spacing: .04em; }
 }
 @media (max-width: 384px) {
