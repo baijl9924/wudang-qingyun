@@ -493,6 +493,8 @@ export function buildWindowsAndBeams({
         if (alpha < 0.006) discard;
         vec3 col = mix(vec3(0.84, 0.69, 0.40), vec3(1.00, 0.91, 0.66), clamp(uFocus * 0.55 + uExplode * 0.45 + arcA * 0.4, 0.0, 1.0));
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as THREE.ShaderMaterial & { uniforms: SurveyHaloUniforms };

@@ -15,6 +15,7 @@ export type SanctuaryCineUniforms = {
   uTime: THREE.IUniform<number>;
   uPortalMist: THREE.IUniform<number>;
   uInspectVig: THREE.IUniform<number>;
+  uTexelSize: THREE.IUniform<THREE.Vector2>;
 };
 
 export interface SanctuaryCinePass {
@@ -67,11 +68,14 @@ export function createSanctuaryPostFx({
       },
     );
 
+    const initW = Math.max(1, viewportWidth());
+    const initH = Math.max(1, viewportHeight());
     const uniforms: SanctuaryCineUniforms = {
       tDiffuse: { value: composerTarget.texture },
       uTime: { value: 0 },
       uPortalMist: { value: 0 },
       uInspectVig: { value: 0 },
+      uTexelSize: { value: new THREE.Vector2(1 / initW, 1 / initH) },
     };
 
     cineMat = new THREE.ShaderMaterial({
@@ -91,42 +95,42 @@ export function createSanctuaryPostFx({
         uniform float uTime;
         uniform float uPortalMist;
         uniform float uInspectVig;
+        uniform vec2 uTexelSize;
         varying vec2 vUv;
         float hash(vec2 p) {
           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
         }
-        vec3 safeHdr(vec2 uv) {
+        vec3 safeHdr(vec2 uv, float cap) {
           vec3 s = texture2D(tDiffuse, uv).rgb;
-          // Firefly & NaN/Inf suppression: prevents sub-pixel glazed-tile clearcoat Dirac spikes from blooming into white/violet stars!
-          if (!(s.r >= 0.0 && s.r < 64.0 && s.g >= 0.0 && s.g < 64.0 && s.b >= 0.0 && s.b < 64.0)) {
+          // Firefly & NaN/Inf suppression: prevents sub-pixel glazed-tile clearcoat Dirac spikes & NaNs from corrupting pixels or blooming!
+          if (!(s.r > -1.0 && s.r < 64.0 && s.g > -1.0 && s.g < 64.0 && s.b > -1.0 && s.b < 64.0)) {
             return vec3(0.0);
           }
-          return min(s, vec3(2.6));
+          return clamp(s, vec3(0.0), vec3(cap));
         }
         void main() {
-          vec3 hdrRaw = texture2D(tDiffuse, vUv).rgb;
-          vec3 hdrCenter = min(max(hdrRaw, vec3(0.0)), vec3(3.8));
-          // Smooth firefly-safe triple-ring optical DSLR halation bloom for warm palace lanterns & backlit archway mist
-          vec2 px1 = vec2(0.0024, 0.0038);
-          vec2 px2 = vec2(0.0058, 0.0092);
-          vec2 px3 = vec2(0.0112, 0.0176);
+          vec3 hdrCenter = safeHdr(vUv, 3.8);
+          // Smooth aspect-true circular firefly-safe triple-ring optical DSLR halation bloom for warm palace lanterns & backlit archway mist
+          vec2 px1 = uTexelSize * 3.0;
+          vec2 px2 = uTexelSize * 7.0;
+          vec2 px3 = uTexelSize * 13.5;
           vec3 bNear = (
-            safeHdr(vUv + vec2(px1.x, 0.0)) +
-            safeHdr(vUv - vec2(px1.x, 0.0)) +
-            safeHdr(vUv + vec2(0.0, px1.y)) +
-            safeHdr(vUv - vec2(0.0, px1.y))
+            safeHdr(vUv + vec2(px1.x, 0.0), 2.6) +
+            safeHdr(vUv - vec2(px1.x, 0.0), 2.6) +
+            safeHdr(vUv + vec2(0.0, px1.y), 2.6) +
+            safeHdr(vUv - vec2(0.0, px1.y), 2.6)
           ) * 0.25;
           vec3 bMid = (
-            safeHdr(vUv + vec2(px2.x, px2.y)) +
-            safeHdr(vUv + vec2(-px2.x, px2.y)) +
-            safeHdr(vUv + vec2(px2.x, -px2.y)) +
-            safeHdr(vUv + vec2(-px2.x, -px2.y))
+            safeHdr(vUv + vec2(px2.x, px2.y), 2.6) +
+            safeHdr(vUv + vec2(-px2.x, px2.y), 2.6) +
+            safeHdr(vUv + vec2(px2.x, -px2.y), 2.6) +
+            safeHdr(vUv + vec2(-px2.x, -px2.y), 2.6)
           ) * 0.25;
           vec3 bWide = (
-            safeHdr(vUv + vec2(px3.x, 0.0)) +
-            safeHdr(vUv - vec2(px3.x, 0.0)) +
-            safeHdr(vUv + vec2(0.0, px3.y)) +
-            safeHdr(vUv - vec2(0.0, px3.y))
+            safeHdr(vUv + vec2(px3.x, 0.0), 2.6) +
+            safeHdr(vUv - vec2(px3.x, 0.0), 2.6) +
+            safeHdr(vUv + vec2(0.0, px3.y), 2.6) +
+            safeHdr(vUv - vec2(0.0, px3.y), 2.6)
           ) * 0.25;
           vec3 bAvg = bNear * 0.46 + bMid * 0.34 + bWide * 0.20;
           float hiLum = dot(bAvg, vec3(0.299, 0.587, 0.114));
@@ -178,11 +182,16 @@ export function createSanctuaryPostFx({
       }
     },
     resize(w: number, h: number) {
+      const safeW = Math.max(1, w);
+      const safeH = Math.max(1, h);
       if (composerTarget) {
         composerTarget.setSize(
-          Math.max(1, Math.floor(w * activeDpr)),
-          Math.max(1, Math.floor(h * activeDpr)),
+          Math.max(1, Math.floor(safeW * activeDpr)),
+          Math.max(1, Math.floor(safeH * activeDpr)),
         );
+      }
+      if (cinePass) {
+        cinePass.uniforms.uTexelSize.value.set(1 / safeW, 1 / safeH);
       }
     },
     setPixelRatio(dpr: number) {

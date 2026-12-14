@@ -267,6 +267,8 @@ export function buildTerrace12Architecture({
         if (r2 > 1.0) discard;
         float g = exp(-r2 * 4.4) * (1.0 - smoothstep(0.30, 1.0, r2));
         gl_FragColor = vec4(vec3(1.0, 0.56, 0.14), g * 0.52);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -432,6 +434,8 @@ export function buildTerrace12Architecture({
               float centerGlow = smoothstep(0.0, 0.95, vGrad) * (0.55 + 0.45 * abs(vN.z));
               vec3 col = mix(vec3(0.95, 0.34, 0.04), vec3(1.58, 0.92, 0.22), centerGlow);
               gl_FragColor = vec4(col, 1.0);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
             }
           `,
         });
@@ -453,8 +457,12 @@ export function buildTerrace12Architecture({
           eaveSoffitMat,
         );
         moonLanternBot.position.set(-0.36, MOON_CENTER_Y - 0.22, 0.22);
-        const moonHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), moonLanternHaloMat);
-        moonHalo.position.set(-0.34, MOON_CENTER_Y - 0.01, 0.28);
+        const moonHaloGeo = new THREE.PlaneGeometry(0.92, 0.92);
+        const moonHalo = new THREE.Mesh(moonHaloGeo, moonLanternHaloMat);
+        moonHalo.position.set(-0.36, MOON_CENTER_Y - 0.01, 0.24);
+        const moonHaloCross = new THREE.Mesh(moonHaloGeo, moonLanternHaloMat);
+        moonHaloCross.position.set(-0.36, MOON_CENTER_Y - 0.01, 0.24);
+        moonHaloCross.rotation.y = Math.PI * 0.5;
         for (let ml = 0; ml < 6; ml++) {
           const ma = (ml * Math.PI) / 3;
           const mBar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.37, 0.016), eaveSoffitMat);
@@ -465,7 +473,14 @@ export function buildTerrace12Architecture({
           );
           winGrp.add(mBar);
         }
-        winGrp.add(moonLanternCore, moonAlcoveBounce, moonLanternCap, moonLanternBot, moonHalo);
+        winGrp.add(
+          moonLanternCore,
+          moonAlcoveBounce,
+          moonLanternCap,
+          moonLanternBot,
+          moonHalo,
+          moonHaloCross,
+        );
       } else {
         // Deep sculpted warm beveled brass-and-plaster moon-window opening revealing true 45cm wall thickness & sunlit inner reveal depth (ZERO flat brown sticker!)
         const goldGlintMat = new THREE.MeshStandardMaterial({
@@ -1217,10 +1232,12 @@ export function buildTerrace12Architecture({
     metalness: 0.0,
     envMapIntensity: 0.18,
   });
+  // Spaced vertical carved Ming openwork stone balusters (透雕石栏杆 — true pierced sunlight slots matching walkway sunlight-bar shader!)
+  const balusterOffsets = [-0.66, -0.24, 0.24, 0.66] as const;
   const instBalPanel = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.18, 0.44, 1.98),
+    new THREE.BoxGeometry(0.16, 0.39, 0.12),
     carvedParapetMat,
-    balPanelZList.length,
+    balPanelZList.length * balusterOffsets.length,
   );
   const instBalCarve = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.22, 0.055, 2.02),
@@ -1239,9 +1256,11 @@ export function buildTerrace12Architecture({
   balPanelZList.forEach((pz, idx) => {
     colDummy.rotation.set(0, 0, 0);
     colDummy.scale.set(1, 1, 1);
-    colDummy.position.set(-6.12, 0.43, pz);
-    colDummy.updateMatrix();
-    instBalPanel.setMatrixAt(idx, colDummy.matrix);
+    balusterOffsets.forEach((dz, bi) => {
+      colDummy.position.set(-6.12, 0.43, pz + dz);
+      colDummy.updateMatrix();
+      instBalPanel.setMatrixAt(idx * balusterOffsets.length + bi, colDummy.matrix);
+    });
     colDummy.position.set(-6.12, 0.63, pz);
     colDummy.updateMatrix();
     instBalCarve.setMatrixAt(idx, colDummy.matrix);
@@ -1442,6 +1461,8 @@ export function buildTerrace12Architecture({
         float coreMask = smoothstep(0.08, 0.96, vGrad) * clamp(hGrad, 0.26, 1.0) * (0.50 + 0.50 * abs(vN.z));
         vec3 col = mix(vec3(0.84, 0.36, 0.06), vec3(2.15, 1.56, 0.70), coreMask * coreMask);
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -1464,6 +1485,8 @@ export function buildTerrace12Architecture({
         // Tight localized warm amber lantern halation (preserves deep shadowed dark mahogany rafters between lanterns!)
         float g = exp(-r2 * 2.35) * (1.0 - smoothstep(0.08, 1.0, r2));
         gl_FragColor = vec4(vec3(1.0, 0.64, 0.22), g * 0.30);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -1497,19 +1520,19 @@ export function buildTerrace12Architecture({
     bot.position.y = -0.3;
     fb.add(cap, core, bot);
 
-    // Rich honey-amber inner candle core visible through grand Ming palace lantern silk
+    // Rich honey-amber inner candle core & fallback lattice muntin bars belong inside `fb` so hiding `fb` on GLB load leaves zero clipping bars!
     const innerFlame = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), colLanternFlameMat);
-    const halo1 = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 1.64), lanternHaloMat);
-    const halo2 = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 1.64), lanternHaloMat);
-    halo2.rotation.y = Math.PI * 0.5;
-    // Slender delicate carved dark-wood lattice muntin bars framing the grand palace lantern core
+    fb.add(innerFlame);
     for (let m = 0; m < 6; m++) {
       const ang = (m * Math.PI) / 3;
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.56, 0.011), colLanternFrameMat);
       bar.position.set(Math.cos(ang) * 0.24, 0, Math.sin(ang) * 0.24);
-      lGrp.add(bar);
+      fb.add(bar);
     }
-    lGrp.add(rod, tassel, fb, innerFlame, halo1, halo2);
+    const halo1 = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 1.64), lanternHaloMat);
+    const halo2 = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 1.64), lanternHaloMat);
+    halo2.rotation.y = Math.PI * 0.5;
+    lGrp.add(rod, tassel, fb, halo1, halo2);
     scene.add(lGrp);
     colLanternAnchors.push({ grp: lGrp, fallback: fb, z: lz });
   }
@@ -1518,7 +1541,8 @@ export function buildTerrace12Architecture({
   onMingArchKitReady((kit) => {
     swapGeometrySafe(instLotusBud, kit.lotusFinial);
     balPostZList.forEach((mz, idx) => {
-      colDummy.position.set(-6.12, 0.99, mz);
+      // Seat lotus finial cleanly onto instMidPost top (y = 0.970, eliminating 2cm air gap)
+      colDummy.position.set(-6.12, 0.968, mz);
       colDummy.rotation.set(0, 0, 0);
       colDummy.scale.set(0.84, 0.84, 0.84);
       colDummy.updateMatrix();
@@ -1854,6 +1878,8 @@ export function buildTerrace12Architecture({
         float edgeY = smoothstep(0.0, 0.38, vUv.y) * smoothstep(0.0, 0.38, 1.0 - vUv.y);
         float mask = pow(1.0 - smoothstep(0.08, 0.94, dot(c, c)), 1.7) * edgeY * smoothstep(0.26, 0.82, f);
         gl_FragColor = vec4(vec3(0.90, 0.88, 0.83), mask * 0.14);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as TypedShaderMat<UnderCloudUniforms>;
@@ -1908,6 +1934,8 @@ export function buildTerrace12Architecture({
         vec3 col = mix(vec3(0.84, 0.90, 0.94), vec3(0.98, 0.97, 0.94), threads * 0.7);
         float alpha = (0.015 + threads * 0.045) * edgeFade * vertFade;
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as TypedShaderMat<CascadeUniforms>;
@@ -2167,6 +2195,8 @@ export function buildTerrace12Architecture({
         float alpha = max(max(baseAlpha, ring * 0.82), max(taijiA * 0.86, cursorGlow * 0.42)) * smoothstep(0.0, 0.14, -ad) * smoothstep(0.0, 0.16, vUv.y);
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(mistCol, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as TypedShaderMat<ArchPortalUniforms>;
@@ -2209,6 +2239,8 @@ export function buildTerrace12Architecture({
         float shotAMix = smoothstep(-13.2, -5.2, cameraPosition.z);
         vec3 col = mix(vec3(0.92, 0.94, 0.95), vec3(0.98, 0.87, 0.68), shotAMix);
         gl_FragColor = vec4(col, g * mix(0.32, 0.14, shotAMix));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -2248,6 +2280,8 @@ export function buildTerrace12Architecture({
         float a = exp(-r2 * 2.2) * (1.0 - smoothstep(0.16, 1.0, r2)) * (0.52 + 0.48 * w) * 0.15 * shotA;
         if (a < 0.004) discard;
         gl_FragColor = vec4(vec3(0.98, 0.88, 0.70), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -2474,6 +2508,8 @@ export function buildTerrace12Architecture({
         float alpha = horiz * vert * face * rays * mix(0.24, 0.05, uMorningMix) * distBeamGate;
         vec3 col = mix(vec3(1.18, 0.94, 0.56), vec3(1.00, 0.94, 0.80), uMorningMix);
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as TypedShaderMat<SunbeamUniforms>;
