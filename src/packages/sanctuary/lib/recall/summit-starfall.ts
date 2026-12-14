@@ -754,7 +754,7 @@ export function createSummitStarfall({
     // 1. Northern Seven Mansions star-vein charge pulse (85.5% -> 88.2%)
     const veinOp = smooth(p, 0.855, 0.86) * (1 - smooth(p, 0.875, 0.884));
     veinLine.visible = veinOp > 0.005;
-    if (!sourceCaptured) {
+    if (!sourceCaptured || veinLine.visible) {
       syncConstellation();
     }
     if (veinLine.visible) {

@@ -1940,7 +1940,7 @@ describe('sanctuary deep module', () => {
       interactables: [],
     });
 
-    // Triplanar shaders guard negligible axis samples (> 0.02) and karstCliffMat is opaque (Early-Z)
+    // Triplanar shaders threshold-renormalize negligible axis weights (max(tw - 0.02, 0.0)) and karstCliffMat is opaque (Early-Z)
     let sawStoneTriplanarGuard = false;
     let sawCrimsonTriplanarGuard = false;
     let sawKarstOpaqueAndGuarded = false;
@@ -1949,15 +1949,12 @@ describe('sanctuary deep module', () => {
     acts34.group.traverse((obj) => {
       if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
         const fs = obj.material.fragmentShader;
-        if (fs.includes('onStair3') && fs.includes('tw.x > 0.02')) sawStoneTriplanarGuard = true;
-        if (fs.includes('isRightGallery') && fs.includes('tw.x > 0.02')) {
+        const hasRenormGuard = fs.includes('max(tw - 0.02, 0.0)') && fs.includes('if (tw.x > 0.0)');
+        if (fs.includes('onStair3') && hasRenormGuard) sawStoneTriplanarGuard = true;
+        if (fs.includes('isRightGallery') && hasRenormGuard) {
           sawCrimsonTriplanarGuard = true;
         }
-        if (
-          fs.includes('uRockMap') &&
-          fs.includes('tw.x > 0.02') &&
-          obj.material.transparent === false
-        ) {
+        if (fs.includes('uRockMap') && hasRenormGuard && obj.material.transparent === false) {
           sawKarstOpaqueAndGuarded = true;
         }
         if (fs.includes('sunCrest') && fs.includes('midPuff')) {

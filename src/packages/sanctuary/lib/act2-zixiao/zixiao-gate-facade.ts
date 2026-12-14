@@ -332,6 +332,7 @@ export function buildZixiaoMountainGateFacade({
       lanHeadFallback.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
+      lanHeadFallback.parent?.remove(lanHeadFallback);
       const sculptedHead = new THREE.Group();
       sculptedHead.position.set(bx, by + 0.02, bz);
       sculptedHead.scale.setScalar(1.38);

@@ -443,6 +443,8 @@ export function createActs34SharedCraft({
           vec3 an2 = an * an;
           vec3 tw = an2 * an2 * an;
           tw /= max(tw.x + tw.y + tw.z, 0.0001);
+          tw = max(tw - 0.02, 0.0);
+          tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
           // Per-step world-Z random UV offset on Stairway 3 eliminates ALL repeating vertical stripes across steps!
           float nz = -vW.z;
@@ -456,21 +458,21 @@ export function createActs34SharedCraft({
           vec3 tx = vec3(0.0);
           vec3 worldPerturb = vec3(0.0);
           float rough = 0.0;
-          if (tw.x > 0.02) {
+          if (tw.x > 0.0) {
             vec2 uvX = vW.zy * uUvScale;
             tx += texture2D(uMap, uvX).rgb * tw.x;
             vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
             worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
             rough += texture2D(uRoughMap, uvX).r * tw.x;
           }
-          if (tw.y > 0.02) {
+          if (tw.y > 0.0) {
             vec2 uvY = vW.xz * uUvScale + stepJitter;
             tx += texture2D(uMap, uvY).rgb * tw.y;
             vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
             worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
             rough += texture2D(uRoughMap, uvY).r * tw.y;
           }
-          if (tw.z > 0.02) {
+          if (tw.z > 0.0) {
             vec2 uvZ = vW.xy * uUvScale + vec2(stepJitter.x, 0.0);
             tx += texture2D(uMap, uvZ).rgb * tw.z;
             vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
@@ -698,23 +700,25 @@ export function createActs34SharedCraft({
         vec3 an2 = an * an;
         vec3 tw = an2 * an2 * an;
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
+        tw = max(tw - 0.02, 0.0);
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
         float uvScale = 0.38;
         vec3 tx = vec3(0.0);
         vec3 worldPerturb = vec3(0.0);
-        if (tw.x > 0.02) {
+        if (tw.x > 0.0) {
           vec2 uvX = vW.zy * uvScale;
           tx += texture2D(uMap, uvX).rgb * tw.x;
           vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
           worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
         }
-        if (tw.y > 0.02) {
+        if (tw.y > 0.0) {
           vec2 uvY = vW.xz * uvScale;
           tx += texture2D(uMap, uvY).rgb * tw.y;
           vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
           worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
         }
-        if (tw.z > 0.02) {
+        if (tw.z > 0.0) {
           vec2 uvZ = vW.xy * uvScale;
           tx += texture2D(uMap, uvZ).rgb * tw.z;
           vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
@@ -1445,23 +1449,25 @@ export function createActs34SharedCraft({
         vec3 an2 = an * an;
         vec3 tw = an2 * an2 * an;
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
+        tw = max(tw - 0.02, 0.0);
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
         float rs = 0.22;
         vec3 rockTex = vec3(0.0);
         vec3 worldPerturb = vec3(0.0);
-        if (tw.x > 0.02) {
+        if (tw.x > 0.0) {
           vec2 uvX = vW.zy * rs;
           rockTex += texture2D(uRockMap, uvX).rgb * tw.x;
           vec3 nX = texture2D(uRockNor, uvX).rgb * 2.0 - 1.0;
           worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
         }
-        if (tw.y > 0.02) {
+        if (tw.y > 0.0) {
           vec2 uvY = vW.xz * rs;
           rockTex += texture2D(uRockMap, uvY).rgb * tw.y;
           vec3 nY = texture2D(uRockNor, uvY).rgb * 2.0 - 1.0;
           worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
         }
-        if (tw.z > 0.02) {
+        if (tw.z > 0.0) {
           vec2 uvZ = vW.xy * rs;
           rockTex += texture2D(uRockMap, uvZ).rgb * tw.z;
           vec3 nZ = texture2D(uRockNor, uvZ).rgb * 2.0 - 1.0;

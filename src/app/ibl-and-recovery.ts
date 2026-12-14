@@ -170,11 +170,11 @@ export function createIblManager({
     loader.load(
       DAWN_HDRI_URL,
       (hdr) => {
-        dawnHdriReady = true;
         if (isPageDisposed() || g !== iblGen) {
           hdr.dispose();
           return;
         }
+        dawnHdriReady = true;
         const activeGen = ensurePmremGen();
         if (!activeGen) {
           hdr.dispose();
@@ -193,6 +193,7 @@ export function createIblManager({
       },
       undefined,
       () => {
+        if (isPageDisposed() || g !== iblGen) return;
         dawnHdriReady = true;
         releaseCompletedGeneratorAndFallback();
       },
@@ -210,11 +211,11 @@ export function createIblManager({
     loader.load(
       SUNRISE_HDRI_URL,
       (hdr) => {
-        sunriseHdriDone = true;
         if (isPageDisposed() || g !== iblGen) {
           hdr.dispose();
           return;
         }
+        sunriseHdriDone = true;
         const activeGen = ensurePmremGen();
         if (!activeGen) {
           hdr.dispose();
@@ -228,6 +229,7 @@ export function createIblManager({
       },
       undefined,
       () => {
+        if (isPageDisposed() || g !== iblGen) return;
         sunriseHdriDone = true;
         releaseCompletedGeneratorAndFallback();
       },

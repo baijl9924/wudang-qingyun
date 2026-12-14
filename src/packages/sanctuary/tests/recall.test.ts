@@ -892,7 +892,7 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     const versionsAfter = sparkAttrs.map((a) => a.version);
     expect(versionsAfter).toEqual(versionsBefore);
 
-    // Starfall vein position buffer should not re-upload on every frame once captured
+    // Starfall vein tracks gently bobbing constellation while visible (0.855..0.884), then stops uploading once hidden (> 0.884)
     hTaiji.state.currentP = 0.865;
     hTaiji.recall.update(3.0);
     let veinAttr: THREE.BufferAttribute | null = null;
@@ -902,9 +902,11 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
       }
     });
     expect(veinAttr).not.toBeNull();
-    const veinV0 = (veinAttr as unknown as THREE.BufferAttribute).version;
+    hTaiji.state.currentP = 0.9;
     hTaiji.recall.update(3.2);
+    const veinV0 = (veinAttr as unknown as THREE.BufferAttribute).version;
     hTaiji.recall.update(3.4);
+    hTaiji.recall.update(3.6);
     expect((veinAttr as unknown as THREE.BufferAttribute).version).toBe(veinV0);
 
     hTaiji.recall.dispose();

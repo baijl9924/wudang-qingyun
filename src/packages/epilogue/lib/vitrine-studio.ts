@@ -297,7 +297,14 @@ export function createVitrineStudio({
     });
   }
 
-  function mountFeishuStandScene(parsedStand: THREE.Group, finishId: string): void {
+  function mountFeishuStandScene(
+    parsedStand: THREE.Group,
+    finishId: string,
+    {
+      applyFinish = true,
+      render = true,
+    }: { readonly applyFinish?: boolean; readonly render?: boolean } = {},
+  ): void {
     if (!flightStandModelWrap || !flightStandFallback || state.disposed) return;
     disposeObjectResources(flightStandModelWrap, { disposeGeometry: false, onlyShopOwned: true });
     flightStandModelWrap.clear();
@@ -307,16 +314,23 @@ export function createVitrineStudio({
     clone.scale.setScalar(1.0);
     flightStandModelWrap.add(clone);
     flightStandLoaded = true;
-    applyFinishToFeishuStand(finishId);
+    if (applyFinish) {
+      applyFinishToFeishuStand(finishId);
+    }
     flightStandFallback.visible = false;
     flightStandModelWrap.visible = true;
-    renderOneFrame();
+    if (render) {
+      renderOneFrame();
+    }
   }
 
-  function ensureFeishuStandLoaded(finishId: string): void {
+  function ensureFeishuStandLoaded(
+    finishId: string,
+    { deferFinish = false }: { readonly deferFinish?: boolean } = {},
+  ): void {
     if (!flightStandModelWrap || !gltfLoader) return;
     if (flightStandLoaded) {
-      applyFinishToFeishuStand(finishId);
+      if (!deferFinish) applyFinishToFeishuStand(finishId);
       if (flightStandFallback) flightStandFallback.visible = false;
       flightStandModelWrap.visible = true;
       return;
@@ -325,7 +339,10 @@ export function createVitrineStudio({
     if (!standUrl) return;
     const cached = glbCache.get(standUrl);
     if (cached) {
-      mountFeishuStandScene(cached, finishId);
+      mountFeishuStandScene(cached, finishId, {
+        applyFinish: !deferFinish,
+        render: !deferFinish,
+      });
       return;
     }
     void loadCachedGlb(standUrl).then(
@@ -897,7 +914,7 @@ export function createVitrineStudio({
     if (flightStandGroup) {
       flightStandGroup.visible = usesFlightStand;
       if (usesFlightStand) {
-        ensureFeishuStandLoaded(finId);
+        ensureFeishuStandLoaded(finId, { deferFinish: true });
       }
     }
 

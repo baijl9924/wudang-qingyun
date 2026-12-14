@@ -1437,4 +1437,76 @@ describe('src/app/journey-controller & opening-adapter — Epilogue regressions'
     cursor.dispose();
     computedSpy.mockRestore();
   });
+
+  it('ignores stale HDRI onLoad and onError callbacks from an older WebGL context generation', () => {
+    const loads: Array<{
+      url: string;
+      onLoad: (hdr: THREE.DataTexture) => void;
+      onError?: (err: unknown) => void;
+    }> = [];
+    const mockLoader: HdrLoaderLike = {
+      load: (url, onLoad, _onProgress, onError) => {
+        loads.push({ url, onLoad, onError });
+      },
+    };
+    const pmremDisposes: Array<ReturnType<typeof vi.fn>> = [];
+    const fallbackDisposes: Array<ReturnType<typeof vi.fn>> = [];
+    const createPmrem = (): PmremGeneratorLike => {
+      const pDispose = vi.fn();
+      pmremDisposes.push(pDispose);
+      return {
+        fromScene: vi.fn(() => {
+          const fDispose = vi.fn();
+          fallbackDisposes.push(fDispose);
+          return {
+            texture: new THREE.Texture(),
+            dispose: fDispose,
+          } as unknown as THREE.WebGLRenderTarget;
+        }),
+        fromEquirectangular: vi.fn(
+          () =>
+            ({
+              texture: new THREE.Texture(),
+              dispose: vi.fn(),
+            }) as unknown as THREE.WebGLRenderTarget,
+        ),
+        compileEquirectangularShader: vi.fn(),
+        dispose: pDispose,
+      };
+    };
+
+    const scene = new THREE.Scene();
+    const ibl = createIblManager({
+      renderer: {} as THREE.WebGLRenderer,
+      scene,
+      hdrLoader: mockLoader,
+      createPmremGenerator: createPmrem,
+    });
+
+    // Generation 1 kicks off both HDRIs
+    ibl.ensureDawnHdri();
+    ibl.ensureSunriseHdri();
+    expect(loads).toHaveLength(2);
+    const [gen1Dawn, gen1Sunrise] = loads;
+
+    // Context restore increments generation to 2 and restarts HDRI loads
+    ibl.rebuildAfterContextRestore();
+    expect(loads).toHaveLength(4);
+    expect(ibl.isDawnReady()).toBe(false);
+    expect(ibl.isSunriseReady()).toBe(false);
+
+    // Late-arriving Generation 1 callbacks (both success & error) must NOT poison Generation 2
+    const staleHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    const staleHdrDispose = vi.spyOn(staleHdr, 'dispose');
+    gen1Dawn!.onLoad(staleHdr);
+    gen1Sunrise!.onError?.(new Error('aborted'));
+
+    expect(staleHdrDispose).toHaveBeenCalledTimes(1);
+    expect(ibl.isDawnReady()).toBe(false);
+    expect(ibl.isSunriseReady()).toBe(false);
+    expect(pmremDisposes[1]).not.toHaveBeenCalled();
+    expect(fallbackDisposes[1]).not.toHaveBeenCalled();
+
+    ibl.dispose();
+  });
 });

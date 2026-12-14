@@ -315,6 +315,7 @@ export function createJourneyController({
     if (epilogueTransitionTween) {
       epilogueTransitionTween.kill();
       epilogueTransitionTween = null;
+      syncNonPassiveScrollListeners();
     }
   }
 
@@ -1114,8 +1115,10 @@ export function createJourneyController({
         onDone();
         syncWindowScroll(targetY, 320);
         syncEpilogueScrollState(true);
+        syncNonPassiveScrollListeners();
       },
     });
+    syncNonPassiveScrollListeners();
     syncEpilogueScrollState(true);
   }
 
@@ -1436,7 +1439,8 @@ export function createJourneyController({
 
   function syncNonPassiveScrollListeners(): void {
     if (typeof window === 'undefined') return;
-    const shouldAttach = !disposed && !state.runtime.inEpilogue;
+    const shouldAttach =
+      !disposed && (!state.runtime.inEpilogue || Boolean(epilogueTransitionTween));
     if (shouldAttach && !scrollInterceptorAttached) {
       window.addEventListener('wheel', handleWheel, { passive: false });
       window.addEventListener('touchmove', handleTouchMove, { passive: false });

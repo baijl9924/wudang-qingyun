@@ -614,6 +614,11 @@ export function createSealAndModalController({
 
   function getCachedStageRect(): DOMRect | null {
     if (!cardStageEl) return null;
+    if (card3D.entranceActive) {
+      const liveRect = cardStageEl.getBoundingClientRect();
+      cachedStageWidth = liveRect.width > 0 ? liveRect.width : cardStageEl.clientWidth || 640;
+      return liveRect;
+    }
     if (!cachedStageRect) {
       cachedStageRect = cardStageEl.getBoundingClientRect();
       cachedStageWidth =
@@ -739,12 +744,16 @@ export function createSealAndModalController({
     const rawDt = card3D.lastTs ? (now - card3D.lastTs) / 1000 : 1 / 60;
     card3D.lastTs = now;
     const dt = Math.max(0.001, Math.min(0.16, rawDt));
+    const wasEntranceActive = card3D.entranceActive;
     const { renderY, renderX, renderS, keepRunning } = stepCard3DPhysics(
       card3D,
       dt,
       now,
       isReducedMotion(),
     );
+    if (wasEntranceActive && !card3D.entranceActive) {
+      invalidateCardRects();
+    }
 
     applyCard3DVisuals(renderY, renderX, renderS, card3D.sheenX, card3D.sheenY, card3D.sheenOp);
     if (keepRunning) card3D.rafId = requestAnimationFrame(stepCard3D);
@@ -826,7 +835,12 @@ export function createSealAndModalController({
   function redrawShichenPreview({
     backOnly = false,
     frontOnly = false,
-  }: { readonly backOnly?: boolean; readonly frontOnly?: boolean } = {}): ShichenRenderMeta | null {
+    includeBack = false,
+  }: {
+    readonly backOnly?: boolean;
+    readonly frontOnly?: boolean;
+    readonly includeBack?: boolean;
+  } = {}): ShichenRenderMeta | null {
     if (!activeConfig) return null;
     const onFrontReady = (img: HTMLImageElement | null) => {
       if (img && modalOpen && activeConfig) redrawShichenPreview({ frontOnly: true });
@@ -841,11 +855,11 @@ export function createSealAndModalController({
       frontMeta = renderPostcardFront(frontCanvasEl, activeConfig, onFrontReady);
     }
     if (!frontOnly && backCanvasEl) {
-      if (isCardBack) {
+      if (isCardBack || includeBack) {
         backCanvasDirty = false;
         backMeta = renderPostcardBack(backCanvasEl, activeConfig, onBackReady);
       } else {
-        // Defer expensive 1440×960 back-canvas paint while the front face is displayed.
+        // Defer subsequent 1440×960 back-canvas repaints (e.g. clock tick / seal cycle) while viewing front.
         backCanvasDirty = true;
       }
     }
@@ -984,7 +998,7 @@ export function createSealAndModalController({
     }
 
     invalidateCardRects();
-    redrawShichenPreview();
+    redrawShichenPreview({ includeBack: true });
     if (!isReducedMotion()) startCard3DLoop();
     if (
       typeof document !== 'undefined' &&
@@ -1184,12 +1198,20 @@ export function createSealAndModalController({
     const meta = showingBack ? backMeta : frontMeta;
     if (!canvasNode || !meta?.sealBox) return false;
     let rect: DOMRect;
-    if (useCachedRect && cachedCanvasRect && cachedCanvasSideBack === showingBack) {
+    const isSettledFlat = !card3D.entranceActive && Math.abs(cosY) > 0.96;
+    if (
+      useCachedRect &&
+      isSettledFlat &&
+      cachedCanvasRect &&
+      cachedCanvasSideBack === showingBack
+    ) {
       rect = cachedCanvasRect;
     } else {
       rect = canvasNode.getBoundingClientRect();
-      cachedCanvasRect = rect;
-      cachedCanvasSideBack = showingBack;
+      if (isSettledFlat) {
+        cachedCanvasRect = rect;
+        cachedCanvasSideBack = showingBack;
+      }
     }
     if (rect.width < 20 || rect.height < 20) return false;
     const cx = ((clientX - rect.left) / rect.width) * canvasNode.width;

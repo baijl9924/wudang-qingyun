@@ -411,6 +411,7 @@ export function createActs34PropBuilders({
     headParts.push(capTop, coreBox, capBot);
     addMergedByMaterial(headFallback, headParts);
     grp.add(headFallback);
+    parent.add(grp);
     freezeStaticSubtree(grp);
 
     onMingArchKitReady((kit) => {
@@ -428,7 +429,6 @@ export function createActs34PropBuilders({
       grp.add(sculpted);
       freezeStaticSubtree(sculpted);
     });
-    parent.add(grp);
     return grp;
   }
 

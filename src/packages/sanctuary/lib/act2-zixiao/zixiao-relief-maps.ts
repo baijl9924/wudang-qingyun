@@ -107,6 +107,26 @@ function smoothBell(d: number, radius: number): number {
   return s * s;
 }
 
+const DANBI_LIMBS: readonly (readonly [number, number, number, number])[] = [
+  [0.33, 0.34, 0.105, 0.046],
+  [0.67, 0.44, 0.105, 0.046],
+  [0.33, 0.58, 0.105, 0.046],
+  [0.67, 0.67, 0.105, 0.046],
+];
+
+const DANBI_CLOUDS: readonly (readonly [number, number, number])[] = [
+  [0.24, 0.17, 0.092],
+  [0.76, 0.17, 0.092],
+  [0.22, 0.31, 0.1],
+  [0.78, 0.31, 0.1],
+  [0.24, 0.46, 0.096],
+  [0.76, 0.46, 0.096],
+  [0.22, 0.61, 0.1],
+  [0.78, 0.61, 0.1],
+  [0.25, 0.73, 0.092],
+  [0.75, 0.73, 0.092],
+];
+
 export function evalDanbiReliefHeight(u: number, v: number): number {
   const bx = Math.min(u, 1.0 - u);
   const by = Math.min(v, 1.0 - v);
@@ -156,35 +176,21 @@ export function evalDanbiReliefHeight(u: number, v: number): number {
     const pearlHalo = smoothBell(Math.abs(dp - 0.108), 0.024) * 0.44;
     h = Math.max(h, 0.1 + pearl * 0.9 + pearlHalo);
 
-    const limbs: readonly (readonly [number, number, number, number])[] = [
-      [0.33, 0.34, 0.105, 0.046],
-      [0.67, 0.44, 0.105, 0.046],
-      [0.33, 0.58, 0.105, 0.046],
-      [0.67, 0.67, 0.105, 0.046],
-    ];
-    for (const [lu, lv, rx, ry] of limbs) {
-      const ld = Math.hypot((u - lu) / rx, (v - lv) / ry);
+    for (let i = 0; i < DANBI_LIMBS.length; i++) {
+      const limb = DANBI_LIMBS[i]!;
+      const ld = Math.hypot((u - limb[0]) / limb[2], (v - limb[1]) / limb[3]);
       h = Math.max(h, 0.1 + smoothBell(ld, 1.0) * 0.64);
     }
   }
 
   // Crisp High-Relief Ruyi Cloud Scrolls (高浮雕祥云卷草)
-  const clouds: readonly (readonly [number, number, number])[] = [
-    [0.24, 0.17, 0.092],
-    [0.76, 0.17, 0.092],
-    [0.22, 0.31, 0.1],
-    [0.78, 0.31, 0.1],
-    [0.24, 0.46, 0.096],
-    [0.76, 0.46, 0.096],
-    [0.22, 0.61, 0.1],
-    [0.78, 0.61, 0.1],
-    [0.25, 0.73, 0.092],
-    [0.75, 0.73, 0.092],
-  ];
-  for (const [cu, cv, cr] of clouds) {
-    const dc = Math.hypot((u - cu) * 1.05, (v - cv) * 2.15);
-    const puff = smoothBell(dc, cr * 1.4);
-    const swirl = 0.68 + 0.32 * Math.sin(Math.atan2((v - cv) * 2.0, u - cu) * 3.0 + dc * 30.0);
+  for (let i = 0; i < DANBI_CLOUDS.length; i++) {
+    const cloud = DANBI_CLOUDS[i]!;
+    const du = u - cloud[0];
+    const dv = v - cloud[1];
+    const dc = Math.hypot(du * 1.05, dv * 2.15);
+    const puff = smoothBell(dc, cloud[2] * 1.4);
+    const swirl = 0.68 + 0.32 * Math.sin(Math.atan2(dv * 2.0, du) * 3.0 + dc * 30.0);
     h = Math.max(h, 0.1 + puff * 0.62 * swirl);
   }
 

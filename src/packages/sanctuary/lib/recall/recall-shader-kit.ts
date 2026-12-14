@@ -102,7 +102,7 @@ export function createRecallWaterMistHalo({
         float d2 = (r - 0.54) * 30.0;
         float ring1 = exp(-d1 * d1);
         float ring2 = exp(-d2 * d2) * (0.42 + 0.58 * step(0.0, sin(a * ${ring2Freq.toFixed(1)})));
-        float spokes = exp(-pow(abs(sin(a * ${spokeFreq.toFixed(1)})), 1.35) * 18.0)
+        float spokes = exp(-pow(max(1e-4, abs(sin(a * ${spokeFreq.toFixed(1)}))), 1.35) * 18.0)
           * smoothstep(${spokeMinR.toFixed(2)}, 0.44, r)
           * (1.0 - smoothstep(0.75, 0.84, r)) * 0.24;
         float core = exp(-r * r * ${coreDecay.toFixed(2)}) * 0.18;
@@ -247,7 +247,7 @@ export function createRecallSilkRibbonMaterial({
       void main() {
         if (uOpacity < 0.006) discard;
         float t = uTime * uMotion;
-        float core = pow(max(0.0, sin(clamp(vUv.y, 0.0, 1.0) * 3.14159)), ${corePow.toFixed(2)});
+        float core = pow(max(1e-4, sin(clamp(vUv.y, 0.0, 1.0) * 3.14159)), ${corePow.toFixed(2)});
         float tip = smoothstep(0.0, ${tipInEnd.toFixed(2)}, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
         float flow = 0.5 + 0.5 * sin(vUv.x * ${flowFreq.toFixed(2)} - t * ${flowSpeed.toFixed(2)});
         vec3 col = mix(uColA, uColB, clamp(flow * ${flowMix.toFixed(2)} + uDissolve * 0.4, 0.0, 1.0));

@@ -1596,7 +1596,7 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
     }
   });
 
-  it('defers back-canvas painting until card flip and resizes atlas cards in-place without DOM recreation', async () => {
+  it('paints both faces on open, defers hidden back-canvas updates until flip, and resizes atlas cards in-place', async () => {
     createEpilogueDomFixture();
     stubCanvas2D();
     const restoreImage = installReadyImageStub();
@@ -1615,15 +1615,23 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       const atelier = mountEpilogueAtelier({ audio, fetchFn });
       atelier.openShichenModal();
 
+      // Both faces are rendered on initial open so dual-sided canvas previews are immediately ready.
       const frontCallsInitial = getCtxSpy.mock.instances.filter((c) => c === frontCanvas).length;
       const backCallsInitial = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
       expect(frontCallsInitial).toBeGreaterThanOrEqual(1);
-      expect(backCallsInitial).toBe(0);
+      expect(backCallsInitial).toBeGreaterThanOrEqual(1);
 
-      // Flipping to the back face lazily flushes the deferred back-canvas paint
+      // Subsequent updates (e.g. cycling seal char while viewing front) defer back-canvas repaint
+      document.getElementById('shichenSealBtn')!.click();
+      const frontCallsAfterSeal = getCtxSpy.mock.instances.filter((c) => c === frontCanvas).length;
+      const backCallsAfterSeal = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
+      expect(frontCallsAfterSeal).toBeGreaterThan(frontCallsInitial);
+      expect(backCallsAfterSeal).toBe(backCallsInitial);
+
+      // Flipping to the back face lazily flushes the deferred back-canvas repaint
       document.getElementById('shichenFlipBtn')!.click();
       const backCallsAfterFlip = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
-      expect(backCallsAfterFlip).toBeGreaterThanOrEqual(1);
+      expect(backCallsAfterFlip).toBeGreaterThan(backCallsAfterSeal);
       atelier.closeShichenModal();
 
       // Load atlas gallery and verify window resize preserves existing .wcat-card nodes in-place
