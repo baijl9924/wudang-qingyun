@@ -325,6 +325,38 @@ describe('water package — createMirrorWaterSystem', () => {
     water.dispose();
   });
 
+  it('caps reflection resolution at 256 on software WebGL across quality tiers', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubLoadTex();
+    const water = createMirrorWaterSystem({
+      scene,
+      loadTex,
+      isMobile: false,
+      isSoftwareWebGL: true,
+    });
+
+    for (const m of water.mirrorTerraces) {
+      expect(m.refl.getRenderTarget().width).toBe(256);
+      expect(m.refl.getRenderTarget().height).toBe(256);
+    }
+
+    // Saver tier derives 512 on desktop; the 256px software cap must hold.
+    water.setQualityParams({ tier: 'saver' });
+    for (const m of water.mirrorTerraces) {
+      expect(m.refl.getRenderTarget().width).toBe(256);
+      expect(m.refl.getRenderTarget().height).toBe(256);
+    }
+
+    water.setQualityParams({ tier: 'high' });
+    water.setReflectionResolution(1024);
+    for (const m of water.mirrorTerraces) {
+      expect(m.refl.getRenderTarget().width).toBe(256);
+      expect(m.refl.getRenderTarget().height).toBe(256);
+    }
+
+    water.dispose();
+  });
+
   it('enforces #33 ancientMirror slot eviction, priority, cooldown, crop, pointer guards, and safe dispose()', () => {
     vi.useFakeTimers();
     const scene = new THREE.Scene();
