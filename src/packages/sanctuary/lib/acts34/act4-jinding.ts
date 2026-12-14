@@ -366,11 +366,11 @@ export function buildAct4Jinding({
   addBox(
     summitRimGroup,
     5.84,
-    0.05,
+    0.04,
     0.16,
-    marbleStoneMat,
+    marbleDeckMat,
     0.0,
-    TERRACE4_Y + 0.02,
+    TERRACE4_Y - 0.002,
     STAIR3_Z1 - 0.87,
   );
 

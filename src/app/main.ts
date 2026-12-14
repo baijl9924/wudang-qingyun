@@ -1374,23 +1374,30 @@ function bootWudangApp(): void {
     const warmWaterMix = dawn.ridgeGlintMix * 0.22 + dawn.hallBodyMix * 0.78;
     const warmLightMix = dawn.ridgeGlintMix * 0.38 + dawn.hallBodyMix * 0.62;
 
-    const summitEnter = THREE.MathUtils.smoothstep(route.atmoP, 0.79, 0.845);
+    const summitEnter = THREE.MathUtils.smoothstep(route.atmoP, 0.772, 0.812);
+    const summitCoolMix = Math.max(summitMix, summitEnter) * (1.0 - warmFogMix);
     curFog.copy(FOG_ACT1).lerp(FOG_ACT2, morningMix);
     curFog.lerp(FOG_ACT3, nanyanEnter);
-    curFog.lerp(FOG_ACT4_COOL, Math.max(summitMix, summitEnter) * (1.0 - warmFogMix) * 0.72);
+    curFog.lerp(FOG_ACT4_COOL, summitCoolMix * 0.94);
     curFog.lerp(FOG_ACT4, warmFogMix);
-    curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.68);
+    curFog.lerp(FOG_MIST_GATE, mistGateMix * 0.68 * (1.0 - summitCoolMix * 0.85));
 
     let baseDensity = THREE.MathUtils.lerp(0.0029, 0.0028, morningMix);
     baseDensity = THREE.MathUtils.lerp(baseDensity, 0.0032, nanyanEnter);
-    const act4FogDensity = THREE.MathUtils.lerp(0.00285, 0.00145, warmFogMix);
+    const act4FogDensity = THREE.MathUtils.lerp(0.0031, 0.00145, warmFogMix);
     baseDensity = THREE.MathUtils.lerp(
       baseDensity,
       act4FogDensity,
       Math.max(warmFogMix, summitEnter),
     );
+    // Unified Act 4 entry alpine fog envelope: ramps in right past Ertianmen (0.760 -> 0.786) so distant summit balustrades seen THROUGH Santianmen are strictly MORE veiled from afar and clarify naturally as you step closer (while near Santianmen stone arch at d=4m stays 98.6% crisp!)
+    const entryAlpineFog =
+      THREE.MathUtils.smoothstep(route.atmoP, 0.76, 0.786) *
+      (1.0 - THREE.MathUtils.smoothstep(route.atmoP, 0.824, 0.892)) *
+      (inspecting ? 0.0 : 1.0);
     const gateMistDensity = Math.min(dawn.coldMistDensity, 0.0064);
-    const finalDensity = THREE.MathUtils.lerp(baseDensity, gateMistDensity, mistGateMix);
+    const finalDensity =
+      THREE.MathUtils.lerp(baseDensity, gateMistDensity, mistGateMix) + entryAlpineFog * 0.0235;
 
     if (scene.background instanceof THREE.Color) scene.background.copy(curFog);
     if (scene.fog instanceof THREE.FogExp2) {

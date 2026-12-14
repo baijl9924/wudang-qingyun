@@ -300,7 +300,12 @@ export function attachTianzhuGoldenHall3D({
     {
       warmTint = 0.35,
       maxAlpha = 0.94,
-    }: { readonly warmTint?: number; readonly maxAlpha?: number } = {},
+      waterFadeH = 2.45,
+    }: {
+      readonly warmTint?: number;
+      readonly maxAlpha?: number;
+      readonly waterFadeH?: number;
+    } = {},
   ): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
       transparent: true,
@@ -313,12 +318,17 @@ export function attachTianzhuGoldenHall3D({
         uFogColor: { value: veilUniforms.uHallMistCol.value.clone() },
         uWarmTint: { value: warmTint },
         uMaxAlpha: { value: maxAlpha },
+        uTerraceY: { value: TERRACE4_Y },
+        uWaterFadeH: { value: waterFadeH },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
+        varying vec3 vW;
         void main() {
           vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vW = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
@@ -328,9 +338,15 @@ export function attachTianzhuGoldenHall3D({
         uniform vec3 uFogColor;
         uniform float uWarmTint;
         uniform float uMaxAlpha;
+        uniform float uTerraceY;
+        uniform float uWaterFadeH;
         varying vec2 vUv;
+        varying vec3 vW;
         void main() {
           if (!(uOpacity >= 0.004)) discard;
+          // Feather smoothly upward off the Sky-Mirror plane so vertical cloud banks NEVER draw a knife-cut horizontal line across the water!
+          float waterSoft = smoothstep(uTerraceY + 0.06, uTerraceY + max(uWaterFadeH, 0.35), vW.y);
+          if (waterSoft <= 0.004) discard;
           vec2 c = (vUv - 0.5) * 2.0;
           float r2 = dot(c * vec2(0.96, 1.08), c * vec2(0.96, 1.08));
           float ovalBase = max(1.0 - smoothstep(0.02, 0.98, r2), 0.0);
@@ -344,15 +360,15 @@ export function attachTianzhuGoldenHall3D({
           float p1 = texture2D(uMap, fract(uv1)).r;
           float p2 = texture2D(uMap, fract(uv2)).r;
           float billow = smoothstep(0.14, 0.78, p1 * 0.65 + p2 * 0.35);
-          // Luminous cool alpine silver-blue mist in entry & Recall -> warm golden-apricot dawn silk clouds as sunrise breaks!
-          vec3 coolBelly = mix(uFogColor * 0.86, vec3(0.32, 0.42, 0.58), 0.34);
-          vec3 warmBelly = mix(uFogColor * 0.80, vec3(0.54, 0.42, 0.40), 0.42);
+          // True linear-space Song twilight slate-indigo mist in entry & Recall (NEVER chalk-white sRGB blowout!) -> warm golden-apricot dawn silk clouds at sunrise!
+          vec3 coolBelly = mix(uFogColor * 0.72, vec3(0.065, 0.105, 0.195), 0.48);
+          vec3 warmBelly = mix(uFogColor * 0.78, vec3(0.46, 0.32, 0.28), 0.44);
           vec3 bellyCol = mix(coolBelly, warmBelly, clamp(uWarmTint, 0.0, 1.0));
-          vec3 coolRim = mix(uFogColor * 1.06, vec3(0.74, 0.82, 0.93), 0.38);
-          vec3 warmRim = mix(uFogColor * 1.04, vec3(1.02, 0.76, 0.42), 0.72);
+          vec3 coolRim = mix(uFogColor * 0.94, vec3(0.18, 0.25, 0.38), 0.46);
+          vec3 warmRim = mix(uFogColor * 1.02, vec3(0.96, 0.66, 0.32), 0.70);
           vec3 rimCol = mix(coolRim, warmRim, clamp(uWarmTint, 0.0, 1.0));
           vec3 col = mix(bellyCol, rimCol, smoothstep(0.20, 0.86, vUv.y));
-          float a = clamp(oval * (0.42 + 0.58 * billow) * uOpacity, 0.0, uMaxAlpha);
+          float a = clamp(oval * waterSoft * (0.42 + 0.58 * billow) * uOpacity, 0.0, uMaxAlpha);
           if (!(a >= 0.006)) discard;
           gl_FragColor = vec4(col, a);
           #include <tonemapping_fragment>
@@ -382,54 +398,90 @@ export function attachTianzhuGoldenHall3D({
       readonly maxAlpha: number;
       readonly texIdx: number;
       readonly tier: 'lower' | 'upper';
+      readonly waterFadeH?: number;
     }> = [
       {
-        bx: -5.6,
-        by: TERRACE4_Y + 2.2,
-        bz: -217.6,
+        bx: -5.4,
+        by: TERRACE4_Y + 3.4,
+        bz: -222.2,
         w: 32.0,
-        h: 9.2,
+        h: 8.8,
         side: -1,
         spread: 21.0,
         lift: -0.4,
-        op: 0.84,
-        maxAlpha: 0.88,
+        op: 0.76,
+        maxAlpha: 0.78,
         texIdx: 0,
         tier: 'lower',
       },
       {
-        bx: 5.6,
-        by: TERRACE4_Y + 2.3,
-        bz: -218.2,
+        bx: 5.4,
+        by: TERRACE4_Y + 3.5,
+        bz: -222.8,
         w: 32.0,
-        h: 9.2,
+        h: 8.8,
         side: 1,
         spread: 21.0,
         lift: -0.4,
-        op: 0.84,
-        maxAlpha: 0.88,
+        op: 0.76,
+        maxAlpha: 0.78,
         texIdx: 1,
         tier: 'lower',
       },
       {
         bx: 0.0,
-        by: TERRACE4_Y + 6.8,
-        bz: -220.4,
+        by: TERRACE4_Y + 7.0,
+        bz: -223.8,
         w: 42.0,
         h: 12.6,
         side: 0,
         spread: 0.0,
         lift: 10.5,
-        op: 0.9,
-        maxAlpha: 0.92,
+        op: 0.82,
+        maxAlpha: 0.84,
         texIdx: 2,
         tier: 'upper',
+      },
+      // Mid-plaza flanking alpine mist ribbons softly embracing the left & right Hanbaiyu balustrades upon entry!
+      {
+        bx: -15.5,
+        by: TERRACE4_Y + 2.3,
+        bz: -206.5,
+        w: 24.0,
+        h: 6.4,
+        side: -1,
+        spread: 18.0,
+        lift: 0.5,
+        op: 0.54,
+        maxAlpha: 0.52,
+        texIdx: 3,
+        tier: 'lower',
+        waterFadeH: 1.55,
+      },
+      {
+        bx: 15.5,
+        by: TERRACE4_Y + 2.4,
+        bz: -207.2,
+        w: 24.0,
+        h: 6.4,
+        side: 1,
+        spread: 18.0,
+        lift: 0.5,
+        op: 0.54,
+        maxAlpha: 0.52,
+        texIdx: 0,
+        tier: 'lower',
+        waterFadeH: 1.55,
       },
     ];
     for (const cs of curtainSpecs) {
       const tex = puffTexs[cs.texIdx % puffTexs.length];
       if (!tex) continue;
-      const mat = makeHallCloudMat(tex, { warmTint: 0.16, maxAlpha: cs.maxAlpha });
+      const mat = makeHallCloudMat(tex, {
+        warmTint: 0.16,
+        maxAlpha: cs.maxAlpha,
+        waterFadeH: cs.waterFadeH ?? 2.45,
+      });
       registerPuffUniform?.(
         cs.texIdx,
         mat.uniforms.uMap as THREE.IUniform<THREE.Texture> | undefined,
@@ -450,7 +502,7 @@ export function attachTianzhuGoldenHall3D({
     for (const ws of wispSpecs) {
       const tex = puffTexs[ws.texIdx % puffTexs.length];
       if (!tex) continue;
-      const mat = makeHallCloudMat(tex, { warmTint: 0.28, maxAlpha: 0.36 });
+      const mat = makeHallCloudMat(tex, { warmTint: 0.28, maxAlpha: 0.36, waterFadeH: 1.15 });
       registerPuffUniform?.(
         ws.texIdx,
         mat.uniforms.uMap as THREE.IUniform<THREE.Texture> | undefined,
@@ -684,24 +736,25 @@ export function attachTianzhuGoldenHall3D({
            gl_FragColor.rgb = vec3(0.0055, 0.0032, 0.0020) + vec3(0.095, 0.038, 0.008) * altarCandle;`
                : ''
            }
-           // 3-Stage 1612m Alpine Mist Shroud:
-           // 1) Entry (uEntryShroud -> 1.0): Hall deeply shrouded inside thick rolling summit clouds ("刚进入看不见的状态")
-           // 2) Recall (dawnReveal=0): Poetic 62% cool silver-blue mist veils lower walls, marble & doorway so Recall stays ethereal and refined!
+           // 3-Stage 1612m Alpine Mist Shroud (true twilight slate-blue haze matching unified scene.fog — ZERO chalk-white paper cutout!):
+           // 1) Entry (uEntryShroud -> 1.0): Hall deeply shrouded in cool indigo-blue mountain mist alongside the fogged balustrade
+           // 2) Recall (dawnReveal=0): Poetic ~44% cool twilight mist keeps dark-bronze eaves & marble refined without bleaching white
            // 3) Sunrise (dawnReveal -> 1.0): Clears smoothly to light 0.055 golden air so 24K bronze, Zhenwu & Hanbaiyu Danbi shine 100% crisp!
            float hallDist = length(cameraPosition - vHallWorldPos);
            float mistWisp = 0.5 + 0.5 * sin(vHallWorldPos.x * 0.28 - uHallTime * 0.34 + vHallWorldPos.y * 0.36);
            float lowPedestalBand = 1.0 - smoothstep(uTerraceY + 0.3, uTerraceY + 5.2, vHallWorldPos.y);
-           float aerialHaze = ${isLamp ? '0.0' : isRock ? '(1.0 - uBodyLight) * 0.52 * (1.0 - uHallInspect)' : '(0.055 + 0.038 * lowPedestalBand) * (1.0 - uHallInspect)'};
-           float bodyVeilBoost = ${isLamp ? '0.0' : `(1.0 - dawnReveal) * ${isMarble ? '(0.62 + 0.14 * lowPedestalBand)' : isRock ? '0.68' : '(0.58 + 0.12 * lowPedestalBand)'} * (1.0 - uHallInspect)`};
-           float entryMist = ${isLamp ? '0.0' : 'uEntryShroud * (0.88 + 0.08 * mistWisp) * (1.0 - uHallInspect)'};
+           float aerialHaze = ${isLamp ? '0.0' : isRock ? '(1.0 - uBodyLight) * 0.42 * (1.0 - uHallInspect)' : '(0.055 + 0.038 * lowPedestalBand) * (1.0 - uHallInspect)'};
+           float bodyVeilBoost = ${isLamp ? '0.0' : `(1.0 - dawnReveal) * ${isMarble ? '(0.46 + 0.12 * lowPedestalBand)' : isRock ? '0.50' : '(0.40 + 0.10 * lowPedestalBand)'} * (1.0 - uHallInspect)`};
+           float entryMist = ${isLamp ? '0.0' : 'uEntryShroud * (0.72 + 0.08 * mistWisp) * (1.0 - uHallInspect)'};
            float farVeil = ${isLamp ? '0.0' : 'smoothstep(40.0, 74.0, hallDist) * (1.0 - uHallInspect * 0.96)'};
-           float totalMist = clamp(max(max(aerialHaze, entryMist), max(farVeil * (0.64 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.94);
-           vec3 dawnMistTone = mix(uHallMistCol * 0.98, vec3(0.84, 0.62, 0.38), 0.38 * uBodyLight);
-           gl_FragColor.rgb = mix(gl_FragColor.rgb, dawnMistTone * (0.96 + 0.06 * mistWisp), totalMist);
+           float totalMist = clamp(max(max(aerialHaze, entryMist), max(farVeil * (0.58 + 0.08 * mistWisp), bodyVeilBoost)), 0.0, 0.80);
+           vec3 coolMistTone = mix(uHallMistCol * 0.80, vec3(0.095, 0.145, 0.255), 0.38);
+           vec3 dawnMistTone = mix(coolMistTone, vec3(0.78, 0.56, 0.36), 0.42 * uBodyLight);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, dawnMistTone * (0.95 + 0.06 * mistWisp), totalMist);
            #include <tonemapping_fragment>`,
         );
     };
-    m.customProgramCacheKey = () => `tianzhu_golden_hall_veil_v13_${keySuffix}`;
+    m.customProgramCacheKey = () => `tianzhu_golden_hall_veil_v14_${keySuffix}`;
   }
 
   function configureGoldenHallModel(model: THREE.Object3D): boolean {
