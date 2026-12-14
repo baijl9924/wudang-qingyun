@@ -5,7 +5,6 @@ import { buildNanyanFeishuEcosystem, type FeishuFlockEntry } from './feishu-ecos
 import {
   createSongInkCloudMaterial,
   createTaijiQiRibbonMaterial,
-  createXuanwuCumulusCloudMaterial,
   createXuanwuMistVeilMaterial,
   createXuanwuMonumentMaterial,
 } from './ip-shaders';
@@ -409,11 +408,11 @@ export function buildCloudIpApparitions({
   } = feishuSys;
 
   /* ==========================================================================
-     3. ACT 4 TIANZHU 1612M CLIMAX PURE VOLUMETRIC CUMULUS CLOUD-ART XUANWU
-        Sculpted from 64 overlapping backlit volumetric cumulus cloud puffs +
-        gossamer silver-indigo star-mist ribbons (Shot A) transforming into a
-        monumental backlit sunrise cumulus dragon-tortoise & serpent (Shot B),
-        backed by an ultra-subtle ghostly 3D core veil + Northern Seven Stars.
+     3. ACT 4 TIANZHU 1612M CLIMAX MONUMENTAL 3D XUANWU TORTOISE & SERPENT
+        (天柱金顶 · 明代玄墨龟蛇云象 · 先虚后实 · 北方玄武七宿):
+        Cool twilight ethereal silver-cyan 3D silhouette + Seven Mansions arc
+        condensing smoothly through living rolling mountain clouds into a
+        half-veiled Xuan-indigo & sunrise-gold sculpted monument at dawn!
      ========================================================================== */
   const XUANWU_POS = new THREE.Vector3(0.0, TERRACE4_Y + 10.95, -246.8);
   const xuanwuMesh = new THREE.Group();
@@ -435,17 +434,15 @@ export function buildCloudIpApparitions({
     body: createXuanwuMonumentMaterial({ partKind: 1, fogColor: fogAct1, depthPrePass: true }),
     serpent: createXuanwuMonumentMaterial({ partKind: 2, fogColor: fogAct1, depthPrePass: true }),
   };
-  const xuanwuCumulusMat = createXuanwuCumulusCloudMaterial({ fogColor: fogAct1 });
-  let xuanwuCumulusMesh: THREE.Mesh | null = null;
 
   // Primary cloud-throne mist veil built eagerly (preserves cold-start RNG sequence)
   const mistVeilSpecs = [
     // [lx, ly, lz, w, h, baseOp, seed, driftAmp]
-    [0.0, -0.35, 1.8, 15.0, 3.8, 0.22, 0.4, 0.55],
+    [0.0, 0.28, 1.85, 16.4, 4.8, 0.34, 0.4, 0.55],
   ] as const;
   const extraMistVeilSpecs = [
-    [-3.4, 0.35, 1.3, 9.5, 3.6, 0.18, 1.9, 0.7],
-    [3.5, 0.45, 1.4, 9.5, 3.6, 0.18, 3.1, 0.7],
+    [-3.6, 0.92, 1.35, 11.2, 4.4, 0.28, 1.9, 0.7],
+    [3.6, 1.02, 1.45, 11.2, 4.4, 0.28, 3.1, 0.7],
   ] as const;
   const xuanwuVeils: XuanwuVeilEntry[] = mistVeilSpecs.map(
     ([lx, ly, lz, w, h, baseOp, seed, driftAmp], i) => {
@@ -462,14 +459,6 @@ export function buildCloudIpApparitions({
   function ensureXuanwuLoaded(): void {
     if (xuanwuLoadStarted || isDisposed) return;
     xuanwuLoadStarted = true;
-    // Mount single-canvas continuous domain-warped SDF + 3-step raymarched volumetric cumulus cloud-art Xuanwu (1 quad, 1x overdraw, zero bubble artifacts!)
-    if (!xuanwuCumulusMesh) {
-      xuanwuCumulusMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), xuanwuCumulusMat);
-      xuanwuCumulusMesh.name = 'XuanwuCumulusCloudArt';
-      xuanwuCumulusMesh.renderOrder = 6;
-      xuanwuCumulusMesh.frustumCulled = false;
-      xuanwuMesh.add(xuanwuCumulusMesh);
-    }
     deferredGltfLoader.load(
       '/models/wudang_xuanwu.glb',
       (gltf) => {
@@ -566,7 +555,7 @@ export function buildCloudIpApparitions({
       void main() {
         vTwinkle = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 2.7);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((105.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.86 + 0.16 * vTwinkle), 3.0, 11.0);
+        gl_PointSize = clamp((132.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.88 + 0.16 * vTwinkle), 4.0, 14.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -577,13 +566,13 @@ export function buildCloudIpApparitions({
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c) * 2.0;
         if (d > 1.0) discard;
-        // Delicate organic pinpoint starlight (NO rigid oversized geometric '+' cross sprites!)
-        float core = exp(-d * d * 24.0) * 1.45;
-        float halo = exp(-d * d * 5.2) * 0.42;
-        vec3 col = mix(vec3(0.92, 0.94, 1.0), vec3(1.0, 0.98, 0.90), clamp(core * 0.85, 0.0, 1.0));
+        // Delicate luminous pinpoint starlight with soft pearlescent corona
+        float core = exp(-d * d * 20.0) * 1.75;
+        float halo = exp(-d * d * 4.5) * 0.55;
+        vec3 col = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.97, 0.88), clamp(core * 0.85, 0.0, 1.0));
         float a = (core + halo) * vTwinkle * uOpacity;
         if (a < 0.005) discard;
-        gl_FragColor = vec4(col, clamp(a, 0.0, 0.92));
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
       }
     `,
   });
@@ -592,7 +581,7 @@ export function buildCloudIpApparitions({
   xuanwuMesh.add(starPoints);
 
   const lineMat = new THREE.LineBasicMaterial({
-    color: 0xf0d290,
+    color: 0xd8e4f4,
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -789,11 +778,7 @@ export function buildCloudIpApparitions({
 
     const animT = reducedMotion ? 0.0 : t;
     if (!xuanwuMatList) {
-      xuanwuMatList = [
-        ...Object.values(xuanwuMats),
-        ...Object.values(xuanwuDepthMats),
-        xuanwuCumulusMat,
-      ];
+      xuanwuMatList = [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)];
     }
     for (const m of xuanwuMatList) {
       m.uniforms.uTime!.value = animT;
@@ -803,18 +788,18 @@ export function buildCloudIpApparitions({
       if (curFog) (m.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
     }
 
-    const veilWarmMix = THREE.MathUtils.smoothstep(xuanwuReveal, 0.5, 0.94);
+    const veilWarmMix = THREE.MathUtils.smoothstep(xuanwuReveal, 0.52, 0.94);
     const veilVis = lowTier
       ? 0.0
-      : THREE.MathUtils.smoothstep(summitMix, 0.24, 0.78) *
-        Math.max(xuanwuStrength, 0.12 * scrollSilhouette);
+      : Math.max(THREE.MathUtils.smoothstep(summitMix, 0.12, 0.65), scrollSilhouette * 0.72) *
+        Math.max(xuanwuStrength, 0.16 * scrollSilhouette);
     const showVeils = veilVis > 0.008;
     for (const v of xuanwuVeils) {
       v.mesh.visible = showVeils;
       if (showVeils) {
         v.mat.uniforms.uTime!.value = animT;
         v.mat.uniforms.uOpacity!.value =
-          v.baseOp * (0.48 + 0.64 * veilWarmMix) * veilVis * (1.0 - xuanwuInspectMix * 0.65);
+          v.baseOp * (0.64 + 0.48 * veilWarmMix) * veilVis * (1.0 - xuanwuInspectMix * 0.68);
         if (v.mat.uniforms.uWarmMix) v.mat.uniforms.uWarmMix.value = veilWarmMix;
         if (curFog) (v.mat.uniforms.uFogColor!.value as THREE.Color).copy(curFog);
         v.mesh.position.x =
@@ -822,7 +807,7 @@ export function buildCloudIpApparitions({
       }
     }
 
-    // Northern Seven Stars: sparkle delicately in Shot A twilight (p=0.855), then dissolve 100% cleanly as sunrise breaks (ZERO daytime stars in Shot B!)
+    // Northern Seven Mansions (玄武七宿：斗牛女虚危室壁): luminous star points + delicate astronomical arc in twilight, dissolving cleanly as sunrise breaks!
     const starCharge = Math.max(
       dawn && typeof dawn.starChargeMix === 'number' && Number.isFinite(dawn.starChargeMix)
         ? dawn.starChargeMix
@@ -831,7 +816,7 @@ export function buildCloudIpApparitions({
     );
     const nightFadeOut = isInspecting
       ? 1.0
-      : 1.0 - THREE.MathUtils.smoothstep(scrollCondense, 0.22, 0.62);
+      : 1.0 - THREE.MathUtils.smoothstep(scrollCondense, 0.28, 0.72);
     const starGate = isInspecting
       ? 1.0
       : Math.max(
@@ -841,13 +826,12 @@ export function buildCloudIpApparitions({
         );
     const starOp =
       Math.max(
-        starCharge * distGate * 0.88,
-        THREE.MathUtils.smoothstep(xuanwuReveal, 0.42, 0.92) * xuanwuStrength * starGate * 0.82,
+        starCharge * distGate * 0.9,
+        THREE.MathUtils.smoothstep(xuanwuReveal, 0.42, 0.92) * xuanwuStrength * starGate * 0.84,
       ) * nightFadeOut;
     starMat.uniforms.uTime!.value = animT;
     starMat.uniforms.uOpacity!.value = starOp;
-    // Pure celestial 7-star sparkles without polygon wireframe line (matches target art!)
-    lineMat.opacity = 0.0;
+    lineMat.opacity = starOp * (isInspecting ? 0.24 : 0.16);
 
     xuanwuMesh.position.y = XUANWU_POS.y + (reducedMotion ? 0.0 : Math.sin(t * 0.38) * 0.18);
     xuanwuMesh.rotation.y = reducedMotion ? 0.0 : Math.sin(t * 0.2) * 0.04;
@@ -896,7 +880,6 @@ export function buildCloudIpApparitions({
     for (const m of [...Object.values(xuanwuMats), ...Object.values(xuanwuDepthMats)]) {
       m.dispose?.();
     }
-    xuanwuCumulusMat.dispose();
     for (const v of xuanwuVeils) v.mat?.dispose?.();
     starGeo.dispose();
     starMat.dispose();

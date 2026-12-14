@@ -801,10 +801,10 @@ export function buildAct4Jinding({
             vec4 tx1 = texture2D(uMap, u1);
             vec4 tx2 = texture2D(uMap, u2);
             float billow = smoothstep(0.08, 0.82, tx1.a * 0.68 + tx2.a * 0.32);
-            // Sculpted volumetric Sea-of-Clouds: Shot A deep cool slate-blue troughs vs luminous ice-silver crests -> Shot B mauve-rose troughs vs glowing sunlit apricot-gold billows!
-            vec3 trough   = mix(vec3(0.11, 0.17, 0.30), vec3(0.32, 0.24, 0.34), uWarm);
-            vec3 midPuff  = mix(vec3(0.30, 0.40, 0.56), vec3(0.84, 0.56, 0.38), uWarm);
-            vec3 sunCrest = mix(vec3(0.62, 0.72, 0.86), vec3(1.24, 0.88, 0.54), uWarm);
+            // Sculpted volumetric Sea-of-Clouds: luminous moonlit silver-blue billows in twilight -> rose-mauve troughs & glowing apricot-gold crests at sunrise!
+            vec3 trough   = mix(vec3(0.16, 0.23, 0.37), vec3(0.32, 0.24, 0.34), uWarm);
+            vec3 midPuff  = mix(vec3(0.38, 0.48, 0.65), vec3(0.84, 0.56, 0.38), uWarm);
+            vec3 sunCrest = mix(vec3(0.68, 0.77, 0.89), vec3(1.24, 0.88, 0.54), uWarm);
             float hLit = clamp(vUv.y * 0.58 + billow * 0.52, 0.0, 1.0);
             vec3 col = mix(trough, midPuff, smoothstep(0.08, 0.54, hLit));
             col = mix(col, sunCrest, smoothstep(0.48, 0.92, hLit));
@@ -1306,23 +1306,25 @@ export function buildAct4Jinding({
         vec4 pk = texture2D(uMap, vec2(texU, texV));
         if (pk.a < 0.04) discard;
 
-        // Rich atmospheric distant Wudang pine-mountain silhouettes contrasting crisply above the luminous billowing Sea of Clouds (deep cool olive-slate in Shot B, matching act4_target_b.jpg!)
+        // Dreamy 1612m misty distant Wudang mountain silhouettes fused softly into alpine cloud-sea & horizon fog (zero sharp cardboard cutouts!)
         float lum = min(dot(pk.rgb, vec3(0.30, 0.58, 0.12)), 0.42) / 0.42;
-        vec3 coolDist = mix(vec3(0.065, 0.125, 0.245), vec3(0.16, 0.24, 0.38), lum);
-        vec3 warmDist = mix(vec3(0.065, 0.095, 0.115), vec3(0.20, 0.22, 0.19), lum);
+        vec3 coolDist = mix(vec3(0.11, 0.18, 0.32), vec3(0.24, 0.34, 0.50), lum);
+        coolDist = mix(coolDist, uFogColor * 0.94, 0.42);
+        vec3 warmDist = mix(vec3(0.14, 0.16, 0.20), vec3(0.34, 0.31, 0.28), lum);
         float sunSide = exp(-az * az * 1.8);
-        warmDist += vec3(0.18, 0.10, 0.04) * (0.22 + 0.78 * sunSide);
+        warmDist += vec3(0.22, 0.13, 0.06) * (0.22 + 0.78 * sunSide);
+        warmDist = mix(warmDist, uFogColor * 0.96, 0.34);
         vec3 col = mix(coolDist, warmDist, uWarmMix);
 
         // Luminous Sea-of-Clouds valley mist wrapping lower distant mountain bases
         float wisp = 0.5 + 0.5 * sin(az * 9.0 + uTime * 0.08 + y * 8.0);
-        float baseMist = 1.0 - smoothstep(0.08, 0.34 + 0.06 * wisp, y);
-        vec3 mistCol = mix(vec3(0.26, 0.35, 0.50), vec3(0.98, 0.78, 0.54), uWarmMix);
-        col = mix(col, mistCol, baseMist * 0.86);
+        float baseMist = 1.0 - smoothstep(0.08, 0.44 + 0.08 * wisp, y);
+        vec3 mistCol = mix(mix(uFogColor * 0.96, vec3(0.42, 0.52, 0.68), 0.38), vec3(0.96, 0.78, 0.56), uWarmMix);
+        col = mix(col, mistCol, baseMist * 0.88);
 
-        float botFade = smoothstep(0.0, 0.06, y);
-        float topFade = 1.0 - smoothstep(0.86, 0.99, y);
-        float alpha = pk.a * botFade * topFade * vis * 0.90;
+        float botFade = smoothstep(0.0, 0.08, y);
+        float topFade = 1.0 - smoothstep(0.80, 0.98, y);
+        float alpha = pk.a * botFade * topFade * vis * mix(0.74, 0.72, uWarmMix);
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
@@ -1927,17 +1929,7 @@ export function buildAct4Jinding({
       t.needsUpdate = true;
       return t;
     };
-    // Deferred crisp stratified pine-cliff & distant karst peak textures (ZERO cold-start downloads!)
-    loadDeferredTex(
-      '/real_v7/zixiao_diorama/wudang_canyon_cliff.webp',
-      { srgb: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping },
-      (tex) => {
-        for (const m of [leftCliffMat, rightCliffMat]) {
-          if (m.uniforms.uMap) m.uniforms.uMap.value = tex;
-          if (m.uniforms.uLoaded) m.uniforms.uLoaded.value = 1.0;
-        }
-      },
-    );
+    // Deferred misty distant karst peak silhouettes (close-in R=36m flanking cliff cutouts retired so 1612m summit floats freely above endless cloud-sea!)
     loadDeferredTex(
       '/real_v7/zixiao_diorama/wudang_karst_peaks.webp',
       { srgb: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping },
@@ -2038,9 +2030,9 @@ export function buildAct4Jinding({
     const baseRimWarm = dawn ? dawn.cloudRimMix : summitMix;
     const baseBodyLit = dawn ? dawn.hallBodyMix : summitMix;
 
-    // Honor native Cool Star-Abyss (p=0.855, 清冷星渊 · 屋脊初金) -> Molten Golden Sunrise Climax (p=0.912..0.942)!
+    // Honor native Cool Star-Abyss (p=0.855, 清冷星渊 · 屋脊初金) -> Molten Golden Sunrise Climax (p=0.918..0.958)!
     const camVis = THREE.MathUtils.smoothstep(-camZ, 180.0, 186.5);
-    const sunriseSurge = THREE.MathUtils.smoothstep(currentP, 0.912, 0.942);
+    const sunriseSurge = THREE.MathUtils.smoothstep(currentP, 0.918, 0.958);
     const rimWarm = Math.max(baseRimWarm, sunriseSurge);
     const bodyLit = Math.max(baseBodyLit, sunriseSurge);
     const warmMix = Math.max(baseBodyLit, sunriseSurge);
@@ -2109,7 +2101,7 @@ export function buildAct4Jinding({
       if (sc.mat.uniforms.uTime) sc.mat.uniforms.uTime.value = animT;
       sc.mat.uniforms.uWarm!.value = warmMix;
       sc.mat.uniforms.uStrength!.value =
-        (0.72 + 0.24 * warmMix) *
+        (0.8 + 0.18 * warmMix) *
         lowTierScale *
         THREE.MathUtils.smoothstep(Math.max(visSummitMix, rimWarm * 0.6), 0.04, 0.56);
     }
@@ -2129,16 +2121,9 @@ export function buildAct4Jinding({
 
     const peakVisVal = visSummitMix * (1.0 - effColdMist * 0.9);
     const showPeaks = visSummitMix > 0.01 && camZ < -145.0;
-    // Fade close-in Shot A canyon cliffs cleanly before Shot B so Shot B has 100% unclipped open sunrise vistas on BOTH borders!
-    const cliffFade = 1.0 - THREE.MathUtils.smoothstep(warmMix, 0.14, 0.58);
-    const cliffVisVal = peakVisVal * cliffFade;
-    for (const cm of [leftCliffMat, rightCliffMat]) {
-      cm.uniforms.uTime!.value = animT;
-      cm.uniforms.uWarmMix!.value = warmMix;
-      cm.uniforms.uSummitMix!.value = cliffVisVal;
-    }
-    leftPineCliff.visible = showPeaks && cliffFade > 0.01;
-    rightPineCliff.visible = showPeaks && cliffFade > 0.01;
+    // Retire close-in R=36m cardboard cliffs permanently so the 1612m summit floats freely above misty distant peaks & endless Sea of Clouds (zero abrupt dissolve!)
+    leftPineCliff.visible = false;
+    rightPineCliff.visible = false;
     summitPeaksMat.uniforms.uTime!.value = animT;
     summitPeaksMat.uniforms.uWarmMix!.value = warmMix;
     summitPeaksMat.uniforms.uSummitMix!.value = peakVisVal;
