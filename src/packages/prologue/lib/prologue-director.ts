@@ -29,11 +29,12 @@ import type {
 } from './types';
 import { createVideoFilmController, type VideoFilmController } from './video-film';
 
-function detectReducedMotion(fallback: boolean): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return fallback;
-  }
-  return Boolean(window.matchMedia(MOTION_QUERY).matches);
+function createReducedMotionReader(fallback: boolean): () => boolean {
+  const mql =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(MOTION_QUERY)
+      : null;
+  return () => (mql ? Boolean(mql.matches) : fallback);
 }
 
 function detectSoftwareGL(renderer: THREE.WebGLRenderer | null): boolean {
@@ -64,6 +65,7 @@ export function createPrologueDirector({
 }: PrologueDirectorOptions = {}): PrologueDirector {
   const media = createPlateStore({ manifestUrl, shots });
   const audio = createInterludeAudio(audioPort);
+  const isReducedMotion = createReducedMotionReader(prefersReduced);
 
   let videoFilm: VideoFilmController | null = null;
   let videoSpecSrc = '';
@@ -251,7 +253,7 @@ export function createPrologueDirector({
   function renderAt(dt: number, nowTs: number): void {
     const edit = media.getEdit();
     if (!edit || !stage) return;
-    const reduced = detectReducedMotion(prefersReduced);
+    const reduced = isReducedMotion();
 
     const cut = cutAt(
       edit,
@@ -292,7 +294,7 @@ export function createPrologueDirector({
       return;
     }
 
-    const reduced = detectReducedMotion(prefersReduced);
+    const reduced = isReducedMotion();
     if (!paused) elapsed += simDt;
 
     if (!crossingStarted) {
@@ -346,7 +348,7 @@ export function createPrologueDirector({
     clearCleanupTimer();
     await media.preload();
     const edit = media.getEdit();
-    if (edit?.video && !detectReducedMotion(prefersReduced)) {
+    if (edit?.video && !isReducedMotion()) {
       // Warm metadata/buffer asynchronously after hero preload without blocking #heroVeil.ready
       ensureVideoFilm(edit)?.warm();
     }
@@ -362,12 +364,7 @@ export function createPrologueDirector({
       const edit = media.getEdit();
       if (edit) {
         syncVideoSeekToPos(clamped, edit);
-        const cut = cutAt(
-          edit,
-          clamped,
-          (i) => Boolean(media.get(i)),
-          detectReducedMotion(prefersReduced),
-        );
+        const cut = cutAt(edit, clamped, (i) => Boolean(media.get(i)), isReducedMotion());
         media.stream(Math.max(0, cut.primary));
         renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);
       }
@@ -436,7 +433,7 @@ export function createPrologueDirector({
     completeFired = false;
     currentShotIdx = 0;
 
-    const reduced = detectReducedMotion(prefersReduced);
+    const reduced = isReducedMotion();
     const cachedEdit = media.getEdit();
 
     // Unlock Web Audio synchronously inside the user gesture callstack regardless of manifest cache state.

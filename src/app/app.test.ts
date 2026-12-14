@@ -1320,4 +1320,121 @@ describe('src/app/journey-controller & opening-adapter — Epilogue regressions'
     expect(baseHudCss).toContain('html:has(body.locked)');
     expect(mainTs).toContain("history.scrollRestoration = 'manual'");
   });
+
+  it('disposes PMREMGenerator and fallback RT once Dawn and Sunrise HDRIs complete, and avoids onBeforeCompile key collisions', () => {
+    const callbacks = new Map<string, (tex: THREE.DataTexture) => void>();
+    const mockLoader: HdrLoaderLike = {
+      load(url, onLoad) {
+        callbacks.set(url, onLoad);
+      },
+    };
+    const fallbackDispose = vi.fn();
+    const dawnDispose = vi.fn();
+    const sunriseDispose = vi.fn();
+    const pmremDispose = vi.fn();
+    const mockPmrem: PmremGeneratorLike = {
+      fromScene: vi.fn(
+        () =>
+          ({
+            texture: new THREE.Texture(),
+            dispose: fallbackDispose,
+          }) as unknown as THREE.WebGLRenderTarget,
+      ),
+      fromEquirectangular: vi.fn(
+        (hdr) =>
+          ({
+            texture: new THREE.Texture(),
+            dispose: hdr.name === 'sunrise' ? sunriseDispose : dawnDispose,
+          }) as unknown as THREE.WebGLRenderTarget,
+      ),
+      compileEquirectangularShader: vi.fn(),
+      dispose: pmremDispose,
+    };
+
+    const scene = new THREE.Scene();
+    const ibl = createIblManager({
+      renderer: {} as THREE.WebGLRenderer,
+      scene,
+      hdrLoader: mockLoader,
+      createPmremGenerator: () => mockPmrem,
+    });
+    ibl.ensureFallbackIbl();
+    ibl.ensureDawnHdri();
+    ibl.ensureSunriseHdri();
+    expect(pmremDispose).not.toHaveBeenCalled();
+
+    const dawnHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    dawnHdr.name = 'dawn';
+    callbacks.get(DAWN_HDRI_URL)?.(dawnHdr);
+    expect(fallbackDispose).toHaveBeenCalledTimes(1);
+    expect(pmremDispose).not.toHaveBeenCalled();
+
+    const sunriseHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    sunriseHdr.name = 'sunrise';
+    callbacks.get(SUNRISE_HDRI_URL)?.(sunriseHdr);
+    expect(pmremDispose).toHaveBeenCalledTimes(1);
+    ibl.dispose();
+
+    // Two distinct onBeforeCompile callbacks with identical source string length must both compile
+    const matA = new THREE.MeshStandardMaterial();
+    matA.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '/* AAA */');
+    };
+    const matB = new THREE.MeshStandardMaterial();
+    matB.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '/* BBB */');
+    };
+    expect(String(matA.onBeforeCompile).length).toBe(String(matB.onBeforeCompile).length);
+    const compileScene = new THREE.Scene();
+    compileScene.add(
+      new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matA),
+      new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matB),
+    );
+    const warmupTargets = scheduleBackgroundWarmup({
+      renderer: null,
+      scene: compileScene,
+      camera: new THREE.PerspectiveCamera(),
+    });
+    expect(warmupTargets.isDone()).toBe(true);
+    const visibleTargets = (async () => {
+      const { collectVisibleWarmupTargets } = await import('./preloader');
+      return collectVisibleWarmupTargets(compileScene);
+    })();
+    return visibleTargets.then((res) => {
+      expect(res.compileTargets).toHaveLength(2);
+      matA.dispose();
+      matB.dispose();
+    });
+  });
+
+  it('defers HUD quiet-zone layout reads out of pointermove into rAF update()', () => {
+    document.body.innerHTML = `
+      <div id="baguaCursor">
+        <div id="bgCore"><svg></svg></div>
+        <div id="bgRing"><svg></svg></div>
+        <div id="bgPulse"></div>
+      </div>
+      <div class="top-bar"><div class="top-actions"></div></div>
+    `;
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('hover: hover'),
+      media: q,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const computedSpy = vi.spyOn(window, 'getComputedStyle');
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    const cursor = createBaguaCursorController({ store });
+
+    const moveEv = new Event('pointermove') as PointerEvent;
+    Object.defineProperty(moveEv, 'pointerType', { value: 'mouse' });
+    Object.defineProperty(moveEv, 'clientX', { value: 120 });
+    Object.defineProperty(moveEv, 'clientY', { value: 120 });
+    window.dispatchEvent(moveEv);
+
+    expect(computedSpy).not.toHaveBeenCalled();
+    cursor.dispose();
+    computedSpy.mockRestore();
+  });
 });

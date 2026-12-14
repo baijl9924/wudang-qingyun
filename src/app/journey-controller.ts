@@ -288,6 +288,7 @@ export function createJourneyController({
   let portalTween: gsap.core.Tween | null = null;
   let entryGlideTween: gsap.core.Tween | null = null;
   let entryRippleTimer = 0;
+  let hudStaggerTimer = 0;
   let preReplayP: number | null = null;
   let epilogueHandoffUntil = 0;
   let inspectCloseGuardUntil = 0;
@@ -296,6 +297,7 @@ export function createJourneyController({
   let frozen = false;
   let inspectSessionActive = false;
   let pendingEpilogueAction: 'shichen' | 'shop' | 'routes' | null = null;
+  let scrollInterceptorAttached = false;
 
   const cleanups: Array<() => void> = [];
   const listen = <T extends EventTarget>(
@@ -598,9 +600,17 @@ export function createJourneyController({
     if (epilogueSectionEl) epilogueSectionEl.inert = Boolean(!entered || interludeActive);
   }
 
+  function clearHudStaggerTimer(): void {
+    if (hudStaggerTimer) {
+      clearTimeout(hudStaggerTimer);
+      hudStaggerTimer = 0;
+    }
+  }
+
   function clearEpilogueOverlayState(): void {
     state.runtime.inEpilogue = false;
     state.runtime.epiloguePaused = false;
+    syncNonPassiveScrollListeners();
     audioAdapter.updateEpilogueAudio(0);
     if (typeof document !== 'undefined') {
       document.documentElement.style.removeProperty('--epilogue-hud-alpha');
@@ -683,6 +693,7 @@ export function createJourneyController({
         }
         state.runtime.inEpilogue = true;
         state.runtime.epiloguePaused = phase.epiloguePaused;
+        syncNonPassiveScrollListeners();
         if (altRulerEl) altRulerEl.style.opacity = '0';
         if (stageCaption) stageCaption.style.opacity = '0';
         if (floatLabelsEl) floatLabelsEl.style.opacity = '0';
@@ -692,6 +703,7 @@ export function createJourneyController({
         if (wasInEpilogue) {
           state.runtime.inEpilogue = false;
           state.runtime.epiloguePaused = false;
+          syncNonPassiveScrollListeners();
           document.body.classList.remove('in-epilogue');
           syncLayerInert();
         }
@@ -805,19 +817,27 @@ export function createJourneyController({
     });
   }
 
-  function reveal3DTerrace1({
-    glide = true,
-    keepInterludeLayer = false,
-  }: { readonly glide?: boolean; readonly keepInterludeLayer?: boolean } = {}): void {
-    if (state.runtime.revealed3DForRun) return;
-    state.runtime.revealed3DForRun = true;
-    cancelEntryGlide();
-    cancelScrollTween();
+  function apply3DRouteSnap(
+    clamped: number,
+    {
+      keepInterludeLayer,
+      clearInterludeClass,
+      resetEntrySettle,
+      forceTerrace1,
+    }: {
+      readonly keepInterludeLayer: boolean;
+      readonly clearInterludeClass: boolean;
+      readonly resetEntrySettle: boolean;
+      readonly forceTerrace1: boolean;
+    },
+  ): ReturnType<typeof sampleRoute> {
     state.runtime.glPaused = Boolean(keepInterludeLayer);
     state.runtime.entered = true;
     if (typeof document !== 'undefined') {
       document.body.classList.remove('locked');
-      if (!keepInterludeLayer) document.body.classList.remove('interlude-active');
+      if (clearInterludeClass && !keepInterludeLayer) {
+        document.body.classList.remove('interlude-active');
+      }
     }
     heroVeilEl?.classList.add('entered');
     entryMistVeilEl?.classList.add('cleared');
@@ -829,26 +849,25 @@ export function createJourneyController({
       }
     }
 
-    const pStart = 0.0;
     ScrollTrigger.refresh();
     invalidateTrackMaxScroll();
-    const maxScroll = getTrackMaxScroll();
-    const useGlide = glide && !prefersReduced;
-    syncWindowScroll(pStart * maxScroll, 240);
+    syncWindowScroll(clamped * getTrackMaxScroll(), 240);
 
-    state.route.targetP = pStart;
-    state.route.currentP = pStart;
-    state.route.prevP = pStart;
-    state.route.atmoP = pStart;
+    state.route.targetP = clamped;
+    state.route.currentP = clamped;
+    state.route.prevP = clamped;
+    state.route.atmoP = clamped;
 
-    const s0 = sampleRoute(pStart);
+    const s0 = sampleRoute(clamped);
     state.camera.curPos.set(s0.pos[0], s0.pos[1], s0.pos[2]);
     state.camera.curLook.set(s0.look[0], s0.look[1], s0.look[2]);
-    state.camera.entrySettleAt = state.camera.simTime;
-    state.interaction.mouseSmooth.set(0, 0);
+    if (resetEntrySettle) {
+      state.camera.entrySettleAt = state.camera.simTime;
+      state.interaction.mouseSmooth.set(0, 0);
+    }
     camera.position.copy(state.camera.curPos);
     camera.lookAt(state.camera.curLook);
-    camera.fov = computeSummitCameraFov(pStart, {
+    camera.fov = computeSummitCameraFov(clamped, {
       aspect: camera.aspect,
       inspecting: false,
       sealChargeCur: 0,
@@ -856,8 +875,28 @@ export function createJourneyController({
       reducedMotion: prefersReduced,
     });
     camera.updateProjectionMatrix();
+    setActiveTerrace(forceTerrace1 ? 1 : getActiveTerraceIdx(camera.position.z), camera.position.z);
+    updateStageUI(clamped, s0.alt);
+    return s0;
+  }
 
-    setActiveTerrace(1, camera.position.z);
+  function reveal3DTerrace1({
+    glide = true,
+    keepInterludeLayer = false,
+  }: { readonly glide?: boolean; readonly keepInterludeLayer?: boolean } = {}): void {
+    if (state.runtime.revealed3DForRun) return;
+    state.runtime.revealed3DForRun = true;
+    cancelEntryGlide();
+    cancelScrollTween();
+
+    const useGlide = glide && !prefersReduced;
+    apply3DRouteSnap(0.0, {
+      keepInterludeLayer,
+      clearInterludeClass: true,
+      resetEntrySettle: true,
+      forceTerrace1: true,
+    });
+
     mirrorWater.ancientMirror?.onTerrace1Prepare?.();
     const hasAncientDemo = Boolean(
       mirrorWater.ancientMirror && mirrorWater.ancientMirror.getMode() !== 'off',
@@ -866,7 +905,6 @@ export function createJourneyController({
       // Soft fallback welcome ripple only when the Terrace 1 Ancient Water Mirror demo is disabled
       triggerRipple(mirrorTerrace1, 0.12, -4.4, 0.36, state.camera.simTime);
     }
-    updateStageUI(pStart, s0.alt);
     wakeAltRuler();
     if (keepInterludeLayer) renderOne3DFrame();
     syncLayerInert();
@@ -890,47 +928,41 @@ export function createJourneyController({
     cancelEntryGlide();
     cancelScrollTween();
     mirrorWater.ancientMirror?.cancelDemo?.(true);
-    state.runtime.glPaused = Boolean(keepInterludeLayer);
-    state.runtime.entered = true;
-    if (typeof document !== 'undefined') document.body.classList.remove('locked');
-    heroVeilEl?.classList.add('entered');
-    entryMistVeilEl?.classList.add('cleared');
-    if (!keepInterludeLayer) {
-      if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
-      if (gateLayer) {
-        gateLayer.hidden = true;
-        gateLayer.style.opacity = '';
-      }
-    }
 
-    ScrollTrigger.refresh();
-    invalidateTrackMaxScroll();
-    const maxScroll = getTrackMaxScroll();
-    const clamped = THREE.MathUtils.clamp(p, 0, SEAL);
-    syncWindowScroll(clamped * maxScroll, 240);
-
-    state.route.targetP = clamped;
-    state.route.currentP = clamped;
-    state.route.prevP = clamped;
-    state.route.atmoP = clamped;
-
-    const s0 = sampleRoute(clamped);
-    state.camera.curPos.set(s0.pos[0], s0.pos[1], s0.pos[2]);
-    state.camera.curLook.set(s0.look[0], s0.look[1], s0.look[2]);
-    camera.position.copy(state.camera.curPos);
-    camera.lookAt(state.camera.curLook);
-    camera.fov = computeSummitCameraFov(clamped, {
-      aspect: camera.aspect,
-      inspecting: false,
-      sealChargeCur: 0,
-      vel: 0,
-      reducedMotion: prefersReduced,
+    apply3DRouteSnap(THREE.MathUtils.clamp(p, 0, SEAL), {
+      keepInterludeLayer,
+      clearInterludeClass: false,
+      resetEntrySettle: false,
+      forceTerrace1: false,
     });
-    camera.updateProjectionMatrix();
-    setActiveTerrace(getActiveTerraceIdx(camera.position.z), camera.position.z);
-    updateStageUI(clamped, s0.alt);
     if (keepInterludeLayer) renderOne3DFrame();
     syncLayerInert();
+  }
+
+  function revealPostInterludeHud(scheduleDemo: boolean): void {
+    if (typeof document !== 'undefined') {
+      if (!prefersReduced && typeof window !== 'undefined') {
+        document.body.classList.add('hud-stagger-in');
+        clearHudStaggerTimer();
+        hudStaggerTimer = window.setTimeout(() => {
+          hudStaggerTimer = 0;
+          document.body.classList.remove('hud-stagger-in');
+        }, 1100);
+      }
+      document.body.classList.remove('interlude-active');
+    }
+    syncLayerInert({
+      entered: true,
+      interludeActive: false,
+      inEpilogue: state.runtime.inEpilogue,
+    });
+    altRulerEl?.classList.add('visible');
+    stageCaption?.classList.add('visible');
+    scrollCue?.classList.add('show');
+    if (replayIntroBtn) replayIntroBtn.hidden = false;
+    if (scheduleDemo && !state.runtime.inEpilogue && getActiveTerraceIdx(camera.position.z) === 1) {
+      mirrorWater.ancientMirror?.scheduleFirstEntryDemo?.();
+    }
   }
 
   function killPortalTween(): void {
@@ -980,27 +1012,7 @@ export function createJourneyController({
         gateLayer.hidden = true;
         gateLayer.style.opacity = '';
       }
-      if (typeof document !== 'undefined') {
-        if (!prefersReduced && typeof window !== 'undefined') {
-          document.body.classList.add('hud-stagger-in');
-          window.setTimeout(() => {
-            document.body.classList.remove('hud-stagger-in');
-          }, 1100);
-        }
-        document.body.classList.remove('interlude-active');
-      }
-      syncLayerInert({
-        entered: true,
-        interludeActive: false,
-        inEpilogue: state.runtime.inEpilogue,
-      });
-      altRulerEl?.classList.add('visible');
-      stageCaption?.classList.add('visible');
-      scrollCue?.classList.add('show');
-      if (replayIntroBtn) replayIntroBtn.hidden = false;
-      if (!wasReplay && !state.runtime.inEpilogue && getActiveTerraceIdx(camera.position.z) === 1) {
-        mirrorWater.ancientMirror?.scheduleFirstEntryDemo?.();
-      }
+      revealPostInterludeHud(!wasReplay);
       if (state.runtime.preferredSound && !wudangAudio.isSoundOn()) {
         void audioAdapter.initAudio({ fadeSec: 1.2, playEntryBell: false });
       } else if (!state.runtime.preferredSound) {
@@ -1032,31 +1044,11 @@ export function createJourneyController({
       interlude.skip();
     } else {
       reveal3DTerrace1({ glide: false, keepInterludeLayer: false });
-      if (typeof document !== 'undefined') {
-        if (!prefersReduced && typeof window !== 'undefined') {
-          document.body.classList.add('hud-stagger-in');
-          window.setTimeout(() => {
-            document.body.classList.remove('hud-stagger-in');
-          }, 1100);
-        }
-        document.body.classList.remove('interlude-active');
-      }
-      syncLayerInert({
-        entered: true,
-        interludeActive: false,
-        inEpilogue: state.runtime.inEpilogue,
-      });
-      altRulerEl?.classList.add('visible');
-      stageCaption?.classList.add('visible');
-      scrollCue?.classList.add('show');
-      if (replayIntroBtn) replayIntroBtn.hidden = false;
-      if (!state.runtime.inEpilogue && getActiveTerraceIdx(camera.position.z) === 1) {
-        mirrorWater.ancientMirror?.scheduleFirstEntryDemo?.();
-      }
+      revealPostInterludeHud(true);
     }
   }
 
-  function scrollToEpilogue(instant = false): void {
+  function prepareEpilogueEntry(clearPaused: boolean): boolean {
     cancelEpilogueTransition();
     stopSummit();
     if (state.route.portalZooming || state.runtime.interludeActive) {
@@ -1076,16 +1068,71 @@ export function createJourneyController({
     const wasInEpilogue = state.runtime.inEpilogue;
     state.interaction.bgVisible = false;
     state.runtime.inEpilogue = true;
+    if (clearPaused) state.runtime.epiloguePaused = false;
+    syncNonPassiveScrollListeners();
     if (typeof document !== 'undefined') document.body.classList.add('in-epilogue');
     syncLayerInert({ entered: true, interludeActive: false, inEpilogue: true });
     ensureEpilogueLoaded({ force: true });
     setSummitTriggerVisible(false);
+    return wasInEpilogue;
+  }
+
+  function tweenToEpilogueY({
+    targetY,
+    maxS,
+    duration,
+    ease,
+    handoffPadMs,
+    onDone,
+  }: {
+    readonly targetY: number;
+    readonly maxS: number;
+    readonly duration: number;
+    readonly ease: string;
+    readonly handoffPadMs: number;
+    readonly onDone: () => void;
+  }): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const startY = Math.min(targetY, Math.max(window.scrollY || 0, maxS));
+    epilogueHandoffUntil = now + duration * 1000 + handoffPadMs;
+    virtualSyncUntil = Math.max(virtualSyncUntil, epilogueHandoffUntil);
+    state.runtime.epiloguePaused = false;
+    if ((window.scrollY || 0) < startY) {
+      syncWindowScroll(startY, 180);
+    }
+    const obj = { y: startY };
+    epilogueTransitionTween = gsap.to(obj, {
+      y: targetY,
+      duration,
+      ease,
+      onUpdate: () => {
+        syncWindowScroll(obj.y, 180);
+        syncEpilogueScrollState(true);
+      },
+      onComplete: () => {
+        epilogueTransitionTween = null;
+        onDone();
+        syncWindowScroll(targetY, 320);
+        syncEpilogueScrollState(true);
+      },
+    });
+    syncEpilogueScrollState(true);
+  }
+
+  function scrollToEpilogue(instant = false): void {
+    const wasInEpilogue = prepareEpilogueEntry(false);
     ScrollTrigger.refresh();
     invalidateTrackMaxScroll();
     const maxS = getTrackMaxScroll();
     const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
     const thresholdY = maxS + Math.max(48, Math.round(winH * 0.14));
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const snapRouteToEnd = (): void => {
+      state.route.targetP = 1.0;
+      state.route.currentP = 1.0;
+      state.route.prevP = 1.0;
+      state.route.atmoP = 1.0;
+      state.route.jumpTargetP = 1.0;
+    };
     if (epilogueSectionEl) {
       const destY = Math.max(epilogueSectionEl.offsetTop, thresholdY);
       if (realEpilogue) {
@@ -1094,49 +1141,21 @@ export function createJourneyController({
         pendScroll = true;
       }
       if (instant || prefersReduced || typeof window === 'undefined') {
-        state.route.targetP = 1.0;
-        state.route.currentP = 1.0;
-        state.route.prevP = 1.0;
-        state.route.atmoP = 1.0;
-        state.route.jumpTargetP = 1.0;
+        snapRouteToEnd();
         syncWindowScroll(destY, 320);
         syncEpilogueScrollState(true);
       } else {
-        const startY = Math.min(destY, Math.max(window.scrollY || 0, maxS));
-        epilogueHandoffUntil = now + EPILOGUE_TRANSITION_ENTER_SEC * 1000 + 260;
-        virtualSyncUntil = Math.max(virtualSyncUntil, epilogueHandoffUntil);
-        state.runtime.epiloguePaused = false;
-        if ((window.scrollY || 0) < startY) {
-          syncWindowScroll(startY, 180);
-        }
-        const obj = { y: startY };
-        epilogueTransitionTween = gsap.to(obj, {
-          y: destY,
+        tweenToEpilogueY({
+          targetY: destY,
+          maxS,
           duration: EPILOGUE_TRANSITION_ENTER_SEC,
           ease: 'power3.inOut',
-          onUpdate: () => {
-            syncWindowScroll(obj.y, 180);
-            syncEpilogueScrollState(true);
-          },
-          onComplete: () => {
-            epilogueTransitionTween = null;
-            state.route.targetP = 1.0;
-            state.route.currentP = 1.0;
-            state.route.prevP = 1.0;
-            state.route.atmoP = 1.0;
-            state.route.jumpTargetP = 1.0;
-            syncWindowScroll(destY, 320);
-            syncEpilogueScrollState(true);
-          },
+          handoffPadMs: 260,
+          onDone: snapRouteToEnd,
         });
-        syncEpilogueScrollState(true);
       }
     } else if (realEpilogue) {
-      state.route.targetP = 1.0;
-      state.route.currentP = 1.0;
-      state.route.prevP = 1.0;
-      state.route.atmoP = 1.0;
-      state.route.jumpTargetP = 1.0;
+      snapRouteToEnd();
       realEpilogue.scrollToEpilogue();
     } else {
       pendScroll = true;
@@ -1145,30 +1164,7 @@ export function createJourneyController({
   }
 
   function scrollToEpilogueSeam(instant = false): void {
-    cancelEpilogueTransition();
-    stopSummit();
-    if (state.route.portalZooming || state.runtime.interludeActive) {
-      skipInterludeImmediate();
-    }
-    if (!state.runtime.entered) enterExperience(false, { silent: true });
-    cancelEntryGlide();
-    cancelScrollTween();
-    mirrorWater.ancientMirror?.cancelDemo?.(true);
-    closeDrawer();
-    clear3DHoverChrome();
-    if (gateLayer) {
-      gateLayer.hidden = true;
-      gateLayer.style.opacity = '';
-    }
-    wudangAudio.cancelPendingCues({ stopActiveVoices: true });
-    const wasInEpilogue = state.runtime.inEpilogue;
-    state.interaction.bgVisible = false;
-    state.runtime.inEpilogue = true;
-    state.runtime.epiloguePaused = false;
-    if (typeof document !== 'undefined') document.body.classList.add('in-epilogue');
-    syncLayerInert({ entered: true, interludeActive: false, inEpilogue: true });
-    ensureEpilogueLoaded({ force: true });
-    setSummitTriggerVisible(false);
+    const wasInEpilogue = prepareEpilogueEntry(true);
 
     const summitP = Math.max(state.route.currentP, SEAL);
     const movedToSummit = summitP > state.route.currentP + 1e-4;
@@ -1191,7 +1187,6 @@ export function createJourneyController({
     invalidateTrackMaxScroll();
     const maxS = getTrackMaxScroll();
     const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (epilogueSectionEl) {
       const seamY = computePostcardEpilogueSeamY({
         maxScroll: maxS,
@@ -1207,32 +1202,19 @@ export function createJourneyController({
         syncWindowScroll(seamY, 320);
         syncEpilogueScrollState(true);
       } else {
-        const startY = Math.min(seamY, Math.max(window.scrollY || 0, maxS));
-        epilogueHandoffUntil = now + POSTCARD_EPILOGUE_SEAM_SEC * 1000 + 180;
-        virtualSyncUntil = Math.max(virtualSyncUntil, epilogueHandoffUntil);
-        if ((window.scrollY || 0) < startY) {
-          syncWindowScroll(startY, 180);
-        }
-        const obj = { y: startY };
-        epilogueTransitionTween = gsap.to(obj, {
-          y: seamY,
+        tweenToEpilogueY({
+          targetY: seamY,
+          maxS,
           duration: POSTCARD_EPILOGUE_SEAM_SEC,
           ease: 'power3.out',
-          onUpdate: () => {
-            syncWindowScroll(obj.y, 180);
-            syncEpilogueScrollState(true);
-          },
-          onComplete: () => {
-            epilogueTransitionTween = null;
+          handoffPadMs: 180,
+          onDone: () => {
             state.route.targetP = summitP;
             state.route.currentP = summitP;
             state.route.prevP = summitP;
             state.route.atmoP = Math.max(state.route.atmoP, summitP);
-            syncWindowScroll(seamY, 320);
-            syncEpilogueScrollState(true);
           },
         });
-        syncEpilogueScrollState(true);
       }
     } else if (realEpilogue) {
       realEpilogue.scrollToEpilogue();
@@ -1360,7 +1342,112 @@ export function createJourneyController({
     }
   }
 
-  // Event listeners & ScrollTrigger binding
+  // Event listeners & ScrollTrigger binding.
+  // Detach non-passive wheel/touchmove interceptors whenever inside Epilogue so native
+  // browser compositor scrolling runs off the JS main thread with zero scroll blocking.
+  const handleWheel: EventListener = (ev) => {
+    const e = ev as WheelEvent;
+    if (!state.runtime.entered || state.runtime.interludeActive || state.route.portalZooming) {
+      return;
+    }
+    const lbOpen =
+      typeof document !== 'undefined' && document.body.classList.contains('lightbox-open');
+    if (e.ctrlKey || lbOpen) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (holding() || now < epilogueHandoffUntil || now < inspectCloseGuardUntil) {
+      e.preventDefault();
+      return;
+    }
+    const targetEl = e.target instanceof Element ? e.target : null;
+    if (targetEl?.closest('#epilogueSection, #shichenModal, #epiLightbox')) {
+      return;
+    }
+    if (isModalOpen()) return;
+    const maxS = getTrackMaxScroll();
+    const sy = window.scrollY || window.pageYOffset || 0;
+    const insRight = state.interaction.inspecting ? targetEl?.closest('.inspect-right') : null;
+    const hasScrollableInspectPanel = Boolean(
+      insRight && insRight.scrollHeight > insRight.clientHeight + 2,
+    );
+    const decision = decideWheelScrollAction({
+      scrollY: sy,
+      maxScroll: maxS,
+      currentP: state.route.currentP,
+      inspecting: Boolean(state.interaction.inspecting),
+      deltaY: e.deltaY,
+      deltaMode: e.deltaMode,
+      nowMs: now,
+      wheelExitGuardMs: state.route.wheelExitGuard,
+      hasScrollableInspectPanel,
+    });
+    if (decision.kind === 'native') {
+      if (state.interaction.inspecting && hasScrollableInspectPanel) {
+        cancelEntryGlide();
+        cancelScrollTween();
+        mirrorWater.ancientMirror?.cancelDemo?.(true);
+      }
+      return;
+    }
+    if (decision.kind === 'native-into-epilogue') {
+      cancelEntryGlide();
+      cancelScrollTween();
+      ensureEpilogueLoaded();
+      return;
+    }
+    cancelEntryGlide();
+    cancelScrollTween();
+    mirrorWater.ancientMirror?.cancelDemo?.(true);
+    e.preventDefault();
+    if (decision.kind === 'inspect-close') {
+      inspectCloseGuardUntil = now + 420;
+      closeDrawer();
+      return;
+    }
+    if (decision.kind === 'inspect-block') {
+      return;
+    }
+    finishInput(walk.wheel(decision.normalizedDeltaY, now));
+  };
+
+  const handleTouchMove: EventListener = (ev) => {
+    const e = ev as TouchEvent;
+    if (!finger || locked() || e.touches.length !== 1 || !e.cancelable) return;
+    const firstTouch = e.touches[0];
+    if (!firstTouch) return;
+    const y = firstTouch.clientY;
+    const dy = finger.y - y;
+    const decision = decideTouchMoveAction({
+      dy,
+      fresh: finger.fresh,
+      currentP: state.route.currentP,
+      viewportHeight: window.innerHeight,
+    });
+    if (decision.kind === 'ignore') return;
+    if (decision.kind === 'native-into-epilogue') {
+      finger = null;
+      ensureEpilogueLoaded();
+      return;
+    }
+    e.preventDefault();
+    finger.y = y;
+    finger.fresh = false;
+    finishInput(walk.drive(decision.deltaP, decision.fresh));
+  };
+
+  function syncNonPassiveScrollListeners(): void {
+    if (typeof window === 'undefined') return;
+    const shouldAttach = !disposed && !state.runtime.inEpilogue;
+    if (shouldAttach && !scrollInterceptorAttached) {
+      window.addEventListener('wheel', handleWheel, { passive: false });
+      window.addEventListener('touchmove', handleTouchMove, { passive: false });
+      scrollInterceptorAttached = true;
+    } else if (!shouldAttach && scrollInterceptorAttached) {
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('touchmove', handleTouchMove);
+      scrollInterceptorAttached = false;
+    }
+  }
+
   if (typeof document !== 'undefined') {
     listen(document, 'visibilitychange', stopSummit);
   }
@@ -1372,74 +1459,7 @@ export function createJourneyController({
       }
     });
     listen(window, 'scroll', () => syncEpilogueScrollState(false), { passive: true });
-    listen(
-      window,
-      'wheel',
-      (ev) => {
-        const e = ev as WheelEvent;
-        if (!state.runtime.entered || state.runtime.interludeActive || state.route.portalZooming) {
-          return;
-        }
-        const lbOpen =
-          typeof document !== 'undefined' && document.body.classList.contains('lightbox-open');
-        if (e.ctrlKey || lbOpen) return;
-        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        if (holding() || now < epilogueHandoffUntil || now < inspectCloseGuardUntil) {
-          e.preventDefault();
-          return;
-        }
-        const targetEl = e.target instanceof Element ? e.target : null;
-        if (targetEl?.closest('#epilogueSection, #shichenModal, #epiLightbox')) {
-          return;
-        }
-        if (isModalOpen()) return;
-        const maxS = getTrackMaxScroll();
-        const sy = window.scrollY || window.pageYOffset || 0;
-        const insRight = state.interaction.inspecting ? targetEl?.closest('.inspect-right') : null;
-        const hasScrollableInspectPanel = Boolean(
-          insRight && insRight.scrollHeight > insRight.clientHeight + 2,
-        );
-        const decision = decideWheelScrollAction({
-          scrollY: sy,
-          maxScroll: maxS,
-          currentP: state.route.currentP,
-          inspecting: Boolean(state.interaction.inspecting),
-          deltaY: e.deltaY,
-          deltaMode: e.deltaMode,
-          nowMs: now,
-          wheelExitGuardMs: state.route.wheelExitGuard,
-          hasScrollableInspectPanel,
-        });
-        if (decision.kind === 'native') {
-          if (state.interaction.inspecting && hasScrollableInspectPanel) {
-            cancelEntryGlide();
-            cancelScrollTween();
-            mirrorWater.ancientMirror?.cancelDemo?.(true);
-          }
-          return;
-        }
-        if (decision.kind === 'native-into-epilogue') {
-          cancelEntryGlide();
-          cancelScrollTween();
-          ensureEpilogueLoaded();
-          return;
-        }
-        cancelEntryGlide();
-        cancelScrollTween();
-        mirrorWater.ancientMirror?.cancelDemo?.(true);
-        e.preventDefault();
-        if (decision.kind === 'inspect-close') {
-          inspectCloseGuardUntil = now + 420;
-          closeDrawer();
-          return;
-        }
-        if (decision.kind === 'inspect-block') {
-          return;
-        }
-        finishInput(walk.wheel(decision.normalizedDeltaY, now));
-      },
-      { passive: false },
-    );
+    syncNonPassiveScrollListeners();
     listen(
       window,
       'touchstart',
@@ -1472,35 +1492,6 @@ export function createJourneyController({
       },
       { passive: true },
     );
-    listen(
-      window,
-      'touchmove',
-      (ev) => {
-        const e = ev as TouchEvent;
-        if (!finger || locked() || e.touches.length !== 1 || !e.cancelable) return;
-        const firstTouch = e.touches[0];
-        if (!firstTouch) return;
-        const y = firstTouch.clientY;
-        const dy = finger.y - y;
-        const decision = decideTouchMoveAction({
-          dy,
-          fresh: finger.fresh,
-          currentP: state.route.currentP,
-          viewportHeight: window.innerHeight,
-        });
-        if (decision.kind === 'ignore') return;
-        if (decision.kind === 'native-into-epilogue') {
-          finger = null;
-          ensureEpilogueLoaded();
-          return;
-        }
-        e.preventDefault();
-        finger.y = y;
-        finger.fresh = false;
-        finishInput(walk.drive(decision.deltaP, decision.fresh));
-      },
-      { passive: false },
-    );
     for (const eventName of ['touchend', 'touchcancel']) {
       listen(
         window,
@@ -1515,6 +1506,7 @@ export function createJourneyController({
 
   let scrollTriggerInst: ScrollTrigger | null = null;
   if (trackEl) {
+    ScrollTrigger.enable();
     scrollTriggerInst = ScrollTrigger.create({
       trigger: trackEl,
       start: 'top top',
@@ -1656,6 +1648,8 @@ export function createJourneyController({
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    clearHudStaggerTimer();
+    syncNonPassiveScrollListeners();
     unsubInspectOpen();
     unsubInspectClose();
     unsubKeyStep();
@@ -1674,6 +1668,9 @@ export function createJourneyController({
     }
     scrollTriggerInst?.kill();
     scrollTriggerInst = null;
+    if (ScrollTrigger.getAll().length === 0) {
+      ScrollTrigger.disable(false, true);
+    }
     for (const cleanup of cleanups) cleanup();
     cleanups.length = 0;
     interlude.dispose();

@@ -5,6 +5,7 @@ import {
   stepSummitEnvSwap,
   type EnvKey,
   type EnvSlot,
+  type MutableSummitEnvSwapResult,
   type SummitEnvSwapResult,
   type SummitEnvSwapState,
 } from '../packages/topography';
@@ -105,17 +106,52 @@ export function createIblManager({
     activeKey: 'fallback',
     swapMul: 1.0,
   };
+  const envSwapOut: MutableSummitEnvSwapResult = {
+    swapTo: null,
+    swapMul: 1.0,
+  };
 
   let dawnHdriRequested = false;
   let dawnHdriReady = false;
   let sunriseHdriRequested = false;
+  let sunriseHdriDone = false;
   let iblGen = 0;
 
+  function ensurePmremGen(): PmremGeneratorLike | null {
+    if (!renderer) return null;
+    if (!pmremGen) {
+      pmremGen = createPmremGenerator(renderer);
+    }
+    return pmremGen;
+  }
+
+  function releaseCompletedGeneratorAndFallback(): void {
+    if (dawnHdriReady && sunriseHdriDone && pmremGen) {
+      pmremGen.dispose();
+      pmremGen = null;
+    }
+    if (envSwapState.activeKey !== 'fallback' && envFallbackRt) {
+      envFallbackRt.dispose();
+      envFallbackRt = null;
+      envFallbackTex = null;
+    }
+  }
+
   function ensureFallbackIbl(): void {
-    if (isSoftwareWebGL || isPageDisposed() || !renderer || !scene || envFallbackTex) return;
-    pmremGen = createPmremGenerator(renderer);
+    if (
+      isSoftwareWebGL ||
+      isPageDisposed() ||
+      !renderer ||
+      !scene ||
+      envFallbackTex ||
+      envDawnTex
+    ) {
+      return;
+    }
+    const gen = ensurePmremGen();
+    if (!gen) return;
     const roomEnv = new RoomEnvironment();
-    envFallbackRt = pmremGen.fromScene(roomEnv, 0.04);
+    envFallbackRt = gen.fromScene(roomEnv, 0.04);
     roomEnv.dispose();
     envFallbackTex = envFallbackRt.texture;
     if (envSwapState.activeKey === 'fallback') {
@@ -126,20 +162,26 @@ export function createIblManager({
   function ensureDawnHdri(): void {
     if (isSoftwareWebGL || dawnHdriRequested || isPageDisposed() || !loader || !renderer) return;
     ensureFallbackIbl();
-    if (!pmremGen) return;
+    const gen = ensurePmremGen();
+    if (!gen) return;
     dawnHdriRequested = true;
-    pmremGen.compileEquirectangularShader();
+    gen.compileEquirectangularShader();
     const g = iblGen;
     loader.load(
       DAWN_HDRI_URL,
       (hdr) => {
         dawnHdriReady = true;
-        if (isPageDisposed() || !pmremGen || g !== iblGen) {
+        if (isPageDisposed() || g !== iblGen) {
+          hdr.dispose();
+          return;
+        }
+        const activeGen = ensurePmremGen();
+        if (!activeGen) {
           hdr.dispose();
           return;
         }
         hdr.mapping = THREE.EquirectangularReflectionMapping;
-        envDawnRt = pmremGen.fromEquirectangular(hdr);
+        envDawnRt = activeGen.fromEquirectangular(hdr);
         envDawnTex = envDawnRt.texture;
         hdr.dispose();
         if (envSwapState.activeKey === 'fallback' && scene) {
@@ -147,10 +189,12 @@ export function createIblManager({
           scene.environmentRotation.y = 0.0;
           envSwapState.activeKey = 'dawn';
         }
+        releaseCompletedGeneratorAndFallback();
       },
       undefined,
       () => {
         dawnHdriReady = true;
+        releaseCompletedGeneratorAndFallback();
       },
     );
   }
@@ -158,24 +202,35 @@ export function createIblManager({
   function ensureSunriseHdri(): void {
     if (isSoftwareWebGL || sunriseHdriRequested || isPageDisposed() || !loader || !renderer) return;
     ensureFallbackIbl();
-    if (!pmremGen) return;
+    const gen = ensurePmremGen();
+    if (!gen) return;
     sunriseHdriRequested = true;
-    pmremGen.compileEquirectangularShader();
+    gen.compileEquirectangularShader();
     const g = iblGen;
     loader.load(
       SUNRISE_HDRI_URL,
       (hdr) => {
-        if (isPageDisposed() || !pmremGen || g !== iblGen) {
+        sunriseHdriDone = true;
+        if (isPageDisposed() || g !== iblGen) {
+          hdr.dispose();
+          return;
+        }
+        const activeGen = ensurePmremGen();
+        if (!activeGen) {
           hdr.dispose();
           return;
         }
         hdr.mapping = THREE.EquirectangularReflectionMapping;
-        envSunriseRt = pmremGen.fromEquirectangular(hdr);
+        envSunriseRt = activeGen.fromEquirectangular(hdr);
         envSunriseTex = envSunriseRt.texture;
         hdr.dispose();
+        releaseCompletedGeneratorAndFallback();
       },
       undefined,
-      () => {},
+      () => {
+        sunriseHdriDone = true;
+        releaseCompletedGeneratorAndFallback();
+      },
     );
   }
 
@@ -184,19 +239,25 @@ export function createIblManager({
     targetRotationY?: number,
     options: SyncEnvironmentSlotOptions = {},
   ): SummitEnvSwapResult {
-    const result = stepSummitEnvSwap(envSwapState, {
-      envSlot: slot,
-      hasSunrise: Boolean(envSunriseTex),
-      hasDawn: Boolean(envDawnTex),
-      dt: options.dt ?? 0.016,
-      reducedMotion: options.reducedMotion ?? false,
-    });
+    const result = stepSummitEnvSwap(
+      envSwapState,
+      {
+        envSlot: slot,
+        hasSunrise: Boolean(envSunriseTex),
+        hasDawn: Boolean(envDawnTex),
+        dt: options.dt ?? 0.016,
+        reducedMotion: options.reducedMotion ?? false,
+      },
+      envSwapOut,
+    );
     if (result.swapTo === 'sunrise' && envSunriseTex && scene) {
       scene.environment = envSunriseTex;
       scene.environmentRotation.y = targetRotationY ?? 2.38;
+      releaseCompletedGeneratorAndFallback();
     } else if (result.swapTo === 'dawn' && envDawnTex && scene) {
       scene.environment = envDawnTex;
       scene.environmentRotation.y = targetRotationY ?? 0.0;
+      releaseCompletedGeneratorAndFallback();
     }
     return result;
   }
@@ -223,6 +284,7 @@ export function createIblManager({
     dawnHdriRequested = false;
     dawnHdriReady = false;
     sunriseHdriRequested = false;
+    sunriseHdriDone = false;
     envSwapState.activeKey = 'fallback';
     envSwapState.swapMul = 1.0;
     if (scene) scene.environmentRotation.y = 0.0;
@@ -237,6 +299,7 @@ export function createIblManager({
     dawnHdriRequested = false;
     dawnHdriReady = false;
     sunriseHdriRequested = false;
+    sunriseHdriDone = false;
     envSwapState.activeKey = 'fallback';
     envSwapState.swapMul = 1.0;
     if (scene) {

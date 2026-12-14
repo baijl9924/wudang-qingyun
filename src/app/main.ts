@@ -13,15 +13,11 @@ import {
   createOpeningAudioAdapter,
   wudangAudio,
   type OpeningAudioAdapter,
-  type OpeningAudioStatePort,
 } from '../packages/audio';
 import {
   bindFullscreen,
   createCinema3DCutRenderer,
   type Cinema3DCutRenderer,
-  type CinemaLiveCutMode,
-  type LiveCutFrameArgs,
-  type LiveCutPort,
 } from '../packages/prologue';
 import {
   buildActs3And4,
@@ -40,17 +36,11 @@ import {
   type MountainEnvironment,
   type SanctuaryMaterials,
   type Terrace12Architecture,
-  type WindowsAndBeamsState,
   type WindowsAndBeamsSystem,
-  type ZixiaoDioramaState,
   type ZixiaoRoyalPlaza,
 } from '../packages/sanctuary';
 import { createSanctuaryPostFx, type SanctuaryPostFx } from '../packages/sanctuary/postfx';
-import {
-  createSummitRecall,
-  type RecallStatePort,
-  type SummitRecallController,
-} from '../packages/sanctuary/recall';
+import { createSummitRecall, type SummitRecallController } from '../packages/sanctuary/recall';
 import {
   STAIR_Z0,
   TERRACE2_Y,
@@ -63,16 +53,20 @@ import {
   computeSummitDawnState,
   resolveTerraceChimeTransition,
   sampleRoute,
+  type MutableRouteAudioState,
+  type MutableSummitDawnState,
+  type MutableTerraceChimeTransition,
   type RouteSampleMutable,
 } from '../packages/topography';
 import {
   REFLECTION_EXCLUDE_LAYER,
   createMirrorWaterSystem,
   type MirrorWaterSystem,
-  type WaterMirrorRuntimeState,
 } from '../packages/water';
 import { createAdaptiveQualityController } from './adaptive-quality';
+import { createCinemaLiveCutPort } from './cinema-live-cut-port';
 import { createAppEventBus } from './event-bus';
+import { createHeroCoverVideoController } from './hero-cover-video';
 import { createHudInspectAdapter, type HudInspectAdapter } from './hud-inspect-adapter';
 import {
   bindWebGLContextRecovery,
@@ -85,6 +79,7 @@ import {
   activateNoWebGLEpilogueFallback,
   type NoWebGLEpilogueFallbackHandle,
 } from './no-webgl-fallback';
+import { createPackageStatePorts } from './package-state-ports';
 import {
   collectVisibleWarmupTargets,
   createUnblockedPreloader,
@@ -95,7 +90,7 @@ import {
   yieldToPaint,
   type BackgroundWarmupHandle,
 } from './preloader';
-import { createAppStore, type AppStore } from './store';
+import { createAppStore } from './store';
 
 const FOG_ACT1 = new THREE.Color(0xe5decb);
 const FOG_ACT2 = new THREE.Color(0xd9dfd6);
@@ -108,746 +103,6 @@ const TINT_ACT1 = new THREE.Color(0x161f21);
 const TINT_ACT2 = new THREE.Color(0x202e28);
 const TINT_ACT3 = new THREE.Color(0x1c342e);
 const TINT_ACT4 = new THREE.Color(0x7c6852);
-
-const CUT_ZIXIAO_STATE: ZixiaoDioramaState = {
-  inspecting: null,
-  act2CurtainVis: 1.0,
-  hoveredObj: null,
-};
-
-const CUT_FOG_ZIXIAO = new THREE.Color(0xd2dce2);
-const CUT_FOG_SUMMIT = new THREE.Color(0xd9c2a8);
-const CUT_SUN_COL_ZIXIAO = new THREE.Color(1.04, 0.98, 0.88);
-const CUT_SUN_COL_SUMMIT = new THREE.Color(1.2, 0.94, 0.64);
-const CUT_SUN_COL_XUANYUE = new THREE.Color(1.14, 1.0, 0.8);
-const CUT4_FULL_DAWN = {
-  coldMistMix: 0.0,
-  cloudRimMix: 1.0,
-  curtainUpperOpen: 1.0,
-  curtainLowerOpen: 1.0,
-  ridgeGlintMix: 1.0,
-  hallBodyMix: 1.0,
-  xuanwuSilhouetteMix: 1.0,
-  starChargeMix: 1.0,
-  xuanwuMix: 1.0,
-  quietSummitMix: 0.25,
-} as const;
-
-interface PackageStatePorts {
-  readonly waterState: WaterMirrorRuntimeState;
-  readonly audioState: OpeningAudioStatePort;
-  readonly winBeamsState: WindowsAndBeamsState;
-  readonly zixiaoState: ZixiaoDioramaState;
-  readonly recallState: RecallStatePort;
-}
-
-function createPackageStatePorts(store: AppStore): PackageStatePorts {
-  const { state } = store;
-
-  const waterState: WaterMirrorRuntimeState = {
-    get entered() {
-      return state.runtime.entered;
-    },
-    get interludeActive() {
-      return state.runtime.interludeActive;
-    },
-    get inEpilogue() {
-      return state.runtime.inEpilogue;
-    },
-    get glPaused() {
-      return state.runtime.glPaused;
-    },
-    get portalZooming() {
-      return state.route.portalZooming;
-    },
-    get inspecting() {
-      return state.interaction.inspecting;
-    },
-    get simTime() {
-      return state.camera.simTime;
-    },
-  };
-
-  const audioState: OpeningAudioStatePort = {
-    get audioOn() {
-      return state.runtime.audioOn;
-    },
-    set audioOn(v: boolean) {
-      state.runtime.audioOn = v;
-    },
-    get preferredSound() {
-      return state.runtime.preferredSound;
-    },
-    set preferredSound(v: boolean) {
-      state.runtime.preferredSound = v;
-    },
-    get interludeActive() {
-      return state.runtime.interludeActive;
-    },
-    get currentP() {
-      return state.route.currentP;
-    },
-    get targetP() {
-      return state.route.targetP;
-    },
-    get inEpilogue() {
-      return state.runtime.inEpilogue;
-    },
-  };
-
-  const winBeamsState: WindowsAndBeamsState = {
-    get entered() {
-      return state.runtime.entered;
-    },
-    get portalZooming() {
-      return state.route.portalZooming;
-    },
-    get inspecting() {
-      return state.interaction.inspecting;
-    },
-    get mouseNdc() {
-      return state.interaction.mouseNdc;
-    },
-    get mouseSmooth() {
-      return state.interaction.mouseSmooth;
-    },
-    get hoveredObj() {
-      return state.interaction.hoveredObj;
-    },
-    get beamsExploded() {
-      return state.interaction.beamsExploded;
-    },
-    get beamsExplodeVal() {
-      return state.interaction.beamsExplodeVal;
-    },
-    set beamsExplodeVal(v: number) {
-      state.interaction.beamsExplodeVal = v;
-    },
-  };
-
-  const zixiaoState: ZixiaoDioramaState = {
-    get inspecting() {
-      return state.interaction.inspecting;
-    },
-    get act2CurtainVis() {
-      return state.interaction.act2CurtainVis;
-    },
-    get hoveredObj() {
-      return state.interaction.hoveredObj;
-    },
-  };
-
-  const recallState: RecallStatePort = {
-    get masterSeen() {
-      return state.interaction.masterSeen;
-    },
-    get beamsOpened() {
-      return state.interaction.beamsOpened;
-    },
-    get beamsExploded() {
-      return state.interaction.beamsExploded;
-    },
-    get currentP() {
-      return state.route.currentP;
-    },
-    get inspecting() {
-      return state.interaction.inspecting;
-    },
-    get inEpilogue() {
-      return state.runtime.inEpilogue;
-    },
-    get interludeActive() {
-      return state.runtime.interludeActive;
-    },
-    get portalZooming() {
-      return state.route.portalZooming;
-    },
-    get entered() {
-      return state.runtime.entered;
-    },
-    get audioOn() {
-      return state.runtime.audioOn;
-    },
-  };
-
-  return { waterState, audioState, winBeamsState, zixiaoState, recallState };
-}
-
-function createCinemaLiveCutPort({
-  renderer,
-  scene,
-  camera,
-  materials,
-  mirrorWater,
-  archSystem,
-  winBeams,
-  winBeamsState,
-  zixiaoDiorama,
-  zixiaoState,
-  acts34,
-  cloudIp,
-  envSystem,
-  ibl,
-  getSimTime,
-}: {
-  readonly renderer: THREE.WebGLRenderer;
-  readonly scene: THREE.Scene;
-  readonly camera: THREE.PerspectiveCamera;
-  readonly materials: SanctuaryMaterials;
-  readonly mirrorWater: MirrorWaterSystem;
-  readonly archSystem: Terrace12Architecture;
-  readonly winBeams: WindowsAndBeamsSystem;
-  readonly winBeamsState: WindowsAndBeamsState;
-  readonly zixiaoDiorama: ZixiaoRoyalPlaza | null;
-  readonly zixiaoState: ZixiaoDioramaState;
-  readonly acts34: Acts3And4Controller | null;
-  readonly cloudIp: CloudIpApparitionsController | null;
-  readonly envSystem: MountainEnvironment;
-  readonly ibl: IblManager;
-  readonly getSimTime?: () => number;
-}): LiveCutPort {
-  const savedFogColor = new THREE.Color();
-  const savedBgColor = new THREE.Color();
-  const savedDirColor = new THREE.Color();
-  const savedDirPos = new THREE.Vector3();
-  const savedDirTargetPos = new THREE.Vector3();
-  const savedSunDir = new THREE.Vector3();
-  const savedSunColor = new THREE.Color();
-  const savedSkyDomePos = new THREE.Vector3();
-  const savedSkyFog = new THREE.Color();
-  const savedMirrorTint = new THREE.Color();
-  const sunDirScratch = new THREE.Vector3();
-  const dummyRay = new THREE.Raycaster();
-  const zeroNdc = new THREE.Vector2(0, 0);
-
-  let warmedXuanyue = false;
-  let warmedFull = false;
-  let xuanyueTouchdownRippled = false;
-  let savedFogDensity = 0.0046;
-  let savedDirIntensity = 2.22;
-  let savedHemiIntensity = 1.06;
-  let savedEnvIntensity = 0.78;
-  let savedArtifactSpotIntensity = 24.0;
-  let savedActs34Visible = false;
-  let savedSkyTime = 0;
-  let savedSkyMorning = 0;
-  let savedSkyDawn = 0;
-  let savedSkyRim = 0;
-  let savedSkyCold = 0;
-  let savedArchMorning = 0;
-  let savedArchDawn = 0;
-  let savedArchCloudTime = 0;
-  let savedMountainTime = 0;
-  let savedMountainMorning = 0;
-  let savedMountainDawn = 0;
-  let savedMirrorMorning = 0;
-
-  function applyAtmosphere({
-    fogCol,
-    fogDensity,
-    waterTint,
-    morningMix,
-    dawnMix,
-    rimWarm,
-    sunX,
-    sunY,
-    sunZ,
-    sunColor,
-    dirColorHex,
-    dirInt,
-    hemiInt,
-    envInt,
-    t,
-  }: {
-    readonly fogCol: THREE.Color;
-    readonly fogDensity: number;
-    readonly waterTint: THREE.Color;
-    readonly morningMix: number;
-    readonly dawnMix: number;
-    readonly rimWarm: number;
-    readonly sunX: number;
-    readonly sunY: number;
-    readonly sunZ: number;
-    readonly sunColor: THREE.Color;
-    readonly dirColorHex: number;
-    readonly dirInt: number;
-    readonly hemiInt: number;
-    readonly envInt: number;
-    readonly t: number;
-  }): void {
-    if (scene.fog instanceof THREE.FogExp2) {
-      scene.fog.color.copy(fogCol);
-      scene.fog.density = fogDensity;
-    }
-    if (scene.background instanceof THREE.Color) {
-      scene.background.copy(fogCol);
-    }
-
-    sunDirScratch.set(sunX, sunY, sunZ).normalize();
-    materials.curSunDir.copy(sunDirScratch);
-    materials.curSunColor.copy(sunColor);
-    materials.dirLight.color.setHex(dirColorHex);
-    materials.dirLight.intensity = dirInt;
-    materials.dirLight.target.position.set(
-      camera.position.x,
-      camera.position.y,
-      camera.position.z - 14.0,
-    );
-    materials.dirLight.position.set(
-      camera.position.x + sunDirScratch.x * 36.0,
-      camera.position.y + sunDirScratch.y * 36.0,
-      camera.position.z - 14.0 + sunDirScratch.z * 36.0,
-    );
-    materials.dirLight.shadow.needsUpdate = true;
-    materials.hemiLight.intensity = hemiInt;
-    scene.environmentIntensity = envInt;
-
-    materials.skyDome.position.set(0, 6 + camera.position.y * 0.55, -45 + camera.position.z * 0.88);
-    const skyU = materials.skyDomeMat.uniforms;
-    skyU.uTime.value = t;
-    skyU.uMorningMix.value = morningMix;
-    skyU.uDawnMix.value = dawnMix;
-    skyU.uRimWarm.value = rimWarm;
-    skyU.uColdMist.value = 0.0;
-    skyU.uFogColor.value.copy(fogCol);
-
-    for (const am of materials.archMats) {
-      am.uniforms.uFogColor.value.copy(fogCol);
-      am.uniforms.uFogDensity.value = fogDensity;
-      am.uniforms.uMorningMix.value = morningMix;
-      am.uniforms.uDawnMix.value = dawnMix;
-      am.uniforms.uSunDir.value.copy(materials.curSunDir);
-      am.uniforms.uSunColor.value.copy(materials.curSunColor);
-      am.uniforms.uCloudTime.value = t;
-    }
-
-    for (const mm of envSystem.mountainMats) {
-      mm.uniforms.uTime.value = t;
-      mm.uniforms.uFogColor.value.copy(fogCol);
-      mm.uniforms.uMorningMix.value = morningMix;
-      if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = dawnMix;
-    }
-
-    mirrorWater.setFrameUniforms({
-      time: t,
-      fogColor: fogCol,
-      fogDensity,
-      waterTint,
-      morningMix: Math.max(morningMix, dawnMix),
-    });
-    mirrorWater.setTimeUniform(t);
-  }
-
-  return {
-    ensureReady(mode?: CinemaLiveCutMode): void {
-      if (mode === 'xuanyue') {
-        if (warmedXuanyue) {
-          ibl.ensureFallbackIbl();
-          return;
-        }
-        warmedXuanyue = true;
-        envSystem.ensureDistantPeakPhotos(1);
-        zixiaoDiorama?.ensureCliffIslandLoaded?.();
-        ibl.ensureFallbackIbl();
-        ibl.ensureDawnHdri();
-        return;
-      }
-      if (warmedFull) {
-        ibl.ensureFallbackIbl();
-        return;
-      }
-      warmedXuanyue = true;
-      warmedFull = true;
-      zixiaoDiorama?.ensurePreloaded?.();
-      acts34?.ensureAssetsForProgress(1.0);
-      acts34?.ensureAct4AssetsLoaded();
-      envSystem.ensureDistantPeakPhotos(2);
-      ibl.ensureFallbackIbl();
-      ibl.ensureSunriseHdri();
-      // Kick off demand-driven Xuanwu GLB fetch silently ahead of legacy Cut 4
-      if (cloudIp) {
-        try {
-          cloudIp.update({
-            t: 0,
-            dt: 0.016,
-            gateActive: true,
-            camera,
-            raycaster: dummyRay,
-            mouseNdc: zeroNdc,
-            currentP: 0.65,
-            routeP: 0.65,
-            summitMix: 0,
-            curFog: FOG_ACT1,
-            inspectKind: 'xuanwu',
-            reducedMotion: true,
-            programmaticJump: true,
-          });
-          cloudIp.update({
-            t: 0,
-            dt: 0.016,
-            gateActive: false,
-            camera,
-            raycaster: dummyRay,
-            mouseNdc: zeroNdc,
-            currentP: 0,
-            routeP: 0,
-            summitMix: 0,
-            curFog: FOG_ACT1,
-            inspectKind: null,
-            reducedMotion: true,
-            programmaticJump: true,
-          });
-        } catch {
-          // Non-fatal: Cut 4 still renders Golden Hall & sky-mirror cleanly if preload fails.
-        }
-      }
-    },
-    prepareFrame({ mode, u, t, dt, sunElev }: LiveCutFrameArgs): void {
-      if (scene.fog instanceof THREE.FogExp2) {
-        savedFogColor.copy(scene.fog.color);
-        savedFogDensity = scene.fog.density;
-      }
-      if (scene.background instanceof THREE.Color) {
-        savedBgColor.copy(scene.background);
-      }
-      savedActs34Visible = acts34?.group.visible ?? false;
-      savedDirColor.copy(materials.dirLight.color);
-      savedDirIntensity = materials.dirLight.intensity;
-      savedHemiIntensity = materials.hemiLight.intensity;
-      savedEnvIntensity = scene.environmentIntensity;
-      savedArtifactSpotIntensity = materials.artifactSpot.intensity;
-      savedDirPos.copy(materials.dirLight.position);
-      savedDirTargetPos.copy(materials.dirLight.target.position);
-      savedSunDir.copy(materials.curSunDir);
-      savedSunColor.copy(materials.curSunColor);
-      savedSkyDomePos.copy(materials.skyDome.position);
-
-      const skyU = materials.skyDomeMat.uniforms;
-      savedSkyTime = skyU.uTime.value;
-      savedSkyMorning = skyU.uMorningMix.value;
-      savedSkyDawn = skyU.uDawnMix.value;
-      savedSkyRim = skyU.uRimWarm.value;
-      savedSkyCold = skyU.uColdMist.value;
-      savedSkyFog.copy(skyU.uFogColor.value);
-
-      const firstArch = materials.archMats[0];
-      if (firstArch) {
-        savedArchMorning = firstArch.uniforms.uMorningMix.value;
-        savedArchDawn = firstArch.uniforms.uDawnMix.value;
-        savedArchCloudTime = firstArch.uniforms.uCloudTime.value;
-      }
-
-      const firstMountain = envSystem.mountainMats[0];
-      if (firstMountain) {
-        savedMountainTime = firstMountain.uniforms.uTime.value;
-        savedMountainMorning = firstMountain.uniforms.uMorningMix.value;
-        savedMountainDawn = firstMountain.uniforms.uDawnMix?.value ?? 0;
-      }
-
-      const firstMirrorU = mirrorWater.mirrorTerraces[0].refl.material.uniforms;
-      savedMirrorMorning = firstMirrorU.uMorningMix.value;
-      savedMirrorTint.copy(firstMirrorU.uWaterTint.value);
-
-      if (mode === 'zixiao' && zixiaoDiorama) {
-        // Cut 3 (780M): Sweeping crane skim over Zixiao Mirror Pool up past peacock-blue eaves
-        // Keep Act 3 visible behind Zixiao Hall's open central doorway (Act 4 stays self-culled until camZ < -108)
-        if (acts34) {
-          acts34.ensureAct3AssetsLoaded();
-          acts34.update(t, dt, camera.position, {
-            nanyanMix: 0,
-            mistGateMix: 0,
-            summitMix: 0,
-            currentP: 0.44,
-          });
-          acts34.setFog(CUT_FOG_ZIXIAO, 0.0036);
-        }
-        mirrorWater.setActiveTerrace(2, camera.position.z);
-        applyAtmosphere({
-          fogCol: CUT_FOG_ZIXIAO,
-          fogDensity: 0.0036,
-          waterTint: TINT_ACT2,
-          morningMix: 0.85,
-          dawnMix: 0.12,
-          rimWarm: 0.25,
-          sunX: -0.44,
-          sunY: Math.max(0.5, sunElev),
-          sunZ: 0.28,
-          sunColor: CUT_SUN_COL_ZIXIAO,
-          dirColorHex: 0xfff0d4,
-          dirInt: 2.34,
-          hemiInt: 1.18,
-          envInt: 0.92,
-          t,
-        });
-        zixiaoDiorama.update({
-          t,
-          dt,
-          camera,
-          curFog: CUT_FOG_ZIXIAO,
-          curFogDensity: 0.0036,
-          state: CUT_ZIXIAO_STATE,
-        });
-      } else if (mode === 'summit' && acts34) {
-        // Cut 4 (1612M): Hero crane-orbit framing real 3D Tianzhu Golden Hall & Celestial Xuanwu
-        acts34.ensureAssetsForProgress(1.0);
-        acts34.group.visible = true;
-        zixiaoDiorama?.update({
-          t,
-          dt,
-          camera,
-          curFog: CUT_FOG_SUMMIT,
-          curFogDensity: 0.0022,
-          state: CUT_ZIXIAO_STATE,
-        });
-        mirrorWater.setActiveTerrace(4, camera.position.z);
-        applyAtmosphere({
-          fogCol: CUT_FOG_SUMMIT,
-          fogDensity: 0.0022,
-          waterTint: TINT_ACT4,
-          morningMix: 0.45,
-          dawnMix: 1.0,
-          rimWarm: 1.0,
-          sunX: -0.32,
-          sunY: 0.44,
-          sunZ: -0.82,
-          sunColor: CUT_SUN_COL_SUMMIT,
-          dirColorHex: 0xffd79e,
-          dirInt: 2.48,
-          hemiInt: 1.28,
-          envInt: 1.08,
-          t,
-        });
-        acts34.setFog(CUT_FOG_SUMMIT, 0.0022, 0.92);
-        acts34.update(t, dt, camera.position, {
-          nanyanMix: 0,
-          mistGateMix: 0,
-          summitMix: 1.0,
-          currentP: 0.92,
-          dawn: CUT4_FULL_DAWN,
-          routeBodyLit: 1.0,
-        });
-        cloudIp?.update({
-          t,
-          dt,
-          gateActive: true,
-          camera,
-          raycaster: dummyRay,
-          mouseNdc: zeroNdc,
-          currentP: 0.9,
-          routeP: 0.9,
-          summitMix: 1.0,
-          dawn: CUT4_FULL_DAWN,
-          curFog: CUT_FOG_SUMMIT,
-          inspectKind: 'xuanwu',
-          reducedMotion: true,
-          programmaticJump: true,
-        });
-      } else {
-        // Cut 5 (180M Xuanyue Cloud-Break Swoop): High mist glide clearing 1:1 into exact Act 0 (p=0.00)
-        // Share the main loop's continuous simTime and exact Act 1 lighting/fog/IBL so handoff has zero flash or phase jump.
-        const sceneTime = typeof getSimTime === 'function' ? getSimTime() : t;
-        if (acts34) acts34.group.visible = false;
-        ibl.ensureDawnHdri();
-        ibl.syncEnvironmentForSlot('dawn', 0.0, { dt, reducedMotion: true });
-
-        const clampedU = THREE.MathUtils.clamp(u, 0, 1);
-        const mistClear = 1.0 - Math.pow(1.0 - clampedU, 2.2);
-        const xuanyueFogDensity = THREE.MathUtils.lerp(0.0105, 0.0029, mistClear);
-
-        zixiaoDiorama?.update({
-          t: sceneTime,
-          dt,
-          camera,
-          curFog: FOG_ACT1,
-          curFogDensity: xuanyueFogDensity,
-          state: CUT_ZIXIAO_STATE,
-        });
-        mirrorWater.setActiveTerrace(1, camera.position.z);
-        applyAtmosphere({
-          fogCol: FOG_ACT1,
-          fogDensity: xuanyueFogDensity,
-          waterTint: TINT_ACT1,
-          morningMix: 0.0,
-          dawnMix: 0.0,
-          rimWarm: 0.0,
-          sunX: -0.83,
-          sunY: 0.26,
-          sunZ: 0.49,
-          sunColor: CUT_SUN_COL_XUANYUE,
-          dirColorHex: 0xffe8c2,
-          dirInt: 2.65,
-          hemiInt: 1.22,
-          envInt: 0.22,
-          t: sceneTime,
-        });
-        // Match exact Act 0 linear directional light color, shadow snap & artifact spotlight
-        materials.dirLight.color.setRGB(1.0, 0.91, 0.76);
-        materials.artifactSpot.intensity = 24.0;
-        const sSnap = 0.25;
-        const stx = Math.round(camera.position.x / sSnap) * sSnap;
-        const sty = Math.round(camera.position.y / sSnap) * sSnap;
-        const stz = Math.round((camera.position.z - 12.0) / sSnap) * sSnap;
-        materials.dirLight.target.position.set(stx, sty, stz);
-        materials.dirLight.position.set(
-          stx + materials.curSunDir.x * 36.0,
-          sty + materials.curSunDir.y * 36.0,
-          stz + materials.curSunDir.z * 36.0,
-        );
-
-        // Keep distant mountain rings, clouds, cascades & windows alive on continuous sceneTime during aerial swoop
-        for (const mr of envSystem.mountainRingEntries) {
-          mr.mesh.position.z = mr.baseZ + camera.position.z * mr.parallaxZ;
-          mr.mesh.position.y = mr.baseY + camera.position.y * 0.42;
-        }
-        archSystem.cascadeMat.uniforms.uTime.value = sceneTime;
-        archSystem.underCloudMat.uniforms.uTime.value = sceneTime;
-        archSystem.skylightCloudMat.uniforms.uTime.value = sceneTime;
-        archSystem.skylightCloudMat.uniforms.uMorningMix.value = 0.0;
-        archSystem.sunbeamMat.uniforms.uTime.value = sceneTime;
-        archSystem.sunbeamMat.uniforms.uMorningMix.value = 0.0;
-        envSystem.moteMat.uniforms.uTime.value = sceneTime;
-        envSystem.moteMat.uniforms.uMorningMix.value = 0.0;
-        envSystem.moteMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
-        for (const cs of envSystem.cloudSheets) {
-          cs.mat.uniforms.uTime.value = sceneTime;
-          cs.mat.uniforms.uMorningMix.value = 0.0;
-          cs.mesh.position.x = cs.baseX + Math.sin(sceneTime * 0.14 + cs.ph) * 2.0;
-        }
-        archSystem.updateFloatingSteps(sceneTime, false);
-        winBeams.updateWindowsAndBeams({
-          t: sceneTime,
-          dt,
-          camera,
-          raycaster: dummyRay,
-          curFog: FOG_ACT1,
-          curFogDensity: xuanyueFogDensity,
-          state: winBeamsState,
-        });
-
-        // Graceful touchdown ripple on Xuanyue mirror pool continuing the ginkgo leaf water ring ("一叶点水 · 镜开玄岳")
-        if (clampedU < 0.1) {
-          xuanyueTouchdownRippled = false;
-        } else if (!xuanyueTouchdownRippled && clampedU >= 0.24) {
-          xuanyueTouchdownRippled = true;
-          mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, 0.0, -2.6, 0.38, sceneTime);
-        }
-        mirrorWater.updateWaterClickRings(sceneTime, camera, renderer.getPixelRatio());
-
-        cloudIp?.update({
-          t: sceneTime,
-          dt,
-          gateActive: false,
-          camera,
-          raycaster: dummyRay,
-          mouseNdc: zeroNdc,
-          currentP: 0.0,
-          routeP: 0.0,
-          summitMix: 0.0,
-          curFog: FOG_ACT1,
-          inspectKind: null,
-          reducedMotion: true,
-          programmaticJump: true,
-        });
-      }
-      archSystem.updateVisibility(camera.position.z, null);
-      materials.pointLightPool.update(camera.position, null);
-    },
-    restoreFrame(mode: CinemaLiveCutMode): void {
-      if (scene.fog instanceof THREE.FogExp2) {
-        scene.fog.color.copy(savedFogColor);
-        scene.fog.density = savedFogDensity;
-      }
-      if (scene.background instanceof THREE.Color) {
-        scene.background.copy(savedBgColor);
-      }
-      materials.curSunDir.copy(savedSunDir);
-      materials.curSunColor.copy(savedSunColor);
-      materials.dirLight.color.copy(savedDirColor);
-      materials.dirLight.intensity = savedDirIntensity;
-      materials.hemiLight.intensity = savedHemiIntensity;
-      scene.environmentIntensity = savedEnvIntensity;
-      materials.artifactSpot.intensity = savedArtifactSpotIntensity;
-      materials.dirLight.position.copy(savedDirPos);
-      materials.dirLight.target.position.copy(savedDirTargetPos);
-      materials.dirLight.shadow.needsUpdate = true;
-      materials.skyDome.position.copy(savedSkyDomePos);
-
-      const skyU = materials.skyDomeMat.uniforms;
-      skyU.uTime.value = savedSkyTime;
-      skyU.uMorningMix.value = savedSkyMorning;
-      skyU.uDawnMix.value = savedSkyDawn;
-      skyU.uRimWarm.value = savedSkyRim;
-      skyU.uColdMist.value = savedSkyCold;
-      skyU.uFogColor.value.copy(savedSkyFog);
-
-      for (const am of materials.archMats) {
-        am.uniforms.uFogColor.value.copy(savedFogColor);
-        am.uniforms.uFogDensity.value = savedFogDensity;
-        am.uniforms.uMorningMix.value = savedArchMorning;
-        am.uniforms.uDawnMix.value = savedArchDawn;
-        am.uniforms.uSunDir.value.copy(savedSunDir);
-        am.uniforms.uSunColor.value.copy(savedSunColor);
-        am.uniforms.uCloudTime.value = savedArchCloudTime;
-      }
-
-      for (const mm of envSystem.mountainMats) {
-        mm.uniforms.uTime.value = savedMountainTime;
-        mm.uniforms.uFogColor.value.copy(savedFogColor);
-        mm.uniforms.uMorningMix.value = savedMountainMorning;
-        if (mm.uniforms.uDawnMix) mm.uniforms.uDawnMix.value = savedMountainDawn;
-      }
-
-      if (acts34) {
-        acts34.group.visible = savedActs34Visible;
-      }
-      if (zixiaoDiorama) {
-        zixiaoDiorama.update({
-          t: savedSkyTime,
-          dt: 0.016,
-          camera,
-          curFog: savedFogColor,
-          curFogDensity: savedFogDensity,
-          state: zixiaoState,
-        });
-      }
-      // Ensure Xuanwu hides cleanly whenever we return from Cut 4 so it never lingers at Act 0
-      if (mode === 'summit' && cloudIp) {
-        try {
-          cloudIp.update({
-            t: savedSkyTime,
-            dt: 0.016,
-            gateActive: false,
-            camera,
-            raycaster: dummyRay,
-            mouseNdc: zeroNdc,
-            currentP: 0.0,
-            routeP: 0.0,
-            summitMix: 0.0,
-            curFog: savedFogColor,
-            inspectKind: null,
-            reducedMotion: true,
-            programmaticJump: true,
-          });
-        } catch {
-          // Never allow Xuanwu reset failure to block scene restoration.
-        }
-      }
-      mirrorWater.setFrameUniforms({
-        time: savedSkyTime,
-        fogColor: savedFogColor,
-        fogDensity: savedFogDensity,
-        waterTint: savedMirrorTint,
-        morningMix: savedMirrorMorning,
-      });
-      mirrorWater.setActiveTerrace(
-        mirrorWater.getActiveTerraceIdx(camera.position.z),
-        camera.position.z,
-      );
-      archSystem.updateVisibility(camera.position.z, null);
-      materials.pointLightPool.update(camera.position, null);
-    },
-  };
-}
 
 function bootWudangApp(): void {
   if (typeof history !== 'undefined' && 'scrollRestoration' in history) {
@@ -967,6 +222,23 @@ function bootWudangApp(): void {
   const desiredPosTmp = new THREE.Vector3();
   const desiredLookTmp = new THREE.Vector3();
   const sampleScratch: RouteSampleMutable = { pos: [0, 0, 0], look: [0, 0, 0], alt: 180 };
+  const dawnScratch: MutableSummitDawnState = { ...computeSummitDawnState(0) };
+  const routeDawnScratch: MutableSummitDawnState = { ...computeSummitDawnState(0) };
+  const routeAudioScratch: MutableRouteAudioState = { ...computeRouteAudioState(0) };
+  const chimeScratch: MutableTerraceChimeTransition = { nextTier: 0, cue: null };
+  const sceneMixScratch = {
+    currentP: 0,
+    preloadP: 0,
+    altitudeM: 180,
+    morningMix: 0,
+    nanyanEnter: 0,
+    nanyanMix: 0,
+    mistGateMix: 0,
+    summitMix: 0,
+    hallInteriorMix: 0,
+    windScale: 1,
+    elapsedSec: 0,
+  };
 
   function triggerDeferredActsHydration(): void {
     if (deferredActsHydrated || store.state.runtime.pageDisposed) return;
@@ -1085,97 +357,12 @@ function bootWudangApp(): void {
     },
   });
 
-  let heroBellReleased = false;
-  const onHeroBellPlaying = (): void => {
-    if (!heroBellReleased && heroBellVideoEl) {
-      heroBellVideoEl.classList.add('is-playing');
-    }
-  };
-  const onHeroVisibilityChange = (): void => {
-    if (!heroBellVideoEl || heroBellReleased) return;
-    if (document.hidden) {
-      try {
-        heroBellVideoEl.pause();
-      } catch {
-        // Ignore pause errors in restricted environments.
-      }
-      return;
-    }
-    if (
-      !store.state.runtime.entered &&
-      !store.state.runtime.interludeActive &&
-      !store.state.runtime.inEpilogue
-    ) {
-      try {
-        const res = heroBellVideoEl.play();
-        if (res && typeof res.catch === 'function') {
-          void res.catch(() => {});
-        }
-      } catch {
-        // Ignore autoplay restrictions; static poster stays visible.
-      }
-    }
-  };
-  function stopHeroBellVideo(): void {
-    if (heroBellReleased) return;
-    heroBellReleased = true;
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', onHeroVisibilityChange);
-    }
-    if (!heroBellVideoEl) return;
-    heroBellVideoEl.removeEventListener('playing', onHeroBellPlaying);
-    heroBellVideoEl.classList.remove('is-playing');
-    try {
-      heroBellVideoEl.pause();
-      heroBellVideoEl.removeAttribute('src');
-      heroBellVideoEl.load();
-    } catch {
-      // Ignore media release errors in headless environments.
-    }
-  }
-  function startHeroBellVideo(): void {
-    if (
-      heroBellReleased ||
-      prefersReduced ||
-      !heroBellVideoEl ||
-      typeof heroBellVideoEl.play !== 'function'
-    ) {
-      return;
-    }
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-    const isAppleWebKit =
-      /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg|Android|Firefox/i.test(ua);
-    const canMp4 =
-      typeof heroBellVideoEl.canPlayType === 'function' &&
-      heroBellVideoEl.canPlayType('video/mp4; codecs="avc1.640028"') !== '';
-    const canWebm =
-      typeof heroBellVideoEl.canPlayType === 'function' &&
-      heroBellVideoEl.canPlayType('video/webm; codecs="vp9"') !== '';
-    const chosenSrc =
-      isAppleWebKit && canMp4
-        ? '/real_v7/prologue_mix/hero-bell-loop.mp4'
-        : canWebm
-          ? '/real_v7/prologue_mix/hero-bell-loop.webm'
-          : '/real_v7/prologue_mix/hero-bell-loop.mp4';
-    heroBellVideoEl.muted = true;
-    heroBellVideoEl.loop = true;
-    heroBellVideoEl.playsInline = true;
-    heroBellVideoEl.preload = 'auto';
-    heroBellVideoEl.addEventListener('playing', onHeroBellPlaying);
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', onHeroVisibilityChange);
-    }
-    heroBellVideoEl.src = chosenSrc;
-    try {
-      const res = heroBellVideoEl.play();
-      if (res && typeof res.catch === 'function') {
-        void res.catch(() => {});
-      }
-    } catch {
-      // Static poster remains visible on restricted webviews.
-    }
-  }
-  startHeroBellVideo();
+  const heroCoverVideo = createHeroCoverVideoController({
+    videoEl: heroBellVideoEl,
+    prefersReduced,
+    runtime: store.state.runtime,
+  });
+  heroCoverVideo.start();
 
   function pumpPrologueTextureWarmup(): void {
     prologueTexTimer = 0;
@@ -1268,7 +455,7 @@ function bootWudangApp(): void {
   }
 
   eventBus.on('journey:enter-requested', () => {
-    stopHeroBellVideo();
+    heroCoverVideo.stop();
     if (backgroundHydrateTimer) {
       clearTimeout(backgroundHydrateTimer);
       backgroundHydrateTimer = 0;
@@ -1280,7 +467,7 @@ function bootWudangApp(): void {
     schedulePrologueAct1AsyncCompile();
   });
   eventBus.on('journey:epilogue-entered', () => {
-    stopHeroBellVideo();
+    heroCoverVideo.stop();
   });
 
   function stopPreloaderRaf(): void {
@@ -1560,10 +747,18 @@ function bootWudangApp(): void {
 
     const morningMix = THREE.MathUtils.smoothstep(route.atmoP, 0.34, 0.48);
     const nanyanEnter = THREE.MathUtils.smoothstep(route.atmoP, 0.54, 0.64);
-    const dawn = computeSummitDawnState(route.atmoP, { reducedMotion: prefersReduced, lowTier });
+    const dawn = computeSummitDawnState(
+      route.atmoP,
+      { reducedMotion: prefersReduced, lowTier },
+      dawnScratch,
+    );
     const routeDawn =
       inspecting || Math.abs(route.atmoP - route.currentP) > 1e-4
-        ? computeSummitDawnState(route.currentP, { reducedMotion: prefersReduced, lowTier })
+        ? computeSummitDawnState(
+            route.currentP,
+            { reducedMotion: prefersReduced, lowTier },
+            routeDawnScratch,
+          )
         : dawn;
 
     const summitMix = dawn.dawnProgress;
@@ -1937,17 +1132,22 @@ function bootWudangApp(): void {
     const routeAudio = computeRouteAudioState(
       audioRouteP,
       audioRouteP === route.currentP ? routeDawn : null,
+      routeAudioScratch,
     );
-    const chimeRes = resolveTerraceChimeTransition(lastChimeTerrace, {
-      routeP: route.currentP,
-      prevRouteP,
-      morningMix: THREE.MathUtils.smoothstep(route.currentP, 0.34, 0.48),
-      ridgeGlintMix: routeDawn.ridgeGlintMix,
-      audioOn: runtime.audioOn,
-      inEpilogue: runtime.inEpilogue,
-      inspecting: Boolean(inspecting),
-      programmaticJump: isProgrammaticJump,
-    });
+    const chimeRes = resolveTerraceChimeTransition(
+      lastChimeTerrace,
+      {
+        routeP: route.currentP,
+        prevRouteP,
+        morningMix: THREE.MathUtils.smoothstep(route.currentP, 0.34, 0.48),
+        ridgeGlintMix: routeDawn.ridgeGlintMix,
+        audioOn: runtime.audioOn,
+        inEpilogue: runtime.inEpilogue,
+        inspecting: Boolean(inspecting),
+        programmaticJump: isProgrammaticJump,
+      },
+      chimeScratch,
+    );
     lastChimeTerrace = chimeRes.nextTier;
 
     if (runtime.audioOn && !runtime.inEpilogue) {
@@ -1955,15 +1155,20 @@ function bootWudangApp(): void {
         const hallIn =
           THREE.MathUtils.smoothstep(-camera.position.z, 93.8, 95.8) *
           (1.0 - THREE.MathUtils.smoothstep(-camera.position.z, 102.6, 104.6));
-        wudangAudio.updateScene3DMix({
-          ...routeAudio,
-          preloadP: isProgrammaticJump
-            ? jumpTargetNow
-            : Math.max(route.currentP || 0, route.targetP || 0),
-          altitudeM: sample.alt,
-          hallInteriorMix: hallIn,
-          elapsedSec: t,
-        });
+        sceneMixScratch.currentP = routeAudio.currentP;
+        sceneMixScratch.preloadP = isProgrammaticJump
+          ? jumpTargetNow
+          : Math.max(route.currentP || 0, route.targetP || 0);
+        sceneMixScratch.altitudeM = sample.alt;
+        sceneMixScratch.morningMix = routeAudio.morningMix;
+        sceneMixScratch.nanyanEnter = routeAudio.nanyanEnter;
+        sceneMixScratch.nanyanMix = routeAudio.nanyanMix;
+        sceneMixScratch.mistGateMix = routeAudio.mistGateMix;
+        sceneMixScratch.summitMix = routeAudio.summitMix;
+        sceneMixScratch.hallInteriorMix = hallIn;
+        sceneMixScratch.windScale = routeAudio.windScale;
+        sceneMixScratch.elapsedSec = t;
+        wudangAudio.updateScene3DMix(sceneMixScratch);
       } catch {
         // Ignore transient audio context errors while unlocking.
       }
@@ -2060,7 +1265,7 @@ function bootWudangApp(): void {
       });
     } catch {
       stopPreloaderRaf();
-      stopHeroBellVideo();
+      heroCoverVideo.stop();
       noWebglFallback = activateNoWebGLEpilogueFallback({
         store,
         audioState: ports.audioState,
@@ -2528,7 +1733,7 @@ function bootWudangApp(): void {
       }
       store.state.runtime.pageDisposed = true;
       stopPreloaderRaf();
-      stopHeroBellVideo();
+      heroCoverVideo.stop();
       window.removeEventListener('resize', onResize);
       unbindFullscreen();
       backgroundWarmupHandle?.cancel();

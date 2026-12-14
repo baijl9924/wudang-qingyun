@@ -479,4 +479,66 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
 
     adapter.dispose();
   });
+
+  it('skips redundant DOM style mutations on floating labels when camera pose is stationary', () => {
+    createHudDomFixture();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('hover: hover'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    store.state.route.currentP = 0.405;
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+    camera.position.set(0, 5.28, -68.8);
+    camera.lookAt(0, 8.2, -95.1);
+    camera.updateMatrixWorld();
+
+    const zixiaoDiorama = {
+      censerPos: new THREE.Vector3(0, TERRACE2_Y + 0.06, -83.1),
+      hotspotEntries: [],
+    } as unknown as ZixiaoRoyalPlaza;
+
+    const adapter = createHudInspectAdapter({
+      store,
+      eventBus: createAppEventBus(),
+      camera,
+      renderer: { domElement: document.createElement('canvas') } as unknown as THREE.WebGLRenderer,
+      acts34: null,
+      zixiaoDiorama,
+      artifactGroup: new THREE.Group(),
+      windowEntries: [],
+      interactables: [],
+      raycaster: new THREE.Raycaster(),
+      mirrorWater: {} as MirrorWaterSystem,
+      wudangAudio: createStubAudio(),
+    });
+
+    const censerBtn = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('#floatLabels button'),
+    ).find((b) => b.querySelector('em')?.textContent === '紫霄宝鼎')!;
+
+    adapter.updateFloatingArtworkLabels();
+    expect(Number(censerBtn.style.opacity)).toBeGreaterThan(0.8);
+
+    let transformWrites = 0;
+    const origSetProp = censerBtn.style.setProperty.bind(censerBtn.style);
+    const origDesc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'transform');
+    Object.defineProperty(censerBtn.style, 'transform', {
+      configurable: true,
+      get: () => origDesc?.get?.call(censerBtn.style) ?? '',
+      set: (v: string) => {
+        transformWrites += 1;
+        origSetProp('transform', v);
+      },
+    });
+
+    // Second tick at identical camera pose must perform zero redundant transform writes
+    adapter.updateFloatingArtworkLabels();
+    expect(transformWrites).toBe(0);
+    adapter.dispose();
+  });
 });

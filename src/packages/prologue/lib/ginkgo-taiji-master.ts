@@ -403,8 +403,18 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
   const figureMatPack = createPrologueMasterMaterial({ isSash: false, isCliff: false });
   const sashMatPack = createPrologueMasterMaterial({ isSash: true, isCliff: false });
   const cliffMatPack = createPrologueMasterMaterial({ isSash: false, isCliff: true });
+  const matPacks = [figureMatPack, sashMatPack, cliffMatPack] as const;
   const qiMatPack = createPrologueQiMaterial();
   const { material: taijiMat, uniforms: taijiUniforms } = createCalligraphicTaijiMaterial();
+
+  const disposeMaterialLike = (mat: THREE.Material | THREE.Material[] | undefined): void => {
+    if (!mat) return;
+    if (Array.isArray(mat)) {
+      for (const m of mat) m.dispose();
+    } else {
+      mat.dispose();
+    }
+  };
 
   const geometries: THREE.BufferGeometry[] = [];
   const disposableTrees: THREE.Object3D[] = [];
@@ -441,7 +451,10 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
         if (!gltf?.scene) return;
         if (isDisposed) {
           gltf.scene.traverse((obj) => {
-            if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
+            if (obj instanceof THREE.Mesh) {
+              obj.geometry?.dispose();
+              disposeMaterialLike(obj.material);
+            }
           });
           return;
         }
@@ -449,6 +462,7 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
         root.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
           const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
+          const prevMat = obj.material;
           if (obj.name === 'Master_Figure' && hasBaked) {
             obj.material = figureMatPack.material;
             obj.renderOrder = 4;
@@ -461,6 +475,9 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
           } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
             obj.material = qiMatPack.material;
             obj.renderOrder = 5;
+          }
+          if (obj.material !== prevMat) {
+            disposeMaterialLike(prevMat);
           }
         });
         disposableTrees.push(root);
@@ -508,7 +525,7 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
     const sleeveWave = t * 1.65 + circleAngle * 1.25;
     sashPhaseAcc += dt * (2.25 + wCircle * 1.45);
 
-    for (const pack of [figureMatPack, sashMatPack, cliffMatPack]) {
+    for (const pack of matPacks) {
       pack.uniforms.uTime.value = t;
       pack.uniforms.uSashPhase.value = sashPhaseAcc;
       pack.uniforms.uYaw.value = yaw;

@@ -10,10 +10,7 @@
 import * as THREE from 'three';
 import { computeVideoFrameBand, lens, ramp } from './edit-timeline';
 import { fragmentShader, riftFragmentShader, vertexShader } from './film-shader';
-import {
-  createGinkgoPrologue3DRenderer,
-  type GinkgoPrologue3DRenderer,
-} from './ginkgo-prologue-3d';
+import type { GinkgoPrologue3DRenderer } from './ginkgo-prologue-3d';
 import type { PlateStore } from './plate-store';
 import type {
   Cinema3DCutRenderer,
@@ -136,7 +133,10 @@ export function createFilmStage({
   const pulse = new THREE.Vector4(0.5, 0.5, 9, 0);
 
   let videoTexture: THREE.VideoTexture | null = null;
+  let lastVideoTime = -1;
   let ginkgo3D: GinkgoPrologue3DRenderer | null = null;
+  let ginkgoLoadStarted = false;
+  let disposed = false;
   let useGL = Boolean(renderer && !reduced);
   let lost = false;
   let fallback = false;
@@ -280,9 +280,16 @@ export function createFilmStage({
       tx.magFilter = THREE.LinearFilter;
       tx.generateMipmaps = false;
       tx.colorSpace = THREE.NoColorSpace;
+      tx.needsUpdate = true;
       videoTexture = tx;
+      lastVideoTime = el.currentTime;
+      return videoTexture;
     }
-    videoTexture.needsUpdate = true;
+    const curTime = el.currentTime;
+    if (curTime !== lastVideoTime) {
+      videoTexture.needsUpdate = true;
+      lastVideoTime = curTime;
+    }
     return videoTexture;
   }
 
@@ -314,23 +321,36 @@ export function createFilmStage({
 
     const liveMode = resolveLiveCutMode(shot?.live3d);
     if (liveMode === 'ginkgo' && renderer) {
-      if (!ginkgo3D) {
-        ginkgo3D = createGinkgoPrologue3DRenderer({
-          renderer,
-          backdropUrl: shot?.src,
-          isSoftwareWebGL: software,
-        });
-        ginkgo3D.warm(media.get(idx)?.img ?? null);
+      if (!ginkgo3D && !ginkgoLoadStarted && !disposed) {
+        ginkgoLoadStarted = true;
+        const backdropSrc = shot?.src;
+        const backdropIdx = idx;
+        void import('./ginkgo-prologue-3d')
+          .then(({ createGinkgoPrologue3DRenderer }) => {
+            if (disposed || !renderer) return;
+            const instance = createGinkgoPrologue3DRenderer({
+              renderer,
+              backdropUrl: backdropSrc,
+              isSoftwareWebGL: software,
+            });
+            instance.warm(media.get(backdropIdx)?.img ?? null);
+            ginkgo3D = instance;
+          })
+          .catch(() => {
+            ginkgoLoadStarted = false;
+          });
       }
-      const ginkgoTex = ginkgo3D.render({
-        u: shotU,
-        t: time,
-        dt,
-        pointerX: cx,
-        pointerY: cy,
-        backdropImage: media.get(idx)?.img ?? null,
-      });
-      if (ginkgoTex) {
+      const ginkgoTex = ginkgo3D
+        ? ginkgo3D.render({
+            u: shotU,
+            t: time,
+            dt,
+            pointerX: cx,
+            pointerY: cy,
+            backdropImage: media.get(idx)?.img ?? null,
+          })
+        : null;
+      if (ginkgoTex && ginkgo3D) {
         ginkgo3D.getRippleOriginUv(u.uRippleCenter.value);
         liveUniform.value = ginkgoTex;
         hasLiveUniform.value = 1.0;
@@ -640,6 +660,7 @@ export function createFilmStage({
   resize();
 
   function dispose(): void {
+    disposed = true;
     if (canvas && typeof canvas.removeEventListener === 'function') {
       canvas.removeEventListener('webglcontextlost', contextLost);
     }
@@ -663,8 +684,10 @@ export function createFilmStage({
     }
     videoTexture?.dispose();
     videoTexture = null;
+    lastVideoTime = -1;
     ginkgo3D?.dispose();
     ginkgo3D = null;
+    ginkgoLoadStarted = false;
     for (const tx of textures.values()) tx.dispose();
     textures.clear();
     gpu?.neutral.dispose();
