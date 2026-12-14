@@ -278,7 +278,6 @@ export function buildMountainEnvironment({
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      toneMapped: false,
       side: THREE.DoubleSide,
       uniforms,
       vertexShader: /* glsl */ `
@@ -367,6 +366,8 @@ export function buildMountainEnvironment({
 
           vec3 finalCol = mix(auraCol, inkCol, strokeA / max(strokeA + veilBack, 0.001));
           gl_FragColor = vec4(finalCol, totalA);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
     }) as TypedShaderMat<LightCurtainUniforms>;
@@ -744,7 +745,11 @@ export function buildMountainEnvironment({
     canyonCliffTex.wrapS = THREE.ClampToEdgeWrapping;
     canyonCliffTex.wrapT = THREE.ClampToEdgeWrapping;
     const cypressLeftTex = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_l.webp', true);
+    cypressLeftTex.wrapS = THREE.ClampToEdgeWrapping;
+    cypressLeftTex.wrapT = THREE.ClampToEdgeWrapping;
     const cypressRightTex = loadTex('/real_v7/zixiao_diorama/zixiao_cypress_r.webp', true);
+    cypressRightTex.wrapS = THREE.ClampToEdgeWrapping;
+    cypressRightTex.wrapT = THREE.ClampToEdgeWrapping;
 
     const makeKarstPlateMat = ({
       tex,
@@ -836,6 +841,7 @@ export function buildMountainEnvironment({
       tex: THREE.Texture,
       fogMix = 0.24,
       opacity = 0.92,
+      act1Only = true,
     ): MountainAtmosphereShaderMat => {
       const uniforms = {
         uMap: { value: tex },
@@ -851,8 +857,21 @@ export function buildMountainEnvironment({
         side: THREE.DoubleSide,
         uniforms,
         vertexShader: /* glsl */ `
+          uniform float uTime;
           varying vec2 vUv;
-          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            float swayW = uv.y * uv.y;
+            vec4 baseWp = modelMatrix * vec4(p, 1.0);
+            float ph = baseWp.x * 0.45 + baseWp.z * 0.35 + uv.x * 2.2;
+            p.x += sin(uTime * 1.05 + ph) * 0.14 * swayW;
+            p.z += cos(uTime * 0.82 + ph * 1.15) * 0.06 * swayW;
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
         `,
         fragmentShader: /* glsl */ `
           uniform sampler2D uMap;
@@ -861,17 +880,21 @@ export function buildMountainEnvironment({
           uniform float uMorningMix;
           uniform float uDawnMix;
           varying vec2 vUv;
+          varying vec3 vWorldPos;
           void main() {
             vec4 smp = texture2D(uMap, vUv);
             float lum = dot(smp.rgb, vec3(0.299, 0.587, 0.114));
             float sat = max(smp.rgb.r, max(smp.rgb.g, smp.rgb.b)) - min(smp.rgb.r, min(smp.rgb.g, smp.rgb.b));
             float whiteEdge = smoothstep(0.70, 0.93, lum) * (1.0 - smoothstep(0.04, 0.18, sat));
-            float edgeFade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(0.0, 0.14, 1.0 - vUv.x)
-                           * smoothstep(0.0, 0.14, vUv.y) * smoothstep(0.0, 0.14, 1.0 - vUv.y);
-            float alpha = smp.a * (1.0 - whiteEdge) * edgeFade * ${opacity.toFixed(2)};
+            float actFade = ${act1Only ? '1.0 - smoothstep(0.01, 0.18, uMorningMix)' : '1.0'};
+            float alpha = smp.a * (1.0 - whiteEdge) * actFade * ${opacity.toFixed(2)};
             if (alpha < 0.02) discard;
-            vec3 col = smp.rgb * vec3(0.36, 0.48, 0.30);
-            col = mix(col, uFogColor, ${fogMix.toFixed(2)});
+            vec3 col = smp.rgb * mix(vec3(0.36, 0.48, 0.30), vec3(0.46, 0.56, 0.38), uMorningMix);
+            col = mix(col, col * vec3(1.12, 0.96, 0.80), uDawnMix * 0.45);
+            float fd = length(cameraPosition - vWorldPos) * 0.011;
+            float distFog = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.72);
+            float fogFactor = clamp(max(${fogMix.toFixed(2)}, distFog), 0.0, 0.82);
+            col = mix(col, uFogColor, fogFactor);
             gl_FragColor = vec4(col, alpha);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -928,52 +951,57 @@ export function buildMountainEnvironment({
     scene.add(midCanyonWall);
     mountainMats.push(midCanyonMat);
 
-    const foreLeftPineMat = makePhotoCypressMat(cypressLeftTex, 0.22, 0.96);
-    const foreLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 9.8), foreLeftPineMat);
+    const foreLeftPineMat = makePhotoCypressMat(cypressLeftTex, 0.22, 0.96, true);
+    const foreLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 9.8, 4, 6), foreLeftPineMat);
     foreLeftPine.position.set(-10.8, 3.0, -10.5);
     foreLeftPine.rotation.y = Math.PI * 0.5 - 0.22;
     foreLeftPine.renderOrder = -1;
     scene.add(foreLeftPine);
     mountainMats.push(foreLeftPineMat);
 
-    // Crisp dark-emerald sculptural gnarled Wudang cliff pines hugging the rock crags beside the left stair edge (kept cleanly east of CloudSeaTaijiMaster sightlines!)
-    const midCragPineMat = makePhotoCypressMat(cypressLeftTex, 0.06, 0.98);
-    const midCragPine = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 5.8), midCragPineMat);
-    midCragPine.position.set(-8.2, 3.25, -46.6);
-    midCragPine.rotation.y = 0.36;
+    // Sculptural gnarled Wudang cliff pines framed strictly outside Act 1 colonnade (x <= -9.6), Stair 1 treads/cheeks, and Red Wall (x >= 8.2), with bases seated at/below deck Y <= 0!
+    const midCragPineMat = makePhotoCypressMat(cypressLeftTex, 0.12, 0.96, true);
+    const midCragPine = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 7.6, 4, 6), midCragPineMat);
+    midCragPine.position.set(-12.6, 3.4, -46.8);
+    midCragPine.rotation.y = 0.52;
     midCragPine.renderOrder = -1;
     scene.add(midCragPine);
     mountainMats.push(midCragPineMat);
 
-    const gateLeftPineMat = makePhotoCypressMat(cypressRightTex, 0.05, 0.99);
-    const gateLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 6.2), gateLeftPineMat);
-    gateLeftPine.position.set(-5.8, 3.6, -49.5);
-    gateLeftPine.rotation.y = 0.24;
+    const gateLeftPineMat = makePhotoCypressMat(cypressRightTex, 0.1, 0.96, true);
+    const gateLeftPine = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 7.8, 4, 6), gateLeftPineMat);
+    gateLeftPine.position.set(-12.8, 3.6, -51.4);
+    gateLeftPine.rotation.y = 0.44;
     gateLeftPine.renderOrder = -1;
     scene.add(gateLeftPine);
     mountainMats.push(gateLeftPineMat);
 
-    // Deep shadowed emerald Wudang pine & lower flanking foliage completely concealing the angular pale-grey rock wedge right of the stairs in Shot B!
-    const gateRightPineMat = makePhotoCypressMat(cypressLeftTex, 0.05, 0.99);
-    const gateRightPine = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.2), gateRightPineMat);
-    gateRightPine.position.set(5.0, 2.25, -50.8);
-    gateRightPine.rotation.y = -0.22;
+    const gateRightPineMat = makePhotoCypressMat(cypressLeftTex, 0.1, 0.96, true);
+    const gateRightPine = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 7.4, 4, 6), gateRightPineMat);
+    gateRightPine.position.set(11.4, 3.5, -52.2);
+    gateRightPine.rotation.y = -0.46;
     gateRightPine.renderOrder = -1;
     scene.add(gateRightPine);
     mountainMats.push(gateRightPineMat);
 
-    const gateRightLowPineMat = makePhotoCypressMat(cypressRightTex, 0.04, 0.99);
-    const gateRightLowPine = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 4.2), gateRightLowPineMat);
-    gateRightLowPine.position.set(4.55, 1.35, -50.2);
-    gateRightLowPine.rotation.y = -0.18;
+    const gateRightLowPineMat = makePhotoCypressMat(cypressRightTex, 0.08, 0.96, true);
+    const gateRightLowPine = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 5.6, 4, 6),
+      gateRightLowPineMat,
+    );
+    gateRightLowPine.position.set(10.8, 2.5, -51.0);
+    gateRightLowPine.rotation.y = -0.38;
     gateRightLowPine.renderOrder = -1;
     scene.add(gateRightLowPine);
     mountainMats.push(gateRightLowPineMat);
 
-    // 4. Crisp photographed ancient Wudang pine crown peeking beside Shot A's upper-right palace hall (100% off-screen in Shot B, zero blurry mist smear along wall tiles!)
-    const rightPalacePineMat = makePhotoCypressMat(cypressRightTex, 0.1, 0.96);
-    const rightPalacePine = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 6.8), rightPalacePineMat);
-    rightPalacePine.position.set(9.0, 6.3, -27.5);
+    // 4. Crisp photographed ancient Wudang pine crown peeking beside Shot A's upper-right palace hall (clear of Red Wall eave, 100% off-screen in Shot B!)
+    const rightPalacePineMat = makePhotoCypressMat(cypressRightTex, 0.12, 0.96, true);
+    const rightPalacePine = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 6.8, 4, 6),
+      rightPalacePineMat,
+    );
+    rightPalacePine.position.set(9.6, 6.3, -27.5);
     rightPalacePine.rotation.y = -0.22;
     rightPalacePine.renderOrder = -2;
     scene.add(rightPalacePine);
@@ -1261,10 +1289,14 @@ export function buildMountainEnvironment({
       ctx.save();
       ctx.translate(128, 148);
       ctx.scale(2, 2);
-      // Crisp dark underside contact rim grounding each sunlit golden leaf cleanly on dark mirror water
-      ctx.fillStyle = 'rgba(10, 14, 16, 0.62)';
+      // Soft subtle radial contact shadow tight beneath the ginkgo blade (zero hard-edged dark oval!)
+      const shGrad = ctx.createRadialGradient(1, 2, 4, 1, 2, 34);
+      shGrad.addColorStop(0.0, 'rgba(12, 16, 14, 0.24)');
+      shGrad.addColorStop(0.65, 'rgba(12, 16, 14, 0.08)');
+      shGrad.addColorStop(1.0, 'rgba(12, 16, 14, 0.0)');
+      ctx.fillStyle = shGrad;
       ctx.beginPath();
-      ctx.ellipse(2, 4, 42, 26, 0, 0, Math.PI * 2);
+      ctx.ellipse(1, 2, 34, 22, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#c8b056';
       ctx.beginPath();
@@ -1302,7 +1334,7 @@ export function buildMountainEnvironment({
   // Naturally wet fallen autumn-gold ginkgo leaves seated organically on the dark mirror water (muted ochre-gold, zero bright neon sticker glow!)
   const leafMat = new THREE.MeshStandardMaterial({
     map: leafTex,
-    color: 0xdab44e,
+    color: 0xfff4d8,
     emissive: new THREE.Color(0x2c2006),
     emissiveIntensity: 0.14,
     roughness: 0.32,
@@ -1310,7 +1342,7 @@ export function buildMountainEnvironment({
     envMapIntensity: 0.3,
     transparent: true,
     opacity: 0.94,
-    alphaTest: 0.14,
+    alphaTest: 0.02,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -1335,12 +1367,36 @@ export function buildMountainEnvironment({
     const isUpper = i >= 26;
     const heroSpec = !isUpper && i < heroLeafCoords.length ? heroLeafCoords[i] : undefined;
     const sideSign = i % 2 === 0 ? -1 : 1;
-    const x = heroSpec
+    let x = heroSpec
       ? heroSpec[0]
       : isUpper
-        ? Math.sin(i * 4.7) * 3.2
+        ? Math.sin(i * 4.7) * 3.8
         : sideSign * (1.8 + ((i * 1.73) % 1) * 1.65) + (sideSign > 0 ? 0.2 : 0.0);
-    const z = heroSpec ? heroSpec[1] : isUpper ? -70.5 - (i - 26) * 2.6 : -6.8 - i * 1.65;
+    let z = heroSpec
+      ? heroSpec[1]
+      : isUpper
+        ? THREE.MathUtils.clamp(-69.8 - (i - 26) * 1.56, -84.4, -69.5)
+        : -6.8 - i * 1.65;
+    if (isUpper) {
+      // Keep Terrace 2 leaves strictly within mirror basin [-84.4, -69.5] and outside censer island (|x| < 1.75, z in [-84.6, -81.3])
+      if (Math.abs(x) < 1.75 && z >= -84.6 && z <= -81.3) {
+        x = (x < 0 ? -1 : 1) * (2.15 + ((i * 0.43) % 1.2));
+      }
+    } else {
+      // Keep Act 1 leaves clear of Twelve Beams plinth at (-2.35, -43.2) with margin > 1.15m
+      const dPlinth = Math.hypot(x + 2.35, z + 43.2);
+      if (dPlinth <= 1.15) {
+        const pushDirX = x + 2.35;
+        const pushDirZ = z + 43.2;
+        if (dPlinth > 0.01) {
+          x = -2.35 + (pushDirX / dPlinth) * 1.45;
+          z = -43.2 + (pushDirZ / dPlinth) * 1.45;
+        } else {
+          x = -0.85;
+        }
+        if (x < -3.35) x = -0.85;
+      }
+    }
     const y = (isUpper ? TERRACE2_Y : TERRACE1_Y) + 0.008;
     const sc = heroSpec ? heroSpec[2] : 0.68 + ((i * 0.37) % 0.36);
     const mesh = new THREE.Mesh(leafGeo, leafMat);
@@ -1362,29 +1418,23 @@ export function buildMountainEnvironment({
     });
   }
 
-  const MOTE_COUNT = isMobile ? 96 : 210;
+  // Keep clean Act 1 sunlit morning motes only (drop unused Act 2 points that were masked to alpha=0 by act1Only!)
+  const MOTE_COUNT = isMobile ? 48 : 65;
   const motePos = new Float32Array(MOTE_COUNT * 3);
   const motePhase = new Float32Array(MOTE_COUNT);
   for (let i = 0; i < MOTE_COUNT; i++) {
-    // Sparse subtle sunlit golden drifting petals confined strictly to the left sunlit colonnade exit (ZERO white/yellow LED dots peppered across the central stone stairs!)
+    // Sparse subtle sunlit golden drifting petals confined strictly to the left sunlit colonnade exit & left valley mist
     if (i < 24) {
       const tSeed = i / 24;
       motePos[i * 3] = -5.4 + ((i * 1.618) % 1) * 2.8;
       motePos[i * 3 + 1] = 0.65 + ((i * 0.731) % 1) * 2.15;
       motePos[i * 3 + 2] = -36.0 - tSeed * 12.0;
       motePhase[i] = i * 0.91;
-    } else if (i < 65) {
+    } else {
       motePos[i * 3] = -12.0 - Math.random() * 8.0;
       motePos[i * 3 + 1] = 1.2 + Math.random() * 4.0;
       motePos[i * 3 + 2] = -40.0 - Math.random() * 20.0;
       motePhase[i] = i * 1.17;
-    } else {
-      const z = -66.0 - Math.random() * 44.0;
-      const baseY = TERRACE2_Y;
-      motePos[i * 3] = -4.6 + Math.random() * 9.2;
-      motePos[i * 3 + 1] = baseY + 0.45 + Math.random() * 3.6;
-      motePos[i * 3 + 2] = z;
-      motePhase[i] = Math.random() * 6.283;
     }
   }
   const moteGeo = new THREE.BufferGeometry();
@@ -1409,11 +1459,16 @@ export function buildMountainEnvironment({
       void main() {
         vec3 p = position;
         p.x += sin(uTime * 0.28 + aPhase) * 0.35;
-        p.y += mod(uTime * 0.09 + aPhase * 0.3, 1.4) - 0.7;
+        float spanY = 1.4;
+        float cycle = mod(uTime * 0.09 + aPhase * 0.3, spanY);
+        float frac = cycle / spanY;
+        // Drift downward gently and fade in/out at wrap ends to eliminate teleport pops
+        p.y += 0.7 - cycle;
+        float wrapFade = smoothstep(0.0, 0.15, frac) * (1.0 - smoothstep(0.85, 1.0, frac));
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float dist = max(-mv.z, 1.0);
-        gl_PointSize = clamp((42.0 * uPixelRatio) / dist, 2.0, 5.2);
-        vAlpha = (0.44 + 0.32 * sin(uTime * 0.9 + aPhase * 2.0)) * (1.0 - smoothstep(34.0, 68.0, dist));
+        gl_PointSize = clamp((42.0 * uPixelRatio) / dist, 2.0 * uPixelRatio, 5.2 * uPixelRatio);
+        vAlpha = (0.44 + 0.32 * sin(uTime * 0.9 + aPhase * 2.0)) * (1.0 - smoothstep(34.0, 68.0, dist)) * wrapFade;
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -1429,6 +1484,8 @@ export function buildMountainEnvironment({
         float act1Only = 1.0 - smoothstep(0.05, 0.28, uMorningMix);
         vec3 col = mix(vec3(1.24, 0.92, 0.42), vec3(1.06, 0.92, 0.66), uMorningMix);
         gl_FragColor = vec4(col, soft * vAlpha * 0.72 * act1Only);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   }) as TypedShaderMat<MistMoteUniforms>;

@@ -329,8 +329,8 @@ function createAntiqueBronzeMaterial(mapTex: THREE.Texture | null): THREE.Shader
         vec3 Ls = normalize(uSunDir);
         vec3 Lk = normalize(uKeyDir);
 
-        vec3 base = uHasMap > 0.5 ? texture2D(uMap, vUv).rgb : vec3(0.42, 0.36, 0.20);
-        vec3 albedo = pow(max(base, vec3(0.0)), vec3(2.2));
+        // bellTex uses SRGBColorSpace (WebGL2 auto-linearizes on sample); avoid double-gamma darkening!
+        vec3 albedo = uHasMap > 0.5 ? texture2D(uMap, vUv).rgb : vec3(0.15, 0.11, 0.035);
 
         float hemi = 0.5 + 0.5 * N.y;
         vec3 amb = mix(vec3(0.11, 0.14, 0.14), vec3(0.32, 0.30, 0.24), hemi);
@@ -958,7 +958,7 @@ export function createGinkgoPrologue3DRenderer({
       const sy = THREE.MathUtils.lerp(circleCenter.y - 0.34, touchdownWorld.y, easeDive);
       const sz =
         THREE.MathUtils.lerp(circleCenter.z + 0.24, touchdownWorld.z, easeDive) +
-        Math.cos(diveU * Math.PI * 2.0) * spiralAmp * 0.45;
+        (Math.cos(diveU * Math.PI * 2.0) - 1.0) * spiralAmp * 0.45;
       // After touchdown (prog >= 0.905), leaf floats gently on expanding ripple
       const floatBob = prog >= 0.905 ? Math.sin((prog - 0.905) * 42.0) * 0.015 : 0;
       leafPos.set(sx, sy + floatBob, sz);

@@ -650,4 +650,38 @@ describe('water package — createMirrorWaterSystem', () => {
     hw.dispose();
     sw.dispose();
   });
+
+  it('aligns shoreAO across all 4 terraces, scales splash point clamps by uPixelRatio, and includes tonemapping/colorspace chunks', () => {
+    const water = createMirrorWaterSystem({
+      scene: new THREE.Scene(),
+      loadTex: createStubLoadTex().loadTex,
+    });
+
+    const mirrorFrag = water.mirrorTerrace4.refl.material.fragmentShader;
+    // Terrace 1 left curb (-3.70) & Nine-Bend Red Wall S-curve plinth (5.46 + sin(...) * 0.34)
+    expect(mirrorFrag).toContain('abs(vWorldPos.x - (-3.70))');
+    expect(mirrorFrag).toContain(
+      '5.46 + sin(clamp((4.0 - vWorldPos.z) / 55.0, 0.0, 1.0) * 5.654867) * 0.34',
+    );
+    // Terrace 3 Nanyan curbs (-4.12, +4.28)
+    expect(mirrorFrag).toContain('min(abs(vWorldPos.x + 4.12), abs(vWorldPos.x - 4.28))');
+    // Terrace 4 Golden Hall pedestal contact AO shifted to z = -231.0
+    expect(mirrorFrag).toContain('vec2(0.0, -231.0)');
+    expect(mirrorFrag).not.toContain('vec2(0.0, -225.2)');
+
+    // Click ring, spire, and splash shaders include tonemapping + colorspace chunks & DPR-scaled point bounds
+    const ringFrag = water.waterClickRings[0]!.mat.fragmentShader;
+    const spireFrag = (water.waterClickRings[0]!.spire.material as THREE.ShaderMaterial)
+      .fragmentShader;
+    const splashVert = water.waterSplashMat.vertexShader;
+    const splashFrag = water.waterSplashMat.fragmentShader;
+
+    for (const frag of [ringFrag, spireFrag, splashFrag]) {
+      expect(frag).toContain('#include <tonemapping_fragment>');
+      expect(frag).toContain('#include <colorspace_fragment>');
+    }
+    expect(splashVert).toContain('clamp(sz, 2.4 * uPixelRatio, 10.5 * uPixelRatio)');
+
+    water.dispose();
+  });
 });

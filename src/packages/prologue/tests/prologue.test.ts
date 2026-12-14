@@ -578,6 +578,40 @@ describe('@wudang/prologue public contract', () => {
         isSoftwareWebGL: false,
       });
       ginkgo.warm();
+
+      // Verify C0 continuity across Ch 3 -> Ch 4 ginkgo dive boundary at u = 0.79 (zero +29cm Z-jump!)
+      let lastRenderedScene: THREE.Scene | null = null;
+      (mockRenderer.render as ReturnType<typeof vi.fn>).mockImplementation((sc: THREE.Scene) => {
+        lastRenderedScene = sc;
+      });
+      ginkgo.render({ u: 0.7899, t: 11.37, dt: 0.016, pointerX: 0, pointerY: 0 });
+      const leafBefore = lastRenderedScene!
+        .getObjectByName('PrologueGoldenGinkgoLeaf')!
+        .position.clone();
+      ginkgo.render({ u: 0.7901, t: 11.38, dt: 0.016, pointerX: 0, pointerY: 0 });
+      const leafAfter = lastRenderedScene!
+        .getObjectByName('PrologueGoldenGinkgoLeaf')!
+        .position.clone();
+      expect(leafBefore.distanceTo(leafAfter)).toBeLessThan(0.02);
+
+      // Verify bronze bell shader does not double-gamma-darken sRGB CanvasTexture
+      const ginkgoSrc = fs.readFileSync(path.resolve(HERE, '../lib/ginkgo-prologue-3d.ts'), 'utf8');
+      expect(ginkgoSrc).not.toContain('pow(max(base, vec3(0.0)), vec3(2.2))');
+
+      // Verify all 7 geese in geese.svg have staggered (dur, begin) phases so none flap in lockstep
+      const geeseSvg = fs.readFileSync(
+        path.resolve(HERE, '../../../../public/real_v7/prologue_mix/geese.svg'),
+        'utf8',
+      );
+      const animMatches = [...geeseSvg.matchAll(/<animateTransform\b[^>]*>/g)].map((m) => m[0]);
+      expect(animMatches).toHaveLength(7);
+      const phaseKeys = animMatches.map((tag) => {
+        const dur = /dur="([^"]+)"/.exec(tag)?.[1] ?? '';
+        const begin = /begin="([^"]+)"/.exec(tag)?.[1] ?? '0s';
+        return `${dur}|${begin}`;
+      });
+      expect(new Set(phaseKeys).size).toBe(7);
+
       const tex = ginkgo.render({ u: 0.91, t: 13.1, dt: 0.016, pointerX: 0, pointerY: 0 });
       expect(tex).not.toBeNull();
       expect(activeTarget).toBeNull();
