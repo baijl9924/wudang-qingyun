@@ -350,24 +350,28 @@ export function buildMirrorWaterShaderConfig({
         safeRefl = max(safeRefl, vec3(0.014, 0.022, 0.024));
         float shoreAO = 1.0;
         if (vWorldPos.z > -54.0) {
-          float shoreLeft = smoothstep(0.0, 0.85, abs(vWorldPos.x - (-3.72)));
-          float shoreRight = smoothstep(0.0, 0.85, abs(vWorldPos.x - 4.35));
+          float rightPlinthX = 5.46 + sin(clamp((4.0 - vWorldPos.z) / 55.0, 0.0, 1.0) * 5.654867) * 0.34;
+          float dShoreL = abs(vWorldPos.x - (-3.70));
+          float dShoreR = abs(vWorldPos.x - rightPlinthX);
+          float shoreLeft = smoothstep(0.0, 0.85, dShoreL);
+          float shoreRight = smoothstep(0.0, 0.85, dShoreR);
           float shoreStair = smoothstep(0.0, 1.15, abs(vWorldPos.z - (-50.0)));
-          float meniscusL = smoothstep(0.0, 0.22, abs(vWorldPos.x - (-3.72)));
-          float meniscusR = smoothstep(0.0, 0.22, abs(vWorldPos.x - 4.35));
+          float meniscusL = smoothstep(0.0, 0.22, dShoreL);
+          float meniscusR = smoothstep(0.0, 0.22, dShoreR);
           shoreAO = mix(0.28, 1.0, min(shoreLeft, shoreRight)) * mix(0.55, 1.0, min(meniscusL, meniscusR)) * mix(0.72, 1.0, shoreStair);
         } else if (vWorldPos.z > -98.0) {
           float sX = smoothstep(0.0, 0.95, 7.1 - abs(vWorldPos.x));
           float sZ = smoothstep(0.0, 1.05, 8.8 - abs(vWorldPos.z - (-76.2)));
           shoreAO = mix(0.42, 1.0, min(sX, sZ));
         } else if (vWorldPos.z > -170.0) {
-          float sX = smoothstep(0.0, 1.05, 5.3 - abs(vWorldPos.x));
-          float wetEdge = smoothstep(0.0, 0.32, 5.3 - abs(vWorldPos.x));
+          float dNanyanShore = min(abs(vWorldPos.x + 4.12), abs(vWorldPos.x - 4.28));
+          float sX = smoothstep(0.0, 1.05, dNanyanShore);
+          float wetEdge = smoothstep(0.0, 0.32, dNanyanShore);
           shoreAO = mix(0.26, 1.0, sX) * mix(0.68, 1.0, wetEdge);
         } else {
           // Unbroken, seamless 360° Sky-Mirror water pool on Terrace 4 — gentle wet contact AO ONLY along outer circular marble balustrade & central marble pedestal (ZERO axial curb dividers!)
           float sR = smoothstep(0.0, 1.5, 21.95 - length(p - vec2(0.0, -206.2)));
-          float pedDist = length((p - vec2(0.0, -225.2)) * vec2(0.82, 1.15));
+          float pedDist = length((p - vec2(0.0, -231.0)) * vec2(0.82, 1.15));
           float pedAO = smoothstep(4.6, 6.2, pedDist);
           shoreAO = mix(0.48, 1.0, sR) * mix(0.76, 1.0, pedAO);
         }
@@ -383,7 +387,7 @@ export function buildMirrorWaterShaderConfig({
         float waveShade = mix(0.82, 1.16, smoothstep(0.16, 0.86, waveSlope));
         waveShade = mix(1.0, waveShade, mix(0.48, 0.68, shotAWater) * (0.50 + 0.50 * windPatch) * act4Calm);
         // Translucent shallow submerged bluestone flagstones along Act 1 foreground left curb (Terrace 4 stays 100% pure, unbroken, crystal-clear Sky-Mirror reflecting Golden Hall, Xuanwu & sunrise clouds!)
-        float shallowMask = (1.0 - smoothstep(0.0, 3.35, abs(vWorldPos.x - (-3.72)))) * smoothstep(0.02, 0.34, ndv) * isAct1Pool * (1.0 - uMorningMix);
+        float shallowMask = (1.0 - smoothstep(0.0, 3.35, abs(vWorldPos.x - (-3.70)))) * smoothstep(0.02, 0.34, ndv) * isAct1Pool * (1.0 - uMorningMix);
         float gx = smoothstep(0.025, 0.085, abs(fract(p.x * 0.92) - 0.5));
         float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
         float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
@@ -601,6 +605,8 @@ export const WATER_CLICK_RING_FRAGMENT_SHADER = /* glsl */ `
     vec3 inkCol = vec3(0.06, 0.14, 0.21);
     vec3 col = mix(inkCol, hiCol, clamp(hiAmt / max(hiAmt + inkAmt, 0.001), 0.0, 1.0));
     gl_FragColor = vec4(col, totalA);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -645,6 +651,8 @@ export const WATER_SPIRE_FRAGMENT_SHADER = /* glsl */ `
     if (a < 0.006) discard;
     vec3 col = mix(vec3(0.80, 0.89, 0.94), vec3(0.96, 0.93, 0.84), clamp(stem, 0.0, 1.0));
     gl_FragColor = vec4(col, clamp(a * 0.38, 0.0, 0.38));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -673,7 +681,7 @@ export const WATER_SPLASH_VERTEX_SHADER = /* glsl */ `
     p.y = max(position.y, p.y);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     float sz = (36.0 + aSeed * 42.0) * uPixelRatio * (1.0 - u * 0.45) / max(-mv.z, 1.2);
-    gl_PointSize = clamp(sz, 2.4, 10.5);
+    gl_PointSize = clamp(sz, 2.4 * uPixelRatio, 10.5 * uPixelRatio);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -690,5 +698,7 @@ export const WATER_SPLASH_FRAGMENT_SHADER = /* glsl */ `
     // Translucent spring-water dewdrop with subtle champagne-gold glint on the lightest sparks
     vec3 col = mix(vec3(0.86, 0.93, 0.97), vec3(1.05, 0.90, 0.56), smoothstep(0.65, 0.92, vSeed));
     gl_FragColor = vec4(col, core * vLife * 0.72);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;

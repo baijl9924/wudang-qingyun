@@ -1042,8 +1042,8 @@ def _add_gnarled_pine_branch(bm, ctrl_pts, r0, r1, segs=10, n_per_seg=7, gnarl=0
         v1 = arc_lens[i + 1] * 1.20
         for s in range(segs):
             sn = (s + 1) % segs
-            u0 = (s / segs) * 1.5
-            u1 = ((s + 1) / segs) * 1.5
+            u0 = (s / segs) * 2.0
+            u1 = ((s + 1) / segs) * 2.0
             try:
                 f = bm.faces.new([rings[i][s], rings[i + 1][s], rings[i + 1][sn], rings[i][sn]])
                 f.loops[0][uv_layer].uv = (u0, v0)
@@ -1107,14 +1107,67 @@ def _add_arched_needle_frond_card(bm, vert_cols, uv_layer, origin, fwd_dir, widt
                 pass
 
 
-def _add_pine_cloud_pad(bm, vert_cols, uv_layer, center, scale=0.88, seed=0.0, tilt=(0.0, 0.0, 0.0), tier_count=14):
+def _sample_frond_card_points(origin, fwd_dir, width, length, arch_h):
+    fwd = fwd_dir.normalized()
+    ref_up = Vector((0, 0, 1)) if abs(fwd.z) < 0.92 else Vector((0, 1, 0))
+    side = fwd.cross(ref_up).normalized()
+    up = side.cross(fwd).normalized()
+    pts = []
+    for vf, arch_mul in [(0.0, 0.0), (0.52, 1.0), (1.0, 0.35)]:
+        for x_mul, cup_z in [(-0.5, -0.14), (0.0, 0.14), (0.5, -0.14)]:
+            pts.append(
+                origin
+                + fwd * (vf * length)
+                + side * (x_mul * width)
+                + up * (arch_mul * arch_h + cup_z * width * 0.22)
+            )
+    return pts
+
+
+def _add_pine_cloud_pad(
+    bm,
+    vert_cols,
+    uv_layer,
+    center,
+    scale=0.88,
+    seed=0.0,
+    tilt=(0.0, 0.0, 0.0),
+    tier_count=14,
+    avoid_spheres=None,
+    max_x=None,
+):
     """
     Sculptural Song-painting Wudang Pine Needle Cloud Pad (`松针云片`).
     Preserves exact signature imported by `scripts/blender_build_nanyan_pine.py`!
+    Optional card-level `avoid_spheres` & `max_x` uniformly shorten or skip intersecting cards
+    without stretching individual vertices into high-aspect slivers.
     """
     rng = np.random.default_rng(int(abs(seed * 1000)) + 97)
     rot_base = Euler(tilt, "XYZ").to_matrix()
     c = Vector(center)
+
+    def _card_clear(org, fwd, w_w, l_w, arch_w):
+        if not avoid_spheres and max_x is None:
+            return True
+        for p in _sample_frond_card_points(org, fwd, w_w, l_w, arch_w):
+            if max_x is not None and p.x > max_x:
+                return False
+            if avoid_spheres:
+                for sc_pos, sc_r in avoid_spheres:
+                    if (p - sc_pos).length < sc_r:
+                        return False
+        return True
+
+    def _try_add_card(org, fwd, w_w, l_w, arch_w, shade):
+        if _card_clear(org, fwd, w_w, l_w, arch_w):
+            _add_arched_needle_frond_card(bm, vert_cols, uv_layer, org, fwd, w_w, l_w, arch_w, shade)
+            return
+        for s_mul in (0.82, 0.66, 0.52):
+            if _card_clear(org, fwd, w_w * s_mul, l_w * s_mul, arch_w * s_mul):
+                _add_arched_needle_frond_card(
+                    bm, vert_cols, uv_layer, org, fwd, w_w * s_mul, l_w * s_mul, arch_w * s_mul, shade
+                )
+                return
 
     layers = [
         (max(3, tier_count // 3),     -0.06, 0.14,  -6.0, 0.96, 0.92, 0.10, (0.56, 0.72, 0.68)),
@@ -1143,8 +1196,7 @@ def _add_pine_cloud_pad(bm, vert_cols, uv_layer, center, scale=0.88, seed=0.0, t
                 _s2l(max(0.15, min(1.0, tint[2] + jit * 0.7))),
                 1.0,
             )
-            _add_arched_needle_frond_card(
-                bm, vert_cols, uv_layer,
+            _try_add_card(
                 c + rot_base @ local_org,
                 rot_base @ local_fwd,
                 w_world, l_world, arch_h, shade,
@@ -1155,8 +1207,7 @@ def _add_pine_cloud_pad(bm, vert_cols, uv_layer, center, scale=0.88, seed=0.0, t
         local_fwd = Vector((math.cos(ang) * 0.65, math.sin(ang) * 0.65, 0.76)).normalized()
         local_org = Vector((math.cos(ang) * 0.08 * scale, -0.10 * scale, -0.02 * scale))
         shade = (_s2l(0.92), _s2l(0.98), _s2l(0.88), 1.0)
-        _add_arched_needle_frond_card(
-            bm, vert_cols, uv_layer,
+        _try_add_card(
             c + rot_base @ local_org,
             rot_base @ local_fwd,
             scale * 0.88, scale * 0.84, scale * 0.14, shade,
@@ -1366,6 +1417,11 @@ def _finalize_pine_pair(name_prefix, bm_bark, bm_nd, needle_cols, mat_bark, mat_
     bmesh.ops.recalc_face_normals(bm_bark, faces=bm_bark.faces)
     bm_bark.normal_update()
     bmesh.ops.recalc_face_normals(bm_nd, faces=bm_nd.faces)
+    bm_nd.normal_update()
+    for f in bm_nd.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    bm_nd.normal_update()
 
     bark_cols = []
     for v in bm_bark.verts:

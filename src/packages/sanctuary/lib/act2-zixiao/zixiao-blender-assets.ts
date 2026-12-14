@@ -700,176 +700,6 @@ export function attachZixiaoBlenderAssets({
         censer.hitMesh.position.y = 1.64;
       }
 
-      /* ----------------------------------------------------------------------
-         2B. 3D GNARLED WUDANG FRAMING PINE BOUGHS (/models/nanyan_cliff_pine.glb)
-             Replaces flat smeared green vine billboards with sculpted 3D pines!
-         ---------------------------------------------------------------------- */
-      loader.load('/models/nanyan_cliff_pine.glb', (pineGltf) => {
-        if (isDisposed || !pineGltf?.scene) {
-          disposeTree(pineGltf?.scene);
-          return;
-        }
-        const src = pineGltf.scene;
-        src.traverse((obj) => {
-          if (!isRenderableMesh(obj)) return;
-          // Disable shadow-casting on outer framing pines so trunks never throw giant stick silhouettes across the sunlit hall doors!
-          obj.castShadow = false;
-          obj.receiveShadow = true;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) {
-            if (!isStandardMaterial(m)) continue;
-            const mn = m.name || '';
-            if (mn.includes('Needles')) {
-              m.side = THREE.DoubleSide;
-              // Crisp feathery needle silhouette perforations + warm golden morning sunlight on upper pine crowns (ZERO heavy dark clumps!)
-              m.alphaTest = 0.48;
-              m.transparent = false;
-              m.depthWrite = true;
-              m.envMapIntensity = 0.34;
-              m.roughness = 0.8;
-              m.metalness = 0.0;
-              m.vertexColors = true;
-              if (m.map) {
-                m.map.wrapS = THREE.ClampToEdgeWrapping;
-                m.map.wrapT = THREE.ClampToEdgeWrapping;
-                m.map.anisotropy = 4;
-              }
-              m.onBeforeCompile = (shader) => {
-                shader.uniforms.uPineTime = framingPineTime;
-                shader.vertexShader = shader.vertexShader
-                  .replace(
-                    '#include <common>',
-                    '#include <common>\nuniform float uPineTime;\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
-                  )
-                  .replace(
-                    '#include <beginnormal_vertex>',
-                    `#include <beginnormal_vertex>
-                     vFPineWN = normalize(mat3(modelMatrix) * objectNormal);`,
-                  )
-                  .replace(
-                    '#include <begin_vertex>',
-                    `#include <begin_vertex>
-                     vFPineUv = uv;
-                     float swW = clamp(uv.y, 0.0, 1.0);
-                     swW *= swW;
-                     float ph = position.x * 0.85 + position.z * 0.70 + position.y * 1.10;
-                     transformed.x += sin(uPineTime * 1.35 + ph) * 0.022 * swW;
-                     transformed.y += cos(uPineTime * 1.05 + ph * 1.2) * 0.012 * swW;`,
-                  );
-                shader.fragmentShader = shader.fragmentShader
-                  .replace(
-                    '#include <common>',
-                    '#include <common>\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
-                  )
-                  .replace(
-                    '#include <color_fragment>',
-                    `#include <color_fragment>
-                     vec3 fpN = normalize(vFPineWN);
-                     float sunCrown = smoothstep(-0.15, 0.78, fpN.y * 0.68 - fpN.x * 0.48 + (vFPineUv.y - 0.35) * 0.55);
-                     vec3 deepPine = diffuseColor.rgb * vec3(0.76, 0.86, 0.74);
-                     vec3 sunlitPine = diffuseColor.rgb * vec3(1.26, 1.38, 0.86) + vec3(0.036, 0.052, 0.014);
-                     diffuseColor.rgb = mix(deepPine, sunlitPine, sunCrown);`,
-                  );
-              };
-              m.customProgramCacheKey = () => 'wudang_zixiao_framing_pine_v2';
-              m.needsUpdate = true;
-              continue;
-            }
-            m.envMapIntensity = 0.2;
-            m.roughness = 0.94;
-            m.metalness = 0.0;
-            m.vertexColors = true;
-            m.onBeforeCompile = (shader) => {
-              shader.vertexShader = shader.vertexShader
-                .replace('#include <common>', '#include <common>\nvarying vec3 vBarkW;')
-                .replace(
-                  '#include <worldpos_vertex>',
-                  `#include <worldpos_vertex>
-                   vBarkW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
-                );
-              shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying vec3 vBarkW;')
-                .replace(
-                  '#include <color_fragment>',
-                  `#include <color_fragment>
-                   // Craggy ancient Wudang pine bark plates & vertical fissures (ZERO smooth plastic tube!)
-                   float f1 = sin(vBarkW.x * 26.0 + vBarkW.z * 22.0 + sin(vBarkW.y * 7.5) * 1.4);
-                   float f2 = sin(vBarkW.y * 18.0 + f1 * 1.8);
-                   float barkCrack = smoothstep(-0.65, 0.75, f1 * 0.62 + f2 * 0.38);
-                   diffuseColor.rgb *= mix(0.48, 1.12, barkCrack);`,
-                );
-            };
-            m.customProgramCacheKey = () => 'wudang_zixiao_pine_bark_v1';
-            m.needsUpdate = true;
-          }
-        });
-
-        const pg = new THREE.Group();
-        pg.name = 'ZixiaoFramingPines3D';
-        pg.visible = false;
-
-        // Grounded complete sculpted Blender 3D Wudang pines (/models/nanyan_cliff_pine.glb with real UV-mapped gnarled trunks & branches
-        // rooted cleanly behind the outer courtyard walls — ZERO bare procedural antlers, ZERO floating leaves, ZERO exposed cliff roots!)
-        const pinePlacements: readonly {
-          readonly pos: readonly [number, number, number];
-          readonly rot: readonly [number, number, number];
-          readonly scale: readonly [number, number, number];
-          readonly canopyOnly?: boolean;
-        }[] = [
-          // LEFT FLANK: complete sculpted 3D ancient Wudang pine rising organically from behind the left courtyard wall into lush layered boughs!
-          {
-            pos: [-21.4, TERRACE2_Y + 7.2, -92.0],
-            rot: [-0.04, Math.PI + 0.16, -0.05],
-            scale: [1.85, 1.95, 1.8],
-          },
-          {
-            pos: [-20.2, TERRACE2_Y + 4.2, -97.2],
-            rot: [0.04, Math.PI - 0.18, 0.04],
-            scale: [1.62, 1.72, 1.62],
-          },
-          // RIGHT FLANK: matching sculpted 3D ancient Wudang pine rising organically from behind the right courtyard wall & framing Zhanqi Peak!
-          {
-            pos: [21.6, TERRACE2_Y + 7.2, -92.8],
-            rot: [-0.04, -0.16, 0.05],
-            scale: [1.85, 1.95, 1.8],
-          },
-          {
-            pos: [20.4, TERRACE2_Y + 4.2, -98.0],
-            rot: [0.04, 0.22, -0.04],
-            scale: [1.62, 1.72, 1.62],
-          },
-          // Low valley-forest crowns tucked strictly behind right side-hall ridge to enrich forested mountain slope (never floating in sky!)
-          {
-            pos: [18.4, TERRACE2_Y + 4.4, -106.5],
-            rot: [0.02, -0.32, 0.04],
-            scale: [1.75, 1.85, 1.75],
-            canopyOnly: true,
-          },
-          {
-            pos: [21.2, TERRACE2_Y + 5.6, -109.5],
-            rot: [-0.03, 0.22, -0.03],
-            scale: [1.95, 2.05, 1.9],
-            canopyOnly: true,
-          },
-        ];
-        pinePlacements.forEach((pp) => {
-          const inst = src.clone(true);
-          if (pp.canopyOnly) {
-            inst.traverse((ch) => {
-              const nm = ch.name || ch.parent?.name || '';
-              if (nm.includes('Bark')) ch.visible = false;
-            });
-          }
-          inst.position.set(pp.pos[0], pp.pos[1], pp.pos[2]);
-          inst.rotation.set(pp.rot[0], pp.rot[1], pp.rot[2]);
-          inst.scale.set(pp.scale[0], pp.scale[1], pp.scale[2]);
-          pg.add(inst);
-        });
-        pg.visible = false;
-        root.add(pg);
-        framingPineGroup = pg;
-      });
-
       model.name = 'ZixiaoCenserBlender3D';
       model.scale.setScalar(0.95);
       // Ground octagonal carved stone Sumeru plinth 100% flush onto stone deck (ZERO floating shadow lip!)
@@ -877,6 +707,194 @@ export function attachZixiaoBlenderAssets({
       censer.group.add(model);
       state.censerModel = model;
       state.hasCenser = true;
+    });
+
+    /* ------------------------------------------------------------------------
+       2B. 3D GNARLED WUDANG FRAMING PINE BOUGHS (/models/nanyan_cliff_pine.glb)
+           Loaded independently of zixiao_censer.glb so framing pines never block on censer load!
+       ------------------------------------------------------------------------ */
+    loader.load('/models/nanyan_cliff_pine.glb', (pineGltf) => {
+      if (isDisposed || !pineGltf?.scene) {
+        disposeTree(pineGltf?.scene);
+        return;
+      }
+      const src = pineGltf.scene;
+      src.traverse((obj) => {
+        if (!isRenderableMesh(obj)) return;
+        // Disable shadow-casting on outer framing pines so trunks never throw giant stick silhouettes across the sunlit hall doors!
+        obj.castShadow = false;
+        obj.receiveShadow = true;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (!isStandardMaterial(m)) continue;
+          const mn = m.name || '';
+          if (mn.includes('Needles')) {
+            m.side = THREE.DoubleSide;
+            // Crisp feathery needle silhouette perforations + warm golden morning sunlight on upper pine crowns (ZERO heavy dark clumps!)
+            m.alphaTest = 0.48;
+            m.transparent = false;
+            m.depthWrite = true;
+            m.envMapIntensity = 0.34;
+            m.roughness = 0.8;
+            m.metalness = 0.0;
+            m.vertexColors = true;
+            if (m.map) {
+              m.map.wrapS = THREE.ClampToEdgeWrapping;
+              m.map.wrapT = THREE.ClampToEdgeWrapping;
+              m.map.anisotropy = 4;
+            }
+            m.onBeforeCompile = (shader) => {
+              shader.uniforms.uPineTime = framingPineTime;
+              shader.vertexShader = shader.vertexShader
+                .replace(
+                  '#include <common>',
+                  '#include <common>\nuniform float uPineTime;\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
+                )
+                .replace(
+                  '#include <beginnormal_vertex>',
+                  `#include <beginnormal_vertex>
+                   vFPineWN = normalize(mat3(modelMatrix) * objectNormal);`,
+                )
+                .replace(
+                  '#include <begin_vertex>',
+                  `#include <begin_vertex>
+                   vFPineUv = uv;
+                   // glTF 2.0 flips V: uv.y = 1.0 is anchored at branch root, uv.y = 0.0 is free frond tip!
+                   float swW = clamp(1.0 - uv.y, 0.0, 1.0);
+                   swW *= swW;
+                   vec3 wPosPhase = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                   float ph = wPosPhase.x * 0.85 + wPosPhase.z * 0.70 + wPosPhase.y * 1.10;
+                   // Normalize sway by modelMatrix scale so KHR_mesh_quantization & instance scale keep ~2cm wind amplitude!
+                   float invScale = 1.0 / max(length(modelMatrix[0].xyz), 1.0);
+                   transformed.x += sin(uPineTime * 1.35 + ph) * 0.022 * swW * invScale;
+                   transformed.y += cos(uPineTime * 1.05 + ph * 1.2) * 0.012 * swW * invScale;`,
+                );
+              shader.fragmentShader = shader.fragmentShader
+                .replace(
+                  '#include <common>',
+                  '#include <common>\nvarying vec3 vFPineWN;\nvarying vec2 vFPineUv;',
+                )
+                .replace(
+                  '#include <color_fragment>',
+                  `#include <color_fragment>
+                   vec3 fpN = normalize(vFPineWN) * (gl_FrontFacing ? 1.0 : -1.0);
+                   float tipWeight = 1.0 - vFPineUv.y;
+                   float sunCrown = smoothstep(-0.15, 0.78, fpN.y * 0.68 - fpN.x * 0.48 + (tipWeight - 0.35) * 0.55);
+                   vec3 deepPine = diffuseColor.rgb * vec3(0.76, 0.86, 0.74);
+                   vec3 sunlitPine = diffuseColor.rgb * vec3(1.26, 1.38, 0.86) + vec3(0.036, 0.052, 0.014);
+                   diffuseColor.rgb = mix(deepPine, sunlitPine, sunCrown);`,
+                );
+            };
+            m.customProgramCacheKey = () => 'wudang_zixiao_framing_pine_v3';
+            m.needsUpdate = true;
+            continue;
+          }
+          // Preserve authentic 512px dragon-scale pine bark albedo + normal map without artificial sine zebra banding
+          m.envMapIntensity = 0.2;
+          m.roughness = 0.94;
+          m.metalness = 0.0;
+          m.vertexColors = true;
+          if (m.normalScale) m.normalScale.set(1.3, 1.3);
+          m.needsUpdate = true;
+        }
+      });
+
+      const pg = new THREE.Group();
+      pg.name = 'ZixiaoFramingPines3D';
+      pg.visible = false;
+
+      // Grounded sculpted rocky cliff-shoulder outcrop pedestals seating every outer pine root solidly into the mountainside
+      const outcropGeo = new THREE.DodecahedronGeometry(1.0, 1);
+      const outcropPos = outcropGeo.attributes.position as THREE.BufferAttribute;
+      for (let vi = 0; vi < outcropPos.count; vi++) {
+        const ox = outcropPos.getX(vi);
+        const oy = outcropPos.getY(vi);
+        const oz = outcropPos.getZ(vi);
+        const crag = 0.86 + 0.22 * Math.sin(ox * 5.2 + oy * 3.7 + oz * 4.1);
+        outcropPos.setXYZ(vi, ox * crag, oy * (oy > 0 ? 0.92 : 1.08), oz * crag);
+      }
+      outcropGeo.computeVertexNormals();
+      const outcropMat = new THREE.MeshStandardMaterial({
+        color: 0x3b4844,
+        roughness: 0.93,
+        metalness: 0.0,
+        envMapIntensity: 0.16,
+        flatShading: true,
+      });
+
+      // Grounded complete sculpted Blender 3D Wudang pines (/models/nanyan_cliff_pine.glb with real UV-mapped gnarled trunks & branches
+      // seated firmly into cliff-shoulder rock outcrops behind the outer courtyard walls & side halls — ZERO hovering roots, ZERO trunkless clouds!)
+      const pinePlacements: readonly {
+        readonly pos: readonly [number, number, number];
+        readonly rot: readonly [number, number, number];
+        readonly scale: readonly [number, number, number];
+        readonly rockPos: readonly [number, number, number];
+        readonly rockScale: readonly [number, number, number];
+      }[] = [
+        // LEFT FLANK: sculpted 3D ancient Wudang pines rooted solidly into left cliff-shoulder rock outcrops behind side hall!
+        {
+          pos: [-20.2, TERRACE2_Y + 3.0, -91.8],
+          rot: [-0.03, Math.PI + 0.16, -0.04],
+          scale: [1.85, 2.05, 1.8],
+          rockPos: [-19.2, TERRACE2_Y - 0.9, -92.0],
+          rockScale: [2.15, 3.5, 2.6],
+        },
+        {
+          pos: [-19.8, TERRACE2_Y + 2.2, -97.6],
+          rot: [0.03, Math.PI - 0.18, 0.04],
+          scale: [1.68, 1.82, 1.65],
+          rockPos: [-19.0, TERRACE2_Y - 1.2, -97.8],
+          rockScale: [2.1, 3.2, 2.8],
+        },
+        // RIGHT FLANK: matching sculpted 3D ancient Wudang pines rooted solidly into right cliff-shoulder rock outcrops!
+        {
+          pos: [20.3, TERRACE2_Y + 3.0, -92.2],
+          rot: [-0.03, -0.16, 0.04],
+          scale: [1.85, 2.05, 1.8],
+          rockPos: [19.3, TERRACE2_Y - 0.9, -92.2],
+          rockScale: [2.15, 3.5, 2.6],
+        },
+        {
+          pos: [19.9, TERRACE2_Y + 2.2, -98.2],
+          rot: [0.03, 0.2, -0.04],
+          scale: [1.68, 1.82, 1.65],
+          rockPos: [19.1, TERRACE2_Y - 1.2, -98.2],
+          rockScale: [2.1, 3.2, 2.8],
+        },
+        // Rear-right forested mountain slope pines: full gnarled bark trunks grounded cleanly onto rocky slope crags behind side-hall ridge!
+        {
+          pos: [18.8, TERRACE2_Y + 2.4, -105.8],
+          rot: [0.02, -0.28, 0.03],
+          scale: [1.72, 1.88, 1.72],
+          rockPos: [17.9, TERRACE2_Y - 1.0, -106.0],
+          rockScale: [2.2, 3.3, 2.8],
+        },
+        {
+          pos: [21.2, TERRACE2_Y + 3.2, -109.2],
+          rot: [-0.02, 0.18, -0.03],
+          scale: [1.88, 2.02, 1.85],
+          rockPos: [20.2, TERRACE2_Y - 0.4, -109.4],
+          rockScale: [2.4, 3.6, 2.9],
+        },
+      ];
+      pinePlacements.forEach((pp, idx) => {
+        const inst = src.clone(true);
+        inst.position.set(pp.pos[0], pp.pos[1], pp.pos[2]);
+        inst.rotation.set(pp.rot[0], pp.rot[1], pp.rot[2]);
+        inst.scale.set(pp.scale[0], pp.scale[1], pp.scale[2]);
+        pg.add(inst);
+
+        const crag = new THREE.Mesh(outcropGeo, outcropMat);
+        crag.name = `ZixiaoFramingPineOutcrop_${idx}`;
+        crag.position.set(pp.rockPos[0], pp.rockPos[1], pp.rockPos[2]);
+        crag.rotation.set(0.08 * (idx % 3), idx * 1.15, -0.06 * ((idx + 1) % 3));
+        crag.scale.set(pp.rockScale[0], pp.rockScale[1], pp.rockScale[2]);
+        crag.receiveShadow = true;
+        pg.add(crag);
+      });
+      pg.visible = false;
+      root.add(pg);
+      framingPineGroup = pg;
     });
 
     /* ------------------------------------------------------------------------
@@ -945,7 +963,7 @@ export function attachZixiaoBlenderAssets({
               m.map.wrapT = THREE.ClampToEdgeWrapping;
               m.map.anisotropy = 4;
             }
-            // Gentle high-altitude Wudang mountain breeze sway on pine needle tips (uv.y = 0 stays anchored at twig!)
+            // Gentle high-altitude Wudang mountain breeze sway on pine needle tips (glTF V-flip: uv.y = 1.0 stays anchored at twig, uv.y = 0.0 is free tip!)
             m.onBeforeCompile = (shader) => {
               shader.uniforms.uPineTime = cliffUniforms.uTime;
               shader.vertexShader = shader.vertexShader
@@ -953,11 +971,13 @@ export function attachZixiaoBlenderAssets({
                 .replace(
                   '#include <begin_vertex>',
                   `#include <begin_vertex>
-                   float swayW = clamp(uv.y, 0.0, 1.0);
+                   float swayW = clamp(1.0 - uv.y, 0.0, 1.0);
                    swayW *= swayW;
-                   float ph = position.x * 0.9 + position.z * 0.7 + position.y * 1.1;
-                   transformed.x += sin(uPineTime * 1.45 + ph) * 0.026 * swayW;
-                   transformed.y += cos(uPineTime * 1.15 + ph * 1.3) * 0.015 * swayW;`,
+                   vec3 wPosPhase = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                   float ph = wPosPhase.x * 0.9 + wPosPhase.z * 0.7 + wPosPhase.y * 1.1;
+                   float invScale = 1.0 / max(length(modelMatrix[0].xyz), 1.0);
+                   transformed.x += sin(uPineTime * 1.45 + ph) * 0.026 * swayW * invScale;
+                   transformed.y += cos(uPineTime * 1.15 + ph * 1.3) * 0.015 * swayW * invScale;`,
                 );
             };
             m.customProgramCacheKey = () => 'wudang_cliff_pine_needles_v8';
@@ -1008,17 +1028,18 @@ export function attachZixiaoBlenderAssets({
                 .replace(
                   '#include <map_fragment>',
                   `#ifdef USE_MAP
-                     vec2 wfUv1 = vec2(vWfUv.x, vWfUv.y - uWfTime * 0.54);
-                     vec2 wfUv2 = vec2(clamp(vWfUv.x + sin(vWfUv.y * 7.5 - uWfTime * 2.5) * 0.024, 0.02, 0.98), vWfUv.y * 1.62 - uWfTime * 0.86);
+                     // glTF V-flip puts waterfall top at vWfUv.y = +1.0 and plunge bottom at -0.782 -> add +uWfTime so foam cascades DOWNWARD!
+                     vec2 wfUv1 = vec2(vWfUv.x, vWfUv.y + uWfTime * 0.54);
+                     vec2 wfUv2 = vec2(clamp(vWfUv.x + sin(vWfUv.y * 7.5 + uWfTime * 2.5) * 0.024, 0.02, 0.98), vWfUv.y * 1.62 + uWfTime * 0.86);
                      vec4 s1 = texture2D(map, wfUv1);
                      vec4 s2 = texture2D(map, wfUv2);
                      float foam = clamp(s1.a * 0.62 + s2.a * 0.54, 0.0, 1.0);
                      float glint = pow(clamp(s1.r * s2.r, 0.0, 1.0), 3.0) * 0.24;
                      vec3 wfCol = mix(s1.rgb, vec3(0.96, 0.99, 1.0), smoothstep(0.42, 0.90, foam) * 0.58) + vec3(glint);
-                     // Soft mist dissolution at bottom plunge into valley clouds
+                     // Soft mist dissolution at bottom plunge into valley clouds + top cliff-lip feather near vWfUv.y = 1.0
                      float wfZ = vWfWorld.y - 3.60;
                      float plungeFade = smoothstep(-10.6, -4.8, wfZ);
-                     float topFeather = smoothstep(0.0, 0.12, vWfUv.y);
+                     float topFeather = 1.0 - smoothstep(0.84, 1.0, vWfUv.y);
                      diffuseColor.rgb = mix(uWfFog * 0.96, wfCol, 0.24 + 0.56 * plungeFade);
                      diffuseColor.a *= foam * topFeather * (0.20 + 0.62 * plungeFade) * 0.46;
                    #endif`,
@@ -1226,8 +1247,10 @@ export function attachZixiaoBlenderAssets({
                 .replace(
                   '#include <color_fragment>',
                   `#include <color_fragment>
-                   float moteR = length((vLeafUv - 0.5) * 2.0);
-                   float softDot = 1.0 - smoothstep(0.14, 0.86, moteR);
+                   // Compute quadrant-local UV inside the 2x2 golden-leaf atlas so full painted ginkgo/osmanthus silhouettes appear intact!
+                   vec2 tileUv = fract(vLeafUv * 2.0);
+                   float moteR = length((tileUv - 0.5) * 2.0);
+                   float softDot = 1.0 - smoothstep(0.55, 1.02, moteR);
                    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.18, 0.90, 0.44), 0.55) + vec3(0.42, 0.28, 0.08) * vLeafGlint;
                    diffuseColor.a *= vLeafFade * softDot * 0.78;`,
                 );
