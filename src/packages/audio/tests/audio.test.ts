@@ -399,6 +399,45 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     expect(engine.getDiagnostics().contextState).toBe('uninitialized');
   });
 
+  it('closes the orphaned AudioContext when bus-graph construction throws, then recovers on retry', () => {
+    const broken = createFakeAudioContext();
+    const healthy = createFakeAudioContext();
+    let creations = 0;
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => {
+        creations += 1;
+        if (creations === 1) {
+          // Simulate a constrained webview where graph construction fails
+          // partway (e.g. missing createDynamicsCompressor).
+          return {
+            ...broken.ctx,
+            createDynamicsCompressor: () => {
+              throw new Error('createDynamicsCompressor unsupported');
+            },
+          };
+        }
+        return healthy.ctx;
+      },
+      fetchFn: createFakeFetch([]),
+    });
+
+    // Graph build throws: init reports failure and the fresh context is
+    // closed instead of leaking (retries happen on every gesture/toggle,
+    // and browsers cap concurrent AudioContexts).
+    expect(engine.init()).toBeNull();
+    expect(broken.getCloseCount()).toBe(1);
+    expect(engine.getDiagnostics().initialized).toBe(false);
+    expect(engine.getDiagnostics().contextState).toBe('uninitialized');
+
+    // A later retry with a healthy context initializes normally.
+    expect(engine.ensureContext()).toBe(healthy.ctx);
+    expect(creations).toBe(2);
+    expect(engine.getDiagnostics().initialized).toBe(true);
+
+    engine.dispose();
+    expect(healthy.getCloseCount()).toBe(1);
+  });
+
   it('fetches clean asset URLs without ?v= query strings and deduplicates buffer loading', async () => {
     const fetchedUrls: string[] = [];
     const handle = createFakeAudioContext();

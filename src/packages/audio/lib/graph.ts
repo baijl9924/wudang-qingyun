@@ -402,7 +402,16 @@ export function ensureContext(state: AudioEngineInternalState): AudioContextLike
     state.initialized = true;
     return ctx;
   } catch {
+    // Close the orphaned context: ensureContext is retried on every gesture /
+    // sound toggle, so leaking one live AudioContext per failed graph build
+    // would exhaust the browser's concurrent-context cap and kill audio for
+    // the rest of the session.
     state.ctx = null;
+    try {
+      ctx.close().catch(() => {});
+    } catch {
+      // Ignore close failures on partially-constructed contexts
+    }
     return null;
   }
 }
