@@ -396,7 +396,6 @@ export function createPrologueDirector({
     const enabled = Boolean(on);
     videoFilm?.setSound(enabled);
     audio.setSound(enabled);
-    ui?.showSound(enabled);
     try {
       onSoundChange(enabled);
     } catch {
@@ -514,7 +513,6 @@ export function createPrologueDirector({
         media.stream(Math.max(0, cut.primary));
         renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);
       },
-      onSound: () => setSound(!audio.isSoundOn()),
       onSkip: skip,
       onPause: togglePause,
       onPress: (nx: number, ny: number) => {
@@ -527,7 +525,6 @@ export function createPrologueDirector({
       onScrub: scrubBy,
     });
 
-    ui.showSound(audio.isSoundOn());
     ui.showPause(false);
     attachWindowEvents();
     renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);

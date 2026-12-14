@@ -55,7 +55,7 @@ export interface BaguaCursorController {
 }
 
 const UI_ACTION_SELECTOR =
-  'button, a, summary, [role="button"], [role="slider"], .alt-stop, .wdi-skip, .wdi-bar-item, .wdi-sound-btn';
+  'button, a, summary, [role="button"], [role="slider"], .alt-stop, .wdi-skip, .wdi-bar-item';
 
 const IDLE_DELAY_MS = 2200;
 const HUD_CACHE_TTL_MS = 220;
@@ -163,9 +163,8 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
     const rects: HudRect[] = [];
 
     if (runtime.interludeActive) {
-      pushRectIfVisible(rects, queryOne('.wdi-top'), 10);
+      pushRectIfVisible(rects, queryOne('.wdi-skip'), 10);
       pushRectIfVisible(rects, queryOne('.wdi-story-block'), 16);
-      pushRectIfVisible(rects, queryOne('.wdi-counter-box'), 14);
       pushRectIfVisible(rects, queryOne('.wdi-bottom'), 10);
     } else if (!runtime.entered && !route.portalZooming) {
       pushRectIfVisible(rects, topBarEl, 8);

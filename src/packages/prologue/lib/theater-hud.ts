@@ -1,7 +1,8 @@
 /**
- * Auto-Hiding Cinema Theater HUD & Native Accessible Controls.
- * Stays virtually invisible during playback so the 2.39:1 anime cinema frame dominates,
- * waking smoothly on pointer motion, pause, or keyboard focus.
+ * Ultra-Quiet Borderless Cinema HUD & Native Accessible Controls.
+ * Strips redundant sound/brand/hint/credit chrome so the full-bleed film dominates;
+ * during playback only a faint bottom progress hairline and whisper-light skip remain,
+ * waking softly on pointer motion, pause, or keyboard focus.
  */
 
 import { clamp01, ramp } from './edit-timeline';
@@ -9,7 +10,6 @@ import type { CutState, PrologueEdit } from './types';
 
 export interface InterludeHUDCallbacks {
   readonly onSeek: (chapterPos: number) => void;
-  readonly onSound: () => void;
   readonly onSkip: () => void;
   readonly onPause: () => void;
   readonly onPress: (nx: number, ny: number) => void;
@@ -20,7 +20,6 @@ export interface InterludeHUDCallbacks {
 export interface InterludeHUD {
   readonly root: HTMLElement;
   update(cut: CutState, pos: number, reduced: boolean): void;
-  showSound(on: boolean): void;
   showPause(value: boolean): void;
   crossing(): void;
   dispose(): void;
@@ -70,7 +69,7 @@ export function bindFullscreen(buttonId = 'entryScreen'): () => void {
 
 export function createInterludeRootDOM(
   edit: PrologueEdit,
-  { onSeek, onSound, onSkip, onPause, onPress, onMove, onScrub }: InterludeHUDCallbacks,
+  { onSeek, onSkip, onPause, onPress, onMove, onScrub }: InterludeHUDCallbacks,
 ): InterludeHUD {
   const chCount = edit.chapters.length;
   const chSpan = 3.0 / chCount;
@@ -83,7 +82,6 @@ export function createInterludeRootDOM(
     : isRiftFilm
       ? '序幕 · 一叶入山'
       : '序幕 · 青绿破云';
-  const locationTitle = isGinkgo3D || isRiftFilm ? '青云问道 · 听风序幕' : '青云问道 · 动画序幕';
   const root = document.createElement('section');
   root.id = 'wudangInterlude';
   root.className = 'wdi-root';
@@ -95,28 +93,19 @@ export function createInterludeRootDOM(
   root.innerHTML = `
     <div class="wdi-hud">
       <header class="wdi-top wdi-chrome">
-        <div class="wdi-location"><span class="wdi-stamp">序</span>${locationTitle}</div>
-        <div class="wdi-controls">
-          <button type="button" class="wdi-btn-sound wdi-toggle" aria-label="切换序幕声景">
-            <svg width="23" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4"/><path d="M2 12h20"/></svg>
-            <span></span>
-          </button>
-          <button type="button" class="wdi-btn-skip wdi-skip" aria-label="跳过序幕">跳过序幕
-            <svg width="25" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M1 9h20l-6-5m6 5-6 5M25 3v12"/></svg>
-          </button>
-        </div>
+        <button type="button" class="wdi-btn-skip wdi-skip" aria-label="跳过序幕">跳过序幕
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5 10 8l-4.5 4.5M12.5 4v8"/></svg>
+        </button>
       </header>
       <div class="wdi-story-block">
-        <div class="wdi-story"><i aria-hidden="true"></i><span></span></div>
+        <div class="wdi-story"><span></span></div>
         <p class="wdi-subtitle"></p>
       </div>
       <div class="wdi-bottom">
-        <button class="wdi-pause" type="button" aria-label="暂停序幕">
-          <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M17 14v12m6-12v12"/><path d="M16 13l11 7-11 7Z"/></svg>
-        </button>
         <nav class="wdi-bars" aria-label="序幕选章"></nav>
-        <span class="wdi-hint sans"><span>轻触画面激起云气</span></span>
-        <span class="wdi-credit sans"><span>画面</span><span class="wdi-shot-credit"></span></span>
+        <button class="wdi-pause" type="button" aria-label="暂停序幕">
+          <svg width="24" height="24" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M17 14v12m6-12v12"/><path d="M16 13l11 7-11 7Z"/></svg>
+        </button>
       </div>
     </div>
     <span class="wdi-access" id="filmKeyGuide">空格暂停或继续，左右键选章，上下键调节进度，退出键跳过。</span>
@@ -132,11 +121,7 @@ export function createInterludeRootDOM(
   const story = requireEl<HTMLElement>('.wdi-story-block');
   const kicker = requireEl<HTMLElement>('.wdi-story span');
   const verse = requireEl<HTMLElement>('.wdi-subtitle');
-  const credit = requireEl<HTMLElement>('.wdi-shot-credit');
-  const hint = requireEl<HTMLElement>('.wdi-hint span');
   const status = requireEl<HTMLElement>('[role=status]');
-  const sound = requireEl<HTMLButtonElement>('.wdi-btn-sound');
-  const soundLabel = sound.querySelector('span');
   const pause = requireEl<HTMLButtonElement>('.wdi-pause');
   const skip = requireEl<HTMLButtonElement>('.wdi-skip');
   const barsContainer = requireEl<HTMLElement>('.wdi-bars');
@@ -146,10 +131,12 @@ export function createInterludeRootDOM(
     item.type = 'button';
     item.className = 'wdi-bar-item';
     item.dataset.ch = String(i);
-    item.textContent = `${numerals[i] ?? String(i + 1)} · ${ch.title}`;
     item.setAttribute('aria-label', `第${i + 1}章，${ch.title}`);
+    const label = document.createElement('span');
+    label.className = 'wdi-bar-label';
+    label.textContent = `${numerals[i] ?? String(i + 1)} · ${ch.title}`;
     const fill = document.createElement('i');
-    item.append(fill);
+    item.append(label, fill);
     item.addEventListener('click', () => onSeek(i * chSpan + 0.04));
     barsContainer.append(item);
     return { item, fill };
@@ -158,7 +145,6 @@ export function createInterludeRootDOM(
   const controls = Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
   let lastChapter = -1;
   let lastShot = -1;
-  let lastCredit = '';
   let moving: PointerDragState | null = null;
   let paused = false;
   let ending = false;
@@ -183,10 +169,6 @@ export function createInterludeRootDOM(
   }
   wakeChrome();
 
-  sound.addEventListener('click', () => {
-    wakeChrome();
-    onSound();
-  });
   skip.addEventListener('click', onSkip);
   pause.addEventListener('click', () => {
     wakeChrome();
@@ -209,13 +191,6 @@ export function createInterludeRootDOM(
         bars[j]?.item.setAttribute('aria-current', String(i === j));
       }
       root.dataset.chapter = chapter.id;
-    }
-
-    const line = shot ? shot.byline : '';
-    if (line !== lastCredit) {
-      lastCredit = line;
-      credit.textContent = line;
-      credit.title = shot?.credit ?? '';
     }
 
     for (let j = 0; j < bars.length; j++) {
@@ -241,18 +216,10 @@ export function createInterludeRootDOM(
     story.style.transform = `translate3d(0,${(10 * (1 - amount)).toFixed(2)}px,0)`;
   }
 
-  function showSound(on: boolean): void {
-    sound.setAttribute('aria-pressed', String(on));
-    if (soundLabel) {
-      soundLabel.textContent = on ? '声景开' : '已静音';
-    }
-  }
-
   function showPause(value: boolean): void {
     paused = value;
     pause.setAttribute('aria-label', paused ? '继续播放序幕' : '暂停序幕');
     root.classList.toggle('is-paused', paused);
-    hint.textContent = paused ? '已暂停' : '轻触画面激起云气';
     status.textContent = paused ? '序幕暂停' : '继续播放';
     if (paused) {
       clearQuietTimer();
@@ -382,5 +349,5 @@ export function createInterludeRootDOM(
     root.remove();
   }
 
-  return { root, update, showSound, showPause, crossing, dispose };
+  return { root, update, showPause, crossing, dispose };
 }

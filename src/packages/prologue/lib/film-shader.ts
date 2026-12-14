@@ -21,14 +21,14 @@ export const fragmentShader = /* glsl */ `
   varying vec2 vScreen;
   uniform sampler2D uPhotoA, uPhotoB, uFieldA, uFieldB;
   uniform sampler2D uLiveA, uLiveB, uFlow, uFgPine, uFgPetals;
-  uniform vec4 uCropA, uCropB;
+  uniform vec4 uCropA, uCropB, uVideoBand;
   uniform vec2 uCamera, uSunA, uSunB;
   uniform vec4 uGesture; // centre xy, age in seconds, strength
-  uniform float uTime, uAspect, uMix, uFrom, uTo, uUA, uUB, uExit, uBars;
+  uniform float uTime, uAspect, uMix, uFrom, uTo, uUA, uUB, uExit;
   uniform float uHasLiveA, uHasLiveB;
   uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue, 4=ginkgo
   uniform float uHasVideoA, uHasVideoB, uVideoAspect;
-  uniform float uExposure, uMistOpen;
+  uniform float uExposure;
   uniform vec2 uRippleCenter;
 
   float sat(float s) { return clamp(s, 0.0, 1.0); }
@@ -113,57 +113,62 @@ export const fragmentShader = /* glsl */ `
     return sat(acc);
   }
 
-  // Sample the 2.35:1 Rift prologue film (or frame-0 poster) with portrait-safe ambient ink-mist framing
-  vec3 exposeVideo(sampler2D vidTex, vec2 p, vec3 cloud, float trail, float gradeAmt) {
+  // Sample the 2.35:1 Poxiao prologue film with borderless ambient ink-mist feathering (zero hard bars, zero crop)
+  vec3 exposeVideo(sampler2D vidTex, vec2 p, vec3 cloud, float trail) {
     float vAspect = max(1.0, uVideoAspect);
-    if (uAspect < 1.25) {
-      // Portrait / near-square screens: preserve ~98% of the 2.35:1 horizontal composition
-      // in a centered cinema band lifted gently above bottom subtitles, framed by silky ambient ink-mist.
-      float bandZoom = 1.02;
-      float bandH = clamp((uAspect / vAspect) * bandZoom, 0.20, 0.68);
-      float centerY = 0.44;
-      float y0 = centerY - bandH * 0.5;
-      float y1 = centerY + bandH * 0.5;
-      float inY = (p.y - y0) / max(0.001, bandH);
+    if (uVideoBand.w > 0.001) {
+      // Screens narrower than 2.35:1: preserve full horizontal composition (bell & mountain cliff intact)
+      // and feather top/bottom edges organically into locally-sampled nocturnal ink-mist with zero border lines.
+      float bandZoom = max(0.5, uVideoBand.x);
+      float y0 = uVideoBand.y;
+      float bandH = max(0.001, uVideoBand.z);
+      float feather = max(0.02, uVideoBand.w);
+      float y1 = y0 + bandH;
+      float inY = (p.y - y0) / bandH;
       float inX = (p.x - 0.5) / bandZoom + 0.5;
       vec2 sampleUv = clamp(vec2(inX, inY), 0.002, 0.998);
       vec3 vidCol = texture2D(vidTex, sampleUv).rgb;
 
-      // Horizontally averaged ambient scene tint (eliminates 1D vertical edge streaks) + flowing cloud mist
-      float edgeY = inY < 0.5 ? 0.14 : 0.86;
-      vec3 avgTint = (
-        texture2D(vidTex, vec2(0.18, edgeY)).rgb +
-        texture2D(vidTex, vec2(0.38, edgeY)).rgb +
-        texture2D(vidTex, vec2(0.50, edgeY)).rgb +
-        texture2D(vidTex, vec2(0.62, edgeY)).rgb +
-        texture2D(vidTex, vec2(0.82, edgeY)).rgb
-      ) * 0.2;
-      float distFromBand = max(0.0, max(y0 - p.y, p.y - y1));
-      float glowFalloff = 1.0 - smoothstep(0.0, 0.32, distFromBand);
-      vec3 ambBase = mix(vec3(0.036, 0.068, 0.096), avgTint * 0.34, 0.48 * glowFalloff);
-      vec3 ambMist = mix(ambBase, vec3(0.10, 0.17, 0.23), smoothstep(0.22, 0.84, cloud.r) * 0.34);
+      // 3-zone fixed-anchor macro tint (eliminates 1D vertical edge streaking completely
+      // while preserving left mountain shadow vs right moonlit sky color harmony)
+      float yOuter = inY < 0.5 ? 0.06 : 0.94;
+      float yInner = inY < 0.5 ? 0.16 : 0.84;
+      vec3 tintL = (
+        texture2D(vidTex, vec2(0.14, yOuter)).rgb +
+        texture2D(vidTex, vec2(0.28, yInner)).rgb
+      ) * 0.5;
+      vec3 tintC = (
+        texture2D(vidTex, vec2(0.45, yOuter)).rgb +
+        texture2D(vidTex, vec2(0.55, yInner)).rgb
+      ) * 0.5;
+      vec3 tintR = (
+        texture2D(vidTex, vec2(0.72, yInner)).rgb +
+        texture2D(vidTex, vec2(0.86, yOuter)).rgb
+      ) * 0.5;
+      vec3 leftToMid = mix(tintL, tintC, smoothstep(0.08, 0.52, p.x));
+      vec3 macroTint = mix(leftToMid, tintR, smoothstep(0.48, 0.92, p.x));
 
-      float inside = smoothstep(-0.004, 0.004, inY) * (1.0 - smoothstep(0.996, 1.004, inY));
-      float rimTop = 1.0 - smoothstep(0.0, 0.0032, abs(p.y - y0));
-      float rimBot = 1.0 - smoothstep(0.0, 0.0032, abs(p.y - y1));
+      float distFromBand = max(0.0, max(y0 - p.y, p.y - y1));
+      float nearSeam = 1.0 - smoothstep(0.0, 0.18, distFromBand);
+      float wideGlow = 1.0 - smoothstep(0.0, 0.42, distFromBand);
+      vec3 deepInk = vec3(0.024, 0.050, 0.076);
+      vec3 ambBase = mix(deepInk, macroTint * 0.68, 0.28 * wideGlow + 0.52 * nearSeam);
+      float mistVeil = smoothstep(0.18, 0.84, cloud.r * 0.62 + cloud.g * 0.38);
+      vec3 ambMist = mix(ambBase, mix(vec3(0.078, 0.145, 0.205), macroTint * 0.88, 0.48), mistVeil * 0.30);
+
+      // Cloud-modulated organic soft feather (~7%–9% of band height) with zero hard line or glint
+      float mistWobble = (cloud.r - 0.5) * (feather * 0.28);
+      float topFade = smoothstep(-0.015, feather, inY + mistWobble);
+      float botFade = 1.0 - smoothstep(1.0 - feather, 1.015, inY - mistWobble);
+      float inside = sat(topFade * botFade);
       vec3 col = mix(ambMist, vidCol, inside);
-      col += vec3(0.95, 0.78, 0.48) * (rimTop + rimBot) * 0.28 * gradeAmt;
-      col += vec3(1.0, 0.84, 0.54) * trail * 0.14 * inside;
+      col += vec3(1.0, 0.84, 0.54) * trail * 0.12 * inside;
       return col;
     }
 
-    // Landscape / widescreen: map 2.35:1 video cleanly inside the active anamorphic cinema aperture
-    float innerH = max(0.2, 1.0 - 2.0 * uBars);
-    float innerAspect = uAspect / innerH;
-    vec2 ap = vec2(p.x, (p.y - uBars) / innerH);
-    vec2 vidUv;
-    if (innerAspect >= vAspect) {
-      float scaleY = vAspect / innerAspect;
-      vidUv = vec2(ap.x, (ap.y - 0.5) * scaleY + 0.5);
-    } else {
-      float scaleX = innerAspect / vAspect;
-      vidUv = vec2((ap.x - 0.5) * scaleX + 0.5, ap.y);
-    }
+    // Ultrawide screens (>= 2.35:1): fill edge-to-edge cleanly
+    float scaleY = vAspect / max(0.01, uAspect);
+    vec2 vidUv = vec2(p.x, (p.y - 0.5) * scaleY + 0.5);
     vec3 col = texture2D(vidTex, clamp(vidUv, 0.001, 0.999)).rgb;
     col += vec3(1.0, 0.84, 0.54) * trail * 0.12;
     return col;
@@ -217,7 +222,7 @@ export const fragmentShader = /* glsl */ `
       return exposeLive3D(liveTex, liveMode, sun, p, cloud, gradeAmt);
     }
     if (hasVideo > 0.5) {
-      return exposeVideo(photo, p, cloud, trail, gradeAmt);
+      return exposeVideo(photo, p, cloud, trail);
     }
 
     vec2 uv = crop.xy + p * crop.zw;
@@ -403,19 +408,6 @@ export const fragmentShader = /* glsl */ `
     float cinemaGrain = grainVal * (0.014 * (1.0 - 0.62 * max(videoWeight, ginkgoWeight))) * gradeAmt;
     float postfxGrain = grainVal * 0.0055;
     col += mix(cinemaGrain, postfxGrain, xuanyueWeight);
-
-    // 2.35:1 Anamorphic Widescreen Cinema Letterbox Bars (melting smoothly into morning mist as clouds open)
-    float portraitVideoSuppress = (uAspect < 1.25 && videoWeight > 0.05) ? (1.0 - videoWeight) : 1.0;
-    float effBars = uBars * portraitVideoSuppress;
-    if (effBars > 0.001) {
-      float edgeDist = min(vScreen.y, 1.0 - vScreen.y);
-      float barMask = 1.0 - smoothstep(effBars - 0.0025, effBars + 0.0025, edgeDist);
-      float barAlpha = barMask * (1.0 - uMistOpen * 0.72);
-      vec3 barColor = mix(vec3(0.02, 0.03, 0.045), vec3(0.804, 0.855, 0.890), smoothstep(0.0, 0.9, uMistOpen));
-      float glint = (1.0 - smoothstep(0.0, 0.003, abs(edgeDist - effBars))) * 0.26 * gradeAmt * (1.0 - uMistOpen);
-      col = mix(col, barColor, barAlpha);
-      col += vec3(0.95, 0.78, 0.48) * glint;
-    }
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }

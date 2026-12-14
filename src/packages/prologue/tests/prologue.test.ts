@@ -11,6 +11,7 @@ import {
   PROLOGUE_AUDIO_CUES,
   PROLOGUE_VIDEO_BASE_VOLUME,
   cinemaBarHeight,
+  computeVideoFrameBand,
   createCinema3DCutRenderer,
   createGinkgoPrologue3DRenderer,
   createGinkgoTaijiMasterRig,
@@ -239,25 +240,40 @@ describe('@wudang/prologue public contract', () => {
       expect(reducedCrop[2]).toBeCloseTo(1 / 1.03, 5);
     });
 
-    it('computes 2.35:1 cinema letterbox height entering smoothly and melting open during cloud-break (pos 2.58..2.88)', () => {
+    it('disables hard letterbox bars and computes borderless zero-crop ink-mist video bands across aspect ratios', () => {
+      // Hard top/bottom black bars are disabled across all phases & aspect ratios
       expect(cinemaBarHeight(0, 16 / 9, 0, false)).toBe(0);
-      const fullBar = cinemaBarHeight(1.0, 16 / 9, 0, false);
-      expect(fullBar).toBeGreaterThan(0.055);
-      expect(fullBar).toBeLessThanOrEqual(0.108);
-
-      const ultraWideBar = cinemaBarHeight(1.0, 2.5, 0, false);
-      expect(ultraWideBar).toBeCloseTo(0.048, 5);
-
-      // Still full height before cloud-break starts (pos = 2.50)
-      expect(cinemaBarHeight(2.5, 16 / 9, 0, false)).toBeCloseTo(fullBar, 5);
-      // Smoothly opening during cloud-break mist (pos = 2.73)
-      const midOpen = cinemaBarHeight(2.73, 16 / 9, 0, false);
-      expect(midOpen).toBeGreaterThan(0);
-      expect(midOpen).toBeLessThan(fullBar);
-      // Already fully full-bleed before crossing starts (pos = 2.90)
-      expect(cinemaBarHeight(2.9, 16 / 9, 0, false)).toBe(0);
-      expect(cinemaBarHeight(3.0, 16 / 9, 0.1, false)).toBe(0);
+      expect(cinemaBarHeight(1.0, 16 / 9, 0, false)).toBe(0);
+      expect(cinemaBarHeight(1.0, 2.5, 0, false)).toBe(0);
+      expect(cinemaBarHeight(2.73, 16 / 9, 0, false)).toBe(0);
       expect(cinemaBarHeight(1.0, 16 / 9, 0, true)).toBe(0);
+
+      // Standard desktop 16:9 preserves 100% horizontal composition (bandZoom=1) with soft feather
+      const desktop169 = computeVideoFrameBand(16 / 9, 2.352941);
+      expect(desktop169.banded).toBe(true);
+      expect(desktop169.bandZoom).toBeCloseTo(1.0, 5);
+      expect(desktop169.bandH).toBeCloseTo(16 / 9 / 2.352941, 4);
+      expect(desktop169.y0).toBeGreaterThan(0.08);
+      expect(desktop169.y0 + desktop169.bandH).toBeLessThan(0.92);
+      expect(desktop169.feather).toBeGreaterThanOrEqual(0.06);
+      expect(desktop169.feather).toBeLessThanOrEqual(0.1);
+
+      // Portrait phone lifts band gently with organic feather and >= 0.20 height floor
+      const portrait = computeVideoFrameBand(390 / 844, 2.352941);
+      expect(portrait.banded).toBe(true);
+      expect(portrait.bandH).toBeGreaterThanOrEqual(0.2);
+      expect(portrait.y0 + portrait.bandH * 0.5).toBeCloseTo(0.45, 2);
+      expect(portrait.feather).toBeGreaterThanOrEqual(0.06);
+
+      // Ultrawide (>= 2.35:1) fills edge-to-edge without vertical mist bands
+      const ultrawide = computeVideoFrameBand(2.5, 2.352941);
+      expect(ultrawide).toEqual({
+        banded: false,
+        bandZoom: 1.0,
+        y0: 0.0,
+        bandH: 1.0,
+        feather: 0.0,
+      });
     });
   });
 

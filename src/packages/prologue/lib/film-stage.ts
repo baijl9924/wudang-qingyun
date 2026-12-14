@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three';
-import { cinemaBarHeight, lens, ramp } from './edit-timeline';
+import { computeVideoFrameBand, lens, ramp } from './edit-timeline';
 import { fragmentShader, vertexShader } from './film-shader';
 import {
   createGinkgoPrologue3DRenderer,
@@ -58,6 +58,7 @@ interface FilmStageUniforms {
   readonly uFgPetals: THREE.IUniform<THREE.Texture>;
   readonly uCropA: THREE.IUniform<THREE.Vector4>;
   readonly uCropB: THREE.IUniform<THREE.Vector4>;
+  readonly uVideoBand: THREE.IUniform<THREE.Vector4>;
   readonly uTime: THREE.IUniform<number>;
   readonly uAspect: THREE.IUniform<number>;
   readonly uMix: THREE.IUniform<number>;
@@ -66,7 +67,6 @@ interface FilmStageUniforms {
   readonly uUA: THREE.IUniform<number>;
   readonly uUB: THREE.IUniform<number>;
   readonly uExit: THREE.IUniform<number>;
-  readonly uBars: THREE.IUniform<number>;
   readonly uHasLiveA: THREE.IUniform<number>;
   readonly uHasLiveB: THREE.IUniform<number>;
   readonly uLiveModeA: THREE.IUniform<number>;
@@ -75,7 +75,6 @@ interface FilmStageUniforms {
   readonly uHasVideoB: THREE.IUniform<number>;
   readonly uVideoAspect: THREE.IUniform<number>;
   readonly uExposure: THREE.IUniform<number>;
-  readonly uMistOpen: THREE.IUniform<number>;
   readonly uRippleCenter: THREE.IUniform<THREE.Vector2>;
   readonly uCamera: THREE.IUniform<THREE.Vector2>;
   readonly uSunA: THREE.IUniform<THREE.Vector2>;
@@ -184,6 +183,7 @@ export function createFilmStage({
       uFgPetals: { value: emptyAlpha },
       uCropA: { value: new THREE.Vector4() },
       uCropB: { value: new THREE.Vector4() },
+      uVideoBand: { value: new THREE.Vector4(1, 0, 1, 0) },
       uTime: { value: 0 },
       uAspect: { value: 1 },
       uMix: { value: 0 },
@@ -192,7 +192,6 @@ export function createFilmStage({
       uUA: { value: 0 },
       uUB: { value: 0 },
       uExit: { value: 0 },
-      uBars: { value: 0 },
       uHasLiveA: { value: 0 },
       uHasLiveB: { value: 0 },
       uLiveModeA: { value: 0 },
@@ -201,7 +200,6 @@ export function createFilmStage({
       uHasVideoB: { value: 0 },
       uVideoAspect: { value: videoFilm?.getAspect() ?? 2.352941 },
       uExposure: { value: renderer?.toneMappingExposure ?? 0.96 },
-      uMistOpen: { value: 0 },
       uRippleCenter: { value: new THREE.Vector2(0.54, 0.56) },
       uCamera: { value: new THREE.Vector2() },
       uSunA: { value: new THREE.Vector2(0.82, 0.22) },
@@ -358,45 +356,48 @@ export function createFilmStage({
 
     if (shot?.video) {
       // Project the ginkgo leaf water-touchdown UV (0.585, 0.525) into screen-space uRippleCenter
-      // so the radial water-ripple portal erupts directly from the leaf on both landscape and portrait screens.
+      // using the shared borderless ink-mist band geometry so video and ripple portal stay pixel-locked.
       const vAspect = Math.max(1.0, videoFilm?.getAspect() ?? edit.video?.aspect ?? 2.352941);
+      const vidTex = ensureVideoTexture();
+      const posterCell = vidTex ? null : media.get(idx);
+      const effectiveAspect = vidTex
+        ? vAspect
+        : posterCell?.img
+          ? posterCell.img.naturalWidth / Math.max(1, posterCell.img.naturalHeight)
+          : vAspect;
+      const band = computeVideoFrameBand(ratio, effectiveAspect);
+      u.uVideoBand.value.set(band.bandZoom, band.y0, band.bandH, band.feather);
+
       const leafU = 0.585;
       const leafV = 0.525;
-      if (ratio < 1.25) {
-        const bandZoom = 1.02;
-        const bandH = Math.min(0.68, Math.max(0.2, (ratio / vAspect) * bandZoom));
-        const y0 = 0.44 - bandH * 0.5;
-        u.uRippleCenter.value.set(
-          Math.min(0.92, Math.max(0.08, (leafU - 0.5) * bandZoom + 0.5)),
-          Math.min(0.92, Math.max(0.08, y0 + leafV * bandH)),
-        );
-      } else {
-        const bars = u.uBars.value;
-        const innerH = Math.max(0.2, 1.0 - 2.0 * bars);
-        const innerAspect = ratio / innerH;
-        const apX = innerAspect >= vAspect ? leafU : (leafU - 0.5) / (innerAspect / vAspect) + 0.5;
-        const apY = innerAspect >= vAspect ? (leafV - 0.5) / (vAspect / innerAspect) + 0.5 : leafV;
+      if (band.banded) {
+        const apX = (leafU - 0.5) * band.bandZoom + 0.5;
+        const apY = band.y0 + leafV * band.bandH;
         u.uRippleCenter.value.set(
           Math.min(0.92, Math.max(0.08, apX)),
-          Math.min(0.92, Math.max(0.08, bars + apY * innerH)),
+          Math.min(0.92, Math.max(0.08, apY)),
+        );
+      } else {
+        const scaleY = effectiveAspect / Math.max(0.01, ratio);
+        const apY = (leafV - 0.5) / scaleY + 0.5;
+        u.uRippleCenter.value.set(
+          Math.min(0.92, Math.max(0.08, leafU)),
+          Math.min(0.92, Math.max(0.08, apY)),
         );
       }
 
-      const vidTex = ensureVideoTexture();
       if (vidTex) {
         hasVideoUniform.value = 1.0;
-        u.uVideoAspect.value = vAspect;
+        u.uVideoAspect.value = effectiveAspect;
         photoUniform.value = vidTex;
         fieldUniform.value = activeGpu.neutral;
         cropUniform.value.set(0, 0, 1, 1);
         return idx;
       }
       // Graceful poster-frame fallback while video buffers or if media decode is unavailable
-      const posterCell = media.get(idx);
       if (posterCell?.img) {
         hasVideoUniform.value = 1.0;
-        u.uVideoAspect.value =
-          posterCell.img.naturalWidth / Math.max(1, posterCell.img.naturalHeight);
+        u.uVideoAspect.value = effectiveAspect;
         photoUniform.value = texture(activeGpu, posterCell.img);
         fieldUniform.value = activeGpu.neutral;
         cropUniform.value.set(0, 0, 1, 1);
@@ -424,14 +425,11 @@ export function createFilmStage({
     return fallbackIdx;
   }
 
-  function paint(cut: CutState, pos: number, time: number, dt: number, crossing: number): void {
+  function paint(cut: CutState, _pos: number, time: number, dt: number, crossing: number): void {
     const edit = media.getEdit();
     if (!edit || !renderer) return;
     const activeGpu = gpu ?? setup();
     const u = activeGpu.uniforms;
-
-    // Compute letterbox aperture BEFORE bindShot so video uRippleCenter uses the current frame's uBars.
-    u.uBars.value = cinemaBarHeight(pos, ratio, crossing, reduced);
 
     const fromId = bindShot(activeGpu, 'A', 0, cut.a, cut.uA, edit, cut.frame, time, dt, crossing);
     let toId = -1;
@@ -462,7 +460,6 @@ export function createFilmStage({
     u.uFgPetals.value = fgPetalsImg ? texture(activeGpu, fgPetalsImg) : activeGpu.emptyAlpha;
     u.uExit.value = crossing;
     u.uExposure.value = renderer.toneMappingExposure ?? 0.96;
-    u.uMistOpen.value = Math.max(ramp(2.52, 2.86, pos), crossing);
 
     const debug = renderer.debug;
     const previous = debug.onShaderError;

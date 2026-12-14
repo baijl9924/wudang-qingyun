@@ -19,6 +19,8 @@ export {
   cutAt,
   lens,
   cinemaBarHeight,
+  computeVideoFrameBand,
+  type VideoFrameBand,
 } from './lib/edit-timeline';
 
 export { PROLOGUE_AUDIO_CUES } from './lib/prologue-audio';

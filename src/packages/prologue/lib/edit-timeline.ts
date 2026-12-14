@@ -303,23 +303,48 @@ export function lens(
   return [(1 - w) * ax, (1 - h) * ay, w, h];
 }
 
-/** 2.35:1 anamorphic letterbox bar height (melting smoothly into morning mist during cloud-break). */
+export interface VideoFrameBand {
+  readonly banded: boolean;
+  readonly bandZoom: number;
+  readonly y0: number;
+  readonly bandH: number;
+  readonly feather: number;
+}
+
+/**
+ * Compute borderless video framing band for the 2.35:1 prologue film.
+ * Screens narrower than the film preserve 100% horizontal composition (zero bell/cliff crop)
+ * with soft organic ink-mist vertical feathering; ultrawide screens fill edge-to-edge.
+ */
+export function computeVideoFrameBand(
+  viewportAspect: number,
+  videoAspect = 2.352941,
+): VideoFrameBand {
+  const safeVp = Math.max(0.2, Number.isFinite(viewportAspect) ? viewportAspect : 16 / 9);
+  const safeVid = Math.max(1.0, Number.isFinite(videoAspect) ? videoAspect : 2.352941);
+
+  if (safeVp >= safeVid - 0.02) {
+    return { banded: false, bandZoom: 1.0, y0: 0.0, bandH: 1.0, feather: 0.0 };
+  }
+
+  const landscapeMix = ramp(0.95, 1.35, safeVp);
+  const bandZoom = mix(1.02, 1.0, landscapeMix);
+  const bandH = Math.min(0.98, Math.max(0.2, (safeVp / safeVid) * bandZoom));
+  const centerY = mix(0.45, 0.495, landscapeMix);
+  const y0 = Math.max(0, Math.min(1 - bandH, centerY - bandH * 0.5));
+  const feather = mix(0.072, 0.088, landscapeMix);
+  return { banded: true, bandZoom, y0, bandH, feather };
+}
+
+/**
+ * Borderless cinema presentation: hard top/bottom black letterbox bars are disabled
+ * in favor of zero-crop ambient ink-mist vertical feathering.
+ */
 export function cinemaBarHeight(
-  pos: number,
-  aspect: number,
-  crossing: number,
-  reduced = false,
+  _pos: number,
+  _aspect: number,
+  _crossing: number,
+  _reduced = false,
 ): number {
-  if (reduced) return 0;
-  const targetRatio = 2.35;
-  const idealBar =
-    aspect < targetRatio
-      ? Math.min(0.108, Math.max(0.055, (1 - aspect / targetRatio) * 0.46))
-      : 0.048;
-  const enter = ramp(0.0, 0.12, pos);
-  // Begin opening letterbox early as cranes enter the cloud bank (pos 2.58..2.88),
-  // finishing cleanly before crossing completes so live 3D Xuanyue lands full-bleed.
-  const cloudOpen = 1 - ramp(2.58, 2.88, pos);
-  const crossRetract = 1 - ramp(0.0, 0.45, crossing);
-  return idealBar * enter * cloudOpen * crossRetract;
+  return 0;
 }
