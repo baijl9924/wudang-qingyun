@@ -1097,4 +1097,61 @@ describe('sanctuary deep module', () => {
 
     zixiao.dispose();
   });
+  it('disposes zixiao hotspot GPU resources and detaches interactables on dispose', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const interactables: THREE.Object3D[] = [];
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const zixiao = buildZixiaoRoyalPlaza({ scene, fogAct1, materials, interactables });
+    expect(zixiao.hotspotEntries.length).toBe(3);
+
+    const firstEntry = zixiao.hotspotEntries[0];
+    expect(firstEntry).toBeDefined();
+    const ringGeoSpy = vi.spyOn(firstEntry!.ringMesh.geometry, 'dispose');
+    const ringMatSpies = zixiao.hotspotEntries.map((he) => vi.spyOn(he.ringMat, 'dispose'));
+    const hitGeoSpies = zixiao.hotspotEntries.map((he) => vi.spyOn(he.hitMesh.geometry, 'dispose'));
+    const hitMatSpies = zixiao.hotspotEntries.map((he) =>
+      vi.spyOn(he.hitMesh.material as THREE.Material, 'dispose'),
+    );
+    const detailMeshes = zixiao.root.children.filter(
+      (o): o is THREE.Mesh =>
+        o instanceof THREE.Mesh && (o.renderOrder === 8 || o.renderOrder === 9),
+    );
+    expect(detailMeshes.length).toBe(2);
+    const detailGeoSpies = detailMeshes.map((m) => vi.spyOn(m.geometry, 'dispose'));
+    const detailMatSpies = detailMeshes.map((m) =>
+      vi.spyOn(m.material as THREE.Material, 'dispose'),
+    );
+    for (const he of zixiao.hotspotEntries) {
+      expect(interactables).toContain(he.hitMesh);
+      expect(zixiao.root.children).toContain(he.ringMesh);
+      expect(zixiao.root.children).toContain(he.hitMesh);
+    }
+
+    zixiao.dispose();
+
+    expect(ringGeoSpy).toHaveBeenCalledTimes(1);
+    for (const spy of [
+      ...ringMatSpies,
+      ...hitGeoSpies,
+      ...hitMatSpies,
+      ...detailGeoSpies,
+      ...detailMatSpies,
+    ]) {
+      expect(spy).toHaveBeenCalledTimes(1);
+    }
+    for (const he of zixiao.hotspotEntries) {
+      expect(interactables).not.toContain(he.hitMesh);
+      expect(zixiao.root.children).not.toContain(he.ringMesh);
+      expect(zixiao.root.children).not.toContain(he.hitMesh);
+    }
+    for (const m of detailMeshes) expect(zixiao.root.children).not.toContain(m);
+  });
 });
