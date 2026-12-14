@@ -260,7 +260,6 @@ body.inspecting .hair-btn.on .audio-led {
   background: var(--gold);
   box-shadow: 0 0 8px rgba(212, 175, 106, 0.72);
 }
-body.inspecting .hair-btn.gold-outline { color: var(--gold); }
 
 @media (max-width: 820px) {
   .inspect-left { left: calc(18px + env(safe-area-inset-left, 0px)); right: calc(18px + env(safe-area-inset-right, 0px)); width: auto; top: calc(74px + env(safe-area-inset-top, 0px)); }

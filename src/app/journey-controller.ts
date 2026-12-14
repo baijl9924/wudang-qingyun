@@ -223,7 +223,6 @@ export function createJourneyController({
   const enterBtn = byId<HTMLButtonElement>('enterBtn');
   const enterMutedBtn = byId<HTMLButtonElement>('enterMutedBtn');
   const replayIntroBtn = byId<HTMLButtonElement>('replayIntroBtn');
-  const routeBtn = byId<HTMLButtonElement>('routeBtn');
   const shichenEpilogueBtn = byId<HTMLButtonElement>('shichenEpilogueBtn');
 
   let disposed = false;
@@ -1576,7 +1575,6 @@ export function createJourneyController({
   listen(enterBtn, 'click', () => startPortalToInterlude({ withSound: true }));
   listen(enterMutedBtn, 'click', () => startPortalToInterlude({ withSound: false }));
   listen(replayIntroBtn, 'click', () => replayInterlude());
-  listen(routeBtn, 'click', () => scrollToEpilogue(false));
   listen(shichenEpilogueBtn, 'click', () => scrollToEpilogue(false));
 
   if (typeof document !== 'undefined') {
@@ -1641,9 +1639,7 @@ export function createJourneyController({
     keyStepFromDirection(direction, page, repeat);
   });
   const unsubJump = eventBus.on('journey:jump-requested', ({ targetP, source }) => {
-    if (source === 'route-btn') {
-      scrollToEpilogue(false);
-    } else if (source === 'ruler') {
+    if (source === 'ruler') {
       if (!state.runtime.entered || state.runtime.interludeActive || state.route.portalZooming) {
         return;
       }

@@ -16,7 +16,6 @@ body.locked, body.interlude-active { overscroll-behavior: none; background: #061
 body.locked #gl-stage { background: #06111e; }
 body.interlude-active { overflow: hidden; }
 body.locked .brand-mark, body:not(.locked) .hero-identity,
-body.locked #routeBtn svg, body:not(.locked) #routeBtn svg,
 body:not(.locked):not(:fullscreen) #entryScreen,
 body.locked #openingTrack, body.locked #epilogueSection,
 body.interlude-active #epilogueSection,
@@ -33,7 +32,7 @@ body.locked .top-bar {
   display: flex;
   align-items: center;
 }
-.hero-identity, body.locked #routeBtn, .hero-foot, .wdi-root { text-shadow: var(--pr-shadow); }
+.hero-identity, .hero-foot, .wdi-root { text-shadow: var(--pr-shadow); }
 .hero-identity {
   gap: 10px;
   color: var(--pr-ivory);
@@ -61,7 +60,7 @@ body.locked .top-bar {
   color: var(--pr-ivory);
 }
 .hero-identity .brand-dot { color: var(--gold); }
-body.locked #routeBtn, #entryScreen, .wdi-root button, .hero-veil button {
+#entryScreen, .wdi-root button, .hero-veil button {
   background: none;
   border: 0;
   font-family: var(--serif);
@@ -80,26 +79,9 @@ body.locked #routeBtn, #entryScreen, .wdi-root button, .hero-veil button {
   position: relative;
 }
 #entryScreen[aria-pressed=true] svg { transform: rotate(45deg) scale(.8); }
-#entryScreen::before {
-  position: absolute;
-  left: -11px;
-  height: 14px;
-  width: 1px;
-  background: currentColor;
-  opacity: .3;
-  content: "";
-}
-body.locked #routeBtn {
-  gap: 8px;
-  font-size: 13.5px;
-  font-weight: 400;
-  letter-spacing: .24em;
-  padding: 0 8px;
-  color: rgba(247, 241, 227, 0.84);
-}
-body.locked #routeBtn:hover, body.locked #entryScreen:hover,
+body.locked #entryScreen:hover,
 .hero-veil button:hover, .wdi-root button:hover { color: var(--pr-metal); }
-#routeBtn svg, #entryScreen svg, .wdi-root svg {
+#entryScreen svg, .wdi-root svg {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -532,9 +514,6 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   .hero-identity { gap: 8px; }
   .hero-seal { width: 26px; height: 26px; }
   .hero-brand-name { font-size: 13.5px; letter-spacing: 0.18em; margin-right: -0.18em; }
-  body.locked #routeBtn { font-size: 12.5px; padding: 0; letter-spacing: .16em; }
-  body.locked .top-actions { gap: 16px; }
-  #entryScreen::before { left: -4px; }
   .enter-chime-orb { width: 72px; height: 72px; }
   .enter-seal-main { font-size: 15.5px; letter-spacing: .36em; margin-right: -.36em; }
   .hero-foot { font-size: 11px; letter-spacing: .22em; }

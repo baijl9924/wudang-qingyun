@@ -883,7 +883,6 @@ function bootWudangApp(): void {
   const odoFillEl = byId('odoFill');
   const odoTagEl = byId('odoTag');
   const loadNoteEl = byId('loadNote');
-  const earlyRouteBtn = byId<HTMLButtonElement>('routeBtn');
 
   if (!stageEl) return;
   const stageRoot: HTMLElement = stageEl;
@@ -925,7 +924,6 @@ function bootWudangApp(): void {
 
   let rawLoadProgress = 0.0;
   let preloadTimedOut = false;
-  let pendingRouteJump = false;
   let mainLoopStarted = false;
   let backgroundHydrated = false;
   let deferredActsHydrated = false;
@@ -956,11 +954,6 @@ function bootWudangApp(): void {
   const desiredPosTmp = new THREE.Vector3();
   const desiredLookTmp = new THREE.Vector3();
   const sampleScratch: RouteSampleMutable = { pos: [0, 0, 0], look: [0, 0, 0], alt: 180 };
-
-  const onEarlyRouteClick = (): void => {
-    if (!journey) pendingRouteJump = true;
-  };
-  earlyRouteBtn?.addEventListener('click', onEarlyRouteClick);
 
   function triggerDeferredActsHydration(): void {
     if (deferredActsHydrated || store.state.runtime.pageDisposed) return;
@@ -2375,13 +2368,6 @@ function bootWudangApp(): void {
     materials.pointLightPool.update(camera.position, null);
     acts34Primed = true;
 
-    if (pendingRouteJump) {
-      pendingRouteJump = false;
-      journey.scrollToEpilogue(false);
-      handoffToMainLoop();
-      return;
-    }
-
     // Step 8: Wait ONLY for Core Entry Ready (Act 1 base textures + Prologue Pass-1 head plates)
     const isInterludeHeadReady = (): boolean => {
       const st = journey?.interlude.getState();
@@ -2481,7 +2467,6 @@ function bootWudangApp(): void {
       store.state.runtime.pageDisposed = true;
       stopPreloaderRaf();
       stopHeroBellVideo();
-      earlyRouteBtn?.removeEventListener('click', onEarlyRouteClick);
       window.removeEventListener('resize', onResize);
       unbindFullscreen();
       backgroundWarmupHandle?.cancel();
