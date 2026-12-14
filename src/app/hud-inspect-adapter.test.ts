@@ -397,4 +397,86 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
 
     adapter.dispose();
   });
+
+  it('hides #insHint on button-driven inspectables and shows a single cursor whisper only for window & taiji_cloud', () => {
+    createHudDomFixture();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('hover: hover'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    const eventBus = createAppEventBus();
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+    const canvas = document.createElement('canvas');
+    const renderer = { domElement: canvas } as unknown as THREE.WebGLRenderer;
+
+    const firstWin = WINDOWS[0]!;
+    const windowEntry: WindowEntry = {
+      win: firstWin,
+      group: new THREE.Group(),
+      basePos: new THREE.Vector3(0, 2, -10),
+      normal: new THREE.Vector3(0, 0, 1),
+      isPortal: false,
+      animVal: 1,
+    } as unknown as WindowEntry;
+
+    const zixiaoDiorama = {
+      censerPos: new THREE.Vector3(0, TERRACE2_Y + 0.06, -83.1),
+      hotspotEntries: [],
+      showDetailForHotspot: () => ({
+        camPos: new THREE.Vector3(0, TERRACE2_Y + 4, -85),
+        lookPos: new THREE.Vector3(0, TERRACE2_Y + 4, -95),
+      }),
+    } as unknown as ZixiaoRoyalPlaza;
+
+    const adapter = createHudInspectAdapter({
+      store,
+      eventBus,
+      camera,
+      renderer,
+      acts34: null,
+      zixiaoDiorama,
+      artifactGroup: new THREE.Group(),
+      windowEntries: [windowEntry],
+      interactables: [],
+      raycaster: new THREE.Raycaster(),
+      mirrorWater: {} as MirrorWaterSystem,
+      wudangAudio: createStubAudio(),
+    });
+
+    const insHint = document.getElementById('insHint')!;
+
+    // Button-driven inspectables: no duplicate left-side micro-hint
+    for (const openFn of [
+      () => adapter.inspectArtifact(),
+      () => adapter.inspectDragon(),
+      () => adapter.inspectGoldenHall(),
+      () => adapter.inspectTaijiMaster(),
+      () => adapter.inspectFeishu(),
+      () => adapter.inspectXuanwu(),
+      () => adapter.inspectZixiaoCenser(),
+      () => adapter.inspectZixiaoHotspot(ZIXIAO_HOTSPOTS[0]!),
+    ]) {
+      openFn();
+      expect(insHint.hidden).toBe(true);
+      expect(insHint.textContent).toBe('');
+    }
+
+    // Cursor-interactive inspectables: crisp single-line whisper (zero <br>, no button/ESC duplication)
+    adapter.inspectWindow(firstWin);
+    expect(insHint.hidden).toBe(false);
+    expect(insHint.textContent).toBe('移动光标可微倾细察景深');
+    expect(insHint.querySelector('br')).toBeNull();
+
+    adapter.inspectTaijiCloud();
+    expect(insHint.hidden).toBe(false);
+    expect(insHint.textContent).toBe('移动光标可拨开拱门云幕');
+    expect(insHint.querySelector('br')).toBeNull();
+
+    adapter.dispose();
+  });
 });

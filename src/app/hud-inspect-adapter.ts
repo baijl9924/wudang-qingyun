@@ -129,92 +129,27 @@ type InspectMetaTuple = readonly [
   seal: string,
   idxLabel: string,
   idxNumRaw: string,
-  hintLine1: string,
-  hintLine2: string,
+  hint: string,
   actionLabel: string,
 ];
 
 const INSPECT_META: Readonly<Record<InspectKind, InspectMetaTuple>> = {
-  artifact: [
-    '构',
-    '榫卯力学原理示意',
-    '3D · 全木榫卯',
-    '点击下方可动态拆解十二道全木交错梁枋',
-    '轻滚滚轮或按 ESC 返回云道',
-    '',
-  ],
-  dragon: [
-    '香',
-    '元代绝壁石雕圣迹',
-    '实景 · 元代龙梁',
-    '绝壁岚烟渐起，近观元代悬崖雕龙石梁',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再起绝壁云烟',
-  ],
-  golden_hall: [
-    '鼎',
-    '大岳太和宫金殿',
-    '金殿 · 天柱绝顶',
-    '近观永乐铜铸鎏金重檐庑殿与金顶云海',
-    '轻滚滚轮或按 ESC 返回云道',
-    '',
-  ],
-  taiji_master: [
-    '势',
-    '云海借景 · 太极宗师',
-    '云海 · 云深见势',
-    '回望游廊左侧孤崖墨松间宗师起势，点击下方可再引云手山岚',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再观宗师云手',
-  ],
+  artifact: ['构', '榫卯力学原理示意', '3D · 全木榫卯', '', ''],
+  dragon: ['香', '元代绝壁石雕圣迹', '实景 · 元代龙梁', '', '再起绝壁云烟'],
+  golden_hall: ['鼎', '大岳太和宫金殿', '金殿 · 天柱绝顶', '', ''],
+  taiji_master: ['势', '云海借景 · 太极宗师', '云海 · 云深见势', '', '再观宗师云手'],
   taiji_cloud: [
     '极',
     '非遗武当 · 太极拨云',
     '云幕 · 太极拨云',
-    '移动八卦光标可旋开拱门云幕、感悟以柔克刚',
-    '轻滚滚轮或按 ESC 返回云道',
+    '移动光标可拨开拱门云幕',
     '轻拨太极云幕',
   ],
-  feishu: [
-    '福',
-    '红白鼯鼠 · 灵鼯掠云',
-    '生灵 · 福鼠临崖',
-    '红白鼯鼠正于南岩绝壁苍松间栖息跃翔，点击下方可再引灵鼯掠云',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再引灵鼯掠云',
-  ],
-  xuanwu: [
-    '玄',
-    '真武护山 · 玄墨龟蛇',
-    '云穹 · 玄武既济',
-    '仰观浓淡玄墨云塑龟蛇与天镜倒影水火既济',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再观玄武云显',
-  ],
-  zixiao_hotspot: [
-    '殿',
-    '紫霄大殿 · 局部精赏',
-    '',
-    '已聚焦大殿建筑局部并展开高清细部实拍',
-    '左右切换殿宇三景 · 轻滚或 ESC 返回广场',
-    '重绘丹青',
-  ],
-  zixiao_censer: [
-    '鼎',
-    '紫霄崇台 · 丹墀宝鼎',
-    '广场 · 崇台宝鼎',
-    '崇台清烟徐徐升起，仰望重檐紫霄大殿',
-    '轻滚滚轮或按 ESC 返回广场',
-    '再起崇台清烟',
-  ],
-  window: [
-    '赏',
-    '武当实景鉴赏',
-    '',
-    '移动八卦光标可微倾画框并流光细察',
-    '左右键切换画窗 · 轻滚或 ESC 返回',
-    '重绘丹青',
-  ],
+  feishu: ['福', '红白鼯鼠 · 灵鼯掠云', '生灵 · 福鼠临崖', '', '再引灵鼯掠云'],
+  xuanwu: ['玄', '真武护山 · 玄墨龟蛇', '云穹 · 玄武既济', '', '再观玄武云显'],
+  zixiao_hotspot: ['殿', '紫霄大殿 · 局部精赏', '', '', '重绘丹青'],
+  zixiao_censer: ['鼎', '紫霄崇台 · 丹墀宝鼎', '广场 · 崇台宝鼎', '', '再起崇台清烟'],
+  window: ['赏', '武当实景鉴赏', '', '移动光标可微倾细察景深', '重绘丹青'],
 };
 
 const WONDER_TOAST_MAP: Readonly<Record<string, string>> = {
@@ -495,7 +430,7 @@ export function createHudInspectAdapter({
   ): void {
     const parts = info.title.split('·').map((s) => s.trim());
     const meta = INSPECT_META[kind] ?? INSPECT_META.window;
-    const [seal, idxLabel, idxNumRaw, hintLine1, hintLine2, actionLabel] = meta;
+    const [seal, idxLabel, idxNumRaw, hint, actionLabel] = meta;
     const totalCount = kind === 'zixiao_hotspot' ? ZIXIAO_HOTSPOTS.length : WINDOWS.length;
     const idxNum =
       idxNumRaw ||
@@ -514,14 +449,9 @@ export function createHudInspectAdapter({
     if (insIndexNumEl) insIndexNumEl.textContent = idxNum;
 
     const isAct1Win = kind === 'window' && info.actId === 'act1';
-    if (insHintEl && typeof document !== 'undefined') {
-      const h1 = isAct1Win ? '推开雕花格扇拨云见山，移动八卦光标可察 2.5D 景深' : hintLine1;
-      const h2 = isAct1Win ? '左右键切换画窗 · 轻滚或 ESC 返回' : hintLine2;
-      insHintEl.replaceChildren(
-        document.createTextNode(h1),
-        document.createElement('br'),
-        document.createTextNode(h2),
-      );
+    if (insHintEl) {
+      insHintEl.textContent = hint;
+      insHintEl.hidden = !hint;
     }
 
     const canStep = kind === 'window' || kind === 'zixiao_hotspot';

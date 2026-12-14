@@ -92,10 +92,13 @@
 }
 .ins-hint-micro {
   font-size: 11px;
-  letter-spacing: 1.4px;
-  color: rgba(235, 204, 134, 0.92);
+  letter-spacing: 1.6px;
+  color: rgba(246, 241, 231, 0.62);
   text-shadow: 0 1px 12px rgba(8, 12, 18, 0.90);
-  line-height: 1.7;
+  line-height: 1.6;
+}
+.ins-hint-micro[hidden] {
+  display: none;
 }
 
 .inspect-right {
