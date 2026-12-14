@@ -375,6 +375,17 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
     expect(sealRitualSrc).toContain('AUTO_COMMIT_AFTER_FULL_MS = 1150');
   });
 
+  it('keeps the software-GL 0.75 pixel-ratio cap in both vitrine init and resize paths', () => {
+    // jsdom has no WebGL, so pin the cap policy statically: every
+    // setPixelRatio call site in vitrine-studio must honor isSoftwareGL,
+    // otherwise ResizeObserver's initial callback drops the 0.75 cap.
+    const studioSrc = fs.readFileSync(path.join(EPILOGUE_ROOT, 'lib/vitrine-studio.ts'), 'utf8');
+    const normalized = studioSrc.replace(/\s+/g, ' ');
+    expect(normalized).toContain('const dprCap = isSoftwareGL ? 0.75');
+    // Init path caps software GL inline in the setPixelRatio call.
+    expect(studioSrc).toContain('isSoftwareGL ? Math.min(dpr, 0.75)');
+  });
+
   it('mounts atelier, runs 1.2s gather-qi seal ritual, renders 34-view gallery, 5-volume routes & 5-figurine vitrine', async () => {
     createEpilogueDomFixture();
     stubCanvas2D();
