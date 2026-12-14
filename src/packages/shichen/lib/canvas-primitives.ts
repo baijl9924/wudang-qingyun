@@ -421,13 +421,24 @@ export function drawCloudWonderCachets(
     ctx.lineWidth = Math.max(1.1, 1.3 * sc);
     ctx.lineCap = 'round';
     if (id === 'feishu_nanyan') {
-      // Gliding flying squirrel silhouette (winged diamond + curled tail)
+      // Gliding flying squirrel silhouette (winged diamond + tiny ear notches + curled S-tail)
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.46);
       ctx.quadraticCurveTo(r * 0.36, -r * 0.3, r * 0.4, -r * 0.04);
       ctx.quadraticCurveTo(r * 0.14, -r * 0.06, 0, r * 0.08);
       ctx.quadraticCurveTo(-r * 0.14, -r * 0.06, -r * 0.4, -r * 0.04);
       ctx.quadraticCurveTo(-r * 0.36, -r * 0.3, 0, -r * 0.46);
+      // Tiny ear notches flanking the head
+      ctx.moveTo(-r * 0.09, -r * 0.41);
+      ctx.lineTo(-r * 0.15, -r * 0.54);
+      ctx.lineTo(-r * 0.04, -r * 0.45);
+      ctx.moveTo(r * 0.09, -r * 0.41);
+      ctx.lineTo(r * 0.15, -r * 0.54);
+      ctx.lineTo(r * 0.04, -r * 0.45);
+      // Curled S-tail trailing beneath the right wing
+      ctx.moveTo(0, r * 0.08);
+      ctx.bezierCurveTo(r * 0.07, r * 0.17, r * 0.22, r * 0.16, r * 0.28, r * 0.08);
+      ctx.bezierCurveTo(r * 0.33, r * 0.01, r * 0.26, -r * 0.03, r * 0.22, r * 0.03);
       ctx.stroke();
     } else if (id === 'taiji_cloud') {
       const tr = r * 0.25;
@@ -600,6 +611,7 @@ export function drawVerticalText(
   stepY: number,
 ): number {
   const chars = Array.from(String(text || ''));
+  ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   chars.forEach((ch, idx) => {
@@ -617,6 +629,7 @@ export function drawVerticalText(
       ctx.fillText(ch, cx, y);
     }
   });
+  ctx.restore();
   return topY + chars.length * stepY;
 }
 

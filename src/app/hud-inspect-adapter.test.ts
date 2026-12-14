@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SpatialAudioEngine } from '../packages/audio';
 import type { WindowEntry, ZixiaoRoyalPlaza } from '../packages/sanctuary';
-import { TERRACE2_Y, WINDOWS, ZIXIAO_HOTSPOTS } from '../packages/topography';
+import { TERRACE2_Y, WINDOWS, ZIXIAO_HOTSPOTS, redWallCenterX } from '../packages/topography';
 import type { MirrorWaterSystem } from '../packages/water';
 import { createAppEventBus } from './event-bus';
-import { createHudInspectAdapter } from './hud-inspect-adapter';
+import { createHudInspectAdapter, isPointInTerraceWater } from './hud-inspect-adapter';
 import { createAppStore } from './store';
 
 function createHudDomFixture(): void {
@@ -238,6 +238,162 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
       expect(Number(hb.style.opacity)).toBeGreaterThan(0.8);
       expect(hb.classList.contains('is-live')).toBe(true);
     }
+
+    adapter.dispose();
+  });
+
+  it('guards Terrace 1-4 water hits accurately on both pointermove ripples and pointerup splashes, clamps hoverPill, and clears stale hover on inspect/scroll', () => {
+    createHudDomFixture();
+
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('hover: hover'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    // Pure boundary checks for isPointInTerraceWater
+    expect(isPointInTerraceWater(1, 0, -20)).toBe(true);
+    expect(isPointInTerraceWater(1, -3.7, -20)).toBe(false);
+    expect(isPointInTerraceWater(1, -3.9, -20)).toBe(false);
+    const zCurve = -40;
+    const redWallLimit = redWallCenterX(zCurve) - 0.39;
+    expect(isPointInTerraceWater(1, redWallLimit - 0.05, zCurve)).toBe(true);
+    expect(isPointInTerraceWater(1, redWallLimit + 0.05, zCurve)).toBe(false);
+    expect(isPointInTerraceWater(2, 0, -76)).toBe(true);
+    expect(isPointInTerraceWater(2, 7.2, -76)).toBe(false);
+    expect(isPointInTerraceWater(3, 0, -140)).toBe(true);
+    expect(isPointInTerraceWater(3, -4.15, -140)).toBe(false);
+    expect(isPointInTerraceWater(3, 4.3, -140)).toBe(false);
+    expect(isPointInTerraceWater(4, 0, -206.2)).toBe(true);
+    expect(isPointInTerraceWater(4, 21.5, -206.2)).toBe(false);
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    store.state.camera.simTime = 1.0;
+
+    const eventBus = createAppEventBus();
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+    camera.position.set(0, 1.5, -10);
+    camera.lookAt(0, 1.5, -30);
+    camera.updateMatrixWorld();
+
+    const canvas = document.createElement('canvas');
+    const renderer = { domElement: canvas } as unknown as THREE.WebGLRenderer;
+
+    const hitPlane1 = new THREE.Mesh();
+    const activeMirror = { yPos: 0 };
+    const triggerRipple = vi.fn();
+    const spawnWaterClickFX = vi.fn();
+    const mirrorWater = {
+      getActiveTerraceIdx: vi.fn(() => 1),
+      getActiveMirrorByIdx: vi.fn(() => activeMirror),
+      hitPlanes: [hitPlane1, new THREE.Mesh(), new THREE.Mesh(), new THREE.Mesh()],
+      triggerRipple,
+      spawnWaterClickFX,
+    } as unknown as MirrorWaterSystem;
+
+    const interactable = new THREE.Mesh();
+    interactable.userData = { kind: 'artifact' };
+
+    let nextWaterPt: THREE.Vector3 | null = null;
+    let nextInteractHit = false;
+    const raycaster = {
+      setFromCamera: vi.fn(),
+      intersectObject: vi.fn(() =>
+        nextWaterPt ? [{ point: nextWaterPt, distance: 10, object: hitPlane1 }] : [],
+      ),
+      intersectObjects: vi.fn(() =>
+        nextInteractHit
+          ? [{ point: new THREE.Vector3(0, 1, -15), distance: 5, object: interactable }]
+          : [],
+      ),
+    } as unknown as THREE.Raycaster;
+
+    const adapter = createHudInspectAdapter({
+      store,
+      eventBus,
+      camera,
+      renderer,
+      acts34: null,
+      artifactGroup: new THREE.Group(),
+      windowEntries: [],
+      interactables: [interactable],
+      raycaster,
+      mirrorWater,
+      wudangAudio: createStubAudio(),
+    });
+
+    const fireMove = (x: number, y: number): void => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent;
+      Object.defineProperty(ev, 'clientX', { value: x });
+      Object.defineProperty(ev, 'clientY', { value: y });
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' });
+      Object.defineProperty(ev, 'target', { value: canvas });
+      window.dispatchEvent(ev);
+    };
+    const fireUp = (x: number, y: number): void => {
+      const ev = new Event('pointerup', { bubbles: true }) as PointerEvent;
+      Object.defineProperty(ev, 'clientX', { value: x });
+      Object.defineProperty(ev, 'clientY', { value: y });
+      canvas.dispatchEvent(ev);
+    };
+
+    // Dry bluestone curb on Terrace 1 (x = -3.95) must NOT trigger hover ripple OR click splash
+    nextWaterPt = new THREE.Vector3(-3.95, 0, -20);
+    fireMove(200, 300);
+    adapter.updateFloatingArtworkLabels();
+    expect(triggerRipple).not.toHaveBeenCalled();
+    fireUp(200, 300);
+    expect(spawnWaterClickFX).not.toHaveBeenCalled();
+
+    // Valid Terrace 1 water interior triggers both hover ripple and click splash
+    nextWaterPt = new THREE.Vector3(0.5, 0, -20);
+    store.state.camera.simTime = 2.0;
+    fireMove(210, 300);
+    adapter.updateFloatingArtworkLabels();
+    expect(triggerRipple).toHaveBeenCalledTimes(1);
+    fireUp(210, 300);
+    expect(spawnWaterClickFX).toHaveBeenCalledTimes(1);
+
+    // Hover pill clamps vertical position within [36, winH - 36]
+    nextInteractHit = true;
+    fireMove(300, 4);
+    adapter.updateFloatingArtworkLabels();
+    const hoverPill = document.getElementById('hoverPill')!;
+    expect(store.state.interaction.hoveredObj).toBe(interactable);
+    expect(hoverPill.style.top).toBe('36px');
+
+    fireMove(300, window.innerHeight - 2);
+    adapter.updateFloatingArtworkLabels();
+    expect(hoverPill.style.top).toBe(`${window.innerHeight - 36}px`);
+
+    // Scrolling camera materially clears stale hoveredObj without emitting phantom hover ripples
+    nextInteractHit = false;
+    store.state.camera.simTime = 3.0;
+    camera.position.z = -12.0;
+    store.state.route.currentP = 0.25;
+    adapter.updateFloatingArtworkLabels();
+    expect(store.state.interaction.hoveredObj).toBeNull();
+    expect(hoverPill.classList.contains('show')).toBe(false);
+    expect(triggerRipple).toHaveBeenCalledTimes(1);
+
+    // beginInspect() and closeDrawer() clear hoveredObj and reset canvas cursor to 'default'
+    nextInteractHit = true;
+    fireMove(300, 200);
+    adapter.updateFloatingArtworkLabels();
+    expect(store.state.interaction.hoveredObj).toBe(interactable);
+    expect(canvas.style.cursor).toBe('pointer');
+
+    adapter.inspectArtifact();
+    expect(store.state.interaction.hoveredObj).toBeNull();
+    expect(canvas.style.cursor).toBe('default');
+
+    store.state.interaction.hoveredObj = interactable;
+    canvas.style.cursor = 'pointer';
+    adapter.closeDrawer();
+    expect(store.state.interaction.hoveredObj).toBeNull();
+    expect(canvas.style.cursor).toBe('default');
 
     adapter.dispose();
   });

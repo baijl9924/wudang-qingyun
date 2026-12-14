@@ -23,6 +23,7 @@ import {
   ZIXIAO_CENSER_INFO,
   ZIXIAO_HOTSPOTS,
   isPointInTerrace1Water,
+  redWallCenterX,
   type CorridorWindow,
   type ZixiaoHotspot,
 } from '../packages/topography';
@@ -242,6 +243,33 @@ const KIND_ID_MAP: Readonly<Record<string, string>> = {
   xuanwu: XUANWU_INFO.id,
   zixiao_censer: ZIXIAO_CENSER_INFO.id,
 };
+
+export interface SummitPoolBounds {
+  readonly centerZ?: number;
+  readonly rimRadius?: number;
+}
+
+/** Shared accurate water basin interior check for hover ripples and click splashes across Terraces 1-4. */
+export function isPointInTerraceWater(
+  tIdx: number,
+  x: number,
+  z: number,
+  summitPool?: SummitPoolBounds,
+): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  if (tIdx === 1) {
+    return isPointInTerrace1Water(x, z) && x > -3.7 && x < redWallCenterX(z) - 0.39;
+  }
+  if (tIdx === 2) {
+    return x > -7.0 && x < 7.0 && z < -67.5 && z > -85.3;
+  }
+  if (tIdx === 3) {
+    return x > -4.12 && x < 4.28 && z < -121.2 && z > -162.0;
+  }
+  const centerZ = summitPool?.centerZ ?? -206.2;
+  const rimR = summitPool?.rimRadius ?? 22.0;
+  return Math.hypot(x, z - centerZ) < rimR - 0.6;
+}
 
 function createFloatTagButton(titleText: string, subText: string): HTMLButtonElement {
   const el = document.createElement('button');
@@ -541,9 +569,12 @@ export function createHudInspectAdapter({
     mirrorWater.ancientMirror?.cancelDemo?.(true);
     state.route.wheelExitGuard =
       typeof performance !== 'undefined' ? performance.now() : Date.now();
+    state.interaction.hoveredObj = null;
+    if (renderer.domElement) renderer.domElement.style.cursor = 'default';
     state.interaction.inspecting = target;
     populateInspectStage(info, { kind, winIdx });
     hoverPill?.classList.remove('show');
+    baguaCursor.invalidateHudCache();
     eventBus.emit('inspect:opened', { target });
   }
 
@@ -813,7 +844,15 @@ export function createHudInspectAdapter({
   function closeDrawer(): void {
     const wasOpen = Boolean(state.interaction.inspecting);
     state.interaction.inspecting = null;
+    state.interaction.hoveredObj = null;
     state.interaction.beamsExploded = false;
+    hoverPill?.classList.remove('show');
+    if (renderer.domElement) renderer.domElement.style.cursor = 'default';
+    if (pendingPointer.hasPointer) {
+      pendingPointer.dirty = true;
+      pendingPointer.fromMove = false;
+    }
+    baguaCursor.invalidateHudCache();
     if (inspectFocusRaf && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(inspectFocusRaf);
       inspectFocusRaf = 0;
@@ -1045,11 +1084,31 @@ export function createHudInspectAdapter({
   }
 
   const visibleInteractables: THREE.Object3D[] = [];
-  const pendingPointer = { x: 0, y: 0, dirty: false, onCanvas: true, pointerType: 'mouse' };
+  const pendingPointer = {
+    x: 0,
+    y: 0,
+    dirty: false,
+    fromMove: false,
+    hasPointer: false,
+    onCanvas: true,
+    pointerType: 'mouse',
+  };
+  const lastHoverCamPos = new THREE.Vector3();
+  const lastHoverCamQuat = new THREE.Quaternion();
+  let lastHoverRouteP = Number.NaN;
+
+  function checkWaterPoint(tIdx: number, x: number, z: number): boolean {
+    return isPointInTerraceWater(tIdx, x, z, {
+      centerZ: acts34?.SUMMIT_CENTER_Z,
+      rimRadius: acts34?.RIM_RADIUS,
+    });
+  }
 
   function processPendingPointer(): void {
     if (!pendingPointer.dirty) return;
+    const isMoveOrigin = pendingPointer.fromMove;
     pendingPointer.dirty = false;
+    pendingPointer.fromMove = false;
     if (
       !state.runtime.entered ||
       state.runtime.interludeActive ||
@@ -1061,9 +1120,13 @@ export function createHudInspectAdapter({
     }
 
     raycaster.setFromCamera(state.interaction.mouseNdc, camera);
-    const tIdx = getActiveTerraceIdx(camera.position.z);
-    const activeMirror = getActiveMirrorByIdx(tIdx);
-    const activeHit = hitPlanes[tIdx - 1];
+    const hasWaterHit =
+      typeof getActiveTerraceIdx === 'function' &&
+      typeof getActiveMirrorByIdx === 'function' &&
+      Array.isArray(hitPlanes);
+    const tIdx = hasWaterHit ? getActiveTerraceIdx(camera.position.z) : 1;
+    const activeMirror = hasWaterHit ? getActiveMirrorByIdx(tIdx) : null;
+    const activeHit = hasWaterHit ? hitPlanes[tIdx - 1] : null;
     const wh = activeHit ? raycaster.intersectObject(activeHit) : [];
 
     if (state.interaction.inspecting) {
@@ -1081,9 +1144,20 @@ export function createHudInspectAdapter({
       52,
     );
     const firstWaterHit = wh[0];
-    if (firstWaterHit && pendingPointer.onCanvas && pendingPointer.pointerType !== 'touch') {
+    if (
+      firstWaterHit &&
+      activeMirror &&
+      pendingPointer.onCanvas &&
+      pendingPointer.pointerType !== 'touch' &&
+      checkWaterPoint(tIdx, firstWaterHit.point.x, firstWaterHit.point.z)
+    ) {
       state.interaction.cursorWorld.copy(firstWaterHit.point);
-      if (!firstHit && state.camera.simTime - lastRippleTs > 0.18) {
+      if (
+        isMoveOrigin &&
+        !firstHit &&
+        typeof triggerRipple === 'function' &&
+        state.camera.simTime - lastRippleTs > 0.18
+      ) {
         triggerRipple(
           activeMirror,
           state.interaction.cursorWorld.x,
@@ -1098,6 +1172,9 @@ export function createHudInspectAdapter({
     if (firstHit) {
       const hitObj = firstHit.object;
       state.interaction.hoveredObj = hitObj;
+      lastHoverCamPos.copy(camera.position);
+      lastHoverCamQuat.copy(camera.quaternion);
+      lastHoverRouteP = state.route.currentP;
       if (renderer.domElement) renderer.domElement.style.cursor = 'pointer';
       const ud = hitObj.userData as InteractableUserData;
       const k = ud.kind ?? '';
@@ -1113,9 +1190,11 @@ export function createHudInspectAdapter({
         hoverSub.textContent = '点击水墨细赏实拍与建筑解读';
       }
       if (hoverPill) {
-        hoverPill.style.left = `${pendingPointer.x}px`;
-        hoverPill.style.top = `${pendingPointer.y}px`;
         const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+        const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+        const clampedY = Math.max(36, Math.min(Math.max(36, winH - 36), pendingPointer.y));
+        hoverPill.style.left = `${pendingPointer.x}px`;
+        hoverPill.style.top = `${clampedY}px`;
         hoverPill.classList.toggle('flip-left', pendingPointer.x > winW - 260);
         hoverPill.classList.add('show');
       }
@@ -1136,6 +1215,8 @@ export function createHudInspectAdapter({
       pendingPointer.y = e.clientY;
       pendingPointer.onCanvas = e.target === renderer.domElement;
       pendingPointer.pointerType = e.pointerType || 'mouse';
+      pendingPointer.hasPointer = true;
+      pendingPointer.fromMove = true;
       pendingPointer.dirty = true;
     });
   }
@@ -1180,33 +1261,27 @@ export function createHudInspectAdapter({
         return;
       }
 
-      const tIdx = getActiveTerraceIdx(camera.position.z);
-      const activeMirror = getActiveMirrorByIdx(tIdx);
-      const activeHit = hitPlanes[tIdx - 1];
-      const wh = activeHit ? raycaster.intersectObject(activeHit) : [];
-      const firstWater = wh[0];
-      if (firstWater && firstWater.distance < 65) {
-        const pt = firstWater.point;
-        let inWater = false;
-        if (tIdx === 1) {
-          inWater = isPointInTerrace1Water(pt.x, pt.z);
-        } else if (tIdx === 2) {
-          inWater = pt.x > -7.0 && pt.x < 7.0 && pt.z < -67.5 && pt.z > -85.3;
-        } else if (tIdx === 3) {
-          inWater = pt.x > -4.6 && pt.x < 4.8 && pt.z < -121.2 && pt.z > -162.0;
-        } else {
-          const centerZ = acts34?.SUMMIT_CENTER_Z ?? -206.2;
-          const rimR = acts34?.RIM_RADIUS ?? 22.0;
-          inWater = Math.hypot(pt.x, pt.z - centerZ) < rimR - 0.6;
-        }
-        if (inWater) {
-          const playAudio = mirrorWater.ancientMirror
-            ? mirrorWater.ancientMirror.shouldPlayClickAudio(state.camera.simTime)
-            : true;
-          spawnWaterClickFX(pt.x, activeMirror.yPos, pt.z, activeMirror, state.camera.simTime, {
-            revealAncient: tIdx === 1,
-            playAudio,
-          });
+      if (
+        typeof getActiveTerraceIdx === 'function' &&
+        typeof getActiveMirrorByIdx === 'function' &&
+        Array.isArray(hitPlanes)
+      ) {
+        const tIdx = getActiveTerraceIdx(camera.position.z);
+        const activeMirror = getActiveMirrorByIdx(tIdx);
+        const activeHit = hitPlanes[tIdx - 1];
+        const wh = activeHit ? raycaster.intersectObject(activeHit) : [];
+        const firstWater = wh[0];
+        if (firstWater && firstWater.distance < 65) {
+          const pt = firstWater.point;
+          if (checkWaterPoint(tIdx, pt.x, pt.z) && typeof spawnWaterClickFX === 'function') {
+            const playAudio = mirrorWater.ancientMirror
+              ? mirrorWater.ancientMirror.shouldPlayClickAudio(state.camera.simTime)
+              : true;
+            spawnWaterClickFX(pt.x, activeMirror.yPos, pt.z, activeMirror, state.camera.simTime, {
+              revealAncient: tIdx === 1,
+              playAudio,
+            });
+          }
         }
       }
     } else {
@@ -1346,6 +1421,22 @@ export function createHudInspectAdapter({
   const hallFallbackPos = new THREE.Vector3(0, TERRACE4_Y, -232.8);
 
   function updateFloatingArtworkLabels(): void {
+    if (state.interaction.hoveredObj && !pendingPointer.dirty) {
+      const camMoved =
+        camera.position.distanceToSquared(lastHoverCamPos) > 0.0025 ||
+        Math.abs(camera.quaternion.dot(lastHoverCamQuat)) < 0.99998 ||
+        Math.abs(state.route.currentP - lastHoverRouteP) > 0.0005;
+      if (camMoved) {
+        if (pendingPointer.hasPointer) {
+          pendingPointer.dirty = true;
+          pendingPointer.fromMove = false;
+        } else {
+          state.interaction.hoveredObj = null;
+          hoverPill?.classList.remove('show');
+          if (renderer.domElement) renderer.domElement.style.cursor = 'default';
+        }
+      }
+    }
     processPendingPointer();
     if (!floatLabelsEl) return;
     const show = Boolean(

@@ -369,7 +369,9 @@
   .shichen-modal.from-seal .sh-backdrop {
     animation: none;
   }
-  .sh-qi-ring,
+  .sh-qi-ring {
+    transform: translate(-50%, -50%);
+  }
   .sh-qi-mist-veil {
     transform: none;
   }
@@ -436,7 +438,11 @@ body.lightbox-open {
   justify-content: center;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(clamp(16px, 2.6vw, 34px) + env(safe-area-inset-top, 0px)) clamp(16px, 2.6vw, 34px) calc(clamp(16px, 2.6vw, 34px) + env(safe-area-inset-bottom, 0px));
+  padding:
+    calc(clamp(16px, 2.6vw, 34px) + env(safe-area-inset-top, 0px))
+    calc(clamp(16px, 2.6vw, 34px) + env(safe-area-inset-right, 0px))
+    calc(clamp(16px, 2.6vw, 34px) + env(safe-area-inset-bottom, 0px))
+    calc(clamp(16px, 2.6vw, 34px) + env(safe-area-inset-left, 0px));
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -542,7 +548,11 @@ body.lightbox-open {
   -webkit-user-select: none;
   cursor: grab;
 }
-.sh-card-stage.is-dragging {
+.sh-card-stage.is-seal-hover {
+  cursor: pointer;
+}
+.sh-card-stage.is-dragging,
+.sh-card-stage.is-dragging * {
   cursor: grabbing;
 }
 .sh-card-floor-glow {
@@ -1130,6 +1140,10 @@ body.lightbox-open {
   touch-action: pan-y;
   cursor: grab;
 }
+.wcat-stage.is-drag,
+.wcat-stage.is-drag * {
+  cursor: grabbing;
+}
 .wcat-row {
   position: absolute;
   inset: 0;
@@ -1157,6 +1171,9 @@ body.lightbox-open {
   will-change: transform, opacity;
   pointer-events: auto;
   cursor: pointer;
+}
+.wcat-card.is-center {
+  cursor: zoom-in;
 }
 .wcat-plate {
   position: relative;
@@ -1275,6 +1292,9 @@ body.lightbox-open {
   cursor: pointer;
   touch-action: none;
 }
+.wcat-ruler.is-drag {
+  cursor: grabbing;
+}
 .wcat-comb {
   position: absolute;
   left: 0;
@@ -1301,6 +1321,7 @@ body.lightbox-open {
   top: var(--ch);
   height: 1px;
   background: rgba(246, 241, 231, 0.20);
+  pointer-events: none;
 }
 .wcat-ruler-pos {
   position: absolute;
@@ -1762,7 +1783,11 @@ body.lightbox-open {
   justify-content: center;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(24px + env(safe-area-inset-top, 0px)) clamp(16px, 3vw, 28px) calc(24px + env(safe-area-inset-bottom, 0px));
+  padding:
+    calc(24px + env(safe-area-inset-top, 0px))
+    calc(clamp(16px, 3vw, 28px) + env(safe-area-inset-right, 0px))
+    calc(24px + env(safe-area-inset-bottom, 0px))
+    calc(clamp(16px, 3vw, 28px) + env(safe-area-inset-left, 0px));
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -1855,6 +1880,7 @@ body.lightbox-open {
   .epi-fin-btn,
   .wcat-ch-btn,
   .sh-quick-btn,
+  .sh-save-close,
   .epi-lb-nav button,
   .hair-btn {
     min-height: 44px;
@@ -1924,7 +1950,7 @@ body.lightbox-open {
   .alt-num { font-size: 10.5px; letter-spacing: 1.2px; }
   .alt-place { font-size: 9.5px; letter-spacing: 1px; }
   .alt-track { gap: 2px; padding-right: 10px; }
-  .alt-stop {
+  .alt-ruler.visible .alt-stop {
     font-size: 0;
     letter-spacing: 0;
     width: 44px;
@@ -1932,7 +1958,6 @@ body.lightbox-open {
     padding: 0;
     opacity: 1 !important;
     transform: none !important;
-    pointer-events: auto !important;
   }
   .alt-ruler .alt-stop,
   .alt-ruler.awake .alt-stop.active,
@@ -1963,7 +1988,11 @@ body.lightbox-open {
   justify-content: center;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  padding:
+    calc(18px + env(safe-area-inset-top, 0px))
+    calc(16px + env(safe-area-inset-right, 0px))
+    calc(18px + env(safe-area-inset-bottom, 0px))
+    calc(16px + env(safe-area-inset-left, 0px));
   background: rgba(10, 14, 20, 0.86);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
@@ -2012,6 +2041,12 @@ body.lightbox-open {
   font-size: 11px;
   letter-spacing: 1.5px;
   cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+}
+.sh-save-close:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(212, 175, 106, 0.10);
 }
 .sh-save-img {
   display: block;

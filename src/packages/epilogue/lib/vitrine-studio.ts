@@ -1237,7 +1237,11 @@ export function createVitrineStudio({
       const rh = Math.max(240, canvasWrap.clientHeight || 440);
       const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
       const winDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-      const dprCap = /Android|iPhone|iPad|iPod/i.test(ua) || winW < 820 ? 1.5 : 2;
+      const dprCap = isSoftwareGL
+        ? 0.75
+        : /Android|iPhone|iPad|iPod/i.test(ua) || winW < 820
+          ? 1.5
+          : 2;
       renderer.setPixelRatio(Math.min(winDpr, dprCap));
       camera.aspect = rw / rh;
       camera.updateProjectionMatrix();

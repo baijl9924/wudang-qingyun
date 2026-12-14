@@ -624,10 +624,12 @@ export function renderPostcardBack(
     );
   }
 
+  const rMaxW = rRight - rLeft;
   ctx.fillStyle = pal.accentColor;
   ctx.font = `700 ${Math.round(14.5 * sc)}px ${FONT_SANS}`;
   ctx.textAlign = 'left';
-  ctx.fillText('FROM  ·  湖北十堰武当山', rLeft, rTopY - Math.round(62 * sc));
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('FROM  ·  湖北十堰武当山', rLeft, rTopY - Math.round(62 * sc), rMaxW);
 
   const postalLines = [
     {
@@ -661,11 +663,11 @@ export function renderPostcardBack(
 
     ctx.fillStyle = '#5C5449';
     ctx.font = `500 ${Math.round(12.5 * sc)}px ${FONT_SANS}`;
-    ctx.fillText(row.label, rLeft, ry - Math.round(40 * sc));
+    ctx.fillText(row.label, rLeft, ry - Math.round(40 * sc), rMaxW);
 
     ctx.fillStyle = row.color;
     ctx.font = row.font;
-    ctx.fillText(row.text, rLeft, ry - Math.round(12 * sc));
+    ctx.fillText(row.text, rLeft, ry - Math.round(12 * sc), rMaxW);
   });
 
   const mottoY = rTopY + 3 * rStep - Math.round(4 * sc);
@@ -679,7 +681,12 @@ export function renderPostcardBack(
   );
   ctx.fillStyle = '#4B4338';
   ctx.font = `500 ${Math.round(17.5 * sc)}px ${FONT_KAI}`;
-  ctx.fillText('一轴青云道 · 步步见武当', rLeft + Math.round(80 * sc), mottoY + Math.round(6 * sc));
+  ctx.fillText(
+    '一轴青云道 · 步步见武当',
+    rLeft + Math.round(80 * sc),
+    mottoY + Math.round(6 * sc),
+    Math.max(1, rRight - (rLeft + Math.round(80 * sc))),
+  );
 
   const footY = H - m - Math.round(18 * sc);
   const fp = seed.toString(16).toUpperCase().padStart(8, '0');

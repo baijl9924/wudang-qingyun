@@ -436,7 +436,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 
 .enter-muted-btn {
   justify-content: center;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 12px;
   font-size: 12.5px;
   letter-spacing: .26em;
@@ -489,11 +489,11 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   position: absolute;
   left: var(--pr-left);
   right: var(--pr-right);
-  bottom: clamp(16px, 2.6vh, 30px);
+  bottom: calc(clamp(16px, 2.6vh, 30px) + env(safe-area-inset-bottom, 0px));
   justify-content: center;
   font-size: 11.5px;
   letter-spacing: .28em;
-  color: rgba(247, 241, 227, 0.44);
+  color: rgba(247, 241, 227, 0.62);
   pointer-events: none;
 }
 
@@ -849,7 +849,6 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   .gate-cloud-band::before,
   .gate-cloud-band::after,
   .gate-geese,
-  .hero-play::before,
   .hero-title-svg {
     animation: none !important;
   }

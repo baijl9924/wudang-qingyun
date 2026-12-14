@@ -1930,7 +1930,7 @@ function bootWudangApp(): void {
     } catch {
       stopPreloaderRaf();
       stopHeroBellVideo();
-      document.body.classList.remove('locked');
+      document.body.classList.remove('locked', 'bagua-on');
       document.body.classList.add('in-epilogue');
       const epiEl = byId('epilogueSection');
       if (epiEl) epiEl.inert = false;
@@ -1989,8 +1989,16 @@ function bootWudangApp(): void {
       iblManager: ibl,
       onContextLost: () => {
         mirrorWater?.ancientMirror?.resetPointerState();
+        if (typeof document !== 'undefined') {
+          document.body?.classList?.add('webgl-context-lost');
+          document.body?.classList?.remove('bagua-on');
+        }
+        hud?.clear3DHoverChrome();
       },
       onContextRestored: () => {
+        if (typeof document !== 'undefined') {
+          document.body?.classList?.remove('webgl-context-lost');
+        }
         if (!store.state.runtime.interludeActive) {
           store.state.runtime.glPaused = false;
         }

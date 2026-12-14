@@ -523,6 +523,10 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     store.state.runtime.entered = true;
     const cursor = createBaguaCursorController({ store });
 
+    // Invariant: body.bagua-on must NOT be added at constructor boot before pointer activity
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
+    expect(store.state.interaction.bgVisible).toBe(false);
+
     // Simulate fine mouse pointer move over canvas
     const moveEv = new Event('pointermove') as PointerEvent;
     Object.defineProperty(moveEv, 'pointerType', { value: 'mouse' });
@@ -531,6 +535,15 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     window.dispatchEvent(moveEv);
 
     expect(store.state.interaction.bgVisible).toBe(true);
+    expect(document.body.classList.contains('bagua-on')).toBe(true);
+    // Immediate transform positioning on first show eliminates (0, 0) 1-frame flash
+    expect(document.getElementById('bgCore')?.style.transform).toBe(
+      'translate3d(240.0px, 180.0px, 0)',
+    );
+    expect(document.getElementById('bgRing')?.style.transform).toBe(
+      'translate3d(240.0px, 180.0px, 0)',
+    );
+
     cursor.update(0.016);
     const diag1 = cursor.getDiagnostics();
     // Core spins counter-clockwise (negative) while Bagua ring spins clockwise (positive)
@@ -543,12 +556,202 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     expect(cursor.getDiagnostics().cursorMode).toBe('hot3d');
     expect(document.getElementById('baguaCursor')?.classList.contains('is-hot')).toBe(true);
 
-    // modalOpen switches to dark-bg & hides custom cursor on next move/update
+    // modalOpen hides custom cursor and clears body.bagua-on on next update
     store.state.runtime.modalOpen = true;
     cursor.update(0.016);
     expect(store.state.interaction.bgVisible).toBe(false);
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
 
     cursor.dispose();
+  });
+
+  it('enforces bagua-on invariant across epilogue-fading, dark sky, wheel wake, fl-tag hot3d, seal-tuck, WAAPI pulse, fine-pointer change, and reduced motion', () => {
+    document.body.innerHTML = `
+      <div id="baguaCursor">
+        <div id="bgCore"><svg></svg></div>
+        <div id="bgRing"><svg></svg></div>
+        <div id="bgPulse"></div>
+      </div>
+      <div class="wdi-root"></div>
+      <button id="actionBtn" type="button">Action</button>
+      <button id="disabledBtn" type="button" disabled>Disabled</button>
+      <button id="liveTag" class="fl-tag is-live" type="button">Tag</button>
+      <button id="shichenHoldBtn" type="button">Seal</button>
+      <div class="sh-qi-stage" id="shichenQiStage"></div>
+      <div id="wonderToast" class="wonder-toast">Toast</div>
+    `;
+
+    let fineMatches = true;
+    let reducedMatches = false;
+    const fineHandlers: Array<(e: MediaQueryListEvent) => void> = [];
+    const fineRemoveSpy = vi.fn((_ev: string, fn: (e: MediaQueryListEvent) => void) => {
+      const idx = fineHandlers.indexOf(fn);
+      if (idx >= 0) fineHandlers.splice(idx, 1);
+    });
+    vi.stubGlobal('matchMedia', (q: string) => {
+      if (q.includes('hover: hover')) {
+        return {
+          get matches() {
+            return fineMatches;
+          },
+          media: q,
+          addEventListener: vi.fn((_ev: string, fn: (e: MediaQueryListEvent) => void) => {
+            fineHandlers.push(fn);
+          }),
+          removeEventListener: fineRemoveSpy,
+        };
+      }
+      return {
+        get matches() {
+          return reducedMatches;
+        },
+        media: q,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+    });
+
+    const pulseEl = document.getElementById('bgPulse')!;
+    const cancelMock = vi.fn();
+    const animateMock = vi.fn(() => ({ cancel: cancelMock }) as unknown as Animation);
+    pulseEl.animate = animateMock;
+
+    let nowVal = 1000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => nowVal);
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    const cursor = createBaguaCursorController({ store });
+    const cursorEl = document.getElementById('baguaCursor')!;
+
+    const dispatchPointer = (
+      type: 'pointermove' | 'pointerdown',
+      x: number,
+      y: number,
+      opts: {
+        target?: EventTarget;
+        button?: number;
+        isPrimary?: boolean;
+        pointerType?: string;
+      } = {},
+    ): void => {
+      const ev = new Event(type, { bubbles: true }) as PointerEvent;
+      Object.defineProperty(ev, 'pointerType', { value: opts.pointerType ?? 'mouse' });
+      Object.defineProperty(ev, 'clientX', { value: x });
+      Object.defineProperty(ev, 'clientY', { value: y });
+      Object.defineProperty(ev, 'button', { value: opts.button ?? 0 });
+      Object.defineProperty(ev, 'isPrimary', { value: opts.isPrimary ?? true });
+      (opts.target ?? window).dispatchEvent(ev);
+    };
+
+    // Right-click or non-primary pointerdown must be ignored
+    dispatchPointer('pointerdown', 120, 140, { button: 2 });
+    expect(store.state.interaction.bgVisible).toBe(false);
+    expect(animateMock).not.toHaveBeenCalled();
+
+    // Primary click after cold/blur state reveals cursor immediately at click coords & fires WAAPI pulse
+    dispatchPointer('pointerdown', 310, 220, { button: 0 });
+    expect(store.state.interaction.bgVisible).toBe(true);
+    expect(document.body.classList.contains('bagua-on')).toBe(true);
+    expect(document.getElementById('bgCore')?.style.transform).toBe(
+      'translate3d(310.0px, 220.0px, 0)',
+    );
+    expect(animateMock).toHaveBeenCalledTimes(1);
+
+    // contextmenu clears stuck pointerIsDown so idle timer can trigger
+    window.dispatchEvent(new Event('contextmenu'));
+    nowVal += 2500;
+    cursor.update(0.016);
+    expect(cursor.getDiagnostics().isIdle).toBe(true);
+
+    // Wheel movement wakes cursor from idle
+    const wheelEv = new Event('wheel') as WheelEvent;
+    Object.defineProperty(wheelEv, 'deltaY', { value: 40 });
+    window.dispatchEvent(wheelEv);
+    expect(cursor.getDiagnostics().isIdle).toBe(false);
+
+    // .fl-tag.is-live maps to hot3d (not uiAction); disabled button stays normal
+    const liveTag = document.getElementById('liveTag')!;
+    dispatchPointer('pointermove', 200, 200, { target: liveTag });
+    expect(cursor.getDiagnostics().cursorMode).toBe('hot3d');
+    expect(cursorEl.classList.contains('is-hot')).toBe(true);
+
+    const disabledBtn = document.getElementById('disabledBtn')!;
+    dispatchPointer('pointermove', 205, 205, { target: disabledBtn });
+    expect(cursor.getDiagnostics().cursorMode).toBe('normal');
+
+    // Hovering #shichenHoldBtn or active sealCharge tucks cursor softly
+    const sealBtn = document.getElementById('shichenHoldBtn')!;
+    dispatchPointer('pointermove', 210, 210, { target: sealBtn });
+    expect(cursorEl.classList.contains('is-seal-tuck')).toBe(true);
+    dispatchPointer('pointermove', 220, 220);
+    expect(cursorEl.classList.contains('is-seal-tuck')).toBe(false);
+    store.state.interaction.sealCharge = 0.25;
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-seal-tuck')).toBe(true);
+    store.state.interaction.sealCharge = 0;
+
+    // Dark sky adaptation: sky-dark, summit-recall, and interlude vs .wdi-root.is-landing
+    document.body.classList.add('sky-dark');
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(true);
+    document.body.classList.remove('sky-dark');
+    document.body.classList.add('summit-recall');
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(true);
+    document.body.classList.remove('summit-recall');
+    store.state.runtime.interludeActive = true;
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(true);
+    document.querySelector('.wdi-root')?.classList.add('is-landing');
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(false);
+    store.state.runtime.interludeActive = false;
+
+    // epilogue-fading & webgl-context-lost act cleanly as native cursor states
+    document.body.classList.add('epilogue-fading');
+    cursor.update(0.016);
+    expect(store.state.interaction.bgVisible).toBe(false);
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
+    dispatchPointer('pointermove', 250, 250);
+    expect(store.state.interaction.bgVisible).toBe(false);
+    document.body.classList.remove('epilogue-fading');
+
+    // Re-probe elementFromPoint clears stale uiAction on click transition
+    const actionBtn = document.getElementById('actionBtn')!;
+    dispatchPointer('pointermove', 260, 260, { target: actionBtn });
+    expect(cursor.getDiagnostics().cursorMode).toBe('uiAction');
+    const origElemFromPoint = document.elementFromPoint;
+    document.elementFromPoint = vi.fn(() => document.body);
+    try {
+      window.dispatchEvent(new Event('click'));
+      expect(cursor.getDiagnostics().cursorMode).toBe('normal');
+    } finally {
+      document.elementFromPoint = origElemFromPoint;
+    }
+
+    // Reduced motion snaps ring & scales immediately and suppresses pulse
+    reducedMatches = true;
+    dispatchPointer('pointermove', 412, 333);
+    cursor.update(0.016);
+    expect(document.getElementById('bgRing')?.style.transform).toBe(
+      'translate3d(412.0px, 333.0px, 0)',
+    );
+    animateMock.mockClear();
+    dispatchPointer('pointerdown', 412, 333, { button: 0 });
+    expect(animateMock).not.toHaveBeenCalled();
+
+    // Dynamic fine-pointer MQ change detaches cleanly and removes listener on dispose
+    fineMatches = false;
+    for (const fn of [...fineHandlers]) {
+      fn({ matches: false } as MediaQueryListEvent);
+    }
+    expect(store.state.interaction.bgVisible).toBe(false);
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
+
+    nowSpy.mockRestore();
+    cursor.dispose();
+    expect(fineRemoveSpy).toHaveBeenCalledTimes(1);
   });
 
   it('manages fallback IBL, lazy Dawn/Sunrise HDRIs, slot rotation sync, and WebGL context recovery', () => {

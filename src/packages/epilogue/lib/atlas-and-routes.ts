@@ -615,7 +615,6 @@ export function createAtlasAndRoutesController({
       stageStartX = e.clientX;
       stageStartTarget = catTarget;
       stageMoved = 0;
-      wcatStageEl.classList.add('is-drag');
     });
 
     if (typeof window !== 'undefined') {
@@ -627,6 +626,9 @@ export function createAtlasAndRoutesController({
           if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId || !atlasItems.length) return;
           const dx = e.clientX - stageStartX;
           stageMoved = Math.max(stageMoved, Math.abs(dx));
+          if (stageMoved >= 6) {
+            wcatStageEl.classList.add('is-drag');
+          }
           catTarget = Math.max(
             0,
             Math.min(atlasItems.length - 1, stageStartTarget - dx / Math.max(150, catBaseH * 0.72)),
@@ -636,9 +638,8 @@ export function createAtlasAndRoutesController({
         { passive: true },
       );
 
-      const endStageDrag = (ev: Event): void => {
-        const e = ev as PointerEvent;
-        if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId) return;
+      const finishStageDrag = (): void => {
+        if (!stageDrag) return;
         stageDrag = false;
         stagePointerId = null;
         wcatStageEl.classList.remove('is-drag');
@@ -647,8 +648,15 @@ export function createAtlasAndRoutesController({
           scheduleGalleryRender();
         }
       };
+
+      const endStageDrag = (ev: Event): void => {
+        const e = ev as PointerEvent;
+        if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId) return;
+        finishStageDrag();
+      };
       listen(window, 'pointerup', endStageDrag, { passive: true });
       listen(window, 'pointercancel', endStageDrag, { passive: true });
+      listen(window, 'blur', finishStageDrag);
     }
 
     listen(wcatStageEl, 'click', (e) => {
@@ -756,6 +764,16 @@ export function createAtlasAndRoutesController({
     };
     listen(wcatRulerEl, 'pointerup', endRuler);
     listen(wcatRulerEl, 'pointercancel', endRuler);
+    if (typeof window !== 'undefined') {
+      listen(window, 'blur', () => {
+        if (!rulerDrag) return;
+        rulerDrag = false;
+        rulerPointerId = null;
+        wcatRulerEl.classList.remove('is-drag');
+        catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catTarget)));
+        scheduleGalleryRender();
+      });
+    }
     listen(wcatRulerEl, 'keydown', (ev) => {
       const e = ev as KeyboardEvent;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {

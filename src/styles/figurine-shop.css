@@ -772,16 +772,6 @@
   outline-offset: -2px;
 }
 
-/* Explicit cursor cascade override against inspect-stage.css `body.in-epilogue * { cursor: auto !important; }` */
-@media (hover: hover) and (pointer: fine) {
-  body.in-epilogue .fig-canvas-wrap,
-  body.in-epilogue .fig-canvas-wrap canvas { cursor: grab !important; }
-  body.in-epilogue .fig-canvas-wrap.is-dragging,
-  body.in-epilogue .fig-canvas-wrap.is-dragging * { cursor: grabbing !important; }
-  body.in-epilogue .fig-shop-section button,
-  body.in-epilogue .fig-shop-section button * { cursor: pointer !important; }
-}
-
 /* ----- RESPONSIVE BREAKPOINTS ----- */
 @media (max-width: 1380px) {
   .fig-finish-grid.is-four {

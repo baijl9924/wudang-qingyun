@@ -142,7 +142,7 @@
       <video id="heroBellVideo" class="gate-hero-video" muted loop playsinline preload="none" poster="/real_v7/prologue_mix/poxiao-poster.webp" aria-hidden="true"></video>
     </div>
     <div class="gate-cloud-band" id="gateCloudBand"></div>
-    <img class="gate-geese" width="294" height="92" src="/real_v7/prologue_mix/geese.svg" alt="" />
+    <img class="gate-geese" width="294" height="92" src="/real_v7/prologue_mix/geese.svg" alt="" loading="lazy" />
     <div class="gate-arch-wrap" id="gateArchWrap"></div>
     <div class="portal-flash-veil" id="portalFlashVeil"></div>
     <div class="entry-mist-veil" id="entryMistVeil"></div>
@@ -162,8 +162,8 @@
               <svg viewBox="0 0 28 28" width="20" height="20">
                 <circle cx="14" cy="14" r="11.5" />
                 <path class="taiji-yin" d="M14 2.5 A11.5 11.5 0 0 1 14 25.5 A5.75 5.75 0 0 1 14 14 A5.75 5.75 0 0 0 14 2.5 Z" />
-                <circle class="taiji-dot-dark" cx="14" cy="8.25" r="1.45" />
-                <circle class="taiji-dot-light" cx="14" cy="19.75" r="1.45" />
+                <circle class="taiji-dot-light" cx="14" cy="8.25" r="1.45" />
+                <circle class="taiji-dot-dark" cx="14" cy="19.75" r="1.45" />
               </svg>
             </span>
           </button>
@@ -398,56 +398,57 @@
     <div class="bg-pulse" id="bgPulse"></div>
     <div class="bg-ring" id="bgRing">
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round">
-        <circle cx="50" cy="50" r="34" stroke-width="1.05" stroke-opacity="0.45" />
+        <circle cx="50" cy="50" r="30.5" stroke-width="1.05" stroke-opacity="0.45" />
         <circle cx="50" cy="50" r="46" stroke-width="0.7" stroke-opacity="0.24" stroke-dasharray="2.5 4.5" />
-        <g transform="rotate(0 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(0 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(45 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(45 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(90 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(90 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(135 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(135 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(180 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(180 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(225 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(225 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(270 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(270 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(315 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(315 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
       </svg>
     </div>
     <div class="bg-core" id="bgCore">
       <svg viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="14" fill="#F6F1E7" stroke="#18222c" stroke-width="1.6" />
+        <circle cx="16" cy="16" r="14" fill="#F6F1E7" />
         <path d="M16 2 A14 14 0 0 1 16 30 A7 7 0 0 1 16 16 A7 7 0 0 0 16 2 Z" fill="#18222c" />
         <circle cx="16" cy="9" r="2.2" fill="#18222c" />
         <circle cx="16" cy="23" r="2.2" fill="#F6F1E7" />
+        <circle class="bg-core-rim" cx="16" cy="16" r="14" fill="none" stroke-width="1.5" />
       </svg>
     </div>
   </div>
