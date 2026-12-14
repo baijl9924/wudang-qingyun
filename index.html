@@ -15,8 +15,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%238C2D23'/%3E%3Crect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%23F6F1E7' stroke-width='2.5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23F6F1E7'%3E道%3C/text%3E%3C/svg%3E" />
   <link rel="preload" as="font" href="/fonts/wudang-serif-regular.woff2" type="font/woff2" crossorigin />
   <link rel="preload" as="font" href="/fonts/wudang-kai.woff2" type="font/woff2" crossorigin />
-  <link rel="preload" as="image" href="/real_v7/prologue_mix/anime-peaks.webp" media="(orientation:landscape)" fetchpriority="high" />
-  <link rel="preload" as="image" href="/real_v7/prologue_mix/anime-peaks-tall.webp" media="(orientation:portrait)" fetchpriority="high" />
+  <link rel="preload" as="image" href="/real_v7/prologue_mix/poxiao-poster.webp" fetchpriority="high" />
 </head>
 <body class="locked">
   <div id="gl-stage"></div>
@@ -133,15 +132,14 @@
     </footer>
   </section>
 
-  <!-- 青绿破云 · Anime Cinema × 3D Prologue first paint and compositor bridge -->
+  <!-- 月夜听风 · Bronze Taiji Bell ambient cinema hero & WebGL2 prologue compositor bridge -->
   <div class="gate-layer" id="gateLayer" aria-hidden="true">
     <div class="gate-peaks" id="gatePeaks">
       <picture class="gate-print">
-        <source media="(orientation:portrait)" srcset="/real_v7/prologue_mix/anime-peaks-tall.webp" />
-        <img id="dawnPrint" width="1920" height="1080" src="/real_v7/prologue_mix/anime-peaks.webp" alt="" fetchpriority="high" />
+        <img id="dawnPrint" width="1280" height="544" src="/real_v7/prologue_mix/poxiao-poster.webp" alt="" fetchpriority="high" />
       </picture>
+      <video id="heroBellVideo" class="gate-hero-video" muted loop playsinline preload="none" poster="/real_v7/prologue_mix/poxiao-poster.webp" aria-hidden="true"></video>
     </div>
-    <img class="gate-fg-pine" width="1920" height="1080" src="/real_v7/prologue_mix/anime-fg-pine.webp" alt="" />
     <div class="gate-cloud-band" id="gateCloudBand"></div>
     <img class="gate-geese" width="294" height="92" src="/real_v7/prologue_mix/geese.svg" alt="" />
     <div class="gate-arch-wrap" id="gateArchWrap"></div>
@@ -150,18 +148,25 @@
   </div>
   <section class="hero-veil" id="heroVeil" aria-label="青云问道 · 武当，序幕入口">
     <div class="hero-copy">
-      <p class="hero-top-kicker"><i aria-hidden="true"></i><span>1412 明永乐敕建</span><em aria-hidden="true"></em><span lang="en">Wudang Mountains</span></p>
       <h1 class="hero-title-svg"><span class="hero-title-text">青云问道</span><span class="hero-stamp">武当</span></h1>
-      <p class="hero-sub">一轴青云道 · 步步见武当</p>
+      <p class="hero-sub">一轴青云道，步步见武当</p>
       <div class="hero-action-slot">
         <div class="hero-cta-cluster" id="heroCtaCluster">
-          <button class="enter-orb" id="enterBtn" type="button" aria-label="踏云入山，有声播放序幕" disabled>
-            <span class="hero-play" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><path d="M27 22.8 42.5 32 27 41.2Z"/></svg></span>
-            <span>踏云入山</span>
+          <button class="enter-seal-btn" id="enterBtn" type="button" aria-label="启山问道，有声播放序幕" disabled>
+            <span class="enter-seal-frame" aria-hidden="true"></span>
+            <span class="enter-seal-chop" aria-hidden="true">启</span>
+            <span class="enter-seal-sep" aria-hidden="true"></span>
+            <span class="enter-seal-main">启山问道</span>
+            <span class="enter-seal-taiji" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="20" height="20">
+                <circle cx="14" cy="14" r="11.5" />
+                <path class="taiji-yin" d="M14 2.5 A11.5 11.5 0 0 1 14 25.5 A5.75 5.75 0 0 1 14 14 A5.75 5.75 0 0 0 14 2.5 Z" />
+                <circle class="taiji-dot-dark" cx="14" cy="8.25" r="1.45" />
+                <circle class="taiji-dot-light" cx="14" cy="19.75" r="1.45" />
+              </svg>
+            </span>
           </button>
-          <button class="enter-muted-btn" id="enterMutedBtn" type="button" disabled>
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6"/></svg>静音入山
-          </button>
+          <button class="enter-muted-btn" id="enterMutedBtn" type="button" aria-label="静默观览，静音播放序幕" disabled>静默观览</button>
         </div>
         <div class="hero-preloader" id="heroPreloader" role="status">
           <div class="odo-row" aria-hidden="true"><span id="odoTag">云径铺展</span><span><b id="odoNum">00</b> %</span></div>
@@ -171,12 +176,11 @@
       </div>
     </div>
     <footer class="hero-foot sans">
-      <span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14q0-2 2-2h2v8H5q-2 0-2-2zm18 0q0-2-2-2h-2v8h2q2 0 2-2z"/></svg>建议佩戴耳机</span>
-      <span class="hero-summit"><svg aria-hidden="true" viewBox="0 0 84 27" width="72" height="24"><path d="m1 23 11-6 3 1 7-6 4 3 5-2 5 1 12-12 4 4 2-1 9 10 4-1 6 6 2-1 8 5M18 23l8-8m5 7 9-8 3 2 4-5 5-5m-7 15 5-5 3 3 5-8m-7 13 8-8 4-1"/></svg>天柱峰<i></i><b>1,612 m</b></span>
+      <span>宜佩耳机听松风</span>
     </footer>
   </section>
   <header class="top-bar">
-    <div class="hero-identity"><img width="128" height="41" src="/real_v7/prologue_mix/wudang.svg" alt="武当文旅" /><span>数字文旅空间站</span></div>
+    <div class="hero-identity"><img width="128" height="41" src="/real_v7/prologue_mix/wudang.svg" alt="武当文旅" /></div>
     <a class="brand-mark" href="#openingTrack">
       <span class="seal-sq">道</span><span class="brand-name">青云问道 · 武当</span><span class="brand-tag sans">大岳太和 · 五幕实景</span>
     </a>

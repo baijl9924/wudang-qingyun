@@ -837,6 +837,7 @@ function bootWudangApp(): void {
   const enterBtn = byId<HTMLButtonElement>('enterBtn');
   const enterMutedBtn = byId<HTMLButtonElement>('enterMutedBtn');
   const heroVeilEl = byId('heroVeil');
+  const heroBellVideoEl = byId<HTMLVideoElement>('heroBellVideo');
   const entryMistVeilEl = byId('entryMistVeil');
   const odoNumEl = byId('odoNum');
   const odoFillEl = byId('odoFill');
@@ -979,7 +980,100 @@ function bootWudangApp(): void {
     },
   });
 
+  let heroBellReleased = false;
+  const onHeroBellPlaying = (): void => {
+    if (!heroBellReleased && heroBellVideoEl) {
+      heroBellVideoEl.classList.add('is-playing');
+    }
+  };
+  const onHeroVisibilityChange = (): void => {
+    if (!heroBellVideoEl || heroBellReleased) return;
+    if (document.hidden) {
+      try {
+        heroBellVideoEl.pause();
+      } catch {
+        // Ignore pause errors in restricted environments.
+      }
+      return;
+    }
+    if (
+      !store.state.runtime.entered &&
+      !store.state.runtime.interludeActive &&
+      !store.state.runtime.inEpilogue
+    ) {
+      try {
+        const res = heroBellVideoEl.play();
+        if (res && typeof res.catch === 'function') {
+          void res.catch(() => {});
+        }
+      } catch {
+        // Ignore autoplay restrictions; static poster stays visible.
+      }
+    }
+  };
+  function stopHeroBellVideo(): void {
+    if (heroBellReleased) return;
+    heroBellReleased = true;
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onHeroVisibilityChange);
+    }
+    if (!heroBellVideoEl) return;
+    heroBellVideoEl.removeEventListener('playing', onHeroBellPlaying);
+    heroBellVideoEl.classList.remove('is-playing');
+    try {
+      heroBellVideoEl.pause();
+      heroBellVideoEl.removeAttribute('src');
+      heroBellVideoEl.load();
+    } catch {
+      // Ignore media release errors in headless environments.
+    }
+  }
+  function startHeroBellVideo(): void {
+    if (
+      heroBellReleased ||
+      prefersReduced ||
+      !heroBellVideoEl ||
+      typeof heroBellVideoEl.play !== 'function'
+    ) {
+      return;
+    }
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isAppleWebKit =
+      /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg|Android|Firefox/i.test(ua);
+    const canMp4 =
+      typeof heroBellVideoEl.canPlayType === 'function' &&
+      heroBellVideoEl.canPlayType('video/mp4; codecs="avc1.640028"') !== '';
+    const canWebm =
+      typeof heroBellVideoEl.canPlayType === 'function' &&
+      heroBellVideoEl.canPlayType('video/webm; codecs="vp9"') !== '';
+    const chosenSrc =
+      isAppleWebKit && canMp4
+        ? '/real_v7/prologue_mix/hero-bell-loop.mp4'
+        : canWebm
+          ? '/real_v7/prologue_mix/hero-bell-loop.webm'
+          : '/real_v7/prologue_mix/hero-bell-loop.mp4';
+    heroBellVideoEl.muted = true;
+    heroBellVideoEl.loop = true;
+    heroBellVideoEl.playsInline = true;
+    heroBellVideoEl.preload = 'auto';
+    heroBellVideoEl.addEventListener('playing', onHeroBellPlaying);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onHeroVisibilityChange);
+    }
+    heroBellVideoEl.src = chosenSrc;
+    try {
+      const res = heroBellVideoEl.play();
+      if (res && typeof res.catch === 'function') {
+        void res.catch(() => {});
+      }
+    } catch {
+      // Static poster remains visible on restricted webviews.
+    }
+  }
+  startHeroBellVideo();
+
   eventBus.on('journey:enter-requested', () => {
+    stopHeroBellVideo();
     if (backgroundHydrateTimer) {
       clearTimeout(backgroundHydrateTimer);
       backgroundHydrateTimer = 0;
@@ -988,6 +1082,9 @@ function bootWudangApp(): void {
       backgroundHydrateTimer = 0;
       triggerBackgroundHydrationAndWarmup();
     }, 0);
+  });
+  eventBus.on('journey:epilogue-entered', () => {
+    stopHeroBellVideo();
   });
 
   function stopPreloaderRaf(): void {
@@ -1681,6 +1778,7 @@ function bootWudangApp(): void {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     } catch {
       stopPreloaderRaf();
+      stopHeroBellVideo();
       document.body.classList.remove('locked');
       document.body.classList.add('in-epilogue');
       const epiEl = byId('epilogueSection');
@@ -2133,6 +2231,7 @@ function bootWudangApp(): void {
       }
       store.state.runtime.pageDisposed = true;
       stopPreloaderRaf();
+      stopHeroBellVideo();
       earlyRouteBtn?.removeEventListener('click', onEarlyRouteClick);
       window.removeEventListener('resize', onResize);
       unbindFullscreen();

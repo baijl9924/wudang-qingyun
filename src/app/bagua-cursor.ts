@@ -169,9 +169,10 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
       pushRectIfVisible(rects, queryOne('.wdi-bottom'), 10);
     } else if (!runtime.entered && !route.portalZooming) {
       pushRectIfVisible(rects, topBarEl, 8);
-      pushRectIfVisible(rects, queryOne('.hero-top-kicker'), 12);
       pushRectIfVisible(rects, queryOne('.hero-title-svg'), 14);
       pushRectIfVisible(rects, queryOne('.hero-sub'), 14);
+      pushRectIfVisible(rects, queryOne('.hero-action-slot'), 12);
+      pushRectIfVisible(rects, queryOne('.hero-foot'), 8);
     } else if (interaction.inspecting) {
       pushRectIfVisible(rects, topBarEl, 8);
       pushRectIfVisible(
