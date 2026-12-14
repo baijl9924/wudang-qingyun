@@ -766,6 +766,10 @@ export function createSpatialAudioEngine(
     state.preloadProgress = input.preloadP ?? currentP;
     state.lastMixArgs = {
       currentP,
+      // Keep the lookahead target so internal replays of this mix (async stem
+      // completions) retain the same preload set instead of evicting/aborting
+      // the in-flight lookahead fetch they were meant to protect.
+      preloadP: input.preloadP,
       altitudeM,
       morningMix,
       nanyanEnter,

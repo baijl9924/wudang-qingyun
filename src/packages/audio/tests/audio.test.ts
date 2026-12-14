@@ -1005,4 +1005,72 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     adapter.dispose();
     engine.dispose();
   });
+
+  it('keeps lookahead preload alive when a sibling stem load replays the last mix', async () => {
+    const fetchedUrls: string[] = [];
+    let resolveAct23!: () => void;
+    let resolveAct3!: () => void;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      fetchedUrls.push(url);
+      if (url.includes('oss_act23_meditation02')) {
+        await new Promise<void>((resolve) => {
+          resolveAct23 = resolve;
+        });
+      }
+      if (url.includes('oss_act3_eastern_thought')) {
+        await new Promise<void>((resolve) => {
+          resolveAct3 = resolve;
+        });
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+    const state = {
+      audioOn: false,
+      preferredSound: true,
+      interludeActive: false,
+      currentP: 0.3,
+      targetP: 0.6,
+      inEpilogue: false,
+    };
+    const adapter = createOpeningAudioAdapter({
+      wudangAudio: engine,
+      state,
+      camera: { position: { x: 0, z: -60 } },
+      getInterlude: () => null,
+    });
+
+    // Fast scroll: syncAudioStemsForProgress(targetP) starts act23 + act3 lookahead
+    // fetches while currentP is still at 0.30 (retained set alone excludes act3).
+    await adapter.initAudio({ fadeSec: 0.2, playEntryBell: false });
+    engine.updateScene3DMix({
+      currentP: state.currentP,
+      preloadP: state.targetP,
+      altitudeM: 700,
+      elapsedSec: 1,
+    });
+    expect(fetchedUrls.filter((u) => u.includes('oss_act3_eastern_thought'))).toHaveLength(1);
+
+    // act23 finishing first replays the cached mix internally; that replay must
+    // not drop preloadP and evict/abort the still in-flight act3 preload.
+    resolveAct23();
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+
+    resolveAct3();
+    await engine.loadBuffer('act3');
+    expect(fetchedUrls.filter((u) => u.includes('oss_act3_eastern_thought'))).toHaveLength(1);
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act3');
+
+    adapter.dispose();
+    engine.dispose();
+  });
 });
