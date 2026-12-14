@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAdaptiveQualityController } from './adaptive-quality';
 import { createOpeningAudioAdapter, type SpatialAudioEngine } from '../packages/audio';
+import type { EpilogueAtelierController } from '../packages/epilogue';
 import { createBaguaCursorController } from './bagua-cursor';
 import { createAppEventBus } from './event-bus';
 import type { MirrorWaterSystem } from '../packages/water';
@@ -832,5 +833,117 @@ describe('src/app/journey-controller & opening-adapter — Epilogue regressions'
     expect(epiBtn.textContent).toBe('声景 · 开');
 
     adapter.dispose();
+  });
+
+  it('activates No-WebGL 2D epilogue fallback cleanly without dead 3D controls and disposes on teardown', async () => {
+    const { activateNoWebGLEpilogueFallback } = await import('./no-webgl-fallback');
+    document.body.className = 'locked';
+    document.body.innerHTML = `
+      <div id="gl-stage"></div>
+      <div id="openingTrack"></div>
+      <div id="gateLayer"></div>
+      <section id="heroVeil"></section>
+      <div id="entryMistVeil"></div>
+      <nav id="altRuler"></nav>
+      <section id="epilogueSection" inert>
+        <button id="epiAudioBtn" type="button" aria-pressed="false">声景 · 静</button>
+        <button id="epiTopReturnBtn" type="button">重返云端 ↑</button>
+        <button id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
+        <button id="replayIntroBtn" type="button">重温序幕</button>
+        <button id="epiFinGateBtn" type="button">重返玄岳山门 ↑</button>
+      </section>
+    `;
+
+    const store = createAppStore();
+    const audioState = {
+      get audioOn() {
+        return store.state.runtime.audioOn;
+      },
+      set audioOn(v: boolean) {
+        store.state.runtime.audioOn = v;
+      },
+      get preferredSound() {
+        return store.state.runtime.preferredSound;
+      },
+      set preferredSound(v: boolean) {
+        store.state.runtime.preferredSound = v;
+      },
+      get interludeActive() {
+        return store.state.runtime.interludeActive;
+      },
+      get currentP() {
+        return store.state.route.currentP;
+      },
+      get targetP() {
+        return store.state.route.targetP;
+      },
+      get inEpilogue() {
+        return store.state.runtime.inEpilogue;
+      },
+    };
+    const stubWudangAudio = {
+      buffers: {},
+      loops: {},
+      bootstrappingScene3D: false,
+      targetMusicKey: null,
+      hasContext: vi.fn(() => false),
+      unlockFromGesture: vi.fn(),
+      startScene3D: vi.fn(() => Promise.resolve()),
+      setSoundEnabled: vi.fn(() => Promise.resolve()),
+      ensureMidTracks: vi.fn(),
+      ensureAct3Track: vi.fn(),
+      ensureSummitTrack: vi.fn(),
+      updateEpilogueMix: vi.fn(),
+      playWaterDropChime: vi.fn(),
+      playTempleBell: vi.fn(),
+    } as unknown as SpatialAudioEngine;
+
+    const fakeDispose = vi.fn();
+    let capturedOnToggleAudio: (() => void) | null = null;
+    const mountEpilogueAtelierMock = vi.fn(
+      (opts?: { readonly onToggleAudio?: (() => void) | null }) => {
+        capturedOnToggleAudio = opts?.onToggleAudio ?? null;
+        return { dispose: fakeDispose } as unknown as EpilogueAtelierController;
+      },
+    );
+
+    const handle = activateNoWebGLEpilogueFallback({
+      store,
+      audioState,
+      wudangAudio: stubWudangAudio,
+      loadEpilogue: () => Promise.resolve({ mountEpilogueAtelier: mountEpilogueAtelierMock }),
+    });
+
+    expect(store.state.runtime.entered).toBe(true);
+    expect(store.state.runtime.inEpilogue).toBe(true);
+    expect(store.state.runtime.epiloguePaused).toBe(true);
+    expect(store.state.runtime.glPaused).toBe(true);
+
+    expect(document.body.classList.contains('locked')).toBe(false);
+    expect(document.body.classList.contains('in-epilogue')).toBe(true);
+    expect(document.getElementById('epilogueSection')!.inert).toBe(false);
+    expect(document.getElementById('heroVeil')!.classList.contains('entered')).toBe(true);
+    expect(document.getElementById('heroVeil')!.inert).toBe(true);
+    expect(document.getElementById('altRuler')!.inert).toBe(true);
+    expect(document.getElementById('entryMistVeil')!.classList.contains('cleared')).toBe(true);
+    expect(document.getElementById('gl-stage')!.hidden).toBe(true);
+    expect(document.getElementById('gateLayer')!.hidden).toBe(true);
+    expect(document.getElementById('openingTrack')!.hidden).toBe(true);
+    expect(document.getElementById('epiTopReturnBtn')!.hidden).toBe(true);
+    expect(document.getElementById('epiReturn3DBtn')!.hidden).toBe(true);
+    expect(document.getElementById('replayIntroBtn')!.hidden).toBe(true);
+    expect(document.getElementById('epiFinGateBtn')!.hidden).toBe(true);
+
+    await handle.ready;
+    expect(mountEpilogueAtelierMock).toHaveBeenCalledTimes(1);
+    expect(typeof capturedOnToggleAudio).toBe('function');
+
+    // Audio toggle in 2D fallback mode updates state & aria-pressed cleanly
+    capturedOnToggleAudio!();
+    expect(store.state.runtime.audioOn).toBe(true);
+    expect(document.getElementById('epiAudioBtn')!.getAttribute('aria-pressed')).toBe('true');
+
+    handle.dispose();
+    expect(fakeDispose).toHaveBeenCalledTimes(1);
   });
 });

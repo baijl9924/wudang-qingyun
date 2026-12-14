@@ -851,12 +851,6 @@ body.lightbox-open {
   min-height: 100dvh;
   overflow-x: clip;
 }
-body.epilogue-2d-fallback #epiTopReturnBtn,
-body.epilogue-2d-fallback #epiReturn3DBtn,
-body.epilogue-2d-fallback #epiFinGateBtn,
-body.epilogue-2d-fallback #epiAudioBtn {
-  display: none;
-}
 /* Feathered ink-mist curtain above epilogue so 3D Golden Summit dissolves seamlessly */
 .epilogue-section::before {
   content: "";
@@ -2079,6 +2073,9 @@ body.in-epilogue .epi-poem-nudge {
   .epi-fin-btn {
     padding: 0 4px;
   }
+}
+.epilogue-section [hidden] {
+  display: none !important;
 }
 @media (max-width: 640px) {
   .sh-quick-row { gap: 8px; padding: 2px 14px; flex-wrap: nowrap; white-space: nowrap; max-width: calc(100vw - 24px); }

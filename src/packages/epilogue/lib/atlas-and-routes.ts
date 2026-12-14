@@ -497,7 +497,7 @@ export function createAtlasAndRoutesController({
           : Date.now();
     const rawDt = catLastTs > 0 ? (frameTs - catLastTs) / 1000 : 1 / 60;
     catLastTs = frameTs;
-    const dt = Math.max(0.001, Math.min(0.05, rawDt));
+    const dt = Math.max(0.001, Math.min(0.1, rawDt));
 
     const diff = catTarget - catCur;
     if (Math.abs(diff) < 0.0006 || isReducedMotion()) {
@@ -944,6 +944,7 @@ export function createAtlasAndRoutesController({
           if (typeof window !== 'undefined') {
             catWheelSnapTimer = window.setTimeout(() => {
               catWheelSnapTimer = 0;
+              if (disposed || !atlasItems.length) return;
               catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catTarget)));
               scheduleGalleryRender();
             }, 130);
@@ -993,6 +994,7 @@ export function createAtlasAndRoutesController({
       if (e.button !== undefined && e.button !== 0) return;
       if (rulerDrag || e.isPrimary === false) return;
       e.preventDefault();
+      clearWheelSnapTimer();
       rulerDrag = true;
       rulerPointerId = e.pointerId ?? 0;
       wcatRulerEl.classList.add('is-drag');

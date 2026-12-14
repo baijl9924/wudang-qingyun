@@ -576,6 +576,21 @@ export function createJourneyController({
     if (epilogueSectionEl) epilogueSectionEl.inert = Boolean(!entered || interludeActive);
   }
 
+  function clearEpilogueOverlayState(): void {
+    state.runtime.inEpilogue = false;
+    state.runtime.epiloguePaused = false;
+    audioAdapter.updateEpilogueAudio(0);
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+      document.body.classList.remove('epilogue-fading', 'in-epilogue');
+    }
+    stageEl.style.opacity = '';
+    stageEl.style.pointerEvents = '';
+    if (altRulerEl) altRulerEl.style.opacity = '';
+    if (stageCaption) stageCaption.style.opacity = '';
+    if (floatLabelsEl) floatLabelsEl.style.opacity = '';
+  }
+
   function syncEpilogueScrollState(force = false): void {
     if (
       typeof window === 'undefined' ||
@@ -661,24 +676,14 @@ export function createJourneyController({
         if (floatLabelsEl) floatLabelsEl.style.opacity = '';
       }
     } else if (phase.kind === 'return-to-3d') {
-      state.runtime.inEpilogue = false;
-      state.runtime.epiloguePaused = false;
       if (phase.snapToSeal) {
         state.route.currentP = SEAL;
         state.route.targetP = SEAL;
         state.route.prevP = SEAL;
         stopSummit();
       }
-      audioAdapter.updateEpilogueAudio(0);
-      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
-      document.body.classList.remove('epilogue-fading');
-      document.body.classList.remove('in-epilogue');
+      clearEpilogueOverlayState();
       syncLayerInert();
-      stageEl.style.opacity = '';
-      stageEl.style.pointerEvents = '';
-      if (altRulerEl) altRulerEl.style.opacity = '';
-      if (stageCaption) stageCaption.style.opacity = '';
-      if (floatLabelsEl) floatLabelsEl.style.opacity = '';
     } else if (phase.kind === 'preload-epilogue') {
       ensureEpilogueLoaded();
     }
@@ -694,21 +699,9 @@ export function createJourneyController({
     cancelScrollTween();
     mirrorWater.ancientMirror?.cancelDemo?.(true);
     const clamped = THREE.MathUtils.clamp(p, 0, 1);
-    state.runtime.inEpilogue = false;
-    state.runtime.epiloguePaused = false;
-    audioAdapter.updateEpilogueAudio(0);
-    if (typeof document !== 'undefined') {
-      document.documentElement.style.removeProperty('--epilogue-hud-alpha');
-      document.body.classList.remove('epilogue-fading');
-      document.body.classList.remove('in-epilogue');
-    }
+    clearEpilogueOverlayState();
     syncLayerInert();
     clear3DHoverChrome();
-    stageEl.style.opacity = '';
-    stageEl.style.pointerEvents = '';
-    if (altRulerEl) altRulerEl.style.opacity = '';
-    if (stageCaption) stageCaption.style.opacity = '';
-    if (floatLabelsEl) floatLabelsEl.style.opacity = '';
     const maxS = getTrackMaxScroll();
     syncWindowScroll(clamped * maxS, 420);
     state.route.targetP = clamped;
@@ -748,20 +741,9 @@ export function createJourneyController({
       scrollY > getTrackMaxScroll() ||
       (typeof document !== 'undefined' && document.body.classList.contains('in-epilogue'))
     ) {
-      state.runtime.inEpilogue = false;
-      state.runtime.epiloguePaused = false;
-      if (typeof document !== 'undefined') {
-        document.documentElement.style.removeProperty('--epilogue-hud-alpha');
-        document.body.classList.remove('epilogue-fading');
-        document.body.classList.remove('in-epilogue');
-      }
+      clearEpilogueOverlayState();
       syncLayerInert();
       clear3DHoverChrome();
-      stageEl.style.opacity = '';
-      stageEl.style.pointerEvents = '';
-      if (altRulerEl) altRulerEl.style.opacity = '';
-      if (stageCaption) stageCaption.style.opacity = '';
-      if (floatLabelsEl) floatLabelsEl.style.opacity = '';
       syncWindowScroll(THREE.MathUtils.clamp(p, 0, 1) * getTrackMaxScroll(), 260);
     }
     const clamped = THREE.MathUtils.clamp(p, 0, 1);
@@ -1154,27 +1136,19 @@ export function createJourneyController({
   function replayInterlude(): void {
     stopSummit();
     if (state.runtime.interludeActive || state.route.portalZooming) return;
-    const fromEpilogue =
+    const fromEpilogue = Boolean(
       state.runtime.inEpilogue ||
       state.runtime.epiloguePaused ||
+      stageEl.style.opacity !== '' ||
       (typeof document !== 'undefined' &&
         (document.body.classList.contains('in-epilogue') ||
-          document.body.classList.contains('epilogue-fading')));
+          document.body.classList.contains('epilogue-fading'))),
+    );
     if (fromEpilogue) {
       cancelEpilogueTransition();
-      state.runtime.inEpilogue = false;
-      state.runtime.epiloguePaused = false;
-      audioAdapter.updateEpilogueAudio(0);
-      if (typeof document !== 'undefined') {
-        document.documentElement.style.removeProperty('--epilogue-hud-alpha');
-        document.body.classList.remove('in-epilogue', 'epilogue-fading');
-      }
+      realEpilogue?.releaseVitrine?.();
+      clearEpilogueOverlayState();
       clear3DHoverChrome();
-      stageEl.style.opacity = '';
-      stageEl.style.pointerEvents = '';
-      if (altRulerEl) altRulerEl.style.opacity = '';
-      if (stageCaption) stageCaption.style.opacity = '';
-      if (floatLabelsEl) floatLabelsEl.style.opacity = '';
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
         syncWindowScroll(0, 260);
       }

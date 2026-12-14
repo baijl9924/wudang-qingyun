@@ -1088,4 +1088,82 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       restoreImage();
     }
   });
+
+  it('snaps gallery to an integer card after fractional horizontal wheel scrolling and converges frame-rate independently at 10fps', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    vi.useFakeTimers();
+    let nowMs = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const rafQueue = new Map<number, FrameRequestCallback>();
+    let rafSeq = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = ++rafSeq;
+      rafQueue.set(id, cb);
+      return id;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id);
+    });
+
+    const stepRaf = (deltaMs: number) => {
+      nowMs += deltaMs;
+      const entries = Array.from(rafQueue.entries());
+      rafQueue.clear();
+      for (const [, cb] of entries) cb(nowMs);
+    };
+
+    try {
+      const atelier = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelier.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      stepRaf(16);
+      expect(atelier.getState().atlasTotal).toBe(34);
+
+      // Horizontal wheel puts catTarget at fractional ~0.495 (between cards 0 and 1);
+      // once wheel settles, gallery must snap to an integer card with `.is-center` so clicking opens lightbox.
+      const stage = document.getElementById('wcatStage')!;
+      stage.dispatchEvent(
+        new WheelEvent('wheel', { deltaX: 110, deltaY: 0, bubbles: true, cancelable: true }),
+      );
+      for (let i = 0; i < 40; i++) stepRaf(16);
+      await vi.advanceTimersByTimeAsync(220);
+      for (let i = 0; i < 40; i++) stepRaf(16);
+
+      const centerCards = document.querySelectorAll<HTMLElement>('.wcat-card.is-center');
+      expect(centerCards.length).toBe(1);
+      centerCards[0]!.click();
+      expect(document.getElementById('epiLightbox')!.classList.contains('open')).toBe(true);
+      document.getElementById('epiLbClose')!.click();
+
+      // At 10fps (100ms/frame), jumping 5 cards forward must converge within 12 frames (1.2s)
+      const startIdx = atelier.getState().activeAtlasIdx;
+      for (let k = 0; k < 5; k++) {
+        document.getElementById('wcatNextBtn')!.click();
+      }
+      for (let i = 0; i < 12; i++) stepRaf(100);
+      expect(atelier.getState().activeAtlasIdx).toBe(startIdx + 5);
+
+      atelier.dispose();
+    } finally {
+      vi.useRealTimers();
+      restoreImage();
+    }
+  });
 });

@@ -81,6 +81,10 @@ import {
 } from './ibl-and-recovery';
 import { createJourneyController, type JourneyController } from './journey-controller';
 import {
+  activateNoWebGLEpilogueFallback,
+  type NoWebGLEpilogueFallbackHandle,
+} from './no-webgl-fallback';
+import {
   collectVisibleWarmupTargets,
   createUnblockedPreloader,
   detectSoftwareWebGL,
@@ -899,6 +903,7 @@ function bootWudangApp(): void {
   let audioAdapter: OpeningAudioAdapter | null = null;
   let hud: HudInspectAdapter | null = null;
   let journey: JourneyController | null = null;
+  let noWebglFallback: NoWebGLEpilogueFallbackHandle | null = null;
   let recall: SummitRecallController | null = null;
   let backgroundWarmupHandle: BackgroundWarmupHandle | null = null;
 
@@ -1983,31 +1988,11 @@ function bootWudangApp(): void {
     } catch {
       stopPreloaderRaf();
       stopHeroBellVideo();
-      document.body.classList.remove('locked');
-      document.body.classList.add('in-epilogue', 'epilogue-2d-fallback');
-      const epiEl = byId('epilogueSection');
-      if (epiEl) epiEl.inert = false;
-      if (heroVeilEl) {
-        heroVeilEl.classList.add('entered');
-        heroVeilEl.inert = true;
-      }
-      entryMistVeilEl?.classList.add('cleared');
-      const gateEl = byId('gateLayer');
-      if (gateEl) gateEl.hidden = true;
-      const trackEl = byId('openingTrack');
-      if (trackEl) trackEl.hidden = true;
-      const scrollTopFallback = () => {
-        window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
-      };
-      void import('../packages/epilogue')
-        .then((m) =>
-          m.mountEpilogueAtelier({
-            onReturnTo3D: scrollTopFallback,
-            onReturnToGate: scrollTopFallback,
-            audio: wudangAudio,
-          }),
-        )
-        .catch(() => {});
+      noWebglFallback = activateNoWebGLEpilogueFallback({
+        store,
+        audioState: ports.audioState,
+        wudangAudio,
+      });
       return;
     }
 
@@ -2490,6 +2475,8 @@ function bootWudangApp(): void {
         recoveryHandle?.dispose();
         hud?.dispose();
         journey?.dispose();
+        noWebglFallback?.dispose();
+        noWebglFallback = null;
         disposeSceneGpuResources({
           scene,
           renderer,
