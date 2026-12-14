@@ -14,7 +14,7 @@ Historical & Architectural Note:
   of the full pavilion.
 
 Zero external 3D dependencies — pure NumPy + standard library glTF 2.0 binary writer.
-Outputs: <repo>/public/twelve_beams_baked.glb
+Outputs: <repo>/public/models/twelve_beams_baked.glb
 """
 
 import json
@@ -24,7 +24,7 @@ import struct
 from pathlib import Path
 import numpy as np
 
-OUT_PATH = str(Path(__file__).resolve().parent.parent / "public" / "twelve_beams_baked.glb")
+OUT_PATH = str(Path(__file__).resolve().parent.parent / "public" / "models" / "twelve_beams_baked.glb")
 
 
 class MeshBuilder:
