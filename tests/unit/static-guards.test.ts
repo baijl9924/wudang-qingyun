@@ -219,4 +219,24 @@ describe('repository static zero-regression invariants', () => {
     expect(ipShadersTxt).toContain('vec3 _fPosSync = position;');
     expect(ipShadersTxt).toContain('transformed = _fPosSync;');
   });
+
+  it('keeps epilogue descendant cursors, hidden controls, and epiAudioBtn aria-pressed intact', () => {
+    const inspectCss = fs.readFileSync(path.join(SRC_DIR, 'styles/inspect-stage.css'), 'utf8');
+    expect(inspectCss).toContain('body.in-epilogue summary *');
+    expect(inspectCss).toContain('body.in-epilogue button *');
+    expect(inspectCss).toContain('body.in-epilogue a *');
+    expect(inspectCss).toContain('body.in-epilogue [role="button"] *');
+    expect(inspectCss).toContain('body.in-epilogue .wcat-card.is-center *');
+
+    const epilogueCss = fs.readFileSync(path.join(SRC_DIR, 'styles/epilogue-shichen.css'), 'utf8');
+    expect(epilogueCss).toMatch(/\.epilogue-section\s+\[hidden\]/);
+
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    expect(indexHtml).toMatch(/id="epiAudioBtn"[^>]*aria-pressed="false"/);
+
+    const mainTs = fs.readFileSync(path.join(SRC_DIR, 'app/main.ts'), 'utf8');
+    expect(mainTs).toContain('activateNoWebGLEpilogueFallback');
+    expect(mainTs).not.toContain('onReturnTo3D: () => {}');
+    expect(mainTs).not.toContain('onReturnToGate: () => {}');
+  });
 });

@@ -1873,6 +1873,9 @@ body.lightbox-open {
     padding: 10px 4px;
   }
 }
+.epilogue-section [hidden] {
+  display: none !important;
+}
 @media (max-width: 640px) {
   .sh-quick-row { gap: 8px; padding: 2px 14px; flex-wrap: nowrap; white-space: nowrap; max-width: calc(100vw - 24px); }
   .sh-quick-btn { font-size: 11px; letter-spacing: 0.6px; white-space: nowrap; }

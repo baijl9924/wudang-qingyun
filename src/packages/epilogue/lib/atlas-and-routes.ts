@@ -146,11 +146,20 @@ export function createAtlasAndRoutesController({
   let catTarget = 0;
   let catActiveIdx = -1;
   let catRaf = 0;
+  let catLastRafTs = 0;
   const catCards = new Map<number, GalleryCardRecord>();
   let catBaseH = 340;
   let catStageW = 1280;
   let catStageH = 460;
   let catResizeTimer = 0;
+  let catWheelSnapTimer = 0;
+
+  function clearWheelSnapTimer(): void {
+    if (catWheelSnapTimer) {
+      clearTimeout(catWheelSnapTimer);
+      catWheelSnapTimer = 0;
+    }
+  }
 
   function wakeShopLoop(): void {
     if (figurineShop) figurineShop.wakeLoop();
@@ -389,16 +398,29 @@ export function createAtlasAndRoutesController({
     }
   }
 
-  function renderGalleryFrame(): void {
+  function renderGalleryFrame(now?: number): void {
     catRaf = 0;
     const total = atlasItems.length;
-    if (!total || !wcatRowEl || disposed) return;
+    if (!total || !wcatRowEl || disposed) {
+      catLastRafTs = 0;
+      return;
+    }
+
+    const ts =
+      typeof now === 'number' && Number.isFinite(now)
+        ? now
+        : typeof performance !== 'undefined'
+          ? performance.now()
+          : Date.now();
+    const dtSec =
+      catLastRafTs > 0 ? Math.min(0.1, Math.max(0.001, (ts - catLastRafTs) / 1000)) : 1 / 60;
+    catLastRafTs = ts;
 
     const diff = catTarget - catCur;
     if (Math.abs(diff) < 0.0006 || isReducedMotion()) {
       catCur = catTarget;
     } else {
-      catCur += diff * 0.125;
+      catCur += diff * (1 - Math.exp(-8.5 * dtSec));
     }
 
     const winMin = Math.max(0, Math.floor(catCur) - 5);
@@ -491,6 +513,8 @@ export function createAtlasAndRoutesController({
 
     if (Math.abs(catTarget - catCur) >= 0.0006) {
       catRaf = requestAnimationFrame(renderGalleryFrame);
+    } else {
+      catLastRafTs = 0;
     }
   }
 
@@ -500,6 +524,7 @@ export function createAtlasAndRoutesController({
 
   function jumpGalleryTo(idx: number): void {
     if (!atlasItems.length) return;
+    clearWheelSnapTimer();
     catTarget = Math.max(0, Math.min(atlasItems.length - 1, idx));
     if (Math.abs(catTarget - catCur) > 6) {
       catCur = catTarget - Math.sign(catTarget - catCur) * 4.5;
@@ -610,6 +635,7 @@ export function createAtlasAndRoutesController({
       if (e.target instanceof Element && e.target.closest('.wcat-arrow')) return;
       if (e.button !== undefined && e.button !== 0) return;
       if (stageDrag || e.isPrimary === false) return;
+      clearWheelSnapTimer();
       stageDrag = true;
       stagePointerId = e.pointerId ?? 0;
       stageStartX = e.clientX;
@@ -686,6 +712,13 @@ export function createAtlasAndRoutesController({
           e.preventDefault();
           catTarget = Math.max(0, Math.min(atlasItems.length - 1, catTarget + e.deltaX * 0.0045));
           scheduleGalleryRender();
+          clearWheelSnapTimer();
+          catWheelSnapTimer = window.setTimeout(() => {
+            catWheelSnapTimer = 0;
+            if (disposed || !atlasItems.length) return;
+            catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catTarget)));
+            scheduleGalleryRender();
+          }, 160);
         }
       },
       { passive: false },
@@ -730,6 +763,7 @@ export function createAtlasAndRoutesController({
       if (e.button !== undefined && e.button !== 0) return;
       if (rulerDrag || e.isPrimary === false) return;
       e.preventDefault();
+      clearWheelSnapTimer();
       rulerDrag = true;
       rulerPointerId = e.pointerId ?? 0;
       wcatRulerEl.classList.add('is-drag');
@@ -1136,6 +1170,8 @@ export function createAtlasAndRoutesController({
       cancelAnimationFrame(catRaf);
       catRaf = 0;
     }
+    catLastRafTs = 0;
+    clearWheelSnapTimer();
     if (catResizeTimer) {
       clearTimeout(catResizeTimer);
       catResizeTimer = 0;

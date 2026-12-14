@@ -589,11 +589,51 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     expect(engine.getDiagnostics().targetMusicKey).toBe('act4');
 
     // Unmute inside Epilogue also strips wind loop cleanly
-    adapter.toggleAudio();
-    expect(state.audioOn).toBe(false);
-    adapter.toggleAudio();
-    expect(state.audioOn).toBe(true);
-    expect(engine.getDiagnostics().activeLoops).not.toContain('wind');
+    const fakeEpiAudioBtn = {
+      textContent: '声景 · 静',
+      attrs: new Map<string, string>(),
+      classes: new Set<string>(),
+      classList: {
+        toggle(name: string, force?: boolean) {
+          if (force === undefined) {
+            if (fakeEpiAudioBtn.classes.has(name)) fakeEpiAudioBtn.classes.delete(name);
+            else fakeEpiAudioBtn.classes.add(name);
+          } else if (force) {
+            fakeEpiAudioBtn.classes.add(name);
+          } else {
+            fakeEpiAudioBtn.classes.delete(name);
+          }
+        },
+      },
+      setAttribute(name: string, val: string) {
+        fakeEpiAudioBtn.attrs.set(name, val);
+      },
+    };
+    const origDoc = globalThis.document;
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      writable: true,
+      value: {
+        getElementById: (id: string) => (id === 'epiAudioBtn' ? fakeEpiAudioBtn : null),
+      },
+    });
+    try {
+      adapter.toggleAudio();
+      expect(state.audioOn).toBe(false);
+      expect(fakeEpiAudioBtn.textContent).toBe('声景 · 静');
+      expect(fakeEpiAudioBtn.attrs.get('aria-pressed')).toBe('false');
+      adapter.toggleAudio();
+      expect(state.audioOn).toBe(true);
+      expect(fakeEpiAudioBtn.textContent).toBe('声景 · 开');
+      expect(fakeEpiAudioBtn.attrs.get('aria-pressed')).toBe('true');
+      expect(engine.getDiagnostics().activeLoops).not.toContain('wind');
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        writable: true,
+        value: origDoc,
+      });
+    }
 
     adapter.dispose();
     engine.dispose();
