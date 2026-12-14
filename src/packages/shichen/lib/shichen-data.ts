@@ -312,6 +312,10 @@ export function ensureArtworkImage(
   if (!url || typeof Image === 'undefined') return null;
 
   let rec = imgCache.get(url);
+  // Waiters are waiting for this URL, not for one Image instance: when a
+  // force-retry replaces an in-flight load, carry them to the new record
+  // instead of dropping them (e.g. the postcard preview redraw callback).
+  let carriedListeners: Set<ArtworkReadyCallback> | null = null;
   if (rec) {
     if (rec.status === 'ready') return rec.img;
     if (!forceRetry && rec.status === 'loading') {
@@ -325,7 +329,7 @@ export function ensureArtworkImage(
     } catch (_) {
       // Ignore DOM cleanup errors on detached image objects.
     }
-    rec.listeners.clear();
+    carriedListeners = rec.listeners;
     if (imgCache.get(url) === rec) imgCache.delete(url);
   }
 
@@ -335,7 +339,7 @@ export function ensureArtworkImage(
     img,
     status: 'loading',
     stale: false,
-    listeners: new Set(),
+    listeners: carriedListeners ?? new Set(),
   };
   rec = nextRec;
   if (typeof onReady === 'function') nextRec.listeners.add(onReady);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CLOUD_WONDER_META,
   CURATED_SEAL_CHARS,
@@ -13,6 +13,7 @@ import {
   createCard3DState,
   createShichenExportController,
   drawGoldLeadSeal,
+  ensureArtworkImage,
   faceIndexFromAngle,
   isBackFaceIndex,
   renderPostcardBack,
@@ -499,6 +500,52 @@ describe('shichen package', () => {
         if (rel === 'index.ts' || rel.startsWith('lib/')) {
           expect(src).not.toMatch(/from\s+['"]three['"]/);
         }
+      }
+    });
+  });
+
+  describe('artwork image cache', () => {
+    it('carries earlier onReady listeners across a force-retry of a loading artwork', () => {
+      const origImage = globalThis.Image;
+      const instances: Array<{
+        onload: (() => void) | null;
+        onerror: (() => void) | null;
+        crossOrigin: string;
+        src: string;
+        naturalWidth: number;
+        width: number;
+      }> = [];
+      class MockImage {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        crossOrigin = '';
+        src = '';
+        naturalWidth = 0;
+        width = 0;
+        constructor() {
+          instances.push(this);
+        }
+      }
+      globalThis.Image = MockImage as unknown as typeof Image;
+      try {
+        const url = '/real_v7/force-retry-listener-test.webp';
+        const previewReady = vi.fn();
+        const exportReady = vi.fn();
+        // Preview registers its redraw callback while the artwork is loading.
+        expect(ensureArtworkImage(url, previewReady)).toBeNull();
+        expect(instances).toHaveLength(1);
+        // Export retry force-replaces the in-flight load.
+        expect(ensureArtworkImage(url, exportReady, { forceRetry: true })).toBeNull();
+        expect(instances).toHaveLength(2);
+        // Replacement image loads: both waiters must be notified.
+        const replacement = instances[1]!;
+        replacement.naturalWidth = 800;
+        replacement.onload?.();
+        expect(exportReady).toHaveBeenCalledTimes(1);
+        expect(previewReady).toHaveBeenCalledTimes(1);
+        expect(previewReady.mock.calls[0]?.[0]).toBe(replacement);
+      } finally {
+        globalThis.Image = origImage;
       }
     });
   });
