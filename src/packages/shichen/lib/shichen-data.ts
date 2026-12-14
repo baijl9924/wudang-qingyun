@@ -553,20 +553,6 @@ export function waitForShichenExportAssets({
   return { needsWait: true, waitKind: 'image', cancel: () => finish(true), promise };
 }
 
-export function clearArtworkImageCacheForTest(): void {
-  for (const rec of imgCache.values()) {
-    rec.stale = true;
-    try {
-      rec.img.onload = null;
-      rec.img.onerror = null;
-    } catch (_) {
-      // Ignore cleanup failures.
-    }
-    rec.listeners.clear();
-  }
-  imgCache.clear();
-}
-
 export function preloadShichenArtworks(onAnyReady: ArtworkReadyCallback | null = null): void {
   if (typeof Image === 'undefined') return;
   const urls = new Set<string>();

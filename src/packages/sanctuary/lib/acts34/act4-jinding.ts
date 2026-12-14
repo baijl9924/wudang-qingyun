@@ -8,13 +8,13 @@ import { attachTianzhuGoldenHall3D, type SummitGoldenHallController } from './su
 
 /**
  * acts34/act4-jinding.ts — Act 4 Tianzhu Golden Summit 360° Panoramic Sanctuary (1612M),
- * Swirling 3D Vertex-Displaced Dawn Cloud-Sea, 360° Song-Dynasty Horizon,
+ * Swirling 3D Vertex-Displaced Dawn Cloud-Sea, Distant Misty Karst Peaks,
  * Celestial Taiji Light-Canopy, 136° Curved Real-Photo Sanctuary Arc,
  * and 7 Gliding Song-Ink Auspicious Cloud Cranes (金顶瑞鹤).
  *
- * All heavy Act 4 textures (/real_v3/rotunda_ancient_scroll_360.webp,
- * /gallery_real/jindian_2025_b.webp, /real_v7/photos/sunrise_wudang.webp,
- * /real_v7/photos/sunset_wudang_a.webp) are strictly deferred behind
+ * All heavy Act 4 textures (/gallery_real/jindian_2025_b.webp,
+ * /real_v7/photos/sunrise_wudang.webp, /real_v7/photos/sunset_wudang_a.webp,
+ * /real_v7/zixiao_diorama/wudang_karst_peaks.webp) are strictly deferred behind
  * idempotent ensureAct4AssetsLoaded() — ZERO cold-start network load!
  *
  * Original WebGL2 / GLSL Implementation · Strict GLSL ES NaN-Safe

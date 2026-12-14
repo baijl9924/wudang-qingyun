@@ -21,13 +21,10 @@
 }
 :root {
   --ink: #141920;
-  --ink-deep: #0e1218;
   --paper: #F6F1E7;
   --paper-muted: rgba(246, 241, 231, 0.72);
-  --paper-faint: rgba(246, 241, 231, 0.42);
   --cinnabar: #8C2D23;
   --gold: #D4AF6A;
-  --gold-line: rgba(212, 175, 106, 0.34);
   --serif: "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --kai: "WudangKai", "Kaiti SC", "STKaiti", "AR PL UKai CN", "KaiTi", var(--serif);
   --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -525,10 +522,6 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   color: rgba(252, 248, 240, 0.96);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.4);
 }
-.alt-ruler.awake .alt-stop.upcoming:not(.active),
-.alt-ruler:hover .alt-stop.upcoming:not(.active):not(:hover) {
-  color: rgba(252, 248, 240, 0.8);
-}
 .alt-ruler:hover .alt-stop:hover:not(.active) {
   color: #f8e6ba;
   background: rgba(12, 16, 22, 0.26);
@@ -569,9 +562,6 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   background: var(--cinnabar);
   transform: translateY(-50%) scale(1.55);
   box-shadow: 0 0 10px rgba(140, 45, 35, 0.88), 0 0 0 3px rgba(246, 241, 231, 0.42);
-}
-.alt-stop.upcoming {
-  cursor: default;
 }
 
 /* =====================================================================
@@ -693,6 +683,5 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
 #replayIntroBtn[hidden],
 #insExplodeBtn[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .sound-bars i,
   .scroll-cue-line { animation: none !important; }
 }

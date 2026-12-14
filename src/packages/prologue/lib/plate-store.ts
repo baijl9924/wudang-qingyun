@@ -1,6 +1,6 @@
 /**
- * Two-pass streaming plate store for Prologue Cinema (`ginkgo-cinema-3d` active default,
- * plus compatibility `rift-film-3d` and legacy 5-cut `anime-cinema-3d`).
+ * Two-pass streaming plate store for Prologue Cinema (`rift-film-3d` active default,
+ * plus compatibility `ginkgo-cinema-3d` and legacy 5-cut `anime-cinema-3d`).
  * Pass 1 decodes the active shot backdrop/fallback plate + depth field + shared cloud/foreground layers.
  * Pass 2 streams secondary plates asynchronously without blocking first paint or live 3D rendering.
  */

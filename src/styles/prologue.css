@@ -4,7 +4,6 @@
   --pr-ivory: #f7f1e3;
   --pr-metal: #d9ba82;
   --pr-cinnabar: #9b2d1f;
-  --pr-lacquer: rgba(9, 18, 30, 0.78);
   --pr-side: clamp(22px, 4.1vw, 92px);
   --pr-offset: clamp(18px, 4vh, 52px);
   --pr-left: max(var(--pr-side), env(safe-area-inset-left, 0px));
@@ -164,7 +163,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 .gate-arch-wrap { overflow: hidden; }
 .gate-arch-wrap img { position: absolute; left: 50%; transform: translateX(-50%); }
 .gate-arch-wrap img + img { transform: translateX(-50%) scaleY(-1); opacity: .62; mask-image: linear-gradient(transparent 30%, black 100%); }
-.gate-tier-3 .gate-geese, .gate-layer.has-film .gate-arch-wrap { visibility: hidden; }
+.gate-layer.has-film .gate-arch-wrap { visibility: hidden; }
 @keyframes pr-banks { from { transform: translate3d(-10%, 2%, 0); } to { transform: translate3d(12%, -3%, 0); } }
 
 /* Monumental Song-Ming cinema title card anchored cleanly in the lower cloud-sea,
@@ -849,7 +848,6 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   .gate-cloud-band::before,
   .gate-cloud-band::after,
   .gate-geese,
-  .hero-play::before,
   .hero-title-svg {
     animation: none !important;
   }

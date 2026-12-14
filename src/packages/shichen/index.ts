@@ -34,7 +34,6 @@ export { drawGoldLeadSeal } from './lib/canvas-primitives';
 export {
   renderPostcardFront,
   renderPostcardBack,
-  renderShichenCanvas,
   renderShichenExport,
 } from './lib/postcard-renderer';
 
@@ -59,7 +58,6 @@ export type {
   SealBox,
   ShichenBehaviorInput,
   ShichenBehaviorStop,
-  ShichenCanvasFormat,
   ShichenConfig,
   ShichenDestiny,
   ShichenExportArtworks,

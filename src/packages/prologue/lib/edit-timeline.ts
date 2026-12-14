@@ -1,6 +1,6 @@
 /**
- * Pure edit decisions for 「听风入山 × 实时 3D 玄岳门落地」 (`ginkgo-cinema-3d`),
- * plus compatibility modes `rift-film-3d` and legacy 5-cut `anime-cinema-3d`.
+ * Pure edit decisions for 「一叶入山 · 松间破晓 → 落回玄岳门」 (`rift-film-3d` active default),
+ * plus compatibility modes `ginkgo-cinema-3d` and legacy 5-cut `anime-cinema-3d`.
  * Times are film frame marks; pos 0..3 retains public chapter/seek & audio contracts.
  */
 
