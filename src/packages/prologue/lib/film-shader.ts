@@ -29,6 +29,7 @@ export const fragmentShader = /* glsl */ `
   uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue, 4=ginkgo
   uniform float uHasVideoA, uHasVideoB, uVideoAspect;
   uniform float uExposure;
+  uniform float uPostFxMatch;
   uniform vec2 uRippleCenter;
 
   float sat(float s) { return clamp(s, 0.0, 1.0); }
@@ -178,9 +179,27 @@ export const fragmentShader = /* glsl */ `
   vec3 exposeLive3D(sampler2D liveTex, float liveMode, vec2 sun, vec2 p, vec3 cloud, float gradeAmt) {
     vec2 uv3 = vec2(p.x, 1.0 - p.y);
 
-    // Live 3D Xuanyue Landing (mode 3): pure pixel-exact ACESFilmic + sRGB output (zero chroma / zero split-tone)
+    // Live 3D Xuanyue Landing (mode 3) / Ginkgo (mode 4): match postfx.ts pixel-for-pixel on Xuanyue handoff
     if (liveMode > 2.5) {
       vec3 linearCol = texture2D(liveTex, clamp(uv3, 0.001, 0.999)).rgb;
+      if (liveMode < 3.5 && uPostFxMatch > 0.5) {
+        if (!(linearCol.r > -1.0 && linearCol.r < 64.0 && linearCol.g > -1.0 && linearCol.g < 64.0 && linearCol.b > -1.0 && linearCol.b < 64.0)) {
+          linearCol = vec3(0.0);
+        }
+        linearCol = clamp(linearCol, vec3(0.0), vec3(3.8));
+        vec2 bOff = vec2(0.0055 / max(0.5, uAspect), 0.0055);
+        vec3 bAvg = (
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6))
+        ) * 0.25;
+        float hiLum = dot(bAvg, vec3(0.299, 0.587, 0.114));
+        vec3 bloom = max(bAvg - vec3(0.82), vec3(0.0)) * smoothstep(0.76, 1.72, hiLum) * 0.28;
+        vec3 col = linearToSRGB(acesFilmic((linearCol + bloom) * 1.09, uExposure));
+        vec3 sCurve = col * col * (3.0 - 2.0 * col);
+        return mix(col, sCurve, 0.10);
+      }
       return linearToSRGB(acesFilmic(linearCol, uExposure));
     }
 
@@ -428,6 +447,7 @@ export const riftFragmentShader = /* glsl */ `
   uniform float uHasLiveA, uHasLiveB;
   uniform float uHasVideoA, uVideoAspect;
   uniform float uExposure;
+  uniform float uPostFxMatch;
   uniform vec2 uRippleCenter;
 
   float sat(float s) { return clamp(s, 0.0, 1.0); }
@@ -534,6 +554,24 @@ export const riftFragmentShader = /* glsl */ `
   vec3 exposeXuanyue(sampler2D liveTex, vec2 p) {
     vec2 uv3 = vec2(p.x, 1.0 - p.y);
     vec3 linearCol = texture2D(liveTex, clamp(uv3, 0.001, 0.999)).rgb;
+    if (uPostFxMatch > 0.5) {
+      if (!(linearCol.r > -1.0 && linearCol.r < 64.0 && linearCol.g > -1.0 && linearCol.g < 64.0 && linearCol.b > -1.0 && linearCol.b < 64.0)) {
+        linearCol = vec3(0.0);
+      }
+      linearCol = clamp(linearCol, vec3(0.0), vec3(3.8));
+      vec2 bOff = vec2(0.0055 / max(0.5, uAspect), 0.0055);
+      vec3 bAvg = (
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6))
+      ) * 0.25;
+      float hiLum = dot(bAvg, vec3(0.299, 0.587, 0.114));
+      vec3 bloom = max(bAvg - vec3(0.82), vec3(0.0)) * smoothstep(0.76, 1.72, hiLum) * 0.28;
+      vec3 col = linearToSRGB(acesFilmic((linearCol + bloom) * 1.09, uExposure));
+      vec3 sCurve = col * col * (3.0 - 2.0 * col);
+      return mix(col, sCurve, 0.10);
+    }
     return linearToSRGB(acesFilmic(linearCol, uExposure));
   }
 

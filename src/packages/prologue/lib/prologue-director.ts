@@ -55,6 +55,7 @@ export function createPrologueDirector({
   audioPort = null,
   gateLayer = null,
   prefersReduced = false,
+  matchPostFx,
   manifestUrl = MANIFEST_URL,
   shots = null,
   onReveal3D = () => {},
@@ -497,6 +498,7 @@ export function createPrologueDirector({
       videoFilm: activeVideo,
       reduced,
       software,
+      matchPostFx: matchPostFx ?? !software,
       gateLayer: hostGateLayer,
       onLoss: () => {},
     });

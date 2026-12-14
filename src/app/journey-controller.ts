@@ -99,6 +99,7 @@ export interface JourneyDeps {
   readonly wudangAudio: SpatialAudioEngine;
   readonly audioAdapter: OpeningAudioAdapter;
   readonly cinema3D: Cinema3DCutRenderer | null;
+  readonly matchPostFx?: boolean;
   readonly renderOne3DFrame: () => void;
   readonly completeHeroPreloader: () => void;
   readonly onPrologueReady?: () => void;
@@ -191,6 +192,7 @@ export function createJourneyController({
   wudangAudio,
   audioAdapter,
   cinema3D,
+  matchPostFx,
   renderOne3DFrame,
   completeHeroPreloader,
   onPrologueReady,
@@ -843,14 +845,27 @@ export function createJourneyController({
     const s0 = sampleRoute(pStart);
     state.camera.curPos.set(s0.pos[0], s0.pos[1], s0.pos[2]);
     state.camera.curLook.set(s0.look[0], s0.look[1], s0.look[2]);
+    state.camera.entrySettleAt = state.camera.simTime;
+    state.interaction.mouseSmooth.set(0, 0);
     camera.position.copy(state.camera.curPos);
     camera.lookAt(state.camera.curLook);
+    camera.fov = computeSummitCameraFov(pStart, {
+      aspect: camera.aspect,
+      inspecting: false,
+      sealChargeCur: 0,
+      vel: 0,
+      reducedMotion: prefersReduced,
+    });
+    camera.updateProjectionMatrix();
 
     setActiveTerrace(1, camera.position.z);
     mirrorWater.ancientMirror?.onTerrace1Prepare?.();
-    if (!prefersReduced) {
-      // Carry the prologue's final ginkgo-on-water ripple directly onto Terrace 1's live Sky-Mirror surface.
-      triggerRipple(mirrorTerrace1, 0.12, -4.4, 0.68, state.camera.simTime);
+    const hasAncientDemo = Boolean(
+      mirrorWater.ancientMirror && mirrorWater.ancientMirror.getMode() !== 'off',
+    );
+    if (!prefersReduced && !hasAncientDemo) {
+      // Soft fallback welcome ripple only when the Terrace 1 Ancient Water Mirror demo is disabled
+      triggerRipple(mirrorTerrace1, 0.12, -4.4, 0.36, state.camera.simTime);
     }
     updateStageUI(pStart, s0.alt);
     wakeAltRuler();
@@ -933,6 +948,7 @@ export function createJourneyController({
     audioPort: createPrologueAudioPort(wudangAudio),
     gateLayer,
     prefersReduced,
+    matchPostFx,
     onReveal3D: () => {
       killPortalTween();
       const keepInterludeLayer = Boolean(interlude.getState().crossing);
@@ -958,6 +974,8 @@ export function createJourneyController({
         restoreProgressAfterReplay(replayP, { keepInterludeLayer: false });
       } else {
         reveal3DTerrace1({ glide: false, keepInterludeLayer: false });
+        state.camera.entrySettleAt = state.camera.simTime;
+        state.interaction.mouseSmooth.set(0, 0);
       }
       if (gateLayer) {
         gateLayer.hidden = true;

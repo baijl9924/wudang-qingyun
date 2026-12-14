@@ -118,7 +118,7 @@ const CUT_FOG_ZIXIAO = new THREE.Color(0xd2dce2);
 const CUT_FOG_SUMMIT = new THREE.Color(0xd9c2a8);
 const CUT_SUN_COL_ZIXIAO = new THREE.Color(1.04, 0.98, 0.88);
 const CUT_SUN_COL_SUMMIT = new THREE.Color(1.2, 0.94, 0.64);
-const CUT_SUN_COL_XUANYUE = new THREE.Color(1.12, 0.95, 0.76);
+const CUT_SUN_COL_XUANYUE = new THREE.Color(1.14, 1.0, 0.8);
 const CUT4_FULL_DAWN = {
   coldMistMix: 0.0,
   cloudRimMix: 1.0,
@@ -287,6 +287,7 @@ function createCinemaLiveCutPort({
   cloudIp,
   envSystem,
   ibl,
+  getSimTime,
 }: {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
@@ -302,6 +303,7 @@ function createCinemaLiveCutPort({
   readonly cloudIp: CloudIpApparitionsController | null;
   readonly envSystem: MountainEnvironment;
   readonly ibl: IblManager;
+  readonly getSimTime?: () => number;
 }): LiveCutPort {
   const savedFogColor = new THREE.Color();
   const savedBgColor = new THREE.Color();
@@ -639,17 +641,19 @@ function createCinemaLiveCutPort({
           programmaticJump: true,
         });
       } else {
-        // Cut 5 (180M Xuanyue Cloud-Break Swoop): High mist glide clearing smoothly into exact Act 0 (p=0.00)
+        // Cut 5 (180M Xuanyue Cloud-Break Swoop): High mist glide clearing 1:1 into exact Act 0 (p=0.00)
+        // Share the main loop's continuous simTime and exact Act 1 lighting/fog/IBL so handoff has zero flash or phase jump.
+        const sceneTime = typeof getSimTime === 'function' ? getSimTime() : t;
         if (acts34) acts34.group.visible = false;
         ibl.ensureDawnHdri();
         ibl.syncEnvironmentForSlot('dawn', 0.0, { dt, reducedMotion: true });
 
         const clampedU = THREE.MathUtils.clamp(u, 0, 1);
         const mistClear = 1.0 - Math.pow(1.0 - clampedU, 2.2);
-        const xuanyueFogDensity = THREE.MathUtils.lerp(0.013, 0.0044, mistClear);
+        const xuanyueFogDensity = THREE.MathUtils.lerp(0.0105, 0.0029, mistClear);
 
         zixiaoDiorama?.update({
-          t,
+          t: sceneTime,
           dt,
           camera,
           curFog: FOG_ACT1,
@@ -664,18 +668,18 @@ function createCinemaLiveCutPort({
           morningMix: 0.0,
           dawnMix: 0.0,
           rimWarm: 0.0,
-          sunX: -0.64,
-          sunY: 0.5,
-          sunZ: 0.36,
+          sunX: -0.83,
+          sunY: 0.26,
+          sunZ: 0.49,
           sunColor: CUT_SUN_COL_XUANYUE,
-          dirColorHex: 0xfff0d1,
-          dirInt: 2.22,
-          hemiInt: 1.06,
-          envInt: 0.84,
-          t,
+          dirColorHex: 0xffe8c2,
+          dirInt: 2.65,
+          hemiInt: 1.22,
+          envInt: 0.22,
+          t: sceneTime,
         });
         // Match exact Act 0 linear directional light color, shadow snap & artifact spotlight
-        materials.dirLight.color.setRGB(1.0, 0.94, 0.82);
+        materials.dirLight.color.setRGB(1.0, 0.91, 0.76);
         materials.artifactSpot.intensity = 24.0;
         const sSnap = 0.25;
         const stx = Math.round(camera.position.x / sSnap) * sSnap;
@@ -688,30 +692,30 @@ function createCinemaLiveCutPort({
           stz + materials.curSunDir.z * 36.0,
         );
 
-        // Keep distant mountain rings, clouds, cascades & windows alive during aerial swoop
+        // Keep distant mountain rings, clouds, cascades & windows alive on continuous sceneTime during aerial swoop
         for (const mr of envSystem.mountainRingEntries) {
           mr.mesh.position.z = mr.baseZ + camera.position.z * mr.parallaxZ;
           mr.mesh.position.y = mr.baseY + camera.position.y * 0.42;
         }
-        archSystem.cascadeMat.uniforms.uTime.value = t;
-        archSystem.underCloudMat.uniforms.uTime.value = t;
-        archSystem.skylightCloudMat.uniforms.uTime.value = t;
+        archSystem.cascadeMat.uniforms.uTime.value = sceneTime;
+        archSystem.underCloudMat.uniforms.uTime.value = sceneTime;
+        archSystem.skylightCloudMat.uniforms.uTime.value = sceneTime;
         archSystem.skylightCloudMat.uniforms.uMorningMix.value = 0.0;
-        archSystem.sunbeamMat.uniforms.uTime.value = t;
+        archSystem.sunbeamMat.uniforms.uTime.value = sceneTime;
         archSystem.sunbeamMat.uniforms.uMorningMix.value = 0.0;
-        envSystem.moteMat.uniforms.uTime.value = t;
+        envSystem.moteMat.uniforms.uTime.value = sceneTime;
         envSystem.moteMat.uniforms.uMorningMix.value = 0.0;
         envSystem.moteMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
         for (const cs of envSystem.cloudSheets) {
-          cs.mat.uniforms.uTime.value = t;
+          cs.mat.uniforms.uTime.value = sceneTime;
           cs.mat.uniforms.uMorningMix.value = 0.0;
-          cs.mesh.position.x = cs.baseX + Math.sin(t * 0.14 + cs.ph) * 2.0;
+          cs.mesh.position.x = cs.baseX + Math.sin(sceneTime * 0.14 + cs.ph) * 2.0;
         }
         for (const fs of archSystem.floatingSteps) {
-          fs.grp.position.y = fs.baseY + Math.sin(t * 1.05 + fs.phase) * 0.028;
+          fs.grp.position.y = fs.baseY + Math.sin(sceneTime * 1.05 + fs.phase) * 0.028;
         }
         winBeams.updateWindowsAndBeams({
-          t,
+          t: sceneTime,
           dt,
           camera,
           raycaster: dummyRay,
@@ -725,12 +729,12 @@ function createCinemaLiveCutPort({
           xuanyueTouchdownRippled = false;
         } else if (!xuanyueTouchdownRippled && clampedU >= 0.24) {
           xuanyueTouchdownRippled = true;
-          mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, 0.0, -2.6, 0.72, t);
+          mirrorWater.triggerRipple(mirrorWater.mirrorTerrace1, 0.0, -2.6, 0.38, sceneTime);
         }
-        mirrorWater.updateWaterClickRings(t, camera, renderer.getPixelRatio());
+        mirrorWater.updateWaterClickRings(sceneTime, camera, renderer.getPixelRatio());
 
         cloudIp?.update({
-          t,
+          t: sceneTime,
           dt,
           gateActive: false,
           camera,
@@ -1447,10 +1451,14 @@ function bootWudangApp(): void {
       desiredPos.set(0, 1.42 + route.portalProgress * 0.06, 5.4 - route.portalProgress * 7.2);
       desiredLook.set(0.0, 1.74, -26.0);
     } else if (!inspecting && !prefersReduced) {
-      desiredPos.x += interaction.mouseSmooth.x * 0.14;
-      desiredPos.y += interaction.mouseSmooth.y * 0.1 + Math.sin(t * 0.9) * 0.016;
-      desiredLook.x += interaction.mouseSmooth.x * 0.36;
-      desiredLook.y += interaction.mouseSmooth.y * 0.28;
+      // Smoothly ease in mouse parallax & gentle camera breathing right after prologue landing (zero camera lurch)
+      const entryAge = t - store.state.camera.entrySettleAt;
+      const entryParallaxMix = entryAge < 0 ? 1.0 : THREE.MathUtils.smoothstep(entryAge, 0.0, 0.85);
+      desiredPos.x += interaction.mouseSmooth.x * 0.14 * entryParallaxMix;
+      desiredPos.y +=
+        (interaction.mouseSmooth.y * 0.1 + Math.sin(t * 0.9) * 0.016) * entryParallaxMix;
+      desiredLook.x += interaction.mouseSmooth.x * 0.36 * entryParallaxMix;
+      desiredLook.y += interaction.mouseSmooth.y * 0.28 * entryParallaxMix;
       if (route.currentP > VIEW) {
         desiredLook.y -= recall.pitch(route.currentP) * desiredPos.distanceTo(desiredLook);
       }
@@ -2314,6 +2322,7 @@ function bootWudangApp(): void {
         cloudIp,
         envSystem,
         ibl,
+        getSimTime: () => store.state.camera.simTime,
       }),
     });
 
@@ -2329,6 +2338,7 @@ function bootWudangApp(): void {
       wudangAudio,
       audioAdapter,
       cinema3D,
+      matchPostFx: Boolean(postFx?.cinePass),
       renderOne3DFrame,
       completeHeroPreloader: () => preloader.completeNow(),
     });

@@ -1478,8 +1478,14 @@ export function buildTerrace12Architecture({
       varying vec3 vN;
       void main() {
         vUv = uv;
-        vN = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mvPosition = vec4(position, 1.0);
+        vec3 transformedNormal = normal;
+        #ifdef USE_INSTANCING
+          mvPosition = instanceMatrix * mvPosition;
+          transformedNormal = mat3(instanceMatrix) * transformedNormal;
+        #endif
+        vN = normalize(normalMatrix * transformedNormal);
+        gl_Position = projectionMatrix * modelViewMatrix * mvPosition;
       }
     `,
     fragmentShader: /* glsl */ `

@@ -681,7 +681,37 @@ describe('water package — createMirrorWaterSystem', () => {
       expect(frag).toContain('#include <colorspace_fragment>');
     }
     expect(splashVert).toContain('clamp(sz, 2.4 * uPixelRatio, 10.5 * uPixelRatio)');
+    // Smooth ripple onset prevents abrupt Act 1 entry wave shock at age = 0
+    expect(mirrorFrag).toContain('smoothstep(0.0, 0.18, age)');
 
     water.dispose();
+  });
+
+  it('keeps the Act 1 first-entry welcome demo ripple restrained so entry water never jolts', () => {
+    vi.useFakeTimers();
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubLoadTex();
+    const loader = createStubAncientLoader();
+    const state = createRuntimeState({ simTime: 12 });
+    const water = createMirrorWaterSystem({
+      scene,
+      loadTex,
+      state,
+      isMobile: false,
+      ancientTextureLoaderFactory: loader.factory,
+    });
+
+    water.ancientMirror.scheduleFirstEntryDemo();
+    loader.resolveSuccess();
+    vi.advanceTimersByTime(480);
+
+    const ripples = water.mirrorTerrace1.refl.material.uniforms.uRipples.value;
+    const demoRipple = ripples.find((r) => r.z === 12);
+    expect(demoRipple).toBeDefined();
+    expect(demoRipple!.w).toBeGreaterThan(0.25);
+    expect(demoRipple!.w).toBeLessThanOrEqual(0.45);
+
+    water.dispose();
+    vi.useRealTimers();
   });
 });

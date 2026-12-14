@@ -292,7 +292,8 @@ export function buildMirrorWaterShaderConfig({
               float rad = age * 2.75;
               float dr = (d - rad) * 1.85;
               float env = exp(-(dr * dr));
-              float fade = exp(-age * 0.78) * rp.w;
+              float onset = smoothstep(0.0, 0.18, age);
+              float fade = onset * exp(-age * 0.78) * rp.w;
               float waveSin = sin((d - rad) * 13.5);
               distort += (dv / (d + 0.001)) * env * waveSin * fade * 0.044;
               float drg = (d - rad) * 2.8;

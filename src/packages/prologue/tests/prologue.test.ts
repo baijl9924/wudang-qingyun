@@ -622,5 +622,12 @@ describe('@wudang/prologue public contract', () => {
       expect(uv.y).toBeLessThan(0.9);
       ginkgo.dispose();
     });
+
+    it('matches postfx.ts exposure lift, highlight bloom, and S-curve on live_xuanyue_3d handoff via uPostFxMatch', () => {
+      const filmShaderSrc = fs.readFileSync(path.resolve(HERE, '../lib/film-shader.ts'), 'utf8');
+      expect(filmShaderSrc).toContain('uniform float uPostFxMatch;');
+      expect(filmShaderSrc).toContain('* 1.09, uExposure');
+      expect(filmShaderSrc).toContain('mix(col, sCurve, 0.10)');
+    });
   });
 });

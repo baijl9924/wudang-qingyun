@@ -1718,4 +1718,75 @@ describe('sanctuary deep module', () => {
     });
     expect(shotBBackdrop.visible).toBe(false);
   });
+
+  it('applies instanceMatrix in every ShaderMaterial used by Terrace 1-2 InstancedMeshes (prevents colonnade lantern cores collapsing to world origin)', () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+    vi.stubGlobal('fetch', vi.fn());
+
+    const kitRoot = new THREE.Group();
+    const coreGeo = new THREE.BoxGeometry(0.24, 0.24, 0.21);
+    for (const name of [
+      'dougong',
+      'chiwen',
+      'lotus_finial',
+      'palace_lantern_frame',
+      'palace_lantern_core',
+      'cloud_bridge_step',
+    ]) {
+      const geo = name === 'palace_lantern_core' ? coreGeo : new THREE.BoxGeometry(0.2, 0.2, 0.2);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+      mesh.name = name;
+      kitRoot.add(mesh);
+    }
+
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url.includes('ming_arch_kit.glb')) {
+        onLoad({ scene: kitRoot } as unknown as GLTF);
+      }
+    });
+
+    try {
+      disposeMingArchKit();
+      const scene = new THREE.Scene();
+      const { loadTex } = createStubTexLoader();
+      const fogAct1 = new THREE.Color(0xe5decb);
+      const materials = createSanctuaryMaterials({
+        scene,
+        loadTex,
+        fogAct1,
+        maxAniso: 4,
+        isMobile: false,
+      });
+      buildTerrace12Architecture({ scene, fogAct1, materials });
+
+      let checkedLanternCore = false;
+      scene.traverse((obj) => {
+        if (!(obj instanceof THREE.InstancedMesh)) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m instanceof THREE.ShaderMaterial) {
+            expect(m.vertexShader).toContain('#ifdef USE_INSTANCING');
+            expect(m.vertexShader).toContain('instanceMatrix');
+            if (obj.geometry === coreGeo) {
+              checkedLanternCore = true;
+              expect(obj.count).toBeGreaterThanOrEqual(5);
+              // Every instance matrix must be placed along the left colonnade (x ≈ -5.58, y ≈ 3.32), never at (0, 0, 0)
+              const mat4 = new THREE.Matrix4();
+              const pos = new THREE.Vector3();
+              for (let i = 0; i < obj.count; i++) {
+                obj.getMatrixAt(i, mat4);
+                pos.setFromMatrixPosition(mat4);
+                expect(pos.x).toBeCloseTo(-5.58, 1);
+                expect(pos.y).toBeCloseTo(3.32, 1);
+              }
+            }
+          }
+        }
+      });
+      expect(checkedLanternCore).toBe(true);
+    } finally {
+      disposeMingArchKit();
+      vi.unstubAllGlobals();
+    }
+  });
 });

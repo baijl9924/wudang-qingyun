@@ -31,6 +31,7 @@ export interface FilmStageOptions {
   readonly videoFilm?: VideoFilmController | null;
   readonly reduced: boolean;
   readonly software: boolean;
+  readonly matchPostFx?: boolean;
   readonly gateLayer: HTMLElement;
   readonly onLoss?: () => void;
 }
@@ -75,6 +76,7 @@ interface FilmStageUniforms {
   readonly uHasVideoB: THREE.IUniform<number>;
   readonly uVideoAspect: THREE.IUniform<number>;
   readonly uExposure: THREE.IUniform<number>;
+  readonly uPostFxMatch: THREE.IUniform<number>;
   readonly uRippleCenter: THREE.IUniform<THREE.Vector2>;
   readonly uCamera: THREE.IUniform<THREE.Vector2>;
   readonly uSunA: THREE.IUniform<THREE.Vector2>;
@@ -117,6 +119,7 @@ export function createFilmStage({
   videoFilm = null,
   reduced,
   software,
+  matchPostFx = !software,
   gateLayer,
   onLoss,
 }: FilmStageOptions): FilmStage {
@@ -207,6 +210,7 @@ export function createFilmStage({
       uHasVideoB: { value: 0 },
       uVideoAspect: { value: videoFilm?.getAspect() ?? 2.352941 },
       uExposure: { value: renderer?.toneMappingExposure ?? 0.96 },
+      uPostFxMatch: { value: matchPostFx ? 1.0 : 0.0 },
       uRippleCenter: { value: new THREE.Vector2(0.54, 0.56) },
       uCamera: { value: new THREE.Vector2() },
       uSunA: { value: new THREE.Vector2(0.82, 0.22) },
