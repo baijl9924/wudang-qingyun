@@ -390,6 +390,7 @@ export function buildCloudIpApparitions({
         Delegated to cohesive 5-state feishu-ecosystem.ts with unified GPU rigging.
      ========================================================================== */
   const feishuSys = buildNanyanFeishuEcosystem({
+    scene,
     root,
     interactables,
     fogAct1,
@@ -537,6 +538,12 @@ export function buildCloudIpApparitions({
   const starPhases = new Float32Array(constellationPts.map((_, i) => i * 1.13));
   starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
 
+  const initialStarDpr =
+    typeof window !== 'undefined'
+      ? Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2.0)
+      : isMobile
+        ? 1.35
+        : 1.95;
   const starMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -545,7 +552,7 @@ export function buildCloudIpApparitions({
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
-      uPixelRatio: { value: isMobile ? 1.35 : 1.95 },
+      uPixelRatio: { value: initialStarDpr },
     },
     vertexShader: /* glsl */ `
       attribute float aPhase;
@@ -555,7 +562,11 @@ export function buildCloudIpApparitions({
       void main() {
         vTwinkle = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 2.7);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((132.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.88 + 0.16 * vTwinkle), 4.0, 14.0);
+        gl_PointSize = clamp(
+          (132.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.88 + 0.16 * vTwinkle),
+          4.0 * uPixelRatio,
+          14.0 * uPixelRatio
+        );
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -573,10 +584,15 @@ export function buildCloudIpApparitions({
         float a = (core + halo) * vTwinkle * uOpacity;
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
   const starPoints = new THREE.Points(starGeo, starMat);
+  starPoints.onBeforeRender = (renderer) => {
+    starMat.uniforms.uPixelRatio!.value = renderer.getPixelRatio();
+  };
   starPoints.renderOrder = 9;
   xuanwuMesh.add(starPoints);
 

@@ -475,14 +475,13 @@ export function createFeishuVelvetMaterial({
         vec3 velvetTint = mix(furAlbedo * 1.25 + vec3(0.16, 0.13, 0.09), vec3(0.98, 0.94, 0.86), 0.58);
         col = col * softCrevice + velvetTint * (fuzzRim * sunBack * 0.40 + ridgePlush * 0.10 * wrapDiff);
 
-        // Natural canyon-mist emergence: crystal-clear on Hero Inspect (zero gray wash!)
+        // Exact scene FogExp2 distance blend matching detailMats (zero floating eyes/robe at distance!)
         float dist = length(cameraPosition - vWorldPos);
-        float farVeil = smoothstep(32.0, 64.0, dist) * (1.0 - uInspectMix * 0.85);
-        float fd = uFogDensity * dist * mix(0.84, 0.12, uInspectMix);
-        float fogF = clamp(max(1.0 - exp(-(fd * fd)), farVeil * 0.84), 0.0, mix(0.90, 0.18, uInspectMix));
+        float fd = uFogDensity * dist * mix(1.0, 0.12, uInspectMix);
+        float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, mix(0.94, 0.18, uInspectMix));
         col = mix(col, uFogColor, fogF);
 
-        float alpha = clamp(uOpacity * (1.0 - farVeil * 0.65), 0.0, 1.0);
+        float alpha = clamp(uOpacity, 0.0, 1.0);
         if (alpha < 0.02) discard;
 
         gl_FragColor = vec4(col, alpha);
@@ -637,7 +636,12 @@ export function createSongInkCloudMaterial({
           float w = uSashPhase - uv.x * 4.6;
           p.y += sin(w) * (0.095 + uPulse * 0.035) * flex;
           p.z += cos(w * 0.78 + 0.7) * (0.075 + uPulse * 0.025) * flex;
-        } else if (uIsCliff < 0.5) {
+        } else if (uIsCliff > 0.5) {
+          // Subtle living mountain breeze swaying only the upper overhanging pine canopy
+          float canopy = smoothstep(2.4, 4.9, p.y);
+          p.x += sin(uTime * 1.05 + p.x * 0.6) * 0.055 * canopy;
+          p.y += cos(uTime * 0.85 + p.x * 0.9) * 0.032 * canopy;
+        } else {
           // Authentic Wudang Taiji Yunshou motion ("腰为车轴 · 沉坠起落 · 宽袖随风"):
           // Grounded feet stay locked while waist twists smoothly, arms/sleeves float in counter-phase silk arcs.
           float h = clamp(p.y / 3.7, 0.0, 1.0);

@@ -866,4 +866,82 @@ describe('@wudang/audio SpatialAudioEngine', () => {
 
     engine.dispose();
   });
+
+  it('suppresses summit crane calls in Act 3 / Three Heaven Gates / Act 4 twilight and varies mountain bird calls across cycles', async () => {
+    const handle = createFakeAudioContext(48000);
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn: createFakeFetch([]),
+    });
+
+    await engine.startScene3D({ fadeSec: 0.1, playEntryBell: false, currentP: 0.66 });
+
+    const flushEcologyOneShots = () => {
+      for (const osc of handle.oscillators) {
+        if (osc.onended) {
+          const cb = osc.onended;
+          osc.onended = null;
+          cb();
+        }
+      }
+      for (const src of handle.bufferSources) {
+        if (src.onended && src.buffer?.numberOfChannels === 1) {
+          const cb = src.onended;
+          src.onended = null;
+          cb();
+        }
+      }
+    };
+
+    // Step across multiple ecology cycles in Act 3 Nanyan (1050m), Three Heaven Gates (1420m), and Act 4 twilight (1612m, p=0.86)
+    const testBands: ReadonlyArray<{ readonly currentP: number; readonly altitudeM: number }> = [
+      { currentP: 0.66, altitudeM: 1050 },
+      { currentP: 0.77, altitudeM: 1420 },
+      { currentP: 0.86, altitudeM: 1612 },
+    ];
+    let elapsed = 0.0;
+    for (const band of testBands) {
+      for (let i = 0; i < 65; i++) {
+        elapsed += 1.5;
+        handle.advanceTime(1.5);
+        flushEcologyOneShots();
+        engine.updateScene3DMix({
+          currentP: band.currentP,
+          altitudeM: band.altitudeM,
+          elapsedSec: elapsed,
+        });
+      }
+    }
+
+    // Crane call uses sawtooth oscillators; zero should fire from ecology in Act 3 / Heaven Gates / Act 4 twilight!
+    const sawtoothOscs = handle.oscillators.filter((o) => o.type === 'sawtooth');
+    expect(sawtoothOscs).toHaveLength(0);
+
+    // Verify Act 1 mountain bird calls vary naturally in pitch/motif across consecutive ecology cycles
+    const birdStartFreqs: number[] = [];
+    for (let cycle = 0; cycle < 4; cycle++) {
+      const beforeCount = handle.oscillators.length;
+      for (let step = 0; step < 25; step++) {
+        elapsed += 1.5;
+        handle.advanceTime(1.5);
+        flushEcologyOneShots();
+        engine.updateScene3DMix({
+          currentP: 0.18,
+          altitudeM: 600,
+          elapsedSec: elapsed,
+        });
+        if (handle.oscillators.length > beforeCount) {
+          const firstBirdOsc = handle.oscillators[beforeCount];
+          const firstFreq = firstBirdOsc?.frequency.calls[0]?.value ?? 0;
+          if (firstFreq > 1500) birdStartFreqs.push(firstFreq);
+          break;
+        }
+      }
+    }
+    expect(birdStartFreqs.length).toBeGreaterThanOrEqual(3);
+    const uniqueFreqs = new Set(birdStartFreqs.map((f) => Math.round(f)));
+    expect(uniqueFreqs.size).toBeGreaterThanOrEqual(2);
+
+    engine.dispose();
+  });
 });
