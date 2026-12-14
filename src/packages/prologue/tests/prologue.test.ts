@@ -435,8 +435,9 @@ describe('@wudang/prologue public contract', () => {
         isSoftwareWebGL: false,
       });
 
-      cutRenderer.warm();
+      cutRenderer.warm('xuanyue');
       expect(ensureReady).toHaveBeenCalledTimes(1);
+      expect(ensureReady).toHaveBeenCalledWith('xuanyue');
 
       const texA = cutRenderer.renderCut({ slot: 0, mode: 'zixiao', u: 0.9, t: 10.2, dt: 0.016 });
       const texB = cutRenderer.renderCut({ slot: 1, mode: 'xuanyue', u: 0.1, t: 10.2, dt: 0.016 });
@@ -511,8 +512,9 @@ describe('@wudang/prologue public contract', () => {
       prevTarget.dispose();
     });
 
-    it('applies ACESFilmicToneMapping + sRGBTransferOETF and radial water-ripple refraction in film-shader.ts', () => {
+    it('applies ACESFilmicToneMapping + sRGBTransferOETF, lean rift shader, and radial water-ripple refraction in film-shader.ts', () => {
       const shaderSrc = fs.readFileSync(path.resolve(HERE, '../lib/film-shader.ts'), 'utf8');
+      expect(shaderSrc).toContain('export const riftFragmentShader');
       expect(shaderSrc).toContain('vec3 acesFilmic(');
       expect(shaderSrc).toContain('vec3 linearToSRGB(');
       expect(shaderSrc).toContain('linearToSRGB(acesFilmic(linearCol, uExposure))');

@@ -1212,7 +1212,10 @@ export function buildZixiaoRoyalPlaza({
     );
     if ((camZ > -16.0 || camZ < -128.0) && !inspectingZixiao) {
       const showGate = camZ > -128.0;
-      if (wasAct2Active || gateFacade.group.visible !== showGate) {
+      const needsBlenderHide = Boolean(
+        blenderAssets.state.hallGroup?.visible || blenderAssets.state.cliffIsland?.visible,
+      );
+      if (wasAct2Active || gateFacade.group.visible !== showGate || needsBlenderHide) {
         wasAct2Active = false;
         plazaGroup.visible = false;
         censer.group.visible = false;

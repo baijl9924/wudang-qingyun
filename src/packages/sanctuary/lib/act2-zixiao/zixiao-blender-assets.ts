@@ -582,6 +582,7 @@ export function attachZixiaoBlenderAssets({
       doorGlowMesh.renderOrder = 1;
       hallGroup.add(doorGlowMesh);
 
+      hallGroup.visible = false;
       root.add(hallGroup);
       state.hallGroup = hallGroup;
       state.haloMat = haloMat;
@@ -864,6 +865,7 @@ export function attachZixiaoBlenderAssets({
           inst.scale.set(pp.scale[0], pp.scale[1], pp.scale[2]);
           pg.add(inst);
         });
+        pg.visible = false;
         root.add(pg);
         framingPineGroup = pg;
       });
@@ -1356,6 +1358,7 @@ export function attachZixiaoBlenderAssets({
 
       model.name = 'ZixiaoCliffIslandBlender3D';
       model.position.set(0.0, TERRACE2_Y, -66.52);
+      model.visible = false;
       root.add(model);
       state.cliffIsland = model;
       state.cliffFloatGroups.push(...floatGroups);
@@ -1413,8 +1416,9 @@ export function attachZixiaoBlenderAssets({
           1.65 + Math.sin(t * 2.8) * 0.25 + censerBoost * 2.8;
       }
       if (state.cliffIsland) {
-        // Keep visible across Act 1, Bridge, Act 2 Hall, AND Rear Courtyard so rock foundation never disappears!
-        const cliffVis = camZ > -126.0;
+        // Keep visible across Act 1 approach (camZ < -16), Bridge, Act 2 Hall & Rear Courtyard,
+        // while staying culled at Act 0 / Xuanyue Gate (camZ >= -16) behind the opaque Zixiao Gate.
+        const cliffVis = camZ < -16.0 && camZ > -126.0;
         state.cliffIsland.visible = cliffVis;
         cliffUniforms.uTime.value = t;
         if (curFog) cliffUniforms.uFogColor.value.copy(curFog);

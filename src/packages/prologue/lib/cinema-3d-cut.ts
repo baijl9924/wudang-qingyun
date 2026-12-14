@@ -147,8 +147,16 @@ export function createCinema3DCutRenderer({
     return targets[slot];
   }
 
-  function warm(): void {
-    liveCutPort?.ensureReady?.();
+  function warm(mode?: CinemaLiveCutMode): void {
+    liveCutPort?.ensureReady?.(mode);
+    // Pre-allocate slot-0 MSAA render target ahead of live_xuanyue_3d overlap so frame 556 has zero RT allocation stall
+    if (renderer && typeof renderer.getDrawingBufferSize === 'function') {
+      try {
+        ensureTarget(0);
+      } catch {
+        // Non-fatal in headless mocks without full WebGL context
+      }
+    }
   }
 
   function renderCut({
@@ -164,7 +172,7 @@ export function createCinema3DCutRenderer({
     const target = ensureTarget(slotIdx);
     if (!target) return null;
 
-    liveCutPort?.ensureReady?.();
+    liveCutPort?.ensureReady?.(cutMode);
 
     const clampedU = clamp01(u);
     const sample = sampleCinema3DCutCurve(clampedU, cutMode);

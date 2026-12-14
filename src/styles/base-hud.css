@@ -233,6 +233,7 @@ body.hud-stagger-in .scroll-cue {
   padding: calc(16px + env(safe-area-inset-top, 0px)) clamp(20px, 3.2vw, 44px) 16px;
   pointer-events: none;
   background: linear-gradient(180deg, rgba(235, 242, 248, 0.24) 0%, rgba(232, 240, 246, 0.06) 56%, rgba(226, 236, 243, 0) 100%);
+  will-change: opacity;
   transition: opacity 0.55s ease, background 0.55s ease;
 }
 body:not(.locked):not(.inspecting) .top-bar.resting {
@@ -432,6 +433,7 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   box-shadow: none;
   opacity: 0;
   pointer-events: none;
+  will-change: opacity;
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .alt-ruler.visible {
@@ -515,11 +517,7 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   padding: 2px 7px;
   text-align: right;
   text-shadow: none;
-  transition:
-    color 0.35s ease,
-    text-shadow 0.35s ease,
-    background-color 0.35s ease,
-    box-shadow 0.35s ease;
+  transition: color 0.35s ease, background-color 0.35s ease;
 }
 .alt-ruler.awake .alt-stop,
 .alt-ruler:hover .alt-stop,
@@ -594,6 +592,7 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   pointer-events: none;
   opacity: 0;
   transform: translateY(10px);
+  will-change: opacity, transform;
   transition: opacity 0.8s ease, transform 0.8s ease;
 }
 .stage-caption::before {
@@ -663,6 +662,7 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   border: none;
   pointer-events: none;
   opacity: 0;
+  will-change: opacity;
   transition: opacity 0.75s ease;
 }
 .scroll-cue.show { opacity: 0.94; }
@@ -672,9 +672,7 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   color: #f8f3ea;
   padding: 4px 16px;
   border-radius: 999px;
-  background: rgba(11, 16, 24, 0.56);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(11, 16, 24, 0.72);
   border: 1px solid rgba(212, 175, 106, 0.28);
   text-shadow: 0 1px 8px rgba(8, 12, 18, 0.96);
 }

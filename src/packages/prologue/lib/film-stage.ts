@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { computeVideoFrameBand, lens, ramp } from './edit-timeline';
-import { fragmentShader, vertexShader } from './film-shader';
+import { fragmentShader, riftFragmentShader, vertexShader } from './film-shader';
 import {
   createGinkgoPrologue3DRenderer,
   type GinkgoPrologue3DRenderer,
@@ -152,6 +152,13 @@ export function createFilmStage({
     const h = typeof window !== 'undefined' ? window.innerHeight : 720;
     ratio = w / Math.max(1, h);
     if (!useGL || !renderer || lost) return;
+    // Keep hardware DPR pinned to savedDpr during rift-film-3d so entering live_xuanyue_3d
+    // never triggers a mid-transition drawingBuffer resize or MSAA target reallocation.
+    const isRiftFilm = media.getEdit()?.mode === 'rift-film-3d';
+    if (isRiftFilm && !software && maxPixels >= 1280000) {
+      homeDpr();
+      return;
+    }
     const deviceDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     const dpr = Math.min(Math.sqrt(maxPixels / Math.max(1, w * h)), deviceDpr, 1.75);
     if (Math.abs(renderer.getPixelRatio() - dpr) > 0.01) {
@@ -207,11 +214,12 @@ export function createFilmStage({
       uGesture: { value: pulse },
     };
 
+    const useLeanRiftShader = media.getEdit()?.mode === 'rift-film-3d';
     const material = new THREE.ShaderMaterial({
-      name: 'WudangRiftCinema3DPrint',
+      name: useLeanRiftShader ? 'WudangRiftFilmPrint' : 'WudangRiftCinema3DPrint',
       uniforms,
       vertexShader,
-      fragmentShader,
+      fragmentShader: useLeanRiftShader ? riftFragmentShader : fragmentShader,
       depthTest: false,
       depthWrite: false,
       toneMapped: false,
@@ -434,7 +442,13 @@ export function createFilmStage({
     const fromId = bindShot(activeGpu, 'A', 0, cut.a, cut.uA, edit, cut.frame, time, dt, crossing);
     let toId = -1;
     if (cut.b >= 0) {
-      toId = bindShot(activeGpu, 'B', 1, cut.b, cut.uB, edit, cut.frame, time, dt, crossing);
+      // Reuse slot 0 when cut A is video/plate (not cinema3D) so live_xuanyue_3d uses ONE MSAA target
+      // across both the ripple overlap (frames 556..594) and pure landing (frames 595..611)!
+      const cutAUsesCinema3D = Boolean(
+        u.uHasLiveA.value > 0.5 && u.uLiveModeA.value > 0.5 && u.uLiveModeA.value < 3.5,
+      );
+      const slotB: 0 | 1 = cutAUsesCinema3D ? 1 : 0;
+      toId = bindShot(activeGpu, 'B', slotB, cut.b, cut.uB, edit, cut.frame, time, dt, crossing);
     } else {
       u.uLiveB.value = activeGpu.neutral;
       u.uHasLiveB.value = 0.0;

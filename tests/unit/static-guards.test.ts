@@ -124,6 +124,7 @@ describe('repository static zero-regression invariants', () => {
       const css = fs.readFileSync(baseCss, 'utf8');
       expect(css).toContain('color-scheme: dark');
       expect(css).not.toMatch(/\.entry-mist-veil\s*\{[^}]*backdrop-filter/);
+      expect(css).not.toMatch(/\.scroll-cue-text\s*\{[^}]*backdrop-filter/);
     }
   });
 

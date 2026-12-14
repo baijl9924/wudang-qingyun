@@ -455,7 +455,7 @@ export function createPrologueDirector({
       audio.start(Boolean(withSound), Boolean(replay), useVideoAudio, cachedEdit.mode);
       audioStarted = true;
     }
-    cinema3D?.warm();
+    cinema3D?.warm(cachedEdit?.mode === 'anime-cinema-3d' ? undefined : 'xuanyue');
 
     await media.preload();
     if (!active || gen !== playGen) return;

@@ -745,7 +745,7 @@ export function scheduleBackgroundWarmup({
     }
 
     if (texCursor < texQueue.length && typeof renderer?.initTexture === 'function') {
-      const texEnd = Math.min(texQueue.length, texCursor + 2);
+      const texEnd = Math.min(texQueue.length, texCursor + 1);
       for (; texCursor < texEnd; texCursor += 1) {
         const tx = texQueue[texCursor];
         if (!tx) continue;
@@ -756,7 +756,7 @@ export function scheduleBackgroundWarmup({
         }
       }
       if (!cancelled && !getPageDisposed()) {
-        scheduleNext();
+        scheduleNext(110);
       }
       return;
     }
@@ -809,14 +809,14 @@ export function scheduleBackgroundWarmup({
       return;
     }
 
-    scheduleNext();
+    scheduleNext(110);
   }
 
   if (texQueue.length === 0 && targetQueue.length === 0) {
     done = true;
     onComplete?.();
   } else {
-    scheduleNext();
+    scheduleNext(110);
   }
 
   return {

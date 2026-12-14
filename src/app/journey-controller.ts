@@ -347,10 +347,30 @@ export function createJourneyController({
     }
   }
 
+  let cachedTrackMaxScroll = 0;
+  let cachedTrackWinH = 0;
+
+  function invalidateTrackMaxScroll(): void {
+    cachedTrackMaxScroll = 0;
+    cachedTrackWinH = 0;
+  }
+
   function getTrackMaxScroll(): number {
     const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
-    return trackEl ? Math.max(1, trackEl.offsetHeight - winH) : 1;
+    if (cachedTrackMaxScroll > 0 && cachedTrackWinH === winH) {
+      return cachedTrackMaxScroll;
+    }
+    const next = trackEl ? Math.max(1, trackEl.offsetHeight - winH) : 1;
+    if (next > 1) {
+      cachedTrackMaxScroll = next;
+      cachedTrackWinH = winH;
+    }
+    return next;
   }
+
+  listen(typeof window !== 'undefined' ? window : null, 'resize', invalidateTrackMaxScroll, {
+    passive: true,
+  });
 
   function ensureEpilogueLoaded({ force = false }: { readonly force?: boolean } = {}): void {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -782,7 +802,10 @@ export function createJourneyController({
     cancelScrollTween();
     state.runtime.glPaused = Boolean(keepInterludeLayer);
     state.runtime.entered = true;
-    if (typeof document !== 'undefined') document.body.classList.remove('locked');
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('locked');
+      if (!keepInterludeLayer) document.body.classList.remove('interlude-active');
+    }
     heroVeilEl?.classList.add('entered');
     entryMistVeilEl?.classList.add('cleared');
     if (!keepInterludeLayer) {
@@ -794,8 +817,8 @@ export function createJourneyController({
     }
 
     const pStart = 0.0;
-    syncWindowScroll(0, 260);
     ScrollTrigger.refresh();
+    invalidateTrackMaxScroll();
     const maxScroll = getTrackMaxScroll();
     const useGlide = glide && !prefersReduced;
     syncWindowScroll(pStart * maxScroll, 240);
@@ -855,6 +878,7 @@ export function createJourneyController({
     }
 
     ScrollTrigger.refresh();
+    invalidateTrackMaxScroll();
     const maxScroll = getTrackMaxScroll();
     const clamped = THREE.MathUtils.clamp(p, 0, SEAL);
     syncWindowScroll(clamped * maxScroll, 240);
@@ -1028,6 +1052,7 @@ export function createJourneyController({
     ensureEpilogueLoaded({ force: true });
     setSummitTriggerVisible(false);
     ScrollTrigger.refresh();
+    invalidateTrackMaxScroll();
     const maxS = getTrackMaxScroll();
     const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
     const thresholdY = maxS + Math.max(48, Math.round(winH * 0.14));

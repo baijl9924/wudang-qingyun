@@ -79,6 +79,7 @@ import {
 } from './ibl-and-recovery';
 import { createJourneyController, type JourneyController } from './journey-controller';
 import {
+  collectVisibleWarmupTargets,
   createUnblockedPreloader,
   detectSoftwareWebGL,
   disposeSceneGpuResources,
@@ -310,7 +311,8 @@ function createCinemaLiveCutPort({
   const dummyRay = new THREE.Raycaster();
   const zeroNdc = new THREE.Vector2(0, 0);
 
-  let warmed = false;
+  let warmedXuanyue = false;
+  let warmedFull = false;
   let xuanyueTouchdownRippled = false;
   let savedFogDensity = 0.0046;
   let savedDirIntensity = 2.22;
@@ -427,19 +429,31 @@ function createCinemaLiveCutPort({
   }
 
   return {
-    ensureReady(): void {
-      if (warmed) {
+    ensureReady(mode?: CinemaLiveCutMode): void {
+      if (mode === 'xuanyue') {
+        if (warmedXuanyue) {
+          ibl.ensureFallbackIbl();
+          return;
+        }
+        warmedXuanyue = true;
+        envSystem.ensureDistantPeakPhotos(1);
+        ibl.ensureFallbackIbl();
+        ibl.ensureDawnHdri();
+        return;
+      }
+      if (warmedFull) {
         ibl.ensureFallbackIbl();
         return;
       }
-      warmed = true;
+      warmedXuanyue = true;
+      warmedFull = true;
       zixiaoDiorama?.ensurePreloaded?.();
       acts34?.ensureAssetsForProgress(1.0);
       acts34?.ensureAct4AssetsLoaded();
       envSystem.ensureDistantPeakPhotos(2);
       ibl.ensureFallbackIbl();
       ibl.ensureSunriseHdri();
-      // Kick off demand-driven Xuanwu GLB fetch silently right when prologue starts (~8s ahead of Cut 4)
+      // Kick off demand-driven Xuanwu GLB fetch silently ahead of legacy Cut 4
       if (cloudIp) {
         try {
           cloudIp.update({
@@ -887,10 +901,17 @@ function bootWudangApp(): void {
   let pendingRouteJump = false;
   let mainLoopStarted = false;
   let backgroundHydrated = false;
+  let deferredActsHydrated = false;
+  let postPrologueGraceUntil = 0;
   let sunriseHdriRequested = false;
   let dawnHdriRequested = false;
   let sunriseHdriTimer = 0;
   let backgroundHydrateTimer = 0;
+  let prologueAct1CompileTimerA = 0;
+  let prologueAct1CompileTimerB = 0;
+  let prologueTexTimer = 0;
+  const warmedPrologueTexVersions = new WeakMap<THREE.Texture, number>();
+  const prologueTexQueue: THREE.Texture[] = [];
   let assetsFallbackTimer = 0;
   let preloadTimeoutTimer = 0;
   let preloaderRafId = 0;
@@ -914,16 +935,28 @@ function bootWudangApp(): void {
   };
   earlyRouteBtn?.addEventListener('click', onEarlyRouteClick);
 
+  function triggerDeferredActsHydration(): void {
+    if (deferredActsHydrated || store.state.runtime.pageDisposed) return;
+    deferredActsHydrated = true;
+    zixiaoDiorama?.ensurePreloaded();
+    if (!isMobile && !sunriseHdriRequested) {
+      sunriseHdriRequested = true;
+      ibl?.ensureSunriseHdri();
+      acts34?.ensureAssetsForProgress(0.35);
+    }
+  }
+
   function triggerBackgroundHydrationAndWarmup(): void {
     if (backgroundHydrated || store.state.runtime.pageDisposed) return;
     backgroundHydrated = true;
 
+    // Hydrate only Act 0/Act 1 essentials during Hero/Prologue so heavy Act 2–4 GLBs
+    // never compete with or stall the prologue-to-Act-1 ripple landing.
     dawnHdriRequested = true;
     ibl?.ensureDawnHdri();
     envSystem?.ensureDistantPeakPhotos(1);
     winBeams?.ensureAct1Ready();
     cloudIp?.ensureAct1Loaded();
-    zixiaoDiorama?.ensurePreloaded();
 
     if (!backgroundWarmupHandle && renderer && scene && camera) {
       backgroundWarmupHandle = scheduleBackgroundWarmup({
@@ -931,31 +964,36 @@ function bootWudangApp(): void {
         scene,
         camera,
         getPageDisposed: () => store.state.runtime.pageDisposed,
-        shouldPause: () =>
-          Boolean(
+        shouldPause: () => {
+          const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          return Boolean(
             document.hidden ||
             store.state.runtime.interludeActive ||
             store.state.runtime.glPaused ||
             store.state.route.portalZooming ||
+            nowMs < postPrologueGraceUntil ||
             Math.abs(store.state.route.targetP - store.state.route.currentP) > 0.004,
-          ),
-        materialsPerSlice: isMobile ? 1 : 2,
+          );
+        },
+        materialsPerSlice: 1,
       });
     }
+  }
 
-    if (!sunriseHdriTimer) {
+  eventBus.on('prologue:completed', () => {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    postPrologueGraceUntil = nowMs + 2600;
+    if (sunriseHdriTimer) {
+      clearTimeout(sunriseHdriTimer);
+      sunriseHdriTimer = 0;
+    }
+    if (!deferredActsHydrated && !store.state.runtime.pageDisposed) {
       sunriseHdriTimer = window.setTimeout(() => {
         sunriseHdriTimer = 0;
-        if (store.state.runtime.pageDisposed) return;
-        envSystem?.ensureDistantPeakPhotos(2);
-        if (!isMobile && (!store.state.runtime.entered || store.state.runtime.interludeActive)) {
-          sunriseHdriRequested = true;
-          ibl?.ensureSunriseHdri();
-          acts34?.ensureAssetsForProgress(0.35);
-        }
-      }, 600);
+        triggerDeferredActsHydration();
+      }, 2800);
     }
-  }
+  });
 
   const preloader = createUnblockedPreloader({
     odoNumEl,
@@ -1073,6 +1111,96 @@ function bootWudangApp(): void {
   }
   startHeroBellVideo();
 
+  function pumpPrologueTextureWarmup(): void {
+    prologueTexTimer = 0;
+    if (
+      store.state.runtime.pageDisposed ||
+      !store.state.runtime.interludeActive ||
+      !renderer ||
+      typeof renderer.initTexture !== 'function'
+    ) {
+      prologueTexQueue.length = 0;
+      return;
+    }
+    while (prologueTexQueue.length > 0) {
+      const tx = prologueTexQueue.shift();
+      if (!tx || !tx.image) continue;
+      if (warmedPrologueTexVersions.get(tx) === tx.version) continue;
+      warmedPrologueTexVersions.set(tx, tx.version);
+      try {
+        renderer.initTexture(tx);
+      } catch {
+        // Ignore transient texture upload failures during prologue warmup.
+      }
+      break;
+    }
+    if (prologueTexQueue.length > 0 && store.state.runtime.interludeActive) {
+      prologueTexTimer = window.setTimeout(pumpPrologueTextureWarmup, 120);
+    }
+  }
+
+  function enqueueVisiblePrologueTextures(): void {
+    if (!scene || !renderer || typeof renderer.initTexture !== 'function') return;
+    const { textures } = collectVisibleWarmupTargets(scene);
+    for (const tx of textures) {
+      if (warmedPrologueTexVersions.get(tx) !== tx.version) {
+        prologueTexQueue.push(tx);
+      }
+    }
+    if (prologueTexQueue.length > 0 && !prologueTexTimer) {
+      // Wait 520ms so KHR_parallel_shader_compile finishes on the GPU thread before texSubImage2D runs.
+      prologueTexTimer = window.setTimeout(pumpPrologueTextureWarmup, 520);
+    }
+  }
+
+  function schedulePrologueAct1AsyncCompile(): void {
+    if (
+      !renderer ||
+      !scene ||
+      !camera ||
+      detectSoftwareWebGL(renderer) ||
+      typeof renderer.compileAsync !== 'function'
+    ) {
+      return;
+    }
+    const runAsyncCompile = (): void => {
+      if (store.state.runtime.pageDisposed || !renderer || !scene || !camera) return;
+      if (!store.state.runtime.interludeActive) return;
+      // Bind linear-HDR render target so compileAsync populates the EXACT program cache keys
+      // used by both cinema3D's offscreen target and postFx.composerTarget (not unused screen-sRGB variants!).
+      const prevRt = renderer.getRenderTarget();
+      if (postFx?.composerTarget) {
+        renderer.setRenderTarget(postFx.composerTarget);
+      }
+      try {
+        const compilePromise = renderer.compileAsync(scene, camera);
+        void compilePromise.catch(() => {});
+      } finally {
+        renderer.setRenderTarget(prevRt);
+      }
+      // Pace-upload newly-loaded visible Act 1 GLB/panorama textures (1 per 90ms) so frame 556 never
+      // stalls on 4 back-to-back texSubImage2D uploads in a single frame.
+      enqueueVisiblePrologueTextures();
+    };
+    if (prologueAct1CompileTimerA) clearTimeout(prologueAct1CompileTimerA);
+    if (prologueAct1CompileTimerB) clearTimeout(prologueAct1CompileTimerB);
+    if (prologueTexTimer) {
+      clearTimeout(prologueTexTimer);
+      prologueTexTimer = 0;
+    }
+    prologueTexQueue.length = 0;
+    // Non-blocking KHR_parallel_shader_compile passes during early prologue video so late-arriving
+    // Act 1 GLBs (twelve_beams_baked, ming_arch_kit, wudang_taiji_master) are pre-compiled before frame 556.
+    prologueAct1CompileTimerA = window.setTimeout(() => {
+      prologueAct1CompileTimerA = 0;
+      runAsyncCompile();
+    }, 1000);
+    prologueAct1CompileTimerB = window.setTimeout(() => {
+      prologueAct1CompileTimerB = 0;
+      runAsyncCompile();
+    }, 2400);
+  }
+
   eventBus.on('journey:enter-requested', () => {
     stopHeroBellVideo();
     if (backgroundHydrateTimer) {
@@ -1083,6 +1211,7 @@ function bootWudangApp(): void {
       backgroundHydrateTimer = 0;
       triggerBackgroundHydrationAndWarmup();
     }, 0);
+    schedulePrologueAct1AsyncCompile();
   });
   eventBus.on('journey:epilogue-entered', () => {
     stopHeroBellVideo();
@@ -1506,6 +1635,14 @@ function bootWudangApp(): void {
         isProgrammaticJump ? jumpTargetNow : Math.max(route.currentP || 0, route.targetP || 0),
         runtime.inEpilogue,
       );
+    }
+    if (
+      !deferredActsHydrated &&
+      runtime.heroReady &&
+      runtime.entered &&
+      (route.currentP >= 0.06 || route.targetP >= 0.06)
+    ) {
+      triggerDeferredActsHydration();
     }
     if (
       !sunriseHdriRequested &&
@@ -2217,6 +2354,10 @@ function bootWudangApp(): void {
       });
     }
     if (store.state.runtime.pageDisposed) return;
+    // Record textures already uploaded by Tier-1 warmup so prologue texture pacing only uploads late-arriving Act 1 assets.
+    for (const tx of collectVisibleWarmupTargets(scene).textures) {
+      warmedPrologueTexVersions.set(tx, tx.version);
+    }
 
     // Step 10: Reveal Hero immediately (no forced 3.4s wait) and hand off to main loop
     preloader.markReadyForReveal();
@@ -2253,10 +2394,17 @@ function bootWudangApp(): void {
       backgroundWarmupHandle = null;
       if (sunriseHdriTimer) clearTimeout(sunriseHdriTimer);
       if (backgroundHydrateTimer) clearTimeout(backgroundHydrateTimer);
+      if (prologueAct1CompileTimerA) clearTimeout(prologueAct1CompileTimerA);
+      if (prologueAct1CompileTimerB) clearTimeout(prologueAct1CompileTimerB);
+      if (prologueTexTimer) clearTimeout(prologueTexTimer);
       if (assetsFallbackTimer) clearTimeout(assetsFallbackTimer);
       if (preloadTimeoutTimer) clearTimeout(preloadTimeoutTimer);
       sunriseHdriTimer = 0;
       backgroundHydrateTimer = 0;
+      prologueAct1CompileTimerA = 0;
+      prologueAct1CompileTimerB = 0;
+      prologueTexTimer = 0;
+      prologueTexQueue.length = 0;
       assetsFallbackTimer = 0;
       preloadTimeoutTimer = 0;
 
