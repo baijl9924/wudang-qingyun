@@ -962,9 +962,11 @@ describe('sanctuary deep module', () => {
       return { gltf: { scene: root } as unknown as GLTF, geos };
     };
 
-    const pendingOnLoad: Array<(gltf: GLTF) => void> = [];
-    const loadSpy = vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
-      pendingOnLoad.push(onLoad);
+    const pendingKitOnLoad: Array<(gltf: GLTF) => void> = [];
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url.includes('ming_arch_kit.glb')) {
+        pendingKitOnLoad.push(onLoad);
+      }
     });
 
     const scene1 = new THREE.Scene();
@@ -978,12 +980,12 @@ describe('sanctuary deep module', () => {
       isMobile: false,
     });
     buildTerrace12Architecture({ scene: scene1, fogAct1, materials: mats1 });
-    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(pendingKitOnLoad).toHaveLength(1);
 
     // Dispose while first GLB load is still in flight -> stale arrival must dispose itself & stay uncached
     disposeMingArchKit();
     const stalePayload = buildKitGltf();
-    pendingOnLoad[0]?.(stalePayload.gltf);
+    pendingKitOnLoad[0]?.(stalePayload.gltf);
     for (const geo of stalePayload.geos) {
       expect(geo.dispose).toHaveBeenCalledTimes(1);
     }
@@ -998,10 +1000,10 @@ describe('sanctuary deep module', () => {
       isMobile: false,
     });
     buildTerrace12Architecture({ scene: scene2, fogAct1, materials: mats2 });
-    expect(loadSpy).toHaveBeenCalledTimes(2);
+    expect(pendingKitOnLoad).toHaveLength(2);
 
     const activePayload = buildKitGltf();
-    pendingOnLoad[1]?.(activePayload.gltf);
+    pendingKitOnLoad[1]?.(activePayload.gltf);
     for (const geo of activePayload.geos) {
       expect(geo.dispose).not.toHaveBeenCalled();
     }
@@ -1021,6 +1023,6 @@ describe('sanctuary deep module', () => {
       isMobile: false,
     });
     buildTerrace12Architecture({ scene: scene3, fogAct1, materials: mats3 });
-    expect(loadSpy).toHaveBeenCalledTimes(3);
+    expect(pendingKitOnLoad).toHaveLength(3);
   });
 });

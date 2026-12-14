@@ -725,15 +725,16 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       expect(document.querySelectorAll('#wcatComb i').length).toBe(34);
       expect(document.querySelectorAll('#epiAccordionList .epi-acc-item').length).toBe(0);
 
-      // Navigate gallery away from index 1 so we can prove retry does not reset catCur
+      // Navigate gallery away from index 1 and wait for the glide to land on chapter 4 so retry proves catCur is not reset
       const chapters = document.querySelectorAll<HTMLButtonElement>('#wcatChapters .wcat-ch-btn');
       chapters[3]?.click();
       await vi.waitFor(() => {
-        expect(document.getElementById('wcatRuler')!.getAttribute('aria-valuenow')).not.toBe('1');
+        expect(chapters[3]?.getAttribute('aria-current')).toBe('true');
       });
       const selectedBeforeRetry = document
         .getElementById('wcatRuler')!
         .getAttribute('aria-valuenow');
+      expect(selectedBeforeRetry).not.toBe('1');
 
       // Second attempt after transient outage clears: only routes is re-fetched
       routesHealthy = true;
