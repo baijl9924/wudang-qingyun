@@ -1166,4 +1166,362 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       restoreImage();
     }
   });
+
+  it('defers one-shot gallery entrance glide while Shichen modal or epilogue-fading or hidden tab occludes stage, plays once without slow cruise, and respects reduced motion', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const origIO = globalThis.IntersectionObserver;
+    const origHiddenDesc = Object.getOwnPropertyDescriptor(document, 'hidden');
+
+    let reducedMotion = false;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: reducedMotion && query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    const observed: Array<{
+      target: Element;
+      cb: IntersectionObserverCallback;
+      options: IntersectionObserverInit | undefined;
+    }> = [];
+    class MockIO {
+      private cb: IntersectionObserverCallback;
+      private options: IntersectionObserverInit | undefined;
+      constructor(cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        this.cb = cb;
+        this.options = options;
+      }
+      observe(target: Element): void {
+        observed.push({ target, cb: this.cb, options: this.options });
+      }
+      disconnect(): void {}
+      unobserve(): void {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+      root = null;
+      rootMargin = '';
+      thresholds = [];
+    }
+    globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+
+    vi.useFakeTimers();
+    let nowMs = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const rafQueue = new Map<number, FrameRequestCallback>();
+    let rafSeq = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = ++rafSeq;
+      rafQueue.set(id, cb);
+      return id;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id);
+    });
+    const stepRaf = (deltaMs: number): void => {
+      nowMs += deltaMs;
+      const entries = Array.from(rafQueue.entries());
+      rafQueue.clear();
+      for (const [, cb] of entries) cb(nowMs);
+    };
+    const setDocHidden = (hidden: boolean): void => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    };
+
+    try {
+      // Case 1: Shichen modal + epilogue-fading + hidden tab defer the one-shot glide without losing it
+      document.body.classList.add('epilogue-fading');
+      setDocHidden(true);
+
+      const atelier = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelier.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      stepRaf(16);
+      expect(atelier.getState().atlasTotal).toBe(34);
+
+      const stage = document.getElementById('wcatStage')!;
+      const stageObs = observed.find((entry) => entry.target === stage);
+      expect(stageObs).toBeDefined();
+      const thresholdVal = Array.isArray(stageObs!.options?.threshold)
+        ? Math.max(...stageObs!.options.threshold)
+        : (stageObs!.options?.threshold ?? 0);
+      expect(thresholdVal).toBeGreaterThanOrEqual(0.65);
+
+      const firstCard = document.querySelector<HTMLElement>('#wcatRow .wcat-card[data-idx="0"]')!;
+      const initialTransform = firstCard.style.transform;
+
+      // Open Shichen modal over epilogue, then report stage intersecting
+      atelier.openShichenModal();
+      stageObs!.cb(
+        [
+          {
+            isIntersecting: true,
+            intersectionRatio: 0.85,
+            target: stage,
+          } as unknown as IntersectionObserverEntry,
+        ],
+        {} as IntersectionObserver,
+      );
+
+      // Must NOT move while occluded by modal, epilogue-fading, and hidden tab
+      await vi.advanceTimersByTimeAsync(800);
+      for (let i = 0; i < 20; i++) stepRaf(32);
+      expect(firstCard.style.transform).toBe(initialTransform);
+
+      // Unhide tab and end epilogue-fading, but keep Shichen modal open -> still blocked
+      setDocHidden(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.body.classList.remove('epilogue-fading');
+      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(800);
+      for (let i = 0; i < 20; i++) stepRaf(32);
+      expect(firstCard.style.transform).toBe(initialTransform);
+
+      // Close Shichen modal -> deferred entrance glide now fires once!
+      atelier.closeShichenModal();
+      await vi.advanceTimersByTimeAsync(400);
+      let sawMoved = false;
+      for (let i = 0; i < 24; i++) {
+        stepRaf(40);
+        if (firstCard.style.transform !== initialTransform) sawMoved = true;
+      }
+      expect(sawMoved).toBe(true);
+      expect(atelier.getState().activeAtlasIdx).toBe(0);
+
+      // Finish the one-shot glide completely (returns to card 0 and stops)
+      await vi.advanceTimersByTimeAsync(1500);
+      for (let i = 0; i < 45; i++) stepRaf(40);
+      expect(firstCard.style.transform).toBe(initialTransform);
+      expect(atelier.getState().activeAtlasIdx).toBe(0);
+
+      // Confirm ZERO slow continuous cruise over the next 10 seconds
+      const settledRafCount = rafQueue.size;
+      expect(settledRafCount).toBe(0);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(rafQueue.size).toBe(0);
+      expect(firstCard.style.transform).toBe(initialTransform);
+
+      atelier.dispose();
+
+      // Case 2: prefers-reduced-motion never runs entrance glide
+      observed.length = 0;
+      reducedMotion = true;
+      createEpilogueDomFixture();
+      const atelierReduced = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelierReduced.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      stepRaf(16);
+      const reducedStage = document.getElementById('wcatStage')!;
+      expect(observed.find((entry) => entry.target === reducedStage)).toBeUndefined();
+      atelierReduced.dispose();
+    } finally {
+      if (origHiddenDesc) Object.defineProperty(document, 'hidden', origHiddenDesc);
+      else Reflect.deleteProperty(document, 'hidden');
+      globalThis.IntersectionObserver = origIO;
+      vi.useRealTimers();
+      restoreImage();
+    }
+  });
+
+  it('immediately freezes entrance glide on pointerdown/click anywhere in #epiAtlasSection with zero forward drift or resume', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const origIO = globalThis.IntersectionObserver;
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    const observed: Array<{ target: Element; cb: IntersectionObserverCallback }> = [];
+    class MockIO {
+      private cb: IntersectionObserverCallback;
+      constructor(cb: IntersectionObserverCallback) {
+        this.cb = cb;
+      }
+      observe(target: Element): void {
+        observed.push({ target, cb: this.cb });
+      }
+      disconnect(): void {}
+      unobserve(): void {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+      root = null;
+      rootMargin = '';
+      thresholds = [];
+    }
+    globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+
+    vi.useFakeTimers();
+    let nowMs = 2000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const rafQueue = new Map<number, FrameRequestCallback>();
+    let rafSeq = 0;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = ++rafSeq;
+      rafQueue.set(id, cb);
+      return id;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id);
+    });
+    const stepRaf = (deltaMs: number): void => {
+      nowMs += deltaMs;
+      const entries = Array.from(rafQueue.entries());
+      rafQueue.clear();
+      for (const [, cb] of entries) cb(nowMs);
+    };
+    const mkPointer = (type: string, pointerId: number, clientX: number): Event => {
+      const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, button: 0 });
+      Object.defineProperty(ev, 'pointerId', { value: pointerId });
+      Object.defineProperty(ev, 'isPrimary', { value: true });
+      return ev;
+    };
+
+    try {
+      // Subtest A: pointerdown on #wcatStage mid-glide immediately freezes forward drift
+      const atelierA = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelierA.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      stepRaf(16);
+
+      const stageA = document.getElementById('wcatStage')!;
+      const obsA = observed.find((entry) => entry.target === stageA)!;
+      const card0A = document.querySelector<HTMLElement>('#wcatRow .wcat-card[data-idx="0"]')!;
+      const restTxA = card0A.style.transform;
+
+      obsA.cb(
+        [
+          {
+            isIntersecting: true,
+            intersectionRatio: 0.9,
+            target: stageA,
+          } as unknown as IntersectionObserverEntry,
+        ],
+        {} as IntersectionObserver,
+      );
+      await vi.advanceTimersByTimeAsync(350);
+      for (let i = 0; i < 6; i++) stepRaf(32);
+      const midGlideTx = card0A.style.transform;
+      expect(midGlideTx).not.toBe(restTxA);
+
+      // Press down on stage without releasing yet -> must freeze immediately (zero further forward drift!)
+      stageA.dispatchEvent(mkPointer('pointerdown', 1, 500));
+      for (let i = 0; i < 8; i++) stepRaf(32);
+      expect(card0A.style.transform).toBe(midGlideTx);
+
+      // Release click without drag -> cleanly settles to slide 0 and stops forever
+      window.dispatchEvent(mkPointer('pointerup', 1, 500));
+      for (let i = 0; i < 40; i++) stepRaf(32);
+      expect(card0A.style.transform).toBe(restTxA);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(rafQueue.size).toBe(0);
+      atelierA.dispose();
+
+      // Subtest B: clicking HUD / title inside #epiAtlasSection cancels in-flight glide immediately
+      observed.length = 0;
+      createEpilogueDomFixture();
+      const atelierB = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelierB.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      stepRaf(16);
+
+      const stageB = document.getElementById('wcatStage')!;
+      const titleB = document.getElementById('wcatTitle')!;
+      const obsB = observed.find((entry) => entry.target === stageB)!;
+      const card0B = document.querySelector<HTMLElement>('#wcatRow .wcat-card[data-idx="0"]')!;
+      const restTxB = card0B.style.transform;
+
+      obsB.cb(
+        [
+          {
+            isIntersecting: true,
+            intersectionRatio: 0.9,
+            target: stageB,
+          } as unknown as IntersectionObserverEntry,
+        ],
+        {} as IntersectionObserver,
+      );
+      await vi.advanceTimersByTimeAsync(350);
+      for (let i = 0; i < 6; i++) stepRaf(32);
+      expect(card0B.style.transform).not.toBe(restTxB);
+
+      // Click on gallery HUD title -> immediately cancels autoplay and settles smoothly back to slide 0
+      titleB.dispatchEvent(mkPointer('pointerdown', 2, 200));
+      for (let i = 0; i < 40; i++) stepRaf(32);
+      expect(card0B.style.transform).toBe(restTxB);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(rafQueue.size).toBe(0);
+      atelierB.dispose();
+
+      // Subtest C: a 3-second main-thread stall (e.g. 3D Vitrine WebGL init) must NOT skip the entrance glide
+      observed.length = 0;
+      createEpilogueDomFixture();
+      const atelierC = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelierC.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      stepRaf(16);
+
+      const stageC = document.getElementById('wcatStage')!;
+      const obsC = observed.find((entry) => entry.target === stageC)!;
+      const card0C = document.querySelector<HTMLElement>('#wcatRow .wcat-card[data-idx="0"]')!;
+      const restTxC = card0C.style.transform;
+
+      obsC.cb(
+        [
+          {
+            isIntersecting: true,
+            intersectionRatio: 0.9,
+            target: stageC,
+          } as unknown as IntersectionObserverEntry,
+        ],
+        {} as IntersectionObserver,
+      );
+      await vi.advanceTimersByTimeAsync(350);
+      stepRaf(16); // frame 0 establishes start
+      stepRaf(3200); // simulate 3.2s WebGL/PMREM stall right after glide begins
+      let sawPostStallMove = false;
+      for (let i = 0; i < 20; i++) {
+        stepRaf(40);
+        if (card0C.style.transform !== restTxC) sawPostStallMove = true;
+      }
+      expect(sawPostStallMove).toBe(true);
+      // Finish glide cleanly to rest and stop RAF
+      for (let i = 0; i < 40; i++) stepRaf(40);
+      expect(card0C.style.transform).toBe(restTxC);
+      expect(rafQueue.size).toBe(0);
+      atelierC.dispose();
+    } finally {
+      globalThis.IntersectionObserver = origIO;
+      vi.useRealTimers();
+      restoreImage();
+    }
+  });
 });

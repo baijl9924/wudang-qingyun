@@ -50,6 +50,7 @@ export interface AtlasAndRoutesController {
   readonly gotoRoutes: () => Promise<void>;
   readonly refreshShopWonders: () => void;
   readonly wakeShopLoop: () => void;
+  readonly retryGalleryEntranceNudge: () => void;
   readonly stepGallery: (delta: number) => void;
   readonly openLightbox: (idx: number) => void;
   readonly closeLightbox: () => void;
@@ -78,6 +79,7 @@ export function createAtlasAndRoutesController({
   const epiRoutesEl = byId<HTMLElement>('epiRoutesSection');
 
   // 3D Perspective Gallery & Altitude Comb Ruler DOM
+  const epiAtlasSectionEl = byId<HTMLElement>('epiAtlasSection');
   const wcatAltNumEl = byId<HTMLElement>('wcatAltNum');
   const wcatAltUnitEl = byId<HTMLElement>('wcatAltUnit');
   const wcatTitleEl = byId<HTMLElement>('wcatTitle');
@@ -146,7 +148,15 @@ export function createAtlasAndRoutesController({
   let pendingShopScroll = false;
   let shopObserver: IntersectionObserver | null = null;
 
-  // Perspective Gallery physics state
+  // Perspective Gallery physics state (one-shot entrance glide only; no continuous slow cruise)
+  const GALLERY_NUDGE_DELAY_MS = 280;
+  const GALLERY_NUDGE_PEAK = 0.37;
+  const GALLERY_NUDGE_OUT_MS = 780;
+  const GALLERY_NUDGE_HOLD_MS = 220;
+  const GALLERY_NUDGE_BACK_MS = 720;
+  const GALLERY_NUDGE_TOTAL_MS =
+    GALLERY_NUDGE_OUT_MS + GALLERY_NUDGE_HOLD_MS + GALLERY_NUDGE_BACK_MS;
+
   let catCur = 0;
   let catTarget = 0;
   let catActiveIdx = -1;
@@ -154,8 +164,10 @@ export function createAtlasAndRoutesController({
   let catLastTs = 0;
   let catWheelSnapTimer = 0;
   let galleryNudgeObserver: IntersectionObserver | null = null;
+  let galleryNudgeUnblockObserver: MutationObserver | null = null;
   let galleryNudgeDelayTimer = 0;
-  let galleryNudgeReturnTimer = 0;
+  let galleryNudgeElapsedMs = -1;
+  let galleryStageInView = false;
   let galleryNudgeDone = false;
   let galleryNudgeInFlight = false;
   let galleryUserInteracted = false;
@@ -499,11 +511,41 @@ export function createAtlasAndRoutesController({
     catLastTs = frameTs;
     const dt = Math.max(0.001, Math.min(0.1, rawDt));
 
-    const diff = catTarget - catCur;
-    if (Math.abs(diff) < 0.0006 || isReducedMotion()) {
-      catCur = catTarget;
+    if (galleryNudgeInFlight) {
+      if (isReducedMotion() || isGalleryEntranceBlocked()) {
+        cancelGalleryEntranceNudge({ markUserInteracted: false, snapIfInFlight: true });
+      } else {
+        // Advance using clamped dt (<= 100ms/frame) so a one-off main-thread stall
+        // (e.g. 3D Vitrine WebGL initialization) never skips the one-shot entrance glide.
+        if (galleryNudgeElapsedMs < 0) galleryNudgeElapsedMs = 0;
+        else galleryNudgeElapsedMs += dt * 1000;
+        const elapsed = galleryNudgeElapsedMs;
+        let pos = 0;
+        if (elapsed < GALLERY_NUDGE_OUT_MS) {
+          const u = elapsed / GALLERY_NUDGE_OUT_MS;
+          pos = GALLERY_NUDGE_PEAK * (0.5 - 0.5 * Math.cos(Math.PI * u));
+        } else if (elapsed < GALLERY_NUDGE_OUT_MS + GALLERY_NUDGE_HOLD_MS) {
+          pos = GALLERY_NUDGE_PEAK;
+        } else if (elapsed < GALLERY_NUDGE_TOTAL_MS) {
+          const u =
+            (elapsed - GALLERY_NUDGE_OUT_MS - GALLERY_NUDGE_HOLD_MS) / GALLERY_NUDGE_BACK_MS;
+          pos = GALLERY_NUDGE_PEAK * (0.5 + 0.5 * Math.cos(Math.PI * u));
+        } else {
+          pos = 0;
+          galleryNudgeInFlight = false;
+          galleryNudgeElapsedMs = -1;
+        }
+        catCur = pos;
+        catTarget = pos;
+      }
     } else {
-      catCur += diff * (1 - Math.exp(-9.5 * dt));
+      const diff = catTarget - catCur;
+      if (Math.abs(diff) < 0.0006 || isReducedMotion()) {
+        catCur = catTarget;
+      } else {
+        catCur += diff * (1 - Math.exp(-9.5 * dt));
+        if (Math.abs(catTarget - catCur) < 0.0006) catCur = catTarget;
+      }
     }
 
     const winMin = Math.max(0, Math.floor(catCur) - 5);
@@ -594,7 +636,7 @@ export function createAtlasAndRoutesController({
       updateGalleryHud(active);
     }
 
-    if (Math.abs(catTarget - catCur) >= 0.0006) {
+    if (galleryNudgeInFlight || Math.abs(catTarget - catCur) >= 0.0006) {
       catRaf = requestAnimationFrame(renderGalleryFrame);
     } else {
       catLastTs = 0;
@@ -608,6 +650,51 @@ export function createAtlasAndRoutesController({
     }
   }
 
+  function isGalleryEntranceBlocked(): boolean {
+    return (
+      isModalOpen() ||
+      Boolean(lightboxEl?.classList.contains('open')) ||
+      (typeof document !== 'undefined' &&
+        (document.hidden ||
+          Boolean(document.body?.classList?.contains('epilogue-fading')) ||
+          Boolean(document.body?.classList?.contains('locked'))))
+    );
+  }
+
+  function disconnectGalleryNudgeUnblockObserver(): void {
+    if (galleryNudgeUnblockObserver) {
+      galleryNudgeUnblockObserver.disconnect();
+      galleryNudgeUnblockObserver = null;
+    }
+  }
+
+  function watchForGalleryNudgeUnblock(): void {
+    if (
+      disposed ||
+      galleryNudgeDone ||
+      galleryUserInteracted ||
+      galleryNudgeUnblockObserver ||
+      typeof MutationObserver === 'undefined' ||
+      typeof document === 'undefined' ||
+      !document.body
+    ) {
+      return;
+    }
+    galleryNudgeUnblockObserver = new MutationObserver(() => {
+      if (
+        !document.body.classList.contains('epilogue-fading') &&
+        !document.body.classList.contains('locked')
+      ) {
+        disconnectGalleryNudgeUnblockObserver();
+        triggerGalleryEntranceNudge();
+      }
+    });
+    galleryNudgeUnblockObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+  }
+
   function cancelGalleryEntranceNudge({
     markUserInteracted = true,
     snapIfInFlight = false,
@@ -617,19 +704,20 @@ export function createAtlasAndRoutesController({
       clearTimeout(galleryNudgeDelayTimer);
       galleryNudgeDelayTimer = 0;
     }
-    if (galleryNudgeReturnTimer) {
-      clearTimeout(galleryNudgeReturnTimer);
-      galleryNudgeReturnTimer = 0;
-    }
-    if (galleryNudgeObserver) {
+    disconnectGalleryNudgeUnblockObserver();
+    if (galleryNudgeObserver && (galleryUserInteracted || galleryNudgeDone || disposed)) {
       galleryNudgeObserver.disconnect();
       galleryNudgeObserver = null;
     }
     if (galleryNudgeInFlight) {
       galleryNudgeInFlight = false;
+      galleryNudgeElapsedMs = -1;
       if (snapIfInFlight && atlasItems.length) {
         catTarget = Math.max(0, Math.min(atlasItems.length - 1, Math.round(catCur)));
         scheduleGalleryRender();
+      } else {
+        // Freeze autoplay immediately in place so pointerdown never drifts further forward.
+        catTarget = catCur;
       }
     }
   }
@@ -639,11 +727,22 @@ export function createAtlasAndRoutesController({
       disposed ||
       galleryNudgeDone ||
       galleryUserInteracted ||
+      galleryNudgeDelayTimer ||
+      galleryNudgeInFlight ||
+      !galleryStageInView ||
       atlasItems.length < 2 ||
-      isReducedMotion() ||
-      lightboxEl?.classList.contains('open') ||
-      (typeof document !== 'undefined' && document.hidden)
+      isReducedMotion()
     ) {
+      return;
+    }
+    if (isGalleryEntranceBlocked()) {
+      if (
+        typeof document !== 'undefined' &&
+        (document.body?.classList?.contains('epilogue-fading') ||
+          document.body?.classList?.contains('locked'))
+      ) {
+        watchForGalleryNudgeUnblock();
+      }
       return;
     }
     if (catActiveIdx > 0 || Math.abs(catTarget) >= 0.01) {
@@ -651,33 +750,39 @@ export function createAtlasAndRoutesController({
       cancelGalleryEntranceNudge({ markUserInteracted: false });
       return;
     }
-    galleryNudgeDone = true;
-    if (galleryNudgeObserver) {
-      galleryNudgeObserver.disconnect();
-      galleryNudgeObserver = null;
-    }
     if (typeof window === 'undefined') return;
     galleryNudgeDelayTimer = window.setTimeout(() => {
       galleryNudgeDelayTimer = 0;
-      if (
-        disposed ||
-        galleryUserInteracted ||
-        isReducedMotion() ||
-        lightboxEl?.classList.contains('open')
-      ) {
+      if (disposed || galleryNudgeDone || galleryUserInteracted || isReducedMotion()) {
         return;
       }
+      if (!galleryStageInView || isGalleryEntranceBlocked()) {
+        if (
+          galleryStageInView &&
+          typeof document !== 'undefined' &&
+          (document.body?.classList?.contains('epilogue-fading') ||
+            document.body?.classList?.contains('locked'))
+        ) {
+          watchForGalleryNudgeUnblock();
+        }
+        return;
+      }
+      if (catActiveIdx > 0 || Math.abs(catTarget) >= 0.01) {
+        galleryNudgeDone = true;
+        cancelGalleryEntranceNudge({ markUserInteracted: false });
+        return;
+      }
+      galleryNudgeDone = true;
+      disconnectGalleryNudgeUnblockObserver();
+      if (galleryNudgeObserver) {
+        galleryNudgeObserver.disconnect();
+        galleryNudgeObserver = null;
+      }
       galleryNudgeInFlight = true;
-      catTarget = 0.36;
+      galleryNudgeElapsedMs = -1;
+      catLastTs = 0;
       scheduleGalleryRender();
-      galleryNudgeReturnTimer = window.setTimeout(() => {
-        galleryNudgeReturnTimer = 0;
-        if (disposed || !galleryNudgeInFlight || galleryUserInteracted) return;
-        galleryNudgeInFlight = false;
-        catTarget = 0;
-        scheduleGalleryRender();
-      }, 560);
-    }, 240);
+    }, GALLERY_NUDGE_DELAY_MS);
   }
 
   function observeGalleryEntranceNudge(): void {
@@ -693,13 +798,22 @@ export function createAtlasAndRoutesController({
     ) {
       return;
     }
+    const winH = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 900;
+    const stageH = Math.max(1, catStageH);
+    const threshold = Number(Math.min(0.72, Math.max(0.35, (winH / stageH) * 0.72)).toFixed(2));
     galleryNudgeObserver = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
+        const last = entries[entries.length - 1];
+        if (!last) return;
+        galleryStageInView = last.isIntersecting;
+        if (galleryStageInView) {
           triggerGalleryEntranceNudge();
+        } else if (galleryNudgeDelayTimer) {
+          clearTimeout(galleryNudgeDelayTimer);
+          galleryNudgeDelayTimer = 0;
         }
       },
-      { threshold: 0.35 },
+      { threshold },
     );
     galleryNudgeObserver.observe(wcatStageEl);
   }
@@ -819,6 +933,27 @@ export function createAtlasAndRoutesController({
     updateGalleryHud(0);
     scheduleGalleryRender();
     observeGalleryEntranceNudge();
+  }
+
+  // Clicking anywhere inside #epiAtlasSection immediately stops the one-shot entrance glide.
+  if (epiAtlasSectionEl) {
+    listen(epiAtlasSectionEl, 'pointerdown', (ev) => {
+      const e = ev as PointerEvent;
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.isPrimary === false) return;
+      const targetEl = e.target instanceof Element ? e.target : null;
+      if (targetEl?.closest('#wcatStage') && !targetEl.closest('.wcat-arrow')) return;
+      if (targetEl?.closest('#wcatRuler')) return;
+      cancelGalleryEntranceNudge({ markUserInteracted: true, snapIfInFlight: true });
+    });
+  }
+
+  if (typeof document !== 'undefined') {
+    listen(document, 'visibilitychange', () => {
+      if (!document.hidden && galleryStageInView) {
+        triggerGalleryEntranceNudge();
+      }
+    });
   }
 
   // Bind gallery stage interactions (click center -> lightbox, click side -> glide, drag -> scrub + inertia!)
@@ -1462,6 +1597,7 @@ export function createAtlasAndRoutesController({
     gotoRoutes,
     refreshShopWonders,
     wakeShopLoop,
+    retryGalleryEntranceNudge: triggerGalleryEntranceNudge,
     stepGallery,
     openLightbox,
     closeLightbox,

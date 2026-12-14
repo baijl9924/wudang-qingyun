@@ -109,6 +109,7 @@ export function mountEpilogueAtelier({
     onModalClosed: () => {
       atlasRoutes.refreshShopWonders();
       atlasRoutes.wakeShopLoop();
+      atlasRoutes.retryGalleryEntranceNudge();
     },
     getFullState: getState,
   });
