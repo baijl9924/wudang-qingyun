@@ -23,9 +23,9 @@ function createHudDomFixture(): void {
       <div id="insSub"></div>
       <blockquote id="insQuote"></blockquote>
       <div id="insMeta"></div>
+      <div id="insCredit" hidden></div>
       <span id="insIndexLabel"></span>
       <span id="insIndexNum"></span>
-      <p id="insHint"></p>
       <button id="insCloseBtn" type="button">Close</button>
       <button id="insPrevBtn" type="button">Prev</button>
       <button id="insNextBtn" type="button">Next</button>
@@ -402,7 +402,7 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
     adapter.dispose();
   });
 
-  it('hides #insHint on button-driven inspectables and shows a single cursor whisper only for window & taiji_cloud', () => {
+  it('omits cursor-instruction whispers across all inspectables and separates photo credits into #insCredit', () => {
     createHudDomFixture();
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('hover: hover'),
@@ -452,34 +452,40 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
       wudangAudio: createStubAudio(),
     });
 
-    const insHint = document.getElementById('insHint')!;
+    const inspectStage = document.getElementById('inspectStage')!;
+    const insMeta = document.getElementById('insMeta')!;
+    const insCredit = document.getElementById('insCredit')!;
 
-    // Button-driven inspectables: no duplicate left-side micro-hint
+    // Photo-backed inspectables: substantive history in #insMeta, attribution isolated in #insCredit
     for (const openFn of [
-      () => adapter.inspectArtifact(),
+      () => adapter.inspectWindow(firstWin),
+      () => adapter.inspectZixiaoHotspot(ZIXIAO_HOTSPOTS[0]!),
       () => adapter.inspectDragon(),
       () => adapter.inspectGoldenHall(),
+    ]) {
+      openFn();
+      expect(inspectStage.textContent).not.toContain('移动光标');
+      expect(insMeta.textContent).not.toContain('摄影：');
+      expect(insMeta.textContent).not.toContain('实拍影像：');
+      expect(insMeta.textContent).not.toContain('正面实拍：');
+      expect(insCredit.hidden).toBe(false);
+      expect(insCredit.textContent?.length).toBeGreaterThan(8);
+    }
+
+    // Pure 3D / conceptual inspectables: #insCredit stays hidden and zero cursor whispers appear
+    for (const openFn of [
+      () => adapter.inspectArtifact(),
       () => adapter.inspectTaijiMaster(),
+      () => adapter.inspectTaijiCloud(),
       () => adapter.inspectFeishu(),
       () => adapter.inspectXuanwu(),
       () => adapter.inspectZixiaoCenser(),
-      () => adapter.inspectZixiaoHotspot(ZIXIAO_HOTSPOTS[0]!),
     ]) {
       openFn();
-      expect(insHint.hidden).toBe(true);
-      expect(insHint.textContent).toBe('');
+      expect(inspectStage.textContent).not.toContain('移动光标');
+      expect(insCredit.hidden).toBe(true);
+      expect(insCredit.textContent).toBe('');
     }
-
-    // Cursor-interactive inspectables: crisp single-line whisper (zero <br>, no button/ESC duplication)
-    adapter.inspectWindow(firstWin);
-    expect(insHint.hidden).toBe(false);
-    expect(insHint.textContent).toBe('移动光标可微倾细察景深');
-    expect(insHint.querySelector('br')).toBeNull();
-
-    adapter.inspectTaijiCloud();
-    expect(insHint.hidden).toBe(false);
-    expect(insHint.textContent).toBe('移动光标可拨开拱门云幕');
-    expect(insHint.querySelector('br')).toBeNull();
 
     adapter.dispose();
   });

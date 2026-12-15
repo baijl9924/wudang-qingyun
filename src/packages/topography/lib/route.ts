@@ -42,6 +42,7 @@ export interface CorridorWindow {
   readonly quote: string;
   readonly metaLabel: string;
   readonly meta: string;
+  readonly credit?: string;
 }
 
 export interface ZixiaoHotspot {
@@ -62,6 +63,7 @@ export interface ZixiaoHotspot {
   readonly quote: string;
   readonly metaLabel: string;
   readonly meta: string;
+  readonly credit?: string;
 }
 
 export interface BeamsInfo {
@@ -71,6 +73,7 @@ export interface BeamsInfo {
   readonly quote: string;
   readonly metaLabel: string;
   readonly meta: string;
+  readonly credit?: string;
 }
 
 export interface LandmarkInfo extends BeamsInfo {
@@ -165,7 +168,7 @@ const WIN_TAIZIPO_WALL: CorridorWindow = Object.freeze({
   altitudeM: 600,
   tag: '第一境 · 红墙｜600M',
   title: '九曲黄河墙 · 丹壁随山行',
-  sub: '太子坡 · 复真观夹道（ALT 600M）',
+  sub: '太子坡 · 复真观夹道 · 明永乐十年敕建（ALT 600M）',
   img: '/real_v7/photos/taizipo_a.webp',
   pos: Object.freeze([redWallInnerX(-17.5) - 0.09, 2.25, -17.5] as const),
   rotY: redWallRotY(-17.5),
@@ -175,7 +178,8 @@ const WIN_TAIZIPO_WALL: CorridorWindow = Object.freeze({
   quote:
     '一道朱墙不肯拉直，偏顺狮子峰山脊盘出九道弯折，绿琉璃瓦随坡起伏，如游龙贴山而行。古匠以墙顺山、以曲收心——穿行夹道之间，山外尘声便被层层挡在墙后。',
   metaLabel: '建筑与影像志',
-  meta: '明永乐十年（1412）敕建太子坡复真观，以「一里四道门、九曲黄河墙、十里桂花香、一柱十二梁」四绝著称；相传净乐太子入山修道曾遇紫气元君（姥姆）铁杵磨针点化回心，遂得「复真」之名。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。',
+  meta: '明永乐十年（1412）敕建太子坡复真观，以「一里四道门、九曲黄河墙、十里桂花香、一柱十二梁」四绝著称；相传净乐太子入山修道曾遇紫气元君（姥姆）铁杵磨针点化回心，遂得「复真」之名。',
+  credit: '摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0',
 });
 
 const WIN_TAIZIPO_STEPS: CorridorWindow = Object.freeze({
@@ -185,7 +189,7 @@ const WIN_TAIZIPO_STEPS: CorridorWindow = Object.freeze({
   altitudeM: 600,
   tag: '第一境 · 红墙｜600M',
   title: '一里四门 · 青阶云道',
-  sub: '太子坡复真观石阶门洞（ALT 600M）',
+  sub: '太子坡复真观陡坡门道 · 四重券门（ALT 600M）',
   img: '/real_v7/photos/taizipo_b.webp',
   pos: Object.freeze([redWallInnerX(-29.5) - 0.09, 2.25, -29.5] as const),
   rotY: redWallRotY(-29.5),
@@ -195,7 +199,8 @@ const WIN_TAIZIPO_STEPS: CorridorWindow = Object.freeze({
   quote:
     '狮子峰坡度陡近 60°，古匠不在山体硬开直道，而在不足一里间叠设四道券门。每跨一重门洞，视线一收一放，山势之险便在这步步转折间化作入山的礼序。',
   metaLabel: '建筑与影像志',
-  meta: '复真观「一里四道门」依陡坡高差错落营建，既截山风又增纵深仪轨感。摄影：Gisling · Wikimedia Commons《武当山太子坡》· CC BY 3.0。',
+  meta: '复真观「一里四道门」顺陡坡高差错落营建，沿九曲夹道串联四重砖石券门，既可逐级收束山风、消解仰攀视觉压迫，又令半里山径步移景换，尽显明代山地道观因形就势的营建智慧。',
+  credit: '摄影：Gisling · Wikimedia Commons《武当山太子坡》· CC BY 3.0',
 });
 
 const WIN_FUZHEN_GATE: CorridorWindow = Object.freeze({
@@ -205,7 +210,7 @@ const WIN_FUZHEN_GATE: CorridorWindow = Object.freeze({
   altitudeM: 600,
   tag: '第一境 · 红墙｜600M',
   title: '复真仪门 · 云岩初步',
-  sub: '太子坡核心院门（ALT 600M）',
+  sub: '太子坡复真观仪门 · 「云岩初步」门额（ALT 600M）',
   img: '/real_v7/photos/fuzhen_guan.webp',
   pos: Object.freeze([redWallInnerX(-40.5) - 0.09, 2.25, -40.5] as const),
   rotY: redWallRotY(-40.5),
@@ -215,7 +220,8 @@ const WIN_FUZHEN_GATE: CorridorWindow = Object.freeze({
   quote:
     '跨过复真观仪门，院内旧植古桂，旁留善胜王后寻子惜别、望子归宫而成的「滴泪池」——一边是人间牵挂，一边是磨针回心。抬首见「云岩初步」四字：仙山七十二峰，自此方算真正落脚第一步。',
   metaLabel: '建筑与影像志',
-  meta: '复真观门洞以借景框景收束中轴与远山树影，串联太子读书殿、滴泪池与五云楼院落。摄影：Gisling · Wikimedia Commons《武当山复真观》· CC BY-SA 3.0。',
+  meta: '仪门为复真观由外道转入内院的关键节点，门额题「云岩初步」，门洞以框景手法收束中轴与远山松影；门内依次展开太子读书殿、滴泪池、古桂院与五云楼，构成层层递进的山地院落格局。',
+  credit: '摄影：Gisling · Wikimedia Commons《武当山复真观》· CC BY-SA 3.0',
 });
 
 const WIN_NANYAN_DRAGON: CorridorWindow = Object.freeze({
@@ -225,7 +231,7 @@ const WIN_NANYAN_DRAGON: CorridorWindow = Object.freeze({
   altitudeM: 1050,
   tag: '第三境 · 悬崖｜1050M',
   title: '龙头香远眺 · 俯看万峰低',
-  sub: '南岩宫两仪殿外绝壁（ALT 1050M）',
+  sub: '南岩宫两仪殿外绝壁 · 俯瞰七十二峰（ALT 1050M）',
   img: '/real_v7/photos/nanyan_dragon_hd.webp',
   pos: Object.freeze([5.72, TERRACE3_Y + 2.3, -129.0] as const),
   rotY: -Math.PI / 2,
@@ -233,9 +239,10 @@ const WIN_NANYAN_DRAGON: CorridorWindow = Object.freeze({
   h: 2.35,
   stopP: 0.635,
   quote:
-    '立于两仪殿外凭栏下望，石龙首尾俱悬于半空，身后是嵌岩丹墙，身前是无底云壑与层叠起伏的七十二峰。谷风直扑面门之际，方知古人为何将敬畏刻进绝壁。',
+    '立于两仪殿外凭栏下望，元代石龙首尾俱悬于半空，身后是贴壁而筑的朱漆丹墙，身前是无底云壑与层叠起伏的七十二峰。山风自谷底直扑面门，目光越过龙首香炉，正与远处云雾间的天柱金顶遥遥相接，方知古人为何将敬畏刻进绝壁。',
   metaLabel: '建筑与影像志',
-  meta: '南岩宫两仪殿外龙头香远眺视角。摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0。',
+  meta: '两仪殿依独阳岩悬崖砌石台而建，殿外挑出的元代雕龙石梁长约 2.9 米、宽仅尺许，直指天柱峰顶。立于栏畔远眺，可见南岩古建筑群如何借峭壁自然落差「挂壁成观」，展现元明山地营建的险绝尺度。',
+  credit: '摄影：liuzr99 · Wikimedia Commons · CC BY-SA 2.0',
 });
 
 const WIN_NANYAN_OVERVIEW: CorridorWindow = Object.freeze({
@@ -245,7 +252,7 @@ const WIN_NANYAN_OVERVIEW: CorridorWindow = Object.freeze({
   altitudeM: 1050,
   tag: '第三境 · 悬崖｜1050M',
   title: '南岩云崖 · 绝壁飞檐',
-  sub: '南岩宫两仪殿陡阶全景（ALT 1050M）',
+  sub: '南岩宫两仪殿陡阶全景 · 第四批国保（ALT 1050M）',
   img: '/real_v7/photos/nanyan_palace.webp',
   pos: Object.freeze([5.72, TERRACE3_Y + 2.3, -139.0] as const),
   rotY: -Math.PI / 2,
@@ -255,7 +262,8 @@ const WIN_NANYAN_OVERVIEW: CorridorWindow = Object.freeze({
   quote:
     '南岩古称独阳岩，居武当三十六岩之首。元至元至延祐间（1285–1314），道众凿山腹建「天乙真庆宫」仿木石殿，引峭壁为屋顶、借石隙蓄甘露井——在这里，建筑不是压在山上，而是从岩石里长出来的。',
   metaLabel: '建筑与影像志',
-  meta: '南岩宫（1996 年第四批国保）以绝壁凿窟石殿「天乙真庆宫」、甘露井与两仪殿外龙头香闻名。摄影：Gisling · Wikimedia Commons《武当山南岩宫》· CC BY-SA 3.0。',
+  meta: '南岩宫始建于元代、明永乐十年（1412）敕建扩修，1996 年列为第四批全国重点文物保护单位。现存绝壁凿窟石殿「天乙真庆宫」、两仪殿、甘露井与元代龙头香，是武当山崖居石构建筑的巅峰遗存。',
+  credit: '摄影：Gisling · Wikimedia Commons《武当山南岩宫》· CC BY-SA 3.0',
 });
 
 const WIN_NANYAN_ANCIENT_PATH: CorridorWindow = Object.freeze({
@@ -266,7 +274,7 @@ const WIN_NANYAN_ANCIENT_PATH: CorridorWindow = Object.freeze({
   tag: '第三境 · 远望古神道｜1180M',
   shortLabel: '南岩古道 · 暮岚远眺',
   title: '南岩古道 · 悬崖暮岚',
-  sub: '乌鸦岭至朝天宫古神道段（ALT 1180M）',
+  sub: '乌鸦岭至朝天宫古神道 · 明代青石云阶（ALT 1180M）',
   img: '/real_v7/photos/sunset_wudang_a.webp',
   pos: Object.freeze([5.72, TERRACE3_Y + 2.3, -148.5] as const),
   rotY: -Math.PI / 2,
@@ -274,9 +282,10 @@ const WIN_NANYAN_ANCIENT_PATH: CorridorWindow = Object.freeze({
   h: 2.35,
   stopP: 0.692,
   quote:
-    '自乌鸦岭踏上明代青石古神道，过榔梅祠、七星树一路拔升。日落前停步回望，方才行过的峭壁丹观，已沉入松涛与晚霞深处。',
+    '自乌鸦岭踏上明代青石古神道，过榔梅祠、七星树一路拔升。脚下石阶早被六百年香客草履磨出温润微凹，身侧苍松随崖俯仰；日落前停步回望，方才行过的峭壁丹观与千重松涛，已缓缓沉入满山晚霞与浮岚深处。',
   metaLabel: '山景与古道影像志',
-  meta: '南岩悬崖古建与古神道高海拔段云霞实拍。摄影：liuzr99 · Wikimedia Commons《武当山日落》· CC BY-SA 2.0。',
+  meta: '乌鸦岭至朝天宫段系武当古神道向主峰攀升的咽喉要道，全线以人工凿砌青条石阶串联榔梅祠、七星树等古迹。傍晚山谷气流抬升，常在绝壁古观间生出层云暮霞，为徒步登顶途中最具纵深感的回望段。',
+  credit: '摄影：liuzr99 · Wikimedia Commons《武当山日落》· CC BY-SA 2.0',
 });
 
 const WIN_WUDANG_MISTS_CLIFF: CorridorWindow = Object.freeze({
@@ -287,7 +296,7 @@ const WIN_WUDANG_MISTS_CLIFF: CorridorWindow = Object.freeze({
   tag: '第三境 · 远眺朝天宫｜1310M',
   shortLabel: '大岳太和 · 远眺天柱',
   title: '大岳太和 · 云海天柱',
-  sub: '朝天宫段远眺天柱峰与太和宫云岚（ALT 1310M）',
+  sub: '朝天宫段远眺天柱峰与太和宫云海（ALT 1310M）',
   img: '/real_v7/official/dayue_taihe_cloudsea.webp',
   pos: Object.freeze([5.72, TERRACE3_Y + 2.3, -156.5] as const),
   rotY: -Math.PI / 2,
@@ -295,9 +304,10 @@ const WIN_WUDANG_MISTS_CLIFF: CorridorWindow = Object.freeze({
   h: 2.28,
   stopP: 0.715,
   quote:
-    '行至朝天宫「人神分界」处仰望：墨色云涛在脚下翻卷，大岳太和宫朱墙与 1612 米天柱绝顶破雾而出。前路只剩一二三天门，一步步直指苍穹。',
+    '行至海拔 1310 米的朝天宫，古称「人神分界」，由此向上便真正步入天柱峰神域。凭阶仰望，墨色云涛在脚下绝壑翻卷不息，远方大岳太和宫朱墙与 1612 米天柱孤峰破雾而出——前路只剩一二三天门陡阶，一步步直指苍穹。',
   metaLabel: '山景影像志',
-  meta: '大岳太和云海全景实拍。摄影：卢家亮 · 武当山宣传图库。',
+  meta: '朝天宫坐落于南岩与金顶之间，明清香道自此分为清代老神道与明代古神道两线登顶。此处海拔已近云层上缘，雨后初霁常见「七十二峰朝大顶」与云海托宫奇观，是仰望紫金城与金殿轮廓的最佳远眺点。',
+  credit: '摄影：卢家亮 · 武当山宣传图库',
 });
 
 export const WINDOWS: readonly CorridorWindow[] = Object.freeze([
@@ -328,7 +338,8 @@ const HOTSPOT_PLAQUE: ZixiaoHotspot = Object.freeze({
   quote:
     '背倚展旗峰、前临禹迹池，三层青石须弥座托起武当现存唯一的明代原构重檐歇山木构大殿。明成化十四年（1478）「云外清都」古匾悬于格门之上——皇家敕建的巍峨礼制，行至此处竟收束为一院松声。',
   metaLabel: '非遗文化与建筑志',
-  meta: '紫霄宫始建于北宋宣和年间，明永乐十一年（1413）敕建重修，1982 年列为第二批全国重点文物保护单位，系国家级非遗「武当山宫观道乐」（全真十方韵）核心传承宫观；此处声景以 CC BY 4.0 东方意境配乐致敬道乐余韵。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。',
+  meta: '紫霄宫始建于北宋宣和年间，明永乐十一年（1413）敕建重修，1982 年列为第二批全国重点文物保护单位，系国家级非遗「武当山宫观道乐」（全真十方韵）核心传承宫观；此处声景以 CC BY 4.0 东方意境配乐致敬道乐余韵。',
+  credit: '摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0',
 });
 
 const HOTSPOT_DOUGONG: ZixiaoHotspot = Object.freeze({
@@ -342,13 +353,14 @@ const HOTSPOT_DOUGONG: ZixiaoHotspot = Object.freeze({
   shortLabel: '紫霄古殿 · 彩绘斗拱',
   tag: '第二境 · 紫霄大殿局部｜780M',
   title: '紫霄古殿 · 彩绘斗拱',
-  sub: '明代原构重檐歇山木构斗拱（ALT 780M）',
+  sub: '明永乐原构重檐歇山木构斗拱与竖匾（ALT 780M）',
   detailImg: '/real_v7/photos/zixiao_dougong.webp',
   stopP: 0.47,
   quote:
-    '重檐之间高悬蓝底白字「紫霄殿」竖匾，左右排开的青绿彩绘斗拱如云翼托檐。木构层叠受力、彩画犹存旧色，撑起六百年皇家重檐大殿的筋骨。',
+    '重檐之间高悬蓝底白字「紫霄殿」竖匾，左右排开的青绿彩绘斗拱如云翼托檐，层层出挑将深远屋盖的重量温柔卸向朱漆大柱。六百年山岚拂过，彩画犹存雅润旧色，在抬首仰望间撑起武当明代皇家大殿最沉稳的筋骨。',
   metaLabel: '木构建筑与影像志',
-  meta: '紫霄大殿上檐「紫霄殿」竖匾、彩绘斗拱与镂空琉璃饰板近景实拍。摄影：Gisling · Wikimedia Commons《紫霄殿的斗栱》· CC BY 3.0。',
+  meta: '紫霄大殿面阔五间、进深五间，为武当山古建筑群现存保存最完整的明代木构重檐歇山大殿。上檐额枋配和玺旋子彩画、叠层斗拱与镂空琉璃饰板，既严守明代官式营造法度，又兼顾高山多雨抗风的结构韧性。',
+  credit: '摄影：Gisling · Wikimedia Commons《紫霄殿的斗栱》· CC BY 3.0',
 });
 
 const HOTSPOT_TILES: ZixiaoHotspot = Object.freeze({
@@ -362,13 +374,14 @@ const HOTSPOT_TILES: ZixiaoHotspot = Object.freeze({
   shortLabel: '孔雀蓝釉 · 琉璃飞脊',
   tag: '第二境 · 紫霄大殿局部｜780M',
   title: '紫霄青瓦 · 孔雀蓝釉',
-  sub: '紫霄大殿重檐歇山琉璃瓦与脊兽（ALT 780M）',
+  sub: '紫霄大殿孔雀蓝釉琉璃瓦与屋脊脊兽（ALT 780M）',
   detailImg: '/gallery_real/zixiao_tiles.webp',
   stopP: 0.45,
   quote:
-    '同一位永乐皇帝，北建故宫覆明黄，南修紫霄却独披孔雀蓝釉——借天水青翠合北方仙山之象。六百年山雨洗过，重檐琉璃仍像截下一角雨后晴空。',
+    '同一位永乐皇帝，北建北京故宫覆以明黄，南修武当紫霄却独披孔雀蓝釉——借天水青翠之色，合道教「北方玄武属水」与仙山清都之象。六百年山雨反复冲刷，重檐琉璃仍莹润如玉，仿佛在展旗峰下截留了一角雨后晴空。',
   metaLabel: '琉璃工艺与影像志',
-  meta: '紫霄宫孔雀蓝釉筒瓦与屋脊立像特写实拍。摄影：Gisling · Wikimedia Commons《武当山紫霄宫青琉璃瓦》· CC BY-SA 3.0。',
+  meta: '明永乐年间朝廷特设官窑专烧武当绿、蓝系琉璃构件，紫霄大殿顶覆孔雀蓝釉筒瓦与板瓦，正脊与垂脊饰以龙吻、仙人走兽等琉璃立像。低温铅釉在高山湿润林光下呈现冷翠幽蓝，成为武当皇家道观最具辨识度的视觉标识。',
+  credit: '摄影：Gisling · Wikimedia Commons《武当山紫霄宫青琉璃瓦》· CC BY-SA 3.0',
 });
 
 export const ZIXIAO_HOTSPOTS: readonly ZixiaoHotspot[] = Object.freeze([
@@ -384,11 +397,11 @@ export const ZIXIAO_CENSER_INFO: LandmarkInfo = Object.freeze({
   altitudeM: 780,
   tag: '第二境 · 紫霄丹墀广场｜780M',
   title: '紫霄宝鼎 · 崇台清烟',
-  sub: '紫霄宫中轴青铜香炉（ALT 780M）',
+  sub: '紫霄宫中轴丹墀广场 · 青铜亭阁宝鼎（ALT 780M）',
   quote:
-    '丹墀正中立青铜亭阁宝鼎，一缕清烟沿御阶徐徐升向重檐大殿与展旗峰岚气。穿拱门步入敞阔广场的一瞬，山势与礼制同时舒展开来。',
+    '穿过龙虎殿与碑亭步入敞阔丹墀，正中矗立青铜亭阁宝鼎，一缕清烟沿三层白石御阶徐徐升向重檐大殿与展旗峰岚气。前水映天、中炉凝气、高台托殿，人在方正石坪停步的一瞬，山势与皇家礼制便在眼前同时舒展开来。',
   metaLabel: '皇家道观礼制',
-  meta: '明代皇家道观讲求前水、中炉、高台、靠山的空间礼序：背倚展旗峰、前临禹迹池与丹墀宝鼎，收放之间自见法度。',
+  meta: '紫霄宫中轴严循明代皇家道观「前水、中炉、高台、靠山」的空间礼序：背倚展旗峰为屏，前临禹迹池聚水，丹墀广场正中设铜鼎香炉与御路云龙丹陛，收放有度，将自然山谷规整为肃穆庄严的朝圣场域。',
 });
 
 export const DRAGON_INFO: LandmarkInfo = Object.freeze({
@@ -402,7 +415,8 @@ export const DRAGON_INFO: LandmarkInfo = Object.freeze({
   quote:
     '元代延祐年间（约 1314 年前后），工匠在独阳岩绝壁凌空凿出 2.9 米青石龙梁，宽仅尺许、下临万丈深壑，龙头遥对天柱金顶。昔年冒死敬香坠崖者众，清康熙十二年（1673）川湖总督蔡毓荣立碑禁烧——以一纸禁碑止住愚险，比凌空燃香更近护生大道。',
   metaLabel: '全国重点文物保护单位与影像志',
-  meta: '南岩宫为第四批全国重点文物保护单位（1996）；两仪殿外元代石雕龙头香顶托香炉，素称「天下第一香」。实拍影像：Gisling · Wikimedia Commons · CC BY-SA 3.0。',
+  meta: '南岩宫于 1996 年列为第四批全国重点文物保护单位；两仪殿外元代圆雕青石龙梁长 2.9 米，首端托举小巧石香炉，悬探万丈深壑而千年不坠，素称「天下第一香」。',
+  credit: '实拍影像：Gisling · Wikimedia Commons · CC BY-SA 3.0',
 });
 
 export const GOLDEN_HALL_INFO: LandmarkInfo = Object.freeze({
@@ -416,7 +430,8 @@ export const GOLDEN_HALL_INFO: LandmarkInfo = Object.freeze({
   quote:
     '明永乐十四年（1416），此殿于北京精铜铸造、沿运河与汉水万里转运至 1612 米天柱绝顶榫卯合拢。通高 5.54 米、面阔进深均三间，主体及铜构件重逾百吨；永乐十七年（1419）复依峭壁砌起周长约 345 米的巨型青条石紫金城垣。六百年来逢暴雷之际，电光偶沿铜檐游走如「雷火炼殿」，雷过而金殿安然。',
   metaLabel: '世界遗产与影像志',
-  meta: '1961 年列为第一批全国重点文物保护单位「武当山金殿」（2006 年并入「武当山古建筑群」），1994 年列入 UNESCO《世界遗产名录》（编号 705），为我国现存最大、等级最高的铜铸鎏金仿木重檐庑殿，内奉真武大帝及金童玉女、水火二将。正面实拍：Yumeto（2025）· CC BY-SA 4.0；双翼云海实拍：liuzr99 · CC BY-SA 2.0。',
+  meta: '1961 年列为第一批全国重点文物保护单位「武当山金殿」（2006 年并入「武当山古建筑群」），1994 年列入 UNESCO《世界遗产名录》（编号 705），为我国现存最大、等级最高的铜铸鎏金仿木重檐庑殿，内奉真武大帝及金童玉女、水火二将。',
+  credit: '正面实拍：Yumeto（2025）· CC BY-SA 4.0；双翼云海实拍：liuzr99 · CC BY-SA 2.0',
 });
 
 export const BEAMS_INFO: BeamsInfo = Object.freeze({

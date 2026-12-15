@@ -107,6 +107,7 @@ interface InspectableInfo {
   readonly sub: string;
   readonly quote: string;
   readonly meta: string;
+  readonly credit?: string;
   readonly actId?: string;
 }
 
@@ -120,27 +121,20 @@ type InspectMetaTuple = readonly [
   seal: string,
   idxLabel: string,
   idxNumRaw: string,
-  hint: string,
   actionLabel: string,
 ];
 
 const INSPECT_META: Readonly<Record<InspectKind, InspectMetaTuple>> = {
-  artifact: ['构', '榫卯力学原理示意', '3D · 全木榫卯', '', ''],
-  dragon: ['香', '元代绝壁石雕圣迹', '实景 · 元代龙梁', '', '再起绝壁云烟'],
-  golden_hall: ['鼎', '大岳太和宫金殿', '金殿 · 天柱绝顶', '', ''],
-  taiji_master: ['势', '云海借景 · 太极宗师', '云海 · 云深见势', '', '再观宗师云手'],
-  taiji_cloud: [
-    '极',
-    '非遗武当 · 太极拨云',
-    '云幕 · 太极拨云',
-    '移动光标可拨开拱门云幕',
-    '轻拨太极云幕',
-  ],
-  feishu: ['福', '红白鼯鼠 · 灵鼯掠云', '生灵 · 福鼠临崖', '', '再引灵鼯掠云'],
-  xuanwu: ['玄', '真武护山 · 玄墨龟蛇', '云穹 · 玄武既济', '', '再观玄武云显'],
-  zixiao_hotspot: ['殿', '紫霄大殿 · 局部精赏', '', '', '重绘丹青'],
-  zixiao_censer: ['鼎', '紫霄崇台 · 丹墀宝鼎', '广场 · 崇台宝鼎', '', '再起崇台清烟'],
-  window: ['赏', '武当实景鉴赏', '', '移动光标可微倾细察景深', '重绘丹青'],
+  artifact: ['构', '榫卯力学原理示意', '3D · 全木榫卯', ''],
+  dragon: ['香', '元代绝壁石雕圣迹', '实景 · 元代龙梁', '再起绝壁云烟'],
+  golden_hall: ['鼎', '大岳太和宫金殿', '金殿 · 天柱绝顶', ''],
+  taiji_master: ['势', '云海借景 · 太极宗师', '云海 · 云深见势', '再观宗师云手'],
+  taiji_cloud: ['极', '非遗武当 · 太极拨云', '云幕 · 太极拨云', '轻拨太极云幕'],
+  feishu: ['福', '红白鼯鼠 · 灵鼯掠云', '生灵 · 福鼠临崖', '再引灵鼯掠云'],
+  xuanwu: ['玄', '真武护山 · 玄墨龟蛇', '云穹 · 玄武既济', '再观玄武云显'],
+  zixiao_hotspot: ['殿', '紫霄大殿 · 局部精赏', '', '重绘丹青'],
+  zixiao_censer: ['鼎', '紫霄崇台 · 丹墀宝鼎', '广场 · 崇台宝鼎', '再起崇台清烟'],
+  window: ['赏', '武当实景鉴赏', '', '重绘丹青'],
 };
 
 const WONDER_TOAST_MAP: Readonly<Record<string, string>> = {
@@ -238,9 +232,9 @@ export function createHudInspectAdapter({
   const insSubEl = byId('insSub');
   const insQuoteEl = byId('insQuote');
   const insMetaEl = byId('insMeta');
+  const insCreditEl = byId('insCredit');
   const insIndexLabelEl = byId('insIndexLabel');
   const insIndexNumEl = byId('insIndexNum');
-  const insHintEl = byId('insHint');
 
   const gateLayer = byId('gateLayer');
   const gateArchWrap = byId('gateArchWrap');
@@ -425,7 +419,7 @@ export function createHudInspectAdapter({
   ): void {
     const parts = info.title.split('·').map((s) => s.trim());
     const meta = INSPECT_META[kind] ?? INSPECT_META.window;
-    const [seal, idxLabel, idxNumRaw, hint, actionLabel] = meta;
+    const [seal, idxLabel, idxNumRaw, actionLabel] = meta;
     const totalCount = kind === 'zixiao_hotspot' ? ZIXIAO_HOTSPOTS.length : WINDOWS.length;
     const idxNum =
       idxNumRaw ||
@@ -440,14 +434,15 @@ export function createHudInspectAdapter({
     if (insSubEl) insSubEl.textContent = info.sub;
     if (insQuoteEl) insQuoteEl.textContent = info.quote;
     if (insMetaEl) insMetaEl.textContent = info.meta;
+    if (insCreditEl) {
+      const creditText = info.credit ?? '';
+      insCreditEl.textContent = creditText;
+      insCreditEl.hidden = !creditText;
+    }
     if (insIndexLabelEl) insIndexLabelEl.textContent = idxLabel;
     if (insIndexNumEl) insIndexNumEl.textContent = idxNum;
 
     const isAct1Win = kind === 'window' && info.actId === 'act1';
-    if (insHintEl) {
-      insHintEl.textContent = hint;
-      insHintEl.hidden = !hint;
-    }
 
     const canStep = kind === 'window' || kind === 'zixiao_hotspot';
     if (insPrevBtn) insPrevBtn.hidden = !canStep;
