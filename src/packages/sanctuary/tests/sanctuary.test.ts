@@ -12,6 +12,7 @@ import {
   createSanctuaryMaterials,
   disposeMingArchKit,
 } from '../index';
+import { createSanctuaryPostFx } from '../postfx';
 
 function createStubTexLoader() {
   const loaded: Array<{ url: string; srgb: boolean; tex: THREE.DataTexture }> = [];
@@ -133,12 +134,12 @@ describe('sanctuary deep module', () => {
     });
     expect(acts34.group).toBeInstanceOf(THREE.Group);
 
-    // Verify upgraded Act 4 Auspicious Cranes: 7 cranes, 5 sculpted meshes each, volumetric wings & zero NaN
+    // Verify upgraded Act 4 Auspicious Cranes: 7 cranes, 4 sculpted meshes each (body+legs merged), volumetric wings & zero NaN
     const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes');
     expect(cranesGroup).toBeInstanceOf(THREE.Group);
     expect(cranesGroup?.children.length).toBe(7);
     const sampleCrane = cranesGroup?.children[0];
-    expect(sampleCrane?.children.length).toBe(5);
+    expect(sampleCrane?.children.length).toBe(4);
     const wingMesh = sampleCrane?.children[0] as THREE.Mesh | undefined;
     const bodyMesh = sampleCrane?.children[1] as THREE.Mesh | undefined;
     const surfaceAttr = wingMesh?.geometry.getAttribute('aSurface');
@@ -1245,6 +1246,81 @@ describe('sanctuary deep module', () => {
     expect(pendingKitOnLoad).toHaveLength(3);
   });
 
+  it('retries ming_arch_kit after transient load failures instead of latching the procedural fallback all session', () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('window', { location: { protocol: 'https:' } });
+      vi.stubGlobal('fetch', vi.fn());
+
+      const attempts: Array<{
+        onLoad: (gltf: GLTF) => void;
+        onError: (err: unknown) => void;
+      }> = [];
+      vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(
+        (url, onLoad, _onProgress, onError) => {
+          if (url.includes('ming_arch_kit.glb')) {
+            attempts.push({ onLoad, onError: onError as (err: unknown) => void });
+          }
+        },
+      );
+
+      const buildKitGltf = () => {
+        const root = new THREE.Group();
+        const geos: THREE.BufferGeometry[] = [];
+        for (const name of [
+          'dougong',
+          'chiwen',
+          'lotus_finial',
+          'palace_lantern_frame',
+          'palace_lantern_core',
+          'cloud_bridge_step',
+        ]) {
+          const geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+          vi.spyOn(geo, 'dispose');
+          geos.push(geo);
+          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+          mesh.name = name;
+          root.add(mesh);
+        }
+        return { gltf: { scene: root } as unknown as GLTF, geos };
+      };
+
+      const scene = new THREE.Scene();
+      const { loadTex } = createStubTexLoader();
+      const fogAct1 = new THREE.Color(0x2e4552);
+      const materials = createSanctuaryMaterials({
+        scene,
+        loadTex,
+        fogAct1,
+        maxAniso: 4,
+        isMobile: false,
+      });
+      buildTerrace12Architecture({ scene, fogAct1, materials });
+      expect(attempts).toHaveLength(1);
+
+      // Transient failure: queued listeners stay subscribed and a bounded retry fires after cooldown
+      attempts[0]?.onError(new Error('network blip'));
+      vi.advanceTimersByTime(4999);
+      expect(attempts).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(attempts).toHaveLength(2);
+
+      attempts[1]?.onError(new Error('cdn hiccup'));
+      vi.advanceTimersByTime(10000);
+      expect(attempts).toHaveLength(3);
+
+      // Third attempt succeeds: the originally queued listeners still receive the kit
+      const payload = buildKitGltf();
+      attempts[2]?.onLoad(payload.gltf);
+      disposeMingArchKit();
+      for (const geo of payload.geos) {
+        expect(geo.dispose).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps Act 2 rear cliffShoulderL/R clear of the central doorway axis and fades them out over camZ -81 -> -90', () => {
     vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(() => {
       return new THREE.Texture();
@@ -1717,5 +1793,277 @@ describe('sanctuary deep module', () => {
       dawn: computeSummitDawnState(0.805),
     });
     expect(shotBBackdrop.visible).toBe(false);
+  });
+
+  it('applies instanceMatrix in every ShaderMaterial used by Terrace 1-2 InstancedMeshes (prevents colonnade lantern cores collapsing to world origin)', () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+    vi.stubGlobal('fetch', vi.fn());
+
+    const kitRoot = new THREE.Group();
+    const coreGeo = new THREE.BoxGeometry(0.24, 0.24, 0.21);
+    for (const name of [
+      'dougong',
+      'chiwen',
+      'lotus_finial',
+      'palace_lantern_frame',
+      'palace_lantern_core',
+      'cloud_bridge_step',
+    ]) {
+      const geo = name === 'palace_lantern_core' ? coreGeo : new THREE.BoxGeometry(0.2, 0.2, 0.2);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+      mesh.name = name;
+      kitRoot.add(mesh);
+    }
+
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url.includes('ming_arch_kit.glb')) {
+        onLoad({ scene: kitRoot } as unknown as GLTF);
+      }
+    });
+
+    try {
+      disposeMingArchKit();
+      const scene = new THREE.Scene();
+      const { loadTex } = createStubTexLoader();
+      const fogAct1 = new THREE.Color(0xe5decb);
+      const materials = createSanctuaryMaterials({
+        scene,
+        loadTex,
+        fogAct1,
+        maxAniso: 4,
+        isMobile: false,
+      });
+      buildTerrace12Architecture({ scene, fogAct1, materials });
+
+      let checkedLanternCore = false;
+      scene.traverse((obj) => {
+        if (!(obj instanceof THREE.InstancedMesh)) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m instanceof THREE.ShaderMaterial) {
+            expect(m.vertexShader).toContain('#ifdef USE_INSTANCING');
+            expect(m.vertexShader).toContain('instanceMatrix');
+            if (obj.geometry === coreGeo) {
+              checkedLanternCore = true;
+              expect(obj.count).toBeGreaterThanOrEqual(5);
+              // Every instance matrix must be placed along the left colonnade (x ≈ -5.58, y ≈ 3.32), never at (0, 0, 0)
+              const mat4 = new THREE.Matrix4();
+              const pos = new THREE.Vector3();
+              for (let i = 0; i < obj.count; i++) {
+                obj.getMatrixAt(i, mat4);
+                pos.setFromMatrixPosition(mat4);
+                expect(pos.x).toBeCloseTo(-5.58, 1);
+                expect(pos.y).toBeCloseTo(3.32, 1);
+              }
+            }
+          }
+        }
+      });
+      expect(checkedLanternCore).toBe(true);
+    } finally {
+      disposeMingArchKit();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('configures PostFX without MSAA depth resolve, skips redundant DPR resizes, and renders quarter-res bloom passes cleanly', () => {
+    const setRenderTarget = vi.fn();
+    const render = vi.fn();
+    const fakeRenderer = {
+      capabilities: { isWebGL2: true },
+      extensions: { has: () => true },
+      setRenderTarget,
+      render,
+    } as unknown as THREE.WebGLRenderer;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+
+    const postFx = createSanctuaryPostFx({
+      renderer: fakeRenderer,
+      scene,
+      camera,
+      isMobile: false,
+      isSoftwareWebGL: false,
+      curDpr: 1.5,
+    });
+
+    expect(postFx.composerTarget).not.toBeNull();
+    expect(postFx.composerTarget!.resolveDepthBuffer).toBe(false);
+    expect(postFx.composerTarget!.stencilBuffer).toBe(false);
+
+    // Identical DPR call must NOT trigger redundant FBO reallocation
+    const setSizeSpy = vi.spyOn(postFx.composerTarget!, 'setSize');
+    postFx.setPixelRatio(1.5);
+    expect(setSizeSpy).not.toHaveBeenCalled();
+
+    // Render executes scene -> quarter-res bloom downsample -> blur -> final composite
+    postFx.renderOne3DFrame();
+    expect(setRenderTarget).toHaveBeenCalledWith(postFx.composerTarget);
+    expect(setRenderTarget).toHaveBeenLastCalledWith(null);
+    // Final composite renders into null after bloom passes (>= 4 total render calls)
+    expect(render.mock.calls.length).toBeGreaterThanOrEqual(4);
+
+    postFx.dispose();
+  });
+
+  it('batches high-count Act 1-4 meshes, freezes static matrices, drops redundant physical/shadow overhead, and protects shared GLB cache geometries on dispose', () => {
+    const sharedPineGeo = new THREE.BoxGeometry(1, 1, 1);
+    const pineDisposeSpy = vi.spyOn(sharedPineGeo, 'dispose');
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url.includes('nanyan_cliff_pine.glb')) {
+        const g = new THREE.Group();
+        const bark = new THREE.Mesh(sharedPineGeo, new THREE.MeshStandardMaterial());
+        bark.name = 'Pine_Bark';
+        g.add(bark);
+        onLoad({ scene: g } as unknown as GLTF);
+      }
+    });
+
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0xe5decb);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    // redPillarMat uses lean MeshStandardMaterial instead of clearcoat:0.04 MeshPhysicalMaterial
+    expect(materials.redPillarMat instanceof THREE.MeshPhysicalMaterial).toBe(false);
+    expect(materials.redPillarMat instanceof THREE.MeshStandardMaterial).toBe(true);
+
+    const arch = buildTerrace12Architecture({ scene, fogAct1, materials });
+    const env = buildMountainEnvironment({
+      scene,
+      fogAct1,
+      cloudPuffTexs: materials.cloudPuffTexs,
+      maxAniso: 4,
+      isMobile: false,
+      curDpr: 1,
+      loadTex,
+    });
+    const interactables: THREE.Object3D[] = [];
+    buildWindowsAndBeams({ scene, loadTex, fogAct1, materials, deferBeams: true });
+    const zixiao = buildZixiaoRoyalPlaza({
+      scene,
+      loadTex,
+      fogAct1,
+      materials,
+      interactables,
+    });
+    zixiao.ensurePreloaded();
+
+    // Count static frozen meshes across Act 1 + Act 2
+    let frozenCount = 0;
+    let totalMeshes = 0;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        totalMeshes += 1;
+        if (obj.matrixAutoUpdate === false) frozenCount += 1;
+      }
+    });
+    expect(frozenCount).toBeGreaterThanOrEqual(Math.floor(totalMeshes * 0.4));
+
+    // Act 1 mistMotes must be hidden past camZ < -76 (not kept alive to -122)
+    const cam = new THREE.PerspectiveCamera(45, 1.6, 0.1, 400);
+    cam.position.set(0, 4, -85);
+    cam.updateMatrixWorld();
+    env.updateLightCurtains({
+      t: 1,
+      dt: 0.016,
+      gateActive: true,
+      camera: cam,
+      raycaster: new THREE.Raycaster(),
+      mouseNdc: new THREE.Vector2(),
+      mouseSmooth: new THREE.Vector2(),
+      archPortalMat: arch.archPortalMat,
+      archPortalMesh: arch.archPortalMesh,
+    });
+    let moteVisibleAtAct2 = false;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Points && obj.material === env.moteMat) {
+        moteVisibleAtAct2 = obj.visible;
+      }
+    });
+    expect(moteVisibleAtAct2).toBe(false);
+
+    // Disposing zixiaoDiorama must NOT dispose shared cached nanyan_cliff_pine geometry
+    zixiao.dispose();
+    expect(pineDisposeSpy).not.toHaveBeenCalled();
+  });
+
+  it('optimizes Acts 3-4 triplanar guards, instanced summit clouds, crane merge, and Feishu StandardMaterials', () => {
+    const scene = new THREE.Scene();
+    const fogAct1 = new THREE.Color(0xc5d2d8);
+    const { loadTex } = createStubTexLoader();
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+    });
+
+    // Triplanar shaders threshold-renormalize negligible axis weights (max(tw - 0.02, 0.0)) and karstCliffMat is opaque (Early-Z)
+    let sawStoneTriplanarGuard = false;
+    let sawCrimsonTriplanarGuard = false;
+    let sawKarstOpaqueAndGuarded = false;
+    let instancedCloudRingCount = 0;
+    let uninstancedCloudRingCount = 0;
+    acts34.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
+        const fs = obj.material.fragmentShader;
+        const hasRenormGuard = fs.includes('max(tw - 0.02, 0.0)') && fs.includes('if (tw.x > 0.0)');
+        if (fs.includes('onStair3') && hasRenormGuard) sawStoneTriplanarGuard = true;
+        if (fs.includes('isRightGallery') && hasRenormGuard) {
+          sawCrimsonTriplanarGuard = true;
+        }
+        if (fs.includes('uRockMap') && hasRenormGuard && obj.material.transparent === false) {
+          sawKarstOpaqueAndGuarded = true;
+        }
+        if (fs.includes('sunCrest') && fs.includes('midPuff')) {
+          if (obj instanceof THREE.InstancedMesh) instancedCloudRingCount += 1;
+          else uninstancedCloudRingCount += 1;
+        }
+      }
+    });
+    expect(sawStoneTriplanarGuard).toBe(true);
+    expect(sawCrimsonTriplanarGuard).toBe(true);
+    expect(sawKarstOpaqueAndGuarded).toBe(true);
+    expect(instancedCloudRingCount).toBeGreaterThanOrEqual(2);
+    expect(instancedCloudRingCount).toBeLessThanOrEqual(6);
+    expect(uninstancedCloudRingCount).toBe(0);
+
+    // Each Act 4 crane merges body+legs -> 4 meshes per crane instead of 5
+    const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes') as THREE.Group;
+    expect(cranesGroup.children.length).toBe(7);
+    expect((cranesGroup.children[0] as THREE.Group).children.length).toBe(4);
+
+    // Feishu detail materials avoid MeshPhysicalMaterial clearcoat/sheen compile stalls
+    const cloudIp = buildCloudIpApparitions({
+      scene,
+      fogAct1,
+      interactables: [],
+      isMobile: false,
+      onUnlockWonder: vi.fn(),
+      onPlayFoley: vi.fn(),
+    });
+    for (const f of cloudIp.feishuFlock) {
+      for (const m of [...f.detailMats.all, ...f.groundDetailMats.all]) {
+        expect(m instanceof THREE.MeshPhysicalMaterial).toBe(false);
+      }
+    }
+    cloudIp.dispose();
   });
 });
