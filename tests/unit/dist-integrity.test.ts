@@ -150,10 +150,20 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     expect(indexHtml).toContain('brandSealHeroGrad');
     expect(indexHtml).toContain('brandSealTopGrad');
     expect(indexHtml).toContain('brandSealEpiGrad');
+    expect(indexHtml).toContain('<link rel="canonical" href="https://wudang.baiforge.me/" />');
+    expect(indexHtml).toContain(
+      '<meta property="og:image" content="https://wudang.baiforge.me/gallery_real/jinding_classic.jpg" />',
+    );
     expect(indexHtml).toContain('/real_v7/prologue_mix/hero-title-slender.webp');
     expect(
       fs.existsSync(path.join(PUBLIC_DIR, 'real_v7/prologue_mix/hero-title-slender.webp')),
     ).toBe(true);
+
+    const deployWorkflow = fs.readFileSync(
+      path.join(ROOT, '.github/workflows/deploy-cloudflare.yml'),
+      'utf8',
+    );
+    expect(deployWorkflow).not.toMatch(/\b[0-9a-f]{32}\b/i);
 
     const geeseSvg = fs.readFileSync(
       path.join(PUBLIC_DIR, 'real_v7/prologue_mix/geese.svg'),

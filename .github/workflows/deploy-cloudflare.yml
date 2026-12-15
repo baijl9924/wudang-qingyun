@@ -42,8 +42,8 @@ jobs:
             echo ""
             echo "请在仓库 **Settings → Secrets and variables → Actions** 中添加："
             echo "- \`CLOUDFLARE_API_TOKEN\`（来自 \`baiforge.me\` 所属 Cloudflare 账号的 API Token）"
-            echo "- \`CLOUDFLARE_ACCOUNT_ID\`（\`31dc6da2495911185cb3510118e92434\`）"
-            echo "- \`CLOUDFLARE_ZONE_ID\`（可选，\`e24039b6e1e32a54458039356dc7e866\`，用于部署后立即刷新边缘缓存）"
+            echo "- \`CLOUDFLARE_ACCOUNT_ID\`（对应 Cloudflare 账号的 Account ID）"
+            echo "- \`CLOUDFLARE_ZONE_ID\`（可选，对应域名的 Zone ID，用于部署后立即刷新边缘缓存）"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
