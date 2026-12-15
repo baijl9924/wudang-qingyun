@@ -9,11 +9,11 @@ import { REALM_CHAPTERS } from '../../topography';
 import {
   escapeHtml,
   isReducedMotion,
-  sanitizeExternalUrl,
   sanitizeImagePath,
   setDialogVisibility,
 } from './dom-security';
 import { mapAtlasItemFilter, parseAltitudeM } from './epilogue-data';
+import { formatAltUnit, renderFooterMeta, renderTravelAccordion } from './routes-renderer';
 import type {
   AtlasAndRoutesState,
   AtlasItem,
@@ -28,7 +28,10 @@ import type {
 
 interface GalleryCardRecord {
   readonly el: HTMLElement;
-  readonly w: number;
+  readonly plate: HTMLElement;
+  readonly img: HTMLImageElement;
+  readonly ratio: number;
+  w: number;
 }
 
 export interface AtlasAndRoutesOptions {
@@ -172,12 +175,13 @@ export function createAtlasAndRoutesController({
   let galleryNudgeInFlight = false;
   let galleryUserInteracted = false;
   const catCards = new Map<number, GalleryCardRecord>();
+  const layoutMapA = new Map<number, number>();
+  const layoutMapB = new Map<number, number>();
   let catBaseH = 340;
   let catStageW = 1280;
   let catStageH = 460;
   let catResizeTimer = 0;
-
-  const formatAltUnit = (text: string): string => text.replace(/(\d+)\s*m\b/g, '$1M');
+  let cachedRulerRect: DOMRect | null = null;
 
   function wakeShopLoop(): void {
     if (figurineShop) figurineShop.wakeLoop();
@@ -453,7 +457,7 @@ export function createAtlasAndRoutesController({
           .then(markLoaded)
           .catch(() => {});
     }
-    return { el: card, w };
+    return { el: card, plate, img: imgEl, ratio, w };
   }
 
   function updateGalleryHud(idx: number): void {
@@ -573,9 +577,12 @@ export function createAtlasAndRoutesController({
       return w * 0.5 * Math.cos((rotDeg(d) * Math.PI) / 180) * scale;
     };
 
-    const layoutFromAnchor = (anchor: number): Map<number, number> => {
-      const map = new Map<number, number>();
-      map.set(anchor, 0);
+    const fillLayoutFromAnchor = (
+      anchor: number,
+      out: Map<number, number>,
+    ): Map<number, number> => {
+      out.clear();
+      out.set(anchor, 0);
       for (const dir of [1, -1] as const) {
         let x = 0;
         let prev = anchor;
@@ -588,19 +595,19 @@ export function createAtlasAndRoutesController({
             ((step === 1 ? halfProj(prev, 0) : halfProj(prev, step - 1)) * weight +
               halfProj(j, step) * weight +
               gap);
-          map.set(j, x);
+          out.set(j, x);
           prev = j;
         }
       }
-      return map;
+      return out;
     };
 
     const base = Math.max(winMin, Math.min(winMax, Math.floor(catCur)));
     const next = Math.max(winMin, Math.min(winMax, base + 1));
     const frac = catCur - base;
     const smooth = frac * frac * (3 - 2 * frac);
-    const mapA = layoutFromAnchor(base);
-    const mapB = layoutFromAnchor(next);
+    const mapA = fillLayoutFromAnchor(base, layoutMapA);
+    const mapB = fillLayoutFromAnchor(next, layoutMapB);
 
     const cx = catStageW * 0.5;
     const cy = catStageH * 0.47;
@@ -1103,9 +1110,15 @@ export function createAtlasAndRoutesController({
   if (wcatRulerEl) {
     let rulerDrag = false;
     let rulerPointerId: number | null = null;
+    const getRulerRect = (): DOMRect => {
+      if (!cachedRulerRect || cachedRulerRect.width <= 0) {
+        cachedRulerRect = wcatRulerEl.getBoundingClientRect();
+      }
+      return cachedRulerRect;
+    };
     const scrubFromClientX = (clientX: number, commit = true): void => {
       if (!atlasItems.length) return;
-      const rect = wcatRulerEl.getBoundingClientRect();
+      const rect = getRulerRect();
       const u = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
       const idx = Math.round(u * (atlasItems.length - 1));
       if (wcatRulerGuideEl) {
@@ -1125,6 +1138,12 @@ export function createAtlasAndRoutesController({
       }
     };
 
+    listen(wcatRulerEl, 'pointerenter', () => {
+      cachedRulerRect = wcatRulerEl.getBoundingClientRect();
+    });
+    listen(wcatRulerEl, 'pointerleave', () => {
+      if (!rulerDrag) cachedRulerRect = null;
+    });
     listen(wcatRulerEl, 'pointermove', (ev) => {
       const e = ev as PointerEvent;
       const ownsDrag = rulerDrag && (e.pointerId ?? 0) === rulerPointerId;
@@ -1136,6 +1155,7 @@ export function createAtlasAndRoutesController({
       if (rulerDrag || e.isPrimary === false) return;
       e.preventDefault();
       clearWheelSnapTimer();
+      cachedRulerRect = wcatRulerEl.getBoundingClientRect();
       rulerDrag = true;
       rulerPointerId = e.pointerId ?? 0;
       wcatRulerEl.classList.add('is-drag');
@@ -1204,205 +1224,25 @@ export function createAtlasAndRoutesController({
 
   if (typeof window !== 'undefined') {
     listen(window, 'resize', () => {
+      cachedRulerRect = null;
       if (!atlasItems.length || disposed) return;
       clearTimeout(catResizeTimer);
       catResizeTimer = window.setTimeout(() => {
         catResizeTimer = 0;
         measureGallery();
         renderRulerLabels();
-        catCards.forEach((rec) => rec.el.remove());
-        catCards.clear();
+        for (const rec of catCards.values()) {
+          const h = catBaseH;
+          const w = Math.round(h * rec.ratio);
+          rec.w = w;
+          rec.plate.style.width = `${w}px`;
+          rec.plate.style.height = `${h}px`;
+          rec.img.width = w;
+          rec.img.height = h;
+        }
         scheduleGalleryRender();
       }, 180);
     });
-  }
-
-  /* ---------- 1px Architectural Hairline Travel Index (5-Volume Accordion) ---------- */
-  function renderTravelAccordion(data: RoutesData): void {
-    if (!epiAccordionListEl) return;
-    const rows: string[] = [];
-
-    // 01 & 02: Classic Climbing Routes
-    (data.routes ?? []).forEach((rt, idx) => {
-      const num = String(idx + 1).padStart(2, '0');
-      const stopsHtml = (rt.stops ?? [])
-        .map(
-          (st, sIdx) => `
-        <li class="epi-stop-row">
-          <span class="epi-stop-m"><em class="epi-stop-order">${String(st.order ?? sIdx + 1).padStart(2, '0')}</em>${st.altitudeM}M</span>
-          <div>
-            <strong>${escapeHtml(st.name)}</strong>
-            <small class="sans">${escapeHtml(st.transport)} · ${escapeHtml(st.duration)}</small>
-            <p class="sans">${escapeHtml(st.tip)}</p>
-          </div>
-        </li>
-      `,
-        )
-        .join('');
-
-      rows.push(`
-        <details class="epi-acc-item" data-route-id="${escapeHtml(rt.id)}">
-          <summary>
-            <span class="epi-acc-num">${num}</span>
-            <span class="epi-acc-title">${escapeHtml(rt.name)}</span>
-            <span class="epi-acc-summary">${escapeHtml(formatAltUnit(rt.elevationGain))} · ${escapeHtml(rt.duration)}</span>
-            <span class="epi-acc-plus" aria-hidden="true"></span>
-          </summary>
-          <div class="epi-acc-body">
-            <p class="epi-acc-lead sans">${escapeHtml(rt.tagline)}</p>
-            <div class="epi-acc-facts sans">
-              <span><b>参考时长</b>${escapeHtml(rt.duration)}</span>
-              <span><b>适配旅人</b>${escapeHtml(rt.difficulty)}</span>
-              <span><b>核心亮点</b>${escapeHtml((rt.highlights ?? []).join(' / '))}</span>
-            </div>
-            <ol class="epi-stops-grid">${stopsHtml}</ol>
-          </div>
-        </details>
-      `);
-    });
-
-    // 03: Mountain-to-Valley Ecosystem (《武当一梦》、太极之夜、康养、神武峡)
-    if (data.ecosystemCards && data.ecosystemCards.length) {
-      const ecoHtml = data.ecosystemCards
-        .map(
-          (ec) => `
-        <div class="epi-col-block">
-          <div class="epi-col-kicker sans">${escapeHtml(ec.kicker)}</div>
-          <h4>${escapeHtml(ec.title)}</h4>
-          <p class="sans">${escapeHtml(ec.summary)}</p>
-          <div class="epi-col-tags sans">${escapeHtml((ec.highlights ?? []).join(' · '))}</div>
-        </div>
-      `,
-        )
-        .join('');
-
-      rows.push(`
-        <details class="epi-acc-item">
-          <summary>
-            <span class="epi-acc-num">03</span>
-            <span class="epi-acc-title">山上访古 · 山下夜游</span>
-            <span class="epi-acc-summary">《武当一梦》 · 太极之夜 · 太极康养 · 神武峡走廊</span>
-            <span class="epi-acc-plus" aria-hidden="true"></span>
-          </summary>
-          <div class="epi-acc-body">
-            <p class="epi-acc-lead sans">白日沿明代古道登高访殿，入夜于山脚剧场与太极街区漫行，让一座山的气息从白昼延入夜色。</p>
-            <div class="epi-cols-grid">${ecoHtml}</div>
-          </div>
-        </details>
-      `);
-    }
-
-    // 04: Tickets, High-Speed Rail, Seasons & Official Booking
-    if (data.practicalCards && data.practicalCards.length) {
-      const pracHtml = data.practicalCards
-        .map((card) => {
-          const itemsHtml = (card.items ?? [])
-            .map(
-              (it) => `
-          <li>
-            <strong>${escapeHtml(it.label)}</strong>
-            <span>${escapeHtml(it.detail)}</span>
-          </li>
-        `,
-            )
-            .join('');
-          const linksHtml = card.links?.length
-            ? `<nav class="epi-col-links sans" aria-label="${escapeHtml(card.title)}">${card.links
-                .map(
-                  (lk) =>
-                    `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}</a>`,
-                )
-                .join('')}</nav>`
-            : '';
-          return `
-          <div class="epi-col-block">
-            <div class="epi-col-kicker sans">${escapeHtml(card.kicker)}</div>
-            <h4>${escapeHtml(card.title)}</h4>
-            <p class="sans">${escapeHtml(card.summary)}</p>
-            <ul class="epi-col-list sans">${itemsHtml}</ul>
-            ${linksHtml}
-          </div>
-        `;
-        })
-        .join('');
-
-      rows.push(`
-        <details class="epi-acc-item">
-          <summary>
-            <span class="epi-acc-num">04</span>
-            <span class="epi-acc-title">交通票务 · 四时预约</span>
-            <span class="epi-acc-summary">武当山西站 301 路约 40 分钟（打车约 20–25 分钟）直达山门 · 联票 · 四时赏景贴士</span>
-            <span class="epi-acc-plus" aria-hidden="true"></span>
-          </summary>
-          <div class="epi-acc-body">
-            <p class="epi-acc-lead sans">出行前请通过武当山官方文旅平台核验实时天气、金顶索道运行状态与实名分时预约名额。</p>
-            <div class="epi-cols-grid">${pracHtml}</div>
-          </div>
-        </details>
-      `);
-    }
-
-    // 05: Wudang Five Realms, Museum IP System & Global Cultural Resonance
-    if (data.ipSpectrum && data.ipSpectrum.length) {
-      const ipHtml = data.ipSpectrum
-        .map(
-          (sp) => `
-        <div class="epi-col-block">
-          <div class="epi-col-kicker sans">${escapeHtml(sp.kicker)}</div>
-          <h4>${escapeHtml(sp.title)}</h4>
-          <p class="sans">${escapeHtml(sp.summary)}</p>
-          <div class="epi-col-tags sans">${escapeHtml((sp.highlights ?? []).join(' · '))}</div>
-        </div>
-      `,
-        )
-        .join('');
-
-      rows.push(`
-        <details class="epi-acc-item">
-          <summary>
-            <span class="epi-acc-num">05</span>
-            <span class="epi-acc-title">武当五境 · 文脉回响</span>
-            <span class="epi-acc-summary">张三丰太极 · 玄武龟蛇 · 武当小飞鼠 · 武当博物馆 · 跨文化当代回响</span>
-            <span class="epi-acc-plus" aria-hidden="true"></span>
-          </summary>
-          <div class="epi-acc-body">
-            <p class="epi-acc-lead sans">自明代敕建古观与玄武图腾，到武当博物馆藏品、南岩红白鼯鼠，再到跨越国界的武侠与太极回响。</p>
-            <div class="epi-cols-grid">${ipHtml}</div>
-          </div>
-        </details>
-      `);
-    }
-
-    epiAccordionListEl.innerHTML = rows.join('');
-  }
-
-  function renderFooterMeta(data: RoutesData): void {
-    if (epiProvBriefEl && data.provenance?.declaration) {
-      epiProvBriefEl.textContent = data.provenance.declaration;
-    }
-    if (epiProvDrawerEl && data.provenance?.layers?.length) {
-      epiProvDrawerEl.innerHTML = data.provenance.layers
-        .map(
-          (ly) => `
-        <div class="epi-prov-line">
-          <div><strong>${escapeHtml(ly.layer)}</strong><em>${escapeHtml(ly.aiStatus)}</em></div>
-          <span>${escapeHtml(ly.source)}</span>
-        </div>
-      `,
-        )
-        .join('');
-    }
-    if (epiFinOfficialEl && data.practicalCards?.length) {
-      const officialCard = data.practicalCards.find((c) => c.id === 'official');
-      if (officialCard?.links?.length) {
-        epiFinOfficialEl.innerHTML = officialCard.links
-          .map(
-            (lk) =>
-              `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}</a>`,
-          )
-          .join('');
-      }
-    }
   }
 
   /* ---------- Deferred JSON Fetch (only within 800px of Epilogue or on scrollToEpilogue) ---------- */
@@ -1467,8 +1307,15 @@ export function createAtlasAndRoutesController({
             if (disposed) return;
             routesData = parsedRoutes;
             routesLoaded = true;
-            renderTravelAccordion(routesData);
-            renderFooterMeta(routesData);
+            renderTravelAccordion(epiAccordionListEl, routesData);
+            renderFooterMeta(
+              {
+                provBriefEl: epiProvBriefEl,
+                provDrawerEl: epiProvDrawerEl,
+                finOfficialEl: epiFinOfficialEl,
+              },
+              routesData,
+            );
           } catch {
             // Keep routesLoaded false so a subsequent retry can recover from malformed JSON.
           }

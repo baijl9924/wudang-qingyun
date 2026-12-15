@@ -143,6 +143,9 @@ export function createCinema3DCutRenderer({
       samples: renderer.capabilities?.isWebGL2 && !softwareGL ? 4 : 0,
       depthBuffer: true,
       stencilBuffer: false,
+      resolveDepthBuffer: false,
+      resolveStencilBuffer: false,
+      storeMultisampledDepthBuffer: false,
     });
     return targets[slot];
   }

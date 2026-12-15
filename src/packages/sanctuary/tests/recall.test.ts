@@ -811,4 +811,104 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     taijiHarness.recall.dispose();
     h.recall.dispose();
   });
+
+  it('never disposes shared cached GLB BufferGeometries when Summit Recall disposes', () => {
+    const sharedGeos: THREE.BufferGeometry[] = [];
+    const spies: Array<ReturnType<typeof vi.spyOn>> = [];
+    const makeTrackedGeo = () => {
+      const g = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+      sharedGeos.push(g);
+      spies.push(vi.spyOn(g, 'dispose'));
+      return g;
+    };
+
+    const masterGeo = makeTrackedGeo();
+    const feishuGeo = makeTrackedGeo();
+    const beamsGeo = makeTrackedGeo();
+
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      const g = new THREE.Group();
+      if (url.includes('wudang_taiji_master')) {
+        const m = new THREE.Mesh(masterGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Master_Figure';
+        g.add(m);
+      } else if (url.includes('wudang_feishu')) {
+        const m = new THREE.Mesh(feishuGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Body_Plush';
+        g.add(m);
+      } else if (url.includes('twelve_beams_baked')) {
+        const m = new THREE.Mesh(beamsGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Center_Pillar';
+        g.add(m);
+      }
+      onLoad({ scene: g } as unknown as GLTF);
+    });
+
+    const hMaster = createStubRecallHarness({ squirrel: true, kind: 'sleeve', tier: 'high' });
+    hMaster.state.currentP = RECALL;
+    hMaster.recall.update(2.0);
+    hMaster.recall.dispose();
+
+    const hBeams = createStubRecallHarness({ squirrel: false, kind: 'beams', tier: 'high' });
+    hBeams.state.currentP = RECALL;
+    hBeams.recall.update(2.0);
+    hBeams.recall.dispose();
+
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+    for (const g of sharedGeos) g.dispose();
+  });
+
+  it('animates recall sparks on GPU with zero per-frame buffer uploads and frustum-culls single-sided veils', () => {
+    const hTaiji = createStubRecallHarness({ squirrel: false, kind: 'cloud', tier: 'high' });
+    hTaiji.state.currentP = RECALL;
+    hTaiji.recall.update(1.0);
+
+    const sparkAttrs: THREE.BufferAttribute[] = [];
+    let veilCount = 0;
+    hTaiji.scene.traverse((obj) => {
+      if (obj instanceof THREE.Points && obj.geometry.getAttribute('aSeed')) {
+        const pos = obj.geometry.getAttribute('position') as THREE.BufferAttribute;
+        if (pos && pos.count <= 40) sparkAttrs.push(pos);
+      }
+      if (
+        obj instanceof THREE.Mesh &&
+        obj.parent?.name === 'SummitCurvedWaterVeils' &&
+        obj.material instanceof THREE.ShaderMaterial
+      ) {
+        veilCount += 1;
+        expect(obj.material.side).toBe(THREE.BackSide);
+        expect(obj.frustumCulled).toBe(true);
+        expect(obj.geometry.boundingSphere).not.toBeNull();
+      }
+    });
+    expect(veilCount).toBe(2);
+    expect(sparkAttrs.length).toBeGreaterThanOrEqual(1);
+
+    const versionsBefore = sparkAttrs.map((a) => a.version);
+    hTaiji.recall.update(1.5);
+    hTaiji.recall.update(2.0);
+    const versionsAfter = sparkAttrs.map((a) => a.version);
+    expect(versionsAfter).toEqual(versionsBefore);
+
+    // Starfall vein tracks gently bobbing constellation while visible (0.855..0.884), then stops uploading once hidden (> 0.884)
+    hTaiji.state.currentP = 0.865;
+    hTaiji.recall.update(3.0);
+    let veinAttr: THREE.BufferAttribute | null = null;
+    hTaiji.scene.traverse((obj) => {
+      if (obj instanceof THREE.Line && obj.geometry.getAttribute('aFrac')) {
+        veinAttr = obj.geometry.getAttribute('position') as THREE.BufferAttribute;
+      }
+    });
+    expect(veinAttr).not.toBeNull();
+    hTaiji.state.currentP = 0.9;
+    hTaiji.recall.update(3.2);
+    const veinV0 = (veinAttr as unknown as THREE.BufferAttribute).version;
+    hTaiji.recall.update(3.4);
+    hTaiji.recall.update(3.6);
+    expect((veinAttr as unknown as THREE.BufferAttribute).version).toBe(veinV0);
+
+    hTaiji.recall.dispose();
+  });
 });

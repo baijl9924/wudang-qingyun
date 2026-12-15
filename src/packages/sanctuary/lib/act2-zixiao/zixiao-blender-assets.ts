@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import type { PointLightPool, VirtualPointLight } from '../craft/point-light-pool';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import type { MingBronzeCenserResult } from './zixiao-craft';
 import type { ZixiaoPalaceVestibule } from './zixiao-vestibule';
 
@@ -92,11 +93,13 @@ function isStandardMaterial(
   );
 }
 
-function disposeTree(obj: THREE.Object3D | null | undefined): void {
+function disposeTree(obj: THREE.Object3D | null | undefined, preserveSharedGeometry = false): void {
   if (!obj) return;
   obj.traverse((o) => {
     if (!isRenderableMesh(o)) return;
-    o.geometry?.dispose();
+    if (!preserveSharedGeometry) {
+      o.geometry?.dispose();
+    }
     const ms = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of ms) {
       if (!m) continue;
@@ -632,13 +635,14 @@ export function attachZixiaoBlenderAssets({
 
       hallGroup.visible = false;
       root.add(hallGroup);
+      freezeStaticSubtree(hallGroup);
       state.hallGroup = hallGroup;
       state.haloMat = haloMat;
       state.haloMeshes = haloMeshes;
       state.hasHall = true;
 
       if (hallMesh) hallMesh.visible = false;
-      if (vestibule && vestibule.group) vestibule.group.visible = false;
+      if (vestibule) vestibule.dispose();
       for (const s of fallbackSills) {
         if (s) s.visible = false;
       }
@@ -733,6 +737,7 @@ export function attachZixiaoBlenderAssets({
         return;
       }
 
+      censer.disposeFallback();
       for (const ch of censer.group.children) {
         const mesh = isRenderableMesh(ch) ? ch : null;
         const isWisp = mesh !== null && mesh.material === censer.incenseMat;
@@ -754,6 +759,7 @@ export function attachZixiaoBlenderAssets({
       // Ground octagonal carved stone Sumeru plinth 100% flush onto stone deck (ZERO floating shadow lip!)
       model.position.set(0.0, 0.02, 0.0);
       censer.group.add(model);
+      freezeStaticSubtree(model);
       state.censerModel = model;
       state.hasCenser = true;
       notifySanctuaryWarmup(model);
@@ -953,6 +959,7 @@ export function attachZixiaoBlenderAssets({
       });
       pg.visible = false;
       root.add(pg);
+      freezeStaticSubtree(pg);
       framingPineGroup = pg;
       notifySanctuaryWarmup(pg);
     });
@@ -1022,7 +1029,7 @@ export function attachZixiaoBlenderAssets({
           obj.visible = false;
           return;
         }
-        obj.castShadow = obj.name.includes('Pine_Bark') || obj.name.includes('Lantern_');
+        obj.castShadow = false;
         obj.receiveShadow =
           !obj.name.includes('Waterfall') &&
           !obj.name.includes('CloudRibbon') &&
@@ -1529,8 +1536,10 @@ export function attachZixiaoBlenderAssets({
           const doorVis =
             showHall3D && camZ > -89.5 ? THREE.MathUtils.smoothstep(camZ, -89.5, -83.5) : 0.0;
           doorGlowMesh.visible = doorVis > 0.01;
-          doorGlowMat.uniforms.uTime.value = t;
-          doorGlowMat.uniforms.uOpacity.value = doorVis;
+          if (doorGlowMesh.visible) {
+            doorGlowMat.uniforms.uTime.value = t;
+            doorGlowMat.uniforms.uOpacity.value = doorVis;
+          }
         }
       }
       if (framingPineGroup) {
@@ -1560,9 +1569,9 @@ export function attachZixiaoBlenderAssets({
         // camZ < -16 caused an abrupt mid-Act 1 pop-in; smooth uReveal also masks late async GLB arrival.
         const cliffVis = camZ > -126.0;
         state.cliffIsland.visible = cliffVis;
-        cliffUniforms.uTime.value = t;
-        if (curFog) cliffUniforms.uFogColor.value.copy(curFog);
         if (cliffVis) {
+          cliffUniforms.uTime.value = t;
+          if (curFog) cliffUniforms.uFogColor.value.copy(curFog);
           const safeDt = Math.min(0.05, Math.max(0.0, dt));
           if (cliffRevealProgress < 1.0) {
             cliffRevealProgress = Math.min(1.0, cliffRevealProgress + safeDt / 1.05);
@@ -1586,7 +1595,8 @@ export function attachZixiaoBlenderAssets({
       disposeTree(state.hallGroup);
       disposeTree(state.censerModel);
       disposeTree(state.cliffIsland);
-      disposeTree(framingPineGroup);
+      // framingPineGroup clones nanyan_cliff_pine.glb from loadCachedSanctuaryGltf: preserve shared geometries!
+      disposeTree(framingPineGroup, true);
       state.haloMat?.dispose();
       doorGlowMat?.dispose();
       state.cliffFloatGroups.length = 0;
