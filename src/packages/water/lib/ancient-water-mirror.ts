@@ -420,7 +420,8 @@ export function createAncientWaterMirrorController({
     const dropZ = -2.6;
     const nowSec = state.simTime ?? 0;
     if (mirrorTerrace1 && typeof triggerRipple === 'function') {
-      triggerRipple(mirrorTerrace1, dropX, dropZ, 0.9, nowSec);
+      // Gentle welcoming ripple so Act 1 entry reveals real Wudang reflection smoothly without jarring reflection distortion
+      triggerRipple(mirrorTerrace1, dropX, dropZ, 0.38, nowSec);
     }
     return emitReveal(dropX, dropZ, nowSec, 'demo');
   }

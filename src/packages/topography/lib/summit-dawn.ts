@@ -58,6 +58,8 @@ export interface SummitDawnState {
   readonly settledAt92: boolean;
 }
 
+export type MutableSummitDawnState = { -readonly [K in keyof SummitDawnState]: SummitDawnState[K] };
+
 export interface RouteAudioState {
   readonly currentP: number;
   readonly morningMix: number;
@@ -68,6 +70,8 @@ export interface RouteAudioState {
   readonly ridgeGlintMix: number;
   readonly windScale: number;
 }
+
+export type MutableRouteAudioState = { -readonly [K in keyof RouteAudioState]: RouteAudioState[K] };
 
 export interface TerraceChimeInput {
   readonly routeP?: number;
@@ -84,6 +88,10 @@ export interface TerraceChimeTransition {
   readonly nextTier: number;
   readonly cue: TerraceChimeCue;
 }
+
+export type MutableTerraceChimeTransition = {
+  -readonly [K in keyof TerraceChimeTransition]: TerraceChimeTransition[K];
+};
 
 export interface SummitCameraFovOptions {
   readonly aspect?: number;
@@ -111,6 +119,10 @@ export interface SummitEnvSwapResult {
   readonly swapMul: number;
 }
 
+export type MutableSummitEnvSwapResult = {
+  -readonly [K in keyof SummitEnvSwapResult]: SummitEnvSwapResult[K];
+};
+
 /**
  * Pure continuous dawn state evaluated from displayed route progress `p` (0..1).
  * Monotonic within each channel so slow scrolling reveals every beat, fast scrolling
@@ -119,6 +131,7 @@ export interface SummitEnvSwapResult {
 export function computeSummitDawnState(
   p: number,
   options: SummitDawnOptions = {},
+  out?: MutableSummitDawnState,
 ): SummitDawnState {
   const { reducedMotion = false, lowTier = false } = options;
   const pc = Number.isFinite(p) ? clamp01(p) : 0;
@@ -178,6 +191,35 @@ export function computeSummitDawnState(
   // Screen-space mist veil strictly capped (zero whiteout; zero under reduced-motion or low-tier)
   const portalMistCap = reducedMotion || lowTier ? 0.0 : coldMistMix * 0.1;
 
+  const clampedWind = Math.max(0.42, windScale);
+  const rm = Boolean(reducedMotion);
+  const lt = Boolean(lowTier);
+  const settled = pc >= DAWN_MARKS.DAWN_COMPLETE_P;
+
+  if (out) {
+    out.p = pc;
+    out.coldMistMix = coldMistMix;
+    out.cloudRimMix = cloudRimMix;
+    out.curtainUpperOpen = curtainUpperOpen;
+    out.curtainLowerOpen = curtainLowerOpen;
+    out.ridgeGlintMix = ridgeGlintMix;
+    out.hallBodyMix = hallBodyMix;
+    out.xuanwuSilhouetteMix = xuanwuSilhouetteMix;
+    out.starChargeMix = starChargeMix;
+    out.xuanwuMix = xuanwuMix;
+    out.quietSummitMix = quietSummitMix;
+    out.dawnProgress = dawnProgress;
+    out.envSlot = envSlot;
+    out.envSwapDip = envSwapDip;
+    out.windScale = clampedWind;
+    out.coldMistDensity = coldMistDensity;
+    out.portalMistCap = portalMistCap;
+    out.reducedMotion = rm;
+    out.lowTier = lt;
+    out.settledAt92 = settled;
+    return out;
+  }
+
   return {
     p: pc,
     coldMistMix,
@@ -193,12 +235,12 @@ export function computeSummitDawnState(
     dawnProgress,
     envSlot,
     envSwapDip,
-    windScale: Math.max(0.42, windScale),
+    windScale: clampedWind,
     coldMistDensity,
     portalMistCap,
-    reducedMotion: Boolean(reducedMotion),
-    lowTier: Boolean(lowTier),
-    settledAt92: pc >= DAWN_MARKS.DAWN_COMPLETE_P,
+    reducedMotion: rm,
+    lowTier: lt,
+    settledAt92: settled,
   };
 }
 
@@ -209,6 +251,7 @@ export function computeSummitDawnState(
 export function computeRouteAudioState(
   routeP: number,
   dawn: SummitDawnState | null = null,
+  out?: MutableRouteAudioState,
 ): RouteAudioState {
   const pc = Number.isFinite(routeP) ? clamp01(routeP) : 0;
   const d = dawn ?? computeSummitDawnState(pc);
@@ -216,6 +259,17 @@ export function computeRouteAudioState(
   const nanyanEnter = smoothstep(pc, 0.54, 0.64);
   const summitMix = d.dawnProgress;
   const nanyanMix = nanyanEnter * (1.0 - summitMix);
+  if (out) {
+    out.currentP = pc;
+    out.morningMix = morningMix;
+    out.nanyanEnter = nanyanEnter;
+    out.nanyanMix = nanyanMix;
+    out.mistGateMix = d.coldMistMix;
+    out.summitMix = summitMix;
+    out.ridgeGlintMix = d.ridgeGlintMix;
+    out.windScale = d.windScale;
+    return out;
+  }
   return {
     currentP: pc,
     morningMix,
@@ -237,6 +291,7 @@ export function computeRouteAudioState(
 export function resolveTerraceChimeTransition(
   lastTier: number,
   options: TerraceChimeInput = {},
+  out?: MutableTerraceChimeTransition,
 ): TerraceChimeTransition {
   const {
     routeP = 0,
@@ -259,22 +314,33 @@ export function resolveTerraceChimeTransition(
     currentTier = 1;
   }
 
+  let nextTier = currentTier;
+  let cue: TerraceChimeCue = null;
+
   // While muted, in epilogue, inspecting, or jumping programmatically across acts, silently sync tier
   if (!audioOn || inEpilogue || inspecting || isTeleport) {
-    if (p >= 0.928 || ridgeGlintMix >= 0.64) return { nextTier: 2, cue: null };
-    if (p >= 0.42 || morningMix > 0.52) return { nextTier: Math.max(1, currentTier), cue: null };
-    return { nextTier: currentTier, cue: null };
+    if (p >= 0.928 || ridgeGlintMix >= 0.64) {
+      nextTier = 2;
+    } else if (p >= 0.42 || morningMix > 0.52) {
+      nextTier = Math.max(1, currentTier);
+    }
+  } else if (p >= prevP) {
+    // Only fire summit cloud-break climax chord ONCE when memory stardust breaks clouds into molten dawn (>= 93.2%)
+    if (morningMix > 0.52 && p < 0.68 && currentTier < 1) {
+      nextTier = 1;
+      cue = 'zixiao';
+    } else if (ridgeGlintMix >= 0.64 && p >= 0.928 && currentTier < 2) {
+      nextTier = 2;
+      cue = 'summit';
+    }
   }
 
-  // Only fire summit cloud-break climax chord ONCE when memory stardust breaks clouds into molten dawn (>= 93.2%)
-  if (p < prevP) return { nextTier: currentTier, cue: null };
-  if (morningMix > 0.52 && p < 0.68 && currentTier < 1) {
-    return { nextTier: 1, cue: 'zixiao' };
+  if (out) {
+    out.nextTier = nextTier;
+    out.cue = cue;
+    return out;
   }
-  if (ridgeGlintMix >= 0.64 && p >= 0.928 && currentTier < 2) {
-    return { nextTier: 2, cue: 'summit' };
-  }
-  return { nextTier: currentTier, cue: null };
+  return { nextTier, cue };
 }
 
 /**
@@ -314,6 +380,7 @@ export function computeSummitCameraFov(
 export function stepSummitEnvSwap(
   envState: SummitEnvSwapState,
   options: SummitEnvSwapOptions = {},
+  out?: MutableSummitEnvSwapResult,
 ): SummitEnvSwapResult {
   const {
     envSlot = 'hold',
@@ -323,33 +390,41 @@ export function stepSummitEnvSwap(
     reducedMotion = false,
   } = options;
 
+  let swapTo: EnvKey | null = null;
+  let swapMul = 1.0;
+
   if (reducedMotion) {
     // Under prefers-reduced-motion, upgrade fallback -> dawn once and avoid abrupt HDRI snaps
     if (envState.activeKey === 'fallback' && hasDawn) {
       envState.activeKey = 'dawn';
-      envState.swapMul = 1.0;
-      return { swapTo: 'dawn', swapMul: 1.0 };
+      swapTo = 'dawn';
     }
     envState.swapMul = 1.0;
-    return { swapTo: null, swapMul: 1.0 };
+    swapMul = 1.0;
+  } else {
+    const desiredKey: EnvKey =
+      envSlot === 'sunrise' && hasSunrise
+        ? 'sunrise'
+        : envSlot === 'dawn' && hasDawn
+          ? 'dawn'
+          : envState.activeKey;
+    if (desiredKey !== envState.activeKey) {
+      envState.swapMul += (0.04 - envState.swapMul) * (1.0 - Math.exp(-15.0 * Math.max(0.001, dt)));
+      if (envState.swapMul <= 0.12) {
+        envState.activeKey = desiredKey;
+        swapTo = desiredKey;
+      }
+    } else if (envState.swapMul < 0.999) {
+      envState.swapMul += (1.0 - envState.swapMul) * (1.0 - Math.exp(-6.5 * Math.max(0.001, dt)));
+      if (envState.swapMul > 0.995) envState.swapMul = 1.0;
+    }
+    swapMul = clamp01(envState.swapMul);
   }
 
-  const desiredKey: EnvKey =
-    envSlot === 'sunrise' && hasSunrise
-      ? 'sunrise'
-      : envSlot === 'dawn' && hasDawn
-        ? 'dawn'
-        : envState.activeKey;
-  let swapTo: EnvKey | null = null;
-  if (desiredKey !== envState.activeKey) {
-    envState.swapMul += (0.04 - envState.swapMul) * (1.0 - Math.exp(-15.0 * Math.max(0.001, dt)));
-    if (envState.swapMul <= 0.12) {
-      envState.activeKey = desiredKey;
-      swapTo = desiredKey;
-    }
-  } else if (envState.swapMul < 0.999) {
-    envState.swapMul += (1.0 - envState.swapMul) * (1.0 - Math.exp(-6.5 * Math.max(0.001, dt)));
-    if (envState.swapMul > 0.995) envState.swapMul = 1.0;
+  if (out) {
+    out.swapTo = swapTo;
+    out.swapMul = swapMul;
+    return out;
   }
-  return { swapTo, swapMul: clamp01(envState.swapMul) };
+  return { swapTo, swapMul };
 }

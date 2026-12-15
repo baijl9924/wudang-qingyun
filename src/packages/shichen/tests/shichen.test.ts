@@ -480,6 +480,31 @@ describe('shichen package', () => {
       expect(wallpaperExport.dataUrl).toBeNull();
     });
 
+    it('caches imperial seal offscreen canvases across repeated renders with the same seed and glyph', () => {
+      let createdCanvases = 0;
+      globalThis.document = {
+        createElement: (tag: string) => {
+          if (tag === 'canvas') {
+            createdCanvases += 1;
+            return createMockCanvas(256, 256).canvas;
+          }
+          return {};
+        },
+      } as unknown as Document;
+
+      const destiny = snapshotShichenConfig({
+        ...resolveShichenDestiny({}, new Date('2026-02-18T12:00:00+08:00'), STOP_CATALOG),
+        sealTimestampMs: 1771392000000,
+      });
+      const frontA = createMockCanvas(1440, 960);
+      const frontB = createMockCanvas(1440, 960);
+      renderPostcardFront(frontA.canvas, destiny);
+      const afterFirst = createdCanvases;
+      renderPostcardFront(frontB.canvas, destiny);
+      // Brocade tile + imperial seal are both cached after first render -> zero new offscreen canvases
+      expect(createdCanvases).toBe(afterFirst);
+    });
+
     it('createShichenExportController handles export lifecycle and cancel cleanly', () => {
       const destiny = resolveShichenDestiny({}, new Date('2026-02-18T12:00:00+08:00'));
       const hints: string[] = [];

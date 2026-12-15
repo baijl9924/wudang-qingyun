@@ -46,6 +46,8 @@ const HOLD_DEFAULT_TEXT = '长按太极 1.2 秒 · 聚气松手落印取笺';
 const ARC_CIRCUMFERENCE = 2 * Math.PI * 44; // r = 44 in SVG viewBox 0 0 100 100
 const SHICHEN_DEFAULT_HINT =
   '左右拖拽 360° 盘玩或轻点翻面 · 轻点朱砂白文印可换一字 · 武当实景鎏金典藏';
+const CLOSE_LABEL_DEFAULT = '关闭';
+const CLOSE_LABEL_TO_EPILOGUE = '收笺入终章';
 const DRAG_THRESHOLD_PX = 6;
 
 export interface SealAndModalOptions {
@@ -103,6 +105,7 @@ export function createSealAndModalController({
   const modalEl = byId<HTMLElement>('shichenModal');
   const modalBackdrop = byId<HTMLElement>('shichenBackdrop');
   const closeBtn = byId<HTMLButtonElement>('shichenCloseBtn');
+  const closeLabelEl = byId<HTMLElement>('shichenCloseLabel');
   const daoistCodeEl = byId<HTMLElement>('shichenDaoistCode');
   const memoryLineEl = byId<HTMLElement>('shichenMemoryLine');
   const cardStageEl = byId<HTMLElement>('shichenCardStage');
@@ -163,8 +166,13 @@ export function createSealAndModalController({
 
   // 3D Card state (3-layer tactile motion: 1.2s entrance, idle sway, 360° drag + inertia + magnetic snap)
   let isCardBack = false;
+  let backCanvasDirty = false;
   let frontMeta: ShichenRenderMeta | null = null;
   let backMeta: ShichenRenderMeta | null = null;
+  let cachedStageRect: DOMRect | null = null;
+  let cachedStageWidth = 640;
+  let cachedCanvasRect: DOMRect | null = null;
+  let cachedCanvasSideBack: boolean | null = null;
   let modalClockTimer = 0;
   let saveSheetEl: HTMLElement | null = null;
   let saveSheetBlobUrl: string | null = null;
@@ -598,8 +606,44 @@ export function createSealAndModalController({
   /* ==========================================================================
      2. V9 ZERO-CONFIG CENTERED 3D DUAL-SIDED 「武当云海时辰笺」 MODAL
      ========================================================================== */
+  function invalidateCardRects(): void {
+    cachedStageRect = null;
+    cachedCanvasRect = null;
+    cachedCanvasSideBack = null;
+  }
+
+  function getCachedStageRect(): DOMRect | null {
+    if (!cardStageEl) return null;
+    if (card3D.entranceActive) {
+      const liveRect = cardStageEl.getBoundingClientRect();
+      cachedStageWidth = liveRect.width > 0 ? liveRect.width : cardStageEl.clientWidth || 640;
+      return liveRect;
+    }
+    if (!cachedStageRect) {
+      cachedStageRect = cardStageEl.getBoundingClientRect();
+      cachedStageWidth =
+        cachedStageRect.width > 0 ? cachedStageRect.width : cardStageEl.clientWidth || 640;
+    }
+    return cachedStageRect;
+  }
+
+  function flushBackCanvasIfDirty(): void {
+    if (!backCanvasDirty || !activeConfig || !backCanvasEl) return;
+    backCanvasDirty = false;
+    const onReady = (img: HTMLImageElement | null) => {
+      if (img && modalOpen && activeConfig) redrawShichenPreview({ backOnly: true });
+    };
+    backMeta = renderPostcardBack(backCanvasEl, activeConfig, onReady);
+    if (isCardBack) lastRenderMeta = backMeta;
+  }
+
   function syncCardSideUI(nextBack: boolean, withSound = false): void {
     isCardBack = Boolean(nextBack);
+    if (isCardBack) {
+      flushBackCanvasIfDirty();
+    }
+    cachedCanvasRect = null;
+    cachedCanvasSideBack = null;
     if (cardFlipperEl) cardFlipperEl.classList.toggle('is-back', isCardBack);
     if (flipBtn) flipBtn.classList.toggle('on-back', isCardBack);
     if (flipLabelEl) {
@@ -695,24 +739,35 @@ export function createSealAndModalController({
 
   function stepCard3D(now: number): void {
     card3D.rafId = 0;
-    if (!modalOpen || disposed) return;
+    if (!modalOpen || disposed || (typeof document !== 'undefined' && document.hidden)) return;
 
     const rawDt = card3D.lastTs ? (now - card3D.lastTs) / 1000 : 1 / 60;
     card3D.lastTs = now;
     const dt = Math.max(0.001, Math.min(0.16, rawDt));
+    const wasEntranceActive = card3D.entranceActive;
     const { renderY, renderX, renderS, keepRunning } = stepCard3DPhysics(
       card3D,
       dt,
       now,
       isReducedMotion(),
     );
+    if (wasEntranceActive && !card3D.entranceActive) {
+      invalidateCardRects();
+    }
 
     applyCard3DVisuals(renderY, renderX, renderS, card3D.sheenX, card3D.sheenY, card3D.sheenOp);
     if (keepRunning) card3D.rafId = requestAnimationFrame(stepCard3D);
   }
 
   function startCard3DLoop(): void {
-    if (!modalOpen || card3D.rafId || disposed) return;
+    if (
+      !modalOpen ||
+      card3D.rafId ||
+      disposed ||
+      (typeof document !== 'undefined' && document.hidden)
+    ) {
+      return;
+    }
     card3D.lastTs = performance.now();
     card3D.rafId = requestAnimationFrame(stepCard3D);
   }
@@ -780,16 +835,33 @@ export function createSealAndModalController({
   function redrawShichenPreview({
     backOnly = false,
     frontOnly = false,
-  }: { readonly backOnly?: boolean; readonly frontOnly?: boolean } = {}): ShichenRenderMeta | null {
+    includeBack = false,
+  }: {
+    readonly backOnly?: boolean;
+    readonly frontOnly?: boolean;
+    readonly includeBack?: boolean;
+  } = {}): ShichenRenderMeta | null {
     if (!activeConfig) return null;
-    const onReady = (img: HTMLImageElement | null) => {
-      if (img && modalOpen && activeConfig) redrawShichenPreview();
+    const onFrontReady = (img: HTMLImageElement | null) => {
+      if (img && modalOpen && activeConfig) redrawShichenPreview({ frontOnly: true });
+    };
+    const onBackReady = (img: HTMLImageElement | null) => {
+      if (img && modalOpen && activeConfig) {
+        if (isCardBack) redrawShichenPreview({ backOnly: true });
+        else backCanvasDirty = true;
+      }
     };
     if (!backOnly && frontCanvasEl) {
-      frontMeta = renderPostcardFront(frontCanvasEl, activeConfig, onReady);
+      frontMeta = renderPostcardFront(frontCanvasEl, activeConfig, onFrontReady);
     }
     if (!frontOnly && backCanvasEl) {
-      backMeta = renderPostcardBack(backCanvasEl, activeConfig, onReady);
+      if (isCardBack || includeBack) {
+        backCanvasDirty = false;
+        backMeta = renderPostcardBack(backCanvasEl, activeConfig, onBackReady);
+      } else {
+        // Defer subsequent 1440×960 back-canvas repaints (e.g. clock tick / seal cycle) while viewing front.
+        backCanvasDirty = true;
+      }
     }
     lastRenderMeta = isCardBack ? backMeta : frontMeta;
     syncShichenHeader();
@@ -818,6 +890,31 @@ export function createSealAndModalController({
     };
   }
 
+  function syncCloseButtonLabel(advanceToEpilogue: boolean): void {
+    const label = advanceToEpilogue ? CLOSE_LABEL_TO_EPILOGUE : CLOSE_LABEL_DEFAULT;
+    if (closeLabelEl) {
+      closeLabelEl.textContent = label;
+    } else if (closeBtn && typeof document !== 'undefined') {
+      const kbdHint = closeBtn.querySelector('.kbd-hint');
+      if (kbdHint) {
+        closeBtn.replaceChildren(kbdHint, document.createTextNode(label));
+      } else {
+        const span = document.createElement('span');
+        span.className = 'kbd-hint';
+        span.setAttribute('aria-hidden', 'true');
+        span.textContent = 'ESC · ';
+        closeBtn.replaceChildren(span, document.createTextNode(label));
+      }
+    }
+    if (closeBtn) {
+      closeBtn.classList.toggle('to-epilogue', advanceToEpilogue);
+      closeBtn.setAttribute(
+        'aria-label',
+        advanceToEpilogue ? '收笺入终章，关闭时辰笺并步入终章' : '关闭时辰笺',
+      );
+    }
+  }
+
   function openShichenModal(
     opts: OpenShichenModalOptions = {},
   ): EpilogueState | RitualAndModalState {
@@ -831,6 +928,9 @@ export function createSealAndModalController({
     activeConfig = buildResolvedShichenConfig(opts, getBehaviorStats);
     modalOpen = true;
     modalOpenedFromSealBloom = Boolean(opts.fromSealBloom);
+    const inEpilogueNow =
+      typeof document !== 'undefined' && document.body.classList.contains('in-epilogue');
+    syncCloseButtonLabel(modalOpenedFromSealBloom && !inEpilogueNow);
     try {
       onModalOpened?.();
     } catch {
@@ -897,20 +997,27 @@ export function createSealAndModalController({
       });
     }
 
-    redrawShichenPreview();
+    invalidateCardRects();
+    redrawShichenPreview({ includeBack: true });
     if (!isReducedMotion()) startCard3DLoop();
     if (
       typeof document !== 'undefined' &&
       document.fonts &&
       typeof document.fonts.load === 'function'
     ) {
-      void Promise.allSettled([
-        document.fonts.load('400 32px "WudangSerif"'),
-        document.fonts.load('600 32px "WudangSerif"'),
-        document.fonts.load('400 32px "WudangKai"'),
-      ]).then(() => {
-        if (modalOpen && activeConfig) redrawShichenPreview();
-      });
+      const fontSpecs = [
+        '400 32px "WudangSerif"',
+        '600 32px "WudangSerif"',
+        '400 32px "WudangKai"',
+      ] as const;
+      const fontsReady =
+        typeof document.fonts.check === 'function' &&
+        fontSpecs.every((spec) => document.fonts.check(spec));
+      if (!fontsReady) {
+        void Promise.allSettled(fontSpecs.map((spec) => document.fonts.load(spec))).then(() => {
+          if (modalOpen && activeConfig) redrawShichenPreview();
+        });
+      }
     }
     if (modalClockTimer) clearInterval(modalClockTimer);
     if (typeof window !== 'undefined') {
@@ -1034,6 +1141,8 @@ export function createSealAndModalController({
     modalOpenedFromSealBloom = false;
     closeSavePreview();
     modalOpen = false;
+    backCanvasDirty = false;
+    invalidateCardRects();
     stopCard3DLoop();
     Object.assign(card3D, {
       pointerDown: false,
@@ -1079,15 +1188,31 @@ export function createSealAndModalController({
   const exportShichen = (format: ShichenExportFormat = 'postcard'): ShichenExportMeta | null =>
     exportCtrl.exportShichen(format);
 
-  function isPointOverSeal(clientX: number, clientY: number): boolean {
+  function isPointOverSeal(clientX: number, clientY: number, useCachedRect = false): boolean {
     if (!activeConfig) return false;
     const cosY = Math.cos((card3D.renderRotY * Math.PI) / 180);
     if (Math.abs(cosY) < 0.42) return false;
     const showingBack = cosY < 0;
+    if (showingBack) flushBackCanvasIfDirty();
     const canvasNode = showingBack ? backCanvasEl : frontCanvasEl;
     const meta = showingBack ? backMeta : frontMeta;
     if (!canvasNode || !meta?.sealBox) return false;
-    const rect = canvasNode.getBoundingClientRect();
+    let rect: DOMRect;
+    const isSettledFlat = !card3D.entranceActive && Math.abs(cosY) > 0.96;
+    if (
+      useCachedRect &&
+      isSettledFlat &&
+      cachedCanvasRect &&
+      cachedCanvasSideBack === showingBack
+    ) {
+      rect = cachedCanvasRect;
+    } else {
+      rect = canvasNode.getBoundingClientRect();
+      if (isSettledFlat) {
+        cachedCanvasRect = rect;
+        cachedCanvasSideBack = showingBack;
+      }
+    }
     if (rect.width < 20 || rect.height < 20) return false;
     const cx = ((clientX - rect.left) / rect.width) * canvasNode.width;
     const cy = ((clientY - rect.top) / rect.height) * canvasNode.height;
@@ -1122,6 +1247,12 @@ export function createSealAndModalController({
 
   // Unified 360° Drag-to-Spin + Hover Tilt + Click-vs-Drag Decoupling on #shichenCardStage
   if (cardStageEl && cardTiltEl && cardFlipperEl) {
+    listen(cardStageEl, 'pointerenter', () => {
+      if (!modalOpen) return;
+      invalidateCardRects();
+      getCachedStageRect();
+    });
+
     listen(cardStageEl, 'pointerdown', (ev) => {
       const e = ev as PointerEvent;
       if (
@@ -1132,6 +1263,10 @@ export function createSealAndModalController({
       ) {
         return;
       }
+      invalidateCardRects();
+      getCachedStageRect();
+      // Ensure back canvas is ready before a 360° drag spin can reveal the reverse side
+      flushBackCanvasIfDirty();
       Object.assign(card3D, {
         rotY: card3D.renderRotY,
         rotX: card3D.renderRotX,
@@ -1182,7 +1317,7 @@ export function createSealAndModalController({
         if (card3D.hasDragged) {
           const degPerPx = Math.min(
             0.68,
-            Math.max(0.42, 310 / Math.max(260, cardStageEl.clientWidth || 640)),
+            Math.max(0.42, 310 / Math.max(260, cachedStageWidth || 640)),
           );
           const dRotY = dx * degPerPx;
           card3D.rotY += dRotY;
@@ -1193,7 +1328,8 @@ export function createSealAndModalController({
         return;
       }
       if (e.pointerType === 'mouse' && !card3D.pointerDown) {
-        const rect = cardStageEl.getBoundingClientRect();
+        const rect = getCachedStageRect();
+        if (!rect) return;
         card3D.hovering = true;
         card3D.hoverNX = Math.max(
           -0.5,
@@ -1203,7 +1339,7 @@ export function createSealAndModalController({
           -0.5,
           Math.min(0.5, (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5),
         );
-        cardStageEl.classList.toggle('is-seal-hover', isPointOverSeal(e.clientX, e.clientY));
+        cardStageEl.classList.toggle('is-seal-hover', isPointOverSeal(e.clientX, e.clientY, true));
       }
     });
 
@@ -1249,7 +1385,21 @@ export function createSealAndModalController({
     listen(cardStageEl, 'lostpointercapture', finishCardPointer);
     listen(cardStageEl, 'pointerleave', () => {
       card3D.hovering = false;
+      invalidateCardRects();
       cardStageEl.classList.remove('is-seal-hover');
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    listen(window, 'resize', invalidateCardRects, { passive: true });
+  }
+  if (typeof document !== 'undefined') {
+    listen(document, 'visibilitychange', () => {
+      if (document.hidden) {
+        stopCard3DLoop();
+      } else if (modalOpen && !disposed && !isReducedMotion()) {
+        startCard3DLoop();
+      }
     });
   }
 

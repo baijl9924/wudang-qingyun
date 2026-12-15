@@ -221,7 +221,7 @@ body.hud-stagger-in .scroll-cue {
 }
 
 /* =====================================================================
-   MINIMAL TOP BAR (Brand + Minimal Audio Icon + 「路线与预约」)
+   MINIMAL TOP BAR (Brand + Minimal Audio Icon)
    ===================================================================== */
 .top-bar {
   position: fixed;
@@ -336,10 +336,6 @@ body:not(.locked):not(.inspecting) .top-bar.resting:focus-within {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
   border-radius: 2px;
-}
-.hair-btn.gold-outline {
-  color: var(--ink);
-  font-weight: 500;
 }
 .hair-btn.audio-icon-btn {
   position: relative;

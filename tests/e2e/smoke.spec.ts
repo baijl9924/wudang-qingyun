@@ -79,7 +79,7 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
 
     await expect(page.locator('body')).not.toHaveClass(/\blocked\b/, { timeout: 45_000 });
     await expect(page.locator('#audioBtn')).toBeVisible();
-    await expect(page.locator('#routeBtn')).toBeVisible();
+    await expect(page.locator('#routeBtn')).toHaveCount(0);
     await expect(page.locator('#altReadoutNum')).toContainText('180M');
 
     // 3. Click Terrace 1 Mirror Pool canvas without errors
@@ -125,8 +125,8 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     // At Golden Summit arrival (0.855 VIEW), Taiji seal stays hidden until phantoms dissolve (>= 0.96)
     await expect(page.locator('#shichenTrigger')).not.toHaveClass(/\bvisible\b/);
 
-    // 5. Open Epilogue & trigger Shichen Modal (111°E 100-ke dual-sided postcard)
-    await page.locator('#routeBtn').click();
+    // 5. Open Epilogue via Altitude Ruler's final stop & trigger Shichen Modal (111°E 100-ke dual-sided postcard)
+    await page.locator('.alt-stop[data-p="1.00"]').click();
     await expect(page.locator('#epilogueSection')).not.toHaveAttribute('inert', '', {
       timeout: 10_000,
     });

@@ -671,4 +671,47 @@ describe('#32 summit walk kinematics & memory selection', () => {
       pick({ taiji_master: 10, twelve_beams: 3 }, { masterSeen: true, beamsOpened: true }).kind,
     ).toBe('sleeve');
   });
+
+  it('supports zero-allocation out-parameter reuse for dawn, audio, chime, and env-swap helpers', () => {
+    const dawnScratch = { ...computeSummitDawnState(0) };
+    const audioScratch = { ...computeRouteAudioState(0) };
+    const chimeScratch = { ...resolveTerraceChimeTransition(0) };
+    const envOutScratch = { swapTo: null as 'fallback' | 'dawn' | 'sunrise' | null, swapMul: 1 };
+
+    for (const p of [0, 0.45, 0.76, 0.88, 0.94, 0.986]) {
+      const refDawn = computeSummitDawnState(p, { reducedMotion: false, lowTier: false });
+      const resDawn = computeSummitDawnState(
+        p,
+        { reducedMotion: false, lowTier: false },
+        dawnScratch,
+      );
+      expect(resDawn).toBe(dawnScratch);
+      expect(resDawn).toEqual(refDawn);
+
+      const refAudio = computeRouteAudioState(p, refDawn);
+      const resAudio = computeRouteAudioState(p, resDawn, audioScratch);
+      expect(resAudio).toBe(audioScratch);
+      expect(resAudio).toEqual(refAudio);
+
+      const chimeOpts = {
+        routeP: p,
+        prevRouteP: Math.max(0, p - 0.02),
+        morningMix: refAudio.morningMix,
+        ridgeGlintMix: refAudio.ridgeGlintMix,
+        audioOn: true,
+      };
+      const refChime = resolveTerraceChimeTransition(0, chimeOpts);
+      const resChime = resolveTerraceChimeTransition(0, chimeOpts, chimeScratch);
+      expect(resChime).toBe(chimeScratch);
+      expect(resChime).toEqual(refChime);
+    }
+
+    const envStateA = { activeKey: 'dawn' as const, swapMul: 1 };
+    const envStateB = { activeKey: 'dawn' as const, swapMul: 1 };
+    const envOpts = { envSlot: 'sunrise' as const, hasSunrise: true, hasDawn: true, dt: 0.05 };
+    const refSwap = stepSummitEnvSwap(envStateA, envOpts);
+    const resSwap = stepSummitEnvSwap(envStateB, envOpts, envOutScratch);
+    expect(resSwap).toBe(envOutScratch);
+    expect(resSwap).toEqual(refSwap);
+  });
 });

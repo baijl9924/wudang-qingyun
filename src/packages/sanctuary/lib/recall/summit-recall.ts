@@ -402,7 +402,7 @@ export function createSummitRecall<Pool extends RecallTerrace4PoolPort = RecallT
     const noteOp = fade * smooth(p, 0.976, 0.984);
     if (verse) {
       verse.style.opacity = aOp.toFixed(3);
-      verse.style.setProperty('--sv-spread', `${((1 - bOp) * 0.14).toFixed(3)}em`);
+      verse.style.setProperty('--sv-scale', (1 + (1 - bOp) * 0.035).toFixed(4));
       if (verseA) verseA.style.opacity = aOp.toFixed(3);
       if (verseB) verseB.style.opacity = bOp.toFixed(3);
       if (noteEl) noteEl.style.opacity = noteOp.toFixed(3);

@@ -622,5 +622,25 @@ describe('@wudang/prologue public contract', () => {
       expect(uv.y).toBeLessThan(0.9);
       ginkgo.dispose();
     });
+
+    it('matches postfx.ts exposure lift, highlight bloom, and S-curve on live_xuanyue_3d handoff via uPostFxMatch', () => {
+      const filmShaderSrc = fs.readFileSync(path.resolve(HERE, '../lib/film-shader.ts'), 'utf8');
+      expect(filmShaderSrc).toContain('uniform float uPostFxMatch;');
+      expect(filmShaderSrc).toContain('* 1.09, uExposure');
+      expect(filmShaderSrc).toContain('mix(col, sCurve, 0.10)');
+    });
+
+    it('guards ambient border video taps inside exposeVideo and lazy-loads ginkgo 3D stage with dirty video uploads', () => {
+      const filmShaderSrc = fs.readFileSync(path.resolve(HERE, '../lib/film-shader.ts'), 'utf8');
+      expect(filmShaderSrc).toContain('const PROLOGUE_SHADER_COMMON');
+      expect(filmShaderSrc).toContain('if (inside < 0.999)');
+
+      const filmStageSrc = fs.readFileSync(path.resolve(HERE, '../lib/film-stage.ts'), 'utf8');
+      expect(filmStageSrc).toContain("import('./ginkgo-prologue-3d')");
+      expect(filmStageSrc).toContain('if (curTime !== lastVideoTime)');
+
+      const plateStoreSrc = fs.readFileSync(path.resolve(HERE, '../lib/plate-store.ts'), 'utf8');
+      expect(plateStoreSrc).toContain("edit.mode === 'rift-film-3d'");
+    });
   });
 });

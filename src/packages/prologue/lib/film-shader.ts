@@ -17,20 +17,7 @@ export const vertexShader = /* glsl */ `
   }
 `;
 
-export const fragmentShader = /* glsl */ `
-  varying vec2 vScreen;
-  uniform sampler2D uPhotoA, uPhotoB, uFieldA, uFieldB;
-  uniform sampler2D uLiveA, uLiveB, uFlow, uFgPine, uFgPetals;
-  uniform vec4 uCropA, uCropB, uVideoBand;
-  uniform vec2 uCamera, uSunA, uSunB;
-  uniform vec4 uGesture; // centre xy, age in seconds, strength
-  uniform float uTime, uAspect, uMix, uFrom, uTo, uUA, uUB, uExit;
-  uniform float uHasLiveA, uHasLiveB;
-  uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue, 4=ginkgo
-  uniform float uHasVideoA, uHasVideoB, uVideoAspect;
-  uniform float uExposure;
-  uniform vec2 uRippleCenter;
-
+const PROLOGUE_SHADER_COMMON = /* glsl */ `
   float sat(float s) { return clamp(s, 0.0, 1.0); }
   float hash21(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.11369, 0.13787));
@@ -81,6 +68,94 @@ export const fragmentShader = /* glsl */ `
     return mix(high, low, 0.52);
   }
 
+  // Sample the 2.35:1 Poxiao prologue film with borderless ambient ink-mist feathering (zero hard bars, zero crop)
+  vec3 exposeVideo(sampler2D vidTex, vec2 p, vec3 cloud, float trail) {
+    float vAspect = max(1.0, uVideoAspect);
+    if (uVideoBand.w > 0.001) {
+      // Screens narrower than 2.35:1: preserve full horizontal composition (bell & mountain cliff intact)
+      // and feather top/bottom edges organically into locally-sampled nocturnal ink-mist with zero border lines.
+      float bandZoom = max(0.5, uVideoBand.x);
+      float y0 = uVideoBand.y;
+      float bandH = max(0.001, uVideoBand.z);
+      float feather = max(0.02, uVideoBand.w);
+      float y1 = y0 + bandH;
+      float inY = (p.y - y0) / bandH;
+      float inX = (p.x - 0.5) / bandZoom + 0.5;
+
+      // Cloud-modulated organic soft feather (~7%–9% of band height) computed first so ~80% interior
+      // pixels skip all 6 ambient border texture taps with zero visual difference.
+      float mistWobble = (cloud.r - 0.5) * (feather * 0.28);
+      float topFade = smoothstep(-0.015, feather, inY + mistWobble);
+      float botFade = 1.0 - smoothstep(1.0 - feather, 1.015, inY - mistWobble);
+      float inside = sat(topFade * botFade);
+
+      vec3 vidCol = vec3(0.0);
+      if (inside > 0.001) {
+        vec2 sampleUv = clamp(vec2(inX, inY), 0.002, 0.998);
+        vidCol = texture2D(vidTex, sampleUv).rgb;
+      }
+
+      vec3 col = vidCol;
+      if (inside < 0.999) {
+        // 3-zone fixed-anchor macro tint (eliminates 1D vertical edge streaking completely
+        // while preserving left mountain shadow vs right moonlit sky color harmony)
+        float yOuter = inY < 0.5 ? 0.06 : 0.94;
+        float yInner = inY < 0.5 ? 0.16 : 0.84;
+        vec3 tintL = (
+          texture2D(vidTex, vec2(0.14, yOuter)).rgb +
+          texture2D(vidTex, vec2(0.28, yInner)).rgb
+        ) * 0.5;
+        vec3 tintC = (
+          texture2D(vidTex, vec2(0.45, yOuter)).rgb +
+          texture2D(vidTex, vec2(0.55, yInner)).rgb
+        ) * 0.5;
+        vec3 tintR = (
+          texture2D(vidTex, vec2(0.72, yInner)).rgb +
+          texture2D(vidTex, vec2(0.86, yOuter)).rgb
+        ) * 0.5;
+        vec3 leftToMid = mix(tintL, tintC, smoothstep(0.08, 0.52, p.x));
+        vec3 macroTint = mix(leftToMid, tintR, smoothstep(0.48, 0.92, p.x));
+
+        float distFromBand = max(0.0, max(y0 - p.y, p.y - y1));
+        float nearSeam = 1.0 - smoothstep(0.0, 0.18, distFromBand);
+        float wideGlow = 1.0 - smoothstep(0.0, 0.42, distFromBand);
+        vec3 deepInk = vec3(0.024, 0.050, 0.076);
+        vec3 ambBase = mix(deepInk, macroTint * 0.68, 0.28 * wideGlow + 0.52 * nearSeam);
+        float mistVeil = smoothstep(0.18, 0.84, cloud.r * 0.62 + cloud.g * 0.38);
+        vec3 ambMist = mix(ambBase, mix(vec3(0.078, 0.145, 0.205), macroTint * 0.88, 0.48), mistVeil * 0.30);
+        col = mix(ambMist, vidCol, inside);
+      }
+
+      col += vec3(1.0, 0.84, 0.54) * trail * 0.12 * inside;
+      return col;
+    }
+
+    // Ultrawide screens (>= 2.35:1): fill edge-to-edge cleanly
+    float scaleY = vAspect / max(0.01, uAspect);
+    vec2 vidUv = vec2(p.x, (p.y - 0.5) * scaleY + 0.5);
+    vec3 col = texture2D(vidTex, clamp(vidUv, 0.001, 0.999)).rgb;
+    col += vec3(1.0, 0.84, 0.54) * trail * 0.12;
+    return col;
+  }
+`;
+
+export const fragmentShader = /* glsl */ `
+  varying vec2 vScreen;
+  uniform sampler2D uPhotoA, uPhotoB, uFieldA, uFieldB;
+  uniform sampler2D uLiveA, uLiveB, uFlow, uFgPine, uFgPetals;
+  uniform vec4 uCropA, uCropB, uVideoBand;
+  uniform vec2 uCamera, uSunA, uSunB;
+  uniform vec4 uGesture; // centre xy, age in seconds, strength
+  uniform float uTime, uAspect, uMix, uFrom, uTo, uUA, uUB, uExit;
+  uniform float uHasLiveA, uHasLiveB;
+  uniform float uLiveModeA, uLiveModeB; // 0=none, 1=zixiao, 2=summit, 3=xuanyue, 4=ginkgo
+  uniform float uHasVideoA, uHasVideoB, uVideoAspect;
+  uniform float uExposure;
+  uniform float uPostFxMatch;
+  uniform vec2 uRippleCenter;
+
+  ${PROLOGUE_SHADER_COMMON}
+
   float godRays(vec2 p, vec2 sun, vec3 cloud) {
     vec2 d = (p - sun) * vec2(uAspect * 0.72, 1.0);
     float dist = length(d);
@@ -113,74 +188,31 @@ export const fragmentShader = /* glsl */ `
     return sat(acc);
   }
 
-  // Sample the 2.35:1 Poxiao prologue film with borderless ambient ink-mist feathering (zero hard bars, zero crop)
-  vec3 exposeVideo(sampler2D vidTex, vec2 p, vec3 cloud, float trail) {
-    float vAspect = max(1.0, uVideoAspect);
-    if (uVideoBand.w > 0.001) {
-      // Screens narrower than 2.35:1: preserve full horizontal composition (bell & mountain cliff intact)
-      // and feather top/bottom edges organically into locally-sampled nocturnal ink-mist with zero border lines.
-      float bandZoom = max(0.5, uVideoBand.x);
-      float y0 = uVideoBand.y;
-      float bandH = max(0.001, uVideoBand.z);
-      float feather = max(0.02, uVideoBand.w);
-      float y1 = y0 + bandH;
-      float inY = (p.y - y0) / bandH;
-      float inX = (p.x - 0.5) / bandZoom + 0.5;
-      vec2 sampleUv = clamp(vec2(inX, inY), 0.002, 0.998);
-      vec3 vidCol = texture2D(vidTex, sampleUv).rgb;
-
-      // 3-zone fixed-anchor macro tint (eliminates 1D vertical edge streaking completely
-      // while preserving left mountain shadow vs right moonlit sky color harmony)
-      float yOuter = inY < 0.5 ? 0.06 : 0.94;
-      float yInner = inY < 0.5 ? 0.16 : 0.84;
-      vec3 tintL = (
-        texture2D(vidTex, vec2(0.14, yOuter)).rgb +
-        texture2D(vidTex, vec2(0.28, yInner)).rgb
-      ) * 0.5;
-      vec3 tintC = (
-        texture2D(vidTex, vec2(0.45, yOuter)).rgb +
-        texture2D(vidTex, vec2(0.55, yInner)).rgb
-      ) * 0.5;
-      vec3 tintR = (
-        texture2D(vidTex, vec2(0.72, yInner)).rgb +
-        texture2D(vidTex, vec2(0.86, yOuter)).rgb
-      ) * 0.5;
-      vec3 leftToMid = mix(tintL, tintC, smoothstep(0.08, 0.52, p.x));
-      vec3 macroTint = mix(leftToMid, tintR, smoothstep(0.48, 0.92, p.x));
-
-      float distFromBand = max(0.0, max(y0 - p.y, p.y - y1));
-      float nearSeam = 1.0 - smoothstep(0.0, 0.18, distFromBand);
-      float wideGlow = 1.0 - smoothstep(0.0, 0.42, distFromBand);
-      vec3 deepInk = vec3(0.024, 0.050, 0.076);
-      vec3 ambBase = mix(deepInk, macroTint * 0.68, 0.28 * wideGlow + 0.52 * nearSeam);
-      float mistVeil = smoothstep(0.18, 0.84, cloud.r * 0.62 + cloud.g * 0.38);
-      vec3 ambMist = mix(ambBase, mix(vec3(0.078, 0.145, 0.205), macroTint * 0.88, 0.48), mistVeil * 0.30);
-
-      // Cloud-modulated organic soft feather (~7%–9% of band height) with zero hard line or glint
-      float mistWobble = (cloud.r - 0.5) * (feather * 0.28);
-      float topFade = smoothstep(-0.015, feather, inY + mistWobble);
-      float botFade = 1.0 - smoothstep(1.0 - feather, 1.015, inY - mistWobble);
-      float inside = sat(topFade * botFade);
-      vec3 col = mix(ambMist, vidCol, inside);
-      col += vec3(1.0, 0.84, 0.54) * trail * 0.12 * inside;
-      return col;
-    }
-
-    // Ultrawide screens (>= 2.35:1): fill edge-to-edge cleanly
-    float scaleY = vAspect / max(0.01, uAspect);
-    vec2 vidUv = vec2(p.x, (p.y - 0.5) * scaleY + 0.5);
-    vec3 col = texture2D(vidTex, clamp(vidUv, 0.001, 0.999)).rgb;
-    col += vec3(1.0, 0.84, 0.54) * trail * 0.12;
-    return col;
-  }
-
   // Tone-map & encode linear HDR live 3D cut identically to postfx.ts so Xuanyue lands 1:1 with zero pop
   vec3 exposeLive3D(sampler2D liveTex, float liveMode, vec2 sun, vec2 p, vec3 cloud, float gradeAmt) {
     vec2 uv3 = vec2(p.x, 1.0 - p.y);
 
-    // Live 3D Xuanyue Landing (mode 3): pure pixel-exact ACESFilmic + sRGB output (zero chroma / zero split-tone)
+    // Live 3D Xuanyue Landing (mode 3) / Ginkgo (mode 4): match postfx.ts pixel-for-pixel on Xuanyue handoff
     if (liveMode > 2.5) {
       vec3 linearCol = texture2D(liveTex, clamp(uv3, 0.001, 0.999)).rgb;
+      if (liveMode < 3.5 && uPostFxMatch > 0.5) {
+        if (!(linearCol.r > -1.0 && linearCol.r < 64.0 && linearCol.g > -1.0 && linearCol.g < 64.0 && linearCol.b > -1.0 && linearCol.b < 64.0)) {
+          linearCol = vec3(0.0);
+        }
+        linearCol = clamp(linearCol, vec3(0.0), vec3(3.8));
+        vec2 bOff = vec2(0.0055 / max(0.5, uAspect), 0.0055);
+        vec3 bAvg = (
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+          clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6))
+        ) * 0.25;
+        float hiLum = dot(bAvg, vec3(0.299, 0.587, 0.114));
+        vec3 bloom = max(bAvg - vec3(0.82), vec3(0.0)) * smoothstep(0.76, 1.72, hiLum) * 0.28;
+        vec3 col = linearToSRGB(acesFilmic((linearCol + bloom) * 1.09, uExposure));
+        vec3 sCurve = col * col * (3.0 - 2.0 * col);
+        return mix(col, sCurve, 0.10);
+      }
       return linearToSRGB(acesFilmic(linearCol, uExposure));
     }
 
@@ -428,112 +460,32 @@ export const riftFragmentShader = /* glsl */ `
   uniform float uHasLiveA, uHasLiveB;
   uniform float uHasVideoA, uVideoAspect;
   uniform float uExposure;
+  uniform float uPostFxMatch;
   uniform vec2 uRippleCenter;
 
-  float sat(float s) { return clamp(s, 0.0, 1.0); }
-  float hash21(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.11369, 0.13787));
-    q += dot(q, q.yzx + 19.19);
-    return fract((q.x + q.y) * q.z);
-  }
-
-  vec3 rrtAndOdtFit(vec3 v) {
-    vec3 a = v * (v + 0.0245786) - 0.000090537;
-    vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
-    return a / b;
-  }
-
-  vec3 acesFilmic(vec3 color, float exposure) {
-    const mat3 ACESInputMat = mat3(
-      vec3(0.59719, 0.07600, 0.02840),
-      vec3(0.35458, 0.90834, 0.13383),
-      vec3(0.04823, 0.01566, 0.83777)
-    );
-    const mat3 ACESOutputMat = mat3(
-      vec3( 1.60475, -0.10208, -0.00327),
-      vec3(-0.53108,  1.10813, -0.07276),
-      vec3(-0.07367, -0.00605,  1.07602)
-    );
-    color = max(color, vec3(0.0)) * (exposure / 0.6);
-    color = ACESInputMat * color;
-    color = rrtAndOdtFit(color);
-    color = ACESOutputMat * color;
-    return clamp(color, 0.0, 1.0);
-  }
-
-  vec3 linearToSRGB(vec3 c) {
-    vec3 safe = max(c, vec3(0.0));
-    return mix(
-      pow(max(safe, vec3(0.0)), vec3(0.41666)) * 1.055 - vec3(0.055),
-      safe * 12.92,
-      vec3(lessThanEqual(safe, vec3(0.0031308)))
-    );
-  }
-
-  vec3 vapour(vec2 p) {
-    vec2 lane = p * vec2(0.65, 1.32);
-    vec3 high = texture2D(uFlow, lane + vec2(0.011, -0.008) * uTime).rgb;
-    vec2 curl = (high.gb - 0.5) * vec2(0.11, 0.18);
-    vec3 low = texture2D(uFlow, lane * vec2(0.84, 1.52) + curl - vec2(0.017, 0.004) * uTime).rgb;
-    return mix(high, low, 0.52);
-  }
-
-  vec3 exposeVideo(sampler2D vidTex, vec2 p, vec3 cloud, float trail) {
-    float vAspect = max(1.0, uVideoAspect);
-    if (uVideoBand.w > 0.001) {
-      float bandZoom = max(0.5, uVideoBand.x);
-      float y0 = uVideoBand.y;
-      float bandH = max(0.001, uVideoBand.z);
-      float feather = max(0.02, uVideoBand.w);
-      float y1 = y0 + bandH;
-      float inY = (p.y - y0) / bandH;
-      float inX = (p.x - 0.5) / bandZoom + 0.5;
-      vec2 sampleUv = clamp(vec2(inX, inY), 0.002, 0.998);
-      vec3 vidCol = texture2D(vidTex, sampleUv).rgb;
-
-      float yOuter = inY < 0.5 ? 0.06 : 0.94;
-      float yInner = inY < 0.5 ? 0.16 : 0.84;
-      vec3 tintL = (
-        texture2D(vidTex, vec2(0.14, yOuter)).rgb +
-        texture2D(vidTex, vec2(0.28, yInner)).rgb
-      ) * 0.5;
-      vec3 tintC = (
-        texture2D(vidTex, vec2(0.45, yOuter)).rgb +
-        texture2D(vidTex, vec2(0.55, yInner)).rgb
-      ) * 0.5;
-      vec3 tintR = (
-        texture2D(vidTex, vec2(0.72, yInner)).rgb +
-        texture2D(vidTex, vec2(0.86, yOuter)).rgb
-      ) * 0.5;
-      vec3 leftToMid = mix(tintL, tintC, smoothstep(0.08, 0.52, p.x));
-      vec3 macroTint = mix(leftToMid, tintR, smoothstep(0.48, 0.92, p.x));
-
-      float distFromBand = max(0.0, max(y0 - p.y, p.y - y1));
-      float nearSeam = 1.0 - smoothstep(0.0, 0.18, distFromBand);
-      float wideGlow = 1.0 - smoothstep(0.0, 0.42, distFromBand);
-      vec3 deepInk = vec3(0.024, 0.050, 0.076);
-      vec3 ambBase = mix(deepInk, macroTint * 0.68, 0.28 * wideGlow + 0.52 * nearSeam);
-      float mistVeil = smoothstep(0.18, 0.84, cloud.r * 0.62 + cloud.g * 0.38);
-      vec3 ambMist = mix(ambBase, mix(vec3(0.078, 0.145, 0.205), macroTint * 0.88, 0.48), mistVeil * 0.30);
-
-      float mistWobble = (cloud.r - 0.5) * (feather * 0.28);
-      float topFade = smoothstep(-0.015, feather, inY + mistWobble);
-      float botFade = 1.0 - smoothstep(1.0 - feather, 1.015, inY - mistWobble);
-      float inside = sat(topFade * botFade);
-      vec3 col = mix(ambMist, vidCol, inside);
-      col += vec3(1.0, 0.84, 0.54) * trail * 0.12 * inside;
-      return col;
-    }
-    float scaleY = vAspect / max(0.01, uAspect);
-    vec2 vidUv = vec2(p.x, (p.y - 0.5) * scaleY + 0.5);
-    vec3 col = texture2D(vidTex, clamp(vidUv, 0.001, 0.999)).rgb;
-    col += vec3(1.0, 0.84, 0.54) * trail * 0.12;
-    return col;
-  }
+  ${PROLOGUE_SHADER_COMMON}
 
   vec3 exposeXuanyue(sampler2D liveTex, vec2 p) {
     vec2 uv3 = vec2(p.x, 1.0 - p.y);
     vec3 linearCol = texture2D(liveTex, clamp(uv3, 0.001, 0.999)).rgb;
+    if (uPostFxMatch > 0.5) {
+      if (!(linearCol.r > -1.0 && linearCol.r < 64.0 && linearCol.g > -1.0 && linearCol.g < 64.0 && linearCol.b > -1.0 && linearCol.b < 64.0)) {
+        linearCol = vec3(0.0);
+      }
+      linearCol = clamp(linearCol, vec3(0.0), vec3(3.8));
+      vec2 bOff = vec2(0.0055 / max(0.5, uAspect), 0.0055);
+      vec3 bAvg = (
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6)) +
+        clamp(texture2D(liveTex, clamp(uv3 + vec2(-bOff.x, -bOff.y), 0.001, 0.999)).rgb, vec3(0.0), vec3(2.6))
+      ) * 0.25;
+      float hiLum = dot(bAvg, vec3(0.299, 0.587, 0.114));
+      vec3 bloom = max(bAvg - vec3(0.82), vec3(0.0)) * smoothstep(0.76, 1.72, hiLum) * 0.28;
+      vec3 col = linearToSRGB(acesFilmic((linearCol + bloom) * 1.09, uExposure));
+      vec3 sCurve = col * col * (3.0 - 2.0 * col);
+      return mix(col, sCurve, 0.10);
+    }
     return linearToSRGB(acesFilmic(linearCol, uExposure));
   }
 

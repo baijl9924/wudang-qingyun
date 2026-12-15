@@ -1,4 +1,11 @@
 import * as THREE from 'three';
+import {
+  buildTaperedSilkRibbonGeometry,
+  createRecallSilkRibbonMaterial,
+  createRecallWaterMistHalo,
+  getRecallPixelRatio,
+  RECALL_GLSL_NOISE3,
+} from './recall-shader-kit';
 
 /**
  * Summit 3D Volumetric Taiji Bagua Celestial Phantom (V2 Xianxia Upgrade · 太极八卦虚影)
@@ -39,10 +46,6 @@ export interface SummitTaijiPhantomController {
   dispose(): void;
 }
 
-function getSafePixelRatio(): number {
-  return typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.8) : 1;
-}
-
 export function createSummitTaijiPhantom({
   scene,
 }: CreateSummitTaijiPhantomOptions): SummitTaijiPhantomController {
@@ -57,79 +60,15 @@ export function createSummitTaijiPhantom({
   center.position.set(0, 2.34, 0);
   root.add(center);
 
-  const GLSL_NOISE3 = /* glsl */ `
-    float hash31(vec3 p) {
-      p = fract(p * 0.1031);
-      p += dot(p, p.yzx + 33.33);
-      return fract((p.x + p.y) * p.z);
-    }
-    float noise3(vec3 p) {
-      vec3 i = floor(p);
-      vec3 f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      float n000 = hash31(i);
-      float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-      float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-      float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-      float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-      float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-      float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-      float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
-      return mix(
-        mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
-        mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
-        f.z
-      );
-    }
-  `;
+  const GLSL_NOISE3 = RECALL_GLSL_NOISE3;
 
   // Floating horizontal water-mist Bagua base halo reflecting in the 44m Sky-Mirror
-  const haloUniforms = {
-    uTime: { value: 0 },
-    uOpacity: { value: 0 },
-    uMotion: { value: 1.0 },
-  };
-  const haloMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+  const {
+    mesh: haloMesh,
+    geo: haloGeo,
+    mat: haloMat,
     uniforms: haloUniforms,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uOpacity;
-      uniform float uMotion;
-      varying vec2 vUv;
-      void main() {
-        vec2 c = (vUv - 0.5) * 2.0;
-        float r = length(c);
-        if (r > 1.0 || uOpacity < 0.005) discard;
-        float t = uTime * uMotion;
-        float a = atan(c.y, c.x) + t * 0.24;
-        float d1 = (r - 0.78) * 26.0;
-        float d2 = (r - 0.54) * 30.0;
-        float ring1 = exp(-d1 * d1);
-        float ring2 = exp(-d2 * d2) * (0.42 + 0.58 * step(0.0, sin(a * 8.0)));
-        float spokes = exp(-pow(abs(sin(a * 4.0)), 1.35) * 18.0) * smoothstep(0.24, 0.44, r) * (1.0 - smoothstep(0.75, 0.84, r)) * 0.24;
-        float core = exp(-r * r * 4.2) * 0.18;
-        vec3 col = mix(vec3(0.18, 0.48, 0.60), vec3(0.92, 0.78, 0.46), 0.34 + 0.48 * ring2);
-        col = mix(col, vec3(0.84, 0.96, 1.0), ring1 * 0.52);
-        float alpha = (ring1 * 0.58 + ring2 * 0.46 + spokes + core) * (1.0 - smoothstep(0.86, 1.0, r)) * uOpacity;
-        if (alpha < 0.004) discard;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const haloGeo = new THREE.PlaneGeometry(4.6, 4.6);
-  const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-  haloMesh.rotation.x = -Math.PI / 2;
-  haloMesh.position.y = 0.08;
-  haloMesh.renderOrder = 11;
+  } = createRecallWaterMistHalo({ size: 4.6 });
   root.add(haloMesh);
 
   const sharedU = {
@@ -542,112 +481,48 @@ export function createSummitTaijiPhantom({
     tiltZ: number,
     radius: number,
   ): THREE.BufferGeometry {
-    const segs = 64;
-    const pos = new Float32Array((segs + 1) * 2 * 3);
-    const uvs = new Float32Array((segs + 1) * 2 * 2);
-    const idx: number[] = [];
-    const pCur = new THREE.Vector3();
-    const pNxt = new THREE.Vector3();
-    const tan = new THREE.Vector3();
-    const rad = new THREE.Vector3();
-    const side = new THREE.Vector3();
     const qTilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, 0, tiltZ));
-
-    const evalPt = (u: number, out: THREE.Vector3): void => {
-      const a = phaseOffset + u * Math.PI * 1.62;
-      const r = radius * (0.86 + 0.24 * Math.sin(u * Math.PI));
-      const y = Math.sin(u * Math.PI * 2.0) * 0.84;
-      out.set(Math.cos(a) * r, y, Math.sin(a) * r).applyQuaternion(qTilt);
-    };
-
-    for (let i = 0; i <= segs; i++) {
-      const u = i / segs;
-      evalPt(u, pCur);
-      if (u < 1) {
-        evalPt(Math.min(1, u + 0.01), pNxt);
-        tan.subVectors(pNxt, pCur).normalize();
-      } else {
-        evalPt(Math.max(0, u - 0.01), pNxt);
-        tan.subVectors(pCur, pNxt).normalize();
-      }
-      rad.copy(pCur).normalize();
-      side.crossVectors(tan, rad).normalize();
-      const halfW = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.78) * 0.24;
-      const b = i * 6;
-      pos[b] = pCur.x - side.x * halfW;
-      pos[b + 1] = pCur.y - side.y * halfW;
-      pos[b + 2] = pCur.z - side.z * halfW;
-      pos[b + 3] = pCur.x + side.x * halfW;
-      pos[b + 4] = pCur.y + side.y * halfW;
-      pos[b + 5] = pCur.z + side.z * halfW;
-      const ub = i * 4;
-      uvs[ub] = u;
-      uvs[ub + 1] = 0;
-      uvs[ub + 2] = u;
-      uvs[ub + 3] = 1;
-      if (i < segs) {
-        const k = i * 2;
-        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    g.setIndex(idx);
-    return g;
-  }
-
-  function makeSilkRibbonMaterial(colAHex: number, colBHex: number): THREE.ShaderMaterial {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uTime: sharedU.uTime,
-        uRise: sharedU.uRise,
-        uDissolve: sharedU.uDissolve,
-        uOpacity: sharedU.uOpacity,
-        uMotion: sharedU.uMotion,
-        uColA: { value: new THREE.Color(colAHex) },
-        uColB: { value: new THREE.Color(colBHex) },
+    return buildTaperedSilkRibbonGeometry({
+      segs: 64,
+      halfWidthMax: 0.24,
+      evalPoint: (u, out) => {
+        const a = phaseOffset + u * Math.PI * 1.62;
+        const r = radius * (0.86 + 0.24 * Math.sin(u * Math.PI));
+        const y = Math.sin(u * Math.PI * 2.0) * 0.84;
+        out.set(Math.cos(a) * r, y, Math.sin(a) * r).applyQuaternion(qTilt);
       },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform float uRise;
-        uniform float uDissolve;
-        uniform float uOpacity;
-        uniform float uMotion;
-        uniform vec3 uColA;
-        uniform vec3 uColB;
-        varying vec2 vUv;
-        void main() {
-          if (uOpacity < 0.006) discard;
-          float t = uTime * uMotion;
-          float core = pow(max(0.0, sin(clamp(vUv.y, 0.0, 1.0) * 3.14159)), 0.80);
-          float tip = smoothstep(0.0, 0.24, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
-          float flow = 0.5 + 0.5 * sin(vUv.x * 11.0 - t * 2.4);
-          vec3 col = mix(uColA, uColB, clamp(flow * 0.65 + uDissolve * 0.4, 0.0, 1.0));
-          col = mix(col, vec3(0.84, 0.96, 1.0), core * 0.34);
-          float env = smoothstep(0.14, 0.90, uRise) * (1.0 - smoothstep(0.08, 0.88, uDissolve));
-          float a = core * tip * (0.24 + 0.38 * flow) * env * uOpacity;
-          if (a < 0.006) discard;
-          gl_FragColor = vec4(col, clamp(a, 0.0, 0.58));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
     });
   }
 
   const ribbonsGroup = new THREE.Group();
   const ribbonGeoYang = buildCloudSilkRibbon(0.0, 0.52, 0.3, 1.98);
   const ribbonGeoYin = buildCloudSilkRibbon(Math.PI, -0.56, -0.32, 2.12);
-  const ribbonMatYang = makeSilkRibbonMaterial(0x1f627c, 0xf3d27d);
-  const ribbonMatYin = makeSilkRibbonMaterial(0x164a62, 0xc2f2ff);
+  const ribbonMatYang = createRecallSilkRibbonMaterial({
+    sharedUniforms: sharedU,
+    colAHex: 0x1f627c,
+    colBHex: 0xf3d27d,
+    corePow: 0.8,
+    tipInEnd: 0.24,
+    flowFreq: 11.0,
+    flowSpeed: 2.4,
+    flowMix: 0.65,
+    frostMix: 0.34,
+    flowAlpha: 0.38,
+    maxAlpha: 0.58,
+  });
+  const ribbonMatYin = createRecallSilkRibbonMaterial({
+    sharedUniforms: sharedU,
+    colAHex: 0x164a62,
+    colBHex: 0xc2f2ff,
+    corePow: 0.8,
+    tipInEnd: 0.24,
+    flowFreq: 11.0,
+    flowSpeed: 2.4,
+    flowMix: 0.65,
+    frostMix: 0.34,
+    flowAlpha: 0.38,
+    maxAlpha: 0.58,
+  });
   const ribbonYangMesh = new THREE.Mesh(ribbonGeoYang, ribbonMatYang);
   const ribbonYinMesh = new THREE.Mesh(ribbonGeoYin, ribbonMatYin);
   ribbonYangMesh.renderOrder = 11;
@@ -655,18 +530,19 @@ export function createSummitTaijiPhantom({
   ribbonsGroup.add(ribbonYangMesh, ribbonYinMesh);
   center.add(ribbonsGroup);
 
-  // G. 28 Orbiting Yin-Yang Stardust Pearls trailing the Taiji celestial vortex
+  // G. 28 Orbiting Yin-Yang Stardust Pearls animated purely on GPU (zero per-frame buffer uploads)
   const SPARK_N = 28;
   const sparkPos = new Float32Array(SPARK_N * 3);
   const sparkSeed = new Float32Array(SPARK_N);
   for (let i = 0; i < SPARK_N; i++) sparkSeed[i] = (i * 0.6180339) % 1;
   const sparkGeo = new THREE.BufferGeometry();
-  const sparkPosAttr = new THREE.BufferAttribute(sparkPos, 3);
-  sparkGeo.setAttribute('position', sparkPosAttr);
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
   sparkGeo.setAttribute('aSeed', new THREE.BufferAttribute(sparkSeed, 1));
   const sparkUniforms = {
+    uTime: sharedU.uTime,
+    uMotion: sharedU.uMotion,
     uOpacity: { value: 0 },
-    uPixelRatio: { value: getSafePixelRatio() },
+    uPixelRatio: { value: getRecallPixelRatio() },
   };
   const sparkMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -676,11 +552,22 @@ export function createSummitTaijiPhantom({
     uniforms: sparkUniforms,
     vertexShader: /* glsl */ `
       attribute float aSeed;
+      uniform float uTime;
+      uniform float uMotion;
       uniform float uPixelRatio;
       varying float vSeed;
       void main() {
         vSeed = aSeed;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float t = uTime * uMotion;
+        float ang = aSeed * 50.26548246 + t * (0.42 + aSeed * 0.36);
+        float tilt = (aSeed - 0.5) * 1.4;
+        float rad = 1.45 + sin(aSeed * 9.0 + t * 0.6) * 0.65;
+        vec3 pos = vec3(
+          cos(ang) * rad,
+          sin(ang * 1.2 + tilt) * rad * 0.72,
+          sin(ang) * rad * 0.68
+        );
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         gl_PointSize = clamp(
           (15.0 * (0.52 + 0.48 * aSeed) * uPixelRatio) / max(-mv.z, 1.0),
           2.0 * uPixelRatio,
@@ -772,21 +659,7 @@ export function createSummitTaijiPhantom({
       ribbonsGroup.rotation.z = Math.sin(t * 0.62) * 0.22;
     }
 
-    for (let i = 0; i < SPARK_N; i++) {
-      const s = sparkSeed[i] ?? 0;
-      const ang = s * Math.PI * 16.0 + (reduced ? 0.0 : t * (0.42 + s * 0.36));
-      const tilt = (s - 0.5) * 1.4;
-      const rad = 1.45 + Math.sin(s * 9.0 + t * 0.6) * 0.65;
-      sparkPosAttr.setXYZ(
-        i,
-        Math.cos(ang) * rad,
-        Math.sin(ang * 1.2 + tilt) * rad * 0.72,
-        Math.sin(ang) * rad * 0.68,
-      );
-    }
-    sparkPosAttr.needsUpdate = true;
     sparkUniforms.uOpacity.value = op * (1.0 - dis * 0.75) * 0.58;
-    sparkUniforms.uPixelRatio.value = getSafePixelRatio();
 
     sharedU.uTime.value = t;
     sharedU.uRise.value = rise;

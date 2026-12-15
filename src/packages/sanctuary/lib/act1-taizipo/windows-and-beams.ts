@@ -7,7 +7,9 @@ import {
   type CorridorWindow,
 } from '../../../topography';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
+import { addMergedByMaterial } from '../craft/geometry-utils';
 import type { SanctuaryMaterials, SanctuaryTexLoader } from '../craft/materials';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import {
   PORTAL_WALL_HALF_T,
   applyMingBifoldPose,
@@ -53,9 +55,12 @@ export interface WindowEntry {
   readonly frameMat: THREE.MeshStandardMaterial;
   readonly spotConeMat: SpotConeShaderMaterial;
   readonly portalMistMat: PortalMistShaderMaterial | null;
+  readonly portalFxGroup?: THREE.Group | null;
   readonly leftBifold: BifoldPair | null;
   readonly rightBifold: BifoldPair | null;
   portalOpenT: number;
+  lastAppliedOpenT?: number;
+  lastFrameHex?: number;
   inspectStartOpenT: number;
   wasFocused: boolean;
   prevAnimVal: number;
@@ -261,21 +266,17 @@ export function buildWindowsAndBeams({
     leftRail.position.set(-(win.w + border) * 0.5, 0, railZ);
     const rightRail = new THREE.Mesh(new THREE.BoxGeometry(border, win.h, fDepth), frameMat);
     rightRail.position.set((win.w + border) * 0.5, 0, railZ);
-    for (const r of [topRail, botRail, leftRail, rightRail]) {
-      r.castShadow = true;
-      r.receiveShadow = true;
-    }
-    if (isAct1Portal) {
-      mountGrp.add(topRail, botRail, leftRail, rightRail);
-    } else {
-      grp.add(topRail, botRail, leftRail, rightRail);
-    }
+    addMergedByMaterial(isAct1Portal ? mountGrp : grp, [topRail, botRail, leftRail, rightRail], {
+      castShadow: false,
+      receiveShadow: true,
+    });
 
     const spotConeMat = createWindowSpotConeMaterial(isAct1Portal);
 
     let leftBifold: BifoldPair | null = null;
     let rightBifold: BifoldPair | null = null;
     let portalMistMat: PortalMistShaderMaterial | null = null;
+    let portalFxGroup: THREE.Group | null = null;
     let hitPlane: THREE.Mesh | null = null;
 
     if (isAct1Portal) {
@@ -291,18 +292,19 @@ export function buildWindowsAndBeams({
       leftBifold = built.leftBifold;
       rightBifold = built.rightBifold;
       portalMistMat = built.portalMistMat;
+      portalFxGroup = built.portalFxGroup;
       hitPlane = built.hitPlane;
     } else {
       const lampW = win.w * 0.46;
       const lampY = win.h * 0.5 + 0.3;
       const lampBar = new THREE.Mesh(new THREE.BoxGeometry(lampW, 0.032, 0.056), lampHardwareMat);
       lampBar.position.set(0, lampY, 0.3);
-      lampBar.castShadow = true;
       const lampFilament = new THREE.Mesh(
         new THREE.BoxGeometry(lampW * 0.86, 0.012, 0.028),
         lampGlowMat,
       );
       lampFilament.position.set(0, lampY - 0.018, 0.3);
+      const lampHwParts: THREE.Mesh[] = [lampBar];
       for (const ax of [-lampW * 0.34, lampW * 0.34]) {
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.3), lampHardwareMat);
         arm.position.set(ax, lampY + 0.006, 0.15);
@@ -312,17 +314,28 @@ export function buildWindowsAndBeams({
         );
         rosette.rotation.x = Math.PI / 2;
         rosette.position.set(ax, lampY + 0.006, 0.01);
-        mountGrp.add(arm, rosette);
+        lampHwParts.push(arm, rosette);
       }
+      addMergedByMaterial(mountGrp, lampHwParts, { castShadow: false, receiveShadow: false });
       const spotCone = new THREE.Mesh(
         new THREE.PlaneGeometry(win.w * 1.38, win.h * 1.32),
         spotConeMat,
       );
       spotCone.position.set(0, 0.14, 0.14);
       spotCone.renderOrder = 4;
-      mountGrp.add(lampBar, lampFilament, spotCone);
+      mountGrp.add(lampFilament, spotCone);
     }
     scene.add(mountGrp);
+    const mountDynamic = new Set<THREE.Object3D>();
+    if (leftBifold) {
+      mountDynamic.add(leftBifold.outerPivot);
+      mountDynamic.add(leftBifold.innerPivot);
+    }
+    if (rightBifold) {
+      mountDynamic.add(rightBifold.outerPivot);
+      mountDynamic.add(rightBifold.innerPivot);
+    }
+    freezeStaticSubtree(mountGrp, mountDynamic);
 
     const tex = isAct1Portal && !deferBeams ? loadTex(win.img, true) : deferredWinPlaceholder;
     const mat = createWindowVistaMaterial({ tex, win, isPortal: isAct1Portal, fogAct1 });
@@ -377,9 +390,12 @@ export function buildWindowsAndBeams({
       frameMat,
       spotConeMat,
       portalMistMat,
+      portalFxGroup,
       leftBifold,
       rightBifold,
       portalOpenT: 0.0,
+      lastAppliedOpenT: 0.0,
+      lastFrameHex: -1,
       inspectStartOpenT: 0.24,
       wasFocused: false,
       prevAnimVal: 1.0,
@@ -511,6 +527,7 @@ export function buildWindowsAndBeams({
   surveyHaloMesh.rotation.x = -Math.PI / 2;
   surveyHaloMesh.position.y = -1.505;
   surveyHaloMesh.renderOrder = 3;
+  surveyHaloMesh.visible = false;
   artifactGroup.add(surveyHaloMesh);
 
   const beamsCore = new THREE.Group();
@@ -633,7 +650,7 @@ export function buildWindowsAndBeams({
       envMapIntensity: 0.16,
       vertexColors: true,
     }),
-    wedge: new THREE.MeshPhysicalMaterial({
+    wedge: new THREE.MeshStandardMaterial({
       map: woodDiff,
       normalMap: woodNor,
       normalScale: new THREE.Vector2(0.85, 0.85),
@@ -641,8 +658,6 @@ export function buildWindowsAndBeams({
       color: 0x4c2815,
       roughness: 0.58,
       metalness: 0.0,
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.48,
       envMapIntensity: 0.22,
       vertexColors: true,
     }),
@@ -928,7 +943,13 @@ export function buildWindowsAndBeams({
         }
         const openRate = we.replayingCloseOpen && we.animVal < 0.22 ? 9.5 : 5.2;
         we.portalOpenT = THREE.MathUtils.damp(we.portalOpenT, targetOpenT, openRate, dt);
-        applyMingBifoldPose(we.leftBifold, we.rightBifold, we.portalOpenT);
+        if (Math.abs(we.portalOpenT - (we.lastAppliedOpenT ?? -1)) > 1e-4) {
+          we.lastAppliedOpenT = we.portalOpenT;
+          applyMingBifoldPose(we.leftBifold, we.rightBifold, we.portalOpenT);
+        }
+        if (we.portalFxGroup) {
+          we.portalFxGroup.visible = we.portalOpenT > 0.002;
+        }
 
         const recessOffset = THREE.MathUtils.lerp(-1.04, -0.34, we.inspectMix);
         we.group.position.copy(we.basePos).addScaledVector(we.normal, recessOffset);
@@ -940,25 +961,29 @@ export function buildWindowsAndBeams({
         const targetTY = isFocused ? -state.mouseSmooth.y * 0.032 : 0.0;
         we.tiltX = THREE.MathUtils.damp(we.tiltX, targetTX, 5.5, dt);
         we.tiltY = THREE.MathUtils.damp(we.tiltY, targetTY, 5.5, dt);
-        tmpEuler.set(we.tiltY, we.tiltX, 0);
-        tmpQuat.setFromEuler(tmpEuler);
-        tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
-        we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
+        if (isFocused || Math.abs(we.tiltX) > 1e-4 || Math.abs(we.tiltY) > 1e-4) {
+          tmpEuler.set(we.tiltY, we.tiltX, 0);
+          tmpQuat.setFromEuler(tmpEuler);
+          tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
+          we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
+        }
 
         tmpToCam.subVectors(camera.position, we.basePos).normalize();
         const vx = THREE.MathUtils.clamp(tmpToCam.dot(we.rightVec), -0.85, 0.85);
         const vy = THREE.MathUtils.clamp(tmpToCam.y, -0.5, 0.5);
         we.mat.uniforms.uViewShift.value.set(vx, vy);
 
-        if (we.portalMistMat) {
+        if (we.portalMistMat && we.portalOpenT > 0.002) {
           we.portalMistMat.uniforms.uTime.value = t;
           // Keep resting portal glass crystal-clear dark sanctuary interior (zero milky white glare streak in Shot B water reflection!)
           we.portalMistMat.uniforms.uOpacity.value =
             (0.02 + 0.06 * we.hoverVal) * (1.0 - we.inspectMix * 0.92);
         }
-        we.spotConeMat.uniforms.uTime.value = t;
-        we.spotConeMat.uniforms.uIntensity.value =
-          (0.025 + we.hoverVal * 0.14) * (1.0 - we.inspectMix * 0.82);
+        if (we.portalOpenT > 0.002) {
+          we.spotConeMat.uniforms.uTime.value = t;
+          we.spotConeMat.uniforms.uIntensity.value =
+            (0.025 + we.hoverVal * 0.14) * (1.0 - we.inspectMix * 0.82);
+        }
       } else {
         const lift = we.inspectMix * 0.36;
         we.group.position.copy(we.basePos).addScaledVector(we.normal, lift);
@@ -966,17 +991,22 @@ export function buildWindowsAndBeams({
         const targetTY = isFocused ? -state.mouseSmooth.y * 0.042 : 0.0;
         we.tiltX = THREE.MathUtils.damp(we.tiltX, targetTX, 5.5, dt);
         we.tiltY = THREE.MathUtils.damp(we.tiltY, targetTY, 5.5, dt);
-        tmpEuler.set(we.tiltY, we.tiltX, 0);
-        tmpQuat.setFromEuler(tmpEuler);
-        tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
-        we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
+        if (isFocused || Math.abs(we.tiltX) > 1e-4 || Math.abs(we.tiltY) > 1e-4) {
+          tmpEuler.set(we.tiltY, we.tiltX, 0);
+          tmpQuat.setFromEuler(tmpEuler);
+          tmpTargetQuat.copy(we.baseQuat).multiply(tmpQuat);
+          we.group.quaternion.slerp(tmpTargetQuat, 1.0 - Math.exp(-8.0 * dt));
+        }
         we.spotConeMat.uniforms.uTime.value = t;
         we.spotConeMat.uniforms.uIntensity.value =
           (nearBeacon * 0.24 + we.hoverVal * 0.16) * (1.0 - we.inspectMix);
       }
 
       if (we.isPortal) {
-        we.frameMat.emissive.setHex(0xc89a46);
+        if (we.lastFrameHex !== 0xc89a46) {
+          we.lastFrameHex = 0xc89a46;
+          we.frameMat.emissive.setHex(0xc89a46);
+        }
         we.frameMat.emissiveIntensity = 0.04 + we.hoverVal * 0.2 + we.inspectMix * 0.14;
       } else {
         const frameBreath = 0.5 + 0.5 * Math.sin(t * 2.1 + we.win.pos[2] * 0.4);
@@ -985,7 +1015,10 @@ export function buildWindowsAndBeams({
           we.hoverVal * 0.95,
           we.inspectMix * 0.72,
         );
-        we.frameMat.emissive.setHex(0xe2b155);
+        if (we.lastFrameHex !== 0xe2b155) {
+          we.lastFrameHex = 0xe2b155;
+          we.frameMat.emissive.setHex(0xe2b155);
+        }
         we.frameMat.emissiveIntensity = glowAmt * 0.56;
       }
 
@@ -1039,9 +1072,13 @@ export function buildWindowsAndBeams({
       ((state.beamsExploded ? 1.0 : 0.0) - state.beamsExplodeVal) * Math.min(1, dt * 3.8);
     const ev = state.beamsExplodeVal;
 
-    surveyHaloMat.uniforms.uTime.value = t;
-    surveyHaloMat.uniforms.uFocus.value = beamsFocusMix;
-    surveyHaloMat.uniforms.uExplode.value = ev;
+    const showSurveyHalo = beamsFocusMix > 0.005 || ev > 0.005;
+    surveyHaloMesh.visible = showSurveyHalo;
+    if (showSurveyHalo) {
+      surveyHaloMat.uniforms.uTime.value = t;
+      surveyHaloMat.uniforms.uFocus.value = beamsFocusMix;
+      surveyHaloMat.uniforms.uExplode.value = ev;
+    }
 
     wireframeEaveGroup.position.y = ev * 0.18;
     const wfOp = 0.42 * beamsFocusMix + 0.24 * ev;

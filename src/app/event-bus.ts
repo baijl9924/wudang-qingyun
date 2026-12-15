@@ -8,7 +8,7 @@ export interface AppEventMap {
   'journey:replay-requested': undefined;
   'journey:jump-requested': {
     targetP: number;
-    source: 'ruler' | 'route-btn' | 'keyboard' | 'epilogue';
+    source: 'ruler' | 'keyboard' | 'epilogue';
   };
   'journey:key-step': {
     direction: 1 | -1;

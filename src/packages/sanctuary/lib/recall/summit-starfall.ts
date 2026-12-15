@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getRecallPixelRatio } from './recall-shader-kit';
 
 /**
  * Summit 3D Volumetric Starfall, Tapered Silk-Thread Convergence Streams & Dawn-Break Crown Burst
@@ -52,8 +53,6 @@ export function createSummitStarfall({
 
   const smooth = THREE.MathUtils.smoothstep;
   const lerp = THREE.MathUtils.lerp;
-  const getSafePixelRatio = (): number =>
-    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.8) : 1;
 
   /* --------------------------------------------------------------------------
      1. NORTHERN SEVEN MANSIONS STAR-VEIN PULSE (玄武七宿星脉微光)
@@ -340,7 +339,7 @@ export function createSummitStarfall({
       uConverge: { value: 0 },
       uTarget: { value: new THREE.Vector3(0.0, 22.8, -231.0) },
       uLanding: { value: new THREE.Vector2(landing.x, landing.z) },
-      uPixelRatio: { value: getSafePixelRatio() },
+      uPixelRatio: { value: getRecallPixelRatio() },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aSeed;
@@ -437,7 +436,7 @@ export function createSummitStarfall({
     depthWrite: false,
     toneMapped: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uOpacity: { value: 0 }, uPixelRatio: { value: getSafePixelRatio() } },
+    uniforms: { uOpacity: { value: 0 }, uPixelRatio: { value: getRecallPixelRatio() } },
     vertexShader: /* glsl */ `
       attribute float aLife;
       uniform float uPixelRatio;
@@ -815,7 +814,6 @@ export function createSummitStarfall({
         ep.needsUpdate = true;
         el.needsUpdate = true;
         emberMat.uniforms.uOpacity!.value = starVis * 0.88;
-        emberMat.uniforms.uPixelRatio!.value = getSafePixelRatio();
       }
     }
 
@@ -841,7 +839,6 @@ export function createSummitStarfall({
       riseMat.uniforms.uOpacity!.value = riseOp * (0.86 + 0.18 * Math.sin(converge * Math.PI));
       riseMat.uniforms.uSweepR!.value = sweepRadius;
       riseMat.uniforms.uConverge!.value = converge;
-      riseMat.uniforms.uPixelRatio!.value = getSafePixelRatio();
     }
 
     // 5. Sleek needle-tapered cyan-to-gold converging spirit filaments & starlight tips pouring INTO roof crown!

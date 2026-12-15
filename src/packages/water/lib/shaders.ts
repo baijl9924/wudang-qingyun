@@ -220,14 +220,6 @@ export function buildMirrorWaterShaderConfig({
           f.y
         );
       }
-      float wFbm(vec2 p) {
-        float v = 0.54 * wNoise(p);
-        p = mat2(0.82, -0.57, 0.57, 0.82) * p * 2.06 + vec2(3.1, 1.7);
-        v += 0.30 * wNoise(p);
-        p = mat2(0.86, 0.51, -0.51, 0.86) * p * 2.12 + vec2(7.3, 4.9);
-        v += 0.16 * wNoise(p);
-        return v;
-      }
 
       void main() {
         float t = uTime;
@@ -264,9 +256,12 @@ export function buildMirrorWaterShaderConfig({
         float act4Calm = mix(1.0, 0.24, isAct4Pool);
         float breezeWeight = mix(0.66, 1.44, windPatch) * calmFar * mix(1.0, 0.74, calmPortalB) * act4Calm;
         float rippleAmp = mix(mix(1.16, 1.38, isAct3Pool), 1.34, shotAWater);
-        // Dense multi-directional wind capillary ripples on Act 3 + delicate ultra-fine micro-tension ripples on Act 4!
-        vec2 nCapFine = texture2D(uNormalMap, vec2(pw.x * 5.8, pw.y * 7.2) - vec2(wt * 0.005, wt * 0.004)).rg * 2.0 - 1.0;
+        // Dense multi-directional wind capillary ripples on Act 3 + delicate ultra-fine micro-tension ripples on Act 4 (skip texture fetch on Acts 1 & 2 where fineCapGain == 0!)
         float fineCapGain = mix(0.0, 0.56, isAct3Pool) + mix(0.0, 0.34, isAct4Pool);
+        vec2 nCapFine = vec2(0.0);
+        if (fineCapGain > 0.001) {
+          nCapFine = texture2D(uNormalMap, vec2(pw.x * 5.8, pw.y * 7.2) - vec2(wt * 0.005, wt * 0.004)).rg * 2.0 - 1.0;
+        }
         float nWaveW = mix(mix(0.46, 0.28, isAct3Pool), 0.12, isAct4Pool);
         vec2 nMix = (nWave * nWaveW + n1 * mix(0.22, 0.08, isAct4Pool) + n2 * mix(0.22, 0.12, isAct4Pool) * (0.55 + 0.45 * detailFade) + nCap * mix(0.26, 0.48, isAct3Pool) * (0.48 + 0.52 * detailFade) + nCapFine * fineCapGain * (0.45 + 0.55 * detailFade)) * breezeWeight * rippleAmp;
         // Soft damped concentric water ring around brazier pedestal (zero bright pixel rim!)
@@ -288,11 +283,15 @@ export function buildMirrorWaterShaderConfig({
             float age = t - rp.z;
             if (age > 0.0 && age < 3.6 && rp.w > 0.01) {
               vec2 dv = p - rp.xy;
-              float d = length(dv);
               float rad = age * 2.75;
+              float d2 = dot(dv, dv);
+              float maxR = rad + 2.4;
+              if (d2 > maxR * maxR) continue;
+              float d = sqrt(d2);
               float dr = (d - rad) * 1.85;
               float env = exp(-(dr * dr));
-              float fade = exp(-age * 0.78) * rp.w;
+              float onset = smoothstep(0.0, 0.18, age);
+              float fade = onset * exp(-age * 0.78) * rp.w;
               float waveSin = sin((d - rad) * 13.5);
               distort += (dv / (d + 0.001)) * env * waveSin * fade * 0.044;
               float drg = (d - rad) * 2.8;
@@ -383,12 +382,15 @@ export function buildMirrorWaterShaderConfig({
         float waveSlope = clamp(dot(Nw, normalize(vec3(-0.28, 0.68, 0.68))), 0.0, 1.0);
         float waveShade = mix(0.82, 1.16, smoothstep(0.16, 0.86, waveSlope));
         waveShade = mix(1.0, waveShade, mix(0.48, 0.68, shotAWater) * (0.50 + 0.50 * windPatch) * act4Calm);
-        // Translucent shallow submerged bluestone flagstones along Act 1 foreground left curb (Terrace 4 stays 100% pure, unbroken, crystal-clear Sky-Mirror reflecting Golden Hall, Xuanwu & sunrise clouds!)
+        // Translucent shallow submerged bluestone flagstones along Act 1 foreground left curb (skip procedural noise on Acts 2-4!)
         float shallowMask = (1.0 - smoothstep(0.0, 3.35, abs(vWorldPos.x - (-3.70)))) * smoothstep(0.02, 0.34, ndv) * isAct1Pool * (1.0 - uMorningMix);
-        float gx = smoothstep(0.025, 0.085, abs(fract(p.x * 0.92) - 0.5));
-        float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
-        float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
-        vec3 subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
+        vec3 subStone = vec3(0.0);
+        if (shallowMask > 0.001) {
+          float gx = smoothstep(0.025, 0.085, abs(fract(p.x * 0.92) - 0.5));
+          float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
+          float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
+          subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
+        }
         vec3 act4DeepCol = mix(vec3(0.014, 0.028, 0.052), vec3(0.036, 0.022, 0.012), summitWarm);
         vec3 deepWater = mix(
           mix(vec3(0.010, 0.022, 0.022), uWaterTint * 0.24, mix(0.26, 0.62, max(isAct2Pool, isAct3Pool))),

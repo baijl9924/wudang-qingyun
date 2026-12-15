@@ -75,13 +75,17 @@ export type {
   TerraceChimeCue,
   SummitDawnOptions,
   SummitDawnState,
+  MutableSummitDawnState,
   RouteAudioState,
+  MutableRouteAudioState,
   TerraceChimeInput,
   TerraceChimeTransition,
+  MutableTerraceChimeTransition,
   SummitCameraFovOptions,
   SummitEnvSwapState,
   SummitEnvSwapOptions,
   SummitEnvSwapResult,
+  MutableSummitEnvSwapResult,
 } from './lib/summit-dawn';
 
 export {
