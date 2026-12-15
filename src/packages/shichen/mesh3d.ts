@@ -27,8 +27,13 @@ export interface LiveShichenState {
 
 const POSTCARD_FONT_SPECS = [
   '400 32px "WudangSerif"',
-  '600 32px "WudangSerif"',
+  '700 32px "WudangSerif"',
+  '400 32px "WudangSans"',
+  '500 32px "WudangSans"',
   '400 32px "WudangKai"',
+  '500 32px "WudangKai"',
+  '400 48px "WudangSeal"',
+  '600 32px "WudangDisplay"',
 ] as const;
 
 function markOwned<T extends THREE.Material>(mat: T): T {
@@ -54,7 +59,7 @@ export function buildPostcardConfig(
     hexChar: motif.hexChar,
     hexName: motif.hexName,
     mountainTitle: motif.mountainTitle,
-    memoryLine: `武当造物 · 《${motif.fullTitle}》鎏金花笺概念展品，承《黄帝内经》昼夜百刻时辰与四境云岚。`,
+    memoryLine: `武当造物 · 「${motif.fullTitle}」鎏金花笺概念展品，承《黄帝内经》昼夜百刻纪时与四境云岚。`,
     sealChar: sealCharOverride || motif.hexChar,
     unlockedWonders: Array.isArray(unlockedWonders) ? [...unlockedWonders] : [],
     daoist,

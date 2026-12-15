@@ -51,6 +51,26 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
       'archived offline maps must stay outside public/',
     ).toBe(false);
 
+    // Every self-hosted font in public/fonts/ must be present, non-empty, and 100% SIL OFL 1.1
+    const requiredFonts = [
+      'wudang-serif.woff2',
+      'wudang-sans.woff2',
+      'wudang-kai-regular.woff2',
+      'wudang-kai-medium.woff2',
+      'wudang-plaque.woff2',
+      'wudang-seal.woff2',
+      'wudang-display.woff2',
+      'OFL.txt',
+      'NOTICE.txt',
+    ];
+    for (const file of requiredFonts) {
+      const full = path.join(PUBLIC_DIR, 'fonts', file);
+      expect(fs.existsSync(full), `missing public/fonts/${file}`).toBe(true);
+      expect(fs.statSync(full).size).toBeGreaterThan(500);
+    }
+    expect(fs.existsSync(path.join(PUBLIC_DIR, 'fonts/ARPHICPL.txt'))).toBe(false);
+    expect(fs.existsSync(path.join(PUBLIC_DIR, 'fonts/wudang-kai.woff2'))).toBe(false);
+
     // Every published GLB in public/models/ must carry EXT_meshopt_compression
     const modelsDir = path.join(PUBLIC_DIR, 'models');
     const glbFiles = fs.readdirSync(modelsDir).filter((f) => f.endsWith('.glb'));

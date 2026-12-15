@@ -213,7 +213,7 @@ const WIN_FUZHEN_GATE: CorridorWindow = Object.freeze({
   h: 2.25,
   stopP: 0.26,
   quote:
-    '跨过复真观仪门，院内旧植古桂，旁留善胜王后望子成道之「滴泪池」——一边是人间牵挂，一边是磨针回心。抬首见「云岩初步」四字：仙山七十二峰，自此方算真正落脚第一步。',
+    '跨过复真观仪门，院内旧植古桂，旁留善胜王后寻子惜别、望子归宫而成的「滴泪池」——一边是人间牵挂，一边是磨针回心。抬首见「云岩初步」四字：仙山七十二峰，自此方算真正落脚第一步。',
   metaLabel: '建筑与影像志',
   meta: '复真观门洞以借景框景收束中轴与远山树影，串联太子读书殿、滴泪池与五云楼院落。摄影：Gisling · Wikimedia Commons《武当山复真观》· CC BY-SA 3.0。',
 });
@@ -264,7 +264,7 @@ const WIN_NANYAN_ANCIENT_PATH: CorridorWindow = Object.freeze({
   motifId: 'nanyan_cliff',
   altitudeM: 1180,
   tag: '第三境 · 远望古神道｜1180M',
-  shortLabel: '南岩古道 · 远望 1180M',
+  shortLabel: '南岩古道 · 暮岚远眺',
   title: '南岩古道 · 悬崖暮岚',
   sub: '乌鸦岭至朝天宫古神道段（ALT 1180M）',
   img: '/real_v7/photos/sunset_wudang_a.webp',
@@ -285,7 +285,7 @@ const WIN_WUDANG_MISTS_CLIFF: CorridorWindow = Object.freeze({
   motifId: 'nanyan_cliff',
   altitudeM: 1310,
   tag: '第三境 · 远眺朝天宫｜1310M',
-  shortLabel: '大岳太和 · 远望 1310M',
+  shortLabel: '大岳太和 · 远眺天柱',
   title: '大岳太和 · 云海天柱',
   sub: '朝天宫段远眺天柱峰与太和宫云岚（ALT 1310M）',
   img: '/real_v7/official/dayue_taihe_cloudsea.webp',
@@ -328,7 +328,7 @@ const HOTSPOT_PLAQUE: ZixiaoHotspot = Object.freeze({
   quote:
     '背倚展旗峰、前临禹迹池，三层青石须弥座托起武当现存唯一的明代原构重檐歇山木构大殿。明成化十四年（1478）「云外清都」古匾悬于格门之上——皇家敕建的巍峨礼制，行至此处竟收束为一院松声。',
   metaLabel: '非遗文化与建筑志',
-  meta: '紫霄宫始建于北宋宣和年间，明永乐十一年（1413）敕建重修，1982 年列为第二批全国重点文物保护单位，系国家级非遗「武当山宫观道乐」（全真十方韵）核心传承宫观；本展厅以 CC BY 4.0 东方意境配乐致敬道乐余韵。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。',
+  meta: '紫霄宫始建于北宋宣和年间，明永乐十一年（1413）敕建重修，1982 年列为第二批全国重点文物保护单位，系国家级非遗「武当山宫观道乐」（全真十方韵）核心传承宫观；此处声景以 CC BY 4.0 东方意境配乐致敬道乐余韵。摄影：Gisling · Wikimedia Commons《武当山紫霄殿格子门》· CC BY-SA 3.0。',
 });
 
 const HOTSPOT_DOUGONG: ZixiaoHotspot = Object.freeze({
@@ -346,7 +346,7 @@ const HOTSPOT_DOUGONG: ZixiaoHotspot = Object.freeze({
   detailImg: '/real_v7/photos/zixiao_dougong.webp',
   stopP: 0.47,
   quote:
-    '重檐之间高悬蓝底白字「紫霄殿」竖匾，左右排开的青绿彩绘斗拱如云翼托檐。木构层叠受力、彩画犹存旧色，撑起武当现存唯一明代原构重檐歇山大殿的筋骨。',
+    '重檐之间高悬蓝底白字「紫霄殿」竖匾，左右排开的青绿彩绘斗拱如云翼托檐。木构层叠受力、彩画犹存旧色，撑起六百年皇家重檐大殿的筋骨。',
   metaLabel: '木构建筑与影像志',
   meta: '紫霄大殿上檐「紫霄殿」竖匾、彩绘斗拱与镂空琉璃饰板近景实拍。摄影：Gisling · Wikimedia Commons《紫霄殿的斗栱》· CC BY 3.0。',
 });
@@ -422,7 +422,7 @@ export const GOLDEN_HALL_INFO: LandmarkInfo = Object.freeze({
 export const BEAMS_INFO: BeamsInfo = Object.freeze({
   tag: '第一境 · 3D 榫卯力学示意',
   title: '一柱十二梁 · 全木榫卯构',
-  sub: '太子坡五云楼顶层节点（60° 陡坡 · 地上五层高 15.8M）· 概念示意模型',
+  sub: '太子坡五云楼顶层节点（60° 陡坡 · 地上五层高 15.8 米）· 概念示意模型',
   quote:
     '五云楼悬立于狮子峰 60° 陡坡，地上五层高 15.8 米。顶层仅凭一根主体木柱，错层穿插交叠十二道不同方向的梁枋，全木榫卯咬合、不用一枚铁钉——越是险坡，越靠彼此牵制立出最稳的筋骨。',
   metaLabel: '概念示意与交互说明',
@@ -466,11 +466,11 @@ export const FEISHU_INFO: LandmarkInfo = Object.freeze({
   altitudeM: 1050,
   tag: '第三境 · 生态生灵｜1050M',
   title: '南岩小飞鼠 · 灵鼯掠云壑',
-  sub: '红白鼯鼠（国家“三有”保护野生动物）· 南岩绝壁栖松滑翔 · 1050M',
+  sub: '红白鼯鼠（国家「三有」保护野生动物）· 南岩绝壁栖松滑翔（ALT 1050M）',
   quote:
-    '独阳岩绝壁古松间，常栖着古称「飞生」的红白鼯鼠，身披栗红皮毛、雪白胸腹。暮色初起时，它们或在枝头歪头打量山风，或纵身撑开翼膜，无声滑过百丈深涧——旅人唤作武当“翼装精灵”，给冷峻峭壁添了一抹鲜活生机。',
+    '独阳岩绝壁古松间，常栖着古称「飞生」的红白鼯鼠，身披栗红皮毛、雪白胸腹。暮色初起时，它们或在枝头歪头打量山风，或纵身撑开翼膜，无声滑过百丈深涧——旅人唤作武当「翼装精灵」，给冷峻峭壁添了一抹鲜活生机。',
   metaLabel: '生态保护与文创彩蛋说明',
-  meta: '红白鼯鼠（Petaurista alborufus）为国家“三有”保护野生动物（有重要生态、科学、社会价值的陆生野生动物），实景游览南岩绝壁与山林晨昏时偶有邂逅，请远观勿投喂。触发灵鼯掠云已解锁终章时辰笺「福鼠临崖」朱砂小印。',
+  meta: '红白鼯鼠（Petaurista alborufus）为国家「三有」保护野生动物（有重要生态、科学、社会价值的陆生野生动物），实景游览南岩绝壁与山林晨昏时偶有邂逅，请远观勿投喂。触发灵鼯掠云已解锁终章时辰笺「福鼠临崖」朱砂小印。',
 });
 
 export const XUANWU_INFO: LandmarkInfo = Object.freeze({
@@ -698,7 +698,7 @@ export const STAGES: readonly StageInfo[] = Object.freeze([
     place: '天柱金顶 · 次日卯时',
     kicker: '第四境 · 大岳绝顶｜太和宫金殿 · 1612M',
     title: '天柱破晓 · 铜殿云穹',
-    desc: '次日卯时破晓登临 1612 米紫金城，仰观永乐十四年铜铸金殿与玄武云象；继续前行，待星落天镜、旧影凝辉后，与终句一同长按太极落印取笺。',
+    desc: '次日卯时破晓登临 1612 米紫金城，仰观永乐十四年铜铸金殿与玄武云象；继续前行，待星落天镜、旧影凝辉、终句浮现时，即可长按太极落印取笺。',
   }),
   FINAL_STAGE,
 ]);

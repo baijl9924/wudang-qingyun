@@ -314,7 +314,7 @@ describe('shichen package', () => {
       expect(d1.motif.id).toBe('taizipo_redwall');
       expect(d1.paletteId).toBe('crimson');
       expect(d1.unlockedWonders).toEqual(['taiji_cloud']);
-      expect(d1.memoryLine).toContain('600m');
+      expect(d1.memoryLine).toContain('600 米');
 
       // Zixiao Palace edition (canonical ID 'zixiao_music')
       const d2 = resolveShichenDestiny({ topStopId: 'zixiao_plaque' }, fixedDate, STOP_CATALOG);

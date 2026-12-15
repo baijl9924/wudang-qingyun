@@ -1,6 +1,6 @@
 /* =====================================================================
    WUDANG CRAFT ATELIER — 3D CULTURAL-CREATIVE CONCEPT EXHIBIT VITRINE
-   Harmonized with Oriental Four-Color Law (#090c10 / #F6F1E7 / #8C2D23 / #D4AF6A)
+   Pine-Soot Qingdai Lacquer Cabinet (#10171c / #F5EFE4 / #8C2D23 / #D4AF6A)
    Zero AI Images · Zero Form Inputs · Hairline Museum Aesthetic
    ===================================================================== */
 
@@ -11,12 +11,12 @@
 
 .fig-shop-section {
   position: relative;
-  padding: clamp(34px, 4.4vh, 52px) var(--epi-gutter-r, max(var(--epi-gutter, clamp(20px, 4.4vw, 68px)), calc(16px + env(safe-area-inset-right, 0px)))) clamp(34px, 4.4vh, 52px) var(--epi-gutter-l, max(var(--epi-gutter, clamp(20px, 4.4vw, 68px)), calc(16px + env(safe-area-inset-left, 0px))));
-  border-top: 1px solid var(--epi-line, rgba(246, 241, 231, 0.14));
+  padding: clamp(44px, 5.8vh, 72px) var(--epi-gutter-r, max(var(--epi-gutter, clamp(20px, 4.4vw, 68px)), calc(16px + env(safe-area-inset-right, 0px)))) clamp(56px, 7.6vh, 92px) var(--epi-gutter-l, max(var(--epi-gutter, clamp(20px, 4.4vw, 68px)), calc(16px + env(safe-area-inset-left, 0px))));
+  border-top: 1px solid var(--epi-line, rgba(245, 239, 228, 0.14));
   background:
-    radial-gradient(ellipse 64% 48% at 32% 48%, rgba(212, 175, 106, 0.065) 0%, rgba(140, 45, 35, 0.025) 44%, rgba(9, 12, 16, 0) 76%),
-    linear-gradient(180deg, #0b0f15 0%, #090c10 100%);
-  color: var(--epi-ink, #F6F1E7);
+    radial-gradient(ellipse 62% 48% at 32% 48%, rgba(212, 175, 106, 0.075) 0%, rgba(42, 91, 99, 0.05) 44%, rgba(16, 23, 28, 0) 76%),
+    linear-gradient(180deg, #10171c 0%, #0e151a 100%);
+  color: var(--epi-ink, #F5EFE4);
   overflow-x: clip;
 }
 
@@ -148,12 +148,13 @@
 .fig-shelf-seal {
   display: inline-grid;
   place-items: center;
-  width: 19px;
-  height: 19px;
+  width: 21px;
+  height: 21px;
   border-radius: 2px;
   border: 1px solid rgba(212, 175, 106, 0.36);
-  font-family: var(--kai);
-  font-size: 11px;
+  font-family: var(--seal);
+  font-size: 13px;
+  line-height: 1;
   color: var(--gold, #D4AF6A);
 }
 
@@ -174,28 +175,21 @@
 }
 
 .fig-shelf-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 10.5px;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.48));
-}
-
-.fig-shelf-tag {
-  font-family: var(--sans);
-  font-size: 10px;
-  letter-spacing: 1px;
-  color: var(--gold, #D4AF6A);
-  opacity: 0.85;
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  color: var(--epi-ink-48, rgba(245, 239, 228, 0.54));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ----- MAIN ASYMMETRIC MUSEUM VITRINE GRID ----- */
 .fig-vitrine-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
-  gap: clamp(22px, 2.8vw, 40px);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: clamp(26px, 3.4vw, 48px);
+  align-items: start;
 }
 
 /* Left: Live 3D Illuminated Studio Plinth Stage + Dedicated Hairline Control Bar Below */
@@ -203,22 +197,22 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid rgba(246, 241, 231, 0.13);
+  border: 1px solid rgba(245, 239, 228, 0.14);
   background:
-    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(212, 175, 106, 0.115) 0%, rgba(107, 31, 24, 0.045) 36%, rgba(16, 22, 31, 0.62) 60%, rgba(7, 10, 14, 0.98) 100%);
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(212, 175, 106, 0.125) 0%, rgba(107, 31, 24, 0.04) 34%, rgba(19, 28, 36, 0.66) 62%, rgba(11, 16, 21, 0.98) 100%);
   overflow: hidden;
   transition: background 0.45s ease;
 }
 
 .fig-stage-col.light-cool {
   background:
-    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(122, 196, 220, 0.155) 0%, rgba(36, 76, 98, 0.085) 38%, rgba(14, 24, 34, 0.66) 62%, rgba(7, 10, 14, 0.98) 100%);
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(122, 196, 220, 0.16) 0%, rgba(36, 76, 98, 0.09) 38%, rgba(16, 27, 36, 0.68) 62%, rgba(11, 16, 21, 0.98) 100%);
 }
 
 .fig-stage-viewport {
   position: relative;
   flex: 1;
-  min-height: clamp(380px, 46vh, 470px);
+  min-height: clamp(410px, 50vh, 520px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -256,14 +250,14 @@
 .fig-seal-badge {
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 2px;
   background: var(--cinnabar, #8C2D23);
   border: 1px solid rgba(246, 241, 231, 0.76);
   color: var(--paper, #F6F1E7);
-  font-family: var(--kai);
-  font-size: 14px;
+  font-family: var(--seal);
+  font-size: 16px;
   line-height: 1;
   box-shadow: 0 4px 14px rgba(140, 45, 35, 0.42);
 }
@@ -281,11 +275,12 @@
 }
 
 .fig-stage-no {
-  font-family: var(--serif);
-  font-size: 11.5px;
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 600;
   letter-spacing: 2px;
   color: var(--epi-ink-70, rgba(246, 241, 231, 0.68));
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .fig-stage-top-right {
@@ -427,8 +422,8 @@
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  border-top: 1px solid rgba(246, 241, 231, 0.10);
-  background: rgba(10, 14, 20, 0.92);
+  border-top: 1px solid rgba(245, 239, 228, 0.11);
+  background: rgba(13, 19, 25, 0.92);
 }
 
 .fig-stage-bar .fig-stage-hint {
@@ -478,18 +473,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Right: Museum Catalog & Live Finish Switcher */
+/* Right: Serene Museum Catalog & Live Finish Switcher (Specs Folded On Demand) */
 .fig-info-col {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
-  padding: 2px 0;
+  gap: 22px;
+  padding: 6px 0 2px;
+}
+
+.fig-info-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .fig-info-header {
-  border-bottom: 1px solid var(--epi-line, rgba(246, 241, 231, 0.14));
-  padding-bottom: 14px;
+  border-bottom: 1px solid var(--epi-line, rgba(245, 239, 228, 0.14));
+  padding-bottom: 16px;
 }
 
 .fig-badge-row {
@@ -497,64 +498,62 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 9px;
 }
 
 .fig-badge-tag {
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 2.2px;
   color: var(--gold, #D4AF6A);
 }
 
 .fig-alt-tag {
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 2px;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.48));
+  color: var(--epi-ink-48, rgba(245, 239, 228, 0.56));
   font-variant-numeric: tabular-nums;
 }
 
 .fig-title {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(21px, 2.15vw, 28px);
-  letter-spacing: 3px;
-  color: var(--epi-ink, #F6F1E7);
-  line-height: 1.3;
+  font-size: clamp(23px, 2.3vw, 31px);
+  letter-spacing: 3.2px;
+  color: var(--epi-ink, #F5EFE4);
+  line-height: 1.28;
 }
 
 .fig-subtitle {
-  margin-top: 5px;
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: var(--epi-ink-70, rgba(246, 241, 231, 0.64));
-  line-height: 1.6;
+  margin-top: 7px;
+  font-size: 13px;
+  letter-spacing: 0.9px;
+  color: var(--epi-ink-70, rgba(245, 239, 228, 0.72));
+  line-height: 1.65;
 }
 
 .fig-quote {
   font-family: var(--serif);
-  font-size: 13.5px;
-  line-height: 1.82;
-  letter-spacing: 1px;
-  color: rgba(246, 241, 231, 0.84);
-  padding-left: 13px;
-  border-left: 2px solid rgba(212, 175, 106, 0.56);
-  margin-top: 12px;
+  font-size: 14.5px;
+  line-height: 1.88;
+  letter-spacing: 0.9px;
+  color: rgba(245, 239, 228, 0.88);
+  padding-left: 15px;
+  border-left: 1.5px solid rgba(212, 175, 106, 0.58);
 }
 
 .fig-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 10px;
 }
 
 .fig-group-label {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 2px;
-  color: var(--epi-ink-48, rgba(246, 241, 231, 0.50));
+  color: var(--epi-ink-48, rgba(245, 239, 228, 0.58));
 }
 
 .fig-group-label em {
@@ -578,13 +577,13 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 9px;
-  background: rgba(16, 21, 29, 0.72);
-  border: 1px solid rgba(246, 241, 231, 0.14);
+  padding: 9px 10px;
+  background: rgba(18, 26, 33, 0.78);
+  border: 1px solid rgba(245, 239, 228, 0.15);
   border-radius: 2px;
-  color: var(--epi-ink-70, rgba(246, 241, 231, 0.76));
+  color: var(--epi-ink-70, rgba(245, 239, 228, 0.80));
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.6px;
   cursor: pointer;
   text-align: left;
@@ -600,13 +599,13 @@
 
 .fig-finish-btn:hover {
   border-color: rgba(212, 175, 106, 0.54);
-  color: var(--epi-ink, #F6F1E7);
+  color: var(--epi-ink, #F5EFE4);
 }
 
 .fig-finish-btn.is-selected {
   border-color: var(--gold, #D4AF6A);
-  background: rgba(212, 175, 106, 0.11);
-  color: var(--epi-ink, #F6F1E7);
+  background: rgba(212, 175, 106, 0.12);
+  color: var(--epi-ink, #F5EFE4);
 }
 
 .fig-swatch {
@@ -614,24 +613,80 @@
   height: 14px;
   border-radius: 50%;
   flex-shrink: 0;
-  border: 1px solid rgba(246, 241, 231, 0.45);
+  border: 1px solid rgba(245, 239, 228, 0.45);
 }
 
 .fig-finish-desc {
-  font-size: 11.5px;
-  line-height: 1.55;
-  color: rgba(246, 241, 231, 0.64);
-  min-height: 18px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: rgba(245, 239, 228, 0.70);
+  min-height: 20px;
 }
 
-/* Non-Interactive Hairline Editorial Edition Planning Ledger (Zero Fake Variant Picker) */
+/* Collapsible Specs & Edition Ledger Drawer (Keeps Initial View Serene) */
+.fig-specs-drawer {
+  border-top: 1px solid rgba(245, 239, 228, 0.13);
+  border-bottom: 1px solid rgba(245, 239, 228, 0.13);
+}
+
+.fig-specs-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 2px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--gold, #D4AF6A);
+  cursor: pointer;
+  transition: color 0.22s ease;
+}
+
+.fig-specs-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fig-specs-summary:hover {
+  color: var(--epi-ink, #F5EFE4);
+}
+
+.fig-specs-summary:focus-visible {
+  outline: 2px solid var(--gold, #D4AF6A);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.fig-specs-arrow {
+  display: inline-block;
+  font-size: 12px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fig-specs-drawer[open] .fig-specs-arrow {
+  transform: rotate(180deg);
+}
+
+.fig-specs-body {
+  padding: 2px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fig-edition-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Non-Interactive Hairline Editorial Edition Planning Ledger */
 .fig-edition-ledger {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 16px;
-  padding: 10px 0;
-  border-top: 1px solid rgba(246, 241, 231, 0.09);
-  border-bottom: 1px solid rgba(246, 241, 231, 0.09);
+  gap: 10px 18px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(245, 239, 228, 0.08);
 }
 
 .fig-ed-entry {
@@ -649,62 +704,61 @@
 
 .fig-ed-name {
   font-family: var(--serif);
-  font-size: 12.5px;
+  font-size: 13px;
   letter-spacing: 1.4px;
-  color: var(--epi-ink, #F6F1E7);
+  color: var(--epi-ink, #F5EFE4);
 }
 
 .fig-ed-tag {
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: 1px;
   color: var(--gold, #D4AF6A);
-  opacity: 0.85;
+  opacity: 0.88;
   white-space: nowrap;
 }
 
 .fig-ed-desc {
-  font-size: 11px;
-  line-height: 1.5;
-  color: rgba(246, 241, 231, 0.66);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: rgba(245, 239, 228, 0.68);
 }
 
 /* Craft Specs 2x2 Grid */
 .fig-specs-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px 16px;
-  padding: 11px 0;
-  border-bottom: 1px solid rgba(246, 241, 231, 0.09);
-  margin-top: 10px;
+  gap: 10px 18px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid rgba(245, 239, 228, 0.08);
 }
 
 .fig-spec-cell dt {
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: 2px;
   color: var(--gold, #D4AF6A);
-  opacity: 0.78;
-  margin-bottom: 2px;
+  opacity: 0.84;
+  margin-bottom: 3px;
 }
 
 .fig-spec-cell dd {
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--epi-ink-70, rgba(246, 241, 231, 0.76));
+  font-size: 12px;
+  line-height: 1.58;
+  color: var(--epi-ink-70, rgba(245, 239, 228, 0.80));
 }
 
-/* Pure Curatorial Footer & Fixed-Height Contextual Action Slot (Zero CLS, Zero Duplicate Buttons) */
+/* Pure Curatorial Footer & Fixed-Height Contextual Action Slot */
 .fig-curatorial-foot {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .fig-context-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  min-height: 40px;
+  gap: 10px;
+  min-height: 42px;
 }
 
 .fig-context-cue {
@@ -809,7 +863,7 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 780px) {
   .fig-shelf-rail {
     display: flex;
     overflow-x: auto;
@@ -924,6 +978,9 @@
   }
   .fig-cta-primary,
   .fig-cta-secondary {
+    min-height: 44px;
+  }
+  .fig-specs-summary {
     min-height: 44px;
   }
 }

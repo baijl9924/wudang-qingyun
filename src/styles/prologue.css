@@ -251,9 +251,9 @@ body.locked #entryScreen:hover,
   filter: drop-shadow(0 4px 12px rgba(4, 10, 18, 0.72));
 }
 .hero-stamp-glyph {
-  font-family: var(--kai), var(--serif);
-  font-size: 16.5px;
-  font-weight: 500;
+  font-family: var(--seal);
+  font-size: 16px;
+  font-weight: 400;
   fill: #faeed8;
 }
 .hero-sub {
@@ -376,9 +376,9 @@ body.locked #entryScreen:hover,
   display: block;
 }
 .enter-disc-glyph {
-  font-family: var(--kai), var(--serif);
-  font-size: 22px;
-  font-weight: 500;
+  font-family: var(--seal);
+  font-size: 23px;
+  font-weight: 400;
   fill: #fbf2e0;
 }
 .enter-seal-main {
@@ -475,7 +475,11 @@ body.locked #entryScreen:hover,
   pointer-events: none;
 }
 .odo-row { display: flex; align-items: baseline; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--pr-metal); }
-#odoNum { font: normal 20px/1.2 Georgia, serif; letter-spacing: .05em; }
+#odoNum {
+  font: 600 23px/1.2 var(--display);
+  letter-spacing: .06em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
 .odo-track { height: 1px; background: rgba(229, 217, 196, 0.28); margin: 9px auto 8px; }
 #loadNote { font: 12px/1.6 var(--sans); opacity: .72; letter-spacing: .1em; white-space: nowrap; }
 

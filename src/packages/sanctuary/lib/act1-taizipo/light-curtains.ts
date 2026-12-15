@@ -193,7 +193,7 @@ export function buildLightCurtainsSystem({
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font =
-        '700 23px "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+        '600 23px "WudangSans", "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
       drawTrackedText(ctx, sub, W * 0.5, 296, 4.5);
     };
 
@@ -201,7 +201,16 @@ export function buildLightCurtainsSystem({
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
-    if (document.fonts && document.fonts.ready) {
+    if (document.fonts && typeof document.fonts.load === 'function') {
+      void Promise.allSettled([
+        document.fonts.load('500 64px "WudangSerif"'),
+        document.fonts.load('600 23px "WudangSans"'),
+        document.fonts.ready,
+      ]).then(() => {
+        paint();
+        tex.needsUpdate = true;
+      });
+    } else if (document.fonts && document.fonts.ready) {
       document.fonts.ready
         .then(() => {
           paint();

@@ -54,13 +54,14 @@
 .ins-seal {
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border: 1px solid rgba(186, 62, 48, 0.9);
-  background: rgba(140, 45, 35, 0.86);
+  background: rgba(140, 45, 35, 0.88);
   color: var(--paper);
-  font-family: var(--serif);
-  font-size: 11px;
+  font-family: var(--seal);
+  font-size: 13px;
+  line-height: 1;
   border-radius: 2px;
   flex-shrink: 0;
 }
@@ -166,6 +167,10 @@
   line-height: 1.72;
   color: rgba(246, 241, 231, 0.94);
   letter-spacing: 0.5px;
+}
+.ins-note-row:not(.meta) p {
+  border-left: 1.5px solid rgba(212, 175, 106, 0.45);
+  padding-left: 11px;
 }
 .ins-note-row.meta p {
   font-family: var(--sans);
@@ -480,7 +485,7 @@ body.epilogue-fading .bagua-cursor,
   white-space: nowrap;
   pointer-events: none;
   /* Strict <45% radial ellipse inside generous padding -> ZERO rectangular box cut-off edges, high contrast over bright mist & dark eaves! */
-  background: radial-gradient(ellipse 49% 42% at 50% 42%, rgba(8, 12, 20, 0.82) 0%, rgba(8, 12, 20, 0.56) 52%, rgba(8, 12, 20, 0.14) 80%, rgba(8, 12, 20, 0) 98%);
+  background: radial-gradient(ellipse 54% 46% at 50% 43%, rgba(8, 12, 20, 0.86) 0%, rgba(8, 12, 20, 0.60) 54%, rgba(8, 12, 20, 0.16) 80%, rgba(8, 12, 20, 0) 98%);
   border: none;
   border-radius: 0;
   padding: 10px 24px 24px;

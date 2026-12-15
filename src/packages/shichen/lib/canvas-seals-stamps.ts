@@ -6,7 +6,9 @@
 import {
   CLOUD_WONDER_META,
   DEFAULT_MOTIF,
+  FONT_DISPLAY,
   FONT_SANS,
+  FONT_SEAL,
   FONT_SERIF,
   ensureArtworkImage,
   isCloudWonderId,
@@ -190,10 +192,10 @@ export function drawImperialSeal(
     octx.lineWidth = Math.max(onDark ? 2.2 : 2, px * (onDark ? 0.03 : 0.026));
     octx.strokeRect(bPad, bPad, px - bPad * 2, px - bPad * 2);
     octx.fillStyle = onDark ? '#FDF2D2' : 'rgba(0,0,0,0.97)';
-    octx.font = `700 ${Math.round(px * 0.54)}px ${FONT_SERIF}`;
+    octx.font = `400 ${Math.round(px * 0.58)}px ${FONT_SEAL}`;
     octx.textAlign = 'center';
     octx.textBaseline = 'middle';
-    octx.fillText(charClean, px * 0.5, px * 0.535);
+    octx.fillText(charClean, px * 0.5, px * 0.52);
     if (!onDark) {
       for (let i = 0; i < 46; i++) {
         const sx = pad + rnd() * inner;
@@ -262,11 +264,11 @@ export function drawGoldLeadSeal(
   }
   ctx.stroke();
   ctx.fillStyle = g;
-  ctx.font = `700 ${Math.round(w * 0.52)}px ${FONT_SERIF}`;
+  ctx.font = `400 ${Math.round(w * 0.56)}px ${FONT_SEAL}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(chars[0] ?? '太', 0, -h * 0.19);
-  ctx.fillText(chars[1] ?? '和', 0, h * 0.21);
+  ctx.fillText(chars[1] ?? '和', 0, h * 0.2);
   ctx.restore();
 }
 
@@ -483,11 +485,23 @@ export function drawCircularPostmark(
     octx.restore();
   });
 
-  const botChars = Array.from(`ALT ${ed.alt}M·${daoist.hexChar}`);
-  octx.font = `600 ${Math.round(radius * 0.134)}px ${FONT_SANS}`;
-  const botSpan = Math.PI * 0.54;
+  const botChars = Array.from(`ALT ${ed.alt}M · ${daoist.hexChar}`);
+  const botPx = Math.round(radius * 0.148);
+  octx.font = `600 ${botPx}px ${FONT_DISPLAY}`;
+  const botSpan = Math.PI * 0.58;
+  const botWeights = botChars.map((ch) => {
+    if (ch === ' ') return botPx * 0.34;
+    if (ch === '·') return botPx * 0.52;
+    const measured = octx.measureText(ch).width;
+    return measured > 0 ? Math.max(botPx * 0.45, measured) : botPx * 0.72;
+  });
+  const botTotalW = botWeights.reduce((acc, w) => acc + w, 0) || 1;
+  let botAcc = 0;
   botChars.forEach((ch, idx) => {
-    const a = Math.PI / 2 + botSpan / 2 - (botSpan * idx) / Math.max(1, botChars.length - 1);
+    const w = botWeights[idx] ?? botPx * 0.7;
+    const frac = (botAcc + w * 0.5) / botTotalW;
+    botAcc += w;
+    const a = Math.PI / 2 + botSpan / 2 - botSpan * frac;
     octx.save();
     octx.translate(ox + Math.cos(a) * radius * 0.68, oy + Math.sin(a) * radius * 0.68);
     octx.rotate(a - Math.PI / 2);
@@ -553,10 +567,12 @@ export const NO_HEAD_PUNCT: ReadonlySet<string> = new Set([
   '？',
   '”',
   '’',
+  '」',
+  '』',
   '》',
   '）',
 ]);
-const WRAP_NO_TAIL = new Set(['“', '‘', '《', '（']);
+const WRAP_NO_TAIL = new Set(['“', '‘', '「', '『', '《', '（']);
 
 export function wrapCharsToLines(
   ctx: Canvas2DContextLike,

@@ -1717,7 +1717,7 @@ export function buildThreeHeavenGates({
       deckY: 5.3,
       depth: 1.38,
       title: '一 天 门',
-      subTitle: '1334M · 越朝天宫',
+      subTitle: '越朝天宫 · 人神分界',
       plaqueRotX: 0.15,
       plaqueColors: {
         bg: '#1f1c18',
@@ -1738,7 +1738,7 @@ export function buildThreeHeavenGates({
       deckY: 6.18,
       depth: 1.24,
       title: '二 天 门',
-      subTitle: '1400M · 破雾见松',
+      subTitle: '穿云绝阶 · 破雾见松',
       plaqueRotX: 0.16,
       plaqueColors: {
         bg: '#1c1714',
@@ -1759,7 +1759,7 @@ export function buildThreeHeavenGates({
       deckY: 8.48,
       depth: 1.54,
       title: '三 天 门',
-      subTitle: '1440M · 直指太和',
+      subTitle: '凌空天关 · 直指太和',
       plaqueRotX: 0.17,
       plaqueColors: {
         bg: '#1c1411',

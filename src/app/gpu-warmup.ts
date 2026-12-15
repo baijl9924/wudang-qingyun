@@ -368,7 +368,7 @@ export async function warmUpCoreEntry({
   }
 
   if (compileShaders) {
-    onNote('正在预热玄岳山门光影与着色管线……');
+    onNote('正在点亮玄岳山门晨光与石阶……');
     if (compileTargets.length > 0) {
       const materialsPerBatch = 4;
       const hasAsync = typeof renderer.compileAsync === 'function';

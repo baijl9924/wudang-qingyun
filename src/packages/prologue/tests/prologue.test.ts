@@ -145,7 +145,7 @@ describe('@wudang/prologue public contract', () => {
       expect(edit.shots.map((s) => s.id)).toEqual(['film_rift', 'live_xuanyue_3d']);
       expect(edit.shots[0]?.video).toBe(true);
       expect(edit.shots[1]?.live3d).toBe('xuanyue');
-      expect(edit.shots[1]?.place).toBe('实时 3D · 180 m 玄岳第一山门');
+      expect(edit.shots[1]?.place).toBe('晓雾开镜 · 玄岳第一山门');
       expect(edit.shots[1]?.verse).toBe('一叶点天镜，涟漪散处见玄岳。');
       expect(edit.layers.breath.src).toBe('/real_v7/prologue_mix/breath.webp');
       expect(edit.layers.fgPine.src).toBe('/real_v7/prologue_mix/anime-fg-pine.webp');

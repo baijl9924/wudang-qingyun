@@ -140,8 +140,8 @@ export function createFloatingLabelsController({
       const altMatch = we.win.tag.match(/(\d+M)/);
       const altStr = altMatch?.[1] ?? `${we.win.altitudeM || 720}M`;
       const subLine = we.win.shortLabel
-        ? '点击入画细赏远眺实景'
-        : `${we.isPortal ? '推窗' : '点击'}入画细赏 · ${altStr}`;
+        ? `轻点远眺实景 · ${altStr}`
+        : `${we.isPortal ? '推窗' : '轻点'}入画细赏 · ${altStr}`;
       const el = createFloatTagButton(shortTitle, subLine);
       listen(el, 'click', (e) => {
         e.stopPropagation();
@@ -153,14 +153,14 @@ export function createFloatingLabelsController({
 
     if (floatLabelsEl) {
       const landmarkLabelSpecs: ReadonlyArray<readonly [string, string, string, () => void]> = [
-        ['artifact', '一柱十二梁', '点击拆解 3D 榫卯 · 600M', callbacks.inspectArtifact],
-        ['dragon', '南岩龙头香', '近观元代绝壁龙梁 · 1050M', callbacks.inspectDragon],
-        ['golden_hall', '天柱金殿', '明永乐铜铸金殿 · 1612M', callbacks.inspectGoldenHall],
-        ['taiji_master', '云深见势', '孤崖墨松 · 宗师起势 · 600M', callbacks.inspectTaijiMaster],
+        ['artifact', '一柱十二梁', '轻点拆解 3D 榫卯 · 600M', callbacks.inspectArtifact],
+        ['dragon', '南岩龙头香', '轻点细赏元代龙梁 · 1050M', callbacks.inspectDragon],
+        ['golden_hall', '天柱金殿', '轻点细赏永乐铜殿 · 1612M', callbacks.inspectGoldenHall],
+        ['taiji_master', '云深见势', '轻点细赏孤崖云手 · 600M', callbacks.inspectTaijiMaster],
         ['taiji_cloud', '太极拨云', '轻划云幕推雾见宫 · 720M', callbacks.inspectTaijiCloud],
         ['feishu', '南岩小飞鼠', '轻点引灵鼯掠云 · 1050M', callbacks.inspectFeishu],
-        ['xuanwu', '玄武龟蛇', '水火既济云穹显象 · 1612M', callbacks.inspectXuanwu],
-        ['zixiao_censer', '紫霄宝鼎', '崇台丹墀清烟 · 780M', callbacks.inspectZixiaoCenser],
+        ['xuanwu', '玄武龟蛇', '轻点细赏玄武云象 · 1612M', callbacks.inspectXuanwu],
+        ['zixiao_censer', '紫霄宝鼎', '轻点细赏崇台宝鼎 · 780M', callbacks.inspectZixiaoCenser],
       ];
       for (const [kind, title, sub, onClick] of landmarkLabelSpecs) {
         const el = createFloatTagButton(title, sub);

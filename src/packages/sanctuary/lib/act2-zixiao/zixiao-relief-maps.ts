@@ -489,7 +489,7 @@ export function makeMingBronzeCenserMaps(
     ctx.textBaseline = 'middle';
     ctx.font = '700 44px "WudangSerif", "Noto Serif SC", "Songti SC", Georgia, serif';
     for (const cx of [W * 0.25, W * 0.75]) {
-      ctx.fillText('紫  霄  宮', cx, 128);
+      ctx.fillText('紫  霄  宫', cx, 128);
     }
 
     const relData = ctx.getImageData(0, 0, W, H).data;

@@ -13,6 +13,7 @@
 
 import {
   DEFAULT_MOTIF,
+  FONT_DISPLAY,
   FONT_KAI,
   FONT_SANS,
   FONT_SERIF,
@@ -51,6 +52,18 @@ import type {
   ShichenExportResult,
   ShichenRenderMeta,
 } from './types';
+
+const CN_DIGITS = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'] as const;
+
+function toChineseKeNum(ke100Num: number): string {
+  const n = Math.max(1, Math.min(100, Math.floor(ke100Num)));
+  if (n === 100) return '百';
+  if (n < 10) return CN_DIGITS[n] ?? '一';
+  const tens = Math.floor(n / 10);
+  const ones = n % 10;
+  const tensPart = tens === 1 ? '十' : `${CN_DIGITS[tens] ?? ''}十`;
+  return ones === 0 ? tensPart : `${tensPart}${CN_DIGITS[ones] ?? ''}`;
+}
 
 function drawPalaceWindowDoubleFrame(
   ctx: Canvas2DContextLike,
@@ -308,14 +321,14 @@ export function renderPostcardFront(
     pal,
   );
   ctx.save();
-  ctx.fillStyle = 'rgba(248, 228, 176, 0.78)';
-  ctx.font = `500 ${Math.round(15 * sc)}px ${FONT_SERIF}`;
+  ctx.fillStyle = 'rgba(248, 228, 176, 0.90)';
+  ctx.font = `500 ${Math.round(17 * sc)}px ${FONT_SERIF}`;
   drawVerticalText(
     ctx,
     ed.eraYear,
     cartX + cartW + Math.round(32 * sc),
-    cartY + Math.round(88 * sc),
-    Math.round(22 * sc),
+    cartY + Math.round(90 * sc),
+    Math.round(24 * sc),
   );
 
   const subX = cartX - Math.round(34 * sc);
@@ -324,13 +337,13 @@ export function renderPostcardFront(
   drawVerticalText(ctx, ed.verticalSub, subX, cartY + Math.round(28 * sc), Math.round(24 * sc));
 
   ctx.fillStyle = pal.goldMid;
-  ctx.font = `500 ${Math.round(14 * sc)}px ${FONT_SERIF}`;
+  ctx.font = `500 ${Math.round(14.5 * sc)}px ${FONT_SERIF}`;
   drawVerticalText(
     ctx,
-    `${daoist.ganzhiYear}${daoist.solarTerm}${daoist.shichenHalf}第${daoist.ke100Num}刻`,
+    `${daoist.ganzhiYear}${daoist.solarTerm}${daoist.shichenHalf}第${toChineseKeNum(daoist.ke100Num)}刻`,
     subX,
-    cartY + Math.round(256 * sc),
-    Math.round(21 * sc),
+    cartY + Math.round(250 * sc),
+    Math.round(20 * sc),
   );
   ctx.restore();
 
@@ -439,7 +452,7 @@ export function renderPostcardBack(
     ctx.lineWidth = Math.max(1.3, 1.6 * sc);
     ctx.strokeRect(bx, zipY, boxW, boxH);
     ctx.fillStyle = '#8E261C';
-    ctx.font = `700 ${Math.round(23 * sc)}px ${FONT_SERIF}`;
+    ctx.font = `600 ${Math.round(27 * sc)}px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(d, bx + boxW * 0.5, zipY + boxH * 0.54);
@@ -593,7 +606,7 @@ export function renderPostcardBack(
   drawColorPhotoStamp(ctx, stampX, stampY, stampW, stampH, stamp, onAsyncReady);
 
   const pmR = Math.round(78 * sc);
-  const pmCx = stampX - Math.round(62 * sc);
+  const pmCx = stampX - Math.round(80 * sc);
   const pmCy = stampY + stampH - Math.round(64 * sc);
   drawCircularPostmark(ctx, pmCx, pmCy, pmR, config, pal, seed);
 
@@ -817,7 +830,7 @@ export function renderShichenExport(
     const maxTextW = sealX - safeX - 30;
     ctx.fillStyle = '#F9F0DD';
     ctx.font = `400 30px ${FONT_KAI}`;
-    const lines = wrapCharsToLines(ctx, `“${ed.letter}”`, maxTextW, 4);
+    const lines = wrapCharsToLines(ctx, `「${ed.letter}」`, maxTextW, 4);
     lines.forEach((ln, idx) => ctx.fillText(ln, safeX, cy + 190 + idx * 48));
 
     ctx.fillStyle = 'rgba(235, 198, 122, 0.85)';

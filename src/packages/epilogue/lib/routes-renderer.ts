@@ -9,6 +9,26 @@ export function formatAltUnit(text: string): string {
   return text.replace(/(\d+)\s*m\b/g, '$1M');
 }
 
+function renderDotList(items: readonly string[]): string {
+  const clean = items.map((s) => s.trim()).filter(Boolean);
+  if (!clean.length) return '';
+  return `<span class="epi-dot-list"><span class="epi-dot-list-inner">${clean
+    .map((item) => `<span class="epi-dot-item">${escapeHtml(item)}</span>`)
+    .join('')}</span></span>`;
+}
+
+function formatExternalArrow(label: string, external?: boolean): string {
+  if (!external) return '';
+  return label.endsWith('）') ? '↗' : ' ↗';
+}
+
+function wrapShortProperNouns(text: string): string {
+  return escapeHtml(text).replace(
+    /([「《][^」》]{2,9}[」》])/g,
+    '<span class="epi-nowrap">$1</span>',
+  );
+}
+
 export function renderTravelAccordion(container: HTMLElement | null, data: RoutesData): void {
   if (!container) return;
   const rows: string[] = [];
@@ -23,8 +43,8 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           <span class="epi-stop-m"><em class="epi-stop-order">${String(st.order ?? sIdx + 1).padStart(2, '0')}</em>${st.altitudeM}M</span>
           <div>
             <strong>${escapeHtml(st.name)}</strong>
-            <small class="sans">${escapeHtml(st.transport)} · ${escapeHtml(st.duration)}</small>
-            <p class="sans">${escapeHtml(st.tip)}</p>
+            <small class="sans">${renderDotList([st.transport, st.duration])}</small>
+            <p class="sans">${wrapShortProperNouns(st.tip)}</p>
           </div>
         </li>
       `,
@@ -36,7 +56,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           <summary>
             <span class="epi-acc-num">${num}</span>
             <span class="epi-acc-title">${escapeHtml(rt.name)}</span>
-            <span class="epi-acc-summary">${escapeHtml(formatAltUnit(rt.elevationGain))} · ${escapeHtml(rt.duration)}</span>
+            <span class="epi-acc-summary">${renderDotList([formatAltUnit(rt.elevationGain), rt.duration])}</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
@@ -61,7 +81,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           <div class="epi-col-kicker sans">${escapeHtml(ec.kicker)}</div>
           <h4>${escapeHtml(ec.title)}</h4>
           <p class="sans">${escapeHtml(ec.summary)}</p>
-          <div class="epi-col-tags sans">${escapeHtml((ec.highlights ?? []).join(' · '))}</div>
+          <div class="epi-col-tags sans">${renderDotList(ec.highlights ?? [])}</div>
         </div>
       `,
       )
@@ -72,7 +92,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           <summary>
             <span class="epi-acc-num">03</span>
             <span class="epi-acc-title">山上访古 · 山下夜游</span>
-            <span class="epi-acc-summary">《武当一梦》 · 太极之夜 · 太极康养 · 神武峡走廊</span>
+            <span class="epi-acc-summary">${renderDotList(['《武当一梦》', '太极之夜', '太极康养', '神武峡走廊'])}</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
@@ -92,7 +112,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
             (it) => `
           <li>
             <strong>${escapeHtml(it.label)}</strong>
-            <span>${escapeHtml(it.detail)}</span>
+            <span>${wrapShortProperNouns(it.detail)}</span>
           </li>
         `,
           )
@@ -101,7 +121,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           ? `<nav class="epi-col-links sans" aria-label="${escapeHtml(card.title)}">${card.links
               .map(
                 (lk) =>
-                  `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}</a>`,
+                  `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${formatExternalArrow(lk.label, lk.external)}</a>`,
               )
               .join('')}</nav>`
           : '';
@@ -122,7 +142,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           <summary>
             <span class="epi-acc-num">04</span>
             <span class="epi-acc-title">交通票务 · 四时预约</span>
-            <span class="epi-acc-summary">武当山西站 301 路约 40 分钟（打车约 20–25 分钟）直达山门 · 联票 · 四时赏景贴士</span>
+            <span class="epi-acc-summary">${renderDotList(['高铁与 301 路直达', '景区联票', '四时赏景贴士'])}</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
@@ -142,7 +162,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           <div class="epi-col-kicker sans">${escapeHtml(sp.kicker)}</div>
           <h4>${escapeHtml(sp.title)}</h4>
           <p class="sans">${escapeHtml(sp.summary)}</p>
-          <div class="epi-col-tags sans">${escapeHtml((sp.highlights ?? []).join(' · '))}</div>
+          <div class="epi-col-tags sans">${renderDotList(sp.highlights ?? [])}</div>
         </div>
       `,
       )
@@ -153,7 +173,7 @@ export function renderTravelAccordion(container: HTMLElement | null, data: Route
           <summary>
             <span class="epi-acc-num">05</span>
             <span class="epi-acc-title">武当五境 · 文脉回响</span>
-            <span class="epi-acc-summary">张三丰太极 · 玄武龟蛇 · 武当小飞鼠 · 武当博物馆 · 跨文化当代回响</span>
+            <span class="epi-acc-summary">${renderDotList(['张三丰太极', '玄武龟蛇', '武当小飞鼠', '武当博物馆', '跨文化当代回响'])}</span>
             <span class="epi-acc-plus" aria-hidden="true"></span>
           </summary>
           <div class="epi-acc-body">
@@ -176,7 +196,7 @@ export function renderFooterMeta(
   data: RoutesData,
 ): void {
   if (els.provBriefEl && data.provenance?.declaration) {
-    els.provBriefEl.textContent = data.provenance.declaration;
+    els.provBriefEl.innerHTML = wrapShortProperNouns(data.provenance.declaration);
   }
   if (els.provDrawerEl && data.provenance?.layers?.length) {
     els.provDrawerEl.innerHTML = data.provenance.layers
@@ -196,7 +216,7 @@ export function renderFooterMeta(
       els.finOfficialEl.innerHTML = officialCard.links
         .map(
           (lk) =>
-            `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${lk.external ? ' ↗' : ''}</a>`,
+            `<a href="${escapeHtml(sanitizeExternalUrl(lk.href))}"${lk.external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escapeHtml(lk.label)}${formatExternalArrow(lk.label, lk.external)}</a>`,
         )
         .join('');
     }

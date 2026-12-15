@@ -27,7 +27,8 @@ These scripts are **offline authoring tools** decoupled from the Vite + TypeScri
 - `blender_build_ming_arch_kit.py`: Builds `public/models/ming_arch_kit.glb` (shared instancing-ready Ming dougong, coiled-tail chiwen, lotus finial, hexagonal palace lantern & chamfered cloud-bridge stone step).
 - `blender_build_ming_xieshan_roof.py`: Builds `public/models/ming_xieshan_roof.glb` (concave sweeping Ming Xieshan glazed roof kit for the Three Heaven Gates).
 
-## Offline Media & Audio Remastering (Python — Retained As-Is)
+## Offline Media, Font & Audio Remastering (Python)
+- `subset_fonts.py` (`npm run fonts:check`): Reproducible self-hosted SIL OFL 1.1 web font builder (`--build --sources <dir>`) and 100% glyph-coverage verifier (`--check`) for all 7 WOFF2 assets in `public/fonts/` (`wudang-serif.woff2`, `wudang-sans.woff2`, `wudang-kai-{regular,medium}.woff2`, `wudang-plaque.woff2`, `wudang-seal.woff2`, `wudang-display.woff2`).
 - `remaster_audio.py`: EBU-R128 mastering & pitch-unification for `public/soundtrack/*.mp3` + physical-modeling DSP SFX generation for `public/opening_candidates/audio_lite/*.mp3`.
 - `prepare_zixiao_diorama_assets.py`: Generates Act 2 `public/real_v7/zixiao_diorama/*.webp`.
 - `prepare_prologue.py`: Generates active derived prologue/recall assets (`wudang.svg`, `tianzhu.webp`, `zixiao.webp`, `breath.webp`, `wisp.webp`). *(Archived reference map `scripts/archive/map_01_songxu_ming_wudang.webp` is retained offline outside `public/`.)*

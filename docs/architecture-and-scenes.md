@@ -76,7 +76,7 @@
 │   ├── _headers                      # /assets/* 1 年 immutable、/models/* 1 小时 revalidate + 零 unsafe-inline 严格 CSP
 │   ├── 404.html / 404.css            # 严格 CSP 合规的品牌定制 404 引导页
 │   ├── data/                         # wudang-figurines.json, wudang-routes.json
-│   ├── fonts/                        # Noto Serif CJK SC (OFL 1.1) & AR PL UKai CN (Arphic)
+│   ├── fonts/                        # 全套 SIL OFL 1.1 自托管字库（Noto Serif/Sans SC VF、霞鹜文楷、马善政楷书、开元小篆、Cormorant Garamond）
 │   ├── models/                       # 19 份全量无损 Meshopt GLB（遵循 ADR-0003）
 │   ├── pbr/baked/                    # 13 张预烘 PBR WebP 贴图（7 张由 bake_pbr_textures.mjs 生成 + 6 张彩画/栏板/灰泥）
 │   └── real_v7/ real_v3/ gallery_real/ soundtrack/ opening_candidates/

@@ -1,17 +1,48 @@
 Self-Hosted Web Font Attribution & Modification Notices — 《青云问道 · 武当》
 =============================================================================
 
-1. wudang-serif-regular.woff2 / wudang-serif-bold.woff2
-   - Upstream font: Noto Serif CJK SC (Google / Adobe)
-   - License: SIL Open Font License 1.1 (verbatim text in ./OFL.txt)
-   - Modification: Subsetted to Simplified Chinese & typography glyphs used on-site
-     and converted to WOFF2 on 2026-12-10.
+All self-hosted fonts in `public/fonts/` are licensed under the SIL Open Font
+License 1.1 (verbatim license text in `./OFL.txt`) and generated reproducibly
+via `scripts/subset_fonts.py`.
 
-2. wudang-kai.woff2
-   - Upstream font: AR PL UKai CN (CJK Unifonts), derived from Arphic Technology Co., Ltd.
-     "AR PL KaitiM GB" and "AR PL KaitiM Big5".
-   - Copyright (c) 1994-1999, Arphic Technology Co., Ltd.
-   - Modifications (c) Copyright 2003-2007, Arne Goetje <arne@ubuntu.com> (CJK Unifonts).
-   - License: Arphic Public License (1999) (verbatim unaltered text in ./ARPHICPL.txt).
-   - Modification notice per Section 2(a): Web WOFF2 glyph subset created on 2026-12-10
-     for 《青云问道 · 武当》.
+1. wudang-serif.woff2
+   - Upstream font: Noto Serif SC (Google / Adobe, Variable Font wght 400..700)
+   - License: SIL Open Font License 1.1 (./OFL.txt)
+   - Modification: Subsetted to Simplified Chinese, Daoist calendar safety set,
+     and site typography glyphs; variable wght axis pinned to 400..700; converted
+     to WOFF2.
+
+2. wudang-sans.woff2
+   - Upstream font: Noto Sans SC (Google / Adobe, Variable Font wght 400..600)
+   - License: SIL Open Font License 1.1 (./OFL.txt)
+   - Modification: Subsetted to Simplified Chinese, Daoist calendar safety set,
+     and site UI micro-label glyphs; variable wght axis pinned to 400..600;
+     converted to WOFF2.
+
+3. wudang-kai-regular.woff2 / wudang-kai-medium.woff2
+   - Upstream font: LXGW WenKai (霞鹜文楷, https://github.com/lxgw/LxgwWenKai)
+   - License: SIL Open Font License 1.1 (./OFL.txt)
+   - Modification: Subsetted to Shichen postcard flower-letter, salutation,
+     wallpaper, quote, and Daoist calendar glyphs; converted to WOFF2.
+
+4. wudang-plaque.woff2
+   - Upstream font: Ma Shan Zheng (马善政毛笔楷书, Google Fonts)
+   - License: SIL Open Font License 1.1 (./OFL.txt)
+   - Modification: Subsetted to 3D Ming architectural plaque title glyphs
+     (金殿、紫霄福地、一天门、二天门、三天门、两仪殿、龙头香等); converted to WOFF2.
+
+5. wudang-seal.woff2
+   - Upstream font: Kaiyuan Small Seal (开元小篆,
+     https://github.com/frankslin/kaiyuan-small-seal-font), traced from
+     public-domain scans of the 1873 Chen Changzhi edition of 《說文解字》
+   - License: SIL Open Font License 1.1 (./OFL.txt)
+   - Modification: Compiled 31 curated seal characters mapped to Simplified CJK
+     code points, optically centered inside the em box, and converted to WOFF2.
+
+6. wudang-display.woff2
+   - Upstream font: Cormorant Garamond (Christian Thalmann / Catharsis Fonts,
+     Variable Font wght 400..600)
+   - License: SIL Open Font License 1.1 (./OFL.txt)
+   - Modification: Subsetted to ASCII and typographic punctuation with tabular
+     lining figures (`*.tf`) mapped as default digits; variable wght axis pinned
+     to 400..600; converted to WOFF2.

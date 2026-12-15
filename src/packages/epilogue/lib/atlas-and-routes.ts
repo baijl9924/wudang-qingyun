@@ -471,7 +471,7 @@ export function createAtlasAndRoutesController({
     if (wcatMetaEl) {
       const place = formatAltUnit(it.place || it.category || '武当山');
       const credit = it.credit || `${it.artist || 'Wikimedia'} · ${it.license || 'CC'}`;
-      wcatMetaEl.innerHTML = `<span class="wcat-meta-main"><b>${escapeHtml(it.act || '武当真景')}</b><span class="wcat-meta-dot" aria-hidden="true">·</span><span>${escapeHtml(place)}</span></span><span class="wcat-meta-credit">${escapeHtml(credit)}</span>`;
+      wcatMetaEl.innerHTML = `<span class="wcat-meta-main epi-dot-list"><span class="epi-dot-list-inner"><b class="epi-dot-item">${escapeHtml(it.act || '武当真景')}</b><span class="epi-dot-item">${escapeHtml(place)}</span></span></span><span class="wcat-meta-credit">${escapeHtml(credit)}</span>`;
     }
     if (wcatPrevBtn) wcatPrevBtn.disabled = idx <= 0;
     if (wcatNextBtn) wcatNextBtn.disabled = idx >= atlasItems.length - 1;

@@ -231,7 +231,7 @@ export const POSTCARD_STAMPS: Readonly<Record<StampId, PostcardStamp>> = {
   zixiao_tiles: {
     id: 'zixiao_tiles',
     name: '孔雀琉璃',
-    value: '孔雀蓝釉',
+    value: '紫霄重檐',
     bandColor: '#154A58',
     goldColor: '#F3D792',
     img: '/gallery_real/zixiao_tiles.webp',
@@ -240,7 +240,7 @@ export const POSTCARD_STAMPS: Readonly<Record<StampId, PostcardStamp>> = {
   sunrise_wudang: {
     id: 'sunrise_wudang',
     name: '仙山破晓',
-    value: '天柱破晓',
+    value: '大岳朝晖',
     bandColor: '#1E463E',
     goldColor: '#F3D792',
     img: '/real_v7/photos/sunrise_wudang.webp',
@@ -249,7 +249,7 @@ export const POSTCARD_STAMPS: Readonly<Record<StampId, PostcardStamp>> = {
   taizipo_wall: {
     id: 'taizipo_wall',
     name: '九曲红墙',
-    value: '九曲丹墙',
+    value: '复真古观',
     bandColor: '#7B241C',
     goldColor: '#F3D792',
     img: '/real_v7/photos/taizipo_a.webp',
@@ -260,9 +260,11 @@ export const POSTCARD_STAMPS: Readonly<Record<StampId, PostcardStamp>> = {
 export const FONT_SERIF =
   '"WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif';
 export const FONT_KAI =
-  '"WudangKai", "Kaiti SC", "STKaiti", "LXGW WenKai", "AR PL UKai CN", "KaiTi", "WudangSerif", serif';
+  '"WudangKai", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "WudangSerif", serif';
 export const FONT_SANS =
-  '"Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  '"WudangSans", "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+export const FONT_SEAL = '"WudangSeal", "WudangSerif", serif';
+export const FONT_DISPLAY = '"WudangDisplay", "WudangSerif", Georgia, serif';
 
 export function isCloudWonderId(id: string): id is CloudWonderId {
   return Object.hasOwn(CLOUD_WONDER_META, id);
@@ -403,8 +405,8 @@ export function getShichenMissingAssetHint(
   missingMotif: boolean,
   missingStamp: boolean,
 ): string | null {
-  if (missingMotif) return '山景还没载入。印记已保留，请重试。';
-  if (missingStamp) return '邮票还没载入。可以重试，也可以先保存壁纸。';
+  if (missingMotif) return '山景底图尚未载入 · 印记已留，请稍候重试';
+  if (missingStamp) return '纪念票贴尚未载入 · 可稍候重试，或先存锁屏壁纸';
   return null;
 }
 
@@ -445,7 +447,16 @@ export function waitForShichenExportAssets({
     ) {
       return Promise.resolve();
     }
-    const specs = ['400 32px "WudangSerif"', '600 32px "WudangSerif"', '400 32px "WudangKai"'];
+    const specs = [
+      '400 32px "WudangSerif"',
+      '700 32px "WudangSerif"',
+      '400 32px "WudangSans"',
+      '500 32px "WudangSans"',
+      '400 32px "WudangKai"',
+      '500 32px "WudangKai"',
+      '400 48px "WudangSeal"',
+      '600 32px "WudangDisplay"',
+    ];
     const loads = Promise.allSettled(
       specs.map((spec) => Promise.resolve().then(() => document.fonts.load(spec))),
     );

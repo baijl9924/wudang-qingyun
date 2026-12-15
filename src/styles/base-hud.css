@@ -1,20 +1,48 @@
 @font-face {
   font-family: "WudangSerif";
-  src: url("/fonts/wudang-serif-regular.woff2") format("woff2");
-  font-weight: 400 500;
+  src: url("/fonts/wudang-serif.woff2") format("woff2");
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "WudangSerif";
-  src: url("/fonts/wudang-serif-bold.woff2") format("woff2");
-  font-weight: 600 800;
+  font-family: "WudangSans";
+  src: url("/fonts/wudang-sans.woff2") format("woff2");
+  font-weight: 400 600;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "WudangKai";
-  src: url("/fonts/wudang-kai.woff2") format("woff2");
+  src: url("/fonts/wudang-kai-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WudangKai";
+  src: url("/fonts/wudang-kai-medium.woff2") format("woff2");
+  font-weight: 500 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WudangPlaque";
+  src: url("/fonts/wudang-plaque.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WudangSeal";
+  src: url("/fonts/wudang-seal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WudangDisplay";
+  src: url("/fonts/wudang-display.woff2") format("woff2");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -25,9 +53,12 @@
   --paper-muted: rgba(246, 241, 231, 0.72);
   --cinnabar: #8C2D23;
   --gold: #D4AF6A;
-  --serif: "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
-  --kai: "WudangKai", "Kaiti SC", "STKaiti", "AR PL UKai CN", "KaiTi", var(--serif);
-  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --kai: "WudangKai", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", var(--serif);
+  --sans: "WudangSans", "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --plaque: "WudangPlaque", "WudangKai", var(--serif);
+  --seal: "WudangSeal", "WudangSerif", serif;
+  --display: "WudangDisplay", "WudangSerif", Georgia, serif;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html {
@@ -41,14 +72,14 @@ html {
 html::-webkit-scrollbar { display: none; }
 html:has(body.in-epilogue) {
   scrollbar-width: thin;
-  scrollbar-color: rgba(212, 175, 106, 0.32) #090c10;
+  scrollbar-color: rgba(212, 175, 106, 0.36) #10171c;
 }
 html:has(body.in-epilogue)::-webkit-scrollbar {
   display: block;
   width: 6px;
 }
 html:has(body.in-epilogue)::-webkit-scrollbar-track {
-  background: #090c10;
+  background: #10171c;
 }
 html:has(body.in-epilogue)::-webkit-scrollbar-thumb {
   background: rgba(212, 175, 106, 0.32);
@@ -189,7 +220,7 @@ body.in-epilogue .hover-pill {
   visibility: hidden !important;
 }
 body.in-epilogue {
-  background: #090c10;
+  background: #10171c;
 }
 body.in-epilogue .shichen-trigger {
   transition: none !important;
@@ -238,7 +269,7 @@ body.hud-stagger-in .scroll-cue {
     16px
     calc(clamp(20px, 3.2vw, 44px) + env(safe-area-inset-left, 0px));
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(235, 242, 248, 0.24) 0%, rgba(232, 240, 246, 0.06) 56%, rgba(226, 236, 243, 0) 100%);
+  background: linear-gradient(180deg, rgba(238, 244, 249, 0.42) 0%, rgba(232, 240, 246, 0.14) 56%, rgba(226, 236, 243, 0) 100%);
   will-change: opacity;
   transition: opacity 0.55s ease, background 0.55s ease;
 }
@@ -457,12 +488,13 @@ body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
   margin-bottom: 2px;
 }
 .alt-num {
-  font-size: 12px;
+  font-family: var(--display);
+  font-size: 13.5px;
   letter-spacing: 2px;
   color: #F6F1E7;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.42);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 2px 12px rgba(0, 0, 0, 0.65);
 }
 .alt-place {
   font-size: 10.5px;

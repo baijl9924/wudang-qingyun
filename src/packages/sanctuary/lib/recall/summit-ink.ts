@@ -166,7 +166,7 @@ export function buildSummitRecallProfile(
   } else if (primaryKind !== 'steps') {
     epigraph = `${primary.shortPhrase} · 独观天柱破晓`;
   } else {
-    epigraph = '越玄岳千六百米 · 独观天柱破晓';
+    epigraph = '自玄岳登临绝顶 · 独观天柱破晓';
   }
 
   return {

@@ -124,7 +124,7 @@ export function buildResolvedShichenConfig(
         mountainTitle: explicitMotif.mountainTitle,
         sealChar: explicitMotif.hexChar,
         daoist: computeDaoistTimestamp(now, explicitMotif.hexChar),
-        memoryLine: `在武当造物展馆细赏海拔 ${explicitMotif.alt}m《${explicitMotif.fullTitle}》，此刻武当山色与昼夜百刻时辰已为你鎏金封缄。`,
+        memoryLine: `在武当造物展馆细赏海拔 ${explicitMotif.alt} 米「${explicitMotif.fullTitle}」，此刻武当山色与四重纪时已为你鎏金封缄。`,
         liveSnapshot: null,
         pressX: opts.pressX ?? 0.5,
         pressY: opts.pressY ?? 0.48,

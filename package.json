@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "《青云问道 · 武当》—— 一轴青云道，步步见武当。基于 Vite、TypeScript、Three.js WebGL2 与 GSAP 的五幕穿云登高武当数字文旅空间站",
+  "description": "《青云问道 · 武当》—— 一轴青云道，步步见武当。基于 Vite、TypeScript、Three.js WebGL2 与 GSAP 的五幕穿云登高武当数字行旅长卷",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "bake:pbr": "node scripts/bake_pbr_textures.mjs",
+    "fonts:check": "python scripts/subset_fonts.py --check",
     "r2:sync": "node scripts/sync_r2_assets.mjs",
     "check": "npm run typecheck && npm run lint && npm run lint:boundaries && npm test && npm run build"
   },

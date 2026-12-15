@@ -972,7 +972,7 @@ export function createVitrineStudio({
     if (flightStandGroup) flightStandGroup.visible = false;
     renderOneFrame();
     const shortTitle = (item.title.split('·')[0] ?? item.title).trim();
-    setLoaderState(`正在入柜《${shortTitle}》3D 原模…`, { spinner: true, retry: false });
+    setLoaderState(`正在入柜「${shortTitle}」3D 原模……`, { spinner: true, retry: false });
 
     void loadCachedGlb(url).then(
       (sceneObj) => {

@@ -42,7 +42,7 @@ import type {
 
 const HOLD_DURATION_MS = 1200;
 const AUTO_COMMIT_AFTER_FULL_MS = 1150;
-const HOLD_DEFAULT_TEXT = '长按太极 1.2 秒 · 聚气松手落印取笺';
+const HOLD_DEFAULT_TEXT = '长按太极聚气 · 势满松手落印取笺';
 const ARC_CIRCUMFERENCE = 2 * Math.PI * 44; // r = 44 in SVG viewBox 0 0 100 100
 const SHICHEN_DEFAULT_HINT =
   '左右拖拽 360° 盘玩或轻点翻面 · 轻点朱砂白文印可换一字 · 武当实景鎏金典藏';
@@ -185,7 +185,7 @@ export function createSealAndModalController({
     },
     ensureArtworksPreloaded,
     setHint: (msg) => {
-      if (exportHintEl) exportHintEl.textContent = msg;
+      if (exportHintEl) appendWrappedNoBreak(exportHintEl, msg, /[^·\s]+/g);
     },
     openSavePreview: (...args) => openSavePreview(...args),
     onAssetsReady: (info) => {
@@ -296,7 +296,7 @@ export function createSealAndModalController({
       }
     }
     if (early) {
-      setHoldStatusText('气未蓄满 · 长按 1.2 秒聚气后松手', 'hint');
+      setHoldStatusText('气未蓄满 · 请长按至圆环满格后松手', 'hint');
       holdHintResetTimer = window.setTimeout(() => {
         holdHintResetTimer = 0;
         if (holdPhase === 'idle') setHoldStatusText(HOLD_DEFAULT_TEXT, '');
@@ -647,7 +647,7 @@ export function createSealAndModalController({
     if (cardFlipperEl) cardFlipperEl.classList.toggle('is-back', isCardBack);
     if (flipBtn) flipBtn.classList.toggle('on-back', isCardBack);
     if (flipLabelEl) {
-      flipLabelEl.textContent = isCardBack ? '翻回正面 · 细赏馆藏画境' : '翻面细赏花笺背面';
+      flipLabelEl.textContent = isCardBack ? '翻回正面 · 细赏武当实景' : '翻面细赏花笺背面';
     }
     lastRenderMeta = isCardBack ? backMeta : frontMeta;
     if (withSound) {
@@ -823,8 +823,8 @@ export function createSealAndModalController({
       }
     }
     if (memoryLineEl) {
-      const memText = (activeConfig.memoryLine ?? '').replace(/(\d+)\s*m\b/g, '$1M');
-      appendWrappedNoBreak(memoryLineEl, memText, /《[^》]+》/g);
+      const memText = activeConfig.memoryLine ?? '';
+      appendWrappedNoBreak(memoryLineEl, memText, /[《「][^》」]+[》」]/g);
     }
     if (sealCycleLabelEl) sealCycleLabelEl.textContent = curSeal;
     if (sealCycleBtn) {
@@ -944,7 +944,7 @@ export function createSealAndModalController({
 
     card3D.lastFaceIdx = 0;
     syncCardSideUI(false, false);
-    if (exportHintEl) exportHintEl.textContent = SHICHEN_DEFAULT_HINT;
+    if (exportHintEl) appendWrappedNoBreak(exportHintEl, SHICHEN_DEFAULT_HINT, /[^·\s]+/g);
 
     Object.assign(card3D, {
       pointerDown: false,
@@ -1007,8 +1007,13 @@ export function createSealAndModalController({
     ) {
       const fontSpecs = [
         '400 32px "WudangSerif"',
-        '600 32px "WudangSerif"',
+        '700 32px "WudangSerif"',
+        '400 32px "WudangSans"',
+        '500 32px "WudangSans"',
         '400 32px "WudangKai"',
+        '500 32px "WudangKai"',
+        '400 48px "WudangSeal"',
+        '600 32px "WudangDisplay"',
       ] as const;
       const fontsReady =
         typeof document.fonts.check === 'function' &&

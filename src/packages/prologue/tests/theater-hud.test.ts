@@ -200,7 +200,7 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     expect(root?.classList.contains('is-landing')).toBe(true);
 
     director.seek(2.94); // frame ~600 -> pure live_xuanyue_3d overrides place & keeps landing chrome dissolved
-    expect(kicker?.textContent).toBe('实时 3D · 180 m 玄岳第一山门');
+    expect(kicker?.textContent).toBe('晓雾开镜 · 玄岳第一山门');
     expect(verse?.textContent).toBe('一叶点天镜，涟漪散处见玄岳。');
     expect(root?.classList.contains('is-landing')).toBe(true);
 

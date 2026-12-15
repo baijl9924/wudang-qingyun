@@ -32,7 +32,7 @@ type CloudSeaFloorShaderMat = THREE.ShaderMaterial & {
   };
 };
 
-function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '武当皇家道观 · 780M'): THREE.Texture {
+function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '明永乐十一年敕建'): THREE.Texture {
   if (typeof document === 'undefined') {
     const empty = new THREE.DataTexture(new Uint8Array([20, 17, 16, 255]), 1, 1);
     empty.colorSpace = THREE.SRGBColorSpace;
@@ -64,7 +64,8 @@ function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '武当皇家道�
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 132px "WudangSerif", "Noto Serif SC", "Songti SC", Georgia, serif';
+    ctx.font =
+      '400 138px "WudangPlaque", "WudangSerif", "Noto Serif SC", "Songti SC", Georgia, serif';
     ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
     ctx.fillText(title, W * 0.5 + 4, H * 0.46 + 5);
     const gText = ctx.createLinearGradient(0, H * 0.24, 0, H * 0.66);
@@ -83,7 +84,16 @@ function makeGatePlaqueTex(title = '紫  霄  福  地', sub = '武当皇家道�
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  if (document.fonts?.ready) {
+  if (document.fonts && typeof document.fonts.load === 'function') {
+    void Promise.allSettled([
+      document.fonts.load('400 138px "WudangPlaque"'),
+      document.fonts.load('500 32px "WudangSerif"'),
+      document.fonts.ready,
+    ]).then(() => {
+      paint();
+      tex.needsUpdate = true;
+    });
+  } else if (document.fonts?.ready) {
     document.fonts.ready
       .then(() => {
         paint();

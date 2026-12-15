@@ -168,7 +168,7 @@ export function attachTianzhuGoldenHall3D({
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font =
-        '700 108px "WudangKai", "WudangSerif", "KaiTi", "STKaiti", "Songti SC", "SimSun", serif';
+        '400 116px "WudangPlaque", "WudangKai", "WudangSerif", "KaiTi", "STKaiti", "Songti SC", serif';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.90)';
       ctx.shadowBlur = 8;
       ctx.shadowOffsetX = 3;
@@ -186,7 +186,15 @@ export function attachTianzhuGoldenHall3D({
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     tex.needsUpdate = true;
-    if (document.fonts?.ready) {
+    if (document.fonts && typeof document.fonts.load === 'function') {
+      void Promise.allSettled([
+        document.fonts.load('400 116px "WudangPlaque"'),
+        document.fonts.ready,
+      ]).then(() => {
+        paint();
+        tex.needsUpdate = true;
+      });
+    } else if (document.fonts?.ready) {
       document.fonts.ready
         .then(() => {
           paint();

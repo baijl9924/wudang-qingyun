@@ -1,7 +1,21 @@
 @font-face {
   font-family: "WudangSerif";
-  src: url("/fonts/wudang-serif-regular.woff2") format("woff2");
-  font-weight: 400 500;
+  src: url("/fonts/wudang-serif.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WudangSans";
+  src: url("/fonts/wudang-sans.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "WudangDisplay";
+  src: url("/fonts/wudang-display.woff2") format("woff2");
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
@@ -14,7 +28,8 @@
   --gold: #d4af6a;
   --gold-line: rgba(212, 175, 106, 0.34);
   --serif: "WudangSerif", "Noto Serif SC", "Songti SC", Georgia, serif;
-  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --sans: "WudangSans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --display: "WudangDisplay", "WudangSerif", Georgia, serif;
 }
 
 *,
@@ -87,12 +102,13 @@ body {
 }
 
 .lost-code {
-  font-family: var(--sans);
-  font-size: 12px;
-  letter-spacing: 0.26em;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
   color: var(--gold);
   margin-bottom: 14px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .lost-title {
@@ -104,11 +120,17 @@ body {
   margin-bottom: 16px;
 }
 
+.lost-line {
+  display: inline-block;
+}
+
 .lost-desc {
   font-family: var(--sans);
   font-size: 14px;
   line-height: 1.85;
   color: var(--paper-muted);
+  max-width: 28em;
+  margin-inline: auto;
   text-wrap: pretty;
   margin-bottom: 30px;
 }

@@ -4,7 +4,7 @@
 
 **一轴青云道，步步见武当。**
 
-基于 **Vite · TypeScript · Three.js WebGL2 · GSAP · Cloudflare Workers** 构建的五幕穿云登高武当数字文旅空间站
+基于 **Vite · TypeScript · Three.js WebGL2 · GSAP · Cloudflare Workers** 构建的五幕穿云登高武当数字行旅长卷
 
 [**在线体验 · wudang.baiforge.me**](https://wudang.baiforge.me/) &nbsp;·&nbsp; [备用节点 · wudang.bbroot.com](https://wudang.bbroot.com/) &nbsp;·&nbsp; [渲染与架构详述](./docs/architecture-and-scenes.md)
 
@@ -37,9 +37,9 @@
 | **序幕 · 一叶入山**<br>`月夜 → 破晓` | 月夜青铜太极铃开屏，支持「启山问道」与「静默观览」；24 秒无黑边电影序幕经金杏点水折射门洞 60fps 无缝落入玄岳天镜。 |
 | **第一幕 · 玄岳镜池 & 太子坡**<br>`180M → 600M` | 叠水天镜实时平面倒影与水波实景显影、孤崖太极宗师云象、九曲红墙对开明窗与可三层拆解的「一柱十二梁」。 |
 | **第二幕 · 紫霄皇家崇台**<br>`600M → 780M` | 十四级太极云阶与「太极拨云」交互山门；紫霄宫重檐歇山大殿、明代铜香炉及三处可局部放大的古建细察热区。 |
-| **第三幕 · 南岩绝壁与三天门**<br>`1050M → 1440M` | 绝壁悬崖龙头香、崖松青烟与红白鼯鼠着地/滑翔双态生态群落；二十四级穿云石阶依次穿过一天门、二天门、三天门三座明代关隘。 |
-| **第四幕 · 天柱金顶破晓**<br>`1440M → 1612M` | 滚动驱动高山大雾渐清与金殿破晓凝形，呈现铜铸鎏金金殿、北方七宿星弧、3D 玄武云象与个性化「星落回眸」记忆幔。 |
-| **终章 · 雅集与造物展馆**<br>`180M — 1612M` | 1.2 秒蓄气朱砂落印求取专属「武当云海时辰笺」、34 景实拍透视长卷与海拔梳尺、五件 3D 文创概念展品及五卷线下行前手札。 |
+| **第三幕 · 南岩绝壁与三天门**<br>`1050M → 1560M` | 绝壁悬崖龙头香、崖松青烟与红白鼯鼠着地/滑翔双态生态群落；二十四级穿云石阶依次穿过一天门、二天门、三天门三座明代关隘。 |
+| **第四幕 · 天柱金顶破晓**<br>`1560M → 1612M` | 滚动驱动高山大雾渐清与金殿破晓凝形，呈现铜铸鎏金金殿、北方七宿星弧、3D 玄武云象与个性化「星落回眸」记忆幔。 |
+| **终章 · 雅集与造物展馆**<br>`180M — 1612M` | 蓄气聚势朱砂落印求取专属「武当云海时辰笺」、34 景实拍透视长卷与海拔梳尺、五件 3D 文创概念展品及五卷线下行前手札。 |
 
 > 完整的逐幕着色器、GLB 模型清单、音频混响与性能优化细节已整理至 **[五幕场景渲染与工程架构详述](./docs/architecture-and-scenes.md)**。
 
@@ -112,4 +112,4 @@ npm run build && npx wrangler deploy
 ## 四、开源协议与第三方素材署名
 
 - **适用范围说明**：[LICENSE](./LICENSE) 中的 **MIT License** 仅适用于本仓库原创源码与原创着色器。
-- 全部第三方库（Three.js、GSAP）、字体（SIL OFL 1.1 / Arphic Public License）、Wikimedia Commons 署名摄影、武当山官方宣传图库、Poly Haven（CC0）、Kevin MacLeod 配乐（CC BY 4.0）与宋明公版古图均受其各自原协议约束，详见 **[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)**。
+- 全部第三方库（Three.js、GSAP）、字体（SIL OFL 1.1）、Wikimedia Commons 署名摄影、武当山官方宣传图库、Poly Haven（CC0）、Kevin MacLeod 配乐（CC BY 4.0）与宋明公版古图均受其各自原协议约束，详见 **[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)**。

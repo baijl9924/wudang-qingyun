@@ -227,7 +227,7 @@ export function createShichenExportController({
     waitCancel = waiter?.cancel ?? null;
     if (waiter?.needsWait) {
       setHint(
-        waiter.waitKind === 'font' ? '正在加载武当宋楷字库…' : '正在准备高清底图与字体，请稍候…',
+        waiter.waitKind === 'font' ? '正在加载武当字库……' : '正在准备高清底图与字库，请稍候……',
       );
     } else {
       waitCancel = null;

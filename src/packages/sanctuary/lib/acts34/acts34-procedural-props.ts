@@ -278,13 +278,13 @@ export function createActs34PropBuilders({
       ctx.fillStyle = fg;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `600 ${text.length > 4 ? 50 : 62}px "WudangSerif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif`;
-      ctx.fillText(text, W * 0.5, subText ? H * 0.44 : H * 0.52);
+      ctx.font = `400 ${text.length > 4 ? 54 : 68}px "WudangPlaque", "WudangSerif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif`;
+      ctx.fillText(text, W * 0.5, subText ? H * 0.43 : H * 0.52);
 
       if (subText) {
         ctx.fillStyle = subFg;
-        ctx.font = '500 20px "Noto Sans SC", system-ui, sans-serif';
-        ctx.fillText(subText, W * 0.5, H * 0.77);
+        ctx.font = '500 20px "WudangSerif", "Noto Serif SC", "Songti SC", serif';
+        ctx.fillText(subText, W * 0.5, H * 0.78);
       }
     };
 
@@ -292,7 +292,16 @@ export function createActs34PropBuilders({
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
-    if (document.fonts && document.fonts.ready) {
+    if (document.fonts && typeof document.fonts.load === 'function') {
+      void Promise.allSettled([
+        document.fonts.load('400 68px "WudangPlaque"'),
+        document.fonts.load('500 20px "WudangSerif"'),
+        document.fonts.ready,
+      ]).then(() => {
+        paint();
+        tex.needsUpdate = true;
+      });
+    } else if (document.fonts && document.fonts.ready) {
       document.fonts.ready
         .then(() => {
           paint();

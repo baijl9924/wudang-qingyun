@@ -85,7 +85,7 @@ function createEpilogueDomFixture(): void {
     <div class="shichen-trigger" id="shichenTrigger" aria-hidden="true" inert>
       <button class="sh-hold-btn" id="shichenHoldBtn" type="button"></button>
       <svg><circle id="shichenHoldArc" cx="50" cy="50" r="44" /></svg>
-      <div id="shichenHoldStatus">长按太极 1.2 秒 · 聚气松手落印取笺</div>
+      <div id="shichenHoldStatus">长按太极聚气 · 势满松手落印取笺</div>
       <button id="shichenQuickBtn" type="button">轻点直览时辰笺</button>
     </div>
 
@@ -504,7 +504,7 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       expect(atelier.getState().motifId).toBe('jinding_dawn');
 
       // Verify holdStatus default copy preserved
-      expect(holdStatus.textContent).toContain('1.2 秒');
+      expect(holdStatus.textContent).toContain('聚气');
 
       // Lightbox open, next/prev cycling, and Escape close
       const centerCard = document.querySelector<HTMLElement>('#wcatRow .wcat-card.is-center');

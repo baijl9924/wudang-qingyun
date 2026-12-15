@@ -339,12 +339,12 @@
   transform: translate(-50%, -50%) scale(1.62) rotate(-6deg);
 }
 .sh-seal-glyph {
-  font-family: 'WudangSerif', 'Noto Serif SC', 'Songti SC', serif;
-  font-size: 23px;
-  font-weight: 600;
-  line-height: 1.16;
-  letter-spacing: 5px;
-  padding-left: 5px;
+  font-family: var(--seal);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: 4px;
+  padding-left: 4px;
   color: #f6f1e7;
   text-shadow: 0 1px 2px rgba(74, 14, 10, 0.65);
 }
@@ -535,11 +535,43 @@ body.lightbox-open {
 .epi-nowrap {
   white-space: nowrap;
 }
+.epi-dot-list {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.epi-dot-list-inner {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-left: -1.1em;
+}
+.epi-dot-item {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: calc(100% + 1.1em);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .epi-dot-item {
+    white-space: normal;
+  }
+}
+.epi-dot-item::before {
+  content: "·";
+  display: inline-block;
+  width: 1.1em;
+  text-align: center;
+  opacity: 0.52;
+  flex-shrink: 0;
+}
 .sh-daoist-code {
   font-size: 12px;
   letter-spacing: 3px;
   color: var(--gold);
   font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
   text-wrap: balance;
 }
 .sh-daoist-wonders {
@@ -555,10 +587,11 @@ body.lightbox-open {
   text-wrap: balance;
 }
 .sh-memory {
-  font-size: 12.5px;
+  font-family: var(--kai);
+  font-size: 13.5px;
   line-height: 1.72;
   letter-spacing: 0.7px;
-  color: rgba(246, 241, 231, 0.72);
+  color: rgba(246, 241, 231, 0.78);
   max-width: 54ch;
   text-wrap: balance;
 }
@@ -801,14 +834,14 @@ body.lightbox-open {
 .sh-seal-mini {
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 3px;
   background: var(--cinnabar);
   border: 1px solid rgba(246, 241, 231, 0.68);
   color: var(--paper);
-  font-family: var(--serif);
-  font-size: 11px;
+  font-family: var(--seal);
+  font-size: 13px;
   line-height: 1;
   letter-spacing: 0;
   flex-shrink: 0;
@@ -854,16 +887,17 @@ body.lightbox-open {
 }
 
 /* =====================================================================
-   ACT 5 · 终 · 墨黛暗幕极简画册 × 1px 细线行旅志 (#epilogueSection)
-   Frameless 3D Perspective Photography Gallery + Architectural Hairline Index
+   ACT 5 · 终 · 明暗双境：青黛松烟暗棚画册造物 × 温润素宣行前手札 (#epilogueSection)
+   Upper Realm: Pine-Soot Qingdai Gallery & 3D Vitrine
+   Lower Realm: Warm Cotton Xuan-Paper Travel Index & Colophon Footer
    ===================================================================== */
 .epilogue-section {
-  --epi-bg: #090c10;
-  --epi-ink: #F6F1E7;
-  --epi-ink-70: rgba(246, 241, 231, 0.74);
-  --epi-ink-48: rgba(246, 241, 231, 0.62);
-  --epi-ink-24: rgba(246, 241, 231, 0.28);
-  --epi-line: rgba(246, 241, 231, 0.13);
+  --epi-bg: #10171c;
+  --epi-ink: #F5EFE4;
+  --epi-ink-70: rgba(245, 239, 228, 0.78);
+  --epi-ink-48: rgba(245, 239, 228, 0.62);
+  --epi-ink-24: rgba(245, 239, 228, 0.28);
+  --epi-line: rgba(245, 239, 228, 0.13);
   --epi-gutter: clamp(22px, 4.4vw, 68px);
   --epi-gutter-l: max(var(--epi-gutter), calc(16px + env(safe-area-inset-left, 0px)));
   --epi-gutter-r: max(var(--epi-gutter), calc(16px + env(safe-area-inset-right, 0px)));
@@ -884,7 +918,7 @@ body.lightbox-open {
   top: -24vh;
   height: 24vh;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(9, 12, 16, 0) 0%, rgba(9, 12, 16, 0.78) 62%, #090c10 100%);
+  background: linear-gradient(180deg, rgba(16, 23, 28, 0) 0%, rgba(16, 23, 28, 0.78) 62%, #10171c 100%);
 }
 
 /* Whisper-light in-flow top utility strip (NEVER fixed, ZERO overlap with anything!) */
@@ -955,14 +989,14 @@ body.lightbox-open {
 /* ----- STAGE 1: SERENE POETIC EPILOGUE OPENING SCREEN ----- */
 .epi-poem {
   position: relative;
-  min-height: clamp(350px, 50vh, 480px);
+  min-height: clamp(460px, 64vh, 620px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: clamp(34px, 5vh, 64px) var(--epi-gutter-r) clamp(40px, 5.5vh, 58px) var(--epi-gutter-l);
-  background: radial-gradient(56% 52% at 50% 100%, rgba(212, 175, 106, 0.065) 0%, transparent 72%);
+  padding: clamp(48px, 7vh, 84px) var(--epi-gutter-r) clamp(56px, 7.5vh, 82px) var(--epi-gutter-l);
+  background: radial-gradient(60% 54% at 50% 96%, rgba(212, 175, 106, 0.085) 0%, rgba(42, 91, 99, 0.045) 42%, transparent 74%);
 }
 .epi-poem-kicker {
   font-size: 10.5px;
@@ -1093,9 +1127,9 @@ body.in-epilogue .epi-poem-nudge {
 .wcat-section {
   position: relative;
   border-top: 1px solid var(--epi-line);
-  padding: clamp(32px, 5vh, 56px) 0 clamp(34px, 5vh, 52px);
+  padding: clamp(40px, 5.6vh, 64px) 0 clamp(42px, 5.6vh, 64px);
   background:
-    radial-gradient(65% 42% at 50% 88%, rgba(212, 175, 106, 0.055) 0%, transparent 72%),
+    radial-gradient(68% 46% at 50% 54%, rgba(42, 91, 99, 0.075) 0%, rgba(212, 175, 106, 0.04) 44%, transparent 76%),
     var(--epi-bg);
   overflow: hidden;
   user-select: none;
@@ -1118,12 +1152,12 @@ body.in-epilogue .epi-poem-nudge {
   line-height: 0.86;
 }
 .wcat-alt-num {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-style: normal;
   font-weight: 400;
-  font-size: clamp(54px, 7.6vw, 122px);
+  font-size: clamp(58px, 8vw, 128px);
   letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--epi-ink);
   min-width: 3.1ch;
 }
@@ -1186,11 +1220,12 @@ body.in-epilogue .epi-poem-nudge {
   padding-top: clamp(4px, 0.9vw, 12px);
 }
 .wcat-count {
-  font-family: var(--sans);
-  font-size: 10.5px;
+  font-family: var(--display);
+  font-size: 12.5px;
+  font-weight: 600;
   letter-spacing: 2.6px;
   color: var(--epi-ink-48);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   text-align: right;
 }
 .wcat-chapters {
@@ -1289,17 +1324,17 @@ body.in-epilogue .epi-poem-nudge {
 .wcat-plate {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(110deg, #12171e 18%, #1b232e 38%, #12171e 58%);
+  background: linear-gradient(110deg, #162027 18%, #202d36 38%, #162027 58%);
   background-size: 220% 100%;
   animation: wcatPlateShimmer 1.8s ease-in-out infinite;
   box-shadow:
-    0 34px 70px -22px rgba(0, 0, 0, 0.88),
-    0 0 0 1px rgba(246, 241, 231, 0.13);
+    0 34px 70px -22px rgba(6, 10, 14, 0.78),
+    0 0 0 1px rgba(245, 239, 228, 0.16);
   transition: box-shadow 0.4s ease;
 }
 .wcat-plate:has(img.loaded) {
   animation: none;
-  background: #12171e;
+  background: #162027;
 }
 @keyframes wcatPlateShimmer {
   0% { background-position: 100% 0; }
@@ -1308,13 +1343,13 @@ body.in-epilogue .epi-poem-nudge {
 @media (prefers-reduced-motion: reduce) {
   .wcat-plate {
     animation: none;
-    background: #12171e;
+    background: #162027;
   }
 }
 .wcat-card.is-center .wcat-plate {
   box-shadow:
-    0 40px 88px -20px rgba(0, 0, 0, 0.94),
-    0 0 0 1px rgba(212, 175, 106, 0.36);
+    0 40px 88px -20px rgba(6, 10, 14, 0.86),
+    0 0 0 1px rgba(212, 175, 106, 0.44);
 }
 .wcat-plate img {
   display: block;
@@ -1333,7 +1368,7 @@ body.in-epilogue .epi-poem-nudge {
   content: "";
   position: absolute;
   inset: 0;
-  background: #070a0e;
+  background: #0c1217;
   opacity: var(--dim, 0);
   pointer-events: none;
 }
@@ -1382,8 +1417,8 @@ body.in-epilogue .epi-poem-nudge {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(246, 241, 231, 0.16);
-  background: rgba(9, 12, 16, 0.48);
+  border: 1px solid rgba(245, 239, 228, 0.18);
+  background: rgba(16, 23, 28, 0.56);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   color: var(--epi-ink-70);
@@ -1396,7 +1431,7 @@ body.in-epilogue .epi-poem-nudge {
 .wcat-arrow:hover {
   border-color: var(--gold);
   color: var(--gold);
-  background: rgba(9, 12, 16, 0.82);
+  background: rgba(16, 23, 28, 0.86);
 }
 .wcat-arrow:disabled {
   opacity: 0.24;
@@ -1540,10 +1575,24 @@ body.in-epilogue .epi-poem-nudge {
   color: rgba(246, 241, 231, 0.68);
 }
 
-/* ----- STAGE 3: 1PX ARCHITECTURAL HAIRLINE TRAVEL INDEX ----- */
+/* ----- STAGE 3: WARM XUAN-PAPER TRAVEL INDEX (素宣行前手札) ----- */
 .epi-index-section {
-  padding: clamp(68px, 10vh, 118px) var(--epi-gutter-r) clamp(56px, 8vh, 92px) var(--epi-gutter-l);
-  border-top: 1px solid var(--epi-line);
+  --paper-bg: #F3EDE1;
+  --paper-bg-top: #F8F3E8;
+  --paper-ink: #1E262C;
+  --paper-ink-78: rgba(30, 38, 44, 0.80);
+  --paper-ink-58: rgba(30, 38, 44, 0.60);
+  --paper-line: rgba(30, 38, 44, 0.14);
+  --paper-line-soft: rgba(30, 38, 44, 0.09);
+  --paper-cinnabar: #8C2D23;
+  --paper-qingdai: #24555E;
+  position: relative;
+  padding: clamp(74px, 10.2vh, 120px) var(--epi-gutter-r) clamp(64px, 8.6vh, 104px) var(--epi-gutter-l);
+  border-top: 1px solid rgba(212, 175, 106, 0.44);
+  background: linear-gradient(180deg, var(--paper-bg-top) 0%, var(--paper-bg) 160px, var(--paper-bg) 100%);
+  box-shadow: inset 0 16px 28px -18px rgba(16, 23, 28, 0.22);
+  color: var(--paper-ink);
+  color-scheme: light;
 }
 .epi-index-head {
   display: flex;
@@ -1551,13 +1600,13 @@ body.in-epilogue .epi-poem-nudge {
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 16px 36px;
-  margin-bottom: clamp(30px, 4.4vh, 48px);
+  margin-bottom: clamp(32px, 4.6vh, 52px);
 }
 .epi-index-kicker {
-  font-size: 10.5px;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 3.5px;
-  color: var(--gold);
-  opacity: 0.85;
+  color: var(--paper-qingdai);
   margin-bottom: 10px;
 }
 .epi-index-head h3 {
@@ -1565,22 +1614,26 @@ body.in-epilogue .epi-poem-nudge {
   font-weight: 400;
   font-size: clamp(24px, 2.7vw, 38px);
   letter-spacing: 4px;
-  color: var(--epi-ink);
+  color: var(--paper-ink);
+}
+.epi-index-head .epi-dot-item::before {
+  color: var(--paper-cinnabar);
+  opacity: 0.64;
 }
 .epi-index-note {
-  font-size: 12.5px;
-  line-height: 1.8;
-  letter-spacing: 1px;
-  color: var(--epi-ink-48);
-  max-width: 44ch;
+  font-size: 13.5px;
+  line-height: 1.85;
+  letter-spacing: 0.8px;
+  color: var(--paper-ink-78);
+  max-width: 42ch;
 }
 
-/* Hairline Accordion List (ZERO boxes, ZERO pill tags, pure typography & 1px lines) */
+/* Hairline Accordion List on Warm Xuan Paper (ZERO boxes, ZERO pill tags, pure typography & 1px lines) */
 .epi-acc-list {
-  border-top: 1px solid var(--epi-line);
+  border-top: 1px solid var(--paper-line);
 }
 .epi-acc-item {
-  border-bottom: 1px solid var(--epi-line);
+  border-bottom: 1px solid var(--paper-line);
 }
 .epi-acc-item summary {
   list-style: none;
@@ -1588,40 +1641,49 @@ body.in-epilogue .epi-poem-nudge {
   grid-template-columns: 52px minmax(0, 1.1fr) minmax(0, 1fr) 28px;
   gap: 16px 24px;
   align-items: baseline;
-  padding: clamp(20px, 2.8vh, 28px) 4px;
+  padding: clamp(22px, 3vh, 30px) 8px;
   cursor: pointer;
   transition: background 0.3s ease;
 }
 .epi-acc-item summary::-webkit-details-marker { display: none; }
 .epi-acc-item summary:hover {
-  background: rgba(246, 241, 231, 0.025);
+  background: rgba(30, 38, 44, 0.032);
+}
+.epi-acc-item[open] > summary {
+  background: rgba(36, 85, 94, 0.042);
 }
 .epi-acc-item summary:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
+  outline: 2px solid var(--paper-cinnabar);
+  outline-offset: 2px;
   border-radius: 2px;
 }
 .epi-acc-num {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-style: normal;
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 600;
   letter-spacing: 2.2px;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
-  opacity: 0.88;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--paper-cinnabar);
+  opacity: 0.92;
 }
 .epi-acc-title {
   font-family: var(--serif);
-  font-weight: 400;
+  font-weight: 500;
   font-size: clamp(18px, 1.8vw, 24px);
   letter-spacing: 3px;
-  color: var(--epi-ink);
+  color: var(--paper-ink);
+  transition: color 0.25s ease;
+}
+.epi-acc-item summary:hover .epi-acc-title,
+.epi-acc-item[open] > summary .epi-acc-title {
+  color: var(--paper-cinnabar);
 }
 .epi-acc-summary {
   font-family: var(--sans);
-  font-size: 12px;
-  letter-spacing: 1.4px;
-  color: var(--epi-ink-48);
+  font-size: 12.5px;
+  letter-spacing: 1px;
+  color: var(--paper-ink-58);
 }
 .epi-acc-plus {
   position: relative;
@@ -1638,7 +1700,7 @@ body.in-epilogue .epi-poem-nudge {
   top: 50%;
   width: 100%;
   height: 1px;
-  background: var(--epi-ink-48);
+  background: var(--paper-ink-58);
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
 }
 .epi-acc-plus::after {
@@ -1651,176 +1713,191 @@ body.in-epilogue .epi-poem-nudge {
 .epi-acc-item[open] .epi-acc-plus::before,
 .epi-acc-item summary:hover .epi-acc-plus::before,
 .epi-acc-item summary:hover .epi-acc-plus::after {
-  background: var(--gold);
+  background: var(--paper-cinnabar);
 }
 .epi-acc-body {
-  padding: 4px 4px clamp(26px, 3.6vh, 38px) 76px;
+  padding: 16px 8px clamp(30px, 4.2vh, 44px) 76px;
 }
 .epi-acc-lead {
-  font-size: 13.5px;
-  line-height: 1.85;
-  color: var(--epi-ink-70);
-  max-width: 66ch;
-  margin-bottom: 22px;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.86;
+  letter-spacing: 0.6px;
+  color: var(--paper-ink);
+  max-width: 64ch;
+  margin-bottom: 20px;
 }
 .epi-acc-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 32px;
-  padding: 12px 0;
-  border-top: 1px solid rgba(246, 241, 231, 0.08);
-  border-bottom: 1px solid rgba(246, 241, 231, 0.08);
-  margin-bottom: 22px;
-  font-size: 11.5px;
-  color: var(--epi-ink-70);
+  gap: 10px 30px;
+  padding: 13px 18px;
+  border-left: 2px solid var(--paper-cinnabar);
+  background: rgba(30, 38, 44, 0.038);
+  margin-bottom: 26px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--paper-ink);
 }
 .epi-acc-facts b {
-  color: var(--epi-ink-48);
-  font-weight: 400;
+  color: var(--paper-qingdai);
+  font-weight: 500;
   margin-right: 8px;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.4px;
 }
 .epi-stops-grid {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 36px;
+  gap: 24px 44px;
 }
 .epi-stop-row {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 60px minmax(0, 1fr);
   gap: 14px;
   align-items: start;
-  padding-top: 12px;
-  border-top: 1px solid rgba(246, 241, 231, 0.07);
+  padding-top: 15px;
+  border-top: 1px solid var(--paper-line-soft);
 }
 .epi-stop-m {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-style: normal;
-  font-size: 12.5px;
-  letter-spacing: 0.5px;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--paper-cinnabar);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .epi-stop-order {
   display: block;
   font-style: normal;
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: 1.6px;
-  color: var(--epi-ink-48);
+  color: var(--paper-qingdai);
   margin-bottom: 2px;
 }
 .epi-stop-row strong {
   display: block;
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 15px;
-  letter-spacing: 1.5px;
-  color: var(--epi-ink);
-  margin-bottom: 4px;
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: 1.4px;
+  color: var(--paper-ink);
+  margin-bottom: 5px;
 }
 .epi-stop-row small {
   display: block;
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--epi-ink-48);
-  margin-bottom: 5px;
+  font-size: 12px;
+  letter-spacing: 0.8px;
+  color: var(--paper-ink-58);
+  margin-bottom: 7px;
 }
 .epi-stop-row p {
-  font-size: 12.5px;
-  line-height: 1.75;
-  color: var(--epi-ink-70);
+  font-size: 13.5px;
+  line-height: 1.82;
+  color: var(--paper-ink-78);
 }
 .epi-cols-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 44px;
+  gap: 28px 48px;
 }
 .epi-col-block {
-  padding-top: 14px;
-  border-top: 1px solid rgba(246, 241, 231, 0.09);
+  padding-top: 16px;
+  border-top: 1px solid var(--paper-line);
 }
 .epi-col-kicker {
-  font-size: 10.5px;
-  letter-spacing: 2.5px;
-  color: var(--gold);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2.4px;
+  color: var(--paper-qingdai);
   margin-bottom: 6px;
 }
 .epi-col-block h4 {
   font-family: var(--serif);
-  font-weight: 400;
-  font-size: 17px;
-  letter-spacing: 2px;
-  color: var(--epi-ink);
-  margin-bottom: 8px;
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: 1.8px;
+  color: var(--paper-ink);
+  margin-bottom: 9px;
 }
 .epi-col-block p {
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: var(--epi-ink-70);
-  margin-bottom: 10px;
+  font-size: 13.5px;
+  line-height: 1.82;
+  color: var(--paper-ink-78);
+  margin-bottom: 12px;
 }
 .epi-col-list {
   list-style: none;
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 .epi-col-list li {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  gap: 10px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--epi-ink-70);
-  padding-top: 7px;
-  border-top: 1px solid rgba(246, 241, 231, 0.06);
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.78;
+  color: var(--paper-ink-78);
+  padding-top: 9px;
+  border-top: 1px solid var(--paper-line-soft);
 }
 .epi-col-list strong {
-  color: var(--epi-ink);
+  color: var(--paper-ink);
   font-weight: 500;
 }
 .epi-col-tags {
-  font-size: 11px;
-  letter-spacing: 1.4px;
-  color: var(--epi-ink-48);
+  font-size: 11.5px;
+  letter-spacing: 1.2px;
+  color: var(--paper-qingdai);
 }
 .epi-col-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(246, 241, 231, 0.06);
-  font-size: 11.5px;
+  gap: 8px 18px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--paper-line-soft);
+  font-size: 12.5px;
 }
 .epi-col-links a {
-  color: var(--gold);
+  color: var(--paper-qingdai);
+  font-weight: 500;
   text-decoration: none;
   transition: color 0.25s ease;
 }
 .epi-col-links a:hover {
-  color: var(--epi-ink);
+  color: var(--paper-cinnabar);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 .epi-col-links a:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--paper-cinnabar);
   outline-offset: 3px;
   border-radius: 2px;
 }
 
-/* ----- MINIMALIST 3-COLUMN ARCHITECTURAL FOOTER (.epi-fin) ----- */
+/* ----- MINIMALIST 3-COLUMN XUAN-PAPER COLOPHON FOOTER (.epi-fin) ----- */
 .epi-fin {
-  padding: clamp(40px, 6vh, 64px) var(--epi-gutter-r) calc(34px + env(safe-area-inset-bottom, 0px)) var(--epi-gutter-l);
-  border-top: 1px solid var(--epi-line);
+  --fin-bg: #EAE1D1;
+  --fin-ink: #1E262C;
+  --fin-ink-76: rgba(30, 38, 44, 0.78);
+  --fin-ink-58: rgba(30, 38, 44, 0.60);
+  --fin-line: rgba(30, 38, 44, 0.14);
+  --fin-cinnabar: #8C2D23;
+  --fin-qingdai: #24555E;
+  padding: clamp(44px, 6.2vh, 68px) var(--epi-gutter-r) calc(38px + env(safe-area-inset-bottom, 0px)) var(--epi-gutter-l);
+  border-top: 1px solid var(--fin-line);
+  background: var(--fin-bg);
+  color-scheme: light;
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 28px 44px;
   align-items: start;
   font-family: var(--sans);
-  font-size: 11.5px;
-  line-height: 1.7;
-  color: var(--epi-ink-48);
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--fin-ink-58);
 }
 .epi-fin-col {
   display: grid;
@@ -1828,11 +1905,11 @@ body.in-epilogue .epi-poem-nudge {
   min-width: 0;
 }
 .epi-fin-col > b {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 2.8px;
-  color: var(--epi-ink);
-  opacity: 0.88;
+  letter-spacing: 2.6px;
+  color: var(--fin-ink);
+  opacity: 0.92;
 }
 .epi-fin-links {
   display: flex;
@@ -1845,7 +1922,7 @@ body.in-epilogue .epi-poem-nudge {
   border: none;
   padding: 0;
   font: inherit;
-  color: var(--epi-ink-70);
+  color: var(--fin-ink-76);
   text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
@@ -1853,14 +1930,14 @@ body.in-epilogue .epi-poem-nudge {
 }
 .epi-fin a:hover,
 .epi-fin-btn:hover {
-  color: var(--gold);
+  color: var(--fin-cinnabar);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 .epi-fin a:focus-visible,
 .epi-fin-btn:focus-visible,
 .epi-prov-details summary:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--fin-cinnabar);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -1869,13 +1946,19 @@ body.in-epilogue .epi-poem-nudge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--gold);
+  color: var(--fin-qingdai);
+  font-weight: 500;
   cursor: pointer;
-  font-size: 11px;
-  letter-spacing: 1.8px;
-  border-bottom: 1px solid rgba(212, 175, 106, 0.35);
+  font-size: 11.5px;
+  letter-spacing: 1.6px;
+  border-bottom: 1px solid rgba(36, 85, 94, 0.38);
   padding-bottom: 2px;
   margin-top: 4px;
+  transition: color 0.22s ease, border-color 0.22s ease;
+}
+.epi-prov-details summary:hover {
+  color: var(--fin-cinnabar);
+  border-bottom-color: var(--fin-cinnabar);
 }
 .epi-prov-details summary::-webkit-details-marker { display: none; }
 .epi-prov-arrow {
@@ -1888,25 +1971,26 @@ body.in-epilogue .epi-poem-nudge {
 .epi-prov-drawer {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid var(--epi-line);
+  border-top: 1px solid var(--fin-line);
   display: grid;
   gap: 10px;
 }
 .epi-prov-line {
   display: grid;
-  gap: 2px;
-  padding-bottom: 9px;
-  border-bottom: 1px solid rgba(246, 241, 231, 0.06);
+  gap: 3px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(30, 38, 44, 0.08);
+  color: var(--fin-ink-76);
 }
 .epi-prov-line strong {
-  color: var(--epi-ink);
+  color: var(--fin-ink);
   font-weight: 500;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .epi-prov-line em {
   font-style: normal;
-  color: var(--gold);
-  font-size: 10.5px;
+  color: var(--fin-cinnabar);
+  font-size: 11px;
   margin-left: 8px;
 }
 .epi-fin-col--end {
@@ -1973,11 +2057,13 @@ body.in-epilogue .epi-poem-nudge {
 }
 .epi-lb-count {
   display: block;
-  font-size: 10.5px;
+  font-family: var(--display);
+  font-size: 12.5px;
+  font-weight: 600;
   letter-spacing: 2.6px;
   color: var(--gold);
-  opacity: 0.88;
-  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+  font-variant-numeric: lining-nums tabular-nums;
   margin-bottom: 4px;
 }
 .epi-lb-caption h4 { font-weight: 400; font-size: 20px; letter-spacing: 3px; margin-bottom: 4px; }
@@ -2081,7 +2167,7 @@ body.in-epilogue .epi-poem-nudge {
     right: 0;
     bottom: 9px;
     height: 1px;
-    background: rgba(212, 175, 106, 0.42);
+    background: rgba(36, 85, 94, 0.42);
   }
   .epi-fin-links {
     gap: 0 18px;
@@ -2121,7 +2207,7 @@ body.in-epilogue .epi-poem-nudge {
   .epi-poem-nudge { white-space: normal; width: calc(100% - 32px); text-align: center; letter-spacing: 1.6px; }
   .epi-acc-item summary { gap: 10px 12px; }
   .epi-acc-title { letter-spacing: 1.5px; }
-  .epi-col-list li { grid-template-columns: 64px minmax(0, 1fr); }
+  .epi-col-list li { grid-template-columns: 1fr; gap: 3px; }
 }
 
 @media (max-width: 820px) {

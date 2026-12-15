@@ -302,40 +302,40 @@ export function resolveShichenDestiny(
   if (topStop) {
     if (topStop.id === 'taiji_master') {
       editionId = 'taizipo_redwall';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，孤崖墨松间的云手山岚，已随此刻真太阳时落入此笺。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前驻足最久，孤崖墨松间的云手山岚，已随此刻真太阳时落入此笺。`;
     } else if (topStop.id === 'twelve_beams') {
       editionId = 'taizipo_redwall';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前细察最久，五云楼孤柱承十二梁的榫卯筋骨，已随丹墙晨色入笺。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前细察最久，五云楼孤柱承十二梁的榫卯筋骨，已随丹墙晨色入笺。`;
     } else if (topStop.id === 'feishu_nanyan') {
       editionId = 'nanyan_cliff';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前停留最久，南岩绝壁间红白鼯鼠掠云之姿，已与山风一并封缄。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前停留最久，南岩绝壁间红白鼯鼠掠云之姿，已与山风一并封缄。`;
     } else if (topStop.id === 'xuanwu_summit') {
       editionId = 'jinding_dawn';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前久久仰望，天柱云穹的玄武双映与破晓金殿，已随此刻百刻时辰落印。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前久久仰望，天柱云穹的玄武双映与破晓金殿，已随此刻百刻纪时落印。`;
     } else if (
       topStop.actId === 'act1' ||
       topStop.altitudeM <= 640 ||
       topStop.motifId === 'taizipo_redwall'
     ) {
       editionId = 'taizipo_redwall';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，九曲丹墙与磨针回心处的一缕晨光，已为你落印封缄。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前驻足最久，九曲丹墙与磨针回心处的一缕晨光，已为你落印封缄。`;
     } else if (
       topStop.actId === 'act2' ||
       (topStop.altitudeM > 640 && topStop.altitudeM <= 820) ||
       topStop.motifId === 'zixiao_music'
     ) {
       editionId = 'zixiao_music';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前驻足最久，展旗峰重檐歇山与孔雀蓝釉瓦色，已随清韵化入此笺。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前驻足最久，展旗峰重檐歇山与孔雀蓝釉瓦色，已随清韵化入此笺。`;
     } else if (
       topStop.actId === 'act3' ||
       (topStop.altitudeM > 820 && topStop.altitudeM <= 1520) ||
       topStop.motifId === 'nanyan_cliff'
     ) {
       editionId = 'nanyan_cliff';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前凝望最久，独阳绝壁的元代石龙与百丈松风，已为你封入此笺。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前凝望最久，独阳绝壁的元代石龙与百丈松风，已为你封入此笺。`;
     } else {
       editionId = 'jinding_dawn';
-      customMemory = `你在海拔 ${topStop.altitudeM}m《${topStop.title}》前久久驻足，天柱峰永乐铜殿与紫金城晨光，已为你落印封缄。`;
+      customMemory = `你在海拔 ${topStop.altitudeM} 米「${topStop.title}」前久久驻足，天柱峰永乐铜殿与紫金城晨光，已为你落印封缄。`;
     }
   } else if (currentAlt <= 660) {
     editionId = 'taizipo_redwall';
@@ -351,7 +351,7 @@ export function resolveShichenDestiny(
   const daoist = computeDaoistTimestamp(dateInput, motif.hexChar);
   const memoryLine =
     customMemory ??
-    `沿一轴青云道登临海拔 ${motif.alt}m《${motif.fullTitle}》，此刻武当山色与四重时辰已为你鎏金封缄。`;
+    `沿一轴青云道登临海拔 ${motif.alt} 米「${motif.fullTitle}」，此刻武当山色与四重纪时已为你鎏金封缄。`;
 
   const unlockedWonders: CloudWonderId[] = Array.isArray(behavior.unlockedWonders)
     ? behavior.unlockedWonders.filter((w): w is CloudWonderId => isCloudWonderId(w))

@@ -215,7 +215,7 @@ export function createUnblockedPreloader({
       pct = Math.min(target, pct + rate * dt);
     }
     if (readyForReveal && !completed) {
-      setNote(pct < 82 ? '正在预热五幕云岚光影与着色管线……' : '云台初成，正在静候第一缕晓雾……');
+      setNote(pct < 82 ? '正在铺展五幕云岚与山间晨光……' : '云台初成，正在静候第一缕晓雾……');
     }
     syncDom(pct);
     if (settling && pct >= 99.6) {

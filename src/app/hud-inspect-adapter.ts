@@ -438,7 +438,7 @@ export function createHudInspectAdapter({
         parts.length > 1 && parts[0] && parts[1] ? `${parts[0]}\n${parts[1]}` : info.title;
     }
     if (insSubEl) insSubEl.textContent = info.sub;
-    if (insQuoteEl) insQuoteEl.textContent = `“${info.quote}”`;
+    if (insQuoteEl) insQuoteEl.textContent = info.quote;
     if (insMetaEl) insMetaEl.textContent = info.meta;
     if (insIndexLabelEl) insIndexLabelEl.textContent = idxLabel;
     if (insIndexNumEl) insIndexNumEl.textContent = idxNum;
@@ -1114,7 +1114,7 @@ export function createHudInspectAdapter({
         nextSub = '点击直接聚焦紫霄大殿该处局部细赏';
       } else if (ud.win) {
         nextTitle = ud.win.title;
-        nextSub = '点击水墨细赏实拍与建筑解读';
+        nextSub = '点击细赏实景与建筑解读';
       }
       if (nextTitle && hoverTitle && nextTitle !== lastHoverTitle) {
         lastHoverTitle = nextTitle;

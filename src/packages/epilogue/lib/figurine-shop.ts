@@ -258,7 +258,7 @@ export function initWudangFigurineShop({
     if (finishOnly && lastRenderedItemId === item.id) {
       if (dom.finishName) dom.finishName.textContent = finish?.name ?? '';
       if (dom.finishDesc) dom.finishDesc.textContent = finish?.desc ?? '';
-      if (dom.stageRealm) dom.stageRealm.textContent = `${item.realm} · ALT ${activeAltM}M`;
+      if (dom.stageRealm) dom.stageRealm.textContent = item.realm;
       if (dom.altTag) dom.altTag.textContent = `ALT ${activeAltM}M`;
       dom.finishGrid?.querySelectorAll<HTMLButtonElement>('button[data-finish]').forEach((btn) => {
         const selected = btn.dataset.finish === finish?.id;
@@ -270,9 +270,9 @@ export function initWudangFigurineShop({
 
     lastRenderedItemId = item.id;
     if (dom.sealBadge) dom.sealBadge.textContent = item.sealChar;
-    if (dom.stageRealm) dom.stageRealm.textContent = `${item.realm} · ALT ${activeAltM}M`;
+    if (dom.stageRealm) dom.stageRealm.textContent = item.realm;
     if (dom.stageNo) {
-      dom.stageNo.textContent = `EXHIBIT NO. ${item.no} / ${String(state.catalog.items.length).padStart(2, '0')}`;
+      dom.stageNo.textContent = `${item.no} / ${String(state.catalog.items.length).padStart(2, '0')}`;
     }
 
     if (dom.wonderBadge) {
@@ -380,7 +380,7 @@ export function initWudangFigurineShop({
           <p class="fig-shop-sub sans">${escapeHtml(catalog.atelierSubtitle)}</p>
         </div>
         <div class="fig-head-colophon sans">
-          <strong>馆藏衍生 · 05 器</strong>
+          <strong>武当造物 · 五品</strong>
           <span>实体量产由武当文旅官方统筹</span>
         </div>
       </div>
@@ -393,14 +393,11 @@ export function initWudangFigurineShop({
             return `
           <button type="button" class="fig-shelf-tab${idx === 0 ? ' is-active' : ''}" id="figTab-${idx}" role="tab" aria-selected="${idx === 0}" aria-controls="figVitrinePanel" tabindex="${idx === 0 ? '0' : '-1'}" data-item-idx="${idx}">
             <span class="fig-shelf-top sans">
-              <span>NO. ${escapeHtml(it.no)}</span>
+              <span>${escapeHtml(it.no)}</span>
               <span class="fig-shelf-seal">${escapeHtml(it.sealChar)}</span>
             </span>
             <span class="fig-shelf-name">${escapeHtml(shortTitle)}</span>
-            <span class="fig-shelf-meta sans">
-              <span>${escapeHtml(shortBadge)}</span>
-              <span class="fig-shelf-tag">${escapeHtml(it.kind === 'postcard' ? '3D 双面实拍' : '3D 实模')}</span>
-            </span>
+            <span class="fig-shelf-meta sans">${escapeHtml(shortBadge)}</span>
           </button>
         `;
           })
@@ -414,8 +411,8 @@ export function initWudangFigurineShop({
               <div class="fig-stage-stamp">
                 <span class="fig-seal-badge" id="figSealBadge">玄</span>
                 <div class="fig-stage-meta sans">
-                  <span class="fig-stage-realm" id="figStageRealm">第四境 · 天柱峰金顶 · ALT 1612M</span>
-                  <span class="fig-stage-no" id="figStageNo">EXHIBIT NO. 01 / 05</span>
+                  <span class="fig-stage-realm" id="figStageRealm">第四境 · 天柱峰金顶</span>
+                  <span class="fig-stage-no" id="figStageNo">01 / 05</span>
                 </div>
               </div>
               <div class="fig-stage-top-right">
@@ -429,7 +426,7 @@ export function initWudangFigurineShop({
             <div class="fig-canvas-wrap" id="figCanvasWrap">
               <div class="fig-loader-veil sans" id="figLoaderVeil">
                 <div class="fig-loader-ring" id="figLoaderRing" aria-hidden="true"></div>
-                <span id="figLoaderText">正在点亮武当造物展台…</span>
+                <span id="figLoaderText">正在点亮武当造物展台……</span>
                 <button type="button" class="fig-retry-btn" id="figRetryBtn">重试加载</button>
               </div>
             </div>
@@ -443,12 +440,12 @@ export function initWudangFigurineShop({
               <button type="button" class="fig-ctrl-btn fig-ctrl-icon" id="figZoomOutBtn" aria-label="拉远视角">−</button>
               <button type="button" class="fig-ctrl-btn" id="figResetBtn">复位</button>
             </div>
-            <span class="fig-stage-hint sans">左右拖拽 360° 细赏 · Ctrl / ⌘ + 滚轮缩放</span>
+            <span class="fig-stage-hint sans">拖拽 360° 细赏 · Ctrl / ⌘ + 滚轮缩放</span>
           </div>
         </div>
 
         <div class="fig-info-col">
-          <div>
+          <div class="fig-info-primary">
             <div class="fig-info-header">
               <div class="fig-badge-row sans">
                 <span class="fig-badge-tag" id="figBadgeTag"></span>
@@ -469,19 +466,26 @@ export function initWudangFigurineShop({
               <p class="fig-finish-desc sans" id="figFinishDesc"></p>
             </div>
 
-            <div class="fig-group">
-              <div class="fig-group-label sans">
-                <span>策展形制规划</span>
-                <em>概念设想</em>
-              </div>
-              <div class="fig-edition-ledger" id="figEditionLedger"></div>
-            </div>
-
-            <dl class="fig-specs-list sans" id="figSpecsList"></dl>
+            <div class="fig-context-actions" id="figContextActions"></div>
           </div>
 
           <div class="fig-curatorial-foot">
-            <div class="fig-context-actions" id="figContextActions"></div>
+            <details class="fig-specs-drawer" id="figSpecsDrawer">
+              <summary class="fig-specs-summary sans">
+                <span>工艺规制与企划说明</span>
+                <span class="fig-specs-arrow" aria-hidden="true">↓</span>
+              </summary>
+              <div class="fig-specs-body">
+                <dl class="fig-specs-list sans" id="figSpecsList"></dl>
+                <div class="fig-edition-block">
+                  <div class="fig-group-label sans">
+                    <span>策展形制规划</span>
+                    <em>概念设想</em>
+                  </div>
+                  <div class="fig-edition-ledger" id="figEditionLedger"></div>
+                </div>
+              </div>
+            </details>
             <p class="fig-colophon-official sans">${escapeHtml(catalog.officialChannelNote)}</p>
           </div>
         </div>

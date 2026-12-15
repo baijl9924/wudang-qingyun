@@ -1,6 +1,6 @@
 # Third-Party Notices & Asset Attribution Checklist
 
-> **License Scope Notice:** The MIT License in [LICENSE](./LICENSE) applies **only** to the original source code and original shaders authored in this repository. All third-party libraries (including GSAP), fonts (SIL OFL 1.1 / Arphic Public License), Creative Commons photography, official Wudang publicity photography, CC BY 4.0 music tracks, CC0 PBR/HDRI assets, and historical scans remain governed by their respective licenses documented below.
+> **License Scope Notice:** The MIT License in [LICENSE](./LICENSE) applies **only** to the original source code and original shaders authored in this repository. All third-party libraries (including GSAP), fonts (SIL OFL 1.1), Creative Commons photography, official Wudang publicity photography, CC BY 4.0 music tracks, CC0 PBR/HDRI assets, and historical scans remain governed by their respective licenses documented below.
 
 ## 1. Software Dependencies
 
@@ -14,8 +14,12 @@
 
 | File | Font Family | License | Notice File |
 |---|---|---|---|
-| `wudang-serif-regular.woff2`, `wudang-serif-bold.woff2` | Noto Serif CJK SC (subset) | SIL Open Font License 1.1 | `public/fonts/OFL.txt` |
-| `wudang-kai.woff2` | AR PL UKai CN (subset) | Arphic Public License (1999) | `public/fonts/ARPHICPL.txt`, `public/fonts/NOTICE.txt` |
+| `wudang-serif.woff2` | Noto Serif SC (variable 400–700 subset) | SIL Open Font License 1.1 | `public/fonts/OFL.txt`, `public/fonts/NOTICE.txt` |
+| `wudang-sans.woff2` | Noto Sans SC (variable 400–600 subset) | SIL Open Font License 1.1 | `public/fonts/OFL.txt`, `public/fonts/NOTICE.txt` |
+| `wudang-kai-regular.woff2`, `wudang-kai-medium.woff2` | LXGW WenKai / 霞鹜文楷 (subset) | SIL Open Font License 1.1 | `public/fonts/OFL.txt`, `public/fonts/NOTICE.txt` |
+| `wudang-plaque.woff2` | Ma Shan Zheng / 马善政毛笔楷书 (subset) | SIL Open Font License 1.1 | `public/fonts/OFL.txt`, `public/fonts/NOTICE.txt` |
+| `wudang-seal.woff2` | Kaiyuan Small Seal / 开元小篆 (31-glyph subset from 1873 《說文解字》) | SIL Open Font License 1.1 | `public/fonts/OFL.txt`, `public/fonts/NOTICE.txt` |
+| `wudang-display.woff2` | Cormorant Garamond (variable 400–600 tabular lining subset) | SIL Open Font License 1.1 | `public/fonts/OFL.txt`, `public/fonts/NOTICE.txt` |
 
 ## 3. Audio (`public/soundtrack/`, `public/opening_candidates/audio_lite/`)
 
