@@ -14,8 +14,14 @@ export interface MingArchKitGeometries {
 
 type KitReadyCallback = (kit: MingArchKitGeometries) => void;
 
+/** Bounded retries after a transient GLB failure before giving up for this subscription cycle. */
+const MAX_KIT_LOAD_ATTEMPTS = 3;
+const KIT_RETRY_BASE_DELAY_MS = 5000;
+
 let cachedKit: MingArchKitGeometries | null = null;
 let loadStarted = false;
+let loadAttempts = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let kitGen = 0;
 const pendingListeners: KitReadyCallback[] = [];
 
@@ -53,32 +59,36 @@ function extractGeometryByName(root: THREE.Object3D, name: string): THREE.Buffer
 }
 
 /**
- * Subscribe to the shared Ming Architectural Reuse Kit (`/models/ming_arch_kit.glb`).
- * Fetches the single 128 KB Meshopt GLB once per session and invokes every registered
- * callback with the 6 sculpted reusable BufferGeometries so InstancedMeshes and
- * procedural placeholders across Acts 1-4 upgrade seamlessly with zero extra draw calls.
- * Returns an unsubscribe callback for callers that tear down before hydration completes.
+ * A transient failure (network blip, CDN hiccup, malformed payload) must not latch
+ * the kit off for the whole session: keep queued listeners subscribed and retry with
+ * a bounded cooldown. Once attempts are exhausted, release the latch so a later
+ * subscription can start a fresh cycle instead of being silently dropped.
  */
-export function onMingArchKitReady(callback: KitReadyCallback): () => void {
-  if (cachedKit) {
-    callback(cachedKit);
-    return () => {};
+function scheduleKitRetry(gen: number): void {
+  if (gen !== kitGen) return;
+  if (loadAttempts >= MAX_KIT_LOAD_ATTEMPTS) {
+    loadStarted = false;
+    loadAttempts = 0;
+    return;
   }
-  pendingListeners.push(callback);
-  const unsubscribe = (): void => {
-    const idx = pendingListeners.indexOf(callback);
-    if (idx !== -1) pendingListeners.splice(idx, 1);
-  };
-  if (loadStarted || !canLoadBrowserGlb()) return unsubscribe;
-  loadStarted = true;
-  const gen = kitGen;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (gen !== kitGen || cachedKit) return;
+    startKitLoad(gen);
+  }, KIT_RETRY_BASE_DELAY_MS * loadAttempts);
+}
 
+function startKitLoad(gen: number): void {
+  loadAttempts += 1;
   const loader = createWudangGltfLoader();
   loader.load(
     MING_ARCH_KIT_URL,
     (gltf) => {
       const root = gltf?.scene;
-      if (!root) return;
+      if (!root) {
+        scheduleKitRetry(gen);
+        return;
+      }
       if (gen !== kitGen) {
         disposeObjectGeometries(root);
         return;
@@ -98,6 +108,7 @@ export function onMingArchKitReady(callback: KitReadyCallback): () => void {
         !cloudBridgeStep
       ) {
         disposeObjectGeometries(root);
+        scheduleKitRetry(gen);
         return;
       }
 
@@ -109,6 +120,7 @@ export function onMingArchKitReady(callback: KitReadyCallback): () => void {
         palaceLanternCore,
         cloudBridgeStep,
       };
+      loadAttempts = 0;
       const queued = pendingListeners.splice(0, pendingListeners.length);
       for (const cb of queued) {
         cb(cachedKit);
@@ -116,12 +128,32 @@ export function onMingArchKitReady(callback: KitReadyCallback): () => void {
     },
     undefined,
     () => {
-      if (gen === kitGen) {
-        pendingListeners.length = 0;
-      }
-      // Keep procedural fallback geometry active cleanly if offline/unavailable
+      // Keep procedural fallback geometry active while the bounded retry runs
+      scheduleKitRetry(gen);
     },
   );
+}
+
+/**
+ * Subscribe to the shared Ming Architectural Reuse Kit (`/models/ming_arch_kit.glb`).
+ * Fetches the single 128 KB Meshopt GLB once per session and invokes every registered
+ * callback with the 6 sculpted reusable BufferGeometries so InstancedMeshes and
+ * procedural placeholders across Acts 1-4 upgrade seamlessly with zero extra draw calls.
+ * Returns an unsubscribe callback for callers that tear down before hydration completes.
+ */
+export function onMingArchKitReady(callback: KitReadyCallback): () => void {
+  if (cachedKit) {
+    callback(cachedKit);
+    return () => {};
+  }
+  pendingListeners.push(callback);
+  const unsubscribe = (): void => {
+    const idx = pendingListeners.indexOf(callback);
+    if (idx !== -1) pendingListeners.splice(idx, 1);
+  };
+  if (loadStarted || !canLoadBrowserGlb()) return unsubscribe;
+  loadStarted = true;
+  startKitLoad(kitGen);
   return unsubscribe;
 }
 
@@ -134,6 +166,11 @@ export function disposeMingArchKit(): void {
   kitGen += 1;
   pendingListeners.length = 0;
   loadStarted = false;
+  loadAttempts = 0;
+  if (retryTimer !== null) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
   if (!cachedKit) return;
   const uniqueGeos = new Set<THREE.BufferGeometry>([
     cachedKit.dougong,
