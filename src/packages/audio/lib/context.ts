@@ -62,6 +62,8 @@ export interface AudioEngineInternalState {
   lastWaterDropTs: number;
   lastWaterNoteIdx: number;
   lastWaterHashIdx: number;
+  act1RetryAfter: number;
+  act1RetryAttempts: number;
   midRetryAfter: number;
   act3RetryAfter: number;
   summitRetryAfter: number;
@@ -151,6 +153,8 @@ export function createAudioEngineState(
     lastWaterDropTs: -WATER_DROP_COOLDOWN_MS,
     lastWaterNoteIdx: -1,
     lastWaterHashIdx: -1,
+    act1RetryAfter: 0,
+    act1RetryAttempts: 0,
     midRetryAfter: 0,
     act3RetryAfter: 0,
     summitRetryAfter: 0,
@@ -204,6 +208,8 @@ export function resetRuntimeStateOnDispose(state: AudioEngineInternalState): voi
   state.lastWaterDropTs = -WATER_DROP_COOLDOWN_MS;
   state.lastWaterNoteIdx = -1;
   state.lastWaterHashIdx = -1;
+  state.act1RetryAfter = 0;
+  state.act1RetryAttempts = 0;
   state.midRetryAfter = 0;
   state.act3RetryAfter = 0;
   state.summitRetryAfter = 0;

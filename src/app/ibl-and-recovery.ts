@@ -17,13 +17,18 @@ import type { AppStore } from './store';
  *
  * Encapsulates:
  * - Immediate lightweight `RoomEnvironment` fallback IBL
- * - Lazy `/pbr/kiara_1_dawn_1k.hdr` (Dawn) + `/pbr/spruit_sunrise_1k.hdr` (Sunrise) loading
+ * - Lazy `/pbr/kiara_1_dawn_1k.hdr` (Dawn) + `/pbr/spruit_sunrise_1k.hdr` (Sunrise) loading,
+ *   with bounded cooldown retries so transient fetch failures recover without latching fallback IBL
  * - Time-damped environment slot transitions via `stepSummitEnvSwap`
  * - Generation-guarded WebGL context lost/restored PMREM rebuilds with zero global state
  */
 
 export const DAWN_HDRI_URL = '/pbr/kiara_1_dawn_1k.hdr';
 export const SUNRISE_HDRI_URL = '/pbr/spruit_sunrise_1k.hdr';
+/** Passive retries allowed after an initial HDRI load failure before settling on fallback IBL. */
+export const HDRI_LOAD_MAX_RETRIES = 2;
+/** Base cooldown before an HDRI retry; multiplied by the failed-attempt count. */
+export const HDRI_LOAD_RETRY_COOLDOWN_MS = 5_000;
 
 export interface HdrLoaderLike {
   load(
@@ -48,6 +53,7 @@ export interface IblManagerOptions {
   readonly isSoftwareWebGL?: boolean;
   readonly hdrLoader?: HdrLoaderLike | null;
   readonly createPmremGenerator?: (renderer: THREE.WebGLRenderer) => PmremGeneratorLike;
+  readonly now?: () => number;
 }
 
 export interface SyncEnvironmentSlotOptions {
@@ -91,6 +97,7 @@ export function createIblManager({
   isSoftwareWebGL = false,
   hdrLoader = null,
   createPmremGenerator = (r) => new THREE.PMREMGenerator(r),
+  now = () => Date.now(),
 }: IblManagerOptions): IblManager {
   const loader: HdrLoaderLike | null = hdrLoader ?? (renderer ? new HDRLoader() : null);
 
@@ -111,10 +118,16 @@ export function createIblManager({
     swapMul: 1.0,
   };
 
-  let dawnHdriRequested = false;
-  let dawnHdriReady = false;
-  let sunriseHdriRequested = false;
-  let sunriseHdriDone = false;
+  let dawnHdriWanted = false;
+  let dawnHdriInFlight = false;
+  let dawnHdriSettled = false;
+  let dawnHdriFailedAttempts = 0;
+  let dawnHdriRetryAfterMs = 0;
+  let sunriseHdriWanted = false;
+  let sunriseHdriInFlight = false;
+  let sunriseHdriSettled = false;
+  let sunriseHdriFailedAttempts = 0;
+  let sunriseHdriRetryAfterMs = 0;
   let iblGen = 0;
 
   function ensurePmremGen(): PmremGeneratorLike | null {
@@ -126,7 +139,7 @@ export function createIblManager({
   }
 
   function releaseCompletedGeneratorAndFallback(): void {
-    if (dawnHdriReady && sunriseHdriDone && pmremGen) {
+    if (dawnHdriSettled && sunriseHdriSettled && pmremGen) {
       pmremGen.dispose();
       pmremGen = null;
     }
@@ -160,11 +173,23 @@ export function createIblManager({
   }
 
   function ensureDawnHdri(): void {
-    if (isSoftwareWebGL || dawnHdriRequested || isPageDisposed() || !loader || !renderer) return;
+    if (
+      isSoftwareWebGL ||
+      dawnHdriInFlight ||
+      envDawnTex ||
+      dawnHdriFailedAttempts > HDRI_LOAD_MAX_RETRIES ||
+      now() < dawnHdriRetryAfterMs ||
+      isPageDisposed() ||
+      !loader ||
+      !renderer
+    ) {
+      return;
+    }
     ensureFallbackIbl();
     const gen = ensurePmremGen();
     if (!gen) return;
-    dawnHdriRequested = true;
+    dawnHdriWanted = true;
+    dawnHdriInFlight = true;
     gen.compileEquirectangularShader();
     const g = iblGen;
     loader.load(
@@ -174,7 +199,10 @@ export function createIblManager({
           hdr.dispose();
           return;
         }
-        dawnHdriReady = true;
+        dawnHdriInFlight = false;
+        dawnHdriSettled = true;
+        dawnHdriFailedAttempts = 0;
+        dawnHdriRetryAfterMs = 0;
         const activeGen = ensurePmremGen();
         if (!activeGen) {
           hdr.dispose();
@@ -194,18 +222,35 @@ export function createIblManager({
       undefined,
       () => {
         if (isPageDisposed() || g !== iblGen) return;
-        dawnHdriReady = true;
-        releaseCompletedGeneratorAndFallback();
+        dawnHdriInFlight = false;
+        dawnHdriFailedAttempts += 1;
+        dawnHdriRetryAfterMs = now() + HDRI_LOAD_RETRY_COOLDOWN_MS * dawnHdriFailedAttempts;
+        if (dawnHdriFailedAttempts > HDRI_LOAD_MAX_RETRIES) {
+          dawnHdriSettled = true;
+          releaseCompletedGeneratorAndFallback();
+        }
       },
     );
   }
 
   function ensureSunriseHdri(): void {
-    if (isSoftwareWebGL || sunriseHdriRequested || isPageDisposed() || !loader || !renderer) return;
+    if (
+      isSoftwareWebGL ||
+      sunriseHdriInFlight ||
+      envSunriseTex ||
+      sunriseHdriFailedAttempts > HDRI_LOAD_MAX_RETRIES ||
+      now() < sunriseHdriRetryAfterMs ||
+      isPageDisposed() ||
+      !loader ||
+      !renderer
+    ) {
+      return;
+    }
     ensureFallbackIbl();
     const gen = ensurePmremGen();
     if (!gen) return;
-    sunriseHdriRequested = true;
+    sunriseHdriWanted = true;
+    sunriseHdriInFlight = true;
     gen.compileEquirectangularShader();
     const g = iblGen;
     loader.load(
@@ -215,7 +260,10 @@ export function createIblManager({
           hdr.dispose();
           return;
         }
-        sunriseHdriDone = true;
+        sunriseHdriInFlight = false;
+        sunriseHdriSettled = true;
+        sunriseHdriFailedAttempts = 0;
+        sunriseHdriRetryAfterMs = 0;
         const activeGen = ensurePmremGen();
         if (!activeGen) {
           hdr.dispose();
@@ -230,8 +278,13 @@ export function createIblManager({
       undefined,
       () => {
         if (isPageDisposed() || g !== iblGen) return;
-        sunriseHdriDone = true;
-        releaseCompletedGeneratorAndFallback();
+        sunriseHdriInFlight = false;
+        sunriseHdriFailedAttempts += 1;
+        sunriseHdriRetryAfterMs = now() + HDRI_LOAD_RETRY_COOLDOWN_MS * sunriseHdriFailedAttempts;
+        if (sunriseHdriFailedAttempts > HDRI_LOAD_MAX_RETRIES) {
+          sunriseHdriSettled = true;
+          releaseCompletedGeneratorAndFallback();
+        }
       },
     );
   }
@@ -280,13 +333,17 @@ export function createIblManager({
 
   function rebuildAfterContextRestore(): void {
     iblGen += 1;
-    const wantDawn = dawnHdriRequested;
-    const wantSunrise = sunriseHdriRequested;
+    const wantDawn = dawnHdriWanted;
+    const wantSunrise = sunriseHdriWanted;
     disposeRts();
-    dawnHdriRequested = false;
-    dawnHdriReady = false;
-    sunriseHdriRequested = false;
-    sunriseHdriDone = false;
+    dawnHdriInFlight = false;
+    dawnHdriSettled = false;
+    dawnHdriFailedAttempts = 0;
+    dawnHdriRetryAfterMs = 0;
+    sunriseHdriInFlight = false;
+    sunriseHdriSettled = false;
+    sunriseHdriFailedAttempts = 0;
+    sunriseHdriRetryAfterMs = 0;
     envSwapState.activeKey = 'fallback';
     envSwapState.swapMul = 1.0;
     if (scene) scene.environmentRotation.y = 0.0;
@@ -298,10 +355,16 @@ export function createIblManager({
   function dispose(): void {
     iblGen += 1;
     disposeRts();
-    dawnHdriRequested = false;
-    dawnHdriReady = false;
-    sunriseHdriRequested = false;
-    sunriseHdriDone = false;
+    dawnHdriWanted = false;
+    dawnHdriInFlight = false;
+    dawnHdriSettled = false;
+    dawnHdriFailedAttempts = 0;
+    dawnHdriRetryAfterMs = 0;
+    sunriseHdriWanted = false;
+    sunriseHdriInFlight = false;
+    sunriseHdriSettled = false;
+    sunriseHdriFailedAttempts = 0;
+    sunriseHdriRetryAfterMs = 0;
     envSwapState.activeKey = 'fallback';
     envSwapState.swapMul = 1.0;
     if (scene) {
@@ -315,7 +378,7 @@ export function createIblManager({
     ensureSunriseHdri,
     syncEnvironmentForSlot,
     rebuildAfterContextRestore,
-    isDawnReady: () => dawnHdriReady,
+    isDawnReady: () => Boolean(envDawnTex),
     isSunriseReady: () => Boolean(envSunriseTex),
     getActiveKey: () => envSwapState.activeKey,
     dispose,

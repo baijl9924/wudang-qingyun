@@ -438,6 +438,90 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     expect(healthy.getCloseCount()).toBe(1);
   });
 
+  it('retries transiently failed act1 stem with immediate cooldown, bounded retries, and generation guard', async () => {
+    let act1Attempts = 0;
+    let failAct1 = true;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      if (url.includes('oss_act1_ripples')) {
+        act1Attempts += 1;
+        if (failAct1) {
+          return {
+            ok: false,
+            async arrayBuffer() {
+              return new ArrayBuffer(0);
+            },
+          };
+        }
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+    const flushAsync = async () => {
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+    };
+
+    // 1. Landing failure in startScene3D arms cooldown immediately (no 16ms immediate re-request)
+    await engine.startScene3D({ fadeSec: 0.2, playEntryBell: false, currentP: 0.05 });
+    expect(act1Attempts).toBe(1);
+    expect(engine.getDiagnostics().activeLoops).not.toContain('act1');
+
+    for (let i = 0; i < 5; i++) {
+      engine.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: i * 0.016 });
+    }
+    await flushAsync();
+    expect(act1Attempts).toBe(1);
+
+    // 2. After 4s cooldown -> retry 1 fails -> arms 8s backoff; after 8s -> retry 2 succeeds!
+    await vi.advanceTimersByTimeAsync(4001);
+    engine.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: 5 });
+    await flushAsync();
+    expect(act1Attempts).toBe(2);
+    expect(engine.getDiagnostics().activeLoops).not.toContain('act1');
+
+    // Inside 8s backoff -> no refetch
+    await vi.advanceTimersByTimeAsync(4000);
+    engine.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: 9 });
+    await flushAsync();
+    expect(act1Attempts).toBe(2);
+
+    // After 8s backoff -> succeeds and starts act1 loop cleanly
+    failAct1 = false;
+    await vi.advanceTimersByTimeAsync(4001);
+    engine.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: 13 });
+    await flushAsync();
+    expect(act1Attempts).toBe(3);
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act1');
+    expect(engine.getDiagnostics().activeLoops).toContain('act1');
+    engine.dispose();
+
+    // 3. Permanent failure caps retries at MAX_ACT1_RETRIES (3 retries = 4 total attempts, no infinite polling)
+    act1Attempts = 0;
+    failAct1 = true;
+    const handle2 = createFakeAudioContext(44100);
+    const engine2 = createSpatialAudioEngine({
+      createAudioContext: () => handle2.ctx,
+      fetchFn,
+    });
+    await engine2.startScene3D({ fadeSec: 0.2, playEntryBell: false, currentP: 0.05 });
+    for (let step = 0; step < 8; step++) {
+      await vi.advanceTimersByTimeAsync(20000);
+      engine2.updateScene3DMix({ currentP: 0.05, altitudeM: 220, elapsedSec: step * 20 });
+      await flushAsync();
+    }
+    expect(act1Attempts).toBe(4);
+    expect(engine2.getDiagnostics().activeLoops).not.toContain('act1');
+    engine2.dispose();
+  });
+
   it('fetches clean asset URLs without ?v= query strings and deduplicates buffer loading', async () => {
     const fetchedUrls: string[] = [];
     const handle = createFakeAudioContext();

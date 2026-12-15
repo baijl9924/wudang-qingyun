@@ -1246,6 +1246,117 @@ describe('sanctuary deep module', () => {
     expect(pendingKitOnLoad).toHaveLength(3);
   });
 
+  it('retries ming_arch_kit after transient failures, cancels retry timers on dispose, and enforces post-exhaustion cooldown', () => {
+    vi.useFakeTimers();
+    try {
+      disposeMingArchKit();
+      vi.stubGlobal('window', { location: { protocol: 'https:' } });
+      vi.stubGlobal('fetch', vi.fn());
+
+      const attempts: Array<{
+        onLoad: (gltf: GLTF) => void;
+        onError: (err: unknown) => void;
+      }> = [];
+      vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(
+        (url, onLoad, _onProgress, onError) => {
+          if (url.includes('ming_arch_kit.glb')) {
+            attempts.push({ onLoad, onError: onError as (err: unknown) => void });
+          }
+        },
+      );
+
+      const buildKitGltf = () => {
+        const root = new THREE.Group();
+        const geos: THREE.BufferGeometry[] = [];
+        for (const name of [
+          'dougong',
+          'chiwen',
+          'lotus_finial',
+          'palace_lantern_frame',
+          'palace_lantern_core',
+          'cloud_bridge_step',
+        ]) {
+          const geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+          vi.spyOn(geo, 'dispose');
+          geos.push(geo);
+          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+          mesh.name = name;
+          root.add(mesh);
+        }
+        return { gltf: { scene: root } as unknown as GLTF, geos };
+      };
+
+      const scene = new THREE.Scene();
+      const { loadTex } = createStubTexLoader();
+      const fogAct1 = new THREE.Color(0x2e4552);
+      const materials = createSanctuaryMaterials({
+        scene,
+        loadTex,
+        fogAct1,
+        maxAniso: 4,
+        isMobile: false,
+      });
+      buildTerrace12Architecture({ scene, fogAct1, materials });
+      expect(attempts).toHaveLength(1);
+
+      // Two transient failures retry with 5s then 10s backoff; third succeeds and delivers to queued listeners
+      attempts[0]?.onError(new Error('network blip'));
+      vi.advanceTimersByTime(4999);
+      expect(attempts).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(attempts).toHaveLength(2);
+
+      attempts[1]?.onError(new Error('cdn hiccup'));
+      vi.advanceTimersByTime(9999);
+      expect(attempts).toHaveLength(2);
+      vi.advanceTimersByTime(1);
+      expect(attempts).toHaveLength(3);
+
+      const payload = buildKitGltf();
+      attempts[2]?.onLoad(payload.gltf);
+      disposeMingArchKit();
+      for (const geo of payload.geos) {
+        expect(geo.dispose).toHaveBeenCalledTimes(1);
+      }
+
+      // Exhausting all 3 attempts enforces a 30s post-exhaustion cooldown before a fresh subscription restarts loading
+      attempts.length = 0;
+      const scene2 = new THREE.Scene();
+      const mats2 = createSanctuaryMaterials({
+        scene: scene2,
+        loadTex,
+        fogAct1,
+        maxAniso: 4,
+        isMobile: false,
+      });
+      buildTerrace12Architecture({ scene: scene2, fogAct1, materials: mats2 });
+      expect(attempts).toHaveLength(1);
+      attempts[0]?.onError(new Error('fail 1'));
+      vi.advanceTimersByTime(5000);
+      attempts[1]?.onError(new Error('fail 2'));
+      vi.advanceTimersByTime(10000);
+      attempts[2]?.onError(new Error('fail 3'));
+      expect(attempts).toHaveLength(3);
+
+      // Inside 30s cooldown: a new subscription does NOT immediately re-hammer
+      buildTerrace12Architecture({ scene: new THREE.Scene(), fogAct1, materials: mats2 });
+      expect(attempts).toHaveLength(3);
+
+      // After 30s cooldown: a new subscription cleanly starts a fresh cycle, and dispose cancels pending retries
+      vi.advanceTimersByTime(30000);
+      buildTerrace12Architecture({ scene: new THREE.Scene(), fogAct1, materials: mats2 });
+      expect(attempts).toHaveLength(4);
+      attempts[3]?.onError(new Error('fail 4'));
+      disposeMingArchKit();
+      vi.advanceTimersByTime(60000);
+      expect(attempts).toHaveLength(4);
+    } finally {
+      disposeMingArchKit();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps Act 2 rear cliffShoulderL/R clear of the central doorway axis and fades them out over camZ -81 -> -90', () => {
     vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(() => {
       return new THREE.Texture();

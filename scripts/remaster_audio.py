@@ -148,6 +148,22 @@ def measure_ebur128(path):
     )
 
 
+# EBU R128 integrated loudness at/below this is the absolute-gate floor
+# (ffmpeg reports -70 LUFS for digital silence), not a real programme:
+# applying target-minus-measured gain there would amplify the noise floor
+# by 50+ dB and overwrite a good asset with loud hiss while reporting success.
+MIN_MEASURABLE_LUFS = -60.0
+
+
+def require_measurable_loudness(cur_i, src_path):
+    if cur_i <= MIN_MEASURABLE_LUFS:
+        raise ValueError(
+            f'{src_path}: measured {cur_i:.1f} LUFS (silence/noise floor); '
+            'refusing to apply makeup gain or overwrite the destination. '
+            'Check that the source file is the intended, non-silent original.'
+        )
+
+
 def _estimate_true_peak(audio):
     if signal is not None:
         up = signal.resample_poly(audio, 4, 1, axis=0)
@@ -247,6 +263,7 @@ def remaster_soundtrack(src_path, dst_path, semitones, target_lufs=-16.0,
         trim_wav = os.path.join(tmp, 'trimmed.wav')
         write_wav_stereo(trim_wav, trimmed, sr)
         cur_i, cur_tp, _ = measure_ebur128(trim_wav)
+        require_measurable_loudness(cur_i, src_path)
 
         # Pure linear gain adjustment (preserves 100% organic dynamics, zero pumping!)
         gain_db = target_lufs - cur_i
@@ -360,6 +377,7 @@ def remaster_ambience(src_path, dst_path, trim_start, trim_end, crossfade_sec,
         tmp_wav = os.path.join(tmp, 'loop.wav')
         write_wav_stereo(tmp_wav, looped, sr)
         cur_i, _, _ = measure_ebur128(tmp_wav)
+        require_measurable_loudness(cur_i, src_path)
         looped = soft_true_peak_limit(looped * (10.0 ** ((target_lufs - cur_i) / 20.0)), ceiling_db=target_tp)
 
         write_wav_stereo(tmp_wav, looped, sr)

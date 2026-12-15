@@ -12,6 +12,8 @@ import { createAppEventBus } from './event-bus';
 import type { MirrorWaterSystem } from '../packages/water';
 import {
   DAWN_HDRI_URL,
+  HDRI_LOAD_MAX_RETRIES,
+  HDRI_LOAD_RETRY_COOLDOWN_MS,
   SUNRISE_HDRI_URL,
   bindWebGLContextRecovery,
   createIblManager,
@@ -1508,5 +1510,105 @@ describe('src/app/journey-controller & opening-adapter — Epilogue regressions'
     expect(fallbackDisposes[1]).not.toHaveBeenCalled();
 
     ibl.dispose();
+  });
+
+  it('retries failed HDRI loads with bounded backoff, keeps isDawnReady() false on failure, and releases PMREM when settled', () => {
+    type LoadAttempt = {
+      onLoad: (tex: THREE.DataTexture) => void;
+      onError?: (err: unknown) => void;
+    };
+    const attempts = new Map<string, LoadAttempt[]>();
+    const mockLoader: HdrLoaderLike = {
+      load(url, onLoad, _onProgress, onError) {
+        const list = attempts.get(url) ?? [];
+        list.push({ onLoad, onError });
+        attempts.set(url, list);
+      },
+    };
+    const fakeFallbackTex = new THREE.Texture();
+    const fakeDawnTex = new THREE.Texture();
+    const pmremDispose = vi.fn();
+    const makeRt = (tex: THREE.Texture): THREE.WebGLRenderTarget =>
+      ({ texture: tex, dispose: vi.fn() }) as unknown as THREE.WebGLRenderTarget;
+    const mockPmrem: PmremGeneratorLike = {
+      fromScene: vi.fn(() => makeRt(fakeFallbackTex)),
+      fromEquirectangular: vi.fn(() => makeRt(fakeDawnTex)),
+      compileEquirectangularShader: vi.fn(),
+      dispose: pmremDispose,
+    };
+
+    let nowMs = 1_000;
+    const scene = new THREE.Scene();
+    const ibl = createIblManager({
+      renderer: {} as THREE.WebGLRenderer,
+      scene,
+      hdrLoader: mockLoader,
+      createPmremGenerator: () => mockPmrem,
+      now: () => nowMs,
+    });
+    const dawnAttempts = () => attempts.get(DAWN_HDRI_URL) ?? [];
+    const sunriseAttempts = () => attempts.get(SUNRISE_HDRI_URL) ?? [];
+
+    // Dawn fails twice, respects growing cooldown (5s, 10s), then lands on attempt 3
+    ibl.ensureDawnHdri();
+    expect(dawnAttempts()).toHaveLength(1);
+    dawnAttempts()[0]?.onError?.(new Error('transient CDN failure'));
+    expect(ibl.isDawnReady()).toBe(false);
+    expect(scene.environment).toBe(fakeFallbackTex);
+
+    nowMs += HDRI_LOAD_RETRY_COOLDOWN_MS - 1;
+    ibl.ensureDawnHdri();
+    expect(dawnAttempts()).toHaveLength(1);
+
+    nowMs += 1;
+    ibl.ensureDawnHdri();
+    expect(dawnAttempts()).toHaveLength(2);
+    dawnAttempts()[1]?.onError?.(new Error('still failing'));
+
+    nowMs += HDRI_LOAD_RETRY_COOLDOWN_MS * 2 - 1;
+    ibl.ensureDawnHdri();
+    expect(dawnAttempts()).toHaveLength(2);
+
+    nowMs += 1;
+    ibl.ensureDawnHdri();
+    expect(dawnAttempts()).toHaveLength(3);
+    const dawnHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    dawnAttempts()[2]?.onLoad(dawnHdr);
+    expect(ibl.isDawnReady()).toBe(true);
+    expect(ibl.getActiveKey()).toBe('dawn');
+    expect(scene.environment).toBe(fakeDawnTex);
+    expect(pmremDispose).not.toHaveBeenCalled();
+
+    // Sunrise exhausts retries -> stops requesting, stays isSunriseReady() === false, and releases PMREM
+    ibl.ensureSunriseHdri();
+    for (let i = 0; i <= HDRI_LOAD_MAX_RETRIES; i += 1) {
+      sunriseAttempts().at(-1)?.onError?.(new Error('permanent failure'));
+      nowMs += HDRI_LOAD_RETRY_COOLDOWN_MS * 10;
+      ibl.ensureSunriseHdri();
+    }
+    expect(sunriseAttempts()).toHaveLength(1 + HDRI_LOAD_MAX_RETRIES);
+    expect(ibl.isSunriseReady()).toBe(false);
+    expect(pmremDispose).toHaveBeenCalledTimes(1);
+
+    ibl.dispose();
+
+    // Verify Dawn also keeps isDawnReady() === false even after exhausting retries
+    attempts.clear();
+    const iblFailDawn = createIblManager({
+      renderer: {} as THREE.WebGLRenderer,
+      scene: new THREE.Scene(),
+      hdrLoader: mockLoader,
+      createPmremGenerator: () => mockPmrem,
+      now: () => nowMs,
+    });
+    iblFailDawn.ensureDawnHdri();
+    for (let i = 0; i <= HDRI_LOAD_MAX_RETRIES; i += 1) {
+      dawnAttempts().at(-1)?.onError?.(new Error('permanent dawn failure'));
+      nowMs += HDRI_LOAD_RETRY_COOLDOWN_MS * 10;
+      iblFailDawn.ensureDawnHdri();
+    }
+    expect(dawnAttempts()).toHaveLength(1 + HDRI_LOAD_MAX_RETRIES);
+    expect(iblFailDawn.isDawnReady()).toBe(false);
+    iblFailDawn.dispose();
   });
 });

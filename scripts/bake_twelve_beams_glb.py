@@ -14,7 +14,7 @@ Historical & Architectural Note:
   of the full pavilion.
 
 Zero external 3D dependencies — pure NumPy + standard library glTF 2.0 binary writer.
-Outputs: <repo>/public/twelve_beams_baked.glb
+Outputs: <repo>/public/models/twelve_beams_baked.glb
 """
 
 import json
@@ -24,7 +24,7 @@ import struct
 from pathlib import Path
 import numpy as np
 
-OUT_PATH = str(Path(__file__).resolve().parent.parent / "public" / "twelve_beams_baked.glb")
+OUT_PATH = str(Path(__file__).resolve().parent.parent / "public" / "models" / "twelve_beams_baked.glb")
 
 
 class MeshBuilder:
@@ -878,6 +878,7 @@ def export_glb(nodes, out_path):
         json_bytes += b" "
 
     total_len = 12 + 8 + len(json_bytes) + 8 + len(bin_chunks)
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "wb") as f:
         f.write(struct.pack("<III", 0x46546C67, 2, total_len))          # glTF header
         f.write(struct.pack("<II", len(json_bytes), 0x4E4F534A))        # JSON chunk

@@ -426,6 +426,53 @@ export function createSpatialAudioEngine(
     });
   }
 
+  const MAX_ACT1_RETRIES = 3;
+  const ACT1_RETRY_COOLDOWN_MS = 4000;
+
+  function ensureAct1Track(): void {
+    if (!state.ctx || !state.soundOn || state.sceneMode !== 'scene3d') return;
+    if (state.buffers.act1) {
+      state.act1RetryAttempts = 0;
+      state.act1RetryAfter = 0;
+      if (state.targetMusicKey === 'act1' && !state.loops.act1) {
+        ensureLoop(state, 'act1', EPS_FLOOR);
+      }
+      return;
+    }
+    if (
+      state.loadPromises.act1 ||
+      state.act1RetryAttempts >= MAX_ACT1_RETRIES ||
+      getNowMs() < state.act1RetryAfter
+    ) {
+      return;
+    }
+    state.act1RetryAttempts += 1;
+    const reqGen = state.actSwitchGen;
+    void loadBuffer(state, 'act1').then((buf) => {
+      if (!buf) {
+        if (state.ctx) {
+          state.act1RetryAfter =
+            getNowMs() + ACT1_RETRY_COOLDOWN_MS * (state.act1RetryAttempts + 1);
+        }
+        return;
+      }
+      state.act1RetryAttempts = 0;
+      state.act1RetryAfter = 0;
+      if (
+        !state.ctx ||
+        !state.soundOn ||
+        state.sceneMode !== 'scene3d' ||
+        reqGen !== state.actSwitchGen ||
+        state.targetMusicKey !== 'act1' ||
+        state.loops.act1
+      ) {
+        return;
+      }
+      ensureLoop(state, 'act1', EPS_FLOOR);
+      if (state.lastMixArgs) updateScene3DMix(state.lastMixArgs);
+    });
+  }
+
   function ensureAct3Track(): Promise<AudioBufferLike | null> | void {
     return ensureActTrack('act3', 0.5, 0.48, true);
   }
@@ -494,6 +541,10 @@ export function createSpatialAudioEngine(
             ? 'act23'
             : 'act1';
     state.targetMusicKey = resolvedMusicKey;
+    if (resolvedMusicKey === 'act1') {
+      state.act1RetryAttempts = 0;
+      state.act1RetryAfter = 0;
+    }
 
     try {
       ensureContext(state);
@@ -527,6 +578,9 @@ export function createSpatialAudioEngine(
       }
 
       const mainLoop = ensureLoop(state, primaryMusic, EPS_FLOOR);
+      if (primaryMusic === 'act1' && !state.buffers.act1) {
+        state.act1RetryAfter = getNowMs() + ACT1_RETRY_COOLDOWN_MS;
+      }
       const ambLoop = primaryAmb ? ensureLoop(state, primaryAmb, EPS_FLOOR) : null;
 
       if (state.loops.prologue) stopLoop(state, 'prologue', Math.max(0.8, fadeSec));
@@ -639,11 +693,20 @@ export function createSpatialAudioEngine(
     if (!state.bootstrappingScene3D && (modeChanged || desiredPrimary !== state.targetMusicKey)) {
       state.targetMusicKey = desiredPrimary;
       state.actSwitchGen += 1;
+      if (desiredPrimary === 'act1') {
+        state.act1RetryAttempts = 0;
+        state.act1RetryAfter = 0;
+      }
       const switchGen = state.actSwitchGen;
       if (!state.loops[desiredPrimary]) {
         loadBuffer(state, desiredPrimary).then((buf) => {
+          if (!buf) {
+            if (desiredPrimary === 'act1' && state.ctx && switchGen === state.actSwitchGen) {
+              state.act1RetryAfter = getNowMs() + ACT1_RETRY_COOLDOWN_MS;
+            }
+            return;
+          }
           if (
-            !buf ||
             !state.ctx ||
             !state.soundOn ||
             switchGen !== state.actSwitchGen ||
@@ -657,6 +720,10 @@ export function createSpatialAudioEngine(
           if (state.lastMixArgs) updateScene3DMix(state.lastMixArgs);
         });
       }
+    }
+
+    if (!state.bootstrappingScene3D && desiredPrimary === 'act1' && !state.loops.act1) {
+      ensureAct1Track();
     }
 
     if (
