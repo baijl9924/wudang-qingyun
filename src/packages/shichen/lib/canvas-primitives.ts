@@ -5,6 +5,7 @@
  */
 
 export {
+  computePostcardFrontLayout,
   createOffscreenCanvas,
   drawAuspiciousCloud,
   drawCornerFret,
@@ -17,6 +18,7 @@ export {
   makeGoldFoilGradient,
   tracePalaceWindowPath,
 } from './canvas-textures';
+export type { PostcardFrontLayout } from './canvas-textures';
 
 export {
   NO_HEAD_PUNCT,

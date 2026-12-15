@@ -201,6 +201,78 @@ export function getBackPaperTile(palId: string): CanvasSurfaceLike | null {
   return tile;
 }
 
+export interface PostcardFrontLayout {
+  readonly sc: number;
+  readonly m: number;
+  readonly m2: number;
+  readonly fSize: number;
+  readonly fOff: number;
+  readonly wx: number;
+  readonly wy: number;
+  readonly ww: number;
+  readonly wh: number;
+  readonly wCut: number;
+  readonly rLeft: number;
+  readonly rRight: number;
+  readonly rCx: number;
+  readonly cartW: number;
+  readonly cartH: number;
+  readonly cartX: number;
+  readonly cartY: number;
+  readonly sealSize: number;
+  readonly sealX: number;
+  readonly sealY: number;
+}
+
+/**
+ * Single source of truth for the 3:2 postcard front geometry (shared by the 2D Canvas
+ * renderer and the 3D Vitrine foil roughness mask so specular zones never drift).
+ */
+export function computePostcardFrontLayout(W: number, H: number): PostcardFrontLayout {
+  const sc = W / 1440;
+  const m = Math.round(30 * sc);
+  const m2 = m + Math.round(10 * sc);
+  const fSize = Math.round(44 * sc);
+  const fOff = m + Math.round(14 * sc);
+  const wx = m + Math.round(42 * sc);
+  const wy = m + Math.round(44 * sc);
+  const ww = Math.round(W * 0.678);
+  const wh = H - m * 2 - Math.round(112 * sc);
+  const wCut = Math.round(44 * sc);
+  const rLeft = wx + ww + Math.round(36 * sc);
+  const rRight = W - m - Math.round(32 * sc);
+  const rCx = (rLeft + rRight) * 0.5;
+  const cartW = Math.round(88 * sc);
+  const cartH = Math.round(310 * sc);
+  const cartX = rCx - cartW * 0.5;
+  const cartY = wy + Math.round(52 * sc);
+  const sealSize = Math.round(88 * sc);
+  const sealX = rCx - sealSize * 0.5;
+  const sealY = wy + wh - sealSize - Math.round(34 * sc);
+  return {
+    sc,
+    m,
+    m2,
+    fSize,
+    fOff,
+    wx,
+    wy,
+    ww,
+    wh,
+    wCut,
+    rLeft,
+    rRight,
+    rCx,
+    cartW,
+    cartH,
+    cartX,
+    cartY,
+    sealSize,
+    sealX,
+    sealY,
+  };
+}
+
 export function tracePalaceWindowPath(
   ctx: Canvas2DContextLike,
   x: number,

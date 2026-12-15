@@ -3,6 +3,11 @@
  */
 
 import * as THREE from 'three';
+import {
+  computePostcardFrontLayout,
+  drawFourCornerFrets,
+  tracePalaceWindowPath,
+} from '../lib/canvas-primitives';
 
 export interface EaselAndPaperMaps {
   readonly walnutBump: THREE.CanvasTexture | null;
@@ -141,36 +146,46 @@ export function createEaselAndPaperMaps(): EaselAndPaperMaps {
     ctx.putImageData(img, 0, 0);
   });
 
-  // 3. Front lacquer-brocade + gilded foil-zone roughness map (3:2 matching 1440×960 layout)
-  const frontFoilRough = mkTex(360, 240, 1, 1, (ctx, w, h) => {
-    // Velvety damask cotton brocade base (~0.56 roughness)
-    ctx.fillStyle = 'rgb(144,144,144)';
+  // 3. Front lacquer-brocade + gilded foil-zone roughness map (exact 3:2 shared layout)
+  const frontFoilRough = mkTex(720, 480, 1, 1, (ctx, w, h) => {
+    const { sc, m, fSize, fOff, wx, wy, ww, wh, wCut, cartX, cartY, cartW, cartH } =
+      computePostcardFrontLayout(w, h);
+
+    // Velvety damask cotton brocade base (~0.61 roughness)
+    ctx.fillStyle = 'rgb(156,156,156)';
     ctx.fillRect(0, 0, w, h);
 
-    // Satin photographic palace window zone on left (~0.28 roughness)
-    ctx.fillStyle = 'rgb(72,72,72)';
-    ctx.fillRect(w * 0.058, h * 0.09, w * 0.628, h * 0.81);
+    // Satin photographic palace window zone on left (~0.36 roughness, exact chamfered path)
+    ctx.fillStyle = 'rgb(92,92,92)';
+    tracePalaceWindowPath(ctx, wx, wy, ww, wh, wCut);
+    ctx.fill();
 
-    // Gleaming hot-stamped gold-foil borders, palace window bezel & right plaque (~0.16 roughness)
-    ctx.strokeStyle = 'rgb(40,40,40)';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(w * 0.026, h * 0.038, w * 0.948, h * 0.924);
-    ctx.lineWidth = 4;
-    ctx.strokeRect(w * 0.056, h * 0.088, w * 0.632, h * 0.814);
+    // Brushed gold-foil outer frame & palace window bezel (~0.27 roughness, no dark studio blotches)
+    const foilStroke = 'rgb(68,68,68)';
+    ctx.strokeStyle = foilStroke;
+    ctx.lineWidth = Math.max(1.5, 3.0 * sc);
+    ctx.strokeRect(m, m, w - m * 2, h - m * 2);
 
-    // Vertical embossed gold title plaque & cloud emblem on right panel
-    ctx.strokeStyle = 'rgb(38,38,38)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(w * 0.768, h * 0.145, w * 0.072, h * 0.36);
+    ctx.lineWidth = Math.max(1.8, 3.6 * sc);
+    tracePalaceWindowPath(ctx, wx, wy, ww, wh, wCut);
+    ctx.stroke();
 
-    // Corner fret gold accents
-    ctx.fillStyle = 'rgb(42,42,42)';
-    const cw = w * 0.048;
-    const ch = h * 0.072;
-    ctx.fillRect(w * 0.022, h * 0.032, cw, ch);
-    ctx.fillRect(w * 0.978 - cw, h * 0.032, cw, ch);
-    ctx.fillRect(w * 0.022, h * 0.968 - ch, cw, ch);
-    ctx.fillRect(w * 0.978 - cw, h * 0.968 - ch, cw, ch);
+    // Vertical embossed gold title plaque border (aligned pixel-for-pixel with renderPostcardFront)
+    ctx.strokeStyle = 'rgb(64,64,64)';
+    ctx.lineWidth = Math.max(1.6, 3.2 * sc);
+    ctx.strokeRect(cartX, cartY, cartW, cartH);
+
+    // Four corner frets traced as crisp hairlines (never solid corner fill squares)
+    drawFourCornerFrets(
+      ctx,
+      fOff,
+      fOff,
+      w - fOff,
+      h - fOff,
+      fSize,
+      foilStroke,
+      Math.max(1.2, 2.2 * sc),
+    );
   });
 
   return { walnutBump, walnutRough, paperBump, frontFoilRough };

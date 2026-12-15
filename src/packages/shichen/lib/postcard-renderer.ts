@@ -24,6 +24,7 @@ import {
 import { computeDaoistTimestamp, getCardSeed } from './daoist-calendar';
 import {
   NO_HEAD_PUNCT,
+  computePostcardFrontLayout,
   createOffscreenCanvas,
   drawAuspiciousCloud,
   drawCircularPostmark,
@@ -116,7 +117,27 @@ export function renderPostcardFront(
   const pal = resolveLacquerPalette(config.paletteId ?? ed.paletteId);
   const daoist = config.daoist ?? computeDaoistTimestamp(new Date(), ed.hexChar);
   const seed = getCardSeed(config);
-  const sc = W / 1440;
+  const layout = computePostcardFrontLayout(W, H);
+  const {
+    sc,
+    m,
+    m2,
+    fSize,
+    fOff,
+    wx,
+    wy,
+    ww,
+    wh,
+    wCut,
+    rCx,
+    cartW,
+    cartH,
+    cartX,
+    cartY,
+    sealSize,
+    sealX,
+    sealY,
+  } = layout;
 
   const bg = ctx.createRadialGradient(W * 0.34, H * 0.38, W * 0.06, W * 0.52, H * 0.5, W * 0.82);
   bg.addColorStop(0, pal.bgTop);
@@ -134,20 +155,16 @@ export function renderPostcardFront(
     ctx.restore();
   }
 
-  const m = Math.round(30 * sc);
   const goldGrad = makeGoldFoilGradient(ctx, 0, 0, W, H, pal);
   ctx.save();
   ctx.strokeStyle = goldGrad;
   ctx.lineWidth = Math.max(2.0, 2.6 * sc);
   ctx.strokeRect(m, m, W - m * 2, H - m * 2);
 
-  const m2 = m + Math.round(10 * sc);
   ctx.strokeStyle = 'rgba(235, 198, 122, 0.45)';
   ctx.lineWidth = Math.max(1.0, 1.1 * sc);
   ctx.strokeRect(m2, m2, W - m2 * 2, H - m2 * 2);
 
-  const fSize = Math.round(44 * sc);
-  const fOff = m + Math.round(14 * sc);
   drawFourCornerFrets(
     ctx,
     fOff,
@@ -159,12 +176,6 @@ export function renderPostcardFront(
     Math.max(1.5, 1.8 * sc),
   );
   ctx.restore();
-
-  const wx = m + Math.round(42 * sc);
-  const wy = m + Math.round(44 * sc);
-  const ww = Math.round(W * 0.678);
-  const wh = H - m * 2 - Math.round(112 * sc);
-  const wCut = Math.round(44 * sc);
 
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.56)';
@@ -244,10 +255,6 @@ export function renderPostcardFront(
   ctx.fillText(`ALT ${ed.alt}M  ·  ${ed.coords}`, wx + ww - Math.round(14 * sc), capY);
   ctx.restore();
 
-  const rLeft = wx + ww + Math.round(36 * sc);
-  const rRight = W - m - Math.round(32 * sc);
-  const rCx = (rLeft + rRight) * 0.5;
-
   ctx.save();
   const haloY = wy + Math.round(230 * sc);
   const haloR = Math.round(132 * sc);
@@ -263,10 +270,6 @@ export function renderPostcardFront(
   ctx.setLineDash([]);
   ctx.restore();
 
-  const cartW = Math.round(88 * sc);
-  const cartH = Math.round(310 * sc);
-  const cartX = rCx - cartW * 0.5;
-  const cartY = wy + Math.round(52 * sc);
   const plaqueGold = makeGoldFoilGradient(ctx, cartX, cartY, cartX + cartW, cartY + cartH, pal);
 
   ctx.save();
@@ -347,9 +350,6 @@ export function renderPostcardFront(
   );
   ctx.restore();
 
-  const sealSize = Math.round(88 * sc);
-  const sealX = rCx - sealSize * 0.5;
-  const sealY = wy + wh - sealSize - Math.round(34 * sc);
   drawAuspiciousCloud(
     ctx,
     rCx,

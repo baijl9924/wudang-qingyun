@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Canvas2DContextLike, CanvasGradientLike, CanvasSurfaceLike } from '../index';
 import { buildPostcardConfig, create3DPostcardExhibit } from '../mesh3d';
 
-function createMockCanvasSurface(): CanvasSurfaceLike {
+interface RecordedCanvas {
+  readonly surface: CanvasSurfaceLike;
+  readonly fillRects: Array<[number, number, number, number]>;
+  readonly strokeRects: Array<[number, number, number, number]>;
+}
+
+function createMockCanvasSurface(): RecordedCanvas {
+  const fillRects: Array<[number, number, number, number]> = [];
+  const strokeRects: Array<[number, number, number, number]> = [];
   const grad: CanvasGradientLike = { addColorStop() {} };
   const ctx: Canvas2DContextLike = {
     fillStyle: '#000000',
@@ -35,8 +43,12 @@ function createMockCanvasSurface(): CanvasSurfaceLike {
     clip() {},
     fill() {},
     stroke() {},
-    fillRect() {},
-    strokeRect() {},
+    fillRect(x: number, y: number, w: number, h: number) {
+      fillRects.push([x, y, w, h]);
+    },
+    strokeRect(x: number, y: number, w: number, h: number) {
+      strokeRects.push([x, y, w, h]);
+    },
     setLineDash() {},
     fillText() {},
     measureText(text: string) {
@@ -59,11 +71,15 @@ function createMockCanvasSurface(): CanvasSurfaceLike {
   };
 
   return {
-    width: 1440,
-    height: 960,
-    getContext(id: '2d') {
-      return id === '2d' ? ctx : null;
+    surface: {
+      width: 1440,
+      height: 960,
+      getContext(id: '2d') {
+        return id === '2d' ? ctx : null;
+      },
     },
+    fillRects,
+    strokeRects,
   };
 }
 
@@ -87,13 +103,18 @@ describe('shichen mesh3d entry point', () => {
     expect(cfg.daoist?.ke100Num).toBeGreaterThanOrEqual(1);
   });
 
-  it('creates a 3D postcard exhibit group safely with or without DOM canvas', () => {
+  it('creates a 3D postcard exhibit group safely with or without DOM canvas and aligns frontFoilRough with renderPostcardFront', () => {
     const headless = create3DPostcardExhibit('jinding_dawn');
     expect(headless.userData.isPostcardExhibit).toBe(true);
     expect(headless.children.length).toBe(5);
 
+    const canvases: RecordedCanvas[] = [];
     globalThis.document = {
-      createElement: () => createMockCanvasSurface(),
+      createElement: () => {
+        const rec = createMockCanvasSurface();
+        canvases.push(rec);
+        return rec.surface;
+      },
     } as unknown as Document;
 
     let redrawn = 0;
@@ -108,6 +129,29 @@ describe('shichen mesh3d entry point', () => {
     expect(exhibit.userData.isPostcardExhibit).toBe(true);
     expect(exhibit.children.length).toBe(5);
     expect(redrawn).toBe(1);
+
+    const roughCanvas = canvases.find((c) => c.surface.width === 720 && c.surface.height === 480);
+    const frontCanvas = canvases.find(
+      (c) => c.surface.width === 1440 && c.surface.height === 960 && c.strokeRects.length >= 4,
+    );
+    expect(roughCanvas).toBeDefined();
+    expect(frontCanvas).toBeDefined();
+
+    // Only the full-canvas brocade matte base uses fillRect; palace window uses chamfered path and corners use fret hairlines.
+    expect(roughCanvas!.fillRects).toEqual([[0, 0, 720, 480]]);
+
+    // Vertical plaque foil roughness border must match renderPostcardFront's plaque rect in normalized UV space.
+    const roughPlaque = roughCanvas!.strokeRects.find((r) => r[0] > 720 * 0.7);
+    const frontPlaque = frontCanvas!.strokeRects.find(
+      (r) => r[0] > 1440 * 0.7 && r[2] > 1440 * 0.055 && r[3] > 960 * 0.3,
+    );
+    expect(roughPlaque).toBeDefined();
+    expect(frontPlaque).toBeDefined();
+    expect(roughPlaque![0] / 720).toBeCloseTo(frontPlaque![0] / 1440, 2);
+    expect(roughPlaque![1] / 480).toBeCloseTo(frontPlaque![1] / 960, 2);
+    expect(roughPlaque![2] / 720).toBeCloseTo(frontPlaque![2] / 1440, 2);
+    expect(roughPlaque![3] / 480).toBeCloseTo(frontPlaque![3] / 960, 2);
+
     exhibit.userData.updateMotif('taizipo_redwall');
     expect(redrawn).toBe(2);
     exhibit.userData.markDisposed();
