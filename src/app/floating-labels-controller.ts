@@ -302,7 +302,9 @@ export function createFloatingLabelsController({
           continue;
         }
         const mp = cloudIp.MASTER_POS;
-        projVec.set(mp.x, mp.y + 4.5, mp.z);
+        // Pull inward into the open colonnade bay & below the dark wooden roof eave
+        // so the cue stays in the central sightline band beside the misty Taiji Master.
+        projVec.set(mp.x + 4.0, mp.y + 2.35, mp.z);
         maxDist = 44.0;
         minDist = 14.0;
       } else if (item.kind === 'taiji_cloud') {
@@ -363,7 +365,17 @@ export function createFloatingLabelsController({
           hideTag(item);
           continue;
         }
-        projVec.set(w.pos[0], w.pos[1] + w.h * 0.5 + (w.actId === 'act3' ? 0.16 : 0.44), w.pos[2]);
+        if (w.actId === 'act1') {
+          // Lower cleanly off the glazed roof eave onto the solid cinnabar wall above the window lintel
+          // and pull gently inward so Act 1 cues sit level with 云深见势 without clipping the altitude ruler.
+          projVec.set(w.pos[0] - 1.15, w.pos[1] + w.h * 0.5 - 0.58, w.pos[2]);
+        } else {
+          projVec.set(
+            w.pos[0],
+            w.pos[1] + w.h * 0.5 + (w.actId === 'act3' ? 0.16 : 0.44),
+            w.pos[2],
+          );
+        }
       } else {
         hideTag(item);
         continue;

@@ -522,6 +522,7 @@ body.epilogue-fading .bagua-cursor,
 }
 .fl-tag.is-live { pointer-events: auto; }
 .fl-tag:hover { filter: brightness(1.16); }
+.fl-tag.is-live:hover em { color: #fff6de; }
 .fl-tag:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
@@ -550,29 +551,45 @@ body.epilogue-fading .bagua-cursor,
 .fl-dot {
   position: relative;
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 6.5px;
+  height: 6.5px;
   border-radius: 50%;
-  background: #f0c978;
-  box-shadow: 0 0 8px rgba(240, 201, 120, 0.9);
+  background: #f5d48a;
+  box-shadow: 0 0 9px rgba(245, 212, 138, 0.92);
   flex-shrink: 0;
+}
+.fl-dot::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 212, 138, 0.42) 0%, rgba(245, 212, 138, 0.12) 55%, transparent 74%);
+  animation: flDotBreath 2.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  animation-play-state: paused;
+  pointer-events: none;
 }
 .fl-dot::after {
   content: "";
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 1px solid rgba(240, 201, 120, 0.85);
-  animation: flDotPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  border: 1.25px solid rgba(245, 212, 138, 0.9);
+  animation: flDotPulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   animation-play-state: paused;
+  pointer-events: none;
 }
+.fl-tag.is-live .fl-dot::before,
 .fl-tag.is-live .fl-dot::after {
   animation-play-state: running;
 }
+@keyframes flDotBreath {
+  0%, 100% { transform: scale(0.85); opacity: 0.38; }
+  50%      { transform: scale(1.38); opacity: 0.92; }
+}
 @keyframes flDotPulse {
-  0%   { transform: scale(0.75); opacity: 0.9; }
-  75%  { transform: scale(2.35); opacity: 0; }
-  100% { transform: scale(2.35); opacity: 0; }
+  0%   { transform: scale(0.75); opacity: 0.92; }
+  78%  { transform: scale(2.6); opacity: 0; }
+  100% { transform: scale(2.6); opacity: 0; }
 }
 
 /* Restrained Cloud-Sea IP Wonder Unlock Placard (Top-Right safe zone: clears central architecture, Feishu & Xuanwu) */
@@ -604,5 +621,6 @@ body.epilogue-fading .bagua-cursor,
   transform: translate3d(0, 0, 0);
 }
 @media (prefers-reduced-motion: reduce) {
+  .fl-dot::before,
   .fl-dot::after { animation: none !important; opacity: 0.45; }
 }

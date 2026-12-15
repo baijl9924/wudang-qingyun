@@ -2,7 +2,11 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SpatialAudioEngine } from '../packages/audio';
-import type { WindowEntry, ZixiaoRoyalPlaza } from '../packages/sanctuary';
+import type {
+  CloudIpApparitionsController,
+  WindowEntry,
+  ZixiaoRoyalPlaza,
+} from '../packages/sanctuary';
 import { TERRACE2_Y, WINDOWS, ZIXIAO_HOTSPOTS, redWallCenterX } from '../packages/topography';
 import type { MirrorWaterSystem } from '../packages/water';
 import { createAppEventBus } from './event-bus';
@@ -539,6 +543,91 @@ describe('src/app/hud-inspect-adapter — overlay modal priority & focus RAF cle
     // Second tick at identical camera pose must perform zero redundant transform writes
     adapter.updateFloatingArtworkLabels();
     expect(transformWrites).toBe(0);
+    adapter.dispose();
+  });
+
+  it('frames Act 1 floating cues inward below the roof eaves with explicit tap guidance', () => {
+    createHudDomFixture();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('hover: hover'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    store.state.route.currentP = 0.16;
+    const camera = new THREE.PerspectiveCamera(44.5, 1440 / 900, 0.15, 420);
+    camera.position.set(-0.38, 1.54, -16.8);
+    camera.lookAt(0.42, 1.8, -42.0);
+    camera.updateMatrixWorld();
+
+    const stepsWin = WINDOWS.find((w) => w.id === 'taizipo_steps')!;
+    const windowEntry: WindowEntry = {
+      win: stepsWin,
+      group: new THREE.Group(),
+      basePos: new THREE.Vector3(...stepsWin.pos),
+      normal: new THREE.Vector3(-1, 0, 0),
+      isPortal: true,
+      animVal: 1,
+    } as unknown as WindowEntry;
+
+    const masterVignette = new THREE.Group();
+    masterVignette.visible = true;
+    const cloudIp = {
+      MASTER_POS: new THREE.Vector3(-14.2, 1.45, -46.8),
+      masterVignette,
+      xuanwuMesh: null,
+      getXuanwuVisibility: () => 0,
+    } as unknown as CloudIpApparitionsController;
+
+    const adapter = createHudInspectAdapter({
+      store,
+      eventBus: createAppEventBus(),
+      camera,
+      renderer: { domElement: document.createElement('canvas') } as unknown as THREE.WebGLRenderer,
+      acts34: null,
+      zixiaoDiorama: null,
+      cloudIp,
+      artifactGroup: new THREE.Group(),
+      windowEntries: [windowEntry],
+      interactables: [],
+      raycaster: new THREE.Raycaster(),
+      mirrorWater: {} as MirrorWaterSystem,
+      wudangAudio: createStubAudio(),
+    });
+
+    adapter.updateFloatingArtworkLabels();
+
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('#floatLabels button'));
+    const masterBtn = buttons.find((b) => b.querySelector('em')?.textContent === '云深见势')!;
+    const stepsBtn = buttons.find((b) => b.querySelector('em')?.textContent === '一里四门')!;
+
+    expect(masterBtn.querySelector('small')?.textContent).toContain('轻点细赏孤崖云手');
+    expect(Number(masterBtn.style.opacity)).toBeGreaterThan(0.8);
+    expect(Number(stepsBtn.style.opacity)).toBeGreaterThan(0.8);
+
+    const parseXY = (transform: string): readonly [number, number] => {
+      const m = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px/.exec(transform);
+      return [Number(m?.[1]), Number(m?.[2])];
+    };
+    const [masterX, masterY] = parseXY(masterBtn.style.transform);
+    const [stepsX, stepsY] = parseXY(stepsBtn.style.transform);
+
+    // Pulled inward into the symmetrical corridor sightline band & lowered below the eaves
+    expect(masterX / 1440).toBeGreaterThan(0.19);
+    expect(masterX / 1440).toBeLessThan(0.32);
+    expect(masterY / 900).toBeGreaterThan(0.36);
+    expect(masterY / 900).toBeLessThan(0.48);
+
+    expect(stepsX / 1440).toBeGreaterThan(0.68);
+    expect(stepsX / 1440).toBeLessThan(0.8);
+    expect(stepsY / 900).toBeGreaterThan(0.32);
+    expect(stepsY / 900).toBeLessThan(0.44);
+
     adapter.dispose();
   });
 });
