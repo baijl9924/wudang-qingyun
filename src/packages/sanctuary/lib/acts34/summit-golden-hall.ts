@@ -17,6 +17,11 @@ import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 export const GOLDEN_HALL_WORLD_Z = -232.8;
 export const GOLDEN_HALL_SCALE = 0.8;
 
+/** Bounded retries after a transient GLB failure before cooling down for this cycle. */
+const MAX_HALL_LOAD_ATTEMPTS = 3;
+const HALL_RETRY_BASE_DELAY_MS = 5000;
+const HALL_EXHAUSTED_COOLDOWN_MS = 30_000;
+
 export interface GoldenHallPanelPort {
   readonly mesh?: THREE.Object3D | null;
   readonly mat?: THREE.ShaderMaterial | null;
@@ -546,6 +551,9 @@ export function attachTianzhuGoldenHall3D({
 
   const state: {
     loadStarted: boolean;
+    loadAttempts: number;
+    exhaustedUntil: number;
+    retryTimer: ReturnType<typeof setTimeout> | null;
     isDisposed: boolean;
     has3D: boolean;
     model: THREE.Group | null;
@@ -553,6 +561,9 @@ export function attachTianzhuGoldenHall3D({
     pbrMats: HallPbrMatEntry[];
   } = {
     loadStarted: false,
+    loadAttempts: 0,
+    exhaustedUntil: 0,
+    retryTimer: null,
     isDisposed: false,
     has3D: false,
     model: null,
@@ -867,15 +878,34 @@ export function attachTianzhuGoldenHall3D({
     return validHall;
   }
 
-  function ensureLoaded(): void {
-    if (state.loadStarted || state.isDisposed) return;
-    state.loadStarted = true;
+  function scheduleHallRetry(): void {
+    if (state.isDisposed || state.has3D) return;
+    if (state.loadAttempts >= MAX_HALL_LOAD_ATTEMPTS) {
+      // Exhausted this cycle: unlatch so a later update() trigger can start
+      // a fresh cycle after the cooldown instead of latching 2D fallback
+      // for the whole session on one transient network failure.
+      state.loadStarted = false;
+      state.loadAttempts = 0;
+      state.exhaustedUntil = Date.now() + HALL_EXHAUSTED_COOLDOWN_MS;
+      return;
+    }
+    const delayMs = HALL_RETRY_BASE_DELAY_MS * state.loadAttempts;
+    state.retryTimer = setTimeout(() => {
+      state.retryTimer = null;
+      if (state.isDisposed || state.has3D) return;
+      startHallLoad();
+    }, delayMs);
+  }
+
+  function startHallLoad(): void {
+    state.loadAttempts += 1;
     const loader = createWudangGltfLoader();
     loader.load(
       '/models/tianzhu_golden_hall.glb?v=2',
       (gltf) => {
         if (!gltf || !gltf.scene) {
           onFallbackNeeded?.();
+          scheduleHallRetry();
           return;
         }
         if (state.isDisposed) {
@@ -885,6 +915,7 @@ export function attachTianzhuGoldenHall3D({
         if (!configureGoldenHallModel(gltf.scene)) {
           disposeObjectTree(gltf.scene);
           onFallbackNeeded?.();
+          scheduleHallRetry();
           return;
         }
         hall3DRoot.add(gltf.scene);
@@ -897,6 +928,8 @@ export function attachTianzhuGoldenHall3D({
         freezeStaticSubtree(gltf.scene);
         state.model = gltf.scene;
         state.has3D = true;
+        state.loadAttempts = 0;
+        state.exhaustedUntil = 0;
         hitMesh3D.visible = true;
         if (centerHeroHit) centerHeroHit.visible = false;
         if (centerHeroPanel?.mesh) centerHeroPanel.mesh.visible = false;
@@ -904,9 +937,18 @@ export function attachTianzhuGoldenHall3D({
       },
       undefined,
       () => {
+        // Keep 2D fallback armed while bounded retry runs
         onFallbackNeeded?.();
+        scheduleHallRetry();
       },
     );
+  }
+
+  function ensureLoaded(): void {
+    if (state.loadStarted || state.isDisposed || state.has3D) return;
+    if (Date.now() < state.exhaustedUntil) return;
+    state.loadStarted = true;
+    startHallLoad();
   }
 
   function setFog(color?: THREE.Color | null): void {
@@ -1085,6 +1127,10 @@ export function attachTianzhuGoldenHall3D({
   function dispose(): void {
     if (state.isDisposed) return;
     state.isDisposed = true;
+    if (state.retryTimer) {
+      clearTimeout(state.retryTimer);
+      state.retryTimer = null;
+    }
     disposeObjectTree(state.model);
     state.model = null;
     state.pbrMats.length = 0;
