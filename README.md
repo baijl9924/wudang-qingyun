@@ -20,7 +20,7 @@
 
 | 第二幕 · 紫霄崇台（780M） | 第四幕 · 天柱金顶破晓（1612M） |
 | :---: | :---: |
-| ![紫霄崇台 · 皇家道观](./docs/showcase/act2-zixiao.webp) | ![天柱金顶 · 破晓玄武云象](./docs/showcase/act4-jinding.webp) |
+| ![紫霄崇台 · 皇家宫观](./docs/showcase/act2-zixiao.webp) | ![天柱金顶 · 破晓玄武云象](./docs/showcase/act4-jinding.webp) |
 | 重檐歇山孔雀蓝琉璃瓦、明代铜香炉青烟、云龙丹陛与可局部细赏的古匾斗拱 | 24K 铜铸鎏金金殿、360° 绝顶大水镜、瑞鹤朝暮与 3D 雕塑玄武云象 |
 | **终章 · 武当云海时辰笺** | **3D 文创概念展馆 · 一柱十二梁** |
 | ![武当云海时辰笺](./docs/showcase/epilogue-shichen.webp) | ![3D 文创展馆 · 一柱十二梁](./docs/showcase/vitrine-twelve-beams.webp) |

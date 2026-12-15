@@ -150,7 +150,7 @@ const HOVER_COPY: Readonly<Record<string, readonly [string, string]>> = {
   taiji_master: ['云深见势 · 孤崖云手', '点击远观云崖墨松间太极云手气韵'],
   feishu: ['南岩小飞鼠 · 灵鼯掠云壑', '点击引动红白鼯鼠栖松跃翔 · 解锁福印'],
   xuanwu: ['玄武龟蛇 · 水火既济', '点击细赏北方七宿玄武水火既济云象'],
-  zixiao_censer: ['紫霄宝鼎 · 崇台清烟', '点击细赏明代皇家道观丹墀礼序'],
+  zixiao_censer: ['紫霄宝鼎 · 崇台清烟', '点击细赏明代皇家宫观丹墀礼序'],
 };
 
 const KIND_ID_MAP: Readonly<Record<string, string>> = {
