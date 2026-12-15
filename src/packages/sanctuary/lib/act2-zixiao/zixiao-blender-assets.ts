@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import type { PointLightPool, VirtualPointLight } from '../craft/point-light-pool';
-import { freezeStaticSubtree } from '../craft/scene-lifecycle';
+import { freezeStaticSubtree, setSubtreeReflectionIncluded } from '../craft/scene-lifecycle';
 import type { MingBronzeCenserResult } from './zixiao-craft';
 import type { ZixiaoPalaceVestibule } from './zixiao-vestibule';
 
@@ -181,6 +181,8 @@ export function attachZixiaoBlenderAssets({
   let doorGlowMesh: THREE.Mesh | null = null;
   let framingPineGroup: THREE.Group | null = null;
   const framingPineTime = { value: 0 };
+  let hallReflectionIncluded: boolean | null = null;
+  let pinesReflectionIncluded: boolean | null = null;
 
   const cliffUniforms = {
     uTime: { value: 0 },
@@ -1516,11 +1518,19 @@ export function attachZixiaoBlenderAssets({
       state.sunSweepVal = 1.0;
     },
     update({ t, dt = 0.016, camZ, camera, curFog, censerBoost = 0 }) {
-      if (camZ < -16.0) ensureLoaded();
+      if (camZ < -8.0) ensureLoaded();
       state.sunSweepVal = Math.max(0, state.sunSweepVal - dt * 0.55);
       if (state.hallGroup) {
-        const showHall3D = camZ < -36.0 && camZ > -122.0;
+        // Wake static Zixiao Main Hall early upon entering Act 1 Red Wall (camZ < -16) so the
+        // roof silhouette never pops in above Zixiao Gate while turning onto Taiji Bridge; exclude
+        // from Act 1 planar mirror reflection (layer 1) until approaching Zixiao Gate (camZ <= -44).
+        const showHall3D = camZ < -16.0 && camZ > -126.0;
         state.hallGroup.visible = showHall3D;
+        const hallInReflection = camZ <= -44.0;
+        if (showHall3D && hallReflectionIncluded !== hallInReflection) {
+          hallReflectionIncluded = hallInReflection;
+          setSubtreeReflectionIncluded(state.hallGroup, hallInReflection);
+        }
         if (state.haloMat && showHall3D) {
           state.haloMat.uniforms.uTime.value = t;
           state.haloMat.uniforms.uBoost.value = state.sunSweepVal;
@@ -1543,8 +1553,13 @@ export function attachZixiaoBlenderAssets({
         }
       }
       if (framingPineGroup) {
-        const showPines = camZ < -36.0 && camZ > -120.0;
+        const showPines = camZ < -16.0 && camZ > -124.0;
         framingPineGroup.visible = showPines;
+        const pinesInReflection = camZ <= -44.0;
+        if (showPines && pinesReflectionIncluded !== pinesInReflection) {
+          pinesReflectionIncluded = pinesInReflection;
+          setSubtreeReflectionIncluded(framingPineGroup, pinesInReflection);
+        }
         if (showPines) framingPineTime.value = t;
       }
       if (state.hallWarmLight) {

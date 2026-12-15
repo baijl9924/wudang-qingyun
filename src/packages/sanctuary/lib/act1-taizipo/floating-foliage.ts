@@ -39,6 +39,7 @@ export interface CloudSheetEntry {
   readonly mat: TypedShaderMat<CloudSheetUniforms>;
   readonly baseX: number;
   readonly ph: number;
+  readonly baseOpacity: number;
 }
 
 export interface UpdateFloatingLeavesOptions {
@@ -345,6 +346,7 @@ export function buildFloatingFoliageSystem({
 
   const mistMotes = new THREE.Points(moteGeo, moteMat);
   mistMotes.layers.set(1);
+  mistMotes.userData.alwaysExcludeReflection = true;
   mistMotes.matrixAutoUpdate = false;
   mistMotes.updateMatrix();
   scene.add(mistMotes);
@@ -377,7 +379,7 @@ export function buildFloatingFoliageSystem({
       const m = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), mat);
       m.position.set(cx, cy, cz);
       scene.add(m);
-      cloudSheets.push({ mesh: m, mat, baseX: cx, ph: cz * 0.13 });
+      cloudSheets.push({ mesh: m, mat, baseX: cx, ph: cz * 0.13, baseOpacity: op });
     }
   }
 

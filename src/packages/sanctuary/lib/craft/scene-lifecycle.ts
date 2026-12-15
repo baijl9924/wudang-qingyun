@@ -24,6 +24,22 @@ export function freezeStaticSubtree(
   visit(root);
 }
 
+/**
+ * Toggles whether a scene subtree participates in planar mirror-water reflections
+ * (layer 0 = main + reflection, layer 1 = main camera only via REFLECTION_EXCLUDE_LAYER).
+ * Call only on state transitions so steady-state frames incur zero traversal overhead.
+ */
+export function setSubtreeReflectionIncluded(root: THREE.Object3D, included: boolean): void {
+  const targetLayer = included ? 0 : 1;
+  root.traverse((obj) => {
+    if (obj.userData?.alwaysExcludeReflection) {
+      obj.layers.set(1);
+      return;
+    }
+    obj.layers.set(targetLayer);
+  });
+}
+
 export interface DisposeOwnedSubtreeOptions {
   /**
    * When `true`, skips `geometry.dispose()` for cloned GLBs whose BufferGeometries

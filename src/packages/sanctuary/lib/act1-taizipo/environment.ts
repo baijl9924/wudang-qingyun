@@ -1108,7 +1108,12 @@ export function buildMountainEnvironment({
     }) as MountainAtmosphereShaderMat;
   }
 
-  const rollingCloudEntries: { readonly mesh: THREE.Mesh; readonly cz: number }[] = [];
+  const rollingCloudEntries: {
+    readonly mesh: THREE.Mesh;
+    readonly mat: MountainAtmosphereShaderMat;
+    readonly cz: number;
+    readonly baseOpacity: number;
+  }[] = [];
   const rollingCloudSpecs: readonly (readonly [
     number,
     number,
@@ -1137,7 +1142,7 @@ export function buildMountainEnvironment({
     cMesh.renderOrder = 1;
     scene.add(cMesh);
     mountainMats.push(cMat);
-    rollingCloudEntries.push({ mesh: cMesh, cz });
+    rollingCloudEntries.push({ mesh: cMesh, mat: cMat, cz, baseOpacity: op });
   }
 
   const { floatingLeaves, moteMat, mistMotes, cloudSheets, updateFloatingLeaves } =
@@ -1192,10 +1197,19 @@ export function buildMountainEnvironment({
       dp.mesh.visible = (dp.ready || dp.actTier === 1) && camZ > -115.0;
     }
     for (const cs of cloudSheets) {
-      cs.mesh.visible = Math.abs(camZ - cs.mesh.position.z) < 76.0;
+      const fade =
+        1.0 - THREE.MathUtils.smoothstep(Math.abs(camZ - cs.mesh.position.z), 56.0, 82.0);
+      cs.mesh.visible = fade > 0.005;
+      if (cs.mesh.visible) {
+        cs.mat.uniforms.uOpacity.value = cs.baseOpacity * fade;
+      }
     }
     for (const rc of rollingCloudEntries) {
-      rc.mesh.visible = Math.abs(camZ - rc.cz) < 78.0;
+      const fade = 1.0 - THREE.MathUtils.smoothstep(Math.abs(camZ - rc.cz), 58.0, 84.0);
+      rc.mesh.visible = fade > 0.005;
+      if (rc.mesh.visible) {
+        rc.mat.uniforms.uCloudOpacity!.value = rc.baseOpacity * fade;
+      }
     }
 
     return { act2CurtainVis, act4CurtainVis };

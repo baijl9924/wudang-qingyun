@@ -2256,4 +2256,101 @@ describe('sanctuary deep module', () => {
     }
     cloudIp.dispose();
   });
+
+  it('wakes Three Heaven Gates and Act 4 summit architecture early without reflection overhead or mist pop-ins', () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+    vi.stubGlobal('document', {
+      createElementNS: vi.fn(),
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    });
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(() => new THREE.Texture());
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+
+    try {
+      const scene = new THREE.Scene();
+      const { loadTex } = createStubTexLoader();
+      const fogAct1 = new THREE.Color(0xd2dde6);
+      const materials = createSanctuaryMaterials({
+        scene,
+        loadTex,
+        fogAct1,
+        maxAniso: 4,
+        isMobile: false,
+      });
+      const acts34 = buildActs3And4({
+        scene,
+        materials,
+        helpers: {
+          makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+          addCurvedArchRoof: materials.addCurvedArchRoof,
+        },
+        interactables: [],
+      });
+
+      const gatesGroup = acts34.group.getObjectByName('ThreeHeavenGatesGroup') as THREE.Group;
+      const summitRimGroup = acts34.group.getObjectByName('SummitCircularRim') as THREE.Group;
+      expect(gatesGroup).toBeInstanceOf(THREE.Group);
+      expect(summitRimGroup).toBeInstanceOf(THREE.Group);
+
+      // Find a gate mist curtain mesh (ShaderMaterial with uDensity & uOpen) and a static gate mesh
+      let mistCurtain: THREE.Mesh | null = null;
+      let staticGateMesh: THREE.Mesh | null = null;
+      gatesGroup.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        const mat = obj.material;
+        if (
+          mat instanceof THREE.ShaderMaterial &&
+          mat.uniforms.uDensity &&
+          mat.uniforms.uOpen &&
+          !mistCurtain
+        ) {
+          mistCurtain = obj;
+        } else if (!staticGateMesh && !(mat instanceof THREE.ShaderMaterial)) {
+          staticGateMesh = obj;
+        }
+      });
+      expect(mistCurtain).not.toBeNull();
+      expect(staticGateMesh).not.toBeNull();
+
+      // 1. Exiting Zixiao Hall (camZ = -96.4): Three Heaven Gates static architecture is already visible
+      //    (no -104 pop-in), excluded from Zixiao mirror reflections (layer 1), mist stays hidden, Act 4 stays hidden.
+      acts34.update(1.0, 0.016, new THREE.Vector3(0, 7.2, -96.4), { currentP: 0.56 });
+      expect(gatesGroup.visible).toBe(true);
+      expect((staticGateMesh as unknown as THREE.Mesh).layers.mask).toBe(1 << 1);
+      expect((mistCurtain as unknown as THREE.Mesh).visible).toBe(false);
+      expect(summitRimGroup.visible).toBe(false);
+      expect(acts34.goldenHallGroup.visible).toBe(false);
+
+      // 2. Entering early Nanyan (camZ = -124.0): gates enter reflection layer 0 and mist begins fading in;
+      //    Act 4 static summit architecture wakes early on reflection-excluded layer 1 (no -136 pop-in).
+      acts34.update(2.0, 0.016, new THREE.Vector3(0, 8.9, -124.0), { currentP: 0.62 });
+      expect(gatesGroup.visible).toBe(true);
+      expect((staticGateMesh as unknown as THREE.Mesh).layers.mask).toBe(1);
+      expect((mistCurtain as unknown as THREE.Mesh).visible).toBe(true);
+      const mistMat = (mistCurtain as unknown as THREE.Mesh).material as THREE.ShaderMaterial;
+      const densityEarly = Number(mistMat.uniforms.uDensity!.value);
+      expect(densityEarly).toBeGreaterThan(0);
+
+      expect(summitRimGroup.visible).toBe(true);
+      expect(acts34.goldenHallGroup.visible).toBe(true);
+      expect(summitRimGroup.layers.mask).toBe(1 << 1);
+      expect(acts34.goldenHallGroup.layers.mask).toBe(1 << 1);
+      expect(acts34.summitGoldenHall.hall3DRoot.layers.mask).toBe(1 << 1);
+
+      // 3. Deeper Nanyan approaching quay (camZ = -146.0): mist ramps smoothly higher than at -124.0
+      acts34.update(3.0, 0.016, new THREE.Vector3(0, 9.0, -146.0), { currentP: 0.69 });
+      expect(Number(mistMat.uniforms.uDensity!.value)).toBeGreaterThan(densityEarly);
+
+      // 4. Climbing Three Heaven Gates toward Summit (camZ = -175.0): Act 4 restores reflection layer 0
+      acts34.update(4.0, 0.016, new THREE.Vector3(0, 15.8, -175.0), {
+        currentP: 0.77,
+        mistGateMix: 0.85,
+      });
+      expect(summitRimGroup.layers.mask).toBe(1);
+      expect(acts34.goldenHallGroup.layers.mask).toBe(1);
+      expect(acts34.summitGoldenHall.hall3DRoot.layers.mask).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

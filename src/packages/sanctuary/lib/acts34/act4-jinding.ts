@@ -7,7 +7,7 @@ import {
   type SummitCloudRingSpec,
 } from '../craft/instanced-cloud-puffs';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
-import { freezeStaticSubtree } from '../craft/scene-lifecycle';
+import { freezeStaticSubtree, setSubtreeReflectionIncluded } from '../craft/scene-lifecycle';
 import type { Acts34SharedCraft, DeferredTexOptions, PanoramicPhotoOptions } from './shared-craft';
 import { createSummitCraneGeometries } from './summit-crane-geometry';
 import { attachTianzhuGoldenHall3D, type SummitGoldenHallController } from './summit-golden-hall';
@@ -1235,6 +1235,7 @@ export function buildAct4Jinding({
   const summitMotes = new THREE.Points(moteGeo, moteMat);
   // Layer 1 is excluded from planar sky-mirror reflections (rendered only by main camera).
   summitMotes.layers.set(1);
+  summitMotes.userData.alwaysExcludeReflection = true;
   summitMotes.onBeforeRender = (renderer) => {
     moteMat.uniforms.uPixelRatio!.value = renderer.getPixelRatio();
   };
@@ -1658,6 +1659,7 @@ export function buildAct4Jinding({
 
   let tierDecorScale = 1.0;
   let lowTierScale = 1.0;
+  let summitReflectionIncluded: boolean | null = null;
 
   function update(
     t: number,
@@ -1681,15 +1683,24 @@ export function buildAct4Jinding({
     if (typeof curDpr === 'number' && Number.isFinite(curDpr) && curDpr > 0) {
       moteMat.uniforms.uPixelRatio!.value = curDpr;
     }
-    if (camZ >= -136.0 && summitMix < 0.005 && inspectKind !== 'golden_hall') {
+    if (camZ >= -104.0 && summitMix < 0.005 && inspectKind !== 'golden_hall') {
       if (summitRimGroup.visible || goldenHallGroup.visible || cloudSeaMesh.visible) {
         setFarHidden();
       }
       return;
     }
-    // Act 4 Golden Summit: physically present behind Three-Heaven-Gates clouds — ZERO distance pop-in!
-    const inSummitRimRange = camZ < -136.0 || inspectKind === 'golden_hall';
+    // Act 4 Golden Summit: wake static summit architecture early (camZ < -104, exiting Zixiao Hall) so it is
+    // already physically present behind Three-Heaven-Gates with ZERO mid-Nanyan pop-in, while staying excluded
+    // from Act 2/3 planar mirror reflections (layer 1) until approaching Santianmen (camZ <= -168).
+    const inSummitRimRange = camZ < -104.0 || inspectKind === 'golden_hall';
     const inSummitZone = camZ < -140.0 || inspectKind === 'golden_hall';
+    const summitInReflection = camZ <= -168.0 || inspectKind === 'golden_hall';
+    if (inSummitRimRange && summitReflectionIncluded !== summitInReflection) {
+      summitReflectionIncluded = summitInReflection;
+      setSubtreeReflectionIncluded(summitRimGroup, summitInReflection);
+      setSubtreeReflectionIncluded(goldenHallGroup, summitInReflection);
+      setSubtreeReflectionIncluded(summitGoldenHall.hall3DRoot, summitInReflection);
+    }
     const coldMist = dawn ? dawn.coldMistMix : 0.0;
     const baseRimWarm = dawn ? dawn.cloudRimMix : summitMix;
     const baseBodyLit = dawn ? dawn.hallBodyMix : summitMix;
@@ -1728,7 +1739,7 @@ export function buildAct4Jinding({
     );
     lanternWindowMat.uniforms.uTime!.value = animT;
     lanternGlowHaloMat.uniforms.uTime!.value = animT;
-    goldenHallGroup.visible = camZ < -136.0 || inspectKind === 'golden_hall';
+    goldenHallGroup.visible = inSummitRimRange;
     // Unfold the twin curved Wudang sunrise/sunset mountain scrolls strictly as dawn breaks (p >= 0.92),
     // keeping entry mist & Starfall Recall uncluttered while giving Sunrise Climax rich panoramic flanking vistas!
     const wingVis =

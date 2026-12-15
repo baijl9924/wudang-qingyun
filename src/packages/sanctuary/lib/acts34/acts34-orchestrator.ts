@@ -5,6 +5,7 @@ import {
   TERRACE4_Y as DEFAULT_TERRACE4_Y,
   type SummitDawnState,
 } from '../../../topography';
+import { setSubtreeReflectionIncluded } from '../craft/scene-lifecycle';
 import { buildAct3Nanyan } from './act3-nanyan';
 import { buildAct4Jinding, type Act4FoleyHandler } from './act4-jinding';
 import {
@@ -198,6 +199,7 @@ export function buildActs3And4({
   }
 
   let farCulled = false;
+  let gatesReflectionIncluded: boolean | null = null;
 
   function update(
     t: number,
@@ -219,7 +221,7 @@ export function buildActs3And4({
 
     // 1. Progressive deferred asset hydration well ahead of player arrival (hydrate Act 3 during Act 1 before Zixiao Gate!)
     if (camZ < -24.0) act3.ensureAct3AssetsLoaded();
-    if (camZ < -122.0) act4.ensureAct4AssetsLoaded();
+    if (camZ < -104.0) act4.ensureAct4AssetsLoaded();
 
     // 2. Keep Act 2->3 rear courtyard, Stairway 2 & Nanyan visible across the entire Taiji Bridge / Zixiao Gate / Hall doorway sightline (camZ <= -36)
     const hasAct34Mix = nanyanMix > 0.005 || mistGateMix > 0.005 || summitMix > 0.005;
@@ -256,15 +258,23 @@ export function buildActs3And4({
     // 5. Submodule visibility culling & per-frame updates (zero visual loss — strict sightline bounds)
     const showAct3 = camZ > -186.0 || nanyanMix > 0.005 || inspectKind === 'dragon';
     act3Group.visible = showAct3;
-    const showGates = (camZ <= -104.0 && camZ >= -194.0) || mistGateMix > 0.005;
+    // Wake static Three Heaven Gates architecture early (camZ <= -60, before Zixiao Plaza -> Hall exit)
+    // so the gates never pop in while exiting Zixiao Hall; keep them on layer 1 (excluded from Zixiao planar
+    // mirror reflection) and keep mist curtains/rays hidden until approaching Nanyan / quay (camZ <= -118).
+    const showGates = (camZ <= -60.0 && camZ >= -198.0) || mistGateMix > 0.005;
     gatesGroup.visible = showGates;
+    const gatesInReflection = camZ <= -118.0 || mistGateMix > 0.005;
+    if (showGates && gatesReflectionIncluded !== gatesInReflection) {
+      gatesReflectionIncluded = gatesInReflection;
+      setSubtreeReflectionIncluded(gatesGroup, gatesInReflection);
+    }
 
     if (showAct3) {
       act3.update(t, dt, camPos, camZ, { nanyanMix, mistGateMix });
     } else {
       act3.setFarHidden();
     }
-    if (showGates) {
+    if (showGates && gatesInReflection) {
       gates.update(t, camZ, { mistGateMix, summitMix, dawn, reducedMotion, lowTier });
     } else {
       gates.setFarHidden();

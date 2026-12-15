@@ -325,6 +325,7 @@ export function buildThreeHeavenGates({
         uMap: { value: tex },
         uTime: { value: 0 },
         uOpen: { value: 0 },
+        uFade: { value: 1 },
         uTerraceY: { value: TERRACE4_Y },
       },
       vertexShader: /* glsl */ `
@@ -341,6 +342,7 @@ export function buildThreeHeavenGates({
         uniform sampler2D uMap;
         uniform float uTime;
         uniform float uOpen;
+        uniform float uFade;
         uniform float uTerraceY;
         varying vec2 vUv;
         varying vec3 vW;
@@ -355,7 +357,7 @@ export function buildThreeHeavenGates({
                      * smoothstep(0.0, 0.25, vUv.y) * smoothstep(0.0, 0.25, 1.0 - vUv.y);
           float topLit = smoothstep(0.15, 0.85, vUv.y);
           vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.90)) * mix(vec3(0.68, 0.72, 0.80), vec3(1.06, 0.98, 0.84), topLit);
-          float alpha = s.a * edge * nearFade * waterClear * (1.0 - uOpen * 0.95) * 0.42;
+          float alpha = s.a * edge * nearFade * waterClear * (1.0 - uOpen * 0.95) * uFade * 0.42;
           if (alpha < 0.01) discard;
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
@@ -1805,9 +1807,14 @@ export function buildThreeHeavenGates({
         makeRoofMesh(kit.timber, act3WarmSoffitMat, false),
         makeRoofMesh(kit.bronze, act3AntiqueBronzeMat, true),
       );
+      const inheritedMask = slot.parent.layers.mask;
+      roofGrp.traverse((o) => {
+        o.layers.mask = inheritedMask;
+      });
       slot.parent.add(roofGrp);
       roofGrp.matrixAutoUpdate = false;
       roofGrp.updateMatrix();
+      roofGrp.updateMatrixWorld(true);
     }
   });
 
@@ -2328,7 +2335,8 @@ export function buildThreeHeavenGates({
       gateRayMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       gateRayMat.uniforms.uIntensity!.value = rayIntensity;
     }
-    const showMistZone = camZ < -120.0;
+    const mistApproach = THREE.MathUtils.smoothstep(-camZ, 118.0, 146.0);
+    const showMistZone = mistApproach > 0.005;
     for (const ap of archCloudPuffMeshes) {
       const distAhead = camZ - ap.z;
       const openVal =
@@ -2338,6 +2346,7 @@ export function buildThreeHeavenGates({
       if (!vis) continue;
       ap.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       ap.mat.uniforms.uOpen!.value = openVal;
+      ap.mat.uniforms.uFade!.value = mistApproach;
       ap.mesh.position.x =
         ap.baseX + ap.side * openVal * 3.8 + Math.sin(t * 0.24 + ap.baseX) * 0.22 * driftScale;
     }
@@ -2351,7 +2360,8 @@ export function buildThreeHeavenGates({
       if (!vis) continue;
       cur.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       cur.mat.uniforms.uOpen!.value = openVal;
-      cur.mat.uniforms.uDensity!.value = cur.baseDensity * (0.88 + 0.14 * mistGateMix);
+      cur.mat.uniforms.uDensity!.value =
+        cur.baseDensity * mistApproach * (0.88 + 0.14 * mistGateMix);
       cur.mat.uniforms.uWarmGlow!.value = Math.max(
         cur.baseWarm * 0.64,
         cur.baseWarm * rimWarm + 0.28 * ridgeLit * openVal,

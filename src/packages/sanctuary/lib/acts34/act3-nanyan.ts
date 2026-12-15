@@ -1994,6 +1994,7 @@ export function buildAct3Nanyan({
       uMap: { value: realCloudSeaTex },
       uTime: { value: 0 },
       uNanyanMix: { value: 0.0 },
+      uRangeFade: { value: 1.0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -2019,6 +2020,7 @@ export function buildAct3Nanyan({
       uniform sampler2D uMap;
       uniform float uTime;
       uniform float uNanyanMix;
+      uniform float uRangeFade;
       varying vec2 vUv;
       varying vec3 vW;
       varying float vWaveH;
@@ -2032,7 +2034,7 @@ export function buildAct3Nanyan({
         float billows = clamp(smoothstep(0.28, 0.84, lum) + vWaveH * 0.26, 0.0, 1.0);
         vec3 col = mix(vec3(0.42, 0.49, 0.54), vec3(0.96, 0.96, 0.94), billows);
         float edge = 1.0 - smoothstep(0.45, 0.98, r);
-        float a = edge * (0.36 + 0.54 * billows) * (0.25 + 0.75 * uNanyanMix);
+        float a = edge * (0.36 + 0.54 * billows) * (0.25 + 0.75 * uNanyanMix) * uRangeFade;
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
         #include <tonemapping_fragment>
@@ -2092,9 +2094,9 @@ export function buildAct3Nanyan({
   ): void {
     nanyanPineUniforms.uTime.value = t;
     teaGlowLight.intensity = camZ < -118.0 && camZ > -176.0 ? 8.5 : 0.0;
-    // Show museum glass glaze during gallery walkthrough; hide cleanly when camera zooms in to inspect an artwork!
+    // Show museum glass glaze before exiting Zixiao Hall so it never pops on during Stairway 2 climb; hide cleanly during artwork inspect!
     const camX = camPos ? camPos.x : 0;
-    museumGlassGroup.visible = camZ < -116.0 && camZ > -165.0 && camX < 3.2;
+    museumGlassGroup.visible = camZ < -94.0 && camZ > -165.0 && camX < 3.2;
 
     // Fade Act 3 distant canyon vistas cleanly BEFORE Santianmen (camZ -173.5 -> -179.5) so they never overlap Terrace 4's Sky-Mirror or balustrade!
     const act3VistaFade = THREE.MathUtils.smoothstep(camZ, -179.5, -173.5);
@@ -2143,19 +2145,27 @@ export function buildAct3Nanyan({
       dragonFarSmokeMat.uniforms.uBoost!.value = dragonPulse;
     }
 
-    // 2. Real photographic cliffside cloud puffs + deep valley cloud-sea gentle drift
-    const showCloudSea = camZ < -36.0 && camZ > -192.0;
+    // 2. Real photographic cliffside cloud puffs + deep valley cloud-sea gentle drift (smooth distance envelopes, zero hard pop)
+    const cloudSeaFade =
+      THREE.MathUtils.smoothstep(-camZ, 36.0, 68.0) *
+      (1.0 - THREE.MathUtils.smoothstep(-camZ, 178.0, 192.0));
+    const showCloudSea = cloudSeaFade > 0.005;
     nanyanCloudSea.visible = showCloudSea;
     if (showCloudSea) {
       nanyanCloudSeaMat.uniforms.uTime!.value = t;
       nanyanCloudSeaMat.uniforms.uNanyanMix!.value = nanyanMix;
+      nanyanCloudSeaMat.uniforms.uRangeFade!.value = cloudSeaFade;
     }
-    const showMistRibbons = camZ < -72.0 && camZ > -192.0;
+    const ribbonFade =
+      THREE.MathUtils.smoothstep(-camZ, 72.0, 102.0) *
+      (1.0 - THREE.MathUtils.smoothstep(-camZ, 178.0, 192.0));
+    const showMistRibbons = ribbonFade > 0.005;
     for (const rb of cliffMistRibbons) {
       rb.mesh.visible = showMistRibbons;
       if (!showMistRibbons) continue;
       rb.mat.uniforms.uTime!.value = t;
-      rb.mat.uniforms.uStrength!.value = rb.baseOp * (0.72 + 0.32 * nanyanMix + 0.16 * mistGateMix);
+      rb.mat.uniforms.uStrength!.value =
+        rb.baseOp * ribbonFade * (0.72 + 0.32 * nanyanMix + 0.16 * mistGateMix);
       rb.mesh.position.x = rb.baseX + Math.sin(t * 0.14 + rb.phase) * 1.85;
     }
   }

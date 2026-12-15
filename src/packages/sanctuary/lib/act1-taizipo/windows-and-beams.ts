@@ -879,9 +879,13 @@ export function buildWindowsAndBeams({
       const isFocused = Boolean(
         state.inspecting && state.inspecting.kind === 'window' && state.inspecting.win === we.win,
       );
+      // Asymmetric lookahead: keep gallery windows ahead visible up to 78m (so all 4 Nanyan gallery
+      // windows are already present upon exiting Zixiao Hall with zero forward pop-in), while culling
+      // cleanly 42m behind the camera.
+      const dzAhead = camZ - we.basePos.z;
       if (
         !isFocused &&
-        Math.abs(camZ - we.basePos.z) > 56.0 &&
+        (dzAhead > 78.0 || dzAhead < -42.0) &&
         we.inspectMix < 0.01 &&
         we.hoverVal < 0.01
       ) {

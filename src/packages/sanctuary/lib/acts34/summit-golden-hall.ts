@@ -888,6 +888,11 @@ export function attachTianzhuGoldenHall3D({
           return;
         }
         hall3DRoot.add(gltf.scene);
+        const parentMask = hall3DRoot.layers.mask;
+        gltf.scene.traverse((obj) => {
+          if (obj.userData?.alwaysExcludeReflection) return;
+          obj.layers.mask = parentMask;
+        });
         hall3DRoot.updateMatrixWorld(true);
         freezeStaticSubtree(gltf.scene);
         state.model = gltf.scene;
@@ -1018,7 +1023,7 @@ export function attachTianzhuGoldenHall3D({
     }
 
     if (state.has3D) {
-      const inRange = camZ < -115.0 || isInspecting;
+      const inRange = camZ < -104.0 || isInspecting;
       hall3DRoot.visible = inRange;
       hitMesh3D.visible = inRange && (camZ < -186.0 || isInspecting);
 
@@ -1061,8 +1066,9 @@ export function attachTianzhuGoldenHall3D({
         doorSpillMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 0.95 : 0.85);
       }
 
+      const bounceActive = camZ < -160.0 || isInspecting;
       const bounceStr = Math.max(bodyLight * 0.88 + ridgeLight * 0.12, isInspecting ? 1.0 : 0.0);
-      summitBounceLight.intensity = inRange ? bounceStr * (isInspecting ? 1.45 : 1.18) : 0.0;
+      summitBounceLight.intensity = bounceActive ? bounceStr * (isInspecting ? 1.45 : 1.18) : 0.0;
     } else if (centerHeroPanel?.mat?.uniforms?.uOpacity) {
       const fbVis = centerHeroPanel.loaded
         ? THREE.MathUtils.smoothstep(Math.max(ridgeLight, bodyLight), 0.04, 0.85) * 0.96
