@@ -508,6 +508,160 @@ describe('sanctuary deep module', () => {
     cloudIp.dispose();
   });
 
+  it('prevents Feishu shader belly/collar tearing, left-cliff/shrine clipping, and 180-deg heading snaps', () => {
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (
+        (url === '/models/wudang_feishu.glb' || url === '/models/wudang_feishu_ground.glb') &&
+        onLoad
+      ) {
+        const scene = new THREE.Group();
+        const mkBakedMesh = (name: string): THREE.Mesh => {
+          const geo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+          const vc = geo.attributes.position!.count;
+          geo.setAttribute(
+            'color',
+            new THREE.BufferAttribute(new Float32Array(vc * 3).fill(0.8), 3),
+          );
+          geo.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(vc * 2).fill(0.5), 2));
+          const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial());
+          mesh.name = name;
+          return mesh;
+        };
+        for (const name of [
+          'Body_Plush',
+          'Wing_Patagium_L',
+          'Wing_Patagium_R',
+          'Tail_Plume',
+          'Eyes_Obsidian',
+          'Eye_Catchlights',
+          'Nose_And_Whiskers',
+          'Daoist_Robe',
+          'Wudang_Charm_Cord',
+          'Wudang_Charm_Gold',
+        ]) {
+          scene.add(mkBakedMesh(name));
+        }
+        onLoad({ scene } as unknown as GLTF);
+      }
+    });
+
+    const randSeq = [0.21, 0.77, 0.43, 0.91, 0.12, 0.64, 0.35, 0.88, 0.09, 0.56];
+    let randIdx = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() => {
+      const v = randSeq[randIdx % randSeq.length] ?? 0.5;
+      randIdx += 1;
+      return v;
+    });
+
+    const scene = new THREE.Scene();
+    const fogAct1 = new THREE.Color(0xc2d5e4);
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    camera.position.set(-4.0, 14.5, -135.0);
+    camera.updateMatrixWorld();
+
+    const cloudIp = buildCloudIpApparitions({
+      scene,
+      fogAct1,
+      interactables: [],
+      isMobile: false,
+      onUnlockWonder: vi.fn(),
+      onPlayFoley: vi.fn(),
+    });
+
+    const hero = cloudIp.feishuFlock[0]!;
+    const northResident = cloudIp.feishuFlock[3]!;
+
+    // 1. Shader regression guards: outer-limb walk isolation (no x=0/z=-0.07 centerline tear) & rigid facial tracking
+    const vs = hero.furMats[0]!.vertexShader;
+    expect(vs).toContain('smoothstep(0.048, 0.082, abs(p.x))');
+    expect(vs).not.toContain('isHind > 0.5 ? 3.14159');
+    expect(vs).toContain('partKind > 3.15');
+
+    // 2. Resident scale fits 0.26m parapet coping & 0.34m post cap cleanly
+    expect(hero.scale).toBeLessThanOrEqual(0.78);
+    expect(northResident.scale).toBeLessThanOrEqual(0.78);
+
+    const raycaster = new THREE.Raycaster();
+    const mouseNdc = new THREE.Vector2(0, 0);
+    const cliffNx = Math.sin(0.56);
+    const cliffNz = Math.cos(0.56);
+    const postZs = [-133.0, -142.0, -147.2, -155.0];
+    const prevDirs = cloudIp.feishuFlock.map((f) => f.smoothLookDir.clone());
+    const prevVis = cloudIp.feishuFlock.map(() => false);
+    let maxFrameTurnRad = 0;
+    let simT = 0;
+
+    cloudIp.triggerFeishuGlide();
+    for (let step = 0; step < 1000; step++) {
+      simT += 0.05;
+      cloudIp.update({
+        t: simT,
+        dt: 0.05,
+        gateActive: true,
+        camera,
+        currentP: 0.58,
+        summitMix: 0,
+        curFog: fogAct1,
+        mouseNdc,
+        raycaster,
+        inspectKind: step >= 100 && step < 320 ? 'feishu' : null,
+      });
+
+      cloudIp.feishuFlock.forEach((f, idx) => {
+        if (!f.grp.visible) {
+          prevVis[idx] = false;
+          return;
+        }
+        const pos = f.grp.position;
+        // Never allow airborne flights to cross behind Cliff_L1 (-15.2, -148.5, rotY=0.56, clipRightX=-6.85)
+        if (f.state === 'THERMAL_GLIDE' || f.state === 'CLOUD_DIVE') {
+          if (pos.x < -6.6) {
+            const lz = (pos.x + 15.2) * cliffNx + (pos.z + 148.5) * cliffNz;
+            expect(lz).toBeGreaterThan(1.3);
+          }
+          // Never fly inside Dragon Shrine volume (X[-7.5,-3.4], Y[9.2,14.2], Z[-146.8,-142.4])
+          const inShrine =
+            pos.x > -7.5 &&
+            pos.x < -3.4 &&
+            pos.y >= 9.2 &&
+            pos.y <= 14.2 &&
+            pos.z > -146.8 &&
+            pos.z < -142.4;
+          expect(inShrine).toBe(false);
+        }
+        // Parapet walk keeps >= 1.1m tail clearance from every parapet post
+        if (f.state === 'GROUND_WALK' && (f.zone === 'parapet_s' || f.zone === 'parapet_n')) {
+          for (const pz of postZs) {
+            expect(Math.abs(pos.z - pz)).toBeGreaterThanOrEqual(1.1);
+          }
+        }
+        // Dominant visible rig always retains depthWrite when fully opaque (zero dual-transparent X-ray flicker!)
+        if (f.op >= 0.96) {
+          const anyDepthWrite =
+            (f.groundSlot.visible && f.groundFurMats[0]!.depthWrite) ||
+            (f.glideSlot.visible && f.furMats[0]!.depthWrite);
+          expect(anyDepthWrite).toBe(true);
+        }
+        // Shortest-arc rate-limited spherical damping prevents single-frame heading snaps (skip explicit inspect camera-cut frame)
+        const isInspectCutFrame = idx === 0 && (step === 100 || step === 320);
+        if (
+          !isInspectCutFrame &&
+          prevVis[idx] &&
+          prevDirs[idx]!.lengthSq() > 0.5 &&
+          f.smoothLookDir.lengthSq() > 0.5
+        ) {
+          const ang = prevDirs[idx]!.angleTo(f.smoothLookDir);
+          maxFrameTurnRad = Math.max(maxFrameTurnRad, ang);
+        }
+        prevDirs[idx]!.copy(f.smoothLookDir);
+        prevVis[idx] = true;
+      });
+    }
+
+    expect(maxFrameTurnRad).toBeLessThan(0.45);
+    cloudIp.dispose();
+  });
+
   it('compiles & updates Zixiao v7.3 floating cliff waterfall, cloud-ribbon, golden-leaves, islets & lantern glow', () => {
     const loadedUrls: string[] = [];
     const dummyTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);

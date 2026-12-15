@@ -1083,9 +1083,10 @@ export function createVitrineStudio({
     const wrapData = activeModelWrap?.userData as VitrineSceneUserData | undefined;
     const baseY = wrapData?.baseY ?? 0;
     if (bobbing && activeModelWrap) {
-      activeModelWrap.position.y = baseY;
-      activeModelWrap.rotation.x = Math.sin(now * 0.002) * 0.036;
-      activeModelWrap.rotation.z = Math.cos(now * 0.0015) * 0.032;
+      // Gentle cradle-safe lift & micro-poise so Feishu's belly hem never clips into the static bronze Ruyi cup lip
+      activeModelWrap.position.y = baseY + 0.005 + Math.sin(now * 0.002) * 0.003;
+      activeModelWrap.rotation.x = Math.sin(now * 0.002) * 0.014;
+      activeModelWrap.rotation.z = Math.cos(now * 0.0015) * 0.012;
     } else if (activeModelWrap) {
       activeModelWrap.position.y = baseY;
       activeModelWrap.rotation.x = 0;

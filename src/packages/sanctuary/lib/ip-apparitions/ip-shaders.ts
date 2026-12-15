@@ -114,41 +114,46 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
 
     if (groundPose > 0.5) {
       // Dedicated grounded quadruped/perching model (wudang_feishu_ground.glb):
-      // All 4 paw soles sit flat on y = 0.000 within |x| <= 0.132m (fits squarely inside 0.28m parapet!).
+      // All 4 paw soles sit flat on y = 0.000 within |x| <= 0.132m (fits squarely inside 0.26m parapet!).
       if (partKind > 1.5 && partKind < 2.5) {
         // Tail_Plume already sculpted in a joyful upright S-plume (origin [0, 0.228, -0.398])
         float u = clamp(uv0.x, 0.0, 1.0);
         float u2 = u * u;
-        float swayIdle = sin(t * 2.1 + ph - u * 2.6) * 0.055 * u2;
-        float wagWalk = sin(walkPhase * 0.5) * 0.13 * u2;
-        float napX = sin(u * 2.25) * 0.36 * u + sin(t * 1.1 + ph) * 0.012 * u2;
-        float napY = -0.30 * u2 * (1.0 - 0.25 * u);
-        float napZ = 0.52 * u2 + 0.14 * u;
+        float swayIdle = sin(t * 2.1 + ph - u * 2.6) * 0.052 * u2;
+        float wagWalk = sin(walkPhase * 0.5) * 0.105 * u2;
+        // Swing napping tail slightly wider outward (+0.42*u) and gentler downward (-0.23*u2) so plush fur clears flank & robe!
+        float napX = sin(u * 2.15) * 0.42 * u + sin(t * 1.1 + ph) * 0.012 * u2;
+        float napY = -0.23 * u2 * (1.0 - 0.25 * u);
+        float napZ = 0.46 * u2 + 0.12 * u;
         p.x += mix(mix(swayIdle, wagWalk, walkAmp), napX, rest) + _unusedShake;
-        p.y += napY * rest - crouch * 0.055 * u;
+        p.y += napY * rest - crouch * 0.042 * u;
         p.z += napZ * rest;
-        n.yz = feishuRot2(-0.32 * rest * u) * n.yz;
+        n.yz = feishuRot2(-0.26 * rest * u) * n.yz;
       } else {
         float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
-        // Strict height guard so front paws (y < 0.16, z ≈ +0.26) NEVER move with head yaw/pitch!
-        float headW = smoothstep(0.24, 0.40, p.z)
-          * (1.0 - smoothstep(0.28, 0.38, abs(p.x)))
-          * smoothstep(0.17, 0.26, p.y);
+        // Keep headW cleanly above Daoist collar (z <= 0.31) & chest Bagua clasp (z ≈ 0.365, y ≈ 0.185) so neck/chin NEVER clip robe or charm,
+        // while rigid facial detail nodes (Eyes_Obsidian, Eye_Catchlights, Nose_And_Whiskers: partKind > 3.15) track head 100% uniformly!
+        float neckY0 = mix(0.27, 0.19, smoothstep(0.32, 0.52, p.z));
+        float headW = partKind > 3.15
+          ? 1.0
+          : smoothstep(0.30, 0.44, p.z)
+            * (1.0 - smoothstep(0.28, 0.38, abs(p.x)))
+            * smoothstep(neckY0, neckY0 + 0.08, p.y);
         float chestW = smoothstep(-0.28, 0.22, p.z) * (1.0 - headW) * smoothstep(0.10, 0.22, p.y);
         bool isHeadPart = (partKind < 0.5 || partKind > 3.15);
 
         // 1. Curious head-turn, gentle head-tilt ("歪头杀"), nap tuck & exact aligned eye-blink
         if (headW > 0.001 && isHeadPart) {
-          vec3 neckPiv = vec3(0.0, 0.300, 0.315);
+          vec3 neckPiv = vec3(0.0, 0.315, 0.365);
           vec3 hp = p - neckPiv;
           float hy = headYaw * headW;
-          float hpitch = (headPitch - perch * 0.16 + crouch * 0.10 - rest * 0.20) * headW;
+          float hpitch = (headPitch - perch * 0.13 + crouch * 0.08 - rest * 0.15) * headW;
           float hroll = headRoll * headW;
           hp.yz = feishuRot2(hpitch) * hp.yz;
           hp.xz = feishuRot2(hy) * hp.xz;
           hp.xy = feishuRot2(hroll) * hp.xy;
-          hp.y -= 0.036 * rest * headW;
-          hp.z -= 0.018 * rest * headW;
+          hp.y -= 0.022 * rest * headW;
+          hp.z -= 0.012 * rest * headW;
           p = neckPiv + hp;
           n.yz = feishuRot2(hpitch) * n.yz;
           n.xz = feishuRot2(hy) * n.xz;
@@ -160,8 +165,8 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
             ec.yz = feishuRot2(hpitch) * ec.yz;
             ec.xz = feishuRot2(hy) * ec.xz;
             ec.xy = feishuRot2(hroll) * ec.xy;
-            ec.y -= 0.036 * rest;
-            ec.z -= 0.018 * rest;
+            ec.y -= 0.022 * rest;
+            ec.z -= 0.012 * rest;
             vec3 eyeWorldPiv = neckPiv + ec;
             vec2 eUp = feishuRot2(hroll) * vec2(0.0, 1.0);
             float proj = dot(p.xy - eyeWorldPiv.xy, eUp);
@@ -171,43 +176,59 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
           if (partKind < 0.5) {
             float earMask = smoothstep(0.455, 0.545, p.y) * smoothstep(0.10, 0.16, abs(p.x));
             float twitchPulse = pow(max(0.0, sin(t * 1.35 + ph * 2.1)), 12.0) * sin(t * 16.0 + ph);
-            p.x += sideSign * (twitchPulse * 0.016 * (1.0 - rest * 0.7) + rest * 0.014) * earMask;
-            p.z -= (0.010 + crouch * 0.024 + rest * 0.020) * earMask;
+            p.x += sideSign * (twitchPulse * 0.014 * (1.0 - rest * 0.7) + rest * 0.012) * earMask;
+            p.z -= (0.010 + crouch * 0.020 + rest * 0.016) * earMask;
           }
         }
 
-        // 2. True paw-grounded diagonal quadruped walk (stance paws stay flat on y=0.000; swing paws lift gently!)
+        // 2. Tear-free paw-grounded diagonal quadruped walk:
+        //    Strictly isolates outer limbs (|x| >= 0.048, y < 0.155) on Body_Plush with smooth front/hind weights
+        //    so belly centerline (x = 0), Daoist belly apron, chest tassel & folded wings NEVER split or shear!
         if (walkAmp > 0.001) {
-          float isFront = smoothstep(0.00, 0.12, p.z) * (1.0 - headW);
-          float isHind = 1.0 - smoothstep(-0.14, 0.00, p.z);
-          float legMask = (1.0 - smoothstep(0.085, 0.195, p.y)) * clamp(isFront + isHind, 0.0, 1.0);
-          float diagPh = walkPhase + (sideSign > 0.0 ? 0.0 : 3.14159) + (isHind > 0.5 ? 3.14159 : 0.0);
-          p.z += sin(diagPh) * 0.058 * legMask * walkAmp;
-          p.y += max(0.0, cos(diagPh)) * 0.036 * legMask * walkAmp;
-          // Subtle upper-torso breathing sway without EVER lifting grounded stance paws off the stone!
+          float sideOut = smoothstep(0.048, 0.082, abs(p.x));
+          float legHeight = 1.0 - smoothstep(0.075, 0.155, p.y);
+          float isFrontLeg = smoothstep(0.06, 0.16, p.z) * (1.0 - headW) * legHeight * sideOut;
+          float isHindLeg = (1.0 - smoothstep(-0.16, -0.06, p.z)) * legHeight * sideOut;
+          if (partKind < 0.5) {
+            float phPos = walkPhase;
+            float phNeg = walkPhase + 3.14159;
+            float phFront = p.x >= 0.0 ? phPos : phNeg;
+            float phHind = p.x >= 0.0 ? phNeg : phPos;
+            p.z += (sin(phFront) * isFrontLeg + sin(phHind) * isHindLeg) * 0.044 * walkAmp;
+            p.y += (max(0.0, cos(phFront)) * isFrontLeg + max(0.0, cos(phHind)) * isHindLeg) * 0.026 * walkAmp;
+          } else if (partKind > 2.5 && partKind < 3.15) {
+            // Subtle outer front cuff swing only (|x| > 0.10, z in [0.08, 0.28]) — never shears belly apron or chest tassel!
+            float sleeveMask = smoothstep(0.10, 0.14, abs(p.x))
+              * smoothstep(0.08, 0.14, p.z) * (1.0 - smoothstep(0.22, 0.28, p.z))
+              * smoothstep(0.08, 0.12, p.y) * (1.0 - smoothstep(0.18, 0.23, p.y));
+            float phSleeve = p.x >= 0.0 ? walkPhase : (walkPhase + 3.14159);
+            p.z += sin(phSleeve) * 0.016 * sleeveMask * walkAmp;
+          }
+          // Subtle upper-torso breathing sway without EVER lifting grounded stance paws off bark/stone
           float upperMask = smoothstep(0.09, 0.21, p.y);
-          p.y += sin(walkPhase * 2.0) * 0.006 * upperMask * walkAmp;
-          float sway = sin(walkPhase) * 0.028 * upperMask * walkAmp * (1.0 - headW * 0.55);
+          p.y += sin(walkPhase * 2.0) * 0.005 * upperMask * walkAmp;
+          float sway = sin(walkPhase) * 0.020 * upperMask * walkAmp * (1.0 - headW * 0.55);
           vec2 swayPiv = vec2(0.0, 0.16);
           p.xy = swayPiv + feishuRot2(sway) * (p.xy - swayPiv);
           n.xy = feishuRot2(sway) * n.xy;
         }
 
         // 3. Soft chest breathing & cozy nap belly settle (feet stay solidly planted on y = 0.000!)
-        float awakeB = sin(t * 2.4 + ph) * 0.010;
-        float napB = sin(t * 1.15 + ph) * 0.016;
+        float awakeB = sin(t * 2.4 + ph) * 0.009;
+        float napB = sin(t * 1.15 + ph) * 0.014;
         p.y += mix(awakeB, napB, rest) * chestW;
         if (rest > 0.001) {
-          p.y -= smoothstep(0.055, 0.21, p.y) * 0.044 * rest;
+          p.y -= smoothstep(0.065, 0.22, p.y) * 0.036 * rest;
         }
       }
 
-      // 4. Grounded upright alert perch (+11° around hind paws, ZERO floating lift!) & crouch anticipation
+      // 4. Paw-planted alert perch (upper torso lifts gently while all 4 paws stay flush on y = 0.000!) & crouch anticipation
       if (perch > 0.001 || crouch > 0.001) {
         bool isTail = (partKind > 1.5 && partKind < 2.5);
         vec3 hipPiv = isTail ? vec3(0.0, -0.208, 0.198) : vec3(0.0, 0.020, -0.200);
         if (perch > 0.001) {
-          float bodyPitch = perch * 0.19;
+          float alertW = isTail ? 1.0 : smoothstep(0.06, 0.20, p.y);
+          float bodyPitch = perch * 0.13 * alertW;
           vec3 rp = p - hipPiv;
           rp.yz = feishuRot2(bodyPitch) * rp.yz;
           p = hipPiv + rp;
@@ -215,8 +236,8 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
         }
         if (crouch > 0.001) {
           float upperC = isTail ? 1.0 : smoothstep(0.045, 0.20, p.y);
-          p.y -= upperC * crouch * 0.062;
-          p.z -= upperC * crouch * 0.045;
+          p.y -= upperC * crouch * 0.052;
+          p.z -= upperC * crouch * 0.038;
         }
         if (!isTail) {
           p.y = max(0.0, p.y);
@@ -251,21 +272,27 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
     } else {
       float sideSign = p.x >= 0.0 ? 1.0 : -1.0;
       float armSpan = smoothstep(0.16, 0.56, abs(p.x)) * (1.0 - smoothstep(0.42, 0.54, p.z));
-      float headW = smoothstep(0.28, 0.44, p.z) * (1.0 - smoothstep(0.30, 0.40, abs(p.x)));
+      // Keep glider headW cleanly above collar (z <= 0.34) & chest charm (y ≈ 0.03) while keeping facial details 100% rigid!
+      float gNeckY0 = mix(0.13, 0.04, smoothstep(0.34, 0.54, p.z));
+      float headW = partKind > 3.15
+        ? 1.0
+        : smoothstep(0.34, 0.48, p.z)
+          * (1.0 - smoothstep(0.30, 0.40, abs(p.x)))
+          * smoothstep(gNeckY0, gNeckY0 + 0.08, p.y);
       float chestW = smoothstep(-0.32, 0.24, p.z) * (1.0 - headW) * (1.0 - armSpan);
       bool isHeadPart = (partKind < 0.5 || partKind > 3.15);
 
       if (headW > 0.001 && isHeadPart) {
-        vec3 neckPiv = vec3(0.0, 0.145, 0.34);
+        vec3 neckPiv = vec3(0.0, 0.160, 0.38);
         vec3 hp = p - neckPiv;
         float hy = headYaw * headW;
-        float hpitch = (headPitch - perch * 0.42 + crouch * 0.18 - rest * 0.24 - walkAmp * 0.05) * headW;
+        float hpitch = (headPitch - perch * 0.24 + crouch * 0.14 - rest * 0.18 - walkAmp * 0.04) * headW;
         float hroll = headRoll * headW;
         hp.yz = feishuRot2(hpitch) * hp.yz;
         hp.xz = feishuRot2(hy) * hp.xz;
         hp.xy = feishuRot2(hroll) * hp.xy;
-        hp.y -= 0.048 * rest * headW;
-        hp.z -= 0.024 * rest * headW;
+        hp.y -= 0.032 * rest * headW;
+        hp.z -= 0.016 * rest * headW;
         p = neckPiv + hp;
         n.yz = feishuRot2(hpitch) * n.yz;
         n.xz = feishuRot2(hy) * n.xz;
@@ -277,8 +304,8 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
           ec.yz = feishuRot2(hpitch) * ec.yz;
           ec.xz = feishuRot2(hy) * ec.xz;
           ec.xy = feishuRot2(hroll) * ec.xy;
-          ec.y -= 0.048 * rest;
-          ec.z -= 0.024 * rest;
+          ec.y -= 0.032 * rest;
+          ec.z -= 0.016 * rest;
           vec3 eyeWorldPiv = neckPiv + ec;
           vec2 eUp = feishuRot2(hroll) * vec2(0.0, 1.0);
           float proj = dot(p.xy - eyeWorldPiv.xy, eUp);
@@ -288,8 +315,8 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
         if (partKind < 0.5) {
           float earMask = smoothstep(0.30, 0.39, p.y) * smoothstep(0.10, 0.16, abs(p.x));
           float twitchPulse = pow(max(0.0, sin(t * 1.40 + ph * 2.1)), 12.0) * sin(t * 16.0 + ph);
-          p.x += sideSign * (twitchPulse * 0.016 * (1.0 - rest * 0.7) + rest * 0.018) * earMask;
-          p.z -= (0.012 + max(0.0, speed) * 0.032 + crouch * 0.028 + rest * 0.022) * earMask;
+          p.x += sideSign * (twitchPulse * 0.014 * (1.0 - rest * 0.7) + rest * 0.014) * earMask;
+          p.z -= (0.012 + max(0.0, speed) * 0.028 + crouch * 0.022 + rest * 0.018) * earMask;
         }
       }
 
@@ -334,12 +361,12 @@ const FEISHU_DEFORM_GLSL = /* glsl */ `
       bool isTail = (partKind > 1.5 && partKind < 2.5);
       vec3 hipPiv = isTail ? vec3(0.0, -0.052, 0.225) : vec3(0.0, 0.0, -0.22);
       vec3 rp = p - hipPiv;
-      float bodyPitch = perch * 0.42 - crouch * 0.24;
+      float bodyPitch = perch * 0.24 - crouch * 0.18;
       rp.yz = feishuRot2(bodyPitch) * rp.yz;
       p = hipPiv + rp;
       n.yz = feishuRot2(bodyPitch) * n.yz;
-      p.y += perch * 0.12 - crouch * 0.08;
-      p.z -= crouch * 0.06;
+      p.y += perch * 0.05 - crouch * 0.06;
+      p.z -= crouch * 0.045;
     }
   }
 `;
