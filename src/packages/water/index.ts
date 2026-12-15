@@ -19,6 +19,7 @@ export {
 } from './lib/ancient-water-mirror';
 
 export { MAX_RIPPLES, WATER_RING_DUR, createMirrorWaterSystem } from './lib/mirror-water';
+export { REFLECTION_EXCLUDE_LAYER, excludeFromReflection } from './lib/sky-mirror-reflector';
 
 export type {
   TerraceNumber,

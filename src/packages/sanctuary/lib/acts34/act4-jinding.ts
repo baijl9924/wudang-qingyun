@@ -1,9 +1,15 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TERRACE4_Y as DEFAULT_TERRACE4_Y, type SummitDawnState } from '../../../topography';
+import { addMergedByMaterial } from '../craft/geometry-utils';
+import {
+  createInstancedSummitCloudRing,
+  type SummitCloudRingSpec,
+} from '../craft/instanced-cloud-puffs';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import type { Acts34SharedCraft, DeferredTexOptions, PanoramicPhotoOptions } from './shared-craft';
 import { createSummitCraneGeometries } from './summit-crane-geometry';
-import { addMergedByMaterial } from '../craft/geometry-utils';
 import { attachTianzhuGoldenHall3D, type SummitGoldenHallController } from './summit-golden-hall';
 
 /**
@@ -95,13 +101,6 @@ interface CurvedPanoramicPanelOptions extends PanoramicPhotoOptions {
   readonly deferLoad?: boolean;
 }
 
-interface SummitCloudRingEntry {
-  readonly mesh: THREE.Mesh;
-  readonly mat: THREE.ShaderMaterial;
-  readonly baseAng: number;
-  readonly rad: number;
-}
-
 interface CraneSpec {
   readonly cx: number;
   readonly rx: number;
@@ -143,8 +142,7 @@ export function buildAct4Jinding({
     registerCloudSeaUniform,
     ensureCloudFallbacksLoaded,
     ensureKarstTexturesLoaded,
-    addSculptedKarstCrag,
-    addBox,
+    addMergedKarstCrags,
     makePanoramicPhotoMat,
   } = shared;
 
@@ -347,29 +345,27 @@ export function buildAct4Jinding({
     instRimFinial.instanceMatrix.needsUpdate = true;
   });
 
-  // Submerged Hanbaiyu foundation anchor strictly below waterline (top at TERRACE4_Y - 0.04) so the GLB's continuous carved Hanbaiyu marble Sumeru plinth plunges straight into the Sky-Mirror with ZERO pitch-black waterline rectangles!
-  const northApron = addBox(
-    summitRimGroup,
-    10.8,
-    0.42,
-    6.9,
-    marbleStoneMat,
-    0.0,
-    TERRACE4_Y - 0.25,
-    -232.8,
-  );
-  northApron.receiveShadow = true;
-  const stairWaterSkirt = addBox(
-    summitRimGroup,
-    3.2,
-    0.42,
-    1.15,
-    marbleStoneMat,
-    0.0,
-    TERRACE4_Y - 0.25,
-    -228.72,
-  );
-  stairWaterSkirt.receiveShadow = true;
+  // Submerged Hanbaiyu foundation anchor + flared entry wings batched by material (~18 -> 4 draws!)
+  const rimRecvParts: THREE.Mesh[] = [];
+  const rimStaticParts: THREE.Mesh[] = [];
+  const pushRimBox = (
+    bucket: THREE.Mesh[],
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    rotY = 0,
+  ): void => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    if (rotY) m.rotation.y = rotY;
+    bucket.push(m);
+  };
+  pushRimBox(rimRecvParts, 10.8, 0.42, 6.9, marbleStoneMat, 0.0, TERRACE4_Y - 0.25, -232.8);
+  pushRimBox(rimRecvParts, 3.2, 0.42, 1.15, marbleStoneMat, 0.0, TERRACE4_Y - 0.25, -228.72);
 
   // Flush weathered Hanbaiyu inner waterline curb sealing the circular balustrade solidly to the Sky-Mirror surface (ZERO black contact gap!)
   const instRimWaterEdge = new THREE.InstancedMesh(
@@ -391,8 +387,8 @@ export function buildAct4Jinding({
   summitRimGroup.add(instRimWaterEdge);
 
   // Ceremonial Flared Summit Entry Wings connecting Stairway 3 top newels into the circular Hanbaiyu rim
-  addBox(
-    summitRimGroup,
+  pushRimBox(
+    rimStaticParts,
     6.32,
     0.24,
     0.92,
@@ -401,8 +397,8 @@ export function buildAct4Jinding({
     TERRACE4_Y - 0.105,
     STAIR3_Z1 - 0.42,
   );
-  addBox(
-    summitRimGroup,
+  pushRimBox(
+    rimStaticParts,
     5.84,
     0.04,
     0.16,
@@ -442,10 +438,10 @@ export function buildAct4Jinding({
     fillGeo.rotateX(-Math.PI / 2);
     const fillDeck = new THREE.Mesh(fillGeo, stoneMat);
     fillDeck.position.set(0, TERRACE4_Y - 0.232, 0);
-    summitRimGroup.add(fillDeck);
+    rimStaticParts.push(fillDeck);
 
-    addBox(
-      summitRimGroup,
+    pushRimBox(
+      rimStaticParts,
       0.46,
       0.78,
       wingLen + 0.04,
@@ -453,10 +449,10 @@ export function buildAct4Jinding({
       wingMidX,
       TERRACE4_Y - 0.38,
       wingMidZ,
-      { rotY: wingRotY },
+      wingRotY,
     );
-    addBox(
-      summitRimGroup,
+    pushRimBox(
+      rimStaticParts,
       0.38,
       0.22,
       wingLen,
@@ -464,10 +460,10 @@ export function buildAct4Jinding({
       wingMidX,
       TERRACE4_Y + 0.11,
       wingMidZ,
-      { rotY: wingRotY },
+      wingRotY,
     );
-    addBox(
-      summitRimGroup,
+    pushRimBox(
+      rimStaticParts,
       0.16,
       0.52,
       wingLen - 0.24,
@@ -475,10 +471,10 @@ export function buildAct4Jinding({
       wingMidX,
       TERRACE4_Y + 0.48,
       wingMidZ,
-      { rotY: wingRotY },
+      wingRotY,
     );
-    addBox(
-      summitRimGroup,
+    pushRimBox(
+      rimStaticParts,
       0.26,
       0.1,
       wingLen,
@@ -486,19 +482,22 @@ export function buildAct4Jinding({
       wingMidX,
       TERRACE4_Y + 0.78,
       wingMidZ,
-      { rotY: wingRotY },
+      wingRotY,
     );
     // Corner terminal Hanbaiyu post cleanly anchoring where the flared entry wing meets the circular rim
-    addBox(summitRimGroup, 0.36, 1.0, 0.36, marbleStoneMat, x1, TERRACE4_Y + 0.5, z1);
-    addBox(summitRimGroup, 0.42, 0.07, 0.42, marbleStoneMat, x1, TERRACE4_Y + 1.03, z1);
+    pushRimBox(rimStaticParts, 0.36, 1.0, 0.36, marbleStoneMat, x1, TERRACE4_Y + 0.5, z1);
+    pushRimBox(rimStaticParts, 0.42, 0.07, 0.42, marbleStoneMat, x1, TERRACE4_Y + 1.03, z1);
   }
+  addMergedByMaterial(summitRimGroup, rimRecvParts, { castShadow: false, receiveShadow: true });
+  addMergedByMaterial(summitRimGroup, rimStaticParts);
 
-  // Sculpted Tianzhu Peak Rocky Cliff Massif cradling Terrace 4's circular summit rim
+  // Sculpted Tianzhu Peak Rocky Cliff Massif cradling Terrace 4's circular summit rim (batched into 1 draw!)
+  const summitKarstSpecs = [];
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2;
     if (Math.cos(a) > 0.82 && Math.abs(Math.sin(a)) < 0.56) continue;
     const radSpan = Math.cos(a) > 0.45 ? 3.1 : 4.2;
-    addSculptedKarstCrag(summitRimGroup, {
+    summitKarstSpecs.push({
       cx: Math.sin(a) * (RIM_RADIUS - 2.2),
       cz: SUMMIT_CENTER_Z + Math.cos(a) * (RIM_RADIUS - 2.2),
       rx: radSpan,
@@ -512,6 +511,7 @@ export function buildAct4Jinding({
       rectPow: 1.65,
     });
   }
+  addMergedKarstCrags(summitRimGroup, summitKarstSpecs);
 
   // Monumental sculpted dark-bronze Ming pagoda palace lanterns with tight warm amber window halation (ZERO skinny sticks or giant fuzzy peach blobs!)
   const lanternBronzeMat = new THREE.MeshStandardMaterial({
@@ -612,6 +612,7 @@ export function buildAct4Jinding({
     addCyl(0.014, 0.055, 0.18, 8, 1.99, lanternBronzeMat);
   };
 
+  const pagodaHaloParts: THREE.Mesh[] = [];
   for (const deg of [45, 151, 209, 315] as const) {
     const rad = (deg * Math.PI) / 180;
     const lx = Math.sin(rad) * (RIM_RADIUS - 0.62);
@@ -620,10 +621,12 @@ export function buildAct4Jinding({
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72), lanternGlowHaloMat);
     halo.position.set(lx, TERRACE4_Y + 1.35, lz);
     halo.lookAt(0, TERRACE4_Y + 1.85, SUMMIT_CENTER_Z + 8.0);
-    halo.renderOrder = 4;
-    summitRimGroup.add(halo);
+    pagodaHaloParts.push(halo);
   }
+  const mergedPagodaHalos = addMergedByMaterial(summitRimGroup, pagodaHaloParts);
+  for (const hm of mergedPagodaHalos) hm.renderOrder = 4;
   addMergedByMaterial(summitRimGroup, pagodaParts, { castShadow: false, receiveShadow: true });
+  freezeStaticSubtree(summitRimGroup);
 
   /* --------------------------------------------------------------------------
      4B. 360° 3D VERTEX-DISPLACED DAWN CLOUD-SEA + CLOUD RING + DAWN HALO
@@ -736,10 +739,11 @@ export function buildAct4Jinding({
   cloudSeaMesh.position.set(0, TERRACE4_Y - 3.6, SUMMIT_CENTER_Z);
   cloudSeaMesh.renderOrder = 2;
   cloudSeaMesh.visible = false;
+  cloudSeaMesh.matrixAutoUpdate = false;
+  cloudSeaMesh.updateMatrix();
   root.add(cloudSeaMesh);
 
-  // Rich 3-tier billowing 3D Sea of Clouds (云海/云瀑) cascading across the valleys & lapping below the circular Hanbaiyu balustrade!
-  const summitCloudRing: SummitCloudRingEntry[] = [];
+  // Rich 3-tier billowing 3D Sea of Clouds batched into 4 GPU InstancedMeshes with vertex-shader orbital drift (-30 draws & -30 programs!)
   const cloudBankRings: ReadonlyArray<{
     readonly count: number;
     readonly radMin: number;
@@ -788,6 +792,7 @@ export function buildAct4Jinding({
       renderOrder: 2,
     },
   ];
+  const cloudRingSpecs: SummitCloudRingSpec[] = [];
   let cloudBankSeq = 0;
   for (const ring of cloudBankRings) {
     for (let i = 0; i < ring.count; i++) {
@@ -800,67 +805,31 @@ export function buildAct4Jinding({
       // Use clean RGBA transparent cumulus puff textures (indices 2 & 3 -> cloud_puff_3 / cloud_puff_4) for zero dark-box edges!
       const puffIdx =
         puffTexs.length >= 4 ? 2 + (cloudBankSeq % 2) : cloudBankSeq % Math.max(1, puffTexs.length);
-      const tex = puffTexs[puffIdx] ?? photoFallbackTex;
-      const mat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: {
-          uMap: { value: tex },
-          uTime: { value: 0 },
-          uWarm: { value: 0.9 },
-          uStrength: { value: 0.0 },
-          uSeed: { value: cloudBankSeq * 1.73 },
-          uRingOp: { value: ring.op },
-        },
-        vertexShader: PASS_UV_VERT,
-        fragmentShader: /* glsl */ `
-          uniform sampler2D uMap;
-          uniform float uTime;
-          uniform float uWarm;
-          uniform float uStrength;
-          uniform float uSeed;
-          uniform float uRingOp;
-          varying vec2 vUv;
-          void main() {
-            if (uStrength < 0.008) discard;
-            vec2 c = (vUv - 0.5) * 2.0;
-            float env = (1.0 - smoothstep(0.10, 0.96, abs(c.x))) * smoothstep(0.0, 0.24, vUv.y) * (1.0 - smoothstep(0.58, 1.0, vUv.y));
-            if (env < 0.006) discard;
-            vec2 u1 = clamp(vUv * vec2(0.96, 0.96) + vec2(0.02 + sin(uTime * 0.05 + uSeed) * 0.02, 0.02), 0.01, 0.99);
-            vec2 u2 = clamp(vec2(1.0 - vUv.x, vUv.y) * vec2(0.92, 0.92) + vec2(0.04, 0.04), 0.01, 0.99);
-            vec4 tx1 = texture2D(uMap, u1);
-            vec4 tx2 = texture2D(uMap, u2);
-            float billow = smoothstep(0.08, 0.82, tx1.a * 0.68 + tx2.a * 0.32);
-            // Sculpted volumetric Sea-of-Clouds: luminous moonlit silver-blue billows in twilight -> rose-mauve troughs & glowing apricot-gold crests at sunrise!
-            vec3 trough   = mix(vec3(0.16, 0.23, 0.37), vec3(0.32, 0.24, 0.34), uWarm);
-            vec3 midPuff  = mix(vec3(0.38, 0.48, 0.65), vec3(0.84, 0.56, 0.38), uWarm);
-            vec3 sunCrest = mix(vec3(0.68, 0.77, 0.89), vec3(1.24, 0.88, 0.54), uWarm);
-            float hLit = clamp(vUv.y * 0.58 + billow * 0.52, 0.0, 1.0);
-            vec3 col = mix(trough, midPuff, smoothstep(0.08, 0.54, hLit));
-            col = mix(col, sunCrest, smoothstep(0.48, 0.92, hLit));
-            float a = billow * env * uStrength * uRingOp;
-            if (a < 0.008) discard;
-            gl_FragColor = vec4(col, clamp(a, 0.0, 0.88));
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }
-        `,
-      });
-      registerPuffUniform(puffIdx, mat.uniforms.uMap as THREE.IUniform<THREE.Texture> | undefined);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(ring.w, ring.h), mat);
       const yOff = Math.sin(cloudBankSeq * 2.1) * ring.yJitter;
       const yPos = ring.yBase + yOff;
-      mesh.position.set(Math.sin(ang) * rad, yPos, SUMMIT_CENTER_Z + Math.cos(ang) * rad);
-      mesh.rotation.order = 'YXZ';
-      mesh.rotation.set(Math.atan2(yPos - (TERRACE4_Y + 1.8), rad), ang + Math.PI, 0);
-      mesh.renderOrder = ring.renderOrder;
-      mesh.visible = false;
-      root.add(mesh);
-      summitCloudRing.push({ mesh, mat, baseAng: ang, rad });
+      cloudRingSpecs.push({
+        baseAng: ang,
+        rad,
+        w: ring.w,
+        h: ring.h,
+        yPos,
+        pitchX: Math.atan2(yPos - (TERRACE4_Y + 1.8), rad),
+        op: ring.op,
+        seed: cloudBankSeq * 1.73,
+        puffIdx,
+        renderOrder: ring.renderOrder,
+      });
       cloudBankSeq++;
     }
   }
+  const summitCloudRing = createInstancedSummitCloudRing(
+    root,
+    cloudRingSpecs,
+    puffTexs,
+    photoFallbackTex,
+    SUMMIT_CENTER_Z,
+    registerPuffUniform,
+  );
 
   // Restrained warm golden dawn rim glow behind the main ridge (soft poetic backlight — NEVER a blinding white fireball bleaching Xuanwu!)
   const ridgeSunStarMat = new THREE.ShaderMaterial({
@@ -903,6 +872,8 @@ export function buildAct4Jinding({
   ridgeSunStar.position.set(0.0, TERRACE4_Y + 9.0, -232.25);
   ridgeSunStar.renderOrder = 6;
   ridgeSunStar.visible = false;
+  ridgeSunStar.matrixAutoUpdate = false;
+  ridgeSunStar.updateMatrix();
   root.add(ridgeSunStar);
 
   // Distant Misty Wudang Karst Mountain Silhouettes behind the valley Sea of Clouds (speckle-free atmospheric depth!)
@@ -985,6 +956,8 @@ export function buildAct4Jinding({
   summitPeakHorizon.position.set(0, TERRACE4_Y + 3.6, SUMMIT_CENTER_Z);
   summitPeakHorizon.renderOrder = 1;
   summitPeakHorizon.visible = false;
+  summitPeakHorizon.matrixAutoUpdate = false;
+  summitPeakHorizon.updateMatrix();
   root.add(summitPeakHorizon);
 
   /* --------------------------------------------------------------------------
@@ -1046,6 +1019,8 @@ export function buildAct4Jinding({
   taijiCanopy.rotation.x = Math.PI / 2;
   taijiCanopy.position.set(0, TERRACE4_Y + 16.5, SUMMIT_CENTER_Z - 3.5);
   taijiCanopy.visible = false;
+  taijiCanopy.matrixAutoUpdate = false;
+  taijiCanopy.updateMatrix();
   root.add(taijiCanopy);
 
   const ARC_R = 20.6;
@@ -1258,10 +1233,14 @@ export function buildAct4Jinding({
     `,
   });
   const summitMotes = new THREE.Points(moteGeo, moteMat);
+  // Layer 1 is excluded from planar sky-mirror reflections (rendered only by main camera).
+  summitMotes.layers.set(1);
   summitMotes.onBeforeRender = (renderer) => {
     moteMat.uniforms.uPixelRatio!.value = renderer.getPixelRatio();
   };
   summitMotes.visible = false;
+  summitMotes.matrixAutoUpdate = false;
+  summitMotes.updateMatrix();
   root.add(summitMotes);
 
   /* --------------------------------------------------------------------------
@@ -1275,6 +1254,13 @@ export function buildAct4Jinding({
   root.add(summitCranesGroup);
 
   const craneGeos = createSummitCraneGeometries();
+  // Merge body + legs (same vertex-colored craneBodyMat -> -7 crane draw calls while preserving eye vertices on child[1]!)
+  const craneBodyWithLegsGeo =
+    mergeGeometries([craneGeos.body, craneGeos.legs], false) ?? craneGeos.body;
+  if (craneBodyWithLegsGeo !== craneGeos.body) {
+    craneGeos.body.dispose();
+    craneGeos.legs.dispose();
+  }
 
   const mkCraneMat = (
     color: string,
@@ -1583,10 +1569,9 @@ export function buildAct4Jinding({
         lastCamX = camera.position.x;
       };
     }
-    addPart(craneGeos.body, craneBodyMat);
+    addPart(craneBodyWithLegsGeo, craneBodyMat);
     addPart(craneGeos.beak, craneBeakMat);
     addPart(craneGeos.tail, craneInkMat);
-    addPart(craneGeos.legs, craneBodyMat);
     summitCranesGroup.add(grp);
     return { spec, grp, wingMat, idx };
   });
@@ -1663,7 +1648,7 @@ export function buildAct4Jinding({
     goldenHallGroup.visible = false;
     summitGoldenHall.setFarHidden();
     cloudSeaMesh.visible = false;
-    for (const sc of summitCloudRing) sc.mesh.visible = false;
+    summitCloudRing.update(0, 0, 0, false);
     ridgeSunStar.visible = false;
     summitPeakHorizon.visible = false;
     taijiCanopy.visible = false;
@@ -1788,17 +1773,7 @@ export function buildAct4Jinding({
         lowTierScale *
         THREE.MathUtils.smoothstep(Math.max(visSummitMix, rimWarm * 0.6), 0.04, 0.56)
       : 0.0;
-    for (const sc of summitCloudRing) {
-      sc.mesh.visible = showCloudRing;
-      if (!showCloudRing) continue;
-      const a = sc.baseAng + animT * 0.008;
-      sc.mesh.position.x = Math.sin(a) * sc.rad;
-      sc.mesh.position.z = SUMMIT_CENTER_Z + Math.cos(a) * sc.rad;
-      sc.mesh.rotation.y = a + Math.PI;
-      if (sc.mat.uniforms.uTime) sc.mat.uniforms.uTime.value = animT;
-      sc.mat.uniforms.uWarm!.value = warmMix;
-      sc.mat.uniforms.uStrength!.value = cloudRingStrength;
-    }
+    summitCloudRing.update(animT, warmMix, cloudRingStrength, showCloudRing);
     const effColdMist = coldMist * (1.0 - camVis);
     const haloScale = lowTier ? tierDecorScale : reducedMotion ? 0.55 : 1.0;
     ridgeSunStar.visible = haloDrive * haloScale > 0.01 && camZ < -150.0;

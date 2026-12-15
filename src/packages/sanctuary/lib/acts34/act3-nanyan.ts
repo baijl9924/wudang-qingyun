@@ -7,6 +7,7 @@ import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-c
 import { addMergedByMaterial } from '../craft/geometry-utils';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import type { Acts34HelpersPort, Acts34SharedCraft } from './shared-craft';
 
 /**
@@ -93,7 +94,7 @@ export function buildAct3Nanyan({
     ensureKarstTexturesLoaded,
     ensureAct3CraftTexturesLoaded,
     onMingXieshanRoofReady,
-    addSculptedKarstCrag,
+    addMergedKarstCrags,
     addBox,
     makePlaqueMaterial,
     buildMinimalLantern,
@@ -227,30 +228,32 @@ export function buildAct3Nanyan({
     rotX: s2Ang,
   });
 
-  addSculptedKarstCrag(root, {
-    cx: 0.0,
-    cz: -112.4,
-    rx: 4.1,
-    rz: 2.7,
-    yTop: ZIXIAO_REAR_Y - 0.85,
-    yBot: 1.0,
-    segs: 18,
-    tiers: 7,
-    seed: 31.4,
-    taperPow: 1.05,
-  });
-  addSculptedKarstCrag(root, {
-    cx: 0.0,
-    cz: -118.4,
-    rx: 4.3,
-    rz: 2.7,
-    yTop: ZIXIAO_REAR_Y + 1.05,
-    yBot: 1.2,
-    segs: 18,
-    tiers: 7,
-    seed: 35.9,
-    taperPow: 1.08,
-  });
+  const rootKarstSpecs = [
+    {
+      cx: 0.0,
+      cz: -112.4,
+      rx: 4.1,
+      rz: 2.7,
+      yTop: ZIXIAO_REAR_Y - 0.85,
+      yBot: 1.0,
+      segs: 18,
+      tiers: 7,
+      seed: 31.4,
+      taperPow: 1.05,
+    },
+    {
+      cx: 0.0,
+      cz: -118.4,
+      rx: 4.3,
+      rz: 2.7,
+      yTop: ZIXIAO_REAR_Y + 1.05,
+      yBot: 1.2,
+      segs: 18,
+      tiers: 7,
+      seed: 35.9,
+      taperPow: 1.08,
+    },
+  ];
 
   for (const sd of [-1, 1] as const) {
     pushStaticBox(
@@ -474,6 +477,7 @@ export function buildAct3Nanyan({
     castShadow: false,
     receiveShadow: true,
   });
+  freezeStaticSubtree(museumGlassGroup);
   root.add(museumGlassGroup);
 
   // Architectural mossy stone bay pilasters framing WINDOWS[6..9] at z = -129, -139, -148.5, -156.5
@@ -649,22 +653,24 @@ export function buildAct3Nanyan({
       skewX: 0.9,
     },
   ];
-  for (const nc of nanyanCliffSpecs) addSculptedKarstCrag(root, nc);
-
-  // Blender-Sculpted Ancient Song Cliffside Pine (`南岩栖松`, exact Feishu perch saddle at world (-7.65, TERRACE3_Y + 1.88, -135.75))!
-  addSculptedKarstCrag(root, {
-    cx: -7.35,
-    cz: -135.8,
-    rx: 1.4,
-    rz: 1.45,
-    yTop: TERRACE3_Y - 0.12,
-    yBot: TERRACE3_Y - 3.4,
-    segs: 22,
-    tiers: 8,
-    seed: 66.2,
-    rectPow: 1.65,
-    skewX: -0.45,
-  });
+  // Batch all 13 root karst crags (Stairway 2 + Nanyan cliffs + Feishu perch outcrop) into 1 draw call
+  addMergedKarstCrags(root, [
+    ...rootKarstSpecs,
+    ...nanyanCliffSpecs,
+    {
+      cx: -7.35,
+      cz: -135.8,
+      rx: 1.4,
+      rz: 1.45,
+      yTop: TERRACE3_Y - 0.12,
+      yBot: TERRACE3_Y - 3.4,
+      segs: 22,
+      tiers: 8,
+      seed: 66.2,
+      rectPow: 1.65,
+      skewX: -0.45,
+    },
+  ]);
   const feishuPinePerch = new THREE.Group();
   feishuPinePerch.name = 'NanyanFeishuPinePerch';
   feishuPinePerch.position.set(-5.95, TERRACE3_Y - 0.1, -135.8);
@@ -704,8 +710,8 @@ export function buildAct3Nanyan({
   shotBBackdropGroup.visible = false;
   root.add(shotBBackdropGroup);
 
-  // Sculpted 3D Wudang karst crag anchors grounding all 4 Shot B cliff pines cleanly into solid rock (ZERO floating roots!)
-  for (const crag of [
+  // Sculpted 3D Wudang karst crag anchors grounding all 4 Shot B cliff pines cleanly into solid rock (1 merged draw!)
+  addMergedKarstCrags(shotBBackdropGroup, [
     {
       cx: -11.0,
       cz: -181.2,
@@ -762,9 +768,7 @@ export function buildAct3Nanyan({
       rectPow: 1.6,
       skewX: 0.75,
     },
-  ] as const) {
-    addSculptedKarstCrag(shotBBackdropGroup, crag);
-  }
+  ]);
 
   // Outer mountain-pass 3D gnarled Wudang pines crowning the towering sunlit cliffs outside Ertianmen's stone arch!
   const shotBOuterPineL = new THREE.Group();
@@ -805,7 +809,8 @@ export function buildAct3Nanyan({
         const clonedMats = new Map<THREE.Material, THREE.Material>();
         pineProto.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
-          obj.castShadow = obj.name.includes('Bark');
+          // Cliff-void pines overhang the abyss; skip shadow pass to save 7x GLB bark depth draws
+          obj.castShadow = false;
           obj.receiveShadow = true;
           const origList = Array.isArray(obj.material) ? obj.material : [obj.material];
           const nextList = origList.map((orig) => {
@@ -1316,7 +1321,12 @@ export function buildAct3Nanyan({
       makePart(kit.bronze, act3AntiqueBronzeMat, true),
     );
     shrineFallbackRoofGrp.visible = false;
+    shrineFallbackRoofGrp.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    shrineFallbackRoofGrp.parent?.remove(shrineFallbackRoofGrp);
     shrineRoofGrp.add(hiRoof);
+    freezeStaticSubtree(hiRoof);
   });
   dragonArtifactGroup.add(shrineRoofGrp);
 
@@ -1369,10 +1379,10 @@ export function buildAct3Nanyan({
         if (!gltf || !gltf.scene) return;
         gltf.scene.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
-          obj.castShadow = true;
-          obj.receiveShadow = true;
           const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
           const tag = `${obj.name} ${obj.parent?.name ?? ''} ${origMat?.name ?? ''}`;
+          obj.castShadow = !(tag.includes('Ember') || tag.includes('Stick') || tag.includes('Ash'));
+          obj.receiveShadow = true;
           if (tag.includes('Bronze') || tag.includes('Burner')) {
             // Bind dedicated zero-purple oxidized antique Ming bronze shader directly!
             obj.material = act3CenserBronzeMat;
@@ -1409,7 +1419,12 @@ export function buildAct3Nanyan({
           }
         });
         dragonFallback3D.visible = false;
+        dragonFallback3D.traverse((o) => {
+          if (o instanceof THREE.Mesh) o.geometry.dispose();
+        });
+        dragonFallback3D.parent?.remove(dragonFallback3D);
         dragonIncense3DAnchor.add(gltf.scene);
+        freezeStaticSubtree(gltf.scene);
         notifySanctuaryWarmup(gltf.scene);
       },
       undefined,
@@ -1499,22 +1514,28 @@ export function buildAct3Nanyan({
   const incenseSmokeMat = makeIncenseSmokeMat(0.29, 0.018, 0.135);
   const dragonFarSmokeMat = makeIncenseSmokeMat(0.19, 0.014, 0.11);
 
-  // Primary delicate sunlit smoke curling gracefully slightly rightward from the 3D tripod bronze censer incense sticks (crossed planes prevent edge-on thinning!)
-  const smokeGeo = new THREE.PlaneGeometry(0.56, 1.24);
-  const smokeRibbon = new THREE.Mesh(smokeGeo, incenseSmokeMat);
+  // Primary delicate sunlit smoke curling gracefully slightly rightward from the 3D tripod bronze censer incense sticks (crossed planes merged -> 1 draw!)
+  const smokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.24), incenseSmokeMat);
   smokeRibbon.position.set(0.09, 0.5, 0.04);
   smokeRibbon.rotation.set(-0.05, 0, -0.06);
-  const smokeRibbonCross = new THREE.Mesh(smokeGeo, incenseSmokeMat);
+  const smokeRibbonCross = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.24), incenseSmokeMat);
   smokeRibbonCross.position.set(0.09, 0.5, 0.04);
   smokeRibbonCross.rotation.set(-0.05, Math.PI * 0.5, -0.06);
-  // Secondary whisper-thin wisp rising from the mini bronze burner atop the 3D carved stone dragon head
-  const farSmokeGeo = new THREE.PlaneGeometry(0.42, 0.68);
-  const farSmokeRibbon = new THREE.Mesh(farSmokeGeo, dragonFarSmokeMat);
+  // Secondary whisper-thin wisp rising from the mini bronze burner atop the 3D carved stone dragon head (merged -> 1 draw!)
+  const farSmokeRibbon = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.68), dragonFarSmokeMat);
   farSmokeRibbon.position.set(0.04, 1.36, -0.44);
-  const farSmokeRibbonCross = new THREE.Mesh(farSmokeGeo, dragonFarSmokeMat);
+  const farSmokeRibbonCross = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.42, 0.68),
+    dragonFarSmokeMat,
+  );
   farSmokeRibbonCross.position.set(0.04, 1.36, -0.44);
   farSmokeRibbonCross.rotation.y = Math.PI * 0.5;
-  dragonArtifactGroup.add(smokeRibbon, smokeRibbonCross, farSmokeRibbon, farSmokeRibbonCross);
+  addMergedByMaterial(dragonArtifactGroup, [
+    smokeRibbon,
+    smokeRibbonCross,
+    farSmokeRibbon,
+    farSmokeRibbonCross,
+  ]);
 
   // Clickable bounding plane preserving exact `kind: 'dragon'` hook across the entire archway
   const dragonHit = new THREE.Mesh(
@@ -1527,6 +1548,7 @@ export function buildAct3Nanyan({
   interactables.push(dragonHit);
 
   dragonArtifactGroup.updateMatrixWorld(true);
+  freezeStaticSubtree(dragonArtifactGroup);
 
   let dragonPulse = 0.0;
   function triggerDragonIncense(): void {
@@ -1907,6 +1929,8 @@ export function buildAct3Nanyan({
     act3BackdropGroup.add(vMesh);
     vistaEntries.push({ mesh: vMesh, mat: vMat, baseOp: vp.op });
   }
+  freezeStaticSubtree(act3BackdropGroup);
+  freezeStaticSubtree(shotBBackdropGroup);
 
   // Luminous sunlit morning valley mist ribbons drifting softly through the left canyon chasm & flanking Yitianmen
   const cliffMistRibbons: CliffMistRibbon[] = [];
@@ -2074,46 +2098,62 @@ export function buildAct3Nanyan({
 
     // Fade Act 3 distant canyon vistas cleanly BEFORE Santianmen (camZ -173.5 -> -179.5) so they never overlap Terrace 4's Sky-Mirror or balustrade!
     const act3VistaFade = THREE.MathUtils.smoothstep(camZ, -179.5, -173.5);
-    act3BackdropGroup.visible = camZ < -78.0 && camZ > -179.5;
+    const showAct3Backdrop = camZ < -78.0 && camZ > -179.5;
+    act3BackdropGroup.visible = showAct3Backdrop;
     for (const ve of vistaEntries) {
       ve.mesh.visible = act3VistaFade > 0.005;
-      ve.mat.uniforms.uOpacity!.value = ve.baseOp * act3VistaFade;
+      if (ve.mesh.visible) ve.mat.uniforms.uOpacity!.value = ve.baseOp * act3VistaFade;
+      else ve.mat.uniforms.uOpacity!.value = 0.0;
     }
     const shotAFade = camZ < -78.0 ? THREE.MathUtils.smoothstep(camZ, -163.5, -159.0) : 0.0;
     for (const sc of shotACutouts) {
       sc.mesh.visible = shotAFade > 0.005;
-      sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotAFade;
+      if (sc.mesh.visible) sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotAFade;
+      else sc.mat.uniforms.uOpacity!.value = 0.0;
     }
     // Fade Shot B cliff cutouts before Santianmen and retire Shot B flanks cleanly once inside Santianmen's portal (-183.8)!
     const shotBIn = 1.0 - THREE.MathUtils.smoothstep(camZ, -161.5, -158.0);
     const shotBOut = THREE.MathUtils.smoothstep(camZ, -182.5, -178.5);
     const shotBCutoutFade = shotBIn * shotBOut;
-    shotBBackdropGroup.visible = camZ <= -158.0 && camZ > -183.8;
+    const showShotBBackdrop = camZ <= -158.0 && camZ > -183.8;
+    shotBBackdropGroup.visible = showShotBBackdrop;
     for (const sc of shotBCutouts) {
       sc.mesh.visible = shotBCutoutFade > 0.005;
-      sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotBCutoutFade;
+      if (sc.mesh.visible) sc.mat.uniforms.uOpacity!.value = sc.baseOp * shotBCutoutFade;
+      else sc.mat.uniforms.uOpacity!.value = 0.0;
     }
-    for (const cm of cutoutMats) {
-      cm.uniforms.uTime!.value = t;
+    if (showAct3Backdrop || showShotBBackdrop) {
+      for (const cm of cutoutMats) {
+        cm.uniforms.uTime!.value = t;
+      }
     }
 
     // 1. Living 3D Dragon-Head Incense ember glow pulse + dual-layer curling backlit smoke
+    const inNanyanZone = camZ < -104.0 && camZ > -186.0;
     if (dragonPulse > 0.001) {
       dragonPulse = Math.max(0, dragonPulse - dt * 0.45);
     }
-    for (const em of dragonEmberMats) {
-      em.emissiveIntensity = 2.0 + Math.sin(t * 2.8) * 0.28 + dragonPulse * 2.4;
+    if (inNanyanZone) {
+      for (const em of dragonEmberMats) {
+        em.emissiveIntensity = 2.0 + Math.sin(t * 2.8) * 0.28 + dragonPulse * 2.4;
+      }
+      incenseSmokeMat.uniforms.uTime!.value = t;
+      incenseSmokeMat.uniforms.uBoost!.value = dragonPulse;
+      dragonFarSmokeMat.uniforms.uTime!.value = t + 3.7;
+      dragonFarSmokeMat.uniforms.uBoost!.value = dragonPulse;
     }
-    incenseSmokeMat.uniforms.uTime!.value = t;
-    incenseSmokeMat.uniforms.uBoost!.value = dragonPulse;
-    dragonFarSmokeMat.uniforms.uTime!.value = t + 3.7;
-    dragonFarSmokeMat.uniforms.uBoost!.value = dragonPulse;
 
     // 2. Real photographic cliffside cloud puffs + deep valley cloud-sea gentle drift
-    nanyanCloudSeaMat.uniforms.uTime!.value = t;
-    nanyanCloudSeaMat.uniforms.uNanyanMix!.value = nanyanMix;
-    nanyanCloudSea.visible = camZ < -36.0 && camZ > -192.0;
+    const showCloudSea = camZ < -36.0 && camZ > -192.0;
+    nanyanCloudSea.visible = showCloudSea;
+    if (showCloudSea) {
+      nanyanCloudSeaMat.uniforms.uTime!.value = t;
+      nanyanCloudSeaMat.uniforms.uNanyanMix!.value = nanyanMix;
+    }
+    const showMistRibbons = camZ < -72.0 && camZ > -192.0;
     for (const rb of cliffMistRibbons) {
+      rb.mesh.visible = showMistRibbons;
+      if (!showMistRibbons) continue;
       rb.mat.uniforms.uTime!.value = t;
       rb.mat.uniforms.uStrength!.value = rb.baseOp * (0.72 + 0.32 * nanyanMix + 0.16 * mistGateMix);
       rb.mesh.position.x = rb.baseX + Math.sin(t * 0.14 + rb.phase) * 1.85;

@@ -50,11 +50,11 @@ export interface BuildNanyanFeishuOptions {
 }
 
 export interface FeishuDetailMaterials {
-  readonly eye: THREE.MeshPhysicalMaterial;
+  readonly eye: THREE.MeshStandardMaterial;
   readonly catchlight: THREE.MeshBasicMaterial;
   readonly nose: THREE.MeshStandardMaterial;
   readonly cord: THREE.MeshStandardMaterial;
-  readonly robe: THREE.MeshPhysicalMaterial;
+  readonly robe: THREE.MeshStandardMaterial;
   readonly gold: THREE.MeshStandardMaterial;
   readonly all: readonly THREE.Material[];
 }
@@ -248,17 +248,16 @@ export function buildNanyanFeishuEcosystem({
 
   function createFeishuDetailMats(sharedU: FeishuSharedAnimUniforms): FeishuDetailMaterials {
     // Keep transparent: true permanently with dynamic depthWrite so mid-flight fades NEVER trigger WebGL shader re-init!
+    // Use MeshStandardMaterial across eye & robe so all 5 PBR detail materials share 1 WebGLProgram with zero Physical clearcoat/sheen compile stalls!
     const eye = patchFeishuDetailMaterial(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         vertexColors: true,
         transparent: true,
         opacity: 1.0,
         depthWrite: true,
-        roughness: 0.04,
-        metalness: 0.04,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
-        envMapIntensity: 0.65,
+        roughness: 0.05,
+        metalness: 0.08,
+        envMapIntensity: 0.95,
       }),
       sharedU,
       3.5,
@@ -300,16 +299,14 @@ export function buildNanyanFeishuEcosystem({
       3.0,
     );
     const robe = patchFeishuDetailMaterial(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         vertexColors: true,
         transparent: true,
         opacity: 1.0,
         depthWrite: true,
-        roughness: 0.52,
+        roughness: 0.54,
         metalness: 0.04,
-        sheen: 0.76,
-        sheenRoughness: 0.42,
-        sheenColor: new THREE.Color(0xc8def4),
+        envMapIntensity: 0.42,
       }),
       sharedU,
       3.0,

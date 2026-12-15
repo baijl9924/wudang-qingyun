@@ -130,6 +130,7 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
 
   let hudRects: HudRect[] = [];
   let hudCacheTs = -1;
+  let hudRectsDirty = true;
   let lastStateSig = '';
   let lastClassMask = -1;
   let lastCoreTf = '';
@@ -137,14 +138,39 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
   let lastCoreSvgTf = '';
   let lastRingSvgTf = '';
 
+  // Cached DOM references to avoid per-frame document.querySelector() tree scans.
+  const domRefCache = new Map<string, Element | null>();
+
   function invalidateHudCache(): void {
     hudCacheTs = -1;
+    hudRectsDirty = true;
   }
 
   function queryOne(sel: string): Element | null {
     return hasDom && typeof document.querySelector === 'function'
       ? document.querySelector(sel)
       : null;
+  }
+
+  function queryCached(sel: string): Element | null {
+    if (!hasDom) return null;
+    const cached = domRefCache.get(sel);
+    if (cached && cached.isConnected) return cached;
+    const found = queryOne(sel);
+    if (found) domRefCache.set(sel, found);
+    else domRefCache.delete(sel);
+    return found;
+  }
+
+  function queryByIdCached(id: string): Element | null {
+    if (!hasDom) return null;
+    const key = `#${id}`;
+    const cached = domRefCache.get(key);
+    if (cached && cached.isConnected) return cached;
+    const found = document.getElementById(id);
+    if (found) domRefCache.set(key, found);
+    else domRefCache.delete(key);
+    return found;
   }
 
   function pushRectIfVisible(out: HudRect[], el: Element | null, pad = HUD_PAD_PX): void {
@@ -170,7 +196,7 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
   }
 
   function pushTopBarLeafRects(out: HudRect[], pad = 8): void {
-    const root = topBarEl ?? queryOne('.top-bar');
+    const root = topBarEl ?? queryCached('.top-bar');
     if (!root) return;
     const brand = root.querySelector('.brand-mark');
     const identity = root.querySelector('.hero-identity');
@@ -193,66 +219,74 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
     const cl = hasDom ? document.body?.classList : undefined;
     const summitRecall = Boolean(cl?.contains('summit-recall'));
     const summitTrigVis = Boolean(cl?.contains('summit-trigger-visible'));
-    const wdiRoot = runtime.interludeActive ? queryOne('.wdi-root') : null;
+    const wdiRoot = runtime.interludeActive ? queryCached('.wdi-root') : null;
     const wdiLanding = Boolean(wdiRoot?.classList.contains('is-landing'));
     const wdiCrossing = Boolean(wdiRoot?.classList.contains('is-crossing'));
-    const heroReady = Boolean(!runtime.entered && queryOne('.hero-veil.ready'));
-    const wonderShown = Boolean(queryOne('#wonderToast.show'));
+    const heroVeil = !runtime.entered ? queryCached('.hero-veil') : null;
+    const heroReady = Boolean(heroVeil?.classList.contains('ready'));
+    const wonderToast = queryByIdCached('wonderToast');
+    const wonderShown = Boolean(wonderToast?.classList.contains('show'));
     return `${Number(runtime.entered)}|${Number(runtime.interludeActive)}|${Number(Boolean(interaction.inspecting))}|${Number(route.portalZooming)}|${Number(runtime.inEpilogue)}|${Number(summitRecall)}|${Number(summitTrigVis)}|${Number(wdiLanding)}|${Number(wdiCrossing)}|${Number(heroReady)}|${Number(wonderShown)}`;
   }
 
   function refreshHudRects(ts: number, sigOverride?: string): HudRect[] {
     const { runtime, interaction, route } = appState;
     const sig = sigOverride ?? computeStateSignature();
-    if (sig === lastStateSig && hudCacheTs > 0 && ts - hudCacheTs < HUD_CACHE_TTL_MS) {
+    if (
+      !hudRectsDirty &&
+      sig === lastStateSig &&
+      hudCacheTs > 0 &&
+      ts - hudCacheTs < HUD_CACHE_TTL_MS
+    ) {
       return hudRects;
     }
     lastStateSig = sig;
     hudCacheTs = ts;
+    hudRectsDirty = false;
     const rects: HudRect[] = [];
     const cl = hasDom ? document.body?.classList : undefined;
     const summitRecall = Boolean(cl?.contains('summit-recall'));
     const summitTrigVis = Boolean(cl?.contains('summit-trigger-visible'));
 
     if (runtime.interludeActive) {
-      const wdiRoot = queryOne('.wdi-root');
+      const wdiRoot = queryCached('.wdi-root');
       const isCrossing = Boolean(wdiRoot?.classList.contains('is-crossing'));
       const isLanding = Boolean(wdiRoot?.classList.contains('is-landing'));
       if (!isCrossing) {
         if (!isLanding) {
-          pushRectIfVisible(rects, queryOne('.wdi-skip'), 10);
-          pushRectIfVisible(rects, queryOne('.wdi-bottom'), 10);
+          pushRectIfVisible(rects, queryCached('.wdi-skip'), 10);
+          pushRectIfVisible(rects, queryCached('.wdi-bottom'), 10);
         }
-        pushRectIfVisible(rects, queryOne('.wdi-story-block'), 16);
+        pushRectIfVisible(rects, queryCached('.wdi-story-block'), 16);
       }
     } else if (!runtime.entered && !route.portalZooming) {
       pushTopBarLeafRects(rects, 8);
-      pushRectIfVisible(rects, queryOne('.hero-title-svg'), 14);
-      pushRectIfVisible(rects, queryOne('.hero-sub'), 14);
-      const heroVeil = queryOne('.hero-veil');
+      pushRectIfVisible(rects, queryCached('.hero-title-svg'), 14);
+      pushRectIfVisible(rects, queryCached('.hero-sub'), 14);
+      const heroVeil = queryCached('.hero-veil');
       const heroReady = Boolean(heroVeil?.classList.contains('ready'));
       if (!heroVeil || heroReady) {
-        pushRectIfVisible(rects, queryOne('#heroCtaCluster'), 12);
+        pushRectIfVisible(rects, queryByIdCached('heroCtaCluster'), 12);
       }
       if (!heroVeil || !heroReady) {
-        pushRectIfVisible(rects, queryOne('#heroPreloader'), 12);
+        pushRectIfVisible(rects, queryByIdCached('heroPreloader'), 12);
       }
-      pushRectIfVisible(rects, queryOne('.hero-foot > span'), 8);
+      pushRectIfVisible(rects, queryCached('.hero-foot > span'), 8);
     } else if (interaction.inspecting) {
       pushTopBarLeafRects(rects, 8);
       pushRectIfVisible(
         rects,
-        inspectStage ? inspectStage.querySelector('.inspect-left') : queryOne('.inspect-left'),
+        inspectStage ? inspectStage.querySelector('.inspect-left') : queryCached('.inspect-left'),
         16,
       );
       pushRectIfVisible(
         rects,
-        inspectStage ? inspectStage.querySelector('.inspect-right') : queryOne('.inspect-right'),
+        inspectStage ? inspectStage.querySelector('.inspect-right') : queryCached('.inspect-right'),
         16,
       );
       pushRectIfVisible(
         rects,
-        inspectStage ? inspectStage.querySelector('.inspect-bar') : queryOne('.inspect-bar'),
+        inspectStage ? inspectStage.querySelector('.inspect-bar') : queryCached('.inspect-bar'),
         12,
       );
     } else if (runtime.entered && !runtime.inEpilogue) {
@@ -268,22 +302,27 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
       if (scrollCue?.classList.contains('show') && !summitRecall) {
         pushRectIfVisible(rects, scrollCue, 14);
       }
-      const shTrig = hasDom ? document.getElementById('shichenTrigger') : null;
+      const shTrig = queryByIdCached('shichenTrigger');
       if (shTrig?.classList.contains('visible')) {
         pushRectIfVisible(rects, shTrig, 12);
       }
       if (summitRecall) {
-        pushRectIfVisible(rects, queryOne('#summitVerse[aria-hidden="false"]'), 14);
+        const verseEl = queryByIdCached('summitVerse');
+        if (verseEl && verseEl.getAttribute('aria-hidden') === 'false') {
+          pushRectIfVisible(rects, verseEl, 14);
+        }
       }
-      pushRectIfVisible(rects, queryOne('#wonderToast.show'), 12);
+      const wonderToast = queryByIdCached('wonderToast');
+      if (wonderToast?.classList.contains('show')) {
+        pushRectIfVisible(rects, wonderToast, 12);
+      }
     }
 
     hudRects = rects;
     return rects;
   }
 
-  function isPointInHudQuietZone(x: number, y: number, ts: number): boolean {
-    const rects = refreshHudRects(ts);
+  function hitTestHudRects(x: number, y: number, rects: readonly HudRect[]): boolean {
     for (let i = 0; i < rects.length; i += 1) {
       const r = rects[i];
       if (!r) continue;
@@ -292,12 +331,28 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
     return false;
   }
 
-  function probeTarget(targetEl: Element | null, ts: number): void {
+  function isPointInHudQuietZone(
+    x: number,
+    y: number,
+    ts: number,
+    allowLayoutRead: boolean,
+  ): boolean {
+    if (allowLayoutRead) {
+      return hitTestHudRects(x, y, refreshHudRects(ts));
+    }
+    // Defer getComputedStyle/getBoundingClientRect to rAF update() so pointermove never forces layout.
+    if (hudCacheTs < 0 || ts - hudCacheTs >= HUD_CACHE_TTL_MS) {
+      hudRectsDirty = true;
+    }
+    return hitTestHudRects(x, y, hudRects);
+  }
+
+  function probeTarget(targetEl: Element | null, ts: number, allowLayoutRead = false): void {
     overHotTag = Boolean(targetEl?.closest('.fl-tag.is-live'));
     overSealBtn = Boolean(targetEl?.closest('#shichenHoldBtn'));
     overUiAction = !overHotTag && Boolean(targetEl?.closest(UI_ACTION_SELECTOR));
     if (!overUiAction && !overHotTag && !overSealBtn) {
-      overHudQuiet = isPointInHudQuietZone(bgX, bgY, ts);
+      overHudQuiet = isPointInHudQuietZone(bgX, bgY, ts, allowLayoutRead);
     } else {
       overHudQuiet = false;
       lastStateSig = computeStateSignature();
@@ -307,10 +362,10 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
   function reprobePointer(ts: number): void {
     if (hasDom && typeof document.elementFromPoint === 'function') {
       const el = document.elementFromPoint(bgX, bgY);
-      probeTarget(el instanceof Element ? el : null, ts);
+      probeTarget(el instanceof Element ? el : null, ts, true);
     } else {
       overHudQuiet =
-        !overUiAction && !overHotTag && !overSealBtn && isPointInHudQuietZone(bgX, bgY, ts);
+        !overUiAction && !overHotTag && !overSealBtn && isPointInHudQuietZone(bgX, bgY, ts, true);
     }
   }
 
@@ -332,15 +387,19 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
     const isHot = cursorMode === 'hot3d';
     const isUiAct = cursorMode === 'uiAction';
     const isUiQuiet = cursorMode === 'uiQuiet';
+    const wdiRoot = runtime.interludeActive ? queryCached('.wdi-root') : null;
     const isDarkBg = Boolean(
       !runtime.entered ||
-      (runtime.interludeActive && !queryOne('.wdi-root.is-landing')) ||
+      (runtime.interludeActive && !wdiRoot?.classList.contains('is-landing')) ||
       interaction.inspecting ||
       cl?.contains('sky-dark') ||
       cl?.contains('summit-recall'),
     );
+    const qiStage = queryCached('.sh-qi-stage');
     const isSealTuck = Boolean(
-      overSealBtn || (interaction.sealCharge ?? 0) > 0.01 || queryOne('.sh-qi-stage.is-stamping'),
+      overSealBtn ||
+      (interaction.sealCharge ?? 0) > 0.01 ||
+      qiStage?.classList.contains('is-stamping'),
     );
     const mask =
       (isHot ? 1 : 0) |
@@ -384,12 +443,20 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
 
   function applyImmediateTransforms(snapRing = false): void {
     if (bgCoreEl) {
-      bgCoreEl.style.transform = `translate3d(${bgX.toFixed(1)}px, ${bgY.toFixed(1)}px, 0)`;
+      const nextCore = `translate3d(${bgX.toFixed(1)}px, ${bgY.toFixed(1)}px, 0)`;
+      if (nextCore !== lastCoreTf) {
+        lastCoreTf = nextCore;
+        bgCoreEl.style.transform = nextCore;
+      }
     }
     if (snapRing && bgRingEl) {
       bgRingX = bgX;
       bgRingY = bgY;
-      bgRingEl.style.transform = `translate3d(${bgRingX.toFixed(1)}px, ${bgRingY.toFixed(1)}px, 0)`;
+      const nextRing = `translate3d(${bgRingX.toFixed(1)}px, ${bgRingY.toFixed(1)}px, 0)`;
+      if (nextRing !== lastRingTf) {
+        lastRingTf = nextRing;
+        bgRingEl.style.transform = nextRing;
+      }
     }
   }
 
@@ -676,6 +743,11 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
     if (sig !== lastStateSig) {
       refreshHudRects(ts, sig);
       reprobePointer(ts);
+    } else if (hudRectsDirty && (hudCacheTs < 0 || ts - hudCacheTs >= HUD_CACHE_TTL_MS)) {
+      refreshHudRects(ts, sig);
+      if (!overUiAction && !overHotTag && !overSealBtn) {
+        overHudQuiet = hitTestHudRects(bgX, bgY, hudRects);
+      }
     }
 
     syncClasses();
@@ -756,6 +828,7 @@ export function createBaguaCursorController(options: BaguaCursorOptions): BaguaC
       detachPointerListeners();
       for (const fn of cleanups) fn();
       cleanups.length = 0;
+      domRefCache.clear();
       clear();
       if (hasDom) document.body?.classList?.remove('bagua-on');
     },

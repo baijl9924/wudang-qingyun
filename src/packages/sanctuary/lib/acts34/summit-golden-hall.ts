@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TERRACE4_Y as DEFAULT_TERRACE4_Y, type SummitDawnState } from '../../../topography';
 import { notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 
 /**
  * summit-golden-hall.ts — Pure Standalone 3D Tianzhu Golden Hall (第四境 · 永乐铜殿 1612M)
@@ -291,6 +292,7 @@ export function attachTianzhuGoldenHall3D({
   doorSpillMesh.position.set(0.0, 1.76, 4.15);
   doorSpillMesh.renderOrder = 3;
   hall3DRoot.add(doorSpillMesh);
+  freezeStaticSubtree(hall3DRoot);
 
   // Shared uniforms driving continuous Three-Heaven-Gates mist veil + staggered ridge->body dawn light!
   const veilUniforms = {
@@ -878,6 +880,8 @@ export function attachTianzhuGoldenHall3D({
           return;
         }
         hall3DRoot.add(gltf.scene);
+        hall3DRoot.updateMatrixWorld(true);
+        freezeStaticSubtree(gltf.scene);
         state.model = gltf.scene;
         state.has3D = true;
         hitMesh3D.visible = true;
@@ -978,13 +982,15 @@ export function attachTianzhuGoldenHall3D({
     for (const c of hallCloudCurtains) {
       const openVal = c.tier === 'upper' ? upperOpen : lowerOpen;
       const curtainAlpha = (1.0 - openVal) * approachFade;
+      const vis = curtainAlpha > 0.008 && camZ < -148.0;
+      c.mesh.visible = vis;
+      if (!vis) continue;
       c.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       c.mat.uniforms.uOpacity!.value = c.op * curtainAlpha;
       c.mat.uniforms.uWarmTint!.value = 0.08 + 0.82 * bodyLight + 0.12 * rimWarm;
       c.mesh.position.x =
         c.bx + c.side * openVal * c.spread + Math.sin(t * 0.22 + c.bz) * 0.55 * driftScale;
       c.mesh.position.y = c.by + openVal * c.lift + Math.cos(t * 0.18 + c.bz) * 0.16 * driftScale;
-      c.mesh.visible = curtainAlpha > 0.008 && camZ < -148.0;
     }
 
     // Whisper-soft low alpine mist wisps cradling outer terrace flanks across BOTH twilight & golden sunrise (skipped on saver tier)
@@ -994,11 +1000,13 @@ export function attachTianzhuGoldenHall3D({
       : Math.max(wispApproach * 0.72, THREE.MathUtils.smoothstep(bodyLight, 0.12, 0.82)) *
         (1.0 - veilUniforms.uHallInspect.value * 0.72);
     for (const w of pedestalMistWisps) {
+      const vis = wispVis > 0.01 && camZ < -160.0;
+      w.mesh.visible = vis;
+      if (!vis) continue;
       w.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       w.mat.uniforms.uOpacity!.value = 0.34 * wispVis;
       w.mat.uniforms.uWarmTint!.value = 0.12 + 0.78 * bodyLight;
       w.mesh.position.x = w.bx + Math.sin(t * 0.16 + w.phase) * 0.95 * driftScale;
-      w.mesh.visible = wispVis > 0.01 && camZ < -160.0;
     }
 
     if (state.has3D) {
@@ -1035,10 +1043,15 @@ export function attachTianzhuGoldenHall3D({
         state.lampMat.emissiveIntensity =
           (1.65 + (isInspecting ? 0.45 : 0.0)) * lampFlick * (0.35 + 0.65 * bodyLight);
       }
-      lampHaloMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
-      lampHaloMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 1.15 : 0.96);
-      doorSpillMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
-      doorSpillMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 0.95 : 0.85);
+      const glowVis = bodyLight > 0.005;
+      lampHaloMesh.visible = glowVis;
+      doorSpillMesh.visible = glowVis;
+      if (glowVis) {
+        lampHaloMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
+        lampHaloMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 1.15 : 0.96);
+        doorSpillMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
+        doorSpillMat.uniforms.uStrength!.value = bodyLight * (isInspecting ? 0.95 : 0.85);
+      }
 
       const bounceStr = Math.max(bodyLight * 0.88 + ridgeLight * 0.12, isInspecting ? 1.0 : 0.0);
       summitBounceLight.intensity = inRange ? bounceStr * (isInspecting ? 1.45 : 1.18) : 0.0;
@@ -1061,13 +1074,25 @@ export function attachTianzhuGoldenHall3D({
     disposeObjectTree(state.model);
     state.model = null;
     state.pbrMats.length = 0;
+    plaqueMesh.geometry.dispose();
+    plaqueMat.dispose();
+    plaqueTex.dispose();
+    lampHaloMesh.geometry.dispose();
     lampHaloMat.dispose();
+    doorSpillMesh.geometry.dispose();
     doorSpillMat.dispose();
+    hitMesh3D.geometry.dispose();
+    (hitMesh3D.material as THREE.Material).dispose();
+    hall3DRoot.parent?.remove(hall3DRoot);
+    summitBounceLight.parent?.remove(summitBounceLight);
+    bounceTarget.parent?.remove(bounceTarget);
     for (const c of hallCloudCurtains) {
+      c.mesh.parent?.remove(c.mesh);
       c.mesh.geometry?.dispose?.();
       c.mat.dispose();
     }
     for (const w of pedestalMistWisps) {
+      w.mesh.parent?.remove(w.mesh);
       w.mesh.geometry?.dispose?.();
       w.mat.dispose();
     }

@@ -1139,4 +1139,29 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     adapter.dispose();
     engine.dispose();
   });
+
+  it('produces normalized stereo RMS energy in the procedural mountain-hall IR via recurrence', async () => {
+    const handle = createFakeAudioContext(48000);
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn: createFakeFetch([]),
+    });
+
+    engine.init();
+    const irBuf = handle.convolvers[0]?.buffer;
+    expect(irBuf).toBeDefined();
+    const chL = irBuf!.getChannelData(0);
+    const chR = irBuf!.getChannelData(1);
+    expect(chL.length).toBe(Math.floor(48000 * 3.2));
+
+    let energy = 0;
+    for (let i = 0; i < chL.length; i++) {
+      const l = chL[i] ?? 0;
+      const r = chR[i] ?? 0;
+      expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true);
+      energy += l * l + r * r;
+    }
+    expect(Math.sqrt(energy / 2)).toBeCloseTo(0.85, 5);
+    engine.dispose();
+  });
 });

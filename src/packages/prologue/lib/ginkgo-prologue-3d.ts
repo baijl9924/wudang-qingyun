@@ -588,6 +588,7 @@ export function createGinkgoPrologue3DRenderer({
 
   let backdropRequested = false;
   let backdropBound = false;
+  let disposed = false;
   function applyBackdropTexture(tex: THREE.Texture): void {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.minFilter = THREE.LinearFilter;
@@ -601,7 +602,7 @@ export function createGinkgoPrologue3DRenderer({
   }
 
   function ensureBackdropLoaded(preloadedImg?: HTMLImageElement | null): void {
-    if (backdropBound) return;
+    if (disposed || backdropBound) return;
     if (preloadedImg && preloadedImg.naturalWidth > 0) {
       backdropRequested = true;
       const tex = new THREE.Texture(preloadedImg);
@@ -615,7 +616,7 @@ export function createGinkgoPrologue3DRenderer({
     loader.load(
       backdropUrl,
       (tex) => {
-        if (!backdropBound) applyBackdropTexture(tex);
+        if (!disposed && !backdropBound) applyBackdropTexture(tex);
         else tex.dispose();
       },
       undefined,
@@ -817,6 +818,9 @@ export function createGinkgoPrologue3DRenderer({
       samples: renderer.capabilities?.isWebGL2 && !isSoftwareWebGL ? 4 : 0,
       depthBuffer: true,
       stencilBuffer: false,
+      resolveDepthBuffer: false,
+      resolveStencilBuffer: false,
+      storeMultisampledDepthBuffer: false,
     });
     return target;
   }
@@ -1051,6 +1055,7 @@ export function createGinkgoPrologue3DRenderer({
   }
 
   function dispose(): void {
+    disposed = true;
     target?.dispose();
     target = null;
     rtW = 0;
