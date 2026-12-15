@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeSummitDawnState } from '../../topography';
 import {
+  attachTianzhuGoldenHall3D,
   buildActs3And4,
   buildCloudIpApparitions,
   buildMountainEnvironment,
@@ -1508,6 +1509,65 @@ describe('sanctuary deep module', () => {
       disposeMingArchKit();
       vi.useRealTimers();
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('retries summit golden hall GLB after transient failures, enforces cooldown, and cancels retry on dispose', () => {
+    vi.useFakeTimers();
+    try {
+      const attempts: Array<{
+        onLoad: (gltf: GLTF) => void;
+        onError: (err: unknown) => void;
+      }> = [];
+      vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(
+        (url, onLoad, _onProgress, onError) => {
+          if (url.includes('tianzhu_golden_hall.glb')) {
+            attempts.push({ onLoad, onError: onError as (err: unknown) => void });
+          }
+        },
+      );
+
+      const onFallbackNeeded = vi.fn();
+      const hall = attachTianzhuGoldenHall3D({
+        root: new THREE.Group(),
+        onFallbackNeeded,
+      });
+
+      hall.ensureLoaded();
+      hall.ensureLoaded();
+      expect(attempts).toHaveLength(1);
+
+      // Transient failure arms fallback but retries with 5s then 10s backoff
+      attempts[0]?.onError(new Error('network blip'));
+      expect(onFallbackNeeded).toHaveBeenCalled();
+      vi.advanceTimersByTime(4999);
+      expect(attempts).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(attempts).toHaveLength(2);
+
+      attempts[1]?.onError(new Error('cdn hiccup'));
+      vi.advanceTimersByTime(9999);
+      expect(attempts).toHaveLength(2);
+      vi.advanceTimersByTime(1);
+      expect(attempts).toHaveLength(3);
+
+      // Exhausting all 3 attempts enforces a 30s cooldown; ensureLoaded
+      // inside the cooldown does not re-hammer, after it a fresh cycle starts
+      attempts[2]?.onError(new Error('fail 3'));
+      hall.ensureLoaded();
+      expect(attempts).toHaveLength(3);
+      vi.advanceTimersByTime(30000);
+      hall.ensureLoaded();
+      expect(attempts).toHaveLength(4);
+
+      // Dispose cancels a pending retry
+      attempts[3]?.onError(new Error('fail 4'));
+      hall.dispose();
+      vi.advanceTimersByTime(60000);
+      expect(attempts).toHaveLength(4);
+      expect(hall.has3D()).toBe(false);
+    } finally {
+      vi.useRealTimers();
     }
   });
 
