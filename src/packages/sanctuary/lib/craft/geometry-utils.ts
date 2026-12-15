@@ -19,7 +19,8 @@ export function addMergedByMaterial(
     castShadow = false,
     receiveShadow = false,
   }: AddMergedByMaterialOptions = {},
-): void {
+): THREE.Mesh[] {
+  const created: THREE.Mesh[] = [];
   const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const seenSrcGeos = new Set<THREE.BufferGeometry>();
   const preservedSrcGeos = new Set<THREE.BufferGeometry>();
@@ -31,6 +32,7 @@ export function addMergedByMaterial(
       m.castShadow = castShadow && !m.material.some((mat) => noShadowMats?.has(mat) ?? false);
       m.receiveShadow = receiveShadow;
       parent.add(m);
+      created.push(m);
       continue;
     }
 
@@ -59,6 +61,7 @@ export function addMergedByMaterial(
         out.castShadow = allowCastShadow;
         out.receiveShadow = receiveShadow;
         parent.add(out);
+        created.push(out);
       }
       continue;
     }
@@ -97,6 +100,7 @@ export function addMergedByMaterial(
       out.castShadow = allowCastShadow;
       out.receiveShadow = receiveShadow;
       parent.add(out);
+      created.push(out);
       for (const g of normalized) g.dispose();
     } else {
       for (const g of normalized) {
@@ -104,6 +108,7 @@ export function addMergedByMaterial(
         out.castShadow = allowCastShadow;
         out.receiveShadow = receiveShadow;
         parent.add(out);
+        created.push(out);
       }
     }
   }
@@ -111,4 +116,5 @@ export function addMergedByMaterial(
   for (const g of seenSrcGeos) {
     if (!preservedSrcGeos.has(g)) g.dispose();
   }
+  return created;
 }

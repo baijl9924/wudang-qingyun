@@ -82,6 +82,27 @@ const SUB_KE_LABELS = ['初', '一', '二', '三', '四'] as const;
 const WUDANG_SOLAR_OFFSET_MS = -36 * 60 * 1000;
 const UPPER_DIGITS = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'] as const;
 
+let cachedWudangDateFmt: Intl.DateTimeFormat | null | undefined;
+
+function getWudangDateFormatter(): Intl.DateTimeFormat | null {
+  if (cachedWudangDateFmt !== undefined) return cachedWudangDateFmt;
+  try {
+    cachedWudangDateFmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+  } catch {
+    cachedWudangDateFmt = null;
+  }
+  return cachedWudangDateFmt;
+}
+
 function getSolarTermDay(year: number, spec: SolarTermSpec): number {
   // Exact Purple Mountain Observatory astronomical exception (2026 雨水 falls on Feb 18 23:52 CST)
   if (year === 2026 && spec.m === 2 && spec.name === '雨水') return 18;
@@ -159,37 +180,30 @@ export function getWudangClockParts(dateInput: Date = new Date()): ClockParts {
   const eotMin = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
   const d = new Date(raw.getTime() + WUDANG_SOLAR_OFFSET_MS + Math.round(eotMin * 60 * 1000));
   try {
-    const fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Shanghai',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23',
-    });
-    const map: Record<string, number> = {};
-    for (const p of fmt.formatToParts(d)) {
-      if (p.type !== 'literal') map[p.type] = Number(p.value);
-    }
-    if (
-      map.year !== undefined &&
-      Number.isFinite(map.year) &&
-      map.month !== undefined &&
-      map.day !== undefined &&
-      map.hour !== undefined
-    ) {
-      return {
-        year: map.year,
-        month: map.month,
-        day: map.day,
-        hour: map.hour === 24 ? 0 : map.hour,
-        minute: map.minute ?? 0,
-        second: map.second ?? 0,
-        ms: d.getMilliseconds(),
-        eotMin,
-      };
+    const fmt = getWudangDateFormatter();
+    if (fmt) {
+      const map: Record<string, number> = {};
+      for (const p of fmt.formatToParts(d)) {
+        if (p.type !== 'literal') map[p.type] = Number(p.value);
+      }
+      if (
+        map.year !== undefined &&
+        Number.isFinite(map.year) &&
+        map.month !== undefined &&
+        map.day !== undefined &&
+        map.hour !== undefined
+      ) {
+        return {
+          year: map.year,
+          month: map.month,
+          day: map.day,
+          hour: map.hour === 24 ? 0 : map.hour,
+          minute: map.minute ?? 0,
+          second: map.second ?? 0,
+          ms: d.getMilliseconds(),
+          eotMin,
+        };
+      }
     }
   } catch (_) {
     // Fallback to fixed UTC+8 math if Intl timezone data is unavailable.

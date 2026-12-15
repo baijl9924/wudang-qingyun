@@ -149,6 +149,9 @@ export function createInterludeRootDOM(
   let paused = false;
   let ending = false;
   let quietTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastWakeMs = -Infinity;
+  let lastStoryOpacity = '';
+  let lastStoryTransform = '';
 
   function clearQuietTimer(): void {
     if (quietTimer !== null) {
@@ -158,7 +161,14 @@ export function createInterludeRootDOM(
   }
 
   function wakeChrome(): void {
-    root.classList.remove('is-quiet');
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const wasQuiet = root.classList.contains('is-quiet');
+    if (wasQuiet) {
+      root.classList.remove('is-quiet');
+    } else if (quietTimer !== null && now - lastWakeMs < 250) {
+      return;
+    }
+    lastWakeMs = now;
     clearQuietTimer();
     if (!paused && !ending) {
       quietTimer = setTimeout(() => {
@@ -212,8 +222,16 @@ export function createInterludeRootDOM(
     const localT = clamp01((pos - i * chSpan) / chSpan);
     const amount =
       reduced || paused ? 1 : ramp(0.02, 0.16, localT) * (1 - ramp(0.84, 0.98, localT));
-    story.style.opacity = amount.toFixed(3);
-    story.style.transform = `translate3d(0,${(10 * (1 - amount)).toFixed(2)}px,0)`;
+    const nextOpacity = amount.toFixed(3);
+    if (nextOpacity !== lastStoryOpacity) {
+      story.style.opacity = nextOpacity;
+      lastStoryOpacity = nextOpacity;
+    }
+    const nextTransform = `translate3d(0,${(10 * (1 - amount)).toFixed(2)}px,0)`;
+    if (nextTransform !== lastStoryTransform) {
+      story.style.transform = nextTransform;
+      lastStoryTransform = nextTransform;
+    }
   }
 
   function showPause(value: boolean): void {

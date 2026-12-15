@@ -97,6 +97,7 @@ export interface Act1PortalAssemblyResult {
   readonly leftBifold: BifoldPair;
   readonly rightBifold: BifoldPair;
   readonly portalMistMat: PortalMistShaderMaterial;
+  readonly portalFxGroup: THREE.Group;
   readonly hitPlane: THREE.Mesh;
 }
 
@@ -520,7 +521,7 @@ function buildMingShutterLeaf(
 
   addMergedByMaterial(pivot, parts, {
     noShadowMats: new Set([giltMat]),
-    castShadow: true,
+    castShadow: false,
     receiveShadow: true,
   });
   return pivot;
@@ -772,8 +773,6 @@ export function buildAct1PortalAssembly({
   sillWaist.position.set(0, sillY - sillH * 0.5 - 0.036, PORTAL_WALL_HALF_T + 0.1);
   const corbelL = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.08, 0.055, 0.14), jadeStoneMat);
   corbelL.position.set(0, sillY - sillH * 0.5 - 0.095, PORTAL_WALL_HALF_T + 0.07);
-  const corbelR = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), jadeStoneMat);
-  corbelR.position.set(0, sillY, PORTAL_WALL_HALF_T);
 
   const frameStaticParts: THREE.Mesh[] = [
     revTop,
@@ -792,7 +791,6 @@ export function buildAct1PortalAssembly({
     sillGold,
     sillWaist,
     corbelL,
-    corbelR,
   ];
   addMergedByMaterial(mountGrp, frameStaticParts, {
     noShadowMats: new Set([giltWoodMat]),
@@ -864,19 +862,25 @@ export function buildAct1PortalAssembly({
   );
   wingB.position.set(0, -(clearH * 0.5 + topWingH * 0.5 - 0.01), chFrontZ);
 
-  // 7. Mid-Chamber Volumetric Dawn Sunbeam Shafts + Slow-Drifting Morning Mist Veil
+  // 7. Mid-Chamber Volumetric Dawn Sunbeam Shafts + Slow-Drifting Morning Mist Veil (batched & gated on openT)
+  const portalFxGroup = new THREE.Group();
   const beamPlaneA = new THREE.Mesh(
     new THREE.PlaneGeometry(win.w * 1.16, win.h * 1.06),
     spotConeMat,
   );
   beamPlaneA.position.set(0, 0.0, -0.24);
-  beamPlaneA.renderOrder = 5;
   const beamPlaneB = new THREE.Mesh(
     new THREE.PlaneGeometry(win.w * 1.24, win.h * 1.12),
     spotConeMat,
   );
   beamPlaneB.position.set(0.08, -0.04, -0.5);
-  beamPlaneB.renderOrder = 5;
+  addMergedByMaterial(portalFxGroup, [beamPlaneA, beamPlaneB], {
+    castShadow: false,
+    receiveShadow: false,
+  });
+  portalFxGroup.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.renderOrder = 5;
+  });
 
   const mistUniforms: PortalMistUniforms = {
     uTime: { value: 0 },
@@ -936,17 +940,12 @@ export function buildAct1PortalAssembly({
     { castShadow: false, receiveShadow: false },
   );
 
-  mountGrp.add(
-    canopy,
-    leftBifold.outerPivot,
-    rightBifold.outerPivot,
-    beamPlaneA,
-    beamPlaneB,
-    mistVeil,
-    hitPlane,
-  );
+  portalFxGroup.add(mistVeil);
+  portalFxGroup.visible = false;
 
-  return { leftBifold, rightBifold, portalMistMat, hitPlane };
+  mountGrp.add(canopy, leftBifold.outerPivot, rightBifold.outerPivot, portalFxGroup, hitPlane);
+
+  return { leftBifold, rightBifold, portalMistMat, portalFxGroup, hitPlane };
 }
 
 export function createWindowVistaMaterial({

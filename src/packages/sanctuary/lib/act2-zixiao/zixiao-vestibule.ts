@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addMergedByMaterial } from '../craft/geometry-utils';
 import type { SanctuaryMaterials } from '../craft/materials';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 
 export interface BuildZixiaoPalaceVestibuleOptions {
   readonly root: THREE.Group;
@@ -16,6 +17,7 @@ export interface BuildZixiaoPalaceVestibuleOptions {
 export interface ZixiaoPalaceVestibule {
   readonly group: THREE.Group;
   update(t: number, visible: boolean): void;
+  dispose(): void;
 }
 
 function makeInteriorHallFloorMat(maxAniso = 4): THREE.MeshStandardMaterial {
@@ -270,6 +272,9 @@ export function buildZixiaoPalaceVestibule({
     envMapIntensity: 0.18,
   });
   const interiorFloorMat = makeInteriorHallFloorMat(4);
+  const vestShadowParts: THREE.Mesh[] = [];
+  const vestRecvParts: THREE.Mesh[] = [];
+  const vestStaticParts: THREE.Mesh[] = [];
 
   for (const sd of [-1, 1] as const) {
     const cx = sd * 9.86;
@@ -282,13 +287,13 @@ export function buildZixiaoPalaceVestibule({
       cornerColMat,
     );
     cornerCol.position.set(cx, floorTopY + 0.34 + colH * 0.5, cz);
-    cornerCol.castShadow = true;
+    vestShadowParts.push(cornerCol);
 
     const gableWall = new THREE.Mesh(new THREE.BoxGeometry(0.48, 6.95, VEST_DEPTH), redWallMat);
     gableWall.position.set(sd * 9.86, floorTopY + 3.475, VEST_MID_Z);
     const gablePlinth = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.92, VEST_DEPTH), slateWallMat);
     gablePlinth.position.set(sd * 9.86, floorTopY + 0.46, VEST_MID_Z);
-    group.add(plinth, cornerCol, gableWall, gablePlinth);
+    vestStaticParts.push(plinth, gableWall, gablePlinth);
   }
 
   const DOOR_X_L = -1.16;
@@ -301,13 +306,13 @@ export function buildZixiaoPalaceVestibule({
   for (const jx of [DOOR_X_L - 0.14, DOOR_X_R + 0.14]) {
     const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.28, jambH, 0.72), jambLacquerMat);
     jamb.position.set(jx, floorTopY + jambH * 0.5, Z_FRONT - 0.36);
-    group.add(jamb);
+    vestStaticParts.push(jamb);
   }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W + 0.62, 0.38, 0.72), darkCedarMat);
   lintel.position.set(DOOR_X_MID, DOOR_TOP_Y + 0.18, Z_FRONT - 0.36);
   const lintelGold = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W + 0.24, 0.036, 0.045), bronzeMat);
   lintelGold.position.set(DOOR_X_MID, DOOR_TOP_Y + 0.02, Z_FRONT - 0.7);
-  group.add(lintel, lintelGold);
+  vestStaticParts.push(lintel, lintelGold);
 
   const VEST_HALF_W = 5.6;
   const CEIL_Y = 10.3;
@@ -319,7 +324,7 @@ export function buildZixiaoPalaceVestibule({
       darkSanctuaryWallMat,
     );
     inWall.position.set(sd * VEST_HALF_W, (CEIL_Y + floorTopY) * 0.5, VEST_MID_Z);
-    group.add(inWall);
+    vestStaticParts.push(inWall);
 
     const maskW = VEST_HALF_W - (sd < 0 ? Math.abs(DOOR_X_L) : DOOR_X_R);
     const maskX = sd < 0 ? DOOR_X_L - maskW * 0.5 - 0.12 : DOOR_X_R + maskW * 0.5 + 0.12;
@@ -328,7 +333,7 @@ export function buildZixiaoPalaceVestibule({
       darkSanctuaryWallMat,
     );
     frontMask.position.set(maskX, (CEIL_Y + floorTopY) * 0.5, Z_FRONT - 0.12);
-    group.add(frontMask);
+    vestStaticParts.push(frontMask);
 
     const rearW = VEST_HALF_W - REAR_OPEN_HALF_W;
     const rearX = sd * (REAR_OPEN_HALF_W + rearW * 0.5);
@@ -339,13 +344,13 @@ export function buildZixiaoPalaceVestibule({
     rearReturn.position.set(rearX, (CEIL_Y + floorTopY) * 0.5, Z_BACK + 0.21);
     const rearDado = new THREE.Mesh(new THREE.BoxGeometry(rearW + 0.08, 0.86, 0.5), slateWallMat);
     rearDado.position.set(rearX, floorTopY + 0.43, Z_BACK + 0.21);
-    group.add(rearReturn, rearDado);
+    vestStaticParts.push(rearReturn, rearDado);
 
     const sideTable = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.9, 3.1), darkCedarMat);
     sideTable.position.set(sd * 4.68, floorTopY + 0.45, -99.4);
     const sideTableTrim = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 3.16), bronzeMat);
     sideTableTrim.position.set(sd * 4.68, floorTopY + 0.9, -99.4);
-    group.add(sideTable, sideTableTrim);
+    vestStaticParts.push(sideTable, sideTableTrim);
 
     const standBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.14, 8), basaltMat);
     standBase.position.set(sd * 2.18, floorTopY + 0.07, -99.85);
@@ -363,7 +368,7 @@ export function buildZixiaoPalaceVestibule({
     standFlame.position.set(sd * 2.18, floorTopY + 1.74, -99.85);
     const standCap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.1, 6), darkBronzeMat);
     standCap.position.set(sd * 2.18, floorTopY + 1.9, -99.85);
-    group.add(standBase, standStem, standBowl, standFlame, standCap);
+    vestStaticParts.push(standBase, standStem, standBowl, standFlame, standCap);
   }
 
   const ceilSlab = new THREE.Mesh(
@@ -371,7 +376,7 @@ export function buildZixiaoPalaceVestibule({
     darkCedarMat,
   );
   ceilSlab.position.set(0, CEIL_Y + 0.16, VEST_MID_Z);
-  group.add(ceilSlab);
+  vestStaticParts.push(ceilSlab);
 
   for (const bz of [-96.45, -98.75, -101.05, -103.3]) {
     const beam = new THREE.Mesh(
@@ -384,7 +389,7 @@ export function buildZixiaoPalaceVestibule({
       bronzeMat,
     );
     bGold.position.set(0, CEIL_Y - 0.39, bz);
-    group.add(beam, bGold);
+    vestStaticParts.push(beam, bGold);
   }
 
   group.add(
@@ -414,7 +419,8 @@ export function buildZixiaoPalaceVestibule({
   rearEave.position.set(0, CEIL_Y + 0.12, Z_BACK - 0.05);
   const rearRidge = new THREE.Mesh(new THREE.BoxGeometry(11.9, 0.1, 0.14), bronzeMat);
   rearRidge.position.set(0, CEIL_Y + 0.78, Z_BACK + 0.02);
-  group.add(rearEave, rearRidge);
+  group.add(rearEave);
+  vestStaticParts.push(rearRidge);
 
   for (const pz of [-96.75, -99.85, -103.1]) {
     for (const sd of [-1, 1] as const) {
@@ -429,7 +435,7 @@ export function buildZixiaoPalaceVestibule({
       shaft.position.set(px, floorTopY + 0.4 + shaftH * 0.5, pz);
       const colRing = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.09, 16), bronzeMat);
       colRing.position.set(px, CEIL_Y - 0.46, pz);
-      group.add(base, shaft, colRing);
+      vestStaticParts.push(base, shaft, colRing);
     }
   }
 
@@ -468,7 +474,7 @@ export function buildZixiaoPalaceVestibule({
     { x: -1.68, z: -101.45, y: 8.38 },
     { x: 1.68, z: -101.45, y: 8.38 },
   ];
-  const haloGeo = new THREE.PlaneGeometry(2.5, 2.5);
+  const vestHaloParts: THREE.Mesh[] = [];
   for (const lc of lanternCoords) {
     // Anchor rod top cleanly into ceilSlab bottom (CEIL_Y - 0.02 -> rodTop = lc.y + 0.36 + rodLen = CEIL_Y - 0.01)
     const rodLen = Math.max(0.4, CEIL_Y - lc.y - 0.37);
@@ -480,23 +486,23 @@ export function buildZixiaoPalaceVestibule({
       rodLen,
     });
     lan.position.set(lc.x, lc.y, lc.z);
-    const halo = new THREE.Mesh(haloGeo, lanternGlowMat);
+    group.add(lan);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), lanternGlowMat);
     halo.position.set(lc.x, lc.y + 0.03, lc.z);
-    halo.renderOrder = 2;
-    const haloCross = new THREE.Mesh(haloGeo, lanternGlowMat);
+    const haloCross = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), lanternGlowMat);
     haloCross.position.set(lc.x, lc.y + 0.03, lc.z);
     haloCross.rotation.y = Math.PI * 0.5;
-    haloCross.renderOrder = 2;
-    group.add(lan, halo, haloCross);
+    vestHaloParts.push(halo, haloCross);
   }
+  const mergedHalos = addMergedByMaterial(group, vestHaloParts);
+  for (const hm of mergedHalos) hm.renderOrder = 2;
 
   const hallFloor = new THREE.Mesh(
     new THREE.BoxGeometry(VEST_HALF_W * 2 + 0.6, 2.4, VEST_DEPTH + 0.6),
     interiorFloorMat,
   );
   hallFloor.position.set(0, floorTopY - 1.2, VEST_MID_Z);
-  hallFloor.receiveShadow = true;
-  group.add(hallFloor);
+  vestRecvParts.push(hallFloor);
 
   for (const sd of [-1, 1] as const) {
     const runnerTrim = new THREE.Mesh(
@@ -504,8 +510,11 @@ export function buildZixiaoPalaceVestibule({
       bronzeMat,
     );
     runnerTrim.position.set(sd * 1.48, floorTopY + 0.008, VEST_MID_Z);
-    group.add(runnerTrim);
+    vestStaticParts.push(runnerTrim);
   }
+  addMergedByMaterial(group, vestShadowParts, { castShadow: true, receiveShadow: false });
+  addMergedByMaterial(group, vestRecvParts, { castShadow: false, receiveShadow: true });
+  addMergedByMaterial(group, vestStaticParts);
 
   const floorGlowMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -537,12 +546,35 @@ export function buildZixiaoPalaceVestibule({
   floorGlow.rotation.x = -Math.PI / 2;
   floorGlow.position.set(0, floorTopY + 0.016, VEST_MID_Z);
   group.add(floorGlow);
+  freezeStaticSubtree(group);
+
+  let disposed = false;
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    group.visible = false;
+    group.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    group.parent?.remove(group);
+    darkCedarMat.dispose();
+    hallBeamMat.dispose();
+    darkSanctuaryWallMat.dispose();
+    jambLacquerMat.dispose();
+    cornerColMat.dispose();
+    interiorFloorMat.map?.dispose();
+    interiorFloorMat.dispose();
+    lanternGlowMat.dispose();
+    floorGlowMat.dispose();
+  }
 
   return {
     group,
     update(t: number, visible: boolean) {
+      if (disposed) return;
       group.visible = visible;
-      lanternGlowMat.uniforms.uTime.value = t;
+      if (visible) lanternGlowMat.uniforms.uTime.value = t;
     },
+    dispose,
   };
 }

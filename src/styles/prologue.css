@@ -16,8 +16,9 @@ body.locked, body.interlude-active { overscroll-behavior: none; background: #061
 body.locked #gl-stage { background: #06111e; }
 body.interlude-active { overflow: hidden; }
 body.locked .brand-mark, body:not(.locked) .hero-identity,
-body.locked #routeBtn svg, body:not(.locked) #routeBtn svg,
 body:not(.locked):not(:fullscreen) #entryScreen,
+body.locked #openingTrack, body.locked #epilogueSection,
+body.interlude-active #epilogueSection,
 #entryScreen[hidden], .gate-layer[hidden], .wdi-root[hidden] { display: none; }
 body.locked .top-bar {
   background: none;
@@ -31,9 +32,35 @@ body.locked .top-bar {
   display: flex;
   align-items: center;
 }
-.hero-identity, body.locked #routeBtn, .hero-foot, .wdi-root { text-shadow: var(--pr-shadow); }
-.hero-identity img { width: clamp(104px, 8.8vw, 146px); height: auto; opacity: 0.9; filter: drop-shadow(0 2px 10px rgba(6, 16, 28, 0.52)); }
-body.locked #routeBtn, #entryScreen, .wdi-root button, .hero-veil button {
+.hero-identity, .hero-foot, .wdi-root { text-shadow: var(--pr-shadow); }
+.hero-identity {
+  gap: 10px;
+  color: var(--pr-ivory);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hero-seal {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  filter: drop-shadow(0 2px 10px rgba(6, 16, 28, 0.56));
+}
+.hero-seal .brand-seal-outer { stroke: rgba(212, 175, 106, 0.68); }
+.hero-brand-name {
+  font-family: var(--serif);
+  font-size: clamp(14px, 1.05vw, 15.5px);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  margin-right: -0.24em;
+  white-space: nowrap;
+  color: var(--pr-ivory);
+}
+.hero-identity .brand-dot { color: var(--gold); }
+#entryScreen, .wdi-root button, .hero-veil button {
   background: none;
   border: 0;
   font-family: var(--serif);
@@ -52,26 +79,9 @@ body.locked #routeBtn, #entryScreen, .wdi-root button, .hero-veil button {
   position: relative;
 }
 #entryScreen[aria-pressed=true] svg { transform: rotate(45deg) scale(.8); }
-#entryScreen::before {
-  position: absolute;
-  left: -11px;
-  height: 14px;
-  width: 1px;
-  background: currentColor;
-  opacity: .3;
-  content: "";
-}
-body.locked #routeBtn {
-  gap: 8px;
-  font-size: 13.5px;
-  font-weight: 400;
-  letter-spacing: .24em;
-  padding: 0 8px;
-  color: rgba(247, 241, 227, 0.84);
-}
-body.locked #routeBtn:hover, body.locked #entryScreen:hover,
+body.locked #entryScreen:hover,
 .hero-veil button:hover, .wdi-root button:hover { color: var(--pr-metal); }
-#routeBtn svg, #entryScreen svg, .wdi-root svg {
+#entryScreen svg, .wdi-root svg {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -89,7 +99,7 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   -webkit-tap-highlight-color: transparent;
   color: var(--pr-ivory);
 }
-.gate-layer { z-index: 14; pointer-events: none; isolation: isolate; }
+.gate-layer { z-index: 28; pointer-events: none; isolation: isolate; }
 .gate-peaks, .gate-print, .gate-print img, .gate-hero-video, .gate-still, .gate-video, .gate-arch-wrap {
   position: absolute;
   inset: 0;
@@ -151,6 +161,12 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 }
 .gate-layer.has-film .gate-cloud-band { transition: opacity .7s; opacity: .22; }
 .gate-layer.has-film.has-video .gate-cloud-band { opacity: 0; }
+.gate-layer.has-video .gate-cloud-band::before,
+.gate-layer.has-video .gate-cloud-band::after,
+.gate-layer[hidden] .gate-cloud-band::before,
+.gate-layer[hidden] .gate-cloud-band::after {
+  animation-play-state: paused;
+}
 .gate-geese {
   position: absolute;
   width: clamp(135px, 16.5vw, 360px);
@@ -168,23 +184,30 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 
 /* Monumental Song-Ming cinema title card anchored cleanly in the lower cloud-sea,
    leaving the swaying bronze Taiji wind-bell and full moon completely unobstructed above. */
+.hero-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
 .hero-veil {
   z-index: 30;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: var(--pr-top) var(--pr-right) clamp(54px, 8.8vh, 102px) var(--pr-left);
+  padding: var(--pr-top) var(--pr-right) clamp(40px, 6.2vh, 68px) var(--pr-left);
   background:
     linear-gradient(
       180deg,
-      rgba(5, 13, 24, 0.42) 0%,
-      rgba(5, 13, 24, 0.0) 19%,
+      rgba(5, 13, 24, 0.36) 0%,
+      rgba(5, 13, 24, 0.0) 18%,
       rgba(5, 13, 24, 0.0) 44%,
-      rgba(5, 13, 24, 0.52) 66%,
-      rgba(5, 12, 22, 0.88) 88%,
-      rgba(5, 11, 20, 0.95) 100%
+      rgba(5, 12, 22, 0.44) 62%,
+      rgba(4, 10, 19, 0.86) 82%,
+      rgba(4, 9, 17, 0.95) 100%
     ),
-    radial-gradient(ellipse 64% 48% at 50% 82%, rgba(6, 15, 27, 0.56), transparent 76%);
+    radial-gradient(ellipse 58% 44% at 50% 80%, rgba(5, 12, 22, 0.56), transparent 76%);
   transition: opacity .7s ease, visibility .7s;
 }
 .hero-veil.entered { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -194,64 +217,65 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
   flex-direction: column;
   align-items: center;
   text-align: center;
-  width: min(88vw, 680px);
+  width: min(90vw, 760px);
 }
 .hero-title-svg {
   position: relative;
   display: inline-flex;
   align-items: flex-start;
   justify-content: center;
-  gap: clamp(12px, 1.2vw, 20px);
+  gap: clamp(6px, 0.7vw, 12px);
   margin: 0;
   animation: pr-write 1.25s cubic-bezier(.21, .75, .26, 1) both;
 }
-.hero-title-text {
+.hero-title-calligraphy {
   display: block;
-  font-family: var(--kai), var(--serif);
-  font-weight: 500;
-  font-size: clamp(46px, min(5.4vw, 9.6vh), 86px);
-  line-height: 1.06;
-  letter-spacing: .2em;
-  margin-right: -.2em;
-  white-space: nowrap;
-  color: var(--pr-ivory);
-  text-shadow: 0 4px 26px rgba(4, 12, 24, 0.88), 0 1px 4px rgba(4, 11, 22, 0.92);
+  height: clamp(64px, min(6.4vw, 11.4vh), 96px);
+  width: auto;
+  max-width: min(76vw, 400px);
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter:
+    drop-shadow(0 5px 22px rgba(3, 9, 18, 0.92))
+    drop-shadow(0 0 14px rgba(241, 217, 164, 0.14));
 }
-.hero-stamp {
+.hero-stamp-oval {
   position: relative;
-  top: clamp(3px, .6vh, 9px);
+  margin-top: clamp(3px, 0.6vh, 7px);
+  width: clamp(19px, min(1.75vw, 3vh), 25px);
+  height: auto;
+  aspect-ratio: 32 / 62;
   flex-shrink: 0;
-  font: 500 clamp(13px, min(1.15vw, 2vh), 21px)/1.06 var(--kai);
-  writing-mode: vertical-rl;
-  text-align: center;
-  letter-spacing: .08em;
-  padding: .34em .2em .28em;
-  background: var(--pr-cinnabar);
-  color: #f9eed8;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1.4px #a63424, inset 0 0 0 2.5px rgba(243, 214, 175, 0.78), 0 3px 14px rgba(5, 13, 24, 0.56);
-  transform: rotate(1.5deg);
+  transform: rotate(1.4deg);
+  filter: drop-shadow(0 4px 12px rgba(4, 10, 18, 0.72));
+}
+.hero-stamp-glyph {
+  font-family: var(--kai), var(--serif);
+  font-size: 16.5px;
+  font-weight: 500;
+  fill: #faeed8;
 }
 .hero-sub {
-  margin: clamp(12px, 1.8vh, 20px) 0 0;
+  margin: clamp(8px, 1.2vh, 14px) 0 0;
   font-family: var(--serif);
-  font-size: clamp(14px, 1.1vw, 18px);
+  font-size: clamp(13px, 1.02vw, 15px);
   font-weight: 400;
-  letter-spacing: .32em;
-  margin-right: -.32em;
-  color: rgba(247, 241, 227, 0.8);
-  text-shadow: var(--pr-shadow);
+  letter-spacing: .46em;
+  margin-right: -.46em;
+  color: rgba(247, 241, 227, 0.78);
+  text-shadow: 0 2px 14px rgba(4, 11, 22, 0.94);
 }
 @keyframes pr-write { from { opacity: .35; transform: translateY(6px); } }
 
-/* Strictly sequenced Preloader -> Seal Plaque reveal so zero text ghosting ever occurs at 100%. */
+/* Strictly sequenced Preloader -> Crescent Chime Medallion reveal so zero text ghosting ever occurs at 100%. */
 .hero-action-slot {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: clamp(104px, 13vh, 126px);
+  min-height: clamp(166px, 21vh, 202px);
   width: 100%;
-  margin-top: clamp(24px, 3.6vh, 42px);
+  margin-top: clamp(8px, 1.5vh, 16px);
 }
 .hero-cta-cluster, .hero-preloader {
   grid-area: 1 / 1;
@@ -259,188 +283,159 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 .hero-cta-cluster {
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
   opacity: 0;
   visibility: hidden;
   transform: translateY(8px);
-  transition: opacity .52s cubic-bezier(.22, 1, .36, 1) 0s, transform .56s cubic-bezier(.22, 1, .36, 1) 0s, visibility .52s linear 0s;
+  transition: opacity .56s cubic-bezier(.22, 1, .36, 1) 0s, transform .6s cubic-bezier(.22, 1, .36, 1) 0s, visibility .56s linear 0s;
 }
 .hero-veil.ready .hero-cta-cluster {
   opacity: 1;
   visibility: visible;
   transform: none;
-  transition-delay: .24s;
+  transition-delay: .22s;
 }
 
-/* 明式漆金启山印牌 — Obsidian lacquer plaque with antique-bronze inner keyline,
-   carved vermilion seal chop「启」, wide serif calligraphy and restrained Taiji emblem. */
+/* Whisper-thin vertical silk-gold thread echoing the suspended bronze bell overhead */
+.hero-silk-thread {
+  display: block;
+  width: 1px;
+  height: clamp(14px, 2.5vh, 22px);
+  margin-bottom: 4px;
+  background: linear-gradient(180deg, rgba(217, 186, 130, 0) 0%, rgba(217, 186, 130, 0.56) 100%);
+  pointer-events: none;
+}
+
+/* 宋风留白弦月叩钟圆钮 — Asymmetric open brushed-gold crescent arc cradling a
+   hand-carved round cinnabar seal「启」with wide-tracked serif caption below. */
 .hero-veil .enter-seal-btn {
   position: relative;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  min-height: 56px;
-  padding: 12px 28px 12px 14px;
-  background: linear-gradient(180deg, rgba(14, 27, 43, 0.84) 0%, rgba(7, 15, 26, 0.94) 100%);
-  border: 1px solid rgba(217, 186, 130, 0.46);
-  border-radius: 2px;
+  gap: clamp(10px, 1.5vh, 14px);
+  min-height: 44px;
+  padding: 2px 18px 4px;
+  background: none;
+  border: 0;
+  border-radius: 12px;
   color: var(--pr-ivory);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    0 14px 36px rgba(3, 9, 18, 0.62),
-    inset 0 1px 0 rgba(247, 241, 227, 0.1);
-  overflow: hidden;
 }
-.hero-veil .enter-seal-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(112deg, transparent 22%, rgba(235, 206, 148, 0.16) 50%, transparent 78%);
-  transform: translateX(-115%);
-  transition: transform .85s cubic-bezier(.22, 1, .36, 1);
-}
-.enter-seal-frame {
-  position: absolute;
-  inset: 4px;
-  pointer-events: none;
-  border: 1px solid rgba(217, 186, 130, 0.18);
-  background:
-    linear-gradient(to right, rgba(217, 186, 130, 0.72) 7px, transparent 7px) top left / 8px 1px no-repeat,
-    linear-gradient(to bottom, rgba(217, 186, 130, 0.72) 7px, transparent 7px) top left / 1px 8px no-repeat,
-    linear-gradient(to left, rgba(217, 186, 130, 0.72) 7px, transparent 7px) top right / 8px 1px no-repeat,
-    linear-gradient(to bottom, rgba(217, 186, 130, 0.72) 7px, transparent 7px) top right / 1px 8px no-repeat,
-    linear-gradient(to right, rgba(217, 186, 130, 0.72) 7px, transparent 7px) bottom left / 8px 1px no-repeat,
-    linear-gradient(to top, rgba(217, 186, 130, 0.72) 7px, transparent 7px) bottom left / 1px 8px no-repeat,
-    linear-gradient(to left, rgba(217, 186, 130, 0.72) 7px, transparent 7px) bottom right / 8px 1px no-repeat,
-    linear-gradient(to top, rgba(217, 186, 130, 0.72) 7px, transparent 7px) bottom right / 1px 8px no-repeat;
-  transition: border-color .35s ease;
-}
-.enter-seal-chop {
+.enter-chime-orb {
   position: relative;
-  z-index: 1;
+  width: clamp(68px, min(5.8vw, 10.2vh), 84px);
+  height: clamp(68px, min(5.8vw, 10.2vh), 84px);
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
   flex-shrink: 0;
-  border-radius: 2px;
-  background: var(--pr-cinnabar);
-  color: #faeed8;
-  font: 500 17px/1 var(--kai), var(--serif);
-  box-shadow:
-    inset 0 0 0 1.3px #a53425,
-    inset 0 0 0 2.4px rgba(245, 219, 179, 0.76),
-    0 2px 10px rgba(4, 10, 18, 0.48);
-  transition: background .35s ease, box-shadow .4s ease;
 }
-.enter-seal-sep {
+.enter-chime-halo {
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(217, 186, 130, 0.15) 0%, rgba(158, 42, 30, 0.065) 44%, transparent 72%);
+  animation: pr-chime-breath 5.2s ease-in-out infinite;
+  animation-play-state: paused;
+  transition: transform .55s cubic-bezier(.22, 1, .36, 1), opacity .45s ease;
+}
+.hero-veil.ready:not(.entered) .enter-chime-halo {
+  animation-play-state: running;
+}
+@keyframes pr-chime-breath {
+  0%, 100% { transform: scale(0.96); opacity: 0.78; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+.enter-chime-arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: transform .85s cubic-bezier(.22, 1, .36, 1), filter .45s ease;
+}
+.enter-chime-disc {
   position: relative;
-  z-index: 1;
-  width: 1px;
-  height: 22px;
-  flex-shrink: 0;
-  background: linear-gradient(180deg, transparent, rgba(217, 186, 130, 0.54), transparent);
+  z-index: 2;
+  width: 58.5%;
+  height: 58.5%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 34% 30%, rgba(182, 54, 40, 0.94) 0%, rgba(146, 34, 24, 0.96) 62%, rgba(108, 22, 16, 0.98) 100%);
+  box-shadow:
+    0 10px 28px rgba(3, 9, 18, 0.72),
+    0 0 22px rgba(176, 48, 34, 0.36),
+    inset 0 1px 1px rgba(255, 232, 198, 0.32);
+  transition: transform .42s cubic-bezier(.22, 1, .36, 1), box-shadow .42s ease, filter .35s ease;
+}
+.enter-chime-disc svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.enter-disc-glyph {
+  font-family: var(--kai), var(--serif);
+  font-size: 22px;
+  font-weight: 500;
+  fill: #fbf2e0;
 }
 .enter-seal-main {
   position: relative;
   z-index: 1;
   font-family: var(--serif);
-  font-size: clamp(16.5px, 1.25vw, 20px);
+  font-size: clamp(15px, 1.15vw, 17px);
   font-weight: 500;
-  letter-spacing: .34em;
-  margin-right: -.34em;
-  color: var(--pr-ivory);
+  letter-spacing: .46em;
+  margin-right: -.46em;
+  color: #fcf7eb;
   white-space: nowrap;
-  transition: color .3s ease;
+  text-shadow: 0 2px 16px rgba(4, 10, 18, 0.95);
+  transition: color .32s ease, letter-spacing .45s cubic-bezier(.22, 1, .36, 1), text-shadow .35s ease;
 }
-.enter-seal-taiji {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
-  color: var(--pr-metal);
-  opacity: .76;
-  transition: transform .85s cubic-bezier(.22, 1, .36, 1), opacity .35s ease;
+.hero-veil .enter-seal-btn:hover .enter-chime-arc,
+.hero-veil .enter-seal-btn:focus-visible .enter-chime-arc {
+  transform: rotate(22deg) scale(1.05);
+  filter: drop-shadow(0 0 10px rgba(241, 217, 164, 0.42));
 }
-.enter-seal-taiji svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.05;
+.hero-veil .enter-seal-btn:hover .enter-chime-halo,
+.hero-veil .enter-seal-btn:focus-visible .enter-chime-halo {
+  transform: scale(1.16);
+  opacity: 1;
 }
-.enter-seal-taiji .taiji-yin {
-  fill: currentColor;
-  stroke: none;
-  opacity: .88;
-}
-.enter-seal-taiji .taiji-dot-dark {
-  fill: #0b1624;
-  stroke: none;
-}
-.enter-seal-taiji .taiji-dot-light {
-  fill: currentColor;
-  stroke: none;
-}
-.hero-veil .enter-seal-btn:hover,
-.hero-veil .enter-seal-btn:focus-visible {
-  background: linear-gradient(180deg, rgba(22, 37, 56, 0.92) 0%, rgba(10, 20, 33, 0.97) 100%);
-  border-color: rgba(235, 206, 148, 0.84);
-  color: #fffaf0;
+.hero-veil .enter-seal-btn:hover .enter-chime-disc,
+.hero-veil .enter-seal-btn:focus-visible .enter-chime-disc {
+  transform: scale(1.06);
+  filter: brightness(1.08);
   box-shadow:
-    0 18px 42px rgba(3, 9, 18, 0.72),
-    0 0 30px rgba(217, 186, 130, 0.18),
-    inset 0 1px 0 rgba(247, 241, 227, 0.16);
-  transform: translateY(-1.5px);
-}
-.hero-veil .enter-seal-btn:hover::after,
-.hero-veil .enter-seal-btn:focus-visible::after {
-  transform: translateX(115%);
-}
-.hero-veil .enter-seal-btn:hover .enter-seal-frame,
-.hero-veil .enter-seal-btn:focus-visible .enter-seal-frame {
-  border-color: rgba(235, 206, 148, 0.36);
-}
-.hero-veil .enter-seal-btn:hover .enter-seal-chop,
-.hero-veil .enter-seal-btn:focus-visible .enter-seal-chop {
-  background: #b13524;
-  box-shadow:
-    inset 0 0 0 1.3px #b83a28,
-    inset 0 0 0 2.4px rgba(250, 232, 198, 0.92),
-    0 0 18px rgba(177, 53, 36, 0.56);
+    0 12px 34px rgba(3, 9, 18, 0.78),
+    0 0 32px rgba(196, 56, 40, 0.56),
+    0 0 18px rgba(241, 217, 164, 0.24),
+    inset 0 1px 1.5px rgba(255, 238, 208, 0.46);
 }
 .hero-veil .enter-seal-btn:hover .enter-seal-main,
 .hero-veil .enter-seal-btn:focus-visible .enter-seal-main {
-  color: #fffaf0;
+  color: #fffbf2;
+  text-shadow: 0 2px 18px rgba(4, 10, 18, 0.98), 0 0 18px rgba(241, 217, 164, 0.34);
 }
-.hero-veil .enter-seal-btn:hover .enter-seal-taiji,
-.hero-veil .enter-seal-btn:focus-visible .enter-seal-taiji {
-  opacity: 1;
-  transform: rotate(180deg);
-}
-.hero-veil .enter-seal-btn:active {
-  transform: translateY(0);
+.hero-veil .enter-seal-btn:active .enter-chime-disc {
+  transform: scale(0.95);
 }
 .hero-veil .enter-seal-btn:focus-visible,
 .hero-veil .enter-muted-btn:focus-visible {
   outline: 1.5px solid var(--pr-metal);
-  outline-offset: 4px;
+  outline-offset: 6px;
 }
 
 .enter-muted-btn {
   justify-content: center;
   min-height: 44px;
   padding: 4px 12px;
-  font-size: 12.5px;
-  letter-spacing: .26em;
-  margin-right: -.26em;
-  color: rgba(247, 241, 227, 0.58);
+  font-size: 12px;
+  letter-spacing: .32em;
+  margin-right: -.32em;
+  color: rgba(247, 241, 227, 0.52);
   text-shadow: var(--pr-shadow);
   position: relative;
 }
@@ -513,22 +508,20 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
         rgba(5, 11, 20, 0.97) 100%
       );
   }
-  .hero-copy { width: min(90vw, 540px); }
-  .hero-title-svg { gap: 10px; }
-  .hero-title-text { font-size: clamp(38px, 10.5vw, 66px); letter-spacing: .18em; margin-right: -.18em; }
-  .hero-stamp { font-size: clamp(12px, 2.8vw, 17px); top: 4px; }
-  .hero-sub { font-size: clamp(13.5px, 3.2vw, 17px); letter-spacing: .24em; margin-right: -.24em; }
-  .hero-action-slot { margin-top: 3.4vh; }
+  .hero-copy { width: min(92vw, 540px); }
+  .hero-title-svg { gap: 6px; }
+  .hero-title-calligraphy { height: auto; width: min(74vw, 316px); max-height: 86px; }
+  .hero-stamp-oval { width: clamp(19px, 5vw, 24px); margin-top: 4px; }
+  .hero-sub { font-size: clamp(13px, 3.2vw, 16px); letter-spacing: .32em; margin-right: -.32em; }
+  .hero-action-slot { margin-top: 2vh; min-height: 176px; }
 }
 @media (max-width: 700px), (max-height: 520px) and (orientation: landscape) {
   :root { --pr-offset: 20px; }
-  .hero-identity img { width: 94px; }
-  body.locked #routeBtn { font-size: 12.5px; padding: 0; letter-spacing: .16em; }
-  body.locked .top-actions { gap: 16px; }
-  #entryScreen::before { left: -4px; }
-  .hero-veil .enter-seal-btn { min-height: 50px; padding: 9px 22px 9px 11px; gap: 13px; }
-  .enter-seal-chop { width: 29px; height: 29px; font-size: 15.5px; }
-  .enter-seal-main { font-size: 16px; letter-spacing: .28em; margin-right: -.28em; }
+  .hero-identity { gap: 8px; }
+  .hero-seal { width: 26px; height: 26px; }
+  .hero-brand-name { font-size: 13.5px; letter-spacing: 0.18em; margin-right: -0.18em; }
+  .enter-chime-orb { width: 72px; height: 72px; }
+  .enter-seal-main { font-size: 15.5px; letter-spacing: .36em; margin-right: -.36em; }
   .hero-foot { font-size: 11px; letter-spacing: .22em; }
 }
 @media (max-width: 640px) {
@@ -538,32 +531,43 @@ body.locked #routeBtn:hover, body.locked #entryScreen:hover,
 }
 @media (max-width: 384px) {
   body:not(.locked) .brand-name { display: none; }
+  .hero-brand-name { font-size: 12.5px; letter-spacing: 0.12em; margin-right: -0.12em; }
   .hero-copy { width: 92vw; }
-  .hero-title-text { font-size: clamp(33px, 9.6vw, 42px); letter-spacing: .14em; margin-right: -.14em; }
-  .hero-sub { letter-spacing: .18em; margin-right: -.18em; }
+  .hero-title-calligraphy { width: min(74vw, 258px); }
+  .hero-sub { letter-spacing: .24em; margin-right: -.24em; }
 }
 @media (max-height: 700px) and (orientation: portrait) {
-  .hero-veil { padding-bottom: max(9dvh, calc(var(--pr-bottom) + 34px)); }
-  .hero-action-slot { margin-top: 2.6vh; }
+  .hero-veil { padding-bottom: max(7dvh, calc(var(--pr-bottom) + 28px)); }
+  .hero-action-slot { margin-top: 1.4vh; min-height: 158px; }
 }
 @media (max-height: 590px) and (orientation: landscape) {
   :root { --pr-offset: 12px; }
-  .hero-veil { padding-bottom: clamp(36px, 6.4vh, 56px); }
-  .hero-title-text { font-size: clamp(34px, 5.2vw, 52px); }
-  .hero-stamp { font-size: 12px; }
-  .hero-sub { margin-top: 8px; font-size: 13.5px; }
-  .hero-action-slot { margin-top: 16px; min-height: 86px; }
-  .hero-veil .enter-seal-btn { min-height: 46px; padding: 8px 20px 8px 10px; }
+  .hero-veil { padding-bottom: clamp(26px, 4.6vh, 44px); }
+  .hero-title-calligraphy { height: clamp(46px, 9.6vh, 66px); }
+  .hero-stamp-oval { width: 17px; margin-top: 2px; }
+  .hero-sub { margin-top: 6px; font-size: 12.5px; letter-spacing: .34em; margin-right: -.34em; }
+  .hero-silk-thread { height: 10px; margin-bottom: 2px; }
+  .hero-action-slot { margin-top: 8px; min-height: 132px; }
+  .enter-chime-orb { width: 60px; height: 60px; }
+  .hero-veil .enter-seal-btn { gap: 7px; }
+  .enter-seal-main { font-size: 14px; letter-spacing: .34em; margin-right: -.34em; }
+  .enter-muted-btn { min-height: 36px; font-size: 11.5px; }
 }
 @media (max-height: 390px) and (orientation: landscape) {
   .hero-foot { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gate-hero-video { display: none; }
-  .enter-seal-btn::after { display: none; }
-  .enter-seal-taiji { transition: opacity .25s ease; }
-  .enter-seal-btn:hover .enter-seal-taiji,
-  .enter-seal-btn:focus-visible .enter-seal-taiji { transform: none; }
+  .enter-chime-halo { animation: none !important; transition: opacity .25s ease; }
+  .enter-chime-arc,
+  .enter-chime-disc { transition: opacity .25s ease, box-shadow .25s ease; }
+  .hero-veil .enter-seal-btn:hover .enter-chime-arc,
+  .hero-veil .enter-seal-btn:focus-visible .enter-chime-arc,
+  .hero-veil .enter-seal-btn:hover .enter-chime-halo,
+  .hero-veil .enter-seal-btn:focus-visible .enter-chime-halo,
+  .hero-veil .enter-seal-btn:hover .enter-chime-disc,
+  .hero-veil .enter-seal-btn:focus-visible .enter-chime-disc,
+  .hero-veil .enter-seal-btn:active .enter-chime-disc { transform: none; }
 }
 
 /* =====================================================================

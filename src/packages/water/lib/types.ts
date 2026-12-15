@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { Reflector } from 'three/addons/objects/Reflector.js';
+import type { SkyMirrorReflector } from './sky-mirror-reflector';
 
 export type TerraceNumber = 1 | 2 | 3 | 4;
 
@@ -122,9 +122,10 @@ export type TerraceShaderMaterial<U> = THREE.ShaderMaterial & {
   uniforms: U;
 };
 
-export type TerraceReflector<U extends MirrorWaterUniforms = MirrorWaterUniforms> = Reflector & {
-  material: TerraceShaderMaterial<U>;
-};
+export type TerraceReflector<U extends MirrorWaterUniforms = MirrorWaterUniforms> =
+  SkyMirrorReflector & {
+    material: TerraceShaderMaterial<U>;
+  };
 
 export interface TerraceMirrorPool<U extends MirrorWaterUniforms = MirrorWaterUniforms> {
   readonly refl: TerraceReflector<U>;
@@ -248,6 +249,7 @@ export interface MirrorWaterSystem {
   setQualityParams(params: WaterQualityParams): void;
   setTimeUniform(t: number): void;
   setFrameUniforms(frame: WaterFrameUniforms): void;
+  invalidateReflection(): void;
   readonly ancientMirror: AncientWaterMirrorController;
   triggerRipple(
     targetMirror: TerraceMirrorPool<MirrorWaterUniforms>,

@@ -1524,4 +1524,131 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       restoreImage();
     }
   });
+
+  it('notifies onModalClosed with fromSealBloom flag and suppresses it during scrollToEpilogue', () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const audio = createStubAudio();
+    const onModalClosed = vi.fn();
+
+    try {
+      vi.useFakeTimers();
+      const atelier = mountEpilogueAtelier({
+        audio,
+        fetchFn,
+        onModalClosed,
+      });
+
+      const closeBtn = document.getElementById('shichenCloseBtn')!;
+
+      // 1. Opened from summit quick button (fromSealBloom: true, not in Epilogue) -> shows "ESC · 收笺入终章" & notifies fromSealBloom: true
+      atelier.setSummitTriggerVisible(true);
+      document.getElementById('shichenQuickBtn')!.click();
+      vi.advanceTimersByTime(220);
+      expect(atelier.getState().modalOpen).toBe(true);
+      expect(closeBtn.textContent).toBe('ESC · 收笺入终章');
+      expect(closeBtn.classList.contains('to-epilogue')).toBe(true);
+      expect(closeBtn.getAttribute('aria-label')).toContain('收笺入终章');
+      closeBtn.click();
+      expect(atelier.getState().modalOpen).toBe(false);
+      expect(onModalClosed).toHaveBeenCalledTimes(1);
+      expect(onModalClosed).toHaveBeenLastCalledWith({ fromSealBloom: true });
+
+      // 2. Opened from inside Epilogue (#epiOpenShichenBtn) -> shows "ESC · 关闭" & notifies fromSealBloom: false
+      document.body.classList.add('in-epilogue');
+      document.getElementById('epiOpenShichenBtn')!.click();
+      expect(atelier.getState().modalOpen).toBe(true);
+      expect(closeBtn.textContent).toBe('ESC · 关闭');
+      expect(closeBtn.classList.contains('to-epilogue')).toBe(false);
+      expect(closeBtn.getAttribute('aria-label')).toBe('关闭时辰笺');
+      document.getElementById('shichenBackdrop')!.click();
+      expect(atelier.getState().modalOpen).toBe(false);
+      expect(onModalClosed).toHaveBeenCalledTimes(2);
+      expect(onModalClosed).toHaveBeenLastCalledWith({ fromSealBloom: false });
+
+      // 3. Even if fromSealBloom is true while already in Epilogue, close button stays "ESC · 关闭"
+      atelier.openShichenModal({ fromSealBloom: true });
+      expect(closeBtn.textContent).toBe('ESC · 关闭');
+      expect(closeBtn.classList.contains('to-epilogue')).toBe(false);
+      atelier.scrollToEpilogue();
+      expect(atelier.getState().modalOpen).toBe(false);
+      expect(onModalClosed).toHaveBeenCalledTimes(2);
+
+      // 4. Dedicated #shichenCloseLabel span (real index.html markup) toggles cleanly without losing .kbd-hint
+      document.body.classList.remove('in-epilogue');
+      closeBtn.innerHTML =
+        '<span class="kbd-hint" aria-hidden="true">ESC · </span><span id="shichenCloseLabel">关闭</span>';
+      const atelierWithLabel = mountEpilogueAtelier({ audio, fetchFn });
+      atelierWithLabel.openShichenModal({ fromSealBloom: true });
+      expect(document.getElementById('shichenCloseLabel')!.textContent).toBe('收笺入终章');
+      expect(closeBtn.querySelector('.kbd-hint')?.textContent).toBe('ESC · ');
+      document.body.classList.add('in-epilogue');
+      atelierWithLabel.openShichenModal({ fromSealBloom: false });
+      expect(document.getElementById('shichenCloseLabel')!.textContent).toBe('关闭');
+      atelierWithLabel.dispose();
+
+      atelier.dispose();
+    } finally {
+      vi.useRealTimers();
+      restoreImage();
+    }
+  });
+
+  it('paints both faces on open, defers hidden back-canvas updates until flip, and resizes atlas cards in-place', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+    const audio = createStubAudio();
+
+    try {
+      vi.useFakeTimers();
+      const frontCanvas = document.getElementById('shichenFrontCanvas') as HTMLCanvasElement;
+      const backCanvas = document.getElementById('shichenBackCanvas') as HTMLCanvasElement;
+      const getCtxSpy = HTMLCanvasElement.prototype.getContext as unknown as ReturnType<
+        typeof vi.spyOn
+      >;
+      getCtxSpy.mockClear();
+
+      const atelier = mountEpilogueAtelier({ audio, fetchFn });
+      atelier.openShichenModal();
+
+      // Both faces are rendered on initial open so dual-sided canvas previews are immediately ready.
+      const frontCallsInitial = getCtxSpy.mock.instances.filter((c) => c === frontCanvas).length;
+      const backCallsInitial = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
+      expect(frontCallsInitial).toBeGreaterThanOrEqual(1);
+      expect(backCallsInitial).toBeGreaterThanOrEqual(1);
+
+      // Subsequent updates (e.g. cycling seal char while viewing front) defer back-canvas repaint
+      document.getElementById('shichenSealBtn')!.click();
+      const frontCallsAfterSeal = getCtxSpy.mock.instances.filter((c) => c === frontCanvas).length;
+      const backCallsAfterSeal = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
+      expect(frontCallsAfterSeal).toBeGreaterThan(frontCallsInitial);
+      expect(backCallsAfterSeal).toBe(backCallsInitial);
+
+      // Flipping to the back face lazily flushes the deferred back-canvas repaint
+      document.getElementById('shichenFlipBtn')!.click();
+      const backCallsAfterFlip = getCtxSpy.mock.instances.filter((c) => c === backCanvas).length;
+      expect(backCallsAfterFlip).toBeGreaterThan(backCallsAfterSeal);
+      atelier.closeShichenModal();
+
+      // Load atlas gallery and verify window resize preserves existing .wcat-card nodes in-place
+      atelier.ensureEpiloguePreloaded();
+      await vi.advanceTimersByTimeAsync(20);
+      const initialCard = document.querySelector<HTMLElement>('.wcat-card[data-idx="0"]');
+      expect(initialCard).not.toBeNull();
+
+      window.dispatchEvent(new Event('resize'));
+      await vi.advanceTimersByTimeAsync(220);
+      const afterResizeCard = document.querySelector<HTMLElement>('.wcat-card[data-idx="0"]');
+      expect(afterResizeCard).toBe(initialCard);
+
+      atelier.dispose();
+    } finally {
+      vi.useRealTimers();
+      restoreImage();
+    }
+  });
 });

@@ -10,6 +10,7 @@ import type { SanctuaryMaterials, SanctuaryTexLoader } from '../craft/materials'
 import { notifySanctuaryWarmup } from '../craft/asset-cache';
 import { addMergedByMaterial } from '../craft/geometry-utils';
 import { onMingArchKitReady, swapGeometrySafe } from '../craft/ming-arch-kit';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import { attachZixiaoBlenderAssets } from './zixiao-blender-assets';
 import {
   applyWudangBluestoneCraftShader,
@@ -271,13 +272,22 @@ export function buildZixiaoRoyalPlaza({
     },
   );
 
-  const danbiMaps = makeDanbiDragonReliefMaps(4);
+  // Defer 512x1024 (524k px) Danbi procedural relief bake until approaching Act 2 (`ensureBackdropTextures`)
+  const danbiPlaceholderDiff = new THREE.DataTexture(new Uint8Array([146, 148, 144, 255]), 1, 1);
+  danbiPlaceholderDiff.colorSpace = THREE.SRGBColorSpace;
+  danbiPlaceholderDiff.needsUpdate = true;
+  const danbiPlaceholderNor = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+  danbiPlaceholderNor.needsUpdate = true;
+  const danbiPlaceholderRough = new THREE.DataTexture(new Uint8Array([220, 220, 220, 255]), 1, 1);
+  danbiPlaceholderRough.needsUpdate = true;
+  let danbiBakedMaps: ReturnType<typeof makeDanbiDragonReliefMaps> | null = null;
+
   const danbiMat = applyWudangBluestoneCraftShader(
     new THREE.MeshStandardMaterial({
-      map: danbiMaps.map,
-      normalMap: danbiMaps.normalMap,
+      map: danbiPlaceholderDiff,
+      normalMap: danbiPlaceholderNor,
       normalScale: new THREE.Vector2(2.45, 2.45),
-      roughnessMap: danbiMaps.roughnessMap,
+      roughnessMap: danbiPlaceholderRough,
       vertexColors: true,
       color: 0xb2afa3,
       roughness: 0.93,
@@ -642,6 +652,7 @@ export function buildZixiaoRoyalPlaza({
   });
   instLotusFinials.instanceMatrix.needsUpdate = true;
   plazaGroup.add(instLotusFinials);
+  freezeStaticSubtree(plazaGroup);
 
   onMingArchKitReady((kit) => {
     swapGeometrySafe(instLotusFinials, kit.lotusFinial);
@@ -696,6 +707,9 @@ export function buildZixiaoRoyalPlaza({
     srgb = true,
     onLoad: ((tex: THREE.Texture) => void) | null = null,
   ): THREE.Texture => {
+    if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') {
+      return blankTex;
+    }
     const t = deferredTexLoader.load(url, (loaded) => {
       notifySanctuaryWarmup(loaded);
       onLoad?.(loaded);
@@ -1044,14 +1058,18 @@ export function buildZixiaoRoyalPlaza({
     { pos: [-11.0, TERRACE2_Y + 13.4, -95.2], rot: [0.0, 0.06, 0.66], size: [15.5, 21.5] },
     { pos: [-14.0, TERRACE2_Y + 15.0, -103.0], rot: [0.0, 0.1, 0.7], size: [18.0, 22.5] },
   ];
-  const sunbeamMeshes = sunbeamSpecs.map((sb) => {
+  const sunbeamParts = sunbeamSpecs.map((sb) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(sb.size[0], sb.size[1]), sunbeamMat);
     m.position.set(sb.pos[0], sb.pos[1], sb.pos[2]);
     m.rotation.set(sb.rot[0], sb.rot[1], sb.rot[2]);
-    m.renderOrder = 3;
-    root.add(m);
     return m;
   });
+  const sunbeamMeshes = addMergedByMaterial(root, sunbeamParts);
+  for (const m of sunbeamMeshes) {
+    m.renderOrder = 3;
+    m.matrixAutoUpdate = false;
+    m.updateMatrix();
+  }
 
   // Towering Grounded Unified Wudang Stratified Sandstone Massifs (Zhanqi Peak right + softer mist-veiled Wudang peak left — ZERO icy snow peaks & ZERO flat grey fog wall!)
   const peakMat = makeFoliageOrPeakMat(blankTex, {
@@ -1086,9 +1104,26 @@ export function buildZixiaoRoyalPlaza({
     warmGrade: 0.94,
   });
 
+  const backdropMats: readonly FoliageOrPeakShaderMat[] = [
+    peakMat,
+    shoulderMatL,
+    shoulderMatR,
+    farRangeMatR,
+  ];
+
   function ensureBackdropTextures(): void {
     if (backdropLoaded) return;
     backdropLoaded = true;
+    if (!danbiBakedMaps) {
+      danbiBakedMaps = makeDanbiDragonReliefMaps(4);
+      danbiMat.map = danbiBakedMaps.map;
+      danbiMat.normalMap = danbiBakedMaps.normalMap;
+      danbiMat.roughnessMap = danbiBakedMaps.roughnessMap;
+      danbiMat.needsUpdate = true;
+      danbiPlaceholderDiff.dispose();
+      danbiPlaceholderNor.dispose();
+      danbiPlaceholderRough.dispose();
+    }
     const ht = loadLazyTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp', true, () => {
       hallTexLoaded = true;
     });
@@ -1141,6 +1176,17 @@ export function buildZixiaoRoyalPlaza({
   cliffRangeR.rotation.y = -0.14;
   cliffRangeR.renderOrder = 1;
   root.add(cliffShoulderL, cliffShoulderR, cliffRangeR);
+  for (const staticBackdrop of [
+    hallMesh,
+    midMistMesh,
+    peakMesh,
+    cliffShoulderL,
+    cliffShoulderR,
+    cliffRangeR,
+  ]) {
+    staticBackdrop.matrixAutoUpdate = false;
+    staticBackdrop.updateMatrix();
+  }
 
   /* ==========================================================================
      6. DIRECT ON-HALL ARCHITECTURAL HOTSPOTS + MACRO DETAIL BLOOM STAGE
@@ -1181,6 +1227,7 @@ export function buildZixiaoRoyalPlaza({
   }
 
   let wasAct2Active = true;
+  let wasRearBackdropVisible = true;
   function update({
     t,
     dt,
@@ -1263,46 +1310,56 @@ export function buildZixiaoRoyalPlaza({
       Math.min(1, dt * 6.5),
     );
 
-    censer.incenseMat.uniforms.uTime.value = t;
-    censer.incenseMat.uniforms.uBoost.value = censerBoost;
-    censer.incenseMat.uniforms.uOpacity.value = inRange
-      ? approachFade * (1.0 - effPass * 0.85)
-      : 0.0;
-    censer.emberMat.uniforms.uTime.value = t;
-    censer.emberMat.uniforms.uBoost.value = censerBoost;
-
-    hallMat.uniforms.uTime.value = t;
-    hallMat.uniforms.uFogColor.value.copy(curFog);
-    hallMat.uniforms.uFogDensity.value = curFogDensity;
-    hallMat.uniforms.uPassThrough.value = 0.0;
-    hallMat.uniforms.uSunPulse.value = sunPulseVal;
-    hallMat.uniforms.uInspectMix.value = inspectMixVal;
-    hallMat.uniforms.uInspectDirect.value = hotspots.getInspectDirectVal();
-    hallMat.uniforms.uOpacity.value = showHall ? approachFade : 0.0;
-
-    for (const m of [peakMat, shoulderMatL, shoulderMatR, farRangeMatR]) {
-      m.uniforms.uTime.value = t;
-      m.uniforms.uFogColor.value.copy(curFog);
-      m.uniforms.uFogDensity.value = curFogDensity;
-      m.uniforms.uPassThrough.value = effPass;
-      m.uniforms.uInspectMix.value = inspectMixVal;
-      m.uniforms.uPreArchFog.value = preArchFog;
-      m.uniforms.uOpacity.value = showRearBackdrop ? approachFade : 0.0;
+    if (showInterior) {
+      censer.incenseMat.uniforms.uTime.value = t;
+      censer.incenseMat.uniforms.uBoost.value = censerBoost;
+      censer.incenseMat.uniforms.uOpacity.value = inRange
+        ? approachFade * (1.0 - effPass * 0.85)
+        : 0.0;
+      if (!blenderAssets.state.hasCenser) {
+        censer.emberMat.uniforms.uTime.value = t;
+        censer.emberMat.uniforms.uBoost.value = censerBoost;
+      }
     }
 
-    midMistMat.uniforms.uTime.value = t;
-    midMistMat.uniforms.uFogColor.value.copy(curFog);
-    midMistMat.uniforms.uOpacity.value = showRearBackdrop
-      ? approachFade * (1.0 - effPass) * (1.0 - inspectMixVal * 0.45)
-      : 0.0;
+    if (showHall) {
+      hallMat.uniforms.uTime.value = t;
+      hallMat.uniforms.uFogColor.value.copy(curFog);
+      hallMat.uniforms.uFogDensity.value = curFogDensity;
+      hallMat.uniforms.uPassThrough.value = 0.0;
+      hallMat.uniforms.uSunPulse.value = sunPulseVal;
+      hallMat.uniforms.uInspectMix.value = inspectMixVal;
+      hallMat.uniforms.uInspectDirect.value = hotspots.getInspectDirectVal();
+      hallMat.uniforms.uOpacity.value = approachFade;
+    }
 
-    // Diagonal golden morning god-rays: soft whisper in Shot A (-68.8), radiant piercing shafts in Shot B (-75.3)!
-    const beamApproach = 1.0 - THREE.MathUtils.smoothstep(camZ, -75.5, -69.5);
-    const beamExit = THREE.MathUtils.smoothstep(camZ, -91.5, -83.0);
-    sunbeamMat.uniforms.uTime.value = t;
-    sunbeamMat.uniforms.uOpacity.value = showRearBackdrop
-      ? approachFade * (0.08 + 0.92 * beamApproach) * beamExit * (1.0 - inspectMixVal * 0.6)
-      : 0.0;
+    if (showRearBackdrop || wasRearBackdropVisible) {
+      wasRearBackdropVisible = showRearBackdrop;
+      for (const m of backdropMats) {
+        m.uniforms.uTime.value = t;
+        m.uniforms.uFogColor.value.copy(curFog);
+        m.uniforms.uFogDensity.value = curFogDensity;
+        m.uniforms.uPassThrough.value = effPass;
+        m.uniforms.uInspectMix.value = inspectMixVal;
+        m.uniforms.uPreArchFog.value = preArchFog;
+        m.uniforms.uOpacity.value = showRearBackdrop ? approachFade : 0.0;
+      }
+
+      midMistMat.uniforms.uTime.value = t;
+      midMistMat.uniforms.uFogColor.value.copy(curFog);
+      midMistMat.uniforms.uOpacity.value = showRearBackdrop
+        ? approachFade * (1.0 - effPass) * (1.0 - inspectMixVal * 0.45)
+        : 0.0;
+    }
+
+    if (showBeams) {
+      // Diagonal golden morning god-rays: soft whisper in Shot A (-68.8), radiant piercing shafts in Shot B (-75.3)!
+      const beamApproach = 1.0 - THREE.MathUtils.smoothstep(camZ, -75.5, -69.5);
+      const beamExit = THREE.MathUtils.smoothstep(camZ, -91.5, -83.0);
+      sunbeamMat.uniforms.uTime.value = t;
+      sunbeamMat.uniforms.uOpacity.value =
+        approachFade * (0.08 + 0.92 * beamApproach) * beamExit * (1.0 - inspectMixVal * 0.6);
+    }
 
     hotspots.update({ t, dt, camZ, inspectingZixiao, state });
     // Hide floating concentric UI hotspot reticles at rest (only reveal on hover or active inspection — keeps all 3 hitboxes intact!)
@@ -1315,6 +1372,18 @@ export function buildZixiaoRoyalPlaza({
 
   function dispose(): void {
     hotspots.dispose();
+    vestibule.dispose();
+    censer.disposeFallback();
+    if (danbiBakedMaps) {
+      danbiBakedMaps.map.dispose();
+      danbiBakedMaps.normalMap.dispose();
+      danbiBakedMaps.roughnessMap.dispose();
+      danbiBakedMaps = null;
+    } else {
+      danbiPlaceholderDiff.dispose();
+      danbiPlaceholderNor.dispose();
+      danbiPlaceholderRough.dispose();
+    }
     for (const tex of lazyLoadedTexs) tex.dispose();
     lazyLoadedTexs.length = 0;
     blankTex.dispose();

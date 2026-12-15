@@ -5,6 +5,7 @@ import {
   type SummitDawnState,
 } from '../../../topography';
 import { addMergedByMaterial } from '../craft/geometry-utils';
+import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import type { Acts34HelpersPort, Acts34SharedCraft } from './shared-craft';
 
 /**
@@ -105,7 +106,7 @@ export function buildThreeHeavenGates({
     photoFallbackTex,
     registerPuffUniform,
     onMingXieshanRoofReady,
-    addSculptedKarstCrag,
+    addMergedKarstCrags,
     makePlaqueMaterial,
     buildMinimalLantern,
   } = shared;
@@ -558,12 +559,14 @@ export function buildThreeHeavenGates({
       }
     `,
   });
+  const doorAoParts: THREE.Mesh[] = [];
   for (const sd of [-1, 1] as const) {
     const dAo = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 1.42), doorFloorAoMat);
     dAo.rotation.x = -Math.PI * 0.5;
     dAo.position.set(sd * 2.66, LAND_Y + 0.008, -171.62);
-    root.add(dAo);
+    doorAoParts.push(dAo);
   }
+  addMergedByMaterial(root, doorAoParts);
 
   /* --------------------------------------------------------------------------
      3C. DIFFERENTIATED MING THREE HEAVEN GATES (一二三天门)
@@ -1768,8 +1771,10 @@ export function buildThreeHeavenGates({
   ];
 
   for (const spec of HEAVEN_GATE_SPECS) {
-    buildHeavenGate(spec);
+    const gateGrp = buildHeavenGate(spec);
+    freezeStaticSubtree(gateGrp);
   }
+  freezeStaticSubtree(stairSpineGroup);
 
   // Upgrade every Heaven Gate roof tier cleanly to the Blender-sculpted Concave Ming Xieshan Roof GLB once loaded!
   onMingXieshanRoofReady((kit) => {
@@ -1787,6 +1792,10 @@ export function buildThreeHeavenGates({
     };
     for (const slot of xieshanRoofSlots) {
       slot.fallbackGroup.visible = false;
+      slot.fallbackGroup.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+      slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
       const roofGrp = new THREE.Group();
       roofGrp.position.set(slot.x, slot.y, slot.z);
       // Canonical ming_xieshan_roof.glb dimensions: width=10.0, depth=2.76, rise=1.48
@@ -1797,82 +1806,88 @@ export function buildThreeHeavenGates({
         makeRoofMesh(kit.bronze, act3AntiqueBronzeMat, true),
       );
       slot.parent.add(roofGrp);
+      roofGrp.matrixAutoUpdate = false;
+      roofGrp.updateMatrix();
     }
   });
 
-  // Slender sculpted multi-tier Wudang karst mountain spires strictly OUTSIDE Stairway 3 cheek-walls (min |x| >= 4.05m)
+  // Batch all 10 Stairway 3 karst spires strictly OUTSIDE cheek-walls (min |x| >= 4.05m) into 1 draw call
+  const stair3KarstSpecs = [];
   for (const sd of [-1, 1] as const) {
-    addSculptedKarstCrag(root, {
-      cx: sd * 6.08,
-      cz: -165.0,
-      rx: 1.72,
-      rz: 2.15,
-      yTop: TERRACE3_Y - 0.35,
-      yBot: 1.8,
-      segs: 26,
-      tiers: 10,
-      seed: 71.1 + sd * 3,
-      taperPow: 0.88,
-      rectPow: 1.55,
-      skewX: sd * 1.15,
-    });
-    addSculptedKarstCrag(root, {
-      cx: sd * 7.85,
-      cz: -166.4,
-      rx: 1.65,
-      rz: 2.25,
-      yTop: TERRACE3_Y - 1.55,
-      yBot: 1.4,
-      segs: 24,
-      tiers: 9,
-      seed: 73.2 + sd * 4,
-      taperPow: 0.92,
-      rectPow: 1.5,
-      skewX: sd * 1.45,
-    });
-    addSculptedKarstCrag(root, {
-      cx: sd * 6.24,
-      cz: -172.4,
-      rx: 1.82,
-      rz: 2.55,
-      yTop: TERRACE3_Y - 0.45,
-      yBot: 3.0,
-      segs: 26,
-      tiers: 10,
-      seed: 75.4 + sd * 3,
-      taperPow: 0.88,
-      rectPow: 1.55,
-      skewX: sd * 1.3,
-    });
-    addSculptedKarstCrag(root, {
-      cx: sd * 8.15,
-      cz: -173.8,
-      rx: 1.75,
-      rz: 2.4,
-      yTop: TERRACE3_Y - 0.95,
-      yBot: 2.4,
-      segs: 24,
-      tiers: 9,
-      seed: 77.6 + sd * 4,
-      taperPow: 0.92,
-      rectPow: 1.5,
-      skewX: sd * 1.55,
-    });
-    addSculptedKarstCrag(root, {
-      cx: sd * 6.42,
-      cz: -180.2,
-      rx: 1.88,
-      rz: 2.75,
-      yTop: TERRACE3_Y + 0.55,
-      yBot: 4.6,
-      segs: 26,
-      tiers: 10,
-      seed: 79.8 + sd * 3,
-      taperPow: 0.88,
-      rectPow: 1.55,
-      skewX: sd * 1.4,
-    });
+    stair3KarstSpecs.push(
+      {
+        cx: sd * 6.08,
+        cz: -165.0,
+        rx: 1.72,
+        rz: 2.15,
+        yTop: TERRACE3_Y - 0.35,
+        yBot: 1.8,
+        segs: 26,
+        tiers: 10,
+        seed: 71.1 + sd * 3,
+        taperPow: 0.88,
+        rectPow: 1.55,
+        skewX: sd * 1.15,
+      },
+      {
+        cx: sd * 7.85,
+        cz: -166.4,
+        rx: 1.65,
+        rz: 2.25,
+        yTop: TERRACE3_Y - 1.55,
+        yBot: 1.4,
+        segs: 24,
+        tiers: 9,
+        seed: 73.2 + sd * 4,
+        taperPow: 0.92,
+        rectPow: 1.5,
+        skewX: sd * 1.45,
+      },
+      {
+        cx: sd * 6.24,
+        cz: -172.4,
+        rx: 1.82,
+        rz: 2.55,
+        yTop: TERRACE3_Y - 0.45,
+        yBot: 3.0,
+        segs: 26,
+        tiers: 10,
+        seed: 75.4 + sd * 3,
+        taperPow: 0.88,
+        rectPow: 1.55,
+        skewX: sd * 1.3,
+      },
+      {
+        cx: sd * 8.15,
+        cz: -173.8,
+        rx: 1.75,
+        rz: 2.4,
+        yTop: TERRACE3_Y - 0.95,
+        yBot: 2.4,
+        segs: 24,
+        tiers: 9,
+        seed: 77.6 + sd * 4,
+        taperPow: 0.92,
+        rectPow: 1.5,
+        skewX: sd * 1.55,
+      },
+      {
+        cx: sd * 6.42,
+        cz: -180.2,
+        rx: 1.88,
+        rz: 2.75,
+        yTop: TERRACE3_Y + 0.55,
+        yBot: 4.6,
+        segs: 26,
+        tiers: 10,
+        seed: 79.8 + sd * 3,
+        taperPow: 0.88,
+        rectPow: 1.55,
+        skewX: sd * 1.4,
+      },
+    );
   }
+  addMergedKarstCrags(root, stair3KarstSpecs);
 
   /* --------------------------------------------------------------------------
      3D. WISPY TRANSLUCENT GOLDEN MORNING MIST + DRAMATIC UPPER-LEFT VOLUMETRIC GOD-RAYS
@@ -2059,8 +2074,8 @@ export function buildThreeHeavenGates({
     `,
   });
 
-  // Soft volumetric golden morning sunlight scattering drifting organically from upper-left misty terrace across stairs!
-  const gateRayMeshes: THREE.Mesh[] = [];
+  // Soft volumetric golden morning sunlight scattering drifting organically from upper-left misty terrace across stairs (3 -> 1 draw!)
+  const gateRayParts: THREE.Mesh[] = [];
   for (const [gx, gy, gz, w, h, rotZ] of [
     [-1.15, TERRACE3_Y + 4.9, -175.4, 3.2, 7.2, -0.56],
     [-1.75, TERRACE3_Y + 5.3, -177.6, 3.6, 7.6, -0.55],
@@ -2069,10 +2084,14 @@ export function buildThreeHeavenGates({
     const ray = new THREE.Mesh(new THREE.PlaneGeometry(w, h), gateRayMat);
     ray.position.set(gx, gy, gz);
     ray.rotation.set(0.1, 0.06, rotZ);
+    gateRayParts.push(ray);
+  }
+  const gateRayMeshes = addMergedByMaterial(root, gateRayParts);
+  for (const ray of gateRayMeshes) {
     ray.renderOrder = 4;
     ray.visible = false;
-    root.add(ray);
-    gateRayMeshes.push(ray);
+    ray.matrixAutoUpdate = false;
+    ray.updateMatrix();
   }
 
   // Strictly outside forbidden gate Z-envelopes: [-164.7,-163.3], [-173.1,-170.9], [-181.2,-178.8] AND clear of -184.2!
@@ -2303,26 +2322,34 @@ export function buildThreeHeavenGates({
         ? 0.0
         : Math.max(0.92 * gateBayPresence, 0.78 * mistGateMix, 0.52 * rimWarm + 0.3 * ridgeLit);
 
-    gateRayMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
-    gateRayMat.uniforms.uIntensity!.value = rayIntensity;
     const showRays = rayIntensity > 0.004 && camZ < -148.0 && camZ > -194.0;
     for (const ray of gateRayMeshes) ray.visible = showRays;
+    if (showRays) {
+      gateRayMat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
+      gateRayMat.uniforms.uIntensity!.value = rayIntensity;
+    }
+    const showMistZone = camZ < -120.0;
     for (const ap of archCloudPuffMeshes) {
       const distAhead = camZ - ap.z;
       const openVal =
         distAhead <= 1.0 ? 1.0 : 1.0 - THREE.MathUtils.smoothstep(distAhead, 1.0, 10.6);
+      const vis = showMistZone && openVal < 0.995;
+      ap.mesh.visible = vis;
+      if (!vis) continue;
       ap.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       ap.mat.uniforms.uOpen!.value = openVal;
       ap.mesh.position.x =
         ap.baseX + ap.side * openVal * 3.8 + Math.sin(t * 0.24 + ap.baseX) * 0.22 * driftScale;
-      ap.mesh.visible = openVal < 0.995 && camZ < -120.0;
     }
 
     for (const cur of gateMistCurtains) {
-      cur.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       const distAhead = camZ - cur.z;
       const openVal =
         distAhead <= 1.0 ? 1.0 : 1.0 - THREE.MathUtils.smoothstep(distAhead, 1.0, 10.6);
+      const vis = showMistZone && openVal < 0.995;
+      cur.mesh.visible = vis;
+      if (!vis) continue;
+      cur.mat.uniforms.uTime!.value = reducedMotion ? 0.0 : t;
       cur.mat.uniforms.uOpen!.value = openVal;
       cur.mat.uniforms.uDensity!.value = cur.baseDensity * (0.88 + 0.14 * mistGateMix);
       cur.mat.uniforms.uWarmGlow!.value = Math.max(
@@ -2335,7 +2362,6 @@ export function buildThreeHeavenGates({
         Math.sin(t * 0.22 + cur.z) * 0.42 * driftScale;
       cur.mesh.position.y =
         cur.baseY + openVal * cur.lift + Math.cos(t * 0.18 + cur.z * 0.7) * 0.12 * driftScale;
-      cur.mesh.visible = openVal < 0.995 && camZ < -120.0;
     }
   }
 

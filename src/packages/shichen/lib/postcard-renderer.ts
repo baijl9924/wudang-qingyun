@@ -22,6 +22,7 @@ import {
 } from './shichen-data';
 import { computeDaoistTimestamp, getCardSeed } from './daoist-calendar';
 import {
+  NO_HEAD_PUNCT,
   createOffscreenCanvas,
   drawAuspiciousCloud,
   drawCircularPostmark,
@@ -540,7 +541,6 @@ export function renderPostcardBack(
     Math.round(24 * sc),
   );
 
-  const NO_HEAD_PUNCT = new Set(['，', '。', '、', '；', '：', '！', '？', '”', '’', '》', '）']);
   const msgChars = Array.from(ed.letter.replace(/\s+/g, ''));
   const targetPerCol = Math.ceil(msgChars.length / 3);
   const stepV = Math.min(

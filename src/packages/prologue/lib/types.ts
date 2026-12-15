@@ -223,6 +223,7 @@ export interface PrologueDirectorOptions {
   readonly audioPort?: PrologueAudioPort | null;
   readonly gateLayer?: HTMLElement | null;
   readonly prefersReduced?: boolean;
+  readonly matchPostFx?: boolean;
   readonly manifestUrl?: string;
   readonly shots?: readonly PrologueShot[] | null;
   readonly onReveal3D?: () => void;

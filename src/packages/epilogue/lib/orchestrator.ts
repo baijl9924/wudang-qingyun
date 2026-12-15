@@ -23,6 +23,7 @@ export function mountEpilogueAtelier({
   onPlayBell = () => {},
   onSealChargeChange = null,
   onModalOpened = null,
+  onModalClosed = null,
   getBehaviorStats = () => ({}),
   captureLive3DSnapshot = null,
   audio = wudangAudio,
@@ -106,10 +107,15 @@ export function mountEpilogueAtelier({
     ensureArtworksPreloaded,
     isLightboxOpen: () => atlasRoutes.isLightboxOpen(),
     onModalOpened,
-    onModalClosed: () => {
+    onModalClosed: (info) => {
       atlasRoutes.refreshShopWonders();
       atlasRoutes.wakeShopLoop();
       atlasRoutes.retryGalleryEntranceNudge();
+      try {
+        onModalClosed?.(info);
+      } catch {
+        // Ignore host callback errors after modal dismissal.
+      }
     },
     getFullState: getState,
   });
@@ -203,7 +209,7 @@ export function mountEpilogueAtelier({
     void atlasRoutes.ensureEpilogueDataLoaded();
     void atlasRoutes.ensureFigurineShopMounted();
     if (!epilogueEl) return;
-    sealModal.closeShichenModal();
+    sealModal.closeShichenModal({ suppressCallback: true });
     atlasRoutes.refreshShopWonders();
     try {
       epilogueEl.scrollIntoView({
@@ -288,7 +294,7 @@ export function mountEpilogueAtelier({
       sealModal.openShichenModal(opts);
       return getState();
     },
-    closeShichenModal: sealModal.closeShichenModal,
+    closeShichenModal: () => sealModal.closeShichenModal(),
     scrollToEpilogue,
     gotoShop: async () => {
       await atlasRoutes.gotoShop();
