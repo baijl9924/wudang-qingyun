@@ -1,6 +1,18 @@
 import * as THREE from 'three';
 import { WINDOWS } from '../../../topography';
-import { onMingArchKitReady, swapGeometrySafe } from './ming-arch-kit';
+import {
+  createCurvedArchRoofBuilder,
+  makeMingCurvedEaveGeo,
+  type CurvedArchRoofOptions,
+} from './curved-roof-builder';
+import type { PointLightPool } from './point-light-pool';
+import {
+  createSanctuarySkyAndLighting,
+  type SkyDomeShaderMaterial,
+  type SkyDomeUniforms,
+} from './sky-and-lighting';
+
+export type { CurvedArchRoofOptions, SkyDomeShaderMaterial, SkyDomeUniforms };
 
 export type SanctuaryTexLoader = (
   url: string,
@@ -35,17 +47,6 @@ export interface ArchitecturalMatOptions {
   readonly cloudSink?: boolean;
 }
 
-export interface CurvedArchRoofOptions {
-  readonly width?: number;
-  readonly halfSpanZ?: number;
-  readonly rise?: number;
-  readonly yBase?: number;
-  readonly zCenter?: number;
-  readonly castShadow?: boolean;
-  readonly ceramicChiwen?: boolean;
-  readonly gentleCorners?: boolean;
-}
-
 export type ArchitecturalMaterialUniforms = {
   [uniform: string]: THREE.IUniform;
   uMap: THREE.IUniform<THREE.Texture>;
@@ -71,23 +72,6 @@ export type ArchitecturalMaterialUniforms = {
 
 export type ArchitecturalShaderMaterial = THREE.ShaderMaterial & {
   uniforms: ArchitecturalMaterialUniforms;
-};
-
-export type SkyDomeUniforms = {
-  [uniform: string]: THREE.IUniform;
-  uSkyMorning: THREE.IUniform<THREE.Texture>;
-  uSkyHero: THREE.IUniform<THREE.Texture>;
-  uSkyDawn: THREE.IUniform<THREE.Texture>;
-  uTime: THREE.IUniform<number>;
-  uMorningMix: THREE.IUniform<number>;
-  uDawnMix: THREE.IUniform<number>;
-  uRimWarm: THREE.IUniform<number>;
-  uColdMist: THREE.IUniform<number>;
-  uFogColor: THREE.IUniform<THREE.Color>;
-};
-
-export type SkyDomeShaderMaterial = THREE.ShaderMaterial & {
-  uniforms: SkyDomeUniforms;
 };
 
 export interface SanctuaryMaterials {
@@ -129,11 +113,12 @@ export interface SanctuaryMaterials {
   readonly emeraldEaveMats: readonly [THREE.MeshPhysicalMaterial, THREE.MeshStandardMaterial];
   readonly bronzeMat: THREE.MeshStandardMaterial;
   readonly timberMat: THREE.MeshStandardMaterial;
-  readonly redPillarMat: THREE.MeshPhysicalMaterial;
+  readonly redPillarMat: THREE.MeshStandardMaterial;
   readonly lampGlowMat: THREE.MeshBasicMaterial;
   readonly hemiLight: THREE.HemisphereLight;
   readonly dirLight: THREE.DirectionalLight;
   readonly artifactSpot: THREE.SpotLight;
+  readonly pointLightPool: PointLightPool;
   readonly skyMorningTex: THREE.Texture;
   readonly skyDawnTex: THREE.Texture;
   readonly cloudPuffTexs: readonly THREE.Texture[];
@@ -468,8 +453,9 @@ export function createOpeningMaterials({
           vec3 N0 = normalize(vN);
           vec3 an = abs(N0);
 
-          // Smooth triplanar blending weights (eliminates UV tearing & seam pops on curved/angled walls!)
-          vec3 tw = pow(an, vec3(5.0));
+          // Smooth triplanar blending weights (fast an^5 avoids pow() transcendentals; skip <3% axis fetches)
+          vec3 an2 = an * an;
+          vec3 tw = an2 * an2 * an;
           tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
           vec2 uvX = vW.zy * uUvScale;
@@ -482,7 +468,7 @@ export function createOpeningMaterials({
           float roughAcc = 0.0;
           float wSum = 0.0;
 
-          if (tw.x > 0.01) {
+          if (tw.x > 0.03) {
             tx += texture2D(uMap, uvX).rgb * tw.x;
             txFar += texture2D(uMap, uvX * 0.27 + vec2(0.31, 0.17)).rgb * tw.x;
             txUltra += texture2D(uMap, uvX * 0.085 + vec2(0.61, 0.43)).rgb * tw.x;
@@ -491,7 +477,7 @@ export function createOpeningMaterials({
             roughAcc += texture2D(uRoughMap, uvX).r * tw.x;
             wSum += tw.x;
           }
-          if (tw.y > 0.01) {
+          if (tw.y > 0.03) {
             tx += texture2D(uMap, uvY).rgb * tw.y;
             txFar += texture2D(uMap, uvY * 0.27 + vec2(0.31, 0.17)).rgb * tw.y;
             txUltra += texture2D(uMap, uvY * 0.085 + vec2(0.61, 0.43)).rgb * tw.y;
@@ -500,7 +486,7 @@ export function createOpeningMaterials({
             roughAcc += texture2D(uRoughMap, uvY).r * tw.y;
             wSum += tw.y;
           }
-          if (tw.z > 0.01) {
+          if (tw.z > 0.03) {
             tx += texture2D(uMap, uvZ).rgb * tw.z;
             txFar += texture2D(uMap, uvZ * 0.27 + vec2(0.31, 0.17)).rgb * tw.z;
             txUltra += texture2D(uMap, uvZ * 0.085 + vec2(0.61, 0.43)).rgb * tw.z;
@@ -519,13 +505,16 @@ export function createOpeningMaterials({
           vec3 N = normalize(N0 + worldPerturb * uBumpGain);
 
           // Authentic photographed PBR albedo preservation + subtle large-scale weathering variation (ZERO cloudy Perlin blobs or synthetic CG grids!)
-          float lumaFine = dot(tx, vec3(0.299, 0.587, 0.114));
           float lumaMacro = dot(txFar, vec3(0.299, 0.587, 0.114));
           float lumaUltra = dot(txUltra, vec3(0.299, 0.587, 0.114));
           vec2 patinaUv = an.x > an.z ? vW.zy : (an.y > 0.72 ? vW.xz : vW.xy);
           float patMacro = pFbm(patinaUv * 0.36 + vec2(1.7, 2.3));
-          float patMid = pFbm(patinaUv * 1.8 + vec2(5.2, 7.1));
-          float rainStreak = pFbm(vec2(patinaUv.x * 5.6, patinaUv.y * 0.44 + 1.1));
+          float patMid = 0.5;
+          float rainStreak = 0.5;
+          if (uIsWall > 0.5) {
+            patMid = pFbm(patinaUv * 1.8 + vec2(5.2, 7.1));
+            rainStreak = pFbm(vec2(patinaUv.x * 5.6, patinaUv.y * 0.44 + 1.1));
+          }
           // Preserve full true RGB detail from our seamless photographed Ming plaster & bluestone ashlar maps + macro aged-plaster weathering (R63 Best-of-N — rich textured historic cinnabar, NEVER smooth salmon-orange!)
           vec3 basePhoto = tx * mix(vec3(1.0), vec3(0.80 + 0.38 * lumaMacro), 0.66) * (0.86 + 0.26 * lumaUltra);
           float ageVar = mix(0.82, 1.14, patMacro * 0.65 + lumaUltra * 0.35);
@@ -572,28 +561,17 @@ export function createOpeningMaterials({
           float dripMask = uIsWall > 0.5 ? (1.0 - smoothstep(0.0, 2.15, eaveDist)) * smoothstep(0.26, 0.70, lumaMacro) : 0.0;
           float mossMask = uIsWall > 0.5 ? wetBand * smoothstep(0.32, 0.72, lumaUltra) : 0.0;
 
-          // Crisp-yet-natural 9-tap Architectural PCF Shadow penumbra on red wall & walkways (ZERO smeared brown blur AND ZERO aliased jagged edge!)
+          // Single built-in PCFShadowMap lookup (avoids 9x9 = 81-tap nested PCF explosion while keeping smooth architectural penumbra!)
           float dirShadow = 1.0;
           #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-            vec2 sTexel = vec2(1.75) / max(directionalLightShadows[ 0 ].shadowMapSize, vec2(1.0));
-            vec4 sc0 = vDirectionalShadowCoord[ 0 ];
-            float shSum = getShadow(
+            dirShadow = getShadow(
               directionalShadowMap[ 0 ],
               directionalLightShadows[ 0 ].shadowMapSize,
               directionalLightShadows[ 0 ].shadowIntensity,
               directionalLightShadows[ 0 ].shadowBias,
-              directionalLightShadows[ 0 ].shadowRadius,
-              sc0
-            ) * 0.20;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x,  sTexel.y, 0.0, 0.0)) * 0.11;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x,  sTexel.y, 0.0, 0.0)) * 0.11;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x, -sTexel.y, 0.0, 0.0)) * 0.11;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x, -sTexel.y, 0.0, 0.0)) * 0.11;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( sTexel.x * 1.65, 0.0, 0.0, 0.0)) * 0.09;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4(-sTexel.x * 1.65, 0.0, 0.0, 0.0)) * 0.09;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( 0.0,  sTexel.y * 1.65, 0.0, 0.0)) * 0.09;
-            shSum += getShadow(directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, sc0 + vec4( 0.0, -sTexel.y * 1.65, 0.0, 0.0)) * 0.09;
-            dirShadow = shSum;
+              directionalLightShadows[ 0 ].shadowRadius * 1.35,
+              vDirectionalShadowCoord[ 0 ]
+            );
           #endif
           float shadowFactor = mix(an.y > 0.72 ? 0.14 : 0.18, 1.0, dirShadow);
 
@@ -721,37 +699,39 @@ export function createOpeningMaterials({
 
           // Warm museum picture-lamp highlight + bold directional cast shadow & deep contact AO grounding every right-wall window & stone sill into the red masonry!
           float fShadow = 1.0;
-          for (int i = 0; i < ${MAX_SPOTS}; i++) {
-            vec3 sp = uSpotPos[i].xyz;
-            vec2 hs = uSpotSize[i].xy;
-            vec3 dv = vW - sp;
-            if (dot(dv, dv) > 132.0) continue;
+          if ((vW.z > -52.0 && vW.z < -4.0) || (vW.z > -170.0 && vW.z < -116.0)) {
+            for (int i = 0; i < ${MAX_SPOTS}; i++) {
+              vec3 sp = uSpotPos[i].xyz;
+              vec2 hs = uSpotSize[i].xy;
+              vec3 dv = vW - sp;
+              if (dot(dv, dv) > 132.0) continue;
 
-            float cR = uSpotSize[i].z;
-            float sR = uSpotSize[i].w;
-            float lx = dv.x * cR - dv.z * sR;
-            float lz = dv.x * sR + dv.z * cR;
-            float ly = dv.y;
+              float cR = uSpotSize[i].z;
+              float sR = uSpotSize[i].w;
+              float lx = dv.x * cR - dv.z * sR;
+              float lz = dv.x * sR + dv.z * cR;
+              float ly = dv.y;
 
-            float cone = exp(-((lx * lx) * 0.16 + (lz * lz) * 0.22 + ((ly - 0.34) * (ly - 0.34)) * 0.22));
-            lightAcc += vec3(1.0, 0.88, 0.66) * cone * 0.46 * uSpotGain;
+              float cone = exp(-((lx * lx) * 0.16 + (lz * lz) * 0.22 + ((ly - 0.34) * (ly - 0.34)) * 0.22));
+              lightAcc += vec3(1.0, 0.88, 0.66) * cone * 0.46 * uSpotGain;
 
-            if (uIsWall > 0.5 && abs(lz) < 0.54) {
-              float lift = uSpotLift[i];
-              // Tight deep contact AO hugging the recessed jambs, lintel & sill
-              vec2 qAo = abs(vec2(lx, ly + 0.04)) - (hs + vec2(0.04, 0.04));
-              float sdfAo = length(max(qAo, 0.0)) + min(max(qAo.x, qAo.y), 0.0);
-              fShadow *= mix(0.32, 1.0, smoothstep(-0.04, 0.20, sdfAo));
-              // Crisp architectural cast shadow projected downward-and-right from projecting window canopy, jambs & sill!
-              vec2 qCast = abs(vec2(lx - 0.16, ly + 0.14 + lift * 0.05)) - (hs + vec2(0.06, 0.04));
-              float sdfCast = length(max(qCast, 0.0)) + min(max(qCast.x, qCast.y), 0.0);
-              float blur = 0.10 + lift * 0.22;
-              float dark = mix(0.10, 0.52, lift);
-              fShadow *= mix(dark, 1.0, smoothstep(-0.04, blur, sdfCast));
-              // Rainwater drip streaks running downward beneath every window sill!
-              float sillDrip = step(ly, -hs.y + 0.06) * (1.0 - smoothstep(hs.x * 0.85, hs.x * 1.18, abs(lx)))
-                             * (1.0 - smoothstep(0.0, 1.25, max(-hs.y - ly, 0.0)));
-              fShadow *= mix(1.0, 0.70, sillDrip * (0.45 + 0.55 * rainStreak));
+              if (uIsWall > 0.5 && abs(lz) < 0.54) {
+                float lift = uSpotLift[i];
+                // Tight deep contact AO hugging the recessed jambs, lintel & sill
+                vec2 qAo = abs(vec2(lx, ly + 0.04)) - (hs + vec2(0.04, 0.04));
+                float sdfAo = length(max(qAo, 0.0)) + min(max(qAo.x, qAo.y), 0.0);
+                fShadow *= mix(0.32, 1.0, smoothstep(-0.04, 0.20, sdfAo));
+                // Crisp architectural cast shadow projected downward-and-right from projecting window canopy, jambs & sill!
+                vec2 qCast = abs(vec2(lx - 0.16, ly + 0.14 + lift * 0.05)) - (hs + vec2(0.06, 0.04));
+                float sdfCast = length(max(qCast, 0.0)) + min(max(qCast.x, qCast.y), 0.0);
+                float blur = 0.10 + lift * 0.22;
+                float dark = mix(0.10, 0.52, lift);
+                fShadow *= mix(dark, 1.0, smoothstep(-0.04, blur, sdfCast));
+                // Rainwater drip streaks running downward beneath every window sill!
+                float sillDrip = step(ly, -hs.y + 0.06) * (1.0 - smoothstep(hs.x * 0.85, hs.x * 1.18, abs(lx)))
+                               * (1.0 - smoothstep(0.0, 1.25, max(-hs.y - ly, 0.0)));
+                fShadow *= mix(1.0, 0.70, sillDrip * (0.45 + 0.55 * rainStreak));
+              }
             }
           }
 
@@ -929,7 +909,8 @@ export function createOpeningMaterials({
            totalEmissiveRadiance += min(porcelainGlint, vec3(1.95));`,
         );
     };
-    mat.customProgramCacheKey = () => `wudang_porcelain_tile_v1_${keyTag}`;
+    mat.customProgramCacheKey = () => 'wudang_porcelain_tile_v1';
+    void keyTag;
   };
 
   // Glossy Ming imperial cerulean-slate blue glazed ceramic barrel roof tiles catching crisp cool-blue skylight ribbons!
@@ -951,7 +932,9 @@ export function createOpeningMaterials({
 
   // Balanced warm indirect walkway/water bounce illuminating shadowed colonnade rafters & carved queti cleanly (Target col_ceil L=57/72, ZERO bright orange strip!)
   const attachWarmUnderEaveGI = (mat: THREE.MeshStandardMaterial, bounceGain = 0.042): void => {
+    const gainUniform = { value: bounceGain };
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uEaveGiGain = gainUniform;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGiWorldN;')
         .replace(
@@ -964,17 +947,20 @@ export function createOpeningMaterials({
            vGiWorldN = normalize(mat3(modelMatrix) * giN);`,
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vGiWorldN;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uEaveGiGain;\nvarying vec3 vGiWorldN;',
+        )
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
            float downFace = clamp(-normalize(vGiWorldN).y * 0.74 + 0.26, 0.0, 1.0);
            float woodGrain = clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * 4.2, 0.42, 1.32);
            // Natural warm-neutral courtyard stone & water upward bounce keeping rafters legible without orange strip glow!
-           totalEmissiveRadiance += vec3(0.84, 0.68, 0.56) * (${bounceGain.toFixed(4)} * (0.32 + 0.68 * downFace) * woodGrain);`,
+           totalEmissiveRadiance += vec3(0.84, 0.68, 0.56) * (uEaveGiGain * (0.32 + 0.68 * downFace) * woodGrain);`,
         );
     };
-    mat.customProgramCacheKey = () => `wudang_eave_gi_v6_${Math.round(bounceGain * 10000)}`;
+    mat.customProgramCacheKey = () => 'wudang_eave_gi_unified_v7';
   };
 
   const eaveSoffitMat = new THREE.MeshStandardMaterial({
@@ -1029,7 +1015,8 @@ export function createOpeningMaterials({
     envMapIntensity: 0.32,
   });
   attachWarmUnderEaveGI(timberMat, 0.135);
-  const redPillarMat = new THREE.MeshPhysicalMaterial({
+  // Lean MeshStandardMaterial (clearcoat: 0.04 on roughness 0.74 was <0.3% visual delta while compiling full physical clearcoat PBR)
+  const redPillarMat = new THREE.MeshStandardMaterial({
     map: woodDiff,
     normalMap: woodNor,
     normalScale: new THREE.Vector2(0.85, 0.85),
@@ -1039,689 +1026,28 @@ export function createOpeningMaterials({
     emissiveIntensity: 0.26,
     roughness: 0.74,
     metalness: 0.0,
-    clearcoat: 0.04,
-    clearcoatRoughness: 0.58,
     envMapIntensity: 0.2,
   });
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3d8 });
 
-  // Fresh Song-painting morning hemisphere (warm sunlit cream sky + neutral warm stone ground bounce)
-  const hemiLight = new THREE.HemisphereLight(0xfff2dc, 0x8b7e6e, 1.22);
-  scene.add(hemiLight);
+  const {
+    hemiLight,
+    dirLight,
+    artifactSpot,
+    pointLightPool,
+    skyMorningTex,
+    skyDawnTex,
+    cloudPuffTexs,
+    cloudSeaRealTex,
+    skyDomeMat,
+    skyDome,
+  } = createSanctuarySkyAndLighting({ scene, loadTex, fogAct1, isMobile });
 
-  const dirLight = new THREE.DirectionalLight(0xffe0a8, 3.05);
-  dirLight.position.set(-28, 13, 8);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-  dirLight.shadow.camera.near = 2;
-  dirLight.shadow.camera.far = 104;
-  dirLight.shadow.camera.left = -26;
-  dirLight.shadow.camera.right = 26;
-  dirLight.shadow.camera.top = 26;
-  dirLight.shadow.camera.bottom = -26;
-  dirLight.shadow.bias = -0.00038;
-  dirLight.shadow.normalBias = 0.02;
-  dirLight.shadow.radius = 2.4;
-  scene.add(dirLight);
-  scene.add(dirLight.target);
-
-  const artifactSpot = new THREE.SpotLight(0xffe9c2, 24, 18, Math.PI / 4, 0.65, 1.4);
-  artifactSpot.position.set(-1.5, 3.8, -41.6);
-  artifactSpot.target.position.set(-2.35, 1.45, -43.2);
-  artifactSpot.castShadow = true;
-  artifactSpot.shadow.mapSize.set(512, 512);
-  artifactSpot.shadow.bias = -0.0012;
-  scene.add(artifactSpot, artifactSpot.target);
-
-  // Real CC0 Poly Haven Pure Skies 360° Photographic Cloud Domes + High-Res Morning Cumulus Hero Sky Plate
-  const skyMorningTex = loadTex('/real_v7/skies/sky_morning_clouds.webp', true);
-  skyMorningTex.wrapS = THREE.RepeatWrapping;
-  skyMorningTex.wrapT = THREE.ClampToEdgeWrapping;
-  const skyHeroMorningTex = loadTex('/real_v7/skies/wudang_morning_sky.webp', true);
-  skyHeroMorningTex.wrapS = THREE.ClampToEdgeWrapping;
-  skyHeroMorningTex.wrapT = THREE.ClampToEdgeWrapping;
-  const skyDawnTex = loadTex('/real_v7/skies/sky_summit_dawn.webp', true);
-  skyDawnTex.wrapS = THREE.RepeatWrapping;
-  skyDawnTex.wrapT = THREE.ClampToEdgeWrapping;
-  const cloudPuffTexs = [1, 2, 3, 4].map((i) =>
-    loadTex(`/real_v7/skies/cloud_puff_${i}.webp`, true),
-  );
-  const cloudSeaRealTex = loadTex('/real_v7/skies/cloud_sea_real.webp', true, 1, 1);
-  cloudSeaRealTex.wrapS = THREE.RepeatWrapping;
-  cloudSeaRealTex.wrapT = THREE.RepeatWrapping;
-
-  const skyDomeUniforms: SkyDomeUniforms = {
-    uSkyMorning: { value: skyMorningTex },
-    uSkyHero: { value: skyHeroMorningTex },
-    uSkyDawn: { value: skyDawnTex },
-    uTime: { value: 0.0 },
-    uMorningMix: { value: 0.0 },
-    uDawnMix: { value: 0.0 },
-    uRimWarm: { value: 0.0 },
-    uColdMist: { value: 0.0 },
-    uFogColor: { value: fogAct1.clone() },
-  };
-
-  const skyDomeMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: skyDomeUniforms,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vDir;
-      void main() {
-        vUv = uv;
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uSkyMorning;
-      uniform sampler2D uSkyHero;
-      uniform sampler2D uSkyDawn;
-      uniform float uTime;
-      uniform float uMorningMix;
-      uniform float uDawnMix;
-      uniform float uRimWarm;
-      uniform float uColdMist;
-      uniform vec3 uFogColor;
-      varying vec2 vUv;
-      varying vec3 vDir;
-      void main() {
-        float h = clamp(vDir.y, 0.0, 1.0);
-        float maoMask = (1.0 - uMorningMix) * (1.0 - uDawnMix);
-        vec2 suvDawn = vec2(fract(vUv.x + uTime * 0.0012), clamp(vUv.y, 0.01, 0.99));
-        vec3 cDawn = texture2D(uSkyDawn, suvDawn).rgb;
-        vec2 suvMorn = vec2(fract(vUv.x - 0.08 + uTime * 0.0014), clamp(vUv.y, 0.01, 0.99));
-        vec3 cMornPhoto = texture2D(uSkyMorning, suvMorn).rgb;
-
-        // Ultra-crisp 2K DSLR sunrise altocumulus sky plate mapped cleanly across both wide Act 4 FOV (53.5°, |az| <= 0.75) and high-pitch Act 2 roofs (el <= 0.68) with ZERO edge-clamp stretching!
-        float az = atan(vDir.x, max(-vDir.z, 0.001));
-        float el = atan(max(vDir.y, 0.0), max(length(vDir.xz), 0.001));
-        vec2 heroUv = vec2(
-          clamp(0.50 + az / 1.56 + sin(uTime * 0.012) * 0.003, 0.006, 0.994),
-          clamp(0.02 + (el / 0.68) * 0.94, 0.006, 0.994)
-        );
-        vec3 heroSky = texture2D(uSkyHero, heroUv).rgb;
-        float heroElFade = 1.0 - smoothstep(0.46, 0.64, el);
-        float heroAzFade = 1.0 - smoothstep(0.56, 0.74, abs(az));
-        float sunSide = clamp(-vDir.x * 0.72 - vDir.z * 0.68, 0.0, 1.0);
-        // Crisp sunlit silver-white morning clouds in Shot A against clear morning cerulean blue, transitioning to champagne-ivory & dusty-periwinkle dawn in Shot B!
-        float heroLuma = dot(heroSky, vec3(0.299, 0.587, 0.114));
-        float cloudMask = smoothstep(0.42, 0.78, heroLuma);
-        float shotASky = smoothstep(-13.2, -5.2, cameraPosition.z);
-        vec3 ivoryCloud = mix(vec3(heroLuma) * vec3(1.00, 1.00, 1.00), heroSky, mix(0.32, 0.06, shotASky));
-        vec3 balancedHero = mix(heroSky, ivoryCloud, cloudMask * maoMask * mix(0.84, 0.98, shotASky));
-        // Crisp backlit silver-white altocumulus morning clouds contrasting cleanly against deeper clear cerulean upper-right sky!
-        float urBlueMask = smoothstep(-0.08, 0.40, vDir.x) * smoothstep(0.08, 0.42, h) * maoMask * (1.0 - cloudMask * 0.78);
-        vec3 airyPowderSky = mix(vec3(heroLuma) * vec3(0.84, 0.98, 1.16), balancedHero, 0.46) + vec3(0.08, 0.15, 0.25);
-        vec3 crispSky = mix(balancedHero, airyPowderSky, urBlueMask * 0.86);
-        float cloudPop = smoothstep(0.38, 0.82, heroLuma);
-        crispSky = mix(crispSky, crispSky * vec3(1.18, 1.18, 1.16) + vec3(0.18, 0.18, 0.17), cloudPop * maoMask * mix(0.58, 0.78, shotASky));
-        float forwardBlend = smoothstep(-0.26, 0.22, -vDir.z) * heroElFade * heroAzFade;
-        vec3 fallbackSky = mix(vec3(0.88, 0.88, 0.87), vec3(0.48, 0.64, 0.82), smoothstep(0.08, 0.58, h));
-        vec3 cMorn = mix(mix(cMornPhoto, fallbackSky, 0.56), crispSky, forwardBlend * (1.0 - uMorningMix * 0.22));
-
-        // Act 4 Tianzhu Summit Pre-Dawn Star-Abyss Prelude (p=0.855, cameraPosition.z < -184): deep serene midnight-indigo twilight + natural cloud-occluded pinpoint stars + whispered low dawn edge!
-        float onSummit = 1.0 - smoothstep(-188.0, -178.0, cameraPosition.z);
-        vec3 starTwilight = mix(vec3(0.115, 0.175, 0.305), vec3(0.030, 0.062, 0.155), smoothstep(0.02, 0.38, h));
-        float twCloud = smoothstep(0.42, 0.84, heroLuma) * forwardBlend;
-        starTwilight = mix(starTwilight, vec3(0.165, 0.235, 0.375), twCloud * 0.36);
-        float lowWhisper = (1.0 - smoothstep(0.01, 0.11, h)) * smoothstep(0.28, 0.96, max(-vDir.z, 0.0));
-        starTwilight += vec3(0.16, 0.11, 0.07) * lowWhisper * 0.42;
-        // Crisp sub-pixel pinpoint stars strictly occluded by clouds AND completely vanished once sunrise rises (zero daytime star dots!)
-        float starNightMask = 1.0 - smoothstep(0.16, 0.34, uDawnMix);
-        vec2 starGrid = vec2(az * 132.0, el * 132.0);
-        vec2 sCell = floor(starGrid);
-        vec2 sFract = fract(starGrid) - 0.5;
-        float sRand = fract(sin(dot(sCell, vec2(127.1, 311.7))) * 43758.5453);
-        float sRand2 = fract(sin(dot(sCell, vec2(269.5, 183.3))) * 43758.5453);
-        vec2 sJitter = (vec2(sRand, sRand2) - 0.5) * 0.42;
-        float sDist = length(sFract - sJitter);
-        float sPin = smoothstep(0.978, 0.998, sRand) * (1.0 - smoothstep(0.018, 0.105, sDist)) * smoothstep(0.08, 0.30, h);
-        float sCloudOcc = 1.0 - clamp(twCloud * 1.10, 0.0, 0.94);
-        starTwilight += vec3(0.88, 0.93, 1.00) * sPin * sCloudOcc * starNightMask * (0.55 + 0.45 * sRand2);
-        vec3 cMornAct = mix(cMorn, starTwilight, onSummit);
-
-        // High-dynamic-range Act 4 Molten Sunrise Climax (p~0.94): deep steel-indigo upper sky (visible right in the upper 35% of Shot B!) vs fiery backlit plum/apricot-gold cumulus clouds + blazing ridge sunburst & dramatic cloud-occluded volumetric god-rays!
-        vec3 dawnBase = pow(max(cDawn, vec3(0.0001)), vec3(0.98, 1.08, 1.18)) * vec3(1.02, 0.84, 0.74);
-        vec3 coolZenith = mix(vec3(0.18, 0.25, 0.44), vec3(0.065, 0.135, 0.305), smoothstep(0.09, 0.34, h));
-        vec3 warmHorizon = vec3(1.32, 0.62, 0.20);
-        vec3 dawnGrad = mix(warmHorizon, coolZenith, smoothstep(0.02, 0.28, h));
-        float dCloudBillow = smoothstep(0.28, 0.78, heroLuma);
-        float dCloudRim = smoothstep(0.44, 0.84, heroLuma) * (1.0 - smoothstep(0.12, 0.40, h));
-        vec3 dCloudDark = mix(vec3(0.14, 0.16, 0.30), vec3(0.32, 0.22, 0.34), smoothstep(0.04, 0.26, h));
-        vec3 dCloudLit = mix(vec3(1.18, 0.56, 0.20), vec3(1.54, 0.94, 0.36), dCloudRim);
-        vec3 dawnClouds = mix(dawnGrad, mix(dCloudDark, dCloudLit, dCloudBillow), forwardBlend * 0.84);
-        // Blazing golden solar starburst perched directly behind Tianzhu Golden Hall ridge + rich asymmetric cloud-occluded volumetric crepuscular light shafts piercing into the deep steel-indigo upper sky!
-        vec3 sunCoreDir = normalize(vec3(0.0, 0.138, -1.0));
-        float sunCos = max(dot(normalize(vDir), sunCoreDir), 0.0);
-        float sunCore = pow(max(sunCos, 0.0001), 90.0) * 1.35 + pow(max(sunCos, 0.0001), 24.0) * 0.58 + pow(max(sunCos, 0.0001), 6.0) * 0.18;
-        float rayAng = atan(vDir.y - 0.132, vDir.x);
-        float shaftA = smoothstep(0.16, 0.94, 0.5 + 0.5 * cos(rayAng * 5.0 - 0.42 + sin(rayAng * 2.0) * 0.72));
-        float shaftB = smoothstep(0.30, 0.96, 0.5 + 0.5 * cos(rayAng * 9.0 + 1.18));
-        float shaftC = smoothstep(0.42, 0.98, 0.5 + 0.5 * cos(rayAng * 13.0 - 0.75));
-        float cloudGap = 0.26 + 0.74 * (1.0 - clamp(dCloudBillow * 0.74, 0.0, 0.74));
-        float rayMask = smoothstep(0.46, 0.96, sunCos) * smoothstep(0.03, 0.24, h) * (1.0 - smoothstep(0.36, 0.62, h));
-        float organicRays = (shaftA * 0.52 + shaftB * 0.32 + shaftC * 0.16) * cloudGap * rayMask;
-        vec3 cDawnRich = mix(dawnBase, dawnClouds, 0.90)
-                       + vec3(1.48, 0.82, 0.24) * sunCore
-                       + vec3(1.36, 0.82, 0.30) * organicRays * 0.72;
-        // Keep Act 4 Shot A (low uDawnMix) cool & crystalline before exploding smoothly into full sunrise at Shot B (high uDawnMix)!
-        float summitDawnCurve = onSummit > 0.5 ? smoothstep(0.22, 0.82, uDawnMix) : uDawnMix;
-        vec3 col = mix(cMornAct, cDawnRich, summitDawnCurve);
-
-        // Luminous airy morning ivory-champagne horizon radiance
-        float maoH = (h - 0.18) / 0.30;
-        float maoSunGlow = (sunSide * sunSide * 0.84 + max(-vDir.z, 0.0) * 0.16) * exp(-(maoH * maoH)) * maoMask;
-        col += mix(vec3(0.18, 0.15, 0.11), vec3(0.24, 0.23, 0.20), shotASky) * maoSunGlow;
-
-        // Eliminate equirectangular zenith-pole pinch with clear serene zenith matching each act's mood
-        float poleFade = smoothstep(0.78, 0.97, abs(vDir.y));
-        vec3 zenithBase = mix(vec3(0.46, 0.62, 0.78), vec3(0.030, 0.062, 0.155), onSummit);
-        vec3 zenithCol = mix(zenithBase, vec3(0.065, 0.135, 0.305), summitDawnCurve);
-        col = mix(col, zenithCol, poleFade);
-
-        // Minimal low horizon haze so crisp photographed cumulus clouds stay 100% razor-sharp!
-        float horArg = vDir.y / 0.065;
-        float horBand = exp(-(horArg * horArg));
-        float sunAhead = max(-vDir.z, 0.0);
-        float seamArg = (vDir.y - 0.14) / 0.11;
-        float seamMask = sunAhead * sunAhead * sunAhead * exp(-(seamArg * seamArg));
-        vec3 maoHorCol = vec3(0.92, 0.85, 0.74);
-        vec3 baseHorMist = mix(mix(maoHorCol, vec3(0.46, 0.58, 0.69), uMorningMix), vec3(0.115, 0.175, 0.305), onSummit);
-        vec3 horMist = mix(baseHorMist, vec3(0.88, 0.56, 0.28), max(summitDawnCurve, uRimWarm * sunAhead * 0.45));
-        col = mix(col, horMist, horBand * mix(0.18, 0.34, max(summitDawnCurve, uRimWarm * 0.35)));
-        col = mix(col, uFogColor, uColdMist * (0.86 - 0.24 * smoothstep(0.10, 0.65, h)));
-
-        // Stage 2-4 golden horizon seam -> low-horizon dawn bloom behind Golden Hall (strictly low h < 0.24 so deep steel-blue upper sky NEVER washes to milky peach!)
-        float rimSeam = seamMask * uRimWarm * (1.0 - summitDawnCurve * 0.65) * (1.0 - onSummit * 0.65);
-        float dawnBloom = sunAhead * sunAhead * (1.0 - smoothstep(0.0, 0.24, h)) * summitDawnCurve;
-        col += vec3(0.36, 0.21, 0.06) * rimSeam + vec3(0.24, 0.12, 0.03) * dawnBloom;
-
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  }) as SkyDomeShaderMaterial;
-
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 20), skyDomeMat);
-  skyDome.position.set(0, 6, -45);
-  scene.add(skyDome);
-
-  /* ==========================================================================
-     5A. CURVED MING GLAZED EAVE & SEAMLESS ARCHITECTURAL GEOMETRY BUILDERS
-         Authentic concave Ming roof sweep (反宇举折) + upturned flying-eave lip
-         + UV-aligned cylindrical barrel-tile flutes running perpendicular to ridge!
-     ========================================================================== */
-  function makeMingCurvedEaveGeo(
-    lenZ: number,
-    span: number,
-    rise = 0.52,
-    upkick = 0.055,
-    thick = 0.09,
-    dirX = 1,
-  ): THREE.BufferGeometry {
-    const segS = 8;
-    const halfL = lenZ * 0.5;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-
-    const evalProfile = (s: number): readonly [number, number] => {
-      const x = dirX * s * span;
-      const baseCurve = Math.pow(1.0 - s, 2.25) * rise;
-      const lipT = Math.max(0, (s - 0.66) / 0.34);
-      const y = baseCurve + lipT * lipT * upkick;
-      return [x, y];
-    };
-
-    type Vec3 = readonly [number, number, number];
-    const addQuad = (
-      p0: Vec3,
-      p1: Vec3,
-      p2: Vec3,
-      p3: Vec3,
-      u0: number,
-      v0: number,
-      u1: number,
-      v1: number,
-      flip = false,
-    ): void => {
-      const base = positions.length / 3;
-      positions.push(...p0, ...p1, ...p2, ...p3);
-      uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
-      if (!flip) indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-      else indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
-    };
-
-    const uRep = lenZ * 0.22;
-    const vRep = Math.max(0.32, span * 0.34);
-
-    // Material group 0: Top Glazed Barrel Tiles + Outer Drip-Tile Lip (瓦当滴水)
-    const tileStartIdx = indices.length;
-    for (let i = 0; i < segS; i++) {
-      const s0 = i / segS;
-      const s1 = (i + 1) / segS;
-      const [x0, y0] = evalProfile(s0);
-      const [x1, y1] = evalProfile(s1);
-      const flipTop = dirX < 0;
-      addQuad(
-        [x0, y0, -halfL],
-        [x0, y0, halfL],
-        [x1, y1, halfL],
-        [x1, y1, -halfL],
-        0,
-        s0 * vRep,
-        uRep,
-        s1 * vRep,
-        flipTop,
-      );
-    }
-    const [xe, ye] = evalProfile(1.0);
-    addQuad(
-      [xe, ye, -halfL],
-      [xe, ye, halfL],
-      [xe, ye - thick, halfL],
-      [xe, ye - thick, -halfL],
-      0,
-      0,
-      uRep,
-      0.16,
-      dirX < 0,
-    );
-    const tileCount = indices.length - tileStartIdx;
-
-    // Material group 1: Warm Dark Ming Cedar Timber Underside Soffit & Gable Ends
-    const soffitStartIdx = indices.length;
-    for (let i = 0; i < segS; i++) {
-      const s0 = i / segS;
-      const s1 = (i + 1) / segS;
-      const [x0, y0] = evalProfile(s0);
-      const [x1, y1] = evalProfile(s1);
-      const flipTop = dirX < 0;
-      addQuad(
-        [x0, y0 - thick, -halfL],
-        [x0, y0 - thick, halfL],
-        [x1, y1 - thick, halfL],
-        [x1, y1 - thick, -halfL],
-        0,
-        s0 * 1.4,
-        lenZ * 0.45,
-        s1 * 1.4,
-        !flipTop,
-      );
-      addQuad(
-        [x0, y0, halfL],
-        [x0, y0 - thick, halfL],
-        [x1, y1 - thick, halfL],
-        [x1, y1, halfL],
-        s0,
-        1,
-        s1,
-        0,
-        dirX < 0,
-      );
-      addQuad(
-        [x0, y0, -halfL],
-        [x0, y0 - thick, -halfL],
-        [x1, y1 - thick, -halfL],
-        [x1, y1, -halfL],
-        s0,
-        1,
-        s1,
-        0,
-        dirX > 0,
-      );
-    }
-    const soffitCount = indices.length - soffitStartIdx;
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.addGroup(tileStartIdx, tileCount, 0);
-    geo.addGroup(soffitStartIdx, soffitCount, 1);
-    geo.computeVertexNormals();
-    return geo;
-  }
-
-  function addCurvedArchRoof(
-    parent: THREE.Object3D,
-    {
-      width = 14.0,
-      halfSpanZ = 1.05,
-      rise = 0.72,
-      yBase = 6.2,
-      zCenter = 0.0,
-      castShadow = true,
-      ceramicChiwen = false,
-      gentleCorners = false,
-    }: CurvedArchRoofOptions = {},
-  ): THREE.Group {
-    const grp = new THREE.Group();
-    grp.position.set(0, yBase, zCenter);
-
-    const timberBeam = new THREE.Mesh(
-      new THREE.BoxGeometry(width - 0.55, 0.2, halfSpanZ * 1.15),
-      timberMat,
-    );
-    timberBeam.position.y = -0.06;
-    timberBeam.castShadow = castShadow;
-    timberBeam.receiveShadow = true;
-    grp.add(timberBeam);
-
-    const rafterCount = Math.max(8, Math.floor(width * 1.6));
-    const rGeo = new THREE.BoxGeometry(0.065, 0.065, halfSpanZ * 1.88);
-    for (let i = 0; i <= rafterCount; i++) {
-      const rx = -width * 0.46 + (i / rafterCount) * (width * 0.92);
-      const raf = new THREE.Mesh(rGeo, timberMat);
-      raf.position.set(rx, 0.01, 0);
-      grp.add(raf);
-    }
-
-    const eaveMats = [glazedTileMat, eaveSoffitMat];
-    const isGrandRoof = rise >= 1.35;
-    const upkickAmt = isGrandRoof ? (gentleCorners ? 0.14 : 0.3) : 0.095;
-    const ridgeSpan = isGrandRoof ? width * (gentleCorners ? 0.68 : 0.6) : width + 0.16;
-
-    if (isGrandRoof) {
-      // Watertight 4-sided Ming concave hip-and-gable roof (反宇飞檐歇山顶) with gracefully swept upturned corners & zero dark flat end-cap slabs!
-      const hw = width * 0.5;
-      const hz = halfSpanZ;
-      const rHalf = ridgeSpan * 0.5;
-      const segS = 8;
-      const segU = 12;
-      const cornerKick = gentleCorners ? 0.24 : 0.56;
-      const thick = 0.12;
-      const positions: number[] = [];
-      const uvs: number[] = [];
-      const indices: number[] = [];
-
-      const evalCornerLift = (edgeFrac: number): number => {
-        const t = Math.abs(edgeFrac);
-        return t * t * t * cornerKick;
-      };
-      const evalY = (s: number, edgeFrac: number): number => {
-        const base = Math.pow(1.0 - s, 2.45) * rise;
-        const lipT = Math.max(0, (s - 0.54) / 0.46);
-        return base + lipT * lipT * (upkickAmt + evalCornerLift(edgeFrac));
-      };
-
-      const buildSlopeGrid = (
-        evalPt: (u: number, s: number) => readonly [number, number, number],
-        uScale: number,
-        vScale: number,
-        flip: boolean,
-        yOffset: number,
-      ): void => {
-        const baseIdx = positions.length / 3;
-        for (let iu = 0; iu <= segU; iu++) {
-          const u = iu / segU;
-          for (let is = 0; is <= segS; is++) {
-            const s = is / segS;
-            const [px, py, pz] = evalPt(u, s);
-            positions.push(px, py + yOffset, pz);
-            uvs.push(u * uScale, s * vScale);
-          }
-        }
-        const stride = segS + 1;
-        for (let iu = 0; iu < segU; iu++) {
-          for (let is = 0; is < segS; is++) {
-            const a = baseIdx + iu * stride + is;
-            const b = baseIdx + (iu + 1) * stride + is;
-            const c = baseIdx + (iu + 1) * stride + (is + 1);
-            const d = baseIdx + iu * stride + (is + 1);
-            if (!flip) indices.push(a, d, c, a, c, b);
-            else indices.push(a, c, d, a, b, c);
-          }
-        }
-      };
-
-      const evalFront = (u: number, s: number): readonly [number, number, number] => {
-        const ef = u * 2 - 1;
-        const x = THREE.MathUtils.lerp(ef * rHalf, ef * hw, s);
-        const z = s * hz;
-        return [x, evalY(s, ef), z];
-      };
-      const evalBack = (u: number, s: number): readonly [number, number, number] => {
-        const ef = u * 2 - 1;
-        const x = THREE.MathUtils.lerp(ef * rHalf, ef * hw, s);
-        const z = -s * hz;
-        return [x, evalY(s, ef), z];
-      };
-      const evalRight = (u: number, s: number): readonly [number, number, number] => {
-        const ef = u * 2 - 1;
-        const x = THREE.MathUtils.lerp(rHalf, hw, s);
-        const z = s * ef * hz;
-        return [x, evalY(s, ef), z];
-      };
-      const evalLeft = (u: number, s: number): readonly [number, number, number] => {
-        const ef = u * 2 - 1;
-        const x = THREE.MathUtils.lerp(-rHalf, -hw, s);
-        const z = s * ef * hz;
-        return [x, evalY(s, ef), z];
-      };
-
-      const uTileMain = width * 0.19;
-      const vTileMain = Math.max(0.55, halfSpanZ * 0.34);
-      const uTileEnd = halfSpanZ * 0.42;
-      const vTileEnd = Math.max(0.45, (hw - rHalf) * 0.34);
-
-      const tileStart = indices.length;
-      buildSlopeGrid(evalFront, uTileMain, vTileMain, false, 0);
-      buildSlopeGrid(evalBack, uTileMain, vTileMain, true, 0);
-      buildSlopeGrid(evalRight, uTileEnd, vTileEnd, true, 0);
-      buildSlopeGrid(evalLeft, uTileEnd, vTileEnd, false, 0);
-      const tileCount = indices.length - tileStart;
-
-      const sofStart = indices.length;
-      buildSlopeGrid(evalFront, width * 0.45, 1.4, true, -thick);
-      buildSlopeGrid(evalBack, width * 0.45, 1.4, false, -thick);
-      buildSlopeGrid(evalRight, halfSpanZ * 0.9, 1.4, false, -thick);
-      buildSlopeGrid(evalLeft, halfSpanZ * 0.9, 1.4, true, -thick);
-      const sofCount = indices.length - sofStart;
-
-      const hipRoofGeo = new THREE.BufferGeometry();
-      hipRoofGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      hipRoofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      hipRoofGeo.setIndex(indices);
-      hipRoofGeo.addGroup(tileStart, tileCount, 0);
-      hipRoofGeo.addGroup(sofStart, sofCount, 1);
-      hipRoofGeo.computeVertexNormals();
-      const hipRoofMesh = new THREE.Mesh(hipRoofGeo, eaveMats);
-      hipRoofMesh.castShadow = castShadow;
-      hipRoofMesh.receiveShadow = true;
-      grp.add(hipRoofMesh);
-
-      // Sweeping concave corner hip ridges + upturned flying-eave corner finials aligned exactly with the 4 hip seams!
-      for (const sd of [-1, 1] as const) {
-        for (const sz of [-1, 1] as const) {
-          const hipPts: THREE.Vector3[] = [];
-          for (let k = 0; k <= 6; k++) {
-            const s = k / 6;
-            const px = sd * THREE.MathUtils.lerp(rHalf, hw * 1.02, s);
-            const pz = sz * s * hz * 1.02;
-            const py = evalY(s, 1.0) + 0.05;
-            hipPts.push(new THREE.Vector3(px, py, pz));
-          }
-          const hipCurve = new THREE.CatmullRomCurve3(hipPts);
-          const hipRidge = new THREE.Mesh(
-            new THREE.TubeGeometry(hipCurve, 14, 0.078, 6, false),
-            glazedTileMat,
-          );
-          // Graceful curved turquoise ceramic eave-corner scroll finial (翘角瓦饰) + 3 subtle low-profile dark ceramic ridge finials (ZERO spiky white blocks!)
-          const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.082, 8, 6), glazedTileMat);
-          tipCap.scale.set(1.18, 0.88, 1.18);
-          tipCap.position.set(sd * hw * 1.03, upkickAmt + cornerKick + 0.06, sz * hz * 1.03);
-          grp.add(hipRidge, tipCap);
-          const ridgeBeastMat = new THREE.MeshStandardMaterial({
-            color: 0x1a3036,
-            roughness: 0.78,
-            metalness: 0.04,
-            envMapIntensity: 0.14,
-          });
-          for (let bIdx = 0; bIdx < 3; bIdx++) {
-            const bs = 0.7 + bIdx * 0.095;
-            const bx = sd * THREE.MathUtils.lerp(rHalf, hw * 1.01, bs);
-            const bz = sz * bs * hz * 1.01;
-            const by = evalY(bs, 1.0) + 0.09;
-            const beast = new THREE.Mesh(
-              new THREE.SphereGeometry(0.045 + (bIdx === 2 ? 0.012 : 0), 7, 5),
-              ridgeBeastMat,
-            );
-            beast.scale.set(0.85, 1.35, 0.95);
-            beast.position.set(bx, by, bz);
-            grp.add(beast);
-          }
-        }
-      }
-
-      // Sculpted 3D cylindrical barrel-tile ribs (筒瓦) synced 1:1 with our 12-column glazed ceramic texture!
-      const ribCols = Math.max(24, Math.round(uTileMain * 12));
-      const ribPos: number[] = [];
-      const ribUvs: number[] = [];
-      const ribIdx: number[] = [];
-      const ribR = 0.068;
-      const ribSegs = 6;
-      for (let i = 0; i < ribCols; i++) {
-        const u = (i + 0.5) / ribCols;
-        const ef = u * 2 - 1;
-        for (let k = 0; k < ribSegs; k++) {
-          const s0 = k / ribSegs;
-          const s1 = (k + 1) / ribSegs;
-          const [x0, y0, z0] = evalFront(u, s0);
-          const [x1, y1, z1] = evalFront(u, s1);
-          const b = ribPos.length / 3;
-          // Bold 3D half-round barrel-tile crests aligned on every ceramic tile column catching bright dawn sky glints
-          ribPos.push(
-            x0 - ribR,
-            y0 + 0.002,
-            z0,
-            x0,
-            y0 + ribR * 1.85,
-            z0,
-            x0 + ribR,
-            y0 + 0.002,
-            z0,
-            x1 - ribR,
-            y1 + 0.002,
-            z1,
-            x1,
-            y1 + ribR * 1.85,
-            z1,
-            x1 + ribR,
-            y1 + 0.002,
-            z1,
-          );
-          const uTile = u * uTileMain;
-          ribUvs.push(
-            uTile - 0.03,
-            s0 * vTileMain,
-            uTile,
-            s0 * vTileMain,
-            uTile + 0.03,
-            s0 * vTileMain,
-            uTile - 0.03,
-            s1 * vTileMain,
-            uTile,
-            s1 * vTileMain,
-            uTile + 0.03,
-            s1 * vTileMain,
-          );
-          ribIdx.push(b + 0, b + 3, b + 4, b + 0, b + 4, b + 1);
-          ribIdx.push(b + 1, b + 4, b + 5, b + 1, b + 5, b + 2);
-          void ef;
-        }
-      }
-      const ribGeo = new THREE.BufferGeometry();
-      ribGeo.setAttribute('position', new THREE.Float32BufferAttribute(ribPos, 3));
-      ribGeo.setAttribute('uv', new THREE.Float32BufferAttribute(ribUvs, 2));
-      ribGeo.setIndex(ribIdx);
-      ribGeo.computeVertexNormals();
-      const ribMesh = new THREE.Mesh(ribGeo, glazedTileMat);
-      ribMesh.castShadow = castShadow;
-      ribMesh.receiveShadow = true;
-      grp.add(ribMesh);
-
-      // Sculpted cylindrical eave drip tile-ends (瓦当) curving along the front & side eave lips
-      const wadangCount = Math.floor(width / 0.34);
-      const instWadang = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.068, 0.068, 0.12, 8),
-        glazedTileMat,
-        wadangCount,
-      );
-      const wdDummy = new THREE.Object3D();
-      for (let i = 0; i < wadangCount; i++) {
-        const u = i / Math.max(1, wadangCount - 1);
-        const ef = u * 2 - 1;
-        const wx = ef * hw * 0.96;
-        const wy = evalY(1.0, ef) - 0.04;
-        wdDummy.position.set(wx, wy, hz + 0.02);
-        wdDummy.rotation.set(Math.PI * 0.5, 0, 0);
-        wdDummy.updateMatrix();
-        instWadang.setMatrixAt(i, wdDummy.matrix);
-      }
-      instWadang.instanceMatrix.needsUpdate = true;
-      grp.add(instWadang);
-    } else {
-      const slopeFGeo = makeMingCurvedEaveGeo(width, halfSpanZ, rise, upkickAmt, 0.11, 1);
-      const slopeF = new THREE.Mesh(slopeFGeo, eaveMats);
-      slopeF.rotation.y = -Math.PI / 2;
-      slopeF.castShadow = castShadow;
-      slopeF.receiveShadow = true;
-      grp.add(slopeF);
-
-      const slopeBGeo = makeMingCurvedEaveGeo(width, halfSpanZ, rise, upkickAmt, 0.11, -1);
-      const slopeB = new THREE.Mesh(slopeBGeo, eaveMats);
-      slopeB.rotation.y = -Math.PI / 2;
-      slopeB.castShadow = castShadow;
-      slopeB.receiveShadow = true;
-      grp.add(slopeB);
-    }
-
-    const ridgeMain = new THREE.Mesh(
-      new THREE.BoxGeometry(ridgeSpan, isGrandRoof ? 0.24 : 0.15, isGrandRoof ? 0.26 : 0.18),
-      glazedTileMat,
-    );
-    ridgeMain.position.y = rise + (isGrandRoof ? 0.08 : 0.05);
-    const antiqueChiwenMat = new THREE.MeshStandardMaterial({
-      color: 0x7c7054,
-      roughness: 0.56,
-      metalness: 0.34,
-      envMapIntensity: 0.34,
-    });
-    const chiwenMat = ceramicChiwen ? glazedTileMat : antiqueChiwenMat;
-    const ridgeGold = new THREE.Mesh(
-      new THREE.BoxGeometry(ridgeSpan + 0.12, isGrandRoof ? 0.1 : 0.07, 0.14),
-      chiwenMat,
-    );
-    ridgeGold.position.y = rise + (isGrandRoof ? 0.22 : 0.15);
-    grp.add(ridgeMain, ridgeGold);
-
-    const chiwenHalfX = isGrandRoof ? ridgeSpan * 0.5 - 0.08 : width * 0.5 - 0.04;
-    const chiwenScale = ceramicChiwen ? (isGrandRoof ? 1.28 : 0.84) : isGrandRoof ? 1.48 : 0.92;
-    const chiwenPairs: Array<{ mesh: THREE.Mesh; sd: -1 | 1 }> = [];
-    for (const sd of [-1, 1] as const) {
-      const chiwen = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.18), chiwenMat);
-      chiwen.position.set(sd * (chiwenHalfX + 0.04), rise + 0.3, 0);
-      chiwen.rotation.z = sd * -0.26;
-      grp.add(chiwen);
-      chiwenPairs.push({ mesh: chiwen, sd });
-    }
-    onMingArchKitReady((kit) => {
-      for (const { mesh, sd } of chiwenPairs) {
-        swapGeometrySafe(mesh, kit.chiwen);
-        mesh.position.set(sd * chiwenHalfX, rise + (isGrandRoof ? 0.22 : 0.14), 0);
-        mesh.rotation.set(0, sd === 1 ? 0 : Math.PI, 0);
-        mesh.scale.setScalar(chiwenScale);
-      }
-    });
-
-    parent.add(grp);
-    return grp;
-  }
+  const addCurvedArchRoof = createCurvedArchRoofBuilder({
+    timberMat,
+    glazedTileMat,
+    eaveSoffitMat,
+  });
 
   const taijiArrayTex = makeTaijiArrayTexture();
   const portalMistTex = loadTex('/real_v7/skies/taiji_mist_portal.webp', true);
@@ -1785,6 +1111,7 @@ export function createOpeningMaterials({
     hemiLight,
     dirLight,
     artifactSpot,
+    pointLightPool,
     skyMorningTex,
     skyDawnTex,
     cloudPuffTexs,

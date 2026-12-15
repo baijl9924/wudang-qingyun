@@ -27,6 +27,7 @@ export interface AudioEngineInternalState {
   nodes: AudioBusNodes;
   buffers: Partial<Record<AudioTrackKey, AudioBufferLike>>;
   loadPromises: Partial<Record<AudioTrackKey, Promise<AudioBufferLike | null>>>;
+  loadAbortControllers: Partial<Record<AudioTrackKey, AbortController>>;
   loops: Partial<Record<AudioTrackKey, LoopEntry>>;
   loopGen: Partial<Record<AudioTrackKey, number>>;
   actSwitchGen: number;
@@ -56,6 +57,7 @@ export interface AudioEngineInternalState {
 
   currentAltitudeM: number;
   currentProgress: number;
+  preloadProgress: number;
   currentReverbWet: number;
   lastWaterDropTs: number;
   lastWaterNoteIdx: number;
@@ -114,6 +116,7 @@ export function createAudioEngineState(
     loadPromises: Object.create(null) as Partial<
       Record<AudioTrackKey, Promise<AudioBufferLike | null>>
     >,
+    loadAbortControllers: Object.create(null) as Partial<Record<AudioTrackKey, AbortController>>,
     loops: Object.create(null) as Partial<Record<AudioTrackKey, LoopEntry>>,
     loopGen: Object.create(null) as Partial<Record<AudioTrackKey, number>>,
     actSwitchGen: 0,
@@ -143,6 +146,7 @@ export function createAudioEngineState(
 
     currentAltitudeM: 600,
     currentProgress: 0,
+    preloadProgress: 0,
     currentReverbWet: 0.22,
     lastWaterDropTs: -WATER_DROP_COOLDOWN_MS,
     lastWaterNoteIdx: -1,

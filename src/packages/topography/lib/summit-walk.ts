@@ -20,6 +20,13 @@ export const SUMMIT_STATIONS: readonly [number, number, number, number, number] 
   CLEAR,
   SEAL,
 ]);
+const SUMMIT_STATIONS_REV: readonly [number, number, number, number, number] = Object.freeze([
+  SEAL,
+  CLEAR,
+  RECALL,
+  HIT,
+  VIEW,
+]);
 export const stations = SUMMIT_STATIONS;
 
 export type MemoryKind = 'steps' | 'beams' | 'sleeve' | 'cloud' | 'wall' | 'roof';
@@ -126,7 +133,7 @@ export function createSummitWalk(
       return false;
     }
     if (page || reduced) {
-      const list = forward ? SUMMIT_STATIONS : [...SUMMIT_STATIONS].reverse();
+      const list = forward ? SUMMIT_STATIONS : SUMMIT_STATIONS_REV;
       station = list.find((n) => (forward ? n > p : n < p)) ?? null;
       state.targetP = reduced ? (station ?? p) : p;
     } else {

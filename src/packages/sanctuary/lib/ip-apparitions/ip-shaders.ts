@@ -475,14 +475,13 @@ export function createFeishuVelvetMaterial({
         vec3 velvetTint = mix(furAlbedo * 1.25 + vec3(0.16, 0.13, 0.09), vec3(0.98, 0.94, 0.86), 0.58);
         col = col * softCrevice + velvetTint * (fuzzRim * sunBack * 0.40 + ridgePlush * 0.10 * wrapDiff);
 
-        // Natural canyon-mist emergence: crystal-clear on Hero Inspect (zero gray wash!)
+        // Exact scene FogExp2 distance blend matching detailMats (zero floating eyes/robe at distance!)
         float dist = length(cameraPosition - vWorldPos);
-        float farVeil = smoothstep(32.0, 64.0, dist) * (1.0 - uInspectMix * 0.85);
-        float fd = uFogDensity * dist * mix(0.84, 0.12, uInspectMix);
-        float fogF = clamp(max(1.0 - exp(-(fd * fd)), farVeil * 0.84), 0.0, mix(0.90, 0.18, uInspectMix));
+        float fd = uFogDensity * dist * mix(1.0, 0.12, uInspectMix);
+        float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, mix(0.94, 0.18, uInspectMix));
         col = mix(col, uFogColor, fogF);
 
-        float alpha = clamp(uOpacity * (1.0 - farVeil * 0.65), 0.0, 1.0);
+        float alpha = clamp(uOpacity, 0.0, 1.0);
         if (alpha < 0.02) discard;
 
         gl_FragColor = vec4(col, alpha);
@@ -578,7 +577,7 @@ export function patchFeishuDetailMaterial<T extends THREE.Material>(
       );
     }
   };
-  mat.customProgramCacheKey = () => `feishu_detail_sync_v4_${detailKind}_${mat.type || 'std'}`;
+  mat.customProgramCacheKey = () => `feishu_detail_sync_v4_unified_${mat.type || 'std'}`;
   mat.needsUpdate = true;
   return mat;
 }
@@ -637,7 +636,12 @@ export function createSongInkCloudMaterial({
           float w = uSashPhase - uv.x * 4.6;
           p.y += sin(w) * (0.095 + uPulse * 0.035) * flex;
           p.z += cos(w * 0.78 + 0.7) * (0.075 + uPulse * 0.025) * flex;
-        } else if (uIsCliff < 0.5) {
+        } else if (uIsCliff > 0.5) {
+          // Subtle living mountain breeze swaying only the upper overhanging pine canopy
+          float canopy = smoothstep(2.4, 4.9, p.y);
+          p.x += sin(uTime * 1.05 + p.x * 0.6) * 0.055 * canopy;
+          p.y += cos(uTime * 0.85 + p.x * 0.9) * 0.032 * canopy;
+        } else {
           // Authentic Wudang Taiji Yunshou motion ("腰为车轴 · 沉坠起落 · 宽袖随风"):
           // Grounded feet stay locked while waist twists smoothly, arms/sleeves float in counter-phase silk arcs.
           float h = clamp(p.y / 3.7, 0.0, 1.0);
@@ -922,6 +926,21 @@ export function createXuanwuMonumentMaterial({
       void main() {
         // Retire the low-poly Cloud_Throne side pillows (partKind=3) — living volumetric xuanwuVeils cradle the lower coils instead!
         if (uPartKind > 2.5 || uStrength < 0.008 || uReveal < 0.008) discard;
+
+        // Fast-path depth pre-pass: single-octave 3D noise cuts depth-pass ALU by 75% before full shading!
+        float hNorm = clamp((vLocalPos.y + 0.65) / 4.85, 0.0, 1.0);
+        if (uDepthOnly > 0.5) {
+          float fastCloud = ipNoise3(vLocalPos * 0.42 + vec3(-uTime * 0.13, uTime * 0.038, uTime * 0.048));
+          float fastSilField = hNorm * 0.14 + (1.0 - fastCloud) * 0.16;
+          float fastSil = smoothstep(fastSilField - 0.18, fastSilField + 0.24, uReveal * 1.65) * smoothstep(0.0, 0.10, uReveal);
+          float fastSubLo = mix(0.02, -0.72, uInspectMix);
+          float fastSubHi = mix(1.36, 0.24, uInspectMix);
+          float fastSub = smoothstep(fastSubLo, fastSubHi, vLocalPos.y + (fastCloud - 0.48) * mix(0.76, 0.22, uInspectMix));
+          if (fastSub * fastSil * uStrength < 0.03) discard;
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+          return;
+        }
+
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L_back = normalize(uSunDir);
@@ -942,7 +961,6 @@ export function createXuanwuMonumentMaterial({
         // Two-stage ethereal-to-sculptural condensation ("先虚后实 · 云深半藏"):
         // 1) silWave (p=0.82..0.86, uReveal~0.46): ethereal gossamer cool-silver tortoise & serpent silhouette in starry sky
         // 2) solidEase (p=0.92..0.97, uReveal->1.0): condenses into half-veiled Xuan-indigo & sunrise-gold 3D monument!
-        float hNorm = clamp((vLocalPos.y + 0.65) / 4.85, 0.0, 1.0);
         float silField = hNorm * 0.14 + (1.0 - cloudWisp) * 0.16;
         float silWave = smoothstep(silField - 0.18, silField + 0.24, uReveal * 1.65) * smoothstep(0.0, 0.10, uReveal);
         if (silWave < 0.008) discard;
@@ -953,12 +971,6 @@ export function createXuanwuMonumentMaterial({
         float subLo = mix(0.02, -0.72, uInspectMix);
         float subHi = mix(1.36, 0.24, uInspectMix);
         float submergeY = smoothstep(subLo, subHi, vLocalPos.y + (cloudMix - 0.48) * mix(0.76, 0.22, uInspectMix));
-        if (uDepthOnly > 0.5) {
-          // Two-pass clean depth sorting in the transparent queue eliminates internal back-face overdraw seams!
-          if (submergeY * silWave * uStrength < 0.03) discard;
-          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-          return;
-        }
 
         // Emphasize BOTH facing divine heads (Tortoise head near x=-3.3, y=2.2 & Serpent crest near x=-1.0, y=3.2)
         float headBeacon = smoothstep(1.45, 2.55, vLocalPos.y) * (1.0 - smoothstep(1.8, 3.8, vLocalPos.x));
@@ -973,31 +985,31 @@ export function createXuanwuMonumentMaterial({
         vec3 dawnMist     = mix(uFogColor * 0.82, vec3(0.72, 0.54, 0.40), 0.36);
         vec3 skyMist      = mix(twilightMist, dawnMist, smoothstep(0.10, 0.88, solidEase));
 
-        vec3 deepCloud = vec3(0.014, 0.024, 0.052);   // Deep Song Xuan-indigo ink-bronze shadow core
-        vec3 mistyJade = vec3(0.064, 0.106, 0.160);   // Song celadon-indigo midtone for crisp contrast against bright sunrise sky
-        vec3 dawnGold  = vec3(1.22, 0.80, 0.28);      // Burnished sunrise gold kissing scute ridges & serpent spine
-        vec3 palePeach = vec3(1.04, 0.82, 0.50);      // Luminous dawn rim halo
+        vec3 deepCloud = vec3(0.011, 0.020, 0.044);   // Deep Song Xuan-indigo ink-bronze shadow core
+        vec3 mistyJade = vec3(0.052, 0.088, 0.138);   // Song celadon-indigo midtone for dignified contrast against bright sunrise sky
+        vec3 dawnGold  = vec3(1.14, 0.74, 0.24);      // Burnished sunrise gold kissing scute ridges & serpent spine
+        vec3 palePeach = vec3(0.92, 0.72, 0.42);      // Restrained warm dawn rim halo (never bleaches carapace white!)
 
         float topDiff = clamp(dot(N, L_top) * 0.5 + 0.5, 0.0, 1.0);
         float keyDiff = clamp(dot(N, normalize(vec3(-0.35, 0.72, 0.60))) * 0.5 + 0.5, 0.0, 1.0);
         float backGlow = pow(clamp(dot(N, L_back) * 0.5 + 0.5, 0.0, 1.0), 1.55);
-        float maxAlpha = mix(0.82, 0.96, uInspectMix);
+        float maxAlpha = mix(0.84, 0.96, uInspectMix);
 
-        vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.18, 0.88, topDiff * 0.38 + keyDiff * 0.34 + ao * 0.30));
-        spiritCore = mix(spiritCore, vColor * (0.64 + 0.38 * keyDiff), (0.48 + 0.20 * uInspectMix) * (0.28 + 0.72 * ao));
-        spiritCore *= mix(0.38, 1.08, ao);
+        vec3 spiritCore = mix(deepCloud, mistyJade, smoothstep(0.18, 0.88, topDiff * 0.36 + keyDiff * 0.32 + ao * 0.32));
+        spiritCore = mix(spiritCore, vColor * (0.58 + 0.34 * keyDiff), (0.48 + 0.20 * uInspectMix) * (0.28 + 0.72 * ao));
+        spiritCore *= mix(0.34, 1.04, ao);
 
-        // Preserve mystical cloud-haze immersion in vista while keeping deep Song Xuan-indigo contrast during sunrise climax & inspect
-        float hazeBase = mix(0.20, 0.03, uInspectMix) * (1.0 - 0.54 * headBeacon) * (1.0 - 0.46 * ridge);
+        // Preserve mystical cloud-haze immersion in vista while keeping deep Song Xuan-indigo sculptural contrast at sunrise & inspect
+        float hazeBase = mix(0.11, 0.02, uInspectMix) * (1.0 - 0.54 * headBeacon) * (1.0 - 0.46 * ridge);
         float hazeMix = mix(0.80, hazeBase, solidEase);
         vec3 col = mix(spiritCore, skyMist, hazeMix);
 
         // Phase 1 delicate cloud-silver rim & carved filigree vs Phase 2 molten sunrise gold bevels
         float crispRidge = pow(ridge, 1.50);
-        float goldMask = clamp(fresnel * (0.30 + 0.66 * crispRidge) + rimSharp * 0.62 + backGlow * crispRidge * 0.42 + crispRidge * 0.38, 0.0, 1.0);
+        float goldMask = clamp(fresnel * (0.28 + 0.64 * crispRidge) + rimSharp * 0.56 + backGlow * crispRidge * 0.38 + crispRidge * 0.36, 0.0, 1.0);
         vec3 rimAccent = mix(twilightRim, dawnGold, smoothstep(0.16, 0.84, solidEase));
-        col = mix(col, rimAccent, goldMask * mix(0.36, 0.78 + 0.10 * uInspectMix, solidEase));
-        col += mix(twilightRim * 0.52, palePeach * 0.92, solidEase) * rimSharp * (0.26 + 0.24 * crispRidge);
+        col = mix(col, rimAccent, goldMask * mix(0.36, 0.72 + 0.10 * uInspectMix, solidEase));
+        col += mix(twilightRim * 0.52, palePeach * 0.62, solidEase) * rimSharp * (0.24 + 0.22 * crispRidge);
 
         // Organic mist-woven silhouette glow while ethereal in Star-Abyss (modulated by 3D cloud noise so edges breathe like living vapor!)
         float mistEdgeMod = 0.42 + 0.58 * smoothstep(0.18, 0.84, cloudMix);
@@ -1083,17 +1095,17 @@ export function createXuanwuMistVeilMaterial({
         float cloud = c1 * 0.66 + c2 * 0.34;
         float puff = smoothstep(0.26, 0.82, cloud) * env;
 
-        // Dual-phase alpine mist veil: Shot A cool moonlit silver-blue mist -> Shot B sunlit rose-gold dawn cumulus!
-        vec3 bellyCol = mix(mix(uFogColor * 0.72, vec3(0.22, 0.30, 0.46), 0.45), vec3(0.28, 0.23, 0.32), uWarmMix);
-        vec3 midTone  = mix(mix(uFogColor * 0.96, vec3(0.46, 0.58, 0.76), 0.42), vec3(0.76, 0.54, 0.42), uWarmMix);
-        vec3 crestCol = mix(vec3(0.76, 0.84, 0.95), vec3(1.16, 0.84, 0.52), uWarmMix);
+        // Dual-phase alpine mist veil: Shot A cool moonlit silver-blue mist -> Shot B soft warm dawn cumulus (restrained luminance so Xuanwu never bleaches!)
+        vec3 bellyCol = mix(mix(uFogColor * 0.72, vec3(0.22, 0.30, 0.46), 0.45), vec3(0.24, 0.20, 0.28), uWarmMix);
+        vec3 midTone  = mix(mix(uFogColor * 0.96, vec3(0.46, 0.58, 0.76), 0.42), vec3(0.62, 0.46, 0.36), uWarmMix);
+        vec3 crestCol = mix(vec3(0.72, 0.80, 0.92), vec3(0.86, 0.66, 0.44), uWarmMix);
         float lit = smoothstep(0.14, 0.88, (1.0 - vUv.y * 0.42) * 0.42 + cloud * 0.58);
         vec3 col = mix(bellyCol, midTone, smoothstep(0.10, 0.58, lit));
         col = mix(col, crestCol, smoothstep(0.52, 0.95, lit));
 
         float a = puff * uOpacity;
         if (a < 0.008) discard;
-        gl_FragColor = vec4(col, clamp(a, 0.0, 0.52));
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.38));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

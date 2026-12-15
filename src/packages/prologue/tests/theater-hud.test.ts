@@ -121,7 +121,14 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     const root = document.getElementById('wudangInterlude');
     expect(root).not.toBeNull();
     expect(root?.classList.contains('wdi-root')).toBe(true);
-    expect(root?.querySelector('.wdi-location')?.textContent).toContain('听风序幕');
+    expect(root?.getAttribute('aria-label')).toBe('序幕 · 一叶入山');
+
+    // Minimalist borderless HUD omits redundant brand title, sound button, touch hint, and frame badge
+    expect(root?.querySelector('.wdi-location')).toBeNull();
+    expect(root?.querySelector('.wdi-btn-sound')).toBeNull();
+    expect(root?.querySelector('.wdi-hint')).toBeNull();
+    expect(root?.querySelector('.wdi-credit')).toBeNull();
+    expect(root?.querySelector('.wdi-story i')).toBeNull();
 
     // Strict CSP compliance: zero inline style="..." attributes in theater-hud.ts source
     const hudSource = fs.readFileSync(path.resolve(HERE, '../lib/theater-hud.ts'), 'utf8');
@@ -159,13 +166,11 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
     expect(director.getState().paused).toBe(false);
 
-    // Sound toggle updates aria-pressed
-    const soundBtn = root?.querySelector<HTMLButtonElement>('.wdi-btn-sound');
-    expect(soundBtn?.getAttribute('aria-pressed')).toBe('true');
-    soundBtn?.click();
+    // Director programmatic sound control still stays synchronized without redundant HUD button
+    expect(director.getState().soundOn).toBe(true);
+    director.setSound(false);
     expect(director.getState().soundOn).toBe(false);
-    expect(soundBtn?.getAttribute('aria-pressed')).toBe('false');
-    soundBtn?.click();
+    director.setSound(true);
     expect(director.getState().soundOn).toBe(true);
 
     // Video-backed Poxiao film unlocks Web Audio & preloads act1 without double-playing prologue.mp3
@@ -184,12 +189,10 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     // Verify Chapter 4 water ripple pre-overlap vs early is-landing trigger during Xuanyue ripple overlap
     const kicker = root?.querySelector<HTMLElement>('.wdi-story span');
     const verse = root?.querySelector<HTMLElement>('.wdi-subtitle');
-    const credit = root?.querySelector<HTMLElement>('.wdi-shot-credit');
 
     director.seek(2.45); // frame ~500 -> film_rift inside chapter 'gate'
     expect(kicker?.textContent).toBe('一叶点水 · 镜开玄岳');
     expect(verse?.textContent).toBe('一叶点天镜，涟漪散处见玄岳。');
-    expect(credit?.textContent).toBe('月夜破晓 · 一叶入山');
     expect(root?.classList.contains('is-landing')).toBe(false);
 
     // Early ripple overlap (frame ~566, blend ~= 0.26 >= 0.15) immediately dissolves top/skip chrome
@@ -199,7 +202,6 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     director.seek(2.94); // frame ~600 -> pure live_xuanyue_3d overrides place & keeps landing chrome dissolved
     expect(kicker?.textContent).toBe('实时 3D · 180 m 玄岳第一山门');
     expect(verse?.textContent).toBe('一叶点天镜，涟漪散处见玄岳。');
-    expect(credit?.textContent).toBe('实时 3D · 玄岳门');
     expect(root?.classList.contains('is-landing')).toBe(true);
 
     // Seeking past DISSOLVE_START starts live-3D Xuanyue landing crossing without premature onReveal3D

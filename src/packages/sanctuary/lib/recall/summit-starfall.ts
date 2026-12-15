@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getRecallPixelRatio } from './recall-shader-kit';
 
 /**
  * Summit 3D Volumetric Starfall, Tapered Silk-Thread Convergence Streams & Dawn-Break Crown Burst
@@ -52,7 +53,6 @@ export function createSummitStarfall({
 
   const smooth = THREE.MathUtils.smoothstep;
   const lerp = THREE.MathUtils.lerp;
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
 
   /* --------------------------------------------------------------------------
      1. NORTHERN SEVEN MANSIONS STAR-VEIN PULSE (玄武七宿星脉微光)
@@ -97,6 +97,8 @@ export function createSummitStarfall({
         float a = baseLine * shimmer * uOpacity;
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -163,6 +165,8 @@ export function createSummitStarfall({
         float a = (core * 1.15 + halo * 1.15) * tailFade * flow * uOpacity;
         if (a < 0.004) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -205,6 +209,8 @@ export function createSummitStarfall({
         float a = clamp((core * 1.35 + halo + anamH + anamV + diag) * pulse, 0.0, 1.35) * uOpacity;
         if (a < 0.004) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -246,6 +252,8 @@ export function createSummitStarfall({
         float a = clamp(core + flareH + pillar, 0.0, 1.25) * baseFeather * uIntensity;
         if (a < 0.004) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -285,6 +293,8 @@ export function createSummitStarfall({
         float a = clamp((core + halo + horiz) * edge * uStrength, 0.0, 0.62);
         if (a < 0.004) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -329,7 +339,7 @@ export function createSummitStarfall({
       uConverge: { value: 0 },
       uTarget: { value: new THREE.Vector3(0.0, 22.8, -231.0) },
       uLanding: { value: new THREE.Vector2(landing.x, landing.z) },
-      uPixelRatio: { value: Math.min(dpr, 1.8) },
+      uPixelRatio: { value: getRecallPixelRatio() },
     },
     vertexShader: /* glsl */ `
       attribute vec3 aSeed;
@@ -375,7 +385,11 @@ export function createSummitStarfall({
         vConv = spiralE;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float boost = 1.0 + sin(spiralE * 3.14159) * 1.55;
-        gl_PointSize = clamp((38.0 * aSeed.z * boost * uPixelRatio) / max(-mv.z, 1.2), 4.0, 28.0);
+        gl_PointSize = clamp(
+          (38.0 * aSeed.z * boost * uPixelRatio) / max(-mv.z, 1.2),
+          4.0 * uPixelRatio,
+          28.0 * uPixelRatio
+        );
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -397,10 +411,15 @@ export function createSummitStarfall({
         float a = clamp((core + halo) * vAlpha * uOpacity, 0.0, 1.15);
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
   const risePoints = new THREE.Points(riseGeo, riseMat);
+  risePoints.onBeforeRender = (renderer) => {
+    riseMat.uniforms.uPixelRatio!.value = renderer.getPixelRatio();
+  };
   risePoints.frustumCulled = false;
   risePoints.renderOrder = 10;
   root.add(risePoints);
@@ -417,7 +436,7 @@ export function createSummitStarfall({
     depthWrite: false,
     toneMapped: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uOpacity: { value: 0 }, uPixelRatio: { value: Math.min(dpr, 1.8) } },
+    uniforms: { uOpacity: { value: 0 }, uPixelRatio: { value: getRecallPixelRatio() } },
     vertexShader: /* glsl */ `
       attribute float aLife;
       uniform float uPixelRatio;
@@ -425,7 +444,11 @@ export function createSummitStarfall({
       void main() {
         vLife = aLife;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((20.0 * (0.45 + 0.55 * aLife) * uPixelRatio) / max(-mv.z, 1.0), 2.0, 16.0);
+        gl_PointSize = clamp(
+          (20.0 * (0.45 + 0.55 * aLife) * uPixelRatio) / max(-mv.z, 1.0),
+          2.0 * uPixelRatio,
+          16.0 * uPixelRatio
+        );
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -441,10 +464,15 @@ export function createSummitStarfall({
         float a = g * vLife * uOpacity;
         if (a < 0.004) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
   const emberPoints = new THREE.Points(emberGeo, emberMat);
+  emberPoints.onBeforeRender = (renderer) => {
+    emberMat.uniforms.uPixelRatio!.value = renderer.getPixelRatio();
+  };
   emberPoints.frustumCulled = false;
   emberPoints.renderOrder = 11;
   root.add(emberPoints);
@@ -510,6 +538,8 @@ export function createSummitStarfall({
           float a = (core * 1.10 + halo) * taper * shimmer * uOpacity;
           if (a < 0.004) discard;
           gl_FragColor = vec4(col, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
     });
@@ -553,6 +583,8 @@ export function createSummitStarfall({
         float a = clamp((core + cross) * uOpacity, 0.0, 1.0);
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -697,6 +729,13 @@ export function createSummitStarfall({
     impactStartTime = t;
   }
 
+  let activeConvSide: -1 | 1 = -1;
+  let activeConvYOff = 0;
+  let activeConvTime = 0;
+  function evalActiveConvergeArc(u: number, out: THREE.Vector3): THREE.Vector3 {
+    return evalConvergeArc(activeConvSide, activeConvYOff, u, activeConvTime, out);
+  }
+
   function update({
     t,
     p,
@@ -711,11 +750,13 @@ export function createSummitStarfall({
       return;
     }
     root.visible = true;
-    syncConstellation();
 
     // 1. Northern Seven Mansions star-vein charge pulse (85.5% -> 88.2%)
     const veinOp = smooth(p, 0.855, 0.86) * (1 - smooth(p, 0.875, 0.884));
     veinLine.visible = veinOp > 0.005;
+    if (!sourceCaptured || veinLine.visible) {
+      syncConstellation();
+    }
     if (veinLine.visible) {
       veinMat.uniforms.uTime!.value = t;
       veinMat.uniforms.uPulse!.value = smooth(p, 0.855, 0.87);
@@ -809,9 +850,12 @@ export function createSummitStarfall({
       f.mesh.visible = vis;
       if (!vis) continue;
       const uLocal = THREE.MathUtils.clamp((streamU - f.lag) / (1 - f.lag), 0, 1);
+      activeConvSide = f.side;
+      activeConvYOff = f.yOff;
+      activeConvTime = t;
       writeRibbon(
         f.geo,
-        (u, o) => evalConvergeArc(f.side, f.yOff, u, t, o),
+        evalActiveConvergeArc,
         uLocal,
         0.56,
         f.width,

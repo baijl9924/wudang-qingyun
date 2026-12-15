@@ -23,11 +23,11 @@ _Avoid_: `waterPortal`, `mirrorMode`
 ## Prologue & Narrative Staging
 
 **Prologue Cinema**:
-The active 24.0s 2.35:1 cinema video prologue (`rift-film-3d`, `prologue-poxiao.mp4/.webm`, four chapters: `听风 · 月夜青铜太极铃 → 松间 · 孤崖云手接叶 → 回风 · 借月画圆破夜见晓 → 入山 · 一叶点水涟漪镜开玄岳`) composited via `THREE.VideoTexture` in the shared WebGL2 renderer and dissolved through a screen-space radial water-ripple refraction portal anchored at the ginkgo leaf touchdown UV into `live_xuanyue_3d` at Terrace 1, with calibrated loudness parity into the single **Spatial Audio** `AudioContext`. Legacy `ginkgo-cinema-3d` (real-time 3D) and `anime-cinema-3d` (five-cut anime/live-3D fly-through) pipelines remain supported in `src/packages/prologue` as compatibility modes.
+The active 24.0s 2.35:1 cinema video prologue (`rift-film-3d`, `prologue-poxiao.mp4/.webm`, four chapters: `听风 · 月夜青铜太极铃 → 松间 · 孤崖云手接叶 → 回风 · 借月画圆破夜见晓 → 入山 · 一叶点水涟漪镜开玄岳`) composited via `THREE.VideoTexture` with borderless ink-mist edge feathering (`computeVideoFrameBand`), ultra-quiet minimal HUD, and dedicated `riftFragmentShader` in the shared WebGL2 renderer, dissolved through a screen-space radial water-ripple refraction portal anchored at the ginkgo leaf touchdown UV into `live_xuanyue_3d` at Terrace 1 with calibrated loudness parity into the single **Spatial Audio** `AudioContext`. Legacy `ginkgo-cinema-3d` (real-time 3D) and `anime-cinema-3d` (five-cut anime/live-3D fly-through) pipelines remain supported in `src/packages/prologue` as compatibility modes.
 _Avoid_: intro slideshow, video player, splash screen
 
 **Aperture Crossing**:
-The final landing handoff (`pos 3.0..3.45`) in **Prologue Cinema** that carries the radial water-ripple refraction portal transition from `film_rift` / `live_ginkgo_3d` into the live 3D Xuanyue camera landing 1:1 onto Act 0 (`p = 0.00`) while retracting the cinema letterbox bars, dissolving prologue HUD chrome early during the ripple overlap, and matching the interactive viewport pixel-for-pixel.
+The final landing handoff (`pos 3.0..3.45`) in **Prologue Cinema** that carries the radial water-ripple refraction portal transition from `film_rift` / `live_ginkgo_3d` into the live 3D Xuanyue camera landing 1:1 onto Act 0 (`p = 0.00`) while dissolving the borderless ink-mist framing and prologue HUD chrome early during the ripple overlap and matching the interactive viewport pixel-for-pixel via a pre-warmed reusable MSAA target.
 _Avoid_: `portalZoom`, `fadeOut`
 
 **Bifold Palace Portal**:

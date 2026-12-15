@@ -1,6 +1,6 @@
 /**
- * Two-pass streaming plate store for Prologue Cinema (`ginkgo-cinema-3d` active default,
- * plus compatibility `rift-film-3d` and legacy 5-cut `anime-cinema-3d`).
+ * Two-pass streaming plate store for Prologue Cinema (`rift-film-3d` active default,
+ * plus compatibility `ginkgo-cinema-3d` and legacy 5-cut `anime-cinema-3d`).
  * Pass 1 decodes the active shot backdrop/fallback plate + depth field + shared cloud/foreground layers.
  * Pass 2 streams secondary plates asynchronously without blocking first paint or live 3D rendering.
  */
@@ -151,17 +151,20 @@ export function createPlateStore({
     const all = edit.shots.map((_, i) => urls(i));
     const clampedFirst = Math.max(0, Math.min(all.length - 1, first));
     const firstPair = all[clampedFirst] ?? [null, null];
+    const isRiftFilm = edit.mode === 'rift-film-3d';
     const { fgPine, fgPetals } = edit.layers;
-    const order: Array<string | null | undefined> = [
-      firstPair[0],
-      fgPetals.src,
-      all[1]?.[0],
-      all[1]?.[1],
-      fgPine.src,
-      all[0]?.[0],
-      all[0]?.[1],
-      ...all.map((pair) => pair[1]),
-    ];
+    const order: Array<string | null | undefined> = isRiftFilm
+      ? [firstPair[0], all[0]?.[0], edit.layers.breath.src]
+      : [
+          firstPair[0],
+          fgPetals.src,
+          all[1]?.[0],
+          all[1]?.[1],
+          fgPine.src,
+          all[0]?.[0],
+          all[0]?.[1],
+          ...all.map((pair) => pair[1]),
+        ];
 
     queue = [...new Set(order)].filter(
       (s): s is string =>
@@ -209,9 +212,12 @@ export function createPlateStore({
         return;
       }
       edit = result;
-      const headSources = [...urls(0), edit.layers.breath.src, edit.layers.fgPine.src].filter(
-        (src): src is string => typeof src === 'string' && src.length > 0,
-      );
+      const isRiftFilm = edit.mode === 'rift-film-3d';
+      const headSources = (
+        isRiftFilm
+          ? [...urls(0), edit.layers.breath.src]
+          : [...urls(0), edit.layers.breath.src, edit.layers.fgPine.src]
+      ).filter((src): src is string => typeof src === 'string' && src.length > 0);
       await Promise.all(
         headSources.map(async (src) => {
           await load(src, signal, 'high');

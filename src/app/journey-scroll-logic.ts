@@ -10,6 +10,7 @@ export const SUMMIT_FINALE_TRIGGER_MAX_P = 0.992;
 export const EPILOGUE_FADE_VIEWPORT_RATIO = 0.85;
 export const EPILOGUE_ENTER_RAW_FRAC = 0.35;
 export const EPILOGUE_PAUSE_FRAC = 0.96;
+export const POSTCARD_EPILOGUE_SEAM_RATIO = 0.36;
 export const INSPECT_WHEEL_EXIT_COOLDOWN_MS = 450;
 export const INSPECT_WHEEL_EXIT_MIN_DELTA = 12;
 export const DWELL_TOP_ARTWORK_MIN_SEC = 0.6;
@@ -54,6 +55,63 @@ function clamp01(value: number): number {
 
 export function getSealScrollY(maxScroll: number): number {
   return Math.round(maxScroll * SEAL);
+}
+
+export interface PostcardEpilogueSeamInput {
+  readonly maxScroll: number;
+  readonly viewportHeight: number;
+  readonly epilogueOffsetTop?: number | null;
+}
+
+/**
+ * Computes the split Golden-Hall + Epilogue preview scroll position landed on right after
+ * dismissing the summit Shichen postcard modal: deep enough that `inEpilogue` activates
+ * cleanly (hiding duplicate 3D HUD & showing the scrollbar) while keeping the 3D Golden Hall
+ * brightly framed in the upper half and the Epilogue header + kicker immediately visible below.
+ */
+export function computePostcardEpilogueSeamY({
+  maxScroll,
+  viewportHeight,
+  epilogueOffsetTop = null,
+}: PostcardEpilogueSeamInput): number {
+  const safeWinH = Math.max(1, viewportHeight);
+  const minEnteredOver =
+    Math.ceil(safeWinH * EPILOGUE_FADE_VIEWPORT_RATIO * EPILOGUE_ENTER_RAW_FRAC) + 4;
+  const desiredOver = Math.max(minEnteredOver, Math.round(safeWinH * POSTCARD_EPILOGUE_SEAM_RATIO));
+  const rawY = maxScroll + desiredOver;
+  if (
+    typeof epilogueOffsetTop === 'number' &&
+    Number.isFinite(epilogueOffsetTop) &&
+    epilogueOffsetTop > maxScroll
+  ) {
+    const maxPreviewY = Math.max(
+      maxScroll + minEnteredOver,
+      epilogueOffsetTop - Math.round(safeWinH * 0.45),
+    );
+    return Math.min(rawY, maxPreviewY);
+  }
+  return rawY;
+}
+
+export interface PostcardAdvanceCheckInput {
+  readonly disposed: boolean;
+  readonly entered: boolean;
+  readonly interludeActive: boolean;
+  readonly inEpilogue: boolean;
+  readonly fromSealBloom: boolean;
+  readonly currentP: number;
+}
+
+export function shouldAdvanceToEpilogueSeamAfterPostcard({
+  disposed,
+  entered,
+  interludeActive,
+  inEpilogue,
+  fromSealBloom,
+  currentP,
+}: PostcardAdvanceCheckInput): boolean {
+  if (disposed || !entered || interludeActive || inEpilogue) return false;
+  return fromSealBloom || currentP >= SUMMIT_FINALE_TRIGGER_P;
 }
 
 export interface SummitTriggerPolicyInput {

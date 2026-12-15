@@ -21,13 +21,10 @@
 }
 :root {
   --ink: #141920;
-  --ink-deep: #0e1218;
   --paper: #F6F1E7;
   --paper-muted: rgba(246, 241, 231, 0.72);
-  --paper-faint: rgba(246, 241, 231, 0.42);
   --cinnabar: #8C2D23;
   --gold: #D4AF6A;
-  --gold-line: rgba(212, 175, 106, 0.34);
   --serif: "WudangSerif", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --kai: "WudangKai", "Kaiti SC", "STKaiti", "AR PL UKai CN", "KaiTi", var(--serif);
   --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -75,10 +72,25 @@ body.locked {
   height: 100vh;
   height: 100dvh;
 }
+html:has(body.locked),
+html:has(body.interlude-active) {
+  overflow: hidden;
+}
 body.locked #audioBtn {
   display: none;
 }
 .sans { font-family: var(--sans); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible,
@@ -164,6 +176,7 @@ body.shichen-open .stage-caption,
 body.shichen-open .scroll-cue,
 body.shichen-open .float-labels,
 body.shichen-open .shichen-trigger,
+body.shichen-open .hover-pill,
 body.in-epilogue .top-bar,
 body.in-epilogue .alt-ruler,
 body.in-epilogue .stage-caption,
@@ -208,7 +221,7 @@ body.hud-stagger-in .scroll-cue {
 }
 
 /* =====================================================================
-   MINIMAL TOP BAR (ONLY Brand + Sound + Permanent 「路线与预约」)
+   MINIMAL TOP BAR (Brand + Minimal Audio Icon)
    ===================================================================== */
 .top-bar {
   position: fixed;
@@ -219,87 +232,85 @@ body.hud-stagger-in .scroll-cue {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: calc(20px + env(safe-area-inset-top, 0px)) clamp(20px, 3.2vw, 44px) 20px;
+  padding:
+    calc(16px + env(safe-area-inset-top, 0px))
+    calc(clamp(20px, 3.2vw, 44px) + env(safe-area-inset-right, 0px))
+    16px
+    calc(clamp(20px, 3.2vw, 44px) + env(safe-area-inset-left, 0px));
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(235, 242, 248, 0.78) 0%, rgba(230, 239, 246, 0.44) 54%, rgba(226, 236, 243, 0) 100%);
-  transition: opacity 0.45s ease, background 0.55s ease;
+  background: linear-gradient(180deg, rgba(235, 242, 248, 0.24) 0%, rgba(232, 240, 246, 0.06) 56%, rgba(226, 236, 243, 0) 100%);
+  will-change: opacity;
+  transition: opacity 0.55s ease, background 0.55s ease;
+}
+body:not(.locked):not(.inspecting) .top-bar.resting {
+  opacity: 0.56;
+}
+body:not(.locked):not(.inspecting) .top-bar.resting:hover,
+body:not(.locked):not(.inspecting) .top-bar.resting:focus-within {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  body:not(.locked):not(.inspecting) .top-bar.resting {
+    opacity: 0.72;
+  }
 }
 .brand-mark {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   pointer-events: auto;
   text-decoration: none;
   color: var(--ink);
   padding: 2px 0;
+  transition: color 0.45s ease;
 }
 .seal-sq {
   position: relative;
   width: 26px;
   height: 26px;
-  border-radius: 2px;
-  background: linear-gradient(145deg, #9a2f24 0%, #7a2118 100%);
-  color: var(--paper);
-  border: 1px solid rgba(212, 175, 106, 0.36);
-  display: grid;
-  place-items: center;
-  font-family: var(--kai);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1;
-  box-shadow: 0 2px 10px rgba(14, 20, 28, 0.28), inset 0 0 0 1px rgba(12, 16, 22, 0.20);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  filter: drop-shadow(0 2px 8px rgba(14, 20, 28, 0.24));
 }
-.seal-sq::after {
-  content: "";
-  position: absolute;
-  inset: 2.5px;
-  border: 0.75px solid rgba(246, 241, 231, 0.36);
-  border-radius: 1px;
-  pointer-events: none;
+.brand-seal-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.brand-seal-outer {
+  stroke: rgba(122, 33, 24, 0.45);
+  transition: stroke 0.45s ease;
+}
+.brand-dot {
+  color: var(--cinnabar);
+  transition: color 0.45s ease;
 }
 .brand-name {
-  font-size: 14.5px;
-  letter-spacing: 3.8px;
+  font-size: 14px;
+  letter-spacing: 3.4px;
   font-weight: 600;
   white-space: nowrap;
-  text-shadow: 0 1px 10px rgba(242, 246, 250, 0.96), 0 0 18px rgba(232, 240, 246, 0.84);
-}
-.brand-tag {
-  position: relative;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 2px;
-  color: rgba(12, 20, 30, 0.96);
-  border-left: none;
-  padding-left: 11px;
-  text-shadow: 0 1px 12px rgba(246, 250, 254, 1), 0 0 18px rgba(238, 244, 250, 0.94);
-}
-.brand-tag::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 1px;
-  height: 11px;
-  transform: translateY(-50%);
-  background: linear-gradient(180deg, transparent, rgba(24, 34, 46, 0.34), transparent);
-}
-body.inspecting .brand-tag::before {
-  background: linear-gradient(180deg, transparent, rgba(212, 175, 106, 0.54), transparent);
+  text-shadow:
+    0 0 5px rgba(248, 251, 254, 0.98),
+    0 1px 12px rgba(242, 247, 252, 0.94),
+    0 0 22px rgba(235, 242, 248, 0.78);
+  transition: color 0.45s ease, text-shadow 0.45s ease;
 }
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   pointer-events: auto;
 }
 .hair-btn {
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(20, 30, 42, 0.36);
+  border-bottom: 1px solid transparent;
   color: var(--ink);
-  padding: 4px 2px;
+  padding: 5px 2px;
   border-radius: 0;
   font-size: 12px;
   letter-spacing: 1.8px;
@@ -310,11 +321,14 @@ body.inspecting .brand-tag::before {
   align-items: center;
   gap: 7px;
   white-space: nowrap;
-  text-shadow: 0 1px 10px rgba(242, 246, 250, 0.96), 0 0 18px rgba(232, 240, 246, 0.85);
-  transition: border-color 0.3s, color 0.3s, opacity 0.3s;
+  text-shadow:
+    0 0 5px rgba(248, 251, 254, 0.98),
+    0 1px 12px rgba(242, 247, 252, 0.94),
+    0 0 22px rgba(235, 242, 248, 0.78);
+  transition: border-color 0.3s, color 0.35s, background 0.3s, opacity 0.3s, text-shadow 0.45s ease;
 }
 .hair-btn:hover {
-  border-color: var(--cinnabar);
+  border-bottom-color: var(--cinnabar);
   color: var(--cinnabar);
 }
 .brand-mark:focus-visible,
@@ -323,28 +337,96 @@ body.inspecting .brand-tag::before {
   outline-offset: 3px;
   border-radius: 2px;
 }
-.hair-btn.gold-outline {
-  border-color: rgba(140, 45, 35, 0.55);
-  color: var(--ink);
-  font-weight: 600;
+.hair-btn.audio-icon-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-bottom: none;
+  border-radius: 50%;
+  justify-content: center;
+}
+.hair-btn.audio-icon-btn:hover {
+  border-bottom-color: transparent;
+  background: rgba(20, 30, 42, 0.07);
+}
+.audio-ico {
+  display: block;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  filter: drop-shadow(0 1px 7px rgba(244, 248, 252, 0.86));
+  transition: filter 0.45s ease;
+}
+.audio-icon-btn .audio-wave {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.audio-icon-btn .audio-slash {
+  opacity: 0.72;
+  transition: opacity 0.25s ease;
+}
+.audio-icon-btn.on .audio-wave {
+  opacity: 1;
+}
+.audio-icon-btn.on .audio-slash {
+  opacity: 0;
 }
 .audio-led {
-  width: 5px;
-  height: 5px;
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  width: 4.5px;
+  height: 4.5px;
   border-radius: 50%;
-  background: rgba(24, 34, 46, 0.32);
+  background: transparent;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
 }
 .hair-btn.on .audio-led {
   background: var(--cinnabar);
-  box-shadow: 0 0 8px rgba(140, 45, 35, 0.55);
+  box-shadow: 0 0 7px rgba(140, 45, 35, 0.62);
+}
+
+/* Dark-sky adaptation (Act 4 Tianzhu pre-dawn indigo sky) */
+body.sky-dark:not(.locked):not(.in-epilogue) .top-bar {
+  background: linear-gradient(180deg, rgba(8, 14, 26, 0.44) 0%, rgba(10, 17, 30, 0.14) 58%, rgba(10, 17, 30, 0) 100%);
+}
+body.sky-dark:not(.locked):not(.in-epilogue) .brand-mark,
+body.sky-dark:not(.locked):not(.in-epilogue) .brand-name,
+body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn {
+  color: rgba(246, 241, 231, 0.92);
+  text-shadow: 0 1px 14px rgba(6, 10, 18, 0.85);
+}
+body.sky-dark:not(.locked):not(.in-epilogue) .brand-seal-outer {
+  stroke: rgba(212, 175, 106, 0.68);
+}
+body.sky-dark:not(.locked):not(.in-epilogue) .brand-dot {
+  color: var(--gold);
+}
+body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn:hover {
+  color: var(--gold);
+  border-bottom-color: rgba(212, 175, 106, 0.72);
+}
+body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.audio-icon-btn:hover {
+  border-bottom-color: transparent;
+  background: rgba(246, 241, 231, 0.10);
+}
+body.sky-dark:not(.locked):not(.in-epilogue) .audio-ico {
+  filter: drop-shadow(0 1px 10px rgba(6, 10, 18, 0.85));
+}
+body.sky-dark:not(.locked):not(.in-epilogue) .hair-btn.on .audio-led {
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(212, 175, 106, 0.72);
 }
 
 /* =====================================================================
-   RIGHT-SIDE AUTO-FADE ALTITUDE RULER (ZERO white block! Pure floating hairline!)
+   RIGHT-SIDE AUTO-FADE ALTITUDE RULER (ZERO dark blotch! Pure floating hairline + subtle active backing!)
    ===================================================================== */
 .alt-ruler {
   position: fixed;
-  right: clamp(16px, 2.2vw, 30px);
+  right: calc(clamp(16px, 2.2vw, 30px) + env(safe-area-inset-right, 0px));
   top: 50%;
   transform: translateY(-50%);
   z-index: 35;
@@ -358,26 +440,8 @@ body.inspecting .brand-tag::before {
   box-shadow: none;
   opacity: 0;
   pointer-events: none;
+  will-change: opacity;
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.alt-ruler::before {
-  content: "";
-  position: absolute;
-  left: -68px;
-  right: -36px;
-  top: -78px;
-  bottom: -78px;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.56;
-  transition: opacity 0.45s ease;
-  /* Strict <50% vertical ellipse radius so alpha reaches exact 0.000 INSIDE top/bottom bounds — ZERO 1px cut-off edge; deeper ink backing prevents bright Act 2/4 mist & Act 1 red-wall washout! */
-  background: radial-gradient(ellipse 66% 49% at 72% 50%, rgba(6, 10, 16, 0.88) 0%, rgba(6, 10, 16, 0.62) 52%, rgba(6, 10, 16, 0.22) 78%, rgba(6, 10, 16, 0) 97%);
-}
-.alt-ruler.awake::before,
-.alt-ruler:hover::before,
-.alt-ruler:focus-within::before {
-  opacity: 1;
 }
 .alt-ruler.visible {
   opacity: 0.86;
@@ -398,14 +462,14 @@ body.inspecting .brand-tag::before {
   color: #F6F1E7;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(5, 9, 15, 0.98), 0 1px 6px rgba(6, 10, 17, 0.95), 0 0 16px rgba(6, 10, 17, 0.78);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.42);
 }
 .alt-place {
   font-size: 10.5px;
   letter-spacing: 1.6px;
   color: rgba(246, 241, 231, 0.92);
   margin-top: 2px;
-  text-shadow: 0 1px 2px rgba(5, 9, 15, 0.98), 0 1px 8px rgba(6, 10, 17, 0.92);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8), 0 2px 10px rgba(0, 0, 0, 0.38);
   opacity: 0;
   transform: translateX(6px);
   transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
@@ -431,8 +495,8 @@ body.inspecting .brand-tag::before {
   bottom: 4px;
   right: 3px;
   width: 1px;
-  background: rgba(246, 241, 231, 0.42);
-  box-shadow: 0 0 6px rgba(20, 28, 38, 0.35);
+  background: rgba(246, 241, 231, 0.58);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.78), 0 0 8px rgba(0, 0, 0, 0.42);
 }
 .alt-fill {
   position: absolute;
@@ -447,48 +511,48 @@ body.inspecting .brand-tag::before {
 }
 .alt-stop {
   position: relative;
-  background: none;
+  background: transparent;
   border: none;
+  border-radius: 3px;
   color: transparent;
   font-family: var(--sans);
-  font-size: 10.8px;
+  font-size: 11.5px;
+  font-weight: 500;
   letter-spacing: 0.8px;
   cursor: pointer;
   touch-action: manipulation;
-  padding: 2px 6px 2px 0;
+  padding: 2px 7px;
   text-align: right;
   text-shadow: none;
-  transition: color 0.42s ease, text-shadow 0.42s ease;
+  transition: color 0.35s ease, background-color 0.35s ease;
 }
 .alt-ruler.awake .alt-stop,
 .alt-ruler:hover .alt-stop,
 .alt-ruler:focus-within .alt-stop {
-  color: rgba(252, 248, 240, 0.94);
-  text-shadow:
-    0 1px 2px rgba(4, 7, 12, 0.99),
-    0 1px 8px rgba(5, 9, 15, 0.98),
-    0 0 18px rgba(5, 9, 15, 0.94);
+  color: rgba(252, 248, 240, 0.96);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.alt-ruler:hover .alt-stop:hover:not(.active) {
+  color: #f8e6ba;
+  background: rgba(12, 16, 22, 0.26);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.84), 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 .alt-ruler.awake .alt-stop.active,
 .alt-ruler:hover .alt-stop.active,
-.alt-ruler:hover .alt-stop:hover,
 .alt-ruler:focus-within .alt-stop.active,
 .alt-stop:focus-visible {
-  color: #f5dc9c;
+  color: #f7e1a6;
   font-weight: 600;
-  text-shadow:
-    0 1px 2px rgba(5, 9, 15, 0.98),
-    0 1px 6px rgba(6, 10, 17, 0.96),
-    0 0 14px rgba(6, 10, 17, 0.88);
+  background: rgba(11, 16, 24, 0.78);
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 175, 106, 0.28),
+    0 2px 10px rgba(0, 0, 0, 0.28);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 .alt-stop:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
-  border-radius: 2px;
-}
-.alt-ruler.awake .alt-stop.upcoming,
-.alt-ruler:hover .alt-stop.upcoming {
-  color: rgba(248, 244, 236, 0.68);
+  border-radius: 3px;
 }
 /* Keep the tiny milestone dots always faintly visible along the right edge hairline even when labels auto-fade! */
 .alt-stop::after {
@@ -500,17 +564,14 @@ body.inspecting .brand-tag::before {
   height: 5px;
   border-radius: 50%;
   transform: translateY(-50%);
-  background: rgba(246, 241, 231, 0.55);
-  box-shadow: 0 0 6px rgba(16, 24, 34, 0.45);
+  background: rgba(246, 241, 231, 0.8);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.74);
   transition: background 0.3s, transform 0.3s, box-shadow 0.3s;
 }
 .alt-stop.active::after {
   background: var(--cinnabar);
   transform: translateY(-50%) scale(1.55);
-  box-shadow: 0 0 10px rgba(140, 45, 35, 0.85), 0 0 0 3px rgba(246, 241, 231, 0.35);
-}
-.alt-stop.upcoming {
-  cursor: default;
+  box-shadow: 0 0 10px rgba(140, 45, 35, 0.88), 0 0 0 3px rgba(246, 241, 231, 0.42);
 }
 
 /* =====================================================================
@@ -518,7 +579,7 @@ body.inspecting .brand-tag::before {
    ===================================================================== */
 .stage-caption {
   position: fixed;
-  left: clamp(20px, 2.8vw, 40px);
+  left: calc(clamp(20px, 2.8vw, 40px) + env(safe-area-inset-left, 0px));
   bottom: calc(clamp(20px, 3.2vh, 34px) + env(safe-area-inset-bottom, 0px));
   z-index: 32;
   max-width: min(352px, 34.5vw);
@@ -529,6 +590,7 @@ body.inspecting .brand-tag::before {
   pointer-events: none;
   opacity: 0;
   transform: translateY(10px);
+  will-change: opacity, transform;
   transition: opacity 0.8s ease, transform 0.8s ease;
 }
 .stage-caption::before {
@@ -586,7 +648,7 @@ body.inspecting .brand-tag::before {
 .scroll-cue {
   position: fixed;
   left: 50%;
-  bottom: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 33;
   display: flex;
@@ -598,6 +660,7 @@ body.inspecting .brand-tag::before {
   border: none;
   pointer-events: none;
   opacity: 0;
+  will-change: opacity;
   transition: opacity 0.75s ease;
 }
 .scroll-cue.show { opacity: 0.94; }
@@ -607,9 +670,7 @@ body.inspecting .brand-tag::before {
   color: #f8f3ea;
   padding: 4px 16px;
   border-radius: 999px;
-  background: rgba(11, 16, 24, 0.56);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(11, 16, 24, 0.72);
   border: 1px solid rgba(212, 175, 106, 0.28);
   text-shadow: 0 1px 8px rgba(8, 12, 18, 0.96);
 }
@@ -618,7 +679,11 @@ body.inspecting .brand-tag::before {
   height: 14px;
   background: linear-gradient(180deg, var(--gold) 0%, transparent 100%);
   animation: cueDrop 2.2s ease-in-out infinite;
+  animation-play-state: paused;
   transform-origin: top;
+}
+.scroll-cue.show .scroll-cue-line {
+  animation-play-state: running;
 }
 @keyframes cueDrop {
   0% { transform: scaleY(0.15); opacity: 0; }
@@ -628,6 +693,5 @@ body.inspecting .brand-tag::before {
 #replayIntroBtn[hidden],
 #insExplodeBtn[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .sound-bars i,
   .scroll-cue-line { animation: none !important; }
 }

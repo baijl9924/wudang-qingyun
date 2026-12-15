@@ -126,14 +126,16 @@ export function createAdaptiveQualityController({
     }
     if (tierName === 'balanced') {
       return {
-        dpr: isMobile ? maxDpr : Math.max(1.25, Math.min(maxDpr, maxDpr - 0.35)),
+        dpr: isMobile ? maxDpr : Math.min(maxDpr, Math.max(1.25, maxDpr - 0.35)),
         vogelTaps: 5,
         shadowInterval: 1,
         reflSize: isMobile ? 512 : 768,
       };
     }
     return {
-      dpr: isMobile ? Math.min(maxDpr, 1.05) : Math.max(1.0, Math.min(1.15, maxDpr)),
+      dpr: isMobile
+        ? Math.min(maxDpr, 1.05)
+        : Math.min(maxDpr, Math.max(1.0, Math.min(1.15, maxDpr))),
       vogelTaps: 4,
       shadowInterval: 2,
       reflSize: isMobile ? 384 : 512,

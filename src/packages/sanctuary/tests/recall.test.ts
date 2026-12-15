@@ -693,4 +693,222 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     recall.dispose();
     expect(uInk.value).toBeNull();
   });
+
+  it('keeps recall Feishu spirit flying forward with inward right-turn bank, opacity-gated depth pre-pass, and DPR/tonemapped recall particles', () => {
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url === '/models/twelve_beams_baked.glb' && onLoad) {
+        onLoad(buildMockBeamsGltf());
+      } else if (url === '/models/wudang_feishu.glb' && onLoad) {
+        onLoad(buildMockFeishuGltf());
+      }
+    });
+
+    const h = createStubRecallHarness({ squirrel: true, kind: 'beams', tier: 'high' });
+    h.scene.fog = new THREE.FogExp2(0x162238, 0.0055);
+    h.state.currentP = RECALL;
+    h.recall.update(0.5);
+
+    const feishuRoot = h.scene.getObjectByName('SummitFeishu3DSpirit') as THREE.Group;
+    const starfallRoot = h.scene.getObjectByName('SummitAnimeStarfall') as THREE.Group;
+    const beamsRoot = h.scene.getObjectByName('SummitBeams3DPhantom') as THREE.Group;
+    expect(feishuRoot).toBeInstanceOf(THREE.Group);
+    expect(starfallRoot).toBeInstanceOf(THREE.Group);
+    expect(beamsRoot).toBeInstanceOf(THREE.Group);
+
+    const gliderGrp = feishuRoot.children.find((c) => c instanceof THREE.Group) as THREE.Group;
+    expect(gliderGrp).toBeDefined();
+
+    // Sample sustained dwell at fixed progress (0.5s -> 14.0s): glider must NEVER fly tail-first!
+    const prevPos = gliderGrp.position.clone();
+    const vel = new THREE.Vector3();
+    const facing = new THREE.Vector3();
+    let forwardFrames = 0;
+    for (let step = 1; step <= 260; step++) {
+      const simT = 0.5 + step * 0.05;
+      h.recall.update(simT);
+      if (feishuRoot.visible) {
+        vel.subVectors(gliderGrp.position, prevPos);
+        // Skip the single wrap frame where x resets across the sky while faded out
+        if (vel.lengthSq() > 1e-8 && vel.x > -2.0) {
+          facing.set(0, 0, 1).applyQuaternion(gliderGrp.quaternion).normalize();
+          expect(vel.dot(facing)).toBeGreaterThan(0);
+          forwardFrames += 1;
+        }
+      }
+      prevPos.copy(gliderGrp.position);
+    }
+    expect(forwardFrames).toBeGreaterThan(150);
+
+    // Check bank is strictly inward (> 0) across whole right turn and peaks at curve apex (u = 0.5)
+    const bodyMesh = gliderGrp.getObjectByName('Body_Plush') as THREE.Mesh;
+    const bodyMat = bodyMesh.material as THREE.ShaderMaterial;
+    expect(bodyMat.uniforms.uFogDensity!.value).toBeCloseTo(0.0055, 5);
+    h.state.currentP = 0.904; // mid-arc u = 0.5 (re-entering after gap resets driftU to 0)
+    h.recall.update(20.1);
+    const midBank = bodyMat.uniforms.uBank!.value as number;
+    expect(midBank).toBeGreaterThan(0.2);
+
+    // Early (u < 0.5) and late (u > 0.5) right-turn bank both stay strictly positive and below apex
+    h.state.currentP = 0.892;
+    h.recall.update(22.0);
+    const earlyBank = bodyMat.uniforms.uBank!.value as number;
+    h.state.currentP = 0.916;
+    h.recall.update(24.0);
+    const lateBank = bodyMat.uniforms.uBank!.value as number;
+    expect(earlyBank).toBeGreaterThan(0);
+    expect(lateBank).toBeGreaterThan(0);
+    expect(midBank).toBeGreaterThan(earlyBank);
+    expect(midBank).toBeGreaterThan(lateBank);
+
+    // Check depth pre-pass meshes are disabled during fade (uOpacity < 0.25) and active at peak
+    h.state.currentP = 0.904;
+    h.recall.update(26.0);
+    const depthMeshes: THREE.Mesh[] = [];
+    feishuRoot.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.renderOrder === 12) depthMeshes.push(o);
+    });
+    expect(depthMeshes.length).toBeGreaterThanOrEqual(3);
+    for (const dm of depthMeshes) expect(dm.visible).toBe(true);
+
+    // Near entry fade (p = 0.888 -> spirit visible, effOp < 0.25): depth pre-pass disabled!
+    h.state.currentP = 0.888;
+    h.recall.update(28.0);
+    expect(feishuRoot.visible).toBe(true);
+    for (const dm of depthMeshes) expect(dm.visible).toBe(false);
+
+    // Verify all visible color ShaderMaterials across recall include tonemapping & colorspace chunks,
+    // and all gl_PointSize clamps scale bounds by uPixelRatio
+    const taijiHarness = createStubRecallHarness({ squirrel: false, kind: 'cloud', tier: 'high' });
+    taijiHarness.state.currentP = RECALL;
+    taijiHarness.recall.update(2.0);
+    const taijiRoot = taijiHarness.scene.getObjectByName(
+      'SummitTaijiBagua3DPhantom',
+    ) as THREE.Group;
+
+    for (const grp of [starfallRoot, feishuRoot, beamsRoot, taijiRoot]) {
+      grp.traverse((obj) => {
+        if (!(
+          obj instanceof THREE.Mesh ||
+          obj instanceof THREE.Points ||
+          obj instanceof THREE.Line
+        )) {
+          return;
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (!(m instanceof THREE.ShaderMaterial) || !m.colorWrite) continue;
+          expect(m.fragmentShader).toContain('#include <tonemapping_fragment>');
+          expect(m.fragmentShader).toContain('#include <colorspace_fragment>');
+          if (m.vertexShader.includes('gl_PointSize')) {
+            expect(m.vertexShader).toMatch(
+              /gl_PointSize\s*=\s*clamp\([\s\S]*?\*\s*uPixelRatio[\s\S]*?\*\s*uPixelRatio[\s\S]*?\*\s*uPixelRatio[\s\S]*?\)/,
+            );
+          }
+        }
+      });
+    }
+
+    taijiHarness.recall.dispose();
+    h.recall.dispose();
+  });
+
+  it('never disposes shared cached GLB BufferGeometries when Summit Recall disposes', () => {
+    const sharedGeos: THREE.BufferGeometry[] = [];
+    const spies: Array<ReturnType<typeof vi.spyOn>> = [];
+    const makeTrackedGeo = () => {
+      const g = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+      sharedGeos.push(g);
+      spies.push(vi.spyOn(g, 'dispose'));
+      return g;
+    };
+
+    const masterGeo = makeTrackedGeo();
+    const feishuGeo = makeTrackedGeo();
+    const beamsGeo = makeTrackedGeo();
+
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      const g = new THREE.Group();
+      if (url.includes('wudang_taiji_master')) {
+        const m = new THREE.Mesh(masterGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Master_Figure';
+        g.add(m);
+      } else if (url.includes('wudang_feishu')) {
+        const m = new THREE.Mesh(feishuGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Body_Plush';
+        g.add(m);
+      } else if (url.includes('twelve_beams_baked')) {
+        const m = new THREE.Mesh(beamsGeo, new THREE.MeshStandardMaterial());
+        m.name = 'Center_Pillar';
+        g.add(m);
+      }
+      onLoad({ scene: g } as unknown as GLTF);
+    });
+
+    const hMaster = createStubRecallHarness({ squirrel: true, kind: 'sleeve', tier: 'high' });
+    hMaster.state.currentP = RECALL;
+    hMaster.recall.update(2.0);
+    hMaster.recall.dispose();
+
+    const hBeams = createStubRecallHarness({ squirrel: false, kind: 'beams', tier: 'high' });
+    hBeams.state.currentP = RECALL;
+    hBeams.recall.update(2.0);
+    hBeams.recall.dispose();
+
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+    for (const g of sharedGeos) g.dispose();
+  });
+
+  it('animates recall sparks on GPU with zero per-frame buffer uploads and frustum-culls single-sided veils', () => {
+    const hTaiji = createStubRecallHarness({ squirrel: false, kind: 'cloud', tier: 'high' });
+    hTaiji.state.currentP = RECALL;
+    hTaiji.recall.update(1.0);
+
+    const sparkAttrs: THREE.BufferAttribute[] = [];
+    let veilCount = 0;
+    hTaiji.scene.traverse((obj) => {
+      if (obj instanceof THREE.Points && obj.geometry.getAttribute('aSeed')) {
+        const pos = obj.geometry.getAttribute('position') as THREE.BufferAttribute;
+        if (pos && pos.count <= 40) sparkAttrs.push(pos);
+      }
+      if (
+        obj instanceof THREE.Mesh &&
+        obj.parent?.name === 'SummitCurvedWaterVeils' &&
+        obj.material instanceof THREE.ShaderMaterial
+      ) {
+        veilCount += 1;
+        expect(obj.material.side).toBe(THREE.BackSide);
+        expect(obj.frustumCulled).toBe(true);
+        expect(obj.geometry.boundingSphere).not.toBeNull();
+      }
+    });
+    expect(veilCount).toBe(2);
+    expect(sparkAttrs.length).toBeGreaterThanOrEqual(1);
+
+    const versionsBefore = sparkAttrs.map((a) => a.version);
+    hTaiji.recall.update(1.5);
+    hTaiji.recall.update(2.0);
+    const versionsAfter = sparkAttrs.map((a) => a.version);
+    expect(versionsAfter).toEqual(versionsBefore);
+
+    // Starfall vein tracks gently bobbing constellation while visible (0.855..0.884), then stops uploading once hidden (> 0.884)
+    hTaiji.state.currentP = 0.865;
+    hTaiji.recall.update(3.0);
+    let veinAttr: THREE.BufferAttribute | null = null;
+    hTaiji.scene.traverse((obj) => {
+      if (obj instanceof THREE.Line && obj.geometry.getAttribute('aFrac')) {
+        veinAttr = obj.geometry.getAttribute('position') as THREE.BufferAttribute;
+      }
+    });
+    expect(veinAttr).not.toBeNull();
+    hTaiji.state.currentP = 0.9;
+    hTaiji.recall.update(3.2);
+    const veinV0 = (veinAttr as unknown as THREE.BufferAttribute).version;
+    hTaiji.recall.update(3.4);
+    hTaiji.recall.update(3.6);
+    expect((veinAttr as unknown as THREE.BufferAttribute).version).toBe(veinV0);
+
+    hTaiji.recall.dispose();
+  });
 });

@@ -11,12 +11,13 @@
 .summit-recall .alt-ruler.visible:not(:hover, :focus-within) {
   opacity: 0.16;
 }
-.summit-recall .alt-ruler:not(:hover, :focus-within)::before {
-  opacity: 0;
-}
-.summit-recall .alt-ruler:not(:hover, :focus-within) .alt-stop {
+.summit-recall .alt-ruler:not(:hover, :focus-within) :is(.alt-stop, .alt-stop.active) {
   color: transparent;
   text-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
 }
 
 /* At 96.0%-99.0% solidified finale (after all phantoms dissolve at 94.8%):
@@ -75,7 +76,9 @@ body.epilogue-fading:not(.in-epilogue) .summit-verse {
   font-weight: 500;
   font-size: clamp(23px, 2.4vw, 36px);
   line-height: 1.5;
-  letter-spacing: calc(0.26em + var(--sv-spread, 0em));
+  letter-spacing: 0.26em;
+  transform: scale(var(--sv-scale, 1));
+  transform-origin: center center;
   color: #f6fbff;
   text-shadow:
     0 2px 14px rgba(8, 24, 36, 0.85),
@@ -113,7 +116,7 @@ body.epilogue-fading:not(.in-epilogue) .summit-verse {
   }
   .summit-verse .sv-lines {
     font-size: clamp(22px, 6.2vw, 30px);
-    letter-spacing: calc(0.2em + var(--sv-spread, 0em));
+    letter-spacing: 0.2em;
   }
   .summit-verse .sv-a,
   .summit-verse .sv-b {

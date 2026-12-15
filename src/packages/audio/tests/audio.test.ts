@@ -399,6 +399,45 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     expect(engine.getDiagnostics().contextState).toBe('uninitialized');
   });
 
+  it('closes the orphaned AudioContext when bus-graph construction throws, then recovers on retry', () => {
+    const broken = createFakeAudioContext();
+    const healthy = createFakeAudioContext();
+    let creations = 0;
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => {
+        creations += 1;
+        if (creations === 1) {
+          // Simulate a constrained webview where graph construction fails
+          // partway (e.g. missing createDynamicsCompressor).
+          return {
+            ...broken.ctx,
+            createDynamicsCompressor: () => {
+              throw new Error('createDynamicsCompressor unsupported');
+            },
+          };
+        }
+        return healthy.ctx;
+      },
+      fetchFn: createFakeFetch([]),
+    });
+
+    // Graph build throws: init reports failure and the fresh context is
+    // closed instead of leaking (retries happen on every gesture/toggle,
+    // and browsers cap concurrent AudioContexts).
+    expect(engine.init()).toBeNull();
+    expect(broken.getCloseCount()).toBe(1);
+    expect(engine.getDiagnostics().initialized).toBe(false);
+    expect(engine.getDiagnostics().contextState).toBe('uninitialized');
+
+    // A later retry with a healthy context initializes normally.
+    expect(engine.ensureContext()).toBe(healthy.ctx);
+    expect(creations).toBe(2);
+    expect(engine.getDiagnostics().initialized).toBe(true);
+
+    engine.dispose();
+    expect(healthy.getCloseCount()).toBe(1);
+  });
+
   it('fetches clean asset URLs without ?v= query strings and deduplicates buffer loading', async () => {
     const fetchedUrls: string[] = [];
     const handle = createFakeAudioContext();
@@ -825,6 +864,238 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     expect(engine.getDiagnostics().loadedBuffers).toContain('act4');
     expect(engine.getDiagnostics().loadedBuffers).not.toContain('act23');
 
+    engine.dispose();
+  });
+
+  it('suppresses summit crane calls in Act 3 / Three Heaven Gates / Act 4 twilight and varies mountain bird calls across cycles', async () => {
+    const handle = createFakeAudioContext(48000);
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn: createFakeFetch([]),
+    });
+
+    await engine.startScene3D({ fadeSec: 0.1, playEntryBell: false, currentP: 0.66 });
+
+    const flushEcologyOneShots = () => {
+      for (const osc of handle.oscillators) {
+        if (osc.onended) {
+          const cb = osc.onended;
+          osc.onended = null;
+          cb();
+        }
+      }
+      for (const src of handle.bufferSources) {
+        if (src.onended && src.buffer?.numberOfChannels === 1) {
+          const cb = src.onended;
+          src.onended = null;
+          cb();
+        }
+      }
+    };
+
+    // Step across multiple ecology cycles in Act 3 Nanyan (1050m), Three Heaven Gates (1420m), and Act 4 twilight (1612m, p=0.86)
+    const testBands: ReadonlyArray<{ readonly currentP: number; readonly altitudeM: number }> = [
+      { currentP: 0.66, altitudeM: 1050 },
+      { currentP: 0.77, altitudeM: 1420 },
+      { currentP: 0.86, altitudeM: 1612 },
+    ];
+    let elapsed = 0.0;
+    for (const band of testBands) {
+      for (let i = 0; i < 65; i++) {
+        elapsed += 1.5;
+        handle.advanceTime(1.5);
+        flushEcologyOneShots();
+        engine.updateScene3DMix({
+          currentP: band.currentP,
+          altitudeM: band.altitudeM,
+          elapsedSec: elapsed,
+        });
+      }
+    }
+
+    // Crane call uses sawtooth oscillators; zero should fire from ecology in Act 3 / Heaven Gates / Act 4 twilight!
+    const sawtoothOscs = handle.oscillators.filter((o) => o.type === 'sawtooth');
+    expect(sawtoothOscs).toHaveLength(0);
+
+    // Verify Act 1 mountain bird calls vary naturally in pitch/motif across consecutive ecology cycles
+    const birdStartFreqs: number[] = [];
+    for (let cycle = 0; cycle < 4; cycle++) {
+      const beforeCount = handle.oscillators.length;
+      for (let step = 0; step < 25; step++) {
+        elapsed += 1.5;
+        handle.advanceTime(1.5);
+        flushEcologyOneShots();
+        engine.updateScene3DMix({
+          currentP: 0.18,
+          altitudeM: 600,
+          elapsedSec: elapsed,
+        });
+        if (handle.oscillators.length > beforeCount) {
+          const firstBirdOsc = handle.oscillators[beforeCount];
+          const firstFreq = firstBirdOsc?.frequency.calls[0]?.value ?? 0;
+          if (firstFreq > 1500) birdStartFreqs.push(firstFreq);
+          break;
+        }
+      }
+    }
+    expect(birdStartFreqs.length).toBeGreaterThanOrEqual(3);
+    const uniqueFreqs = new Set(birdStartFreqs.map((f) => Math.round(f)));
+    expect(uniqueFreqs.size).toBeGreaterThanOrEqual(2);
+
+    engine.dispose();
+  });
+
+  it('does not thrash duplicate fetches when targetP crosses preload threshold ahead of currentP', async () => {
+    const fetchedUrls: string[] = [];
+    let resolveAct23!: () => void;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      fetchedUrls.push(url);
+      if (url.includes('oss_act23_meditation02')) {
+        await new Promise<void>((resolve) => {
+          resolveAct23 = resolve;
+        });
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+    const state = {
+      audioOn: false,
+      preferredSound: true,
+      interludeActive: false,
+      currentP: 0.14,
+      targetP: 0.22,
+      inEpilogue: false,
+    };
+    const adapter = createOpeningAudioAdapter({
+      wudangAudio: engine,
+      state,
+      camera: { position: { x: 0, z: -20 } },
+      getInterlude: () => null,
+    });
+
+    await adapter.initAudio({ fadeSec: 0.2, playEntryBell: false });
+
+    // Simulate 10 consecutive RAF ticks where targetP >= 0.16 while currentP is still catching up (< 0.16)
+    for (let i = 0; i < 10; i++) {
+      adapter.syncAudioStemsForProgress(Math.max(state.currentP, state.targetP), false);
+      engine.updateScene3DMix({
+        currentP: state.currentP + i * 0.001,
+        preloadP: state.targetP,
+        altitudeM: 320,
+        elapsedSec: i * 0.016,
+      });
+    }
+
+    const act23Fetches = fetchedUrls.filter((u) => u.includes('oss_act23_meditation02'));
+    expect(act23Fetches).toHaveLength(1);
+
+    resolveAct23();
+    await engine.loadBuffer('act23');
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act23');
+
+    adapter.dispose();
+    engine.dispose();
+  });
+
+  it('keeps lookahead preload alive when a sibling stem load replays the last mix', async () => {
+    const fetchedUrls: string[] = [];
+    let resolveAct23!: () => void;
+    let resolveAct3!: () => void;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      fetchedUrls.push(url);
+      if (url.includes('oss_act23_meditation02')) {
+        await new Promise<void>((resolve) => {
+          resolveAct23 = resolve;
+        });
+      }
+      if (url.includes('oss_act3_eastern_thought')) {
+        await new Promise<void>((resolve) => {
+          resolveAct3 = resolve;
+        });
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+    const state = {
+      audioOn: false,
+      preferredSound: true,
+      interludeActive: false,
+      currentP: 0.3,
+      targetP: 0.6,
+      inEpilogue: false,
+    };
+    const adapter = createOpeningAudioAdapter({
+      wudangAudio: engine,
+      state,
+      camera: { position: { x: 0, z: -60 } },
+      getInterlude: () => null,
+    });
+
+    // Fast scroll: syncAudioStemsForProgress(targetP) starts act23 + act3 lookahead
+    // fetches while currentP is still at 0.30 (retained set alone excludes act3).
+    await adapter.initAudio({ fadeSec: 0.2, playEntryBell: false });
+    engine.updateScene3DMix({
+      currentP: state.currentP,
+      preloadP: state.targetP,
+      altitudeM: 700,
+      elapsedSec: 1,
+    });
+    expect(fetchedUrls.filter((u) => u.includes('oss_act3_eastern_thought'))).toHaveLength(1);
+
+    // act23 finishing first replays the cached mix internally; that replay must
+    // not drop preloadP and evict/abort the still in-flight act3 preload.
+    resolveAct23();
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+
+    resolveAct3();
+    await engine.loadBuffer('act3');
+    expect(fetchedUrls.filter((u) => u.includes('oss_act3_eastern_thought'))).toHaveLength(1);
+    expect(engine.getDiagnostics().loadedBuffers).toContain('act3');
+
+    adapter.dispose();
+    engine.dispose();
+  });
+
+  it('produces normalized stereo RMS energy in the procedural mountain-hall IR via recurrence', async () => {
+    const handle = createFakeAudioContext(48000);
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn: createFakeFetch([]),
+    });
+
+    engine.init();
+    const irBuf = handle.convolvers[0]?.buffer;
+    expect(irBuf).toBeDefined();
+    const chL = irBuf!.getChannelData(0);
+    const chR = irBuf!.getChannelData(1);
+    expect(chL.length).toBe(Math.floor(48000 * 3.2));
+
+    let energy = 0;
+    for (let i = 0; i < chL.length; i++) {
+      const l = chL[i] ?? 0;
+      const r = chR[i] ?? 0;
+      expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true);
+      energy += l * l + r * r;
+    }
+    expect(Math.sqrt(energy / 2)).toBeCloseTo(0.85, 5);
     engine.dispose();
   });
 });

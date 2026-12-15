@@ -118,8 +118,8 @@ def _add_gnarled_branch(bm, ctrl_pts, r0, r1, segs=16, n_per_seg=12, gnarl=0.018
         v1 = arc_lens[i + 1] * 1.25
         for s in range(segs):
             sn = (s + 1) % segs
-            u0 = (s / segs) * 1.6
-            u1 = ((s + 1) / segs) * 1.6
+            u0 = (s / segs) * 2.0
+            u1 = ((s + 1) / segs) * 2.0
             try:
                 f = bm.faces.new([rings[i][s], rings[i + 1][s], rings[i + 1][sn], rings[i][sn]])
                 f.loops[0][uv_layer].uv = (u0, v0)
@@ -300,27 +300,35 @@ def build_nanyan_pine():
         ((-2.68, -0.36, 1.36), 0.64, 10.3, ( 0.06, -0.06, 2.2), 14),
         ((-1.92, -0.82, 1.08), 0.58, 11.5, ( 0.08, -0.04, 3.1), 13),
     ]
-    for c_pos, sc, sd, tlt, tc in cluster_specs:
-        _add_pine_cloud_pad(bm_nd, needle_cols, uv_nd, c_pos, scale=sc, seed=sd, tilt=tlt, tier_count=tc)
-
-    # Hard geometric guard: push any stray needle vertex outside Feishu sanctuary dome & left parapet boundary!
+    # Card-level Feishu sanctuary & parapet avoidance (uniformly shortens or skips intersecting cards — ZERO 14.8:1 stretched slivers!)
     feishu_body = Vector((-1.70, -0.05, 2.24))
     feishu_saddle = Vector((-1.70, -0.05, 1.98))
     MIN_BODY_R = 0.60
     MIN_SADDLE_R = 0.48
-    for v in bm_nd.verts:
-        db = v.co - feishu_body
-        if db.length < MIN_BODY_R:
-            dir_b = db.normalized() if db.length > 1e-4 else Vector((-1.0, 0.0, 0.0))
-            v.co = feishu_body + dir_b * (MIN_BODY_R + 0.02)
-        ds = v.co - feishu_saddle
-        if ds.length < MIN_SADDLE_R:
-            dir_s = ds.normalized() if ds.length > 1e-4 else Vector((-1.0, 0.0, 0.0))
-            v.co = feishu_saddle + dir_s * (MIN_SADDLE_R + 0.02)
-        if v.co.x > -0.10:
-            v.co.x = -0.10
+    avoid_spheres = [
+        (feishu_body, MIN_BODY_R + 0.02),
+        (feishu_saddle, MIN_SADDLE_R + 0.02),
+    ]
+    for c_pos, sc, sd, tlt, tc in cluster_specs:
+        _add_pine_cloud_pad(
+            bm_nd,
+            needle_cols,
+            uv_nd,
+            c_pos,
+            scale=sc,
+            seed=sd,
+            tilt=tlt,
+            tier_count=tc,
+            avoid_spheres=avoid_spheres,
+            max_x=-0.10,
+        )
 
     bmesh.ops.recalc_face_normals(bm_nd, faces=bm_nd.faces)
+    bm_nd.normal_update()
+    for f in bm_nd.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    bm_nd.normal_update()
 
     # Create meshes and write POINT-domain FLOAT_COLOR vertex colors (0% Blender 3.4.1 scramble!)
     m_b = bpy.data.meshes.new("Nanyan_Pine_Bark")
@@ -363,6 +371,19 @@ def build_nanyan_pine():
     bark_tris = len(m_b.loop_triangles)
     nd_tris = len(m_n.loop_triangles)
     tris = bark_tris + nd_tris
+    max_nd_aspect = 0.0
+    for tri in m_n.loop_triangles:
+        v0 = m_n.vertices[tri.vertices[0]].co
+        v1 = m_n.vertices[tri.vertices[1]].co
+        v2 = m_n.vertices[tri.vertices[2]].co
+        e0 = (v1 - v0).length
+        e1 = (v2 - v1).length
+        e2 = (v0 - v2).length
+        area = 0.5 * (v1 - v0).cross(v2 - v0).length
+        if area > 1e-7:
+            longest = max(e0, e1, e2)
+            altitude = 2.0 * area / longest
+            max_nd_aspect = max(max_nd_aspect, longest / max(altitude, 1e-7))
 
     bpy.ops.export_scene.gltf(
         filepath=str(OUT_GLB),
@@ -380,10 +401,11 @@ def build_nanyan_pine():
     )
     print(
         f"[DONE] {OUT_GLB.name}: {OUT_GLB.stat().st_size / 1024.0:.1f} KB | tris={tris} (bark={bark_tris}, needles={nd_tris}) "
-        f"| minFeishuClearance={min_feishu_d:.2f}m | parapet_viol={parapet_viol} | feishu_viol={feishu_viol}"
+        f"| minFeishuClearance={min_feishu_d:.2f}m | maxNeedleAspect={max_nd_aspect:.2f} | parapet_viol={parapet_viol} | feishu_viol={feishu_viol}"
     )
     assert parapet_viol == 0, f"Parapet clearance violated by {parapet_viol} vertices!"
     assert feishu_viol == 0, f"Feishu perch sanctuary violated by {feishu_viol} needle vertices!"
+    assert max_nd_aspect < 4.5, f"Stretched needle triangle sliver detected: aspect={max_nd_aspect:.2f}!"
 
 
 if __name__ == "__main__":

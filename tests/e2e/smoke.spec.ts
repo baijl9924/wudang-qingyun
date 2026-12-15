@@ -66,17 +66,20 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     });
     expect(hasDiagnostics).toBe(true);
 
-    // 2. Enter muted -> Real-time 3D Ginkgo-Taiji prologue launches under strict CSP -> skip cleanly into Act 1 Terrace 1
+    // 2. Enter muted -> Borderless Poxiao cinema prologue launches under strict CSP -> skip cleanly into Act 1 Terrace 1
     await enterMutedBtn.click();
     const interludeRoot = page.locator('#wudangInterlude');
     await expect(interludeRoot).toBeVisible({ timeout: 8_000 });
-    await expect(interludeRoot.locator('.wdi-location')).toContainText('听风序幕');
+    await expect(interludeRoot).toHaveAttribute('aria-label', /序幕/);
+    await expect(interludeRoot.locator('.wdi-location')).toHaveCount(0);
+    await expect(interludeRoot.locator('.wdi-btn-sound')).toHaveCount(0);
     await expect(interludeRoot.locator('.wdi-bar-item')).toHaveCount(4);
     await page.waitForTimeout(450);
     await page.locator('.wdi-btn-skip').click();
 
     await expect(page.locator('body')).not.toHaveClass(/\blocked\b/, { timeout: 45_000 });
-    await expect(page.locator('#replayIntroBtn')).toBeVisible();
+    await expect(page.locator('#audioBtn')).toBeVisible();
+    await expect(page.locator('#routeBtn')).toHaveCount(0);
     await expect(page.locator('#altReadoutNum')).toContainText('180M');
 
     // 3. Click Terrace 1 Mirror Pool canvas without errors
@@ -122,8 +125,8 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     // At Golden Summit arrival (0.855 VIEW), Taiji seal stays hidden until phantoms dissolve (>= 0.96)
     await expect(page.locator('#shichenTrigger')).not.toHaveClass(/\bvisible\b/);
 
-    // 5. Open Epilogue & trigger Shichen Modal (111°E 100-ke dual-sided postcard)
-    await page.locator('#routeBtn').click();
+    // 5. Open Epilogue via Altitude Ruler's final stop & trigger Shichen Modal (111°E 100-ke dual-sided postcard)
+    await page.locator('.alt-stop[data-p="1.00"]').click();
     await expect(page.locator('#epilogueSection')).not.toHaveAttribute('inert', '', {
       timeout: 10_000,
     });
@@ -131,6 +134,7 @@ test.describe('《青云问道 · 武当》Zero-Regression E2E Smoke (Strict CSP
     await expect(page.locator('#epiAccordionList .epi-acc-item')).toHaveCount(5, {
       timeout: 10_000,
     });
+    await expect(page.locator('#replayIntroBtn')).toBeVisible();
 
     // Wait for smooth scrollToEpilogue animation to settle before interacting with poem actions
     await page.waitForTimeout(900);

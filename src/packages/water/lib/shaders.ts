@@ -220,14 +220,6 @@ export function buildMirrorWaterShaderConfig({
           f.y
         );
       }
-      float wFbm(vec2 p) {
-        float v = 0.54 * wNoise(p);
-        p = mat2(0.82, -0.57, 0.57, 0.82) * p * 2.06 + vec2(3.1, 1.7);
-        v += 0.30 * wNoise(p);
-        p = mat2(0.86, 0.51, -0.51, 0.86) * p * 2.12 + vec2(7.3, 4.9);
-        v += 0.16 * wNoise(p);
-        return v;
-      }
 
       void main() {
         float t = uTime;
@@ -235,27 +227,24 @@ export function buildMirrorWaterShaderConfig({
         float camDist = length(cameraPosition - vWorldPos);
         float detailFade = 1.0 - smoothstep(12.0, 56.0, camDist);
 
-        // Organic multi-scale curl-warped wind patches (clean obsidian-emerald clarity without regular sine bands or muddy olive blur!)
+        // Organic multi-scale curl-warped wind patches using hardware-filtered periodic FFT normal taps + 2-octave wind patch (cuts 132 sin() hashes/px -> 8!)
         float wt = t * uMotion;
         float isAct1Pool = step(-54.0, vWorldPos.z);
         float isAct4Pool = step(vWorldPos.z, -170.0);
         float shotAWater = smoothstep(-13.2, -5.2, cameraPosition.z) * isAct1Pool;
-        vec2 curl = vec2(wFbm(p * 0.24 + vec2(wt * 0.022, 1.2)) - 0.5, wFbm(p * 0.24 + vec2(4.7, -wt * 0.018)) - 0.5);
-        float windPatch = smoothstep(0.16, 0.88, wFbm(p * 0.17 + curl * 0.82 + vec2(0.0, wt * 0.012)));
+        vec2 curl = texture2D(uNormalMap, p * 0.068 + vec2(wt * 0.006, -wt * 0.005)).rg - 0.5;
+        vec2 wpCoord = p * 0.17 + curl * 0.82 + vec2(0.0, wt * 0.012);
+        float windNoise = wNoise(wpCoord) * 0.68 + wNoise(mat2(0.82, -0.57, 0.57, 0.82) * wpCoord * 2.06 + vec2(3.1, 1.7)) * 0.32;
+        float windPatch = smoothstep(0.16, 0.88, windNoise);
         // Keep Shot B center reflection calmly organic while breaking naturally into wind ripples along foreground & sides
         float calmPortalB = (1.0 - shotAWater) * isAct1Pool * (1.0 - smoothstep(0.0, 20.0, length((p - vec2(0.0, -43.0)) * vec2(1.4, 0.75))));
         vec2 pw = p + curl * 0.64;
-        vec2 q1 = mat2(0.87, -0.49, 0.49, 0.87) * vec2(pw.x * 1.15, pw.y * 1.42) + vec2(wt * 0.03, wt * 0.04);
-        vec2 q2 = mat2(0.73,  0.68, -0.68, 0.73) * vec2(pw.x * 2.45, pw.y * 3.05) + vec2(-wt * 0.04, wt * 0.05);
-        vec2 q3 = mat2(0.93, -0.37, 0.37, 0.93) * vec2(pw.x * 4.90, pw.y * 6.00) + vec2(wt * 0.03, -wt * 0.03);
-        vec2 q4 = mat2(0.67,  0.74, -0.74, 0.67) * vec2(pw.x * 8.40, pw.y * 10.20) + vec2(-wt * 0.04, wt * 0.02);
         float nearSmooth = 1.0 - smoothstep(8.0, 44.0, camDist);
-        float eps = 0.045;
-        float capW = 0.52 + 0.48 * nearSmooth;
-        float h0 = wFbm(q1) * 0.36 + wFbm(q2) * 0.34 + wNoise(q3) * (0.20 * capW) + wNoise(q4) * (0.10 * nearSmooth);
-        float hx = wFbm(q1 + vec2(eps, 0.0)) * 0.36 + wFbm(q2 + vec2(eps, 0.0)) * 0.34 + wNoise(q3 + vec2(eps, 0.0)) * (0.20 * capW) + wNoise(q4 + vec2(eps, 0.0)) * (0.10 * nearSmooth);
-        float hz = wFbm(q1 + vec2(0.0, eps)) * 0.36 + wFbm(q2 + vec2(0.0, eps)) * 0.34 + wNoise(q3 + vec2(0.0, eps)) * (0.20 * capW) + wNoise(q4 + vec2(0.0, eps)) * (0.10 * nearSmooth);
-        vec2 nWave = vec2(hx - h0, hz - h0) / eps;
+        vec2 q1 = mat2(0.87, -0.49, 0.49, 0.87) * vec2(pw.x * 0.36, pw.y * 0.44) + vec2(wt * 0.008, wt * 0.011);
+        vec2 q2 = mat2(0.73,  0.68, -0.68, 0.73) * vec2(pw.x * 0.78, pw.y * 0.96) + vec2(-wt * 0.011, wt * 0.014);
+        vec2 nw1 = texture2D(uNormalMap, q1).rg * 2.0 - 1.0;
+        vec2 nw2 = texture2D(uNormalMap, q2).rg * 2.0 - 1.0;
+        vec2 nWave = (nw1 * 0.62 + nw2 * (0.52 + 0.24 * nearSmooth)) * 1.48;
         float calmFar = mix(0.84, 0.58 + 0.42 * smoothstep(-53.0, -34.0, vWorldPos.z), isAct1Pool);
         vec2 n1 = texture2D(uNormalMap, vec2(pw.x * 0.58, pw.y * 0.74) + vec2(wt * 0.002, wt * 0.003)).rg * 2.0 - 1.0;
         vec2 n2 = texture2D(uNormalMap, vec2(pw.x * 1.32, pw.y * 1.68) - vec2(wt * 0.003, wt * 0.004)).rg * 2.0 - 1.0;
@@ -267,9 +256,12 @@ export function buildMirrorWaterShaderConfig({
         float act4Calm = mix(1.0, 0.24, isAct4Pool);
         float breezeWeight = mix(0.66, 1.44, windPatch) * calmFar * mix(1.0, 0.74, calmPortalB) * act4Calm;
         float rippleAmp = mix(mix(1.16, 1.38, isAct3Pool), 1.34, shotAWater);
-        // Dense multi-directional wind capillary ripples on Act 3 + delicate ultra-fine micro-tension ripples on Act 4!
-        vec2 nCapFine = texture2D(uNormalMap, vec2(pw.x * 5.8, pw.y * 7.2) - vec2(wt * 0.005, wt * 0.004)).rg * 2.0 - 1.0;
+        // Dense multi-directional wind capillary ripples on Act 3 + delicate ultra-fine micro-tension ripples on Act 4 (skip texture fetch on Acts 1 & 2 where fineCapGain == 0!)
         float fineCapGain = mix(0.0, 0.56, isAct3Pool) + mix(0.0, 0.34, isAct4Pool);
+        vec2 nCapFine = vec2(0.0);
+        if (fineCapGain > 0.001) {
+          nCapFine = texture2D(uNormalMap, vec2(pw.x * 5.8, pw.y * 7.2) - vec2(wt * 0.005, wt * 0.004)).rg * 2.0 - 1.0;
+        }
         float nWaveW = mix(mix(0.46, 0.28, isAct3Pool), 0.12, isAct4Pool);
         vec2 nMix = (nWave * nWaveW + n1 * mix(0.22, 0.08, isAct4Pool) + n2 * mix(0.22, 0.12, isAct4Pool) * (0.55 + 0.45 * detailFade) + nCap * mix(0.26, 0.48, isAct3Pool) * (0.48 + 0.52 * detailFade) + nCapFine * fineCapGain * (0.45 + 0.55 * detailFade)) * breezeWeight * rippleAmp;
         // Soft damped concentric water ring around brazier pedestal (zero bright pixel rim!)
@@ -291,11 +283,15 @@ export function buildMirrorWaterShaderConfig({
             float age = t - rp.z;
             if (age > 0.0 && age < 3.6 && rp.w > 0.01) {
               vec2 dv = p - rp.xy;
-              float d = length(dv);
               float rad = age * 2.75;
+              float d2 = dot(dv, dv);
+              float maxR = rad + 2.4;
+              if (d2 > maxR * maxR) continue;
+              float d = sqrt(d2);
               float dr = (d - rad) * 1.85;
               float env = exp(-(dr * dr));
-              float fade = exp(-age * 0.78) * rp.w;
+              float onset = smoothstep(0.0, 0.18, age);
+              float fade = onset * exp(-age * 0.78) * rp.w;
               float waveSin = sin((d - rad) * 13.5);
               distort += (dv / (d + 0.001)) * env * waveSin * fade * 0.044;
               float drg = (d - rad) * 2.8;
@@ -350,24 +346,28 @@ export function buildMirrorWaterShaderConfig({
         safeRefl = max(safeRefl, vec3(0.014, 0.022, 0.024));
         float shoreAO = 1.0;
         if (vWorldPos.z > -54.0) {
-          float shoreLeft = smoothstep(0.0, 0.85, abs(vWorldPos.x - (-3.72)));
-          float shoreRight = smoothstep(0.0, 0.85, abs(vWorldPos.x - 4.35));
+          float rightPlinthX = 5.46 + sin(clamp((4.0 - vWorldPos.z) / 55.0, 0.0, 1.0) * 5.654867) * 0.34;
+          float dShoreL = abs(vWorldPos.x - (-3.70));
+          float dShoreR = abs(vWorldPos.x - rightPlinthX);
+          float shoreLeft = smoothstep(0.0, 0.85, dShoreL);
+          float shoreRight = smoothstep(0.0, 0.85, dShoreR);
           float shoreStair = smoothstep(0.0, 1.15, abs(vWorldPos.z - (-50.0)));
-          float meniscusL = smoothstep(0.0, 0.22, abs(vWorldPos.x - (-3.72)));
-          float meniscusR = smoothstep(0.0, 0.22, abs(vWorldPos.x - 4.35));
+          float meniscusL = smoothstep(0.0, 0.22, dShoreL);
+          float meniscusR = smoothstep(0.0, 0.22, dShoreR);
           shoreAO = mix(0.28, 1.0, min(shoreLeft, shoreRight)) * mix(0.55, 1.0, min(meniscusL, meniscusR)) * mix(0.72, 1.0, shoreStair);
         } else if (vWorldPos.z > -98.0) {
           float sX = smoothstep(0.0, 0.95, 7.1 - abs(vWorldPos.x));
           float sZ = smoothstep(0.0, 1.05, 8.8 - abs(vWorldPos.z - (-76.2)));
           shoreAO = mix(0.42, 1.0, min(sX, sZ));
         } else if (vWorldPos.z > -170.0) {
-          float sX = smoothstep(0.0, 1.05, 5.3 - abs(vWorldPos.x));
-          float wetEdge = smoothstep(0.0, 0.32, 5.3 - abs(vWorldPos.x));
+          float dNanyanShore = min(abs(vWorldPos.x + 4.12), abs(vWorldPos.x - 4.28));
+          float sX = smoothstep(0.0, 1.05, dNanyanShore);
+          float wetEdge = smoothstep(0.0, 0.32, dNanyanShore);
           shoreAO = mix(0.26, 1.0, sX) * mix(0.68, 1.0, wetEdge);
         } else {
           // Unbroken, seamless 360° Sky-Mirror water pool on Terrace 4 — gentle wet contact AO ONLY along outer circular marble balustrade & central marble pedestal (ZERO axial curb dividers!)
           float sR = smoothstep(0.0, 1.5, 21.95 - length(p - vec2(0.0, -206.2)));
-          float pedDist = length((p - vec2(0.0, -225.2)) * vec2(0.82, 1.15));
+          float pedDist = length((p - vec2(0.0, -231.0)) * vec2(0.82, 1.15));
           float pedAO = smoothstep(4.6, 6.2, pedDist);
           shoreAO = mix(0.48, 1.0, sR) * mix(0.76, 1.0, pedAO);
         }
@@ -382,12 +382,15 @@ export function buildMirrorWaterShaderConfig({
         float waveSlope = clamp(dot(Nw, normalize(vec3(-0.28, 0.68, 0.68))), 0.0, 1.0);
         float waveShade = mix(0.82, 1.16, smoothstep(0.16, 0.86, waveSlope));
         waveShade = mix(1.0, waveShade, mix(0.48, 0.68, shotAWater) * (0.50 + 0.50 * windPatch) * act4Calm);
-        // Translucent shallow submerged bluestone flagstones along Act 1 foreground left curb (Terrace 4 stays 100% pure, unbroken, crystal-clear Sky-Mirror reflecting Golden Hall, Xuanwu & sunrise clouds!)
-        float shallowMask = (1.0 - smoothstep(0.0, 3.35, abs(vWorldPos.x - (-3.72)))) * smoothstep(0.02, 0.34, ndv) * isAct1Pool * (1.0 - uMorningMix);
-        float gx = smoothstep(0.025, 0.085, abs(fract(p.x * 0.92) - 0.5));
-        float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
-        float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
-        vec3 subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
+        // Translucent shallow submerged bluestone flagstones along Act 1 foreground left curb (skip procedural noise on Acts 2-4!)
+        float shallowMask = (1.0 - smoothstep(0.0, 3.35, abs(vWorldPos.x - (-3.70)))) * smoothstep(0.02, 0.34, ndv) * isAct1Pool * (1.0 - uMorningMix);
+        vec3 subStone = vec3(0.0);
+        if (shallowMask > 0.001) {
+          float gx = smoothstep(0.025, 0.085, abs(fract(p.x * 0.92) - 0.5));
+          float gz = smoothstep(0.025, 0.085, abs(fract(p.y * 0.58) - 0.5));
+          float flagVar = 0.82 + 0.32 * wHash(floor(vec2(p.x * 0.92, p.y * 0.58)));
+          subStone = mix(vec3(0.046, 0.060, 0.052), vec3(0.32, 0.30, 0.24) * flagVar, gx * gz) * mix(0.76, 1.28, shotAWater);
+        }
         vec3 act4DeepCol = mix(vec3(0.014, 0.028, 0.052), vec3(0.036, 0.022, 0.012), summitWarm);
         vec3 deepWater = mix(
           mix(vec3(0.010, 0.022, 0.022), uWaterTint * 0.24, mix(0.26, 0.62, max(isAct2Pool, isAct3Pool))),
@@ -601,6 +604,8 @@ export const WATER_CLICK_RING_FRAGMENT_SHADER = /* glsl */ `
     vec3 inkCol = vec3(0.06, 0.14, 0.21);
     vec3 col = mix(inkCol, hiCol, clamp(hiAmt / max(hiAmt + inkAmt, 0.001), 0.0, 1.0));
     gl_FragColor = vec4(col, totalA);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -645,6 +650,8 @@ export const WATER_SPIRE_FRAGMENT_SHADER = /* glsl */ `
     if (a < 0.006) discard;
     vec3 col = mix(vec3(0.80, 0.89, 0.94), vec3(0.96, 0.93, 0.84), clamp(stem, 0.0, 1.0));
     gl_FragColor = vec4(col, clamp(a * 0.38, 0.0, 0.38));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -673,7 +680,7 @@ export const WATER_SPLASH_VERTEX_SHADER = /* glsl */ `
     p.y = max(position.y, p.y);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     float sz = (36.0 + aSeed * 42.0) * uPixelRatio * (1.0 - u * 0.45) / max(-mv.z, 1.2);
-    gl_PointSize = clamp(sz, 2.4, 10.5);
+    gl_PointSize = clamp(sz, 2.4 * uPixelRatio, 10.5 * uPixelRatio);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -690,5 +697,7 @@ export const WATER_SPLASH_FRAGMENT_SHADER = /* glsl */ `
     // Translucent spring-water dewdrop with subtle champagne-gold glint on the lightest sparks
     vec3 col = mix(vec3(0.86, 0.93, 0.97), vec3(1.05, 0.90, 0.56), smoothstep(0.65, 0.92, vSeed));
     gl_FragColor = vec4(col, core * vLife * 0.72);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;

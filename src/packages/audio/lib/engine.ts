@@ -7,14 +7,12 @@ import { computeRouteAudioState, sampleRoute } from '../../topography';
 import {
   EPS_FLOOR,
   MASTER_NOMINAL_GAIN,
-  MUSIC_TRACK_KEYS,
   PENTATONIC_RATES,
   applyZeroDeadAirGuard,
   clamp,
   computePanFrom3D,
   computePrologueMixCurve,
   computeScene3DMixWeights,
-  getRetainedMusicBuffers,
   lerp,
 } from './constants';
 import {
@@ -22,9 +20,7 @@ import {
   clearPrologueWarmTimer,
   createAudioEngineState,
   getNowMs,
-  isContextPaused,
   resetRuntimeStateOnDispose,
-  type AudioEngineInternalState,
 } from './context';
 import {
   playBambooXiaoNote,
@@ -36,7 +32,6 @@ import {
   tickMountainEcology,
 } from './ecology';
 import {
-  connectLoopChain,
   createPanner,
   disconnectLoopEntry,
   duckMusic,
@@ -51,6 +46,12 @@ import {
   setSmoothParam,
   unlockFromGesture,
 } from './graph';
+import {
+  ensureLoop,
+  evictDistantMusicBuffers,
+  handleVisibilityChange,
+  stopLoop,
+} from './loop-manager';
 import {
   ensureTactileFoley,
   playCelestialSubBreath,
@@ -91,194 +92,37 @@ type WindowWithAudioDiagnostics = Window & {
   };
 };
 
-function ensureLoop(
-  state: AudioEngineInternalState,
-  key: AudioTrackKey,
-  initialGain = EPS_FLOOR,
-): LoopEntry | null {
-  if (!state.ctx || !state.buffers[key]) return state.loops[key] ?? null;
-  const existing = state.loops[key];
-  if (existing) return existing;
-
-  try {
-    const ctx = state.ctx;
-    const buf = state.buffers[key];
-    if (!buf || !state.nodes.musicBus || !state.nodes.ambienceBus) return null;
-
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    src.loopStart = 0.0;
-    src.loopEnd = buf.duration;
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(Math.max(EPS_FLOOR, initialGain), ctx.currentTime);
-
-    const { panner, filter, hallLpf } = connectLoopChain({
-      ctx,
-      key,
-      src,
-      gain,
-      createPanner: (pan) => createPanner(state, pan),
-      musicBus: state.nodes.musicBus,
-      ambienceBus: state.nodes.ambienceBus,
-    });
-
-    src.start(0, 0);
-    const genId = (state.loopGen[key] ?? 0) + 1;
-    state.loopGen[key] = genId;
-    const entry: LoopEntry = {
-      key,
-      genId,
-      src,
-      gain,
-      panner,
-      filter,
-      hallLpf,
-      cleanedUp: false,
-    };
-    state.loops[key] = entry;
-    return entry;
-  } catch {
-    return null;
-  }
-}
-
-function releaseMusicBuffer(state: AudioEngineInternalState, key: MusicTrackKey): void {
-  if (state.loops[key]) return;
-  const hadEntry = Boolean(state.buffers[key] || state.loadPromises[key]);
-  delete state.buffers[key];
-  delete state.loadPromises[key];
-  if (!hadEntry) return;
-  if (key === 'act23') {
-    state.midRequested = false;
-    state.midRetryAfter = 0;
-  } else if (key === 'act3') {
-    state.act3Requested = false;
-    state.act3RetryAfter = 0;
-  } else if (key === 'act4') {
-    state.summitRequested = false;
-    state.summitRetryAfter = 0;
-  }
-}
-
-function evictDistantMusicBuffers(state: AudioEngineInternalState): void {
-  const retained = getRetainedMusicBuffers(
-    state.sceneMode,
-    state.currentProgress,
-    state.targetMusicKey,
-  );
-  for (const key of MUSIC_TRACK_KEYS) {
-    if (!retained.has(key) && !state.loops[key]) {
-      releaseMusicBuffer(state, key);
-    }
-  }
-}
-
-function stopLoop(state: AudioEngineInternalState, key: AudioTrackKey, fadeSec = 0.6): void {
-  const entry = state.loops[key];
-  if (!entry || !state.ctx) return;
-  const stopGen = entry.genId;
-  state.loopGen[key] = (state.loopGen[key] ?? 0) + 1;
-  delete state.loops[key];
-  state.paramState.delete(`loop:${key}`);
-  state.paramState.delete(`filter:${key}`);
-  state.paramState.delete(`lpf:${key}`);
-  state.paramState.delete(`pan:${key}`);
-
-  if (fadeSec <= 0) {
-    disconnectLoopEntry(entry, true);
-    evictDistantMusicBuffers(state);
-    return;
-  }
-
-  const now = state.ctx.currentTime;
-  const stopAt = now + Math.max(0.06, fadeSec) + 0.04;
-  try {
-    holdParam(entry.gain.gain, now);
-    entry.gain.gain.linearRampToValueAtTime(0.0, stopAt - 0.02);
-  } catch {
-    // Ignore AudioParam ramp errors
-  }
-
-  const cleanup = () => {
-    if (entry.cleanedUp) return;
-    entry.cleanedUp = true;
-    const current = state.loops[key];
-    if (current && current.genId !== stopGen && current.src === entry.src) {
-      return;
-    }
-    if (current === entry) {
-      delete state.loops[key];
-    }
-    disconnectLoopEntry(entry, false);
-    evictDistantMusicBuffers(state);
-  };
-
-  try {
-    entry.src.onended = cleanup;
-    entry.src.stop(stopAt);
-    return;
-  } catch {
-    // Fall through to immediate cleanup if stop fails
-  }
-  cleanup();
-}
-
-function handleVisibilityChange(state: AudioEngineInternalState): void {
-  if (typeof document === 'undefined' || !state.ctx) return;
-  if (document.hidden) {
-    if (state.ctx.state === 'running') {
-      state.wasRunningBeforeHidden = true;
-      try {
-        if (state.nodes.masterGain) {
-          const now = state.ctx.currentTime;
-          holdParam(state.nodes.masterGain.gain, now);
-          state.nodes.masterGain.gain.linearRampToValueAtTime(0.0, now + 0.07);
-        }
-        if (state.visSuspendTimer !== null) {
-          clearTimeout(state.visSuspendTimer);
-        }
-        state.visSuspendTimer = setTimeout(() => {
-          state.visSuspendTimer = null;
-          if (document.hidden && state.ctx && state.ctx.state === 'running') {
-            state.ctx.suspend().catch(() => {});
-          }
-        }, 90);
-      } catch {
-        // Ignore visibility suspend errors
-      }
-    }
-  } else {
-    if (state.visSuspendTimer !== null) {
-      clearTimeout(state.visSuspendTimer);
-      state.visSuspendTimer = null;
-    }
-    const ctxPaused = isContextPaused(state.ctx);
-    const shouldResume = state.soundOn && (state.wasRunningBeforeHidden || ctxPaused);
-    state.wasRunningBeforeHidden = false;
-    if (shouldResume) {
-      try {
-        if (state.nodes.masterGain) {
-          const now = state.ctx.currentTime;
-          holdParam(state.nodes.masterGain.gain, now);
-          if (ctxPaused) {
-            state.nodes.masterGain.gain.setValueAtTime(EPS_FLOOR, now);
-          }
-          state.nodes.masterGain.gain.setTargetAtTime(MASTER_NOMINAL_GAIN, now, 0.08);
-        }
-        state.ctx.resume().catch(() => {});
-      } catch {
-        // Ignore visibility resume errors
-      }
-    }
-  }
-}
+type MutableScene3DMixArgs = {
+  currentP: number;
+  preloadP: number | undefined;
+  altitudeM: number;
+  morningMix: number;
+  nanyanEnter: number;
+  nanyanMix: number;
+  mistGateMix: number;
+  summitMix: number;
+  hallInteriorMix: number;
+  windScale: number;
+  elapsedSec: number;
+};
 
 export function createSpatialAudioEngine(
   options: CreateSpatialAudioEngineOptions = {},
 ): SpatialAudioEngine {
   const state = createAudioEngineState(options);
+  const lastMixArgsScratch: MutableScene3DMixArgs = {
+    currentP: 0,
+    preloadP: undefined,
+    altitudeM: 600,
+    morningMix: 0,
+    nanyanEnter: 0,
+    nanyanMix: 0,
+    mistGateMix: 0,
+    summitMix: 0,
+    hallInteriorMix: 0,
+    windScale: 1,
+    elapsedSec: 0,
+  };
 
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     const onVis = () => handleVisibilityChange(state);
@@ -730,31 +574,42 @@ export function createSpatialAudioEngine(
   }
 
   function updateScene3DMix(input: Scene3DMixInput): void {
-    const routeDefaults = computeRouteAudioState(input.currentP);
     const currentP = input.currentP;
+    const needsRouteDefaults =
+      input.morningMix === undefined ||
+      input.nanyanEnter === undefined ||
+      input.nanyanMix === undefined ||
+      input.mistGateMix === undefined ||
+      input.summitMix === undefined ||
+      input.windScale === undefined;
+    const routeDefaults = needsRouteDefaults ? computeRouteAudioState(currentP) : null;
     const altitudeM = input.altitudeM ?? sampleRoute(currentP).alt;
-    const morningMix = input.morningMix ?? routeDefaults.morningMix;
-    const nanyanEnter = input.nanyanEnter ?? routeDefaults.nanyanEnter;
-    const nanyanMix = input.nanyanMix ?? routeDefaults.nanyanMix;
-    const mistGateMix = input.mistGateMix ?? routeDefaults.mistGateMix;
-    const summitMix = input.summitMix ?? routeDefaults.summitMix;
+    const morningMix = input.morningMix ?? routeDefaults!.morningMix;
+    const nanyanEnter = input.nanyanEnter ?? routeDefaults!.nanyanEnter;
+    const nanyanMix = input.nanyanMix ?? routeDefaults!.nanyanMix;
+    const mistGateMix = input.mistGateMix ?? routeDefaults!.mistGateMix;
+    const summitMix = input.summitMix ?? routeDefaults!.summitMix;
     const hallInteriorMix = input.hallInteriorMix ?? 0;
-    const windScale = input.windScale ?? routeDefaults.windScale;
+    const windScale = input.windScale ?? routeDefaults!.windScale;
     const elapsedSec = input.elapsedSec ?? 0;
 
     state.currentProgress = currentP;
-    state.lastMixArgs = {
-      currentP,
-      altitudeM,
-      morningMix,
-      nanyanEnter,
-      nanyanMix,
-      mistGateMix,
-      summitMix,
-      hallInteriorMix,
-      windScale,
-      elapsedSec,
-    };
+    state.preloadProgress = input.preloadP ?? currentP;
+    lastMixArgsScratch.currentP = currentP;
+    // Keep the lookahead target so internal replays of this mix (async stem
+    // completions) retain the same preload set instead of evicting/aborting
+    // the in-flight lookahead fetch they were meant to protect.
+    lastMixArgsScratch.preloadP = input.preloadP;
+    lastMixArgsScratch.altitudeM = altitudeM;
+    lastMixArgsScratch.morningMix = morningMix;
+    lastMixArgsScratch.nanyanEnter = nanyanEnter;
+    lastMixArgsScratch.nanyanMix = nanyanMix;
+    lastMixArgsScratch.mistGateMix = mistGateMix;
+    lastMixArgsScratch.summitMix = summitMix;
+    lastMixArgsScratch.hallInteriorMix = hallInteriorMix;
+    lastMixArgsScratch.windScale = windScale;
+    lastMixArgsScratch.elapsedSec = elapsedSec;
+    state.lastMixArgs = lastMixArgsScratch;
     if (!state.ctx || !state.soundOn) return;
     const modeChanged = state.sceneMode !== 'scene3d';
     state.sceneMode = 'scene3d';
@@ -1163,9 +1018,20 @@ export function createSpatialAudioEngine(
     }
 
     state.paramState.clear();
+    for (const key of Object.keys(state.loadAbortControllers) as AudioTrackKey[]) {
+      try {
+        state.loadAbortControllers[key]?.abort();
+      } catch {
+        // Ignore abort errors during teardown
+      }
+      delete state.loadAbortControllers[key];
+    }
     state.buffers = Object.create(null) as Partial<Record<AudioTrackKey, AudioBufferLike>>;
     state.loadPromises = Object.create(null) as Partial<
       Record<AudioTrackKey, Promise<AudioBufferLike | null>>
+    >;
+    state.loadAbortControllers = Object.create(null) as Partial<
+      Record<AudioTrackKey, AbortController>
     >;
     resetRuntimeStateOnDispose(state);
 

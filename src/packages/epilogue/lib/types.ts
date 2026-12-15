@@ -36,6 +36,10 @@ export interface OpenShichenModalOptions {
   readonly fromSealBloom?: boolean;
 }
 
+export interface ShichenModalCloseInfo {
+  readonly fromSealBloom: boolean;
+}
+
 export type EpilogueFetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 export interface EpilogueMountOptions {
@@ -45,6 +49,7 @@ export interface EpilogueMountOptions {
   readonly onPlayBell?: () => void;
   readonly onSealChargeChange?: ((charge: number, phase: SealChargePhase) => void) | null;
   readonly onModalOpened?: (() => void) | null;
+  readonly onModalClosed?: ((info: ShichenModalCloseInfo) => void) | null;
   readonly getBehaviorStats?: () => EpilogueBehaviorStats;
   readonly captureLive3DSnapshot?: (() => unknown) | null;
   readonly audio?: SpatialAudioEngine;
@@ -351,8 +356,10 @@ export interface EpilogueAtelierController {
   readonly closeShichenModal: () => void;
   readonly scrollToEpilogue: () => void;
   readonly gotoShop: () => Promise<void>;
+  readonly gotoRoutes: () => Promise<void>;
   readonly exportShichen: (format?: ShichenExportFormat) => ShichenExportMeta | null;
   readonly ensureEpiloguePreloaded: () => void;
+  readonly releaseVitrine: () => void;
   readonly getState: () => EpilogueState;
   readonly dispose: () => void;
 }

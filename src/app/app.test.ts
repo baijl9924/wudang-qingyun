@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAdaptiveQualityController } from './adaptive-quality';
+import { createOpeningAudioAdapter, type SpatialAudioEngine } from '../packages/audio';
+import type { EpilogueAtelierController } from '../packages/epilogue';
 import { createBaguaCursorController } from './bagua-cursor';
 import { createAppEventBus } from './event-bus';
+import type { MirrorWaterSystem } from '../packages/water';
 import {
   DAWN_HDRI_URL,
   SUNRISE_HDRI_URL,
@@ -468,6 +474,32 @@ describe('src/app/adaptive-quality — AdaptiveQualityController', () => {
     expect(swMirrorWater.setReflectionResolution).toHaveBeenLastCalledWith(256);
     expect(swMirrorWater.setVogelTaps).toHaveBeenLastCalledWith(4);
   });
+  it('never raises pixel ratio above maxDpr when stepping down on low-DPR desktops', () => {
+    const renderer = {
+      setPixelRatio: vi.fn(),
+      shadowMap: { autoUpdate: true, needsUpdate: false },
+    };
+    // Standard 1.0-DPR desktop display: maxDpr = 1.
+    const ctrl = createAdaptiveQualityController({
+      isMobile: false,
+      maxDpr: 1.0,
+      renderer,
+    });
+    ctrl.attachTargets();
+    expect(ctrl.getTier()).toBe('high');
+    expect(ctrl.getCurDpr()).toBe(1.0);
+
+    // Sustained slow frames step down high -> balanced -> saver; the pixel
+    // ratio must never exceed the display maximum while degrading quality.
+    for (let i = 0; i < 240; i += 1) {
+      ctrl.sampleFrame(0.045);
+      expect(ctrl.getCurDpr()).toBeLessThanOrEqual(1.0);
+    }
+    expect(ctrl.getTier()).toBe('saver');
+    for (const call of renderer.setPixelRatio.mock.calls) {
+      expect(call[0]).toBeLessThanOrEqual(1.0);
+    }
+  });
 });
 
 describe('src/app/bagua-cursor & ibl-and-recovery', () => {
@@ -497,6 +529,10 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     store.state.runtime.entered = true;
     const cursor = createBaguaCursorController({ store });
 
+    // Invariant: body.bagua-on must NOT be added at constructor boot before pointer activity
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
+    expect(store.state.interaction.bgVisible).toBe(false);
+
     // Simulate fine mouse pointer move over canvas
     const moveEv = new Event('pointermove') as PointerEvent;
     Object.defineProperty(moveEv, 'pointerType', { value: 'mouse' });
@@ -505,6 +541,15 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     window.dispatchEvent(moveEv);
 
     expect(store.state.interaction.bgVisible).toBe(true);
+    expect(document.body.classList.contains('bagua-on')).toBe(true);
+    // Immediate transform positioning on first show eliminates (0, 0) 1-frame flash
+    expect(document.getElementById('bgCore')?.style.transform).toBe(
+      'translate3d(240.0px, 180.0px, 0)',
+    );
+    expect(document.getElementById('bgRing')?.style.transform).toBe(
+      'translate3d(240.0px, 180.0px, 0)',
+    );
+
     cursor.update(0.016);
     const diag1 = cursor.getDiagnostics();
     // Core spins counter-clockwise (negative) while Bagua ring spins clockwise (positive)
@@ -517,12 +562,202 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     expect(cursor.getDiagnostics().cursorMode).toBe('hot3d');
     expect(document.getElementById('baguaCursor')?.classList.contains('is-hot')).toBe(true);
 
-    // modalOpen switches to dark-bg & hides custom cursor on next move/update
+    // modalOpen hides custom cursor and clears body.bagua-on on next update
     store.state.runtime.modalOpen = true;
     cursor.update(0.016);
     expect(store.state.interaction.bgVisible).toBe(false);
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
 
     cursor.dispose();
+  });
+
+  it('enforces bagua-on invariant across epilogue-fading, dark sky, wheel wake, fl-tag hot3d, seal-tuck, WAAPI pulse, fine-pointer change, and reduced motion', () => {
+    document.body.innerHTML = `
+      <div id="baguaCursor">
+        <div id="bgCore"><svg></svg></div>
+        <div id="bgRing"><svg></svg></div>
+        <div id="bgPulse"></div>
+      </div>
+      <div class="wdi-root"></div>
+      <button id="actionBtn" type="button">Action</button>
+      <button id="disabledBtn" type="button" disabled>Disabled</button>
+      <button id="liveTag" class="fl-tag is-live" type="button">Tag</button>
+      <button id="shichenHoldBtn" type="button">Seal</button>
+      <div class="sh-qi-stage" id="shichenQiStage"></div>
+      <div id="wonderToast" class="wonder-toast">Toast</div>
+    `;
+
+    let fineMatches = true;
+    let reducedMatches = false;
+    const fineHandlers: Array<(e: MediaQueryListEvent) => void> = [];
+    const fineRemoveSpy = vi.fn((_ev: string, fn: (e: MediaQueryListEvent) => void) => {
+      const idx = fineHandlers.indexOf(fn);
+      if (idx >= 0) fineHandlers.splice(idx, 1);
+    });
+    vi.stubGlobal('matchMedia', (q: string) => {
+      if (q.includes('hover: hover')) {
+        return {
+          get matches() {
+            return fineMatches;
+          },
+          media: q,
+          addEventListener: vi.fn((_ev: string, fn: (e: MediaQueryListEvent) => void) => {
+            fineHandlers.push(fn);
+          }),
+          removeEventListener: fineRemoveSpy,
+        };
+      }
+      return {
+        get matches() {
+          return reducedMatches;
+        },
+        media: q,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      };
+    });
+
+    const pulseEl = document.getElementById('bgPulse')!;
+    const cancelMock = vi.fn();
+    const animateMock = vi.fn(() => ({ cancel: cancelMock }) as unknown as Animation);
+    pulseEl.animate = animateMock;
+
+    let nowVal = 1000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => nowVal);
+
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    const cursor = createBaguaCursorController({ store });
+    const cursorEl = document.getElementById('baguaCursor')!;
+
+    const dispatchPointer = (
+      type: 'pointermove' | 'pointerdown',
+      x: number,
+      y: number,
+      opts: {
+        target?: EventTarget;
+        button?: number;
+        isPrimary?: boolean;
+        pointerType?: string;
+      } = {},
+    ): void => {
+      const ev = new Event(type, { bubbles: true }) as PointerEvent;
+      Object.defineProperty(ev, 'pointerType', { value: opts.pointerType ?? 'mouse' });
+      Object.defineProperty(ev, 'clientX', { value: x });
+      Object.defineProperty(ev, 'clientY', { value: y });
+      Object.defineProperty(ev, 'button', { value: opts.button ?? 0 });
+      Object.defineProperty(ev, 'isPrimary', { value: opts.isPrimary ?? true });
+      (opts.target ?? window).dispatchEvent(ev);
+    };
+
+    // Right-click or non-primary pointerdown must be ignored
+    dispatchPointer('pointerdown', 120, 140, { button: 2 });
+    expect(store.state.interaction.bgVisible).toBe(false);
+    expect(animateMock).not.toHaveBeenCalled();
+
+    // Primary click after cold/blur state reveals cursor immediately at click coords & fires WAAPI pulse
+    dispatchPointer('pointerdown', 310, 220, { button: 0 });
+    expect(store.state.interaction.bgVisible).toBe(true);
+    expect(document.body.classList.contains('bagua-on')).toBe(true);
+    expect(document.getElementById('bgCore')?.style.transform).toBe(
+      'translate3d(310.0px, 220.0px, 0)',
+    );
+    expect(animateMock).toHaveBeenCalledTimes(1);
+
+    // contextmenu clears stuck pointerIsDown so idle timer can trigger
+    window.dispatchEvent(new Event('contextmenu'));
+    nowVal += 2500;
+    cursor.update(0.016);
+    expect(cursor.getDiagnostics().isIdle).toBe(true);
+
+    // Wheel movement wakes cursor from idle
+    const wheelEv = new Event('wheel') as WheelEvent;
+    Object.defineProperty(wheelEv, 'deltaY', { value: 40 });
+    window.dispatchEvent(wheelEv);
+    expect(cursor.getDiagnostics().isIdle).toBe(false);
+
+    // .fl-tag.is-live maps to hot3d (not uiAction); disabled button stays normal
+    const liveTag = document.getElementById('liveTag')!;
+    dispatchPointer('pointermove', 200, 200, { target: liveTag });
+    expect(cursor.getDiagnostics().cursorMode).toBe('hot3d');
+    expect(cursorEl.classList.contains('is-hot')).toBe(true);
+
+    const disabledBtn = document.getElementById('disabledBtn')!;
+    dispatchPointer('pointermove', 205, 205, { target: disabledBtn });
+    expect(cursor.getDiagnostics().cursorMode).toBe('normal');
+
+    // Hovering #shichenHoldBtn or active sealCharge tucks cursor softly
+    const sealBtn = document.getElementById('shichenHoldBtn')!;
+    dispatchPointer('pointermove', 210, 210, { target: sealBtn });
+    expect(cursorEl.classList.contains('is-seal-tuck')).toBe(true);
+    dispatchPointer('pointermove', 220, 220);
+    expect(cursorEl.classList.contains('is-seal-tuck')).toBe(false);
+    store.state.interaction.sealCharge = 0.25;
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-seal-tuck')).toBe(true);
+    store.state.interaction.sealCharge = 0;
+
+    // Dark sky adaptation: sky-dark, summit-recall, and interlude vs .wdi-root.is-landing
+    document.body.classList.add('sky-dark');
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(true);
+    document.body.classList.remove('sky-dark');
+    document.body.classList.add('summit-recall');
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(true);
+    document.body.classList.remove('summit-recall');
+    store.state.runtime.interludeActive = true;
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(true);
+    document.querySelector('.wdi-root')?.classList.add('is-landing');
+    cursor.update(0.016);
+    expect(cursorEl.classList.contains('is-dark-bg')).toBe(false);
+    store.state.runtime.interludeActive = false;
+
+    // epilogue-fading & webgl-context-lost act cleanly as native cursor states
+    document.body.classList.add('epilogue-fading');
+    cursor.update(0.016);
+    expect(store.state.interaction.bgVisible).toBe(false);
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
+    dispatchPointer('pointermove', 250, 250);
+    expect(store.state.interaction.bgVisible).toBe(false);
+    document.body.classList.remove('epilogue-fading');
+
+    // Re-probe elementFromPoint clears stale uiAction on click transition
+    const actionBtn = document.getElementById('actionBtn')!;
+    dispatchPointer('pointermove', 260, 260, { target: actionBtn });
+    expect(cursor.getDiagnostics().cursorMode).toBe('uiAction');
+    const origElemFromPoint = document.elementFromPoint;
+    document.elementFromPoint = vi.fn(() => document.body);
+    try {
+      window.dispatchEvent(new Event('click'));
+      expect(cursor.getDiagnostics().cursorMode).toBe('normal');
+    } finally {
+      document.elementFromPoint = origElemFromPoint;
+    }
+
+    // Reduced motion snaps ring & scales immediately and suppresses pulse
+    reducedMatches = true;
+    dispatchPointer('pointermove', 412, 333);
+    cursor.update(0.016);
+    expect(document.getElementById('bgRing')?.style.transform).toBe(
+      'translate3d(412.0px, 333.0px, 0)',
+    );
+    animateMock.mockClear();
+    dispatchPointer('pointerdown', 412, 333, { button: 0 });
+    expect(animateMock).not.toHaveBeenCalled();
+
+    // Dynamic fine-pointer MQ change detaches cleanly and removes listener on dispose
+    fineMatches = false;
+    for (const fn of [...fineHandlers]) {
+      fn({ matches: false } as MediaQueryListEvent);
+    }
+    expect(store.state.interaction.bgVisible).toBe(false);
+    expect(document.body.classList.contains('bagua-on')).toBe(false);
+
+    nowSpy.mockRestore();
+    cursor.dispose();
+    expect(fineRemoveSpy).toHaveBeenCalledTimes(1);
   });
 
   it('manages fallback IBL, lazy Dawn/Sunrise HDRIs, slot rotation sync, and WebGL context recovery', () => {
@@ -625,5 +860,653 @@ describe('src/app/bagua-cursor & ibl-and-recovery', () => {
     swIbl.ensureSunriseHdri();
     expect(swPmremSpy).not.toHaveBeenCalled();
     swIbl.dispose();
+  });
+});
+
+describe('src/app/journey-controller & opening-adapter — Epilogue regressions', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.className = '';
+    document.documentElement.style.removeProperty('--epilogue-hud-alpha');
+    vi.restoreAllMocks();
+  });
+
+  it('resets epilogue paused state, 3D stage opacity/pointer-events, HUD chrome, and audio when replaying intro from Epilogue', async () => {
+    const originalMatchMedia = window.matchMedia;
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((query: string) => ({
+          matches: false,
+          media: query,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      });
+    }
+    try {
+      const { createJourneyController } = await import('./journey-controller');
+      document.body.innerHTML = `
+      <div id="openingTrack"></div>
+      <section id="epilogueSection"></section>
+      <section id="heroVeil"></section>
+      <div id="entryMistVeil"></div>
+      <div id="portalFlashVeil"></div>
+      <div id="gateLayer"></div>
+      <div id="gatePeaks"></div>
+      <nav id="altRuler"></nav>
+      <div id="stageCaption"></div>
+      <div id="scrollCue"></div>
+      <div id="floatLabels"></div>
+      <div id="gl-stage"></div>
+      <button id="replayIntroBtn" type="button">重温序幕</button>
+    `;
+      const stageEl = document.getElementById('gl-stage')!;
+      const altRulerEl = document.getElementById('altRuler')!;
+      const stageCaption = document.getElementById('stageCaption')!;
+      const floatLabelsEl = document.getElementById('floatLabels')!;
+
+      // Simulate deep-in-epilogue visual & runtime lockout state
+      document.body.classList.add('in-epilogue', 'epilogue-fading');
+      document.documentElement.style.setProperty('--epilogue-hud-alpha', '0');
+      stageEl.style.opacity = '0';
+      stageEl.style.pointerEvents = 'none';
+      altRulerEl.style.opacity = '0';
+      stageCaption.style.opacity = '0';
+      floatLabelsEl.style.opacity = '0';
+
+      const store = createAppStore();
+      store.state.runtime.entered = true;
+      store.state.runtime.inEpilogue = true;
+      store.state.runtime.epiloguePaused = true;
+      store.state.route.currentP = 1.0;
+
+      const eventBus = createAppEventBus();
+      const updateEpilogueAudio = vi.fn();
+      const clear3DHoverChrome = vi.fn();
+      const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+
+      const journey = createJourneyController({
+        store,
+        eventBus,
+        camera: new THREE.PerspectiveCamera(),
+        renderer: {} as THREE.WebGLRenderer,
+        stageEl,
+        prefersReduced: true,
+        hud: {
+          gateLayer: document.getElementById('gateLayer'),
+          gatePeaks: document.getElementById('gatePeaks'),
+          altRulerEl,
+          stageCaption,
+          scrollCue: document.getElementById('scrollCue'),
+          floatLabelsEl,
+          wakeAltRuler: vi.fn(),
+          closeDrawer: vi.fn(),
+          clear3DHoverChrome,
+          updateStageUI: vi.fn(),
+        },
+        mirrorWater: {
+          mirrorTerrace1: null,
+          getActiveTerraceIdx: () => 1,
+          setActiveTerrace: vi.fn(),
+          triggerRipple: vi.fn(),
+          ancientMirror: { cancelDemo: vi.fn() },
+        } as unknown as MirrorWaterSystem,
+        wudangAudio: {
+          unlockFromGesture: vi.fn(),
+          isSoundOn: vi.fn(() => false),
+          setSoundEnabled: vi.fn(),
+          playPrologue: vi.fn(),
+          stopPrologue: vi.fn(),
+        } as unknown as SpatialAudioEngine,
+        audioAdapter: {
+          initAudio: vi.fn(async () => {}),
+          toggleAudio: vi.fn(),
+          syncAudioUI: vi.fn(),
+          syncAudioStemsForProgress: vi.fn(),
+          updateEpilogueAudio,
+          playWaterDropChime: vi.fn(),
+          dispose: vi.fn(),
+        },
+        cinema3D: null,
+        renderOne3DFrame: vi.fn(),
+        completeHeroPreloader: vi.fn(),
+      });
+
+      const playSpy = vi.spyOn(journey.interlude, 'play').mockResolvedValue();
+      document.getElementById('replayIntroBtn')!.click();
+
+      expect(playSpy).toHaveBeenCalledWith({ withSound: true, replay: true });
+      expect(store.state.runtime.inEpilogue).toBe(false);
+      expect(store.state.runtime.epiloguePaused).toBe(false);
+      expect(store.state.runtime.interludeActive).toBe(true);
+      expect(document.body.classList.contains('in-epilogue')).toBe(false);
+      expect(document.body.classList.contains('epilogue-fading')).toBe(false);
+      expect(document.documentElement.style.getPropertyValue('--epilogue-hud-alpha')).toBe('');
+      expect(stageEl.style.opacity).toBe('');
+      expect(stageEl.style.pointerEvents).toBe('');
+      expect(altRulerEl.style.opacity).toBe('');
+      expect(stageCaption.style.opacity).toBe('');
+      expect(floatLabelsEl.style.opacity).toBe('');
+      expect(clear3DHoverChrome).toHaveBeenCalledTimes(1);
+      expect(updateEpilogueAudio).toHaveBeenCalledWith(0);
+      expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+
+      journey.dispose();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+
+  it('syncs aria-pressed on #epiAudioBtn alongside #audioBtn in syncAudioUI()', () => {
+    document.body.innerHTML = `
+      <button id="audioBtn" type="button" aria-pressed="false"></button>
+      <span id="audioTxt"></span>
+      <button id="epiAudioBtn" type="button" aria-pressed="false">声景 · 静</button>
+    `;
+    const state = {
+      audioOn: false,
+      preferredSound: false,
+      interludeActive: false,
+      currentP: 0,
+      targetP: 0,
+      inEpilogue: true,
+    };
+    const adapter = createOpeningAudioAdapter({
+      wudangAudio: {
+        hasContext: () => false,
+      } as unknown as SpatialAudioEngine,
+      state,
+    });
+
+    adapter.syncAudioUI();
+    const epiBtn = document.getElementById('epiAudioBtn')!;
+    expect(epiBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(epiBtn.classList.contains('is-on')).toBe(false);
+
+    state.audioOn = true;
+    adapter.syncAudioUI();
+    expect(epiBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(epiBtn.classList.contains('is-on')).toBe(true);
+    expect(epiBtn.textContent).toBe('声景 · 开');
+
+    adapter.dispose();
+  });
+
+  it('activates No-WebGL 2D epilogue fallback cleanly without dead 3D controls and disposes on teardown', async () => {
+    const { activateNoWebGLEpilogueFallback } = await import('./no-webgl-fallback');
+    document.body.className = 'locked';
+    document.body.innerHTML = `
+      <div id="gl-stage"></div>
+      <div id="openingTrack"></div>
+      <div id="gateLayer"></div>
+      <section id="heroVeil"></section>
+      <div id="entryMistVeil"></div>
+      <nav id="altRuler"></nav>
+      <section id="epilogueSection" inert>
+        <button id="epiAudioBtn" type="button" aria-pressed="false">声景 · 静</button>
+        <button id="epiTopReturnBtn" type="button">重返云端 ↑</button>
+        <button id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
+        <button id="replayIntroBtn" type="button">重温序幕</button>
+        <button id="epiFinGateBtn" type="button">重返玄岳山门 ↑</button>
+      </section>
+    `;
+
+    const store = createAppStore();
+    const audioState = {
+      get audioOn() {
+        return store.state.runtime.audioOn;
+      },
+      set audioOn(v: boolean) {
+        store.state.runtime.audioOn = v;
+      },
+      get preferredSound() {
+        return store.state.runtime.preferredSound;
+      },
+      set preferredSound(v: boolean) {
+        store.state.runtime.preferredSound = v;
+      },
+      get interludeActive() {
+        return store.state.runtime.interludeActive;
+      },
+      get currentP() {
+        return store.state.route.currentP;
+      },
+      get targetP() {
+        return store.state.route.targetP;
+      },
+      get inEpilogue() {
+        return store.state.runtime.inEpilogue;
+      },
+    };
+    const stubWudangAudio = {
+      buffers: {},
+      loops: {},
+      bootstrappingScene3D: false,
+      targetMusicKey: null,
+      hasContext: vi.fn(() => false),
+      unlockFromGesture: vi.fn(),
+      startScene3D: vi.fn(() => Promise.resolve()),
+      setSoundEnabled: vi.fn(() => Promise.resolve()),
+      ensureMidTracks: vi.fn(),
+      ensureAct3Track: vi.fn(),
+      ensureSummitTrack: vi.fn(),
+      updateEpilogueMix: vi.fn(),
+      playWaterDropChime: vi.fn(),
+      playTempleBell: vi.fn(),
+    } as unknown as SpatialAudioEngine;
+
+    const fakeDispose = vi.fn();
+    let capturedOnToggleAudio: (() => void) | null = null;
+    const mountEpilogueAtelierMock = vi.fn(
+      (opts?: { readonly onToggleAudio?: (() => void) | null }) => {
+        capturedOnToggleAudio = opts?.onToggleAudio ?? null;
+        return { dispose: fakeDispose } as unknown as EpilogueAtelierController;
+      },
+    );
+
+    const handle = activateNoWebGLEpilogueFallback({
+      store,
+      audioState,
+      wudangAudio: stubWudangAudio,
+      loadEpilogue: () => Promise.resolve({ mountEpilogueAtelier: mountEpilogueAtelierMock }),
+    });
+
+    expect(store.state.runtime.entered).toBe(true);
+    expect(store.state.runtime.inEpilogue).toBe(true);
+    expect(store.state.runtime.epiloguePaused).toBe(true);
+    expect(store.state.runtime.glPaused).toBe(true);
+
+    expect(document.body.classList.contains('locked')).toBe(false);
+    expect(document.body.classList.contains('in-epilogue')).toBe(true);
+    expect(document.getElementById('epilogueSection')!.inert).toBe(false);
+    expect(document.getElementById('heroVeil')!.classList.contains('entered')).toBe(true);
+    expect(document.getElementById('heroVeil')!.inert).toBe(true);
+    expect(document.getElementById('altRuler')!.inert).toBe(true);
+    expect(document.getElementById('entryMistVeil')!.classList.contains('cleared')).toBe(true);
+    expect(document.getElementById('gl-stage')!.hidden).toBe(true);
+    expect(document.getElementById('gateLayer')!.hidden).toBe(true);
+    expect(document.getElementById('openingTrack')!.hidden).toBe(true);
+    expect(document.getElementById('epiTopReturnBtn')!.hidden).toBe(true);
+    expect(document.getElementById('epiReturn3DBtn')!.hidden).toBe(true);
+    expect(document.getElementById('replayIntroBtn')!.hidden).toBe(true);
+    expect(document.getElementById('epiFinGateBtn')!.hidden).toBe(true);
+
+    await handle.ready;
+    expect(mountEpilogueAtelierMock).toHaveBeenCalledTimes(1);
+    expect(typeof capturedOnToggleAudio).toBe('function');
+
+    // Audio toggle in 2D fallback mode updates state & aria-pressed cleanly
+    capturedOnToggleAudio!();
+    expect(store.state.runtime.audioOn).toBe(true);
+    expect(document.getElementById('epiAudioBtn')!.getAttribute('aria-pressed')).toBe('true');
+
+    handle.dispose();
+    expect(fakeDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('transitions to the split Golden-Hall + Epilogue seam without pausing WebGL in scrollToEpilogueSeam()', async () => {
+    const originalMatchMedia = window.matchMedia;
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((query: string) => ({
+          matches: false,
+          media: query,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      });
+    }
+    const origInnerH = window.innerHeight;
+    let fakeScrollY = 0;
+    const origScrollYDesc = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    const origPageYDesc = Object.getOwnPropertyDescriptor(window, 'pageYOffset');
+
+    try {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 720 });
+      Object.defineProperty(window, 'scrollY', {
+        configurable: true,
+        get: () => fakeScrollY,
+      });
+      Object.defineProperty(window, 'pageYOffset', {
+        configurable: true,
+        get: () => fakeScrollY,
+      });
+
+      const { createJourneyController } = await import('./journey-controller');
+      document.body.innerHTML = `
+        <div id="openingTrack"></div>
+        <section id="epilogueSection" inert></section>
+        <section id="heroVeil" class="entered"></section>
+        <div id="entryMistVeil" class="cleared"></div>
+        <div id="portalFlashVeil"></div>
+        <div id="gateLayer" hidden></div>
+        <div id="gatePeaks"></div>
+        <nav id="altRuler"></nav>
+        <div id="stageCaption"></div>
+        <div id="scrollCue"></div>
+        <div id="floatLabels"></div>
+        <div id="gl-stage"></div>
+      `;
+      const trackEl = document.getElementById('openingTrack')!;
+      const epilogueEl = document.getElementById('epilogueSection')!;
+      const stageEl = document.getElementById('gl-stage')!;
+      Object.defineProperty(trackEl, 'offsetHeight', { configurable: true, value: 18_720 });
+      Object.defineProperty(epilogueEl, 'offsetTop', { configurable: true, value: 18_720 });
+
+      const store = createAppStore();
+      store.state.runtime.entered = true;
+      store.state.runtime.heroReady = true;
+      store.state.route.currentP = 0.972;
+      store.state.route.targetP = 0.972;
+
+      const eventBus = createAppEventBus();
+      const enteredSpy = vi.fn();
+      eventBus.on('journey:epilogue-entered', enteredSpy);
+
+      const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((_x, y) => {
+        fakeScrollY = typeof y === 'number' ? y : 0;
+      });
+
+      const journey = createJourneyController({
+        store,
+        eventBus,
+        camera: new THREE.PerspectiveCamera(),
+        renderer: {} as THREE.WebGLRenderer,
+        stageEl,
+        prefersReduced: true,
+        hud: {
+          gateLayer: document.getElementById('gateLayer'),
+          gatePeaks: document.getElementById('gatePeaks'),
+          altRulerEl: document.getElementById('altRuler'),
+          stageCaption: document.getElementById('stageCaption'),
+          scrollCue: document.getElementById('scrollCue'),
+          floatLabelsEl: document.getElementById('floatLabels'),
+          wakeAltRuler: vi.fn(),
+          closeDrawer: vi.fn(),
+          clear3DHoverChrome: vi.fn(),
+          updateStageUI: vi.fn(),
+        },
+        mirrorWater: {
+          mirrorTerrace1: null,
+          getActiveTerraceIdx: () => 4,
+          setActiveTerrace: vi.fn(),
+          triggerRipple: vi.fn(),
+          ancientMirror: { cancelDemo: vi.fn() },
+        } as unknown as MirrorWaterSystem,
+        wudangAudio: {
+          unlockFromGesture: vi.fn(),
+          isSoundOn: vi.fn(() => false),
+          setSoundEnabled: vi.fn(),
+          cancelPendingCues: vi.fn(),
+        } as unknown as SpatialAudioEngine,
+        audioAdapter: {
+          initAudio: vi.fn(async () => {}),
+          toggleAudio: vi.fn(),
+          syncAudioUI: vi.fn(),
+          syncAudioStemsForProgress: vi.fn(),
+          updateEpilogueAudio: vi.fn(),
+          playWaterDropChime: vi.fn(),
+          dispose: vi.fn(),
+        },
+        cinema3D: null,
+        renderOne3DFrame: vi.fn(),
+        completeHeroPreloader: vi.fn(),
+      });
+
+      journey.scrollToEpilogueSeam(true);
+
+      expect(scrollToSpy).toHaveBeenCalled();
+      expect(fakeScrollY).toBeGreaterThan(18_000);
+      expect(fakeScrollY).toBeLessThan(18_720);
+      expect(store.state.runtime.inEpilogue).toBe(true);
+      expect(store.state.runtime.epiloguePaused).toBe(false);
+      expect(store.state.route.currentP).toBeCloseTo(0.99, 4);
+      expect(document.body.classList.contains('in-epilogue')).toBe(true);
+      expect(epilogueEl.inert).toBe(false);
+      const stageOpacity = Number.parseFloat(stageEl.style.opacity);
+      expect(stageOpacity).toBeGreaterThan(0.5);
+      expect(stageOpacity).toBeLessThan(0.75);
+      expect(enteredSpy).toHaveBeenCalledTimes(1);
+
+      journey.dispose();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origInnerH });
+      if (origScrollYDesc) Object.defineProperty(window, 'scrollY', origScrollYDesc);
+      if (origPageYDesc) Object.defineProperty(window, 'pageYOffset', origPageYDesc);
+    }
+  });
+
+  it('prevents Hero gate from ever overlapping Epilogue after scroll-restored reloads', () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const repoRoot = path.resolve(here, '../..');
+    const prologueCss = fs.readFileSync(path.join(repoRoot, 'src/styles/prologue.css'), 'utf8');
+    const epilogueCss = fs.readFileSync(
+      path.join(repoRoot, 'src/styles/epilogue-shichen.css'),
+      'utf8',
+    );
+    const baseHudCss = fs.readFileSync(path.join(repoRoot, 'src/styles/base-hud.css'), 'utf8');
+    const mainTs = fs.readFileSync(path.join(repoRoot, 'src/app/main.ts'), 'utf8');
+
+    const gateZ = Number(prologueCss.match(/\.gate-layer\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+    const epilogueZ = Number(
+      epilogueCss.match(/\.epilogue-section\s*\{[^}]*z-index:\s*(\d+)/)?.[1],
+    );
+    const heroZ = Number(prologueCss.match(/\.hero-veil\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+
+    expect(gateZ).toBeGreaterThan(epilogueZ);
+    expect(gateZ).toBeLessThan(heroZ);
+    expect(prologueCss).toContain('body.locked #openingTrack');
+    expect(prologueCss).toContain('body.locked #epilogueSection');
+    expect(prologueCss).toContain('body.interlude-active #epilogueSection');
+    expect(baseHudCss).toContain('html:has(body.locked)');
+    expect(mainTs).toContain("history.scrollRestoration = 'manual'");
+  });
+
+  it('disposes PMREMGenerator and fallback RT once Dawn and Sunrise HDRIs complete, and avoids onBeforeCompile key collisions', () => {
+    const callbacks = new Map<string, (tex: THREE.DataTexture) => void>();
+    const mockLoader: HdrLoaderLike = {
+      load(url, onLoad) {
+        callbacks.set(url, onLoad);
+      },
+    };
+    const fallbackDispose = vi.fn();
+    const dawnDispose = vi.fn();
+    const sunriseDispose = vi.fn();
+    const pmremDispose = vi.fn();
+    const mockPmrem: PmremGeneratorLike = {
+      fromScene: vi.fn(
+        () =>
+          ({
+            texture: new THREE.Texture(),
+            dispose: fallbackDispose,
+          }) as unknown as THREE.WebGLRenderTarget,
+      ),
+      fromEquirectangular: vi.fn(
+        (hdr) =>
+          ({
+            texture: new THREE.Texture(),
+            dispose: hdr.name === 'sunrise' ? sunriseDispose : dawnDispose,
+          }) as unknown as THREE.WebGLRenderTarget,
+      ),
+      compileEquirectangularShader: vi.fn(),
+      dispose: pmremDispose,
+    };
+
+    const scene = new THREE.Scene();
+    const ibl = createIblManager({
+      renderer: {} as THREE.WebGLRenderer,
+      scene,
+      hdrLoader: mockLoader,
+      createPmremGenerator: () => mockPmrem,
+    });
+    ibl.ensureFallbackIbl();
+    ibl.ensureDawnHdri();
+    ibl.ensureSunriseHdri();
+    expect(pmremDispose).not.toHaveBeenCalled();
+
+    const dawnHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    dawnHdr.name = 'dawn';
+    callbacks.get(DAWN_HDRI_URL)?.(dawnHdr);
+    expect(fallbackDispose).toHaveBeenCalledTimes(1);
+    expect(pmremDispose).not.toHaveBeenCalled();
+
+    const sunriseHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    sunriseHdr.name = 'sunrise';
+    callbacks.get(SUNRISE_HDRI_URL)?.(sunriseHdr);
+    expect(pmremDispose).toHaveBeenCalledTimes(1);
+    ibl.dispose();
+
+    // Two distinct onBeforeCompile callbacks with identical source string length must both compile
+    const matA = new THREE.MeshStandardMaterial();
+    matA.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '/* AAA */');
+    };
+    const matB = new THREE.MeshStandardMaterial();
+    matB.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '/* BBB */');
+    };
+    expect(String(matA.onBeforeCompile).length).toBe(String(matB.onBeforeCompile).length);
+    const compileScene = new THREE.Scene();
+    compileScene.add(
+      new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matA),
+      new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matB),
+    );
+    const warmupTargets = scheduleBackgroundWarmup({
+      renderer: null,
+      scene: compileScene,
+      camera: new THREE.PerspectiveCamera(),
+    });
+    expect(warmupTargets.isDone()).toBe(true);
+    const visibleTargets = (async () => {
+      const { collectVisibleWarmupTargets } = await import('./preloader');
+      return collectVisibleWarmupTargets(compileScene);
+    })();
+    return visibleTargets.then((res) => {
+      expect(res.compileTargets).toHaveLength(2);
+      matA.dispose();
+      matB.dispose();
+    });
+  });
+
+  it('defers HUD quiet-zone layout reads out of pointermove into rAF update()', () => {
+    document.body.innerHTML = `
+      <div id="baguaCursor">
+        <div id="bgCore"><svg></svg></div>
+        <div id="bgRing"><svg></svg></div>
+        <div id="bgPulse"></div>
+      </div>
+      <div class="top-bar"><div class="top-actions"></div></div>
+    `;
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('hover: hover'),
+      media: q,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const computedSpy = vi.spyOn(window, 'getComputedStyle');
+    const store = createAppStore();
+    store.state.runtime.entered = true;
+    const cursor = createBaguaCursorController({ store });
+
+    const moveEv = new Event('pointermove') as PointerEvent;
+    Object.defineProperty(moveEv, 'pointerType', { value: 'mouse' });
+    Object.defineProperty(moveEv, 'clientX', { value: 120 });
+    Object.defineProperty(moveEv, 'clientY', { value: 120 });
+    window.dispatchEvent(moveEv);
+
+    expect(computedSpy).not.toHaveBeenCalled();
+    cursor.dispose();
+    computedSpy.mockRestore();
+  });
+
+  it('ignores stale HDRI onLoad and onError callbacks from an older WebGL context generation', () => {
+    const loads: Array<{
+      url: string;
+      onLoad: (hdr: THREE.DataTexture) => void;
+      onError?: (err: unknown) => void;
+    }> = [];
+    const mockLoader: HdrLoaderLike = {
+      load: (url, onLoad, _onProgress, onError) => {
+        loads.push({ url, onLoad, onError });
+      },
+    };
+    const pmremDisposes: Array<ReturnType<typeof vi.fn>> = [];
+    const fallbackDisposes: Array<ReturnType<typeof vi.fn>> = [];
+    const createPmrem = (): PmremGeneratorLike => {
+      const pDispose = vi.fn();
+      pmremDisposes.push(pDispose);
+      return {
+        fromScene: vi.fn(() => {
+          const fDispose = vi.fn();
+          fallbackDisposes.push(fDispose);
+          return {
+            texture: new THREE.Texture(),
+            dispose: fDispose,
+          } as unknown as THREE.WebGLRenderTarget;
+        }),
+        fromEquirectangular: vi.fn(
+          () =>
+            ({
+              texture: new THREE.Texture(),
+              dispose: vi.fn(),
+            }) as unknown as THREE.WebGLRenderTarget,
+        ),
+        compileEquirectangularShader: vi.fn(),
+        dispose: pDispose,
+      };
+    };
+
+    const scene = new THREE.Scene();
+    const ibl = createIblManager({
+      renderer: {} as THREE.WebGLRenderer,
+      scene,
+      hdrLoader: mockLoader,
+      createPmremGenerator: createPmrem,
+    });
+
+    // Generation 1 kicks off both HDRIs
+    ibl.ensureDawnHdri();
+    ibl.ensureSunriseHdri();
+    expect(loads).toHaveLength(2);
+    const [gen1Dawn, gen1Sunrise] = loads;
+
+    // Context restore increments generation to 2 and restarts HDRI loads
+    ibl.rebuildAfterContextRestore();
+    expect(loads).toHaveLength(4);
+    expect(ibl.isDawnReady()).toBe(false);
+    expect(ibl.isSunriseReady()).toBe(false);
+
+    // Late-arriving Generation 1 callbacks (both success & error) must NOT poison Generation 2
+    const staleHdr = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    const staleHdrDispose = vi.spyOn(staleHdr, 'dispose');
+    gen1Dawn!.onLoad(staleHdr);
+    gen1Sunrise!.onError?.(new Error('aborted'));
+
+    expect(staleHdrDispose).toHaveBeenCalledTimes(1);
+    expect(ibl.isDawnReady()).toBe(false);
+    expect(ibl.isSunriseReady()).toBe(false);
+    expect(pmremDisposes[1]).not.toHaveBeenCalled();
+    expect(fallbackDisposes[1]).not.toHaveBeenCalled();
+
+    ibl.dispose();
   });
 });

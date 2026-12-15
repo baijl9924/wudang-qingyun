@@ -601,6 +601,37 @@ export function playSummitCloudBreakClimax(state: AudioEngineInternalState): voi
   });
 }
 
+const MOUNTAIN_BIRD_MOTIFS: ReadonlyArray<
+  ReadonlyArray<{
+    readonly dt: number;
+    readonly f0: number;
+    readonly f1: number;
+    readonly dur: number;
+    readonly g: number;
+  }>
+> = [
+  [
+    { dt: 0.0, f0: 2920, f1: 3680, dur: 0.12, g: 0.036 },
+    { dt: 0.16, f0: 3420, f1: 2740, dur: 0.16, g: 0.032 },
+    { dt: 0.38, f0: 3060, f1: 3820, dur: 0.14, g: 0.028 },
+  ],
+  [
+    { dt: 0.0, f0: 2580, f1: 3340, dur: 0.15, g: 0.034 },
+    { dt: 0.22, f0: 3180, f1: 2480, dur: 0.18, g: 0.03 },
+  ],
+  [
+    { dt: 0.0, f0: 3180, f1: 3920, dur: 0.09, g: 0.03 },
+    { dt: 0.12, f0: 3360, f1: 4080, dur: 0.09, g: 0.033 },
+    { dt: 0.25, f0: 3780, f1: 2960, dur: 0.16, g: 0.029 },
+    { dt: 0.46, f0: 2880, f1: 3520, dur: 0.13, g: 0.024 },
+  ],
+  [
+    { dt: 0.0, f0: 3560, f1: 2840, dur: 0.14, g: 0.032 },
+    { dt: 0.19, f0: 2720, f1: 3480, dur: 0.13, g: 0.035 },
+    { dt: 0.37, f0: 3360, f1: 2620, dur: 0.17, g: 0.026 },
+  ],
+];
+
 function playMountainBirdCall(state: AudioEngineInternalState, pan = 0.45): void {
   if (!state.ctx || !state.soundOn || !state.nodes.sfxBus) return;
   try {
@@ -613,25 +644,26 @@ function playMountainBirdCall(state: AudioEngineInternalState, pan = 0.45): void
       nodes.push(panner);
     }
     const targetDest = panner ?? state.nodes.sfxBus;
-    const notes = [
-      { dt: 0.0, f0: 2920, f1: 3680, dur: 0.12, g: 0.036 },
-      { dt: 0.16, f0: 3420, f1: 2740, dur: 0.16, g: 0.032 },
-      { dt: 0.38, f0: 3060, f1: 3820, dur: 0.14, g: 0.028 },
-    ];
+    const step = state.ecoStep;
+    const motif = MOUNTAIN_BIRD_MOTIFS[step % MOUNTAIN_BIRD_MOTIFS.length]!;
+    const pitchScale = (0.9 + ((step * 0.073) % 0.18)) * (0.97 + Math.random() * 0.06);
+    const tempoScale = 0.92 + ((step * 0.059) % 0.16);
     let lastOsc: AudioScheduledSourceLike | null = null;
-    for (const nt of notes) {
+    for (const nt of motif) {
+      const startAt = t0 + nt.dt * tempoScale;
+      const dur = nt.dur * tempoScale;
       const osc = ctx.createOscillator();
       const eg = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(nt.f0, t0 + nt.dt);
-      osc.frequency.exponentialRampToValueAtTime(nt.f1, t0 + nt.dt + nt.dur);
-      eg.gain.setValueAtTime(EPS_FLOOR, t0 + nt.dt);
-      eg.gain.linearRampToValueAtTime(nt.g, t0 + nt.dt + nt.dur * 0.32);
-      eg.gain.exponentialRampToValueAtTime(EPS_FLOOR, t0 + nt.dt + nt.dur);
+      osc.frequency.setValueAtTime(nt.f0 * pitchScale, startAt);
+      osc.frequency.exponentialRampToValueAtTime(nt.f1 * pitchScale, startAt + dur);
+      eg.gain.setValueAtTime(EPS_FLOOR, startAt);
+      eg.gain.linearRampToValueAtTime(nt.g, startAt + dur * 0.32);
+      eg.gain.exponentialRampToValueAtTime(EPS_FLOOR, startAt + dur);
       osc.connect(eg);
       eg.connect(targetDest);
-      osc.start(t0 + nt.dt);
-      osc.stop(t0 + nt.dt + nt.dur + 0.02);
+      osc.start(startAt);
+      osc.stop(startAt + dur + 0.02);
       nodes.push(osc, eg);
       lastOsc = osc;
     }
@@ -760,15 +792,30 @@ export function tickMountainEcology(
 
   const side = state.ecoStep % 2 === 0 ? 1 : -1;
   if (altitudeM < 720 || currentP < 0.35) {
+    // Act 1 Taizipo: varied mountain songbird phrases
     playMountainBirdCall(state, side * 0.5);
   } else if (altitudeM < 940 || currentP < 0.55) {
+    // Act 2 Zixiao Plaza: distant temple muyu & cliffside birds (muted inside hall)
     if (hallMix > 0.45) return;
     if (state.ecoStep % 2 === 0) playDistantTempleMuyu(state, side * 0.48);
     else playMountainBirdCall(state, side * 0.54);
-  } else if (altitudeM < 1600 || currentP < 0.88) {
+  } else if (altitudeM < 1590 || currentP < 0.82) {
+    // Act 3 Nanyan & Three Heaven Gates: pine canyon wind & subtle cliff bird (ZERO summit cranes here!)
     if (state.ecoStep % 2 === 0) playPineSwell(state, side);
-    else playCraneCall(state, { pan: side * 0.52, intensity: 0.3 });
+    else if (altitudeM < 1320) playMountainBirdCall(state, side * 0.54);
+    else playPineSwell(state, -side);
+  } else if (currentP < 0.92) {
+    // Act 4 Cool Twilight & Starfall Recall: hushed alpine wind & sparse harmonic (respect twilight crane suppression!)
+    if (state.ecoStep % 2 === 0) playPineSwell(state, side);
+    else {
+      playGuqinHarmonicNote(state, side > 0 ? 880.0 : 587.33, {
+        gain: 0.055,
+        pan: side * 0.46,
+        dur: 3.6,
+      });
+    }
   } else if (state.ecoStep % 2 === 0) {
+    // Act 4 Sunlit Golden Summit: ceremonial temple bell & guqin harmonics (spatial crane calls owned by act4-jinding.ts)
     playTempleBell(state, {
       gain: 0.15,
       rate: PENTATONIC_RATES.BELL_D3,

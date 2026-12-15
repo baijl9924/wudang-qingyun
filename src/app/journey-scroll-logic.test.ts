@@ -9,8 +9,10 @@ import {
   EPILOGUE_PAUSE_FRAC,
   INSPECT_WHEEL_EXIT_COOLDOWN_MS,
   INSPECT_WHEEL_EXIT_MIN_DELTA,
+  POSTCARD_EPILOGUE_SEAM_RATIO,
   SUMMIT_FINALE_TRIGGER_MAX_P,
   SUMMIT_FINALE_TRIGGER_P,
+  computePostcardEpilogueSeamY,
   computeSummitTriggerPolicy,
   decideScrollTriggerUpdate,
   decideTouchMoveAction,
@@ -19,6 +21,7 @@ import {
   getSealScrollY,
   normalizeWheelDeltaY,
   selectTopArtworkFromDwell,
+  shouldAdvanceToEpilogueSeamAfterPostcard,
   shouldCaptureSummitTouch,
   shouldStartEpilogueLoad,
 } from './journey-scroll-logic';
@@ -604,6 +607,80 @@ describe('src/app/journey-scroll-logic — summit & epilogue transitions', () =>
           force: true,
         }),
       ).toBe(true);
+    });
+  });
+
+  describe('computePostcardEpilogueSeamY & shouldAdvanceToEpilogueSeamAfterPostcard', () => {
+    it('lands in the active Epilogue seam with the 3D Golden Hall still live across desktop & mobile heights', () => {
+      for (const viewportHeight of [680, 720, 900, 1080, 844]) {
+        const trackHeight = viewportHeight * 26;
+        const maxScroll = trackHeight - viewportHeight;
+        const seamY = computePostcardEpilogueSeamY({
+          maxScroll,
+          viewportHeight,
+          epilogueOffsetTop: trackHeight,
+        });
+        expect(seamY).toBeGreaterThan(maxScroll);
+        expect(seamY).toBeLessThan(trackHeight);
+        expect(seamY - maxScroll).toBeGreaterThanOrEqual(
+          Math.round(viewportHeight * POSTCARD_EPILOGUE_SEAM_RATIO) - 1,
+        );
+
+        const phase = evaluateEpilogueScrollPhase({
+          scrollY: seamY,
+          maxScroll,
+          viewportHeight,
+          currentP: SEAL,
+          targetP: SEAL,
+          inEpilogue: true,
+          hasEpilogueTransition: false,
+          hasActiveScrollTween: false,
+          locked: false,
+          lastSyncedScrollY: seamY,
+          hasEpilogueVisualResidue: true,
+        });
+        expect(phase.kind).toBe('epilogue-fade');
+        if (phase.kind === 'epilogue-fade') {
+          expect(phase.enteredFull).toBe(true);
+          expect(phase.epiloguePaused).toBe(false);
+          expect(phase.hudAlpha).toBe(0);
+          expect(1 - phase.frac).toBeGreaterThan(0.5);
+          expect(1 - phase.frac).toBeLessThan(0.75);
+        }
+      }
+    });
+
+    it('advances only when closing a postcard obtained at the summit, never when already in Epilogue', () => {
+      const base = {
+        disposed: false,
+        entered: true,
+        interludeActive: false,
+        inEpilogue: false,
+        fromSealBloom: true,
+        currentP: SEAL,
+      };
+      expect(shouldAdvanceToEpilogueSeamAfterPostcard(base)).toBe(true);
+      expect(
+        shouldAdvanceToEpilogueSeamAfterPostcard({
+          ...base,
+          fromSealBloom: false,
+          currentP: SUMMIT_FINALE_TRIGGER_P,
+        }),
+      ).toBe(true);
+      expect(
+        shouldAdvanceToEpilogueSeamAfterPostcard({
+          ...base,
+          fromSealBloom: false,
+          currentP: SUMMIT_FINALE_TRIGGER_P - 0.01,
+        }),
+      ).toBe(false);
+      // Already inside Epilogue (e.g., opened from Epilogue poem/footer/3D shop) -> never yank backwards
+      expect(shouldAdvanceToEpilogueSeamAfterPostcard({ ...base, inEpilogue: true })).toBe(false);
+      expect(shouldAdvanceToEpilogueSeamAfterPostcard({ ...base, entered: false })).toBe(false);
+      expect(shouldAdvanceToEpilogueSeamAfterPostcard({ ...base, interludeActive: true })).toBe(
+        false,
+      );
+      expect(shouldAdvanceToEpilogueSeamAfterPostcard({ ...base, disposed: true })).toBe(false);
     });
   });
 });

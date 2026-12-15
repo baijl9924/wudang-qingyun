@@ -8,7 +8,7 @@ export interface AppEventMap {
   'journey:replay-requested': undefined;
   'journey:jump-requested': {
     targetP: number;
-    source: 'ruler' | 'route-btn' | 'keyboard' | 'epilogue';
+    source: 'ruler' | 'keyboard' | 'epilogue';
   };
   'journey:key-step': {
     direction: 1 | -1;
@@ -23,7 +23,6 @@ export interface AppEventMap {
   'inspect:opened': { target: InspectTarget };
   'inspect:closed': undefined;
   'inspect:beams-toggled': { exploded: boolean };
-  'water:ripple': { terraceIdx: number; x: number; z: number; strength: number };
   'wonder:unlocked': { id: string };
   'foley:play': { type: string; x?: number; z?: number; gain?: number; rate?: number };
   'seal:charge-updated': { charge: number };

@@ -175,7 +175,7 @@ export interface LiveCutFrameArgs {
  * and mirror water uniforms) cleanly across `'zixiao' | 'summit' | 'xuanyue'`.
  */
 export interface LiveCutPort {
-  ensureReady?: () => void;
+  ensureReady?: (mode?: CinemaLiveCutMode) => void;
   prepareFrame: (args: LiveCutFrameArgs) => void;
   restoreFrame: (mode: CinemaLiveCutMode) => void;
 }
@@ -207,7 +207,7 @@ export interface Cinema3DCutCurveSample {
 export type Cut3CurveSample = Cinema3DCutCurveSample;
 
 export interface Cinema3DCutRenderer {
-  warm(): void;
+  warm(mode?: CinemaLiveCutMode): void;
   renderCut(args: Cinema3DCutRenderArgs): THREE.Texture | null;
   dispose(): void;
 }
@@ -223,6 +223,7 @@ export interface PrologueDirectorOptions {
   readonly audioPort?: PrologueAudioPort | null;
   readonly gateLayer?: HTMLElement | null;
   readonly prefersReduced?: boolean;
+  readonly matchPostFx?: boolean;
   readonly manifestUrl?: string;
   readonly shots?: readonly PrologueShot[] | null;
   readonly onReveal3D?: () => void;

@@ -1,6 +1,15 @@
 import * as THREE from 'three';
+import { notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
-import { onMingArchKitReady } from '../craft/ming-arch-kit';
+import type { PointLightPool } from '../craft/point-light-pool';
+import {
+  createActs34PropBuilders,
+  type AddBoxOptions,
+  type KarstCragSpec,
+  type PlaqueStyleOptions,
+} from './acts34-procedural-props';
+
+export type { AddBoxOptions, KarstCragSpec, PlaqueStyleOptions };
 
 export interface MingXieshanRoofPart {
   readonly geometry: THREE.BufferGeometry;
@@ -33,6 +42,7 @@ export interface Acts34MaterialsPort {
   readonly glazedEaveMats?: THREE.Material | readonly THREE.Material[] | null;
   readonly bluestoneMaps?: unknown;
   readonly fogColor?: THREE.Color | THREE.ColorRepresentation | null;
+  readonly pointLightPool?: PointLightPool | null;
 }
 
 export interface Acts34CurvedArchRoofOptions {
@@ -75,37 +85,6 @@ export interface DeferredTexOptions {
   readonly wrapS?: THREE.Wrapping;
   readonly wrapT?: THREE.Wrapping;
   readonly anisotropy?: number;
-}
-
-export interface KarstCragSpec {
-  readonly cx: number;
-  readonly cz: number;
-  readonly rx: number;
-  readonly rz: number;
-  readonly yTop: number;
-  readonly yBot: number;
-  readonly segs?: number;
-  readonly tiers?: number;
-  readonly seed?: number;
-  readonly taperPow?: number;
-  readonly rectPow?: number;
-  readonly skewX?: number;
-  readonly skewZ?: number;
-}
-
-export interface AddBoxOptions {
-  readonly castShadow?: boolean;
-  readonly receiveShadow?: boolean;
-  readonly rotX?: number;
-  readonly rotY?: number;
-  readonly rotZ?: number;
-}
-
-export interface PlaqueStyleOptions {
-  readonly bg?: string;
-  readonly border?: string;
-  readonly fg?: string;
-  readonly subFg?: string;
 }
 
 export interface PanoramicPhotoOptions {
@@ -156,6 +135,7 @@ export interface Acts34SharedCraft {
   readonly timberMat: THREE.Material | null | undefined;
   readonly glazedEaveMats: THREE.Material | THREE.Material[] | null | undefined;
   readonly bluestoneMaps: unknown;
+  readonly pointLightPool: PointLightPool | null;
   readonly baseFogColor: THREE.Color;
   readonly glazedTileMat: THREE.Material;
   readonly gildedHairlineMat: THREE.MeshStandardMaterial;
@@ -195,6 +175,7 @@ export interface Acts34SharedCraft {
   ensureAct3CraftTexturesLoaded(): void;
   onMingXieshanRoofReady(cb: (kit: MingXieshanRoofKit) => void): void;
   addSculptedKarstCrag(parent: THREE.Object3D, spec: KarstCragSpec): THREE.Mesh;
+  addMergedKarstCrags(parent: THREE.Object3D, specs: readonly KarstCragSpec[]): THREE.Mesh | null;
   addBox(
     parent: THREE.Object3D,
     w: number,
@@ -215,6 +196,7 @@ export interface Acts34SharedCraft {
     onPost?: boolean,
     wallMountSide?: number,
     parent?: THREE.Object3D,
+    wallFaceX?: number,
   ): THREE.Group;
   makePanoramicPhotoMat(tex: THREE.Texture, options?: PanoramicPhotoOptions): THREE.ShaderMaterial;
   makeCutoutCliffMat(tex: THREE.Texture, options?: CutoutCliffOptions): THREE.ShaderMaterial;
@@ -368,8 +350,6 @@ export function createActs34SharedCraft({
     (redShaderU?.uMap?.value as THREE.Texture | undefined) ?? plasterFallbackDiff;
   const act3PlasterNor =
     (redShaderU?.uNorMap?.value as THREE.Texture | undefined) ?? rockFallbackNor;
-  const act3PlasterRough =
-    (redShaderU?.uRoughMap?.value as THREE.Texture | undefined) ?? roughFallbackTex;
 
   const tileStd = glazedTileMat as THREE.MeshPhysicalMaterial;
 
@@ -460,7 +440,10 @@ export function createActs34SharedCraft({
         void main() {
           vec3 N0 = normalize(vN);
           vec3 an = abs(N0);
-          vec3 tw = pow(an, vec3(5.0));
+          vec3 an2 = an * an;
+          vec3 tw = an2 * an2 * an;
+          tw /= max(tw.x + tw.y + tw.z, 0.0001);
+          tw = max(tw - 0.02, 0.0);
           tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
           // Per-step world-Z random UV offset on Stairway 3 eliminates ALL repeating vertical stripes across steps!
@@ -472,22 +455,30 @@ export function createActs34SharedCraft({
             aHash(vec2(stepIdx, 7.91)) * 3.7
           ) * onStair3;
 
-          vec2 uvX = vW.zy * uUvScale;
-          vec2 uvY = vW.xz * uUvScale + stepJitter;
-          vec2 uvZ = vW.xy * uUvScale + vec2(stepJitter.x, 0.0);
-
-          vec3 tx = texture2D(uMap, uvX).rgb * tw.x
-                  + texture2D(uMap, uvY).rgb * tw.y
-                  + texture2D(uMap, uvZ).rgb * tw.z;
-          vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
-          vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
-          vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
-          vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
-                            + vec3(nY.x, 0.0, nY.y) * tw.y
-                            + vec3(nZ.x, nZ.y, 0.0) * tw.z;
-          float rough = texture2D(uRoughMap, uvX).r * tw.x
-                      + texture2D(uRoughMap, uvY).r * tw.y
-                      + texture2D(uRoughMap, uvZ).r * tw.z;
+          vec3 tx = vec3(0.0);
+          vec3 worldPerturb = vec3(0.0);
+          float rough = 0.0;
+          if (tw.x > 0.0) {
+            vec2 uvX = vW.zy * uUvScale;
+            tx += texture2D(uMap, uvX).rgb * tw.x;
+            vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
+            worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
+            rough += texture2D(uRoughMap, uvX).r * tw.x;
+          }
+          if (tw.y > 0.0) {
+            vec2 uvY = vW.xz * uUvScale + stepJitter;
+            tx += texture2D(uMap, uvY).rgb * tw.y;
+            vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
+            worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
+            rough += texture2D(uRoughMap, uvY).r * tw.y;
+          }
+          if (tw.z > 0.0) {
+            vec2 uvZ = vW.xy * uUvScale + vec2(stepJitter.x, 0.0);
+            tx += texture2D(uMap, uvZ).rgb * tw.z;
+            vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
+            worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
+            rough += texture2D(uRoughMap, uvZ).r * tw.z;
+          }
           vec3 N = normalize(N0 + worldPerturb * uBumpGain);
 
           // Organic multi-scale stone block tonal variation (pure photographed ashlar — ZERO synthetic repeating grid bars!)
@@ -595,8 +586,8 @@ export function createActs34SharedCraft({
           // Tight localized fiery ember-amber lantern light pools (keeps foreground arch jambs cool weathered charcoal — ZERO mustard-tan wash!)
           vec3 dE1 = vW - vec3(-3.04, 14.12, -170.56);
           vec3 dE2 = vW - vec3( 3.04, 14.12, -170.56);
-          vec3 dS1 = vW - vec3(-2.92, 16.87, -183.10);
-          vec3 dS2 = vW - vec3( 2.92, 16.87, -183.10);
+          vec3 dS1 = vW - vec3(-3.84, 18.25, -182.96);
+          vec3 dS2 = vW - vec3( 3.84, 18.25, -182.96);
           vec3 dY1 = vW - vec3(-4.38, 10.22, -162.65);
           vec3 dY2 = vW - vec3( 4.38, 10.22, -162.65);
           float eLampTight = exp(-dot(dE1, dE1) * 2.15) + exp(-dot(dE2, dE2) * 2.15);
@@ -662,7 +653,6 @@ export function createActs34SharedCraft({
     uniforms: {
       uMap: { value: act3PlasterDiff },
       uNorMap: { value: act3PlasterNor },
-      uRoughMap: { value: act3PlasterRough },
       uFogColor: { value: baseFogColor.clone() },
       uFogDensity: { value: 0.0042 },
     },
@@ -679,7 +669,6 @@ export function createActs34SharedCraft({
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap;
       uniform sampler2D uNorMap;
-      uniform sampler2D uRoughMap;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       varying vec3 vW;
@@ -708,23 +697,33 @@ export function createActs34SharedCraft({
       void main() {
         vec3 N0 = normalize(vN);
         vec3 an = abs(N0);
-        vec3 tw = pow(an, vec3(5.0));
+        vec3 an2 = an * an;
+        vec3 tw = an2 * an2 * an;
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
+        tw = max(tw - 0.02, 0.0);
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
         float uvScale = 0.38;
-        vec2 uvX = vW.zy * uvScale;
-        vec2 uvY = vW.xz * uvScale;
-        vec2 uvZ = vW.xy * uvScale;
-
-        vec3 tx = texture2D(uMap, uvX).rgb * tw.x
-                + texture2D(uMap, uvY).rgb * tw.y
-                + texture2D(uMap, uvZ).rgb * tw.z;
-        vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
-        vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
-        vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
-        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
-                          + vec3(nY.x, 0.0, nY.y) * tw.y
-                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec3 tx = vec3(0.0);
+        vec3 worldPerturb = vec3(0.0);
+        if (tw.x > 0.0) {
+          vec2 uvX = vW.zy * uvScale;
+          tx += texture2D(uMap, uvX).rgb * tw.x;
+          vec3 nX = texture2D(uNorMap, uvX).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
+        }
+        if (tw.y > 0.0) {
+          vec2 uvY = vW.xz * uvScale;
+          tx += texture2D(uMap, uvY).rgb * tw.y;
+          vec3 nY = texture2D(uNorMap, uvY).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
+        }
+        if (tw.z > 0.0) {
+          vec2 uvZ = vW.xy * uvScale;
+          tx += texture2D(uMap, uvZ).rgb * tw.z;
+          vec3 nZ = texture2D(uNorMap, uvZ).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        }
         vec3 N = normalize(N0 + worldPerturb * 1.15);
 
         vec2 pUv = an.x > an.z ? vW.zy : vW.xy;
@@ -808,8 +807,8 @@ export function createActs34SharedCraft({
         vec3 eR = vW - vec3( 3.04, 14.12, -170.56);
         float eGlow = (exp(-dot(eL, eL) * 1.45) + exp(-dot(eR, eR) * 1.45)) * 0.96
                     + (1.0 / (1.0 + dot(eL, eL) * 5.2) + 1.0 / (1.0 + dot(eR, eR) * 5.2)) * 0.62;
-        vec3 sL = vW - vec3(-2.92, 16.87, -183.10);
-        vec3 sR = vW - vec3( 2.92, 16.87, -183.10);
+        vec3 sL = vW - vec3(-3.84, 18.25, -182.96);
+        vec3 sR = vW - vec3( 3.84, 18.25, -182.96);
         float sGlow = (exp(-dot(sL, sL) * 2.35) + exp(-dot(sR, sR) * 2.35)) * 0.94
                     + (1.0 / (1.0 + dot(sL, sL) * 6.5) + 1.0 / (1.0 + dot(sR, sR) * 6.5)) * 0.55;
         vec3 g1 = vW - vec3(5.55, 12.65, -143.8);
@@ -1266,6 +1265,8 @@ export function createActs34SharedCraft({
         vec3 col = mix(edgeAmber, midGold, smoothstep(0.08, 0.62, candleHeart));
         col = mix(col, hotFlame, smoothstep(0.58, 0.96, candleHeart));
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -1319,6 +1320,7 @@ export function createActs34SharedCraft({
         tex.anisotropy = anisotropy;
         tex.needsUpdate = true;
         entry.tex = tex;
+        notifySanctuaryWarmup(tex);
         for (const fn of entry.listeners) fn(tex);
         entry.listeners.length = 0;
       },
@@ -1396,7 +1398,7 @@ export function createActs34SharedCraft({
      & sharp ax-cut Song 斧劈皴 faceted rock spires harmonized 1:1 with Act 2 Zixiao Floating Island!
      -------------------------------------------------------------------------- */
   const karstCliffMat = new THREE.ShaderMaterial({
-    transparent: true,
+    transparent: false,
     depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
@@ -1444,23 +1446,33 @@ export function createActs34SharedCraft({
         // Crisp Song 斧劈皴 chiseled angular rock facet normals + world-space triplanar Scharr normal relief!
         vec3 N0 = normalize(vN);
         vec3 an = abs(N0);
-        vec3 tw = pow(an, vec3(5.0));
+        vec3 an2 = an * an;
+        vec3 tw = an2 * an2 * an;
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
+        tw = max(tw - 0.02, 0.0);
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
         float rs = 0.22;
-        vec2 uvX = vW.zy * rs;
-        vec2 uvY = vW.xz * rs;
-        vec2 uvZ = vW.xy * rs;
-
-        vec3 rockTex = texture2D(uRockMap, uvX).rgb * tw.x
-                     + texture2D(uRockMap, uvY).rgb * tw.y
-                     + texture2D(uRockMap, uvZ).rgb * tw.z;
-        vec3 nX = texture2D(uRockNor, uvX).rgb * 2.0 - 1.0;
-        vec3 nY = texture2D(uRockNor, uvY).rgb * 2.0 - 1.0;
-        vec3 nZ = texture2D(uRockNor, uvZ).rgb * 2.0 - 1.0;
-        vec3 worldPerturb = vec3(0.0, nX.y, nX.x) * tw.x
-                          + vec3(nY.x, 0.0, nY.y) * tw.y
-                          + vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        vec3 rockTex = vec3(0.0);
+        vec3 worldPerturb = vec3(0.0);
+        if (tw.x > 0.0) {
+          vec2 uvX = vW.zy * rs;
+          rockTex += texture2D(uRockMap, uvX).rgb * tw.x;
+          vec3 nX = texture2D(uRockNor, uvX).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(0.0, nX.y, nX.x) * tw.x;
+        }
+        if (tw.y > 0.0) {
+          vec2 uvY = vW.xz * rs;
+          rockTex += texture2D(uRockMap, uvY).rgb * tw.y;
+          vec3 nY = texture2D(uRockNor, uvY).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nY.x, 0.0, nY.y) * tw.y;
+        }
+        if (tw.z > 0.0) {
+          vec2 uvZ = vW.xy * rs;
+          rockTex += texture2D(uRockMap, uvZ).rgb * tw.z;
+          vec3 nZ = texture2D(uRockNor, uvZ).rgb * 2.0 - 1.0;
+          worldPerturb += vec3(nZ.x, nZ.y, 0.0) * tw.z;
+        }
         vec3 N = normalize(N0 + worldPerturb * 0.64);
 
         vec3 L = normalize(uSunDir);
@@ -1502,10 +1514,8 @@ export function createActs34SharedCraft({
         vec3 cloudCol = mix(uFogColor * 0.90, vec3(0.84, 0.89, 0.94), 0.42);
 
         col = mix(col, uFogColor, distFog);
-        col = mix(col, cloudCol, rootMist * 0.88);
-        float alpha = 1.0 - smoothstep(0.66, 0.99, rootMist);
-        if (alpha < 0.03) discard;
-        gl_FragColor = vec4(col, alpha);
+        col = mix(col, cloudCol, rootMist * 0.94);
+        gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -1617,348 +1627,21 @@ export function createActs34SharedCraft({
     );
   }
 
-  function addSculptedKarstCrag(
-    parent: THREE.Object3D,
-    {
-      cx,
-      cz,
-      rx,
-      rz,
-      yTop,
-      yBot,
-      segs = 16,
-      tiers = 10,
-      seed = 1.0,
-      taperPow = 0.98,
-      rectPow = 2.0,
-      skewX = 0,
-      skewZ = 0,
-    }: KarstCragSpec,
-  ): THREE.Mesh {
-    const h = Math.max(0.5, yTop - yBot);
-    // Crisp Song 斧劈皴 angular rock prism facets (14-16 uneven polygonal faces instead of smooth 26-seg drums!)
-    const effSegs = Math.max(12, Math.min(16, segs));
-    const azFacets: Array<{ readonly ang: number; readonly rib: number }> = [];
-    for (let s = 0; s < effSegs; s++) {
-      const baseAng = (s / effSegs) * Math.PI * 2;
-      const ang = baseAng + 0.24 * ((Math.PI * 2) / effSegs) * Math.sin(s * 2.7 + seed * 3.1);
-      // Sharp triangular-wave columnar rock ribs & vertical cleft notches (bounded cleanly!)
-      const r3 =
-        1.0 -
-        2.0 * Math.abs((((((ang * 3.0) / (Math.PI * 2) + seed * 0.31) % 1.0) + 1.0) % 1.0) - 0.5);
-      const r5 =
-        1.0 -
-        2.0 * Math.abs((((((ang * 5.0) / (Math.PI * 2) - seed * 0.47) % 1.0) + 1.0) % 1.0) - 0.5);
-      const notch = Math.pow(Math.max(0.0, Math.sin(ang * 4.0 + seed * 1.7)), 4.0);
-      const rib = 1.0 + 0.16 * r3 + 0.11 * r5 - 0.18 * notch;
-      azFacets.push({ ang, rib });
-    }
-
-    const ringPts: number[][] = [];
-    const ringMeta: number[][] = [];
-    for (let ti = 0; ti <= tiers; ti++) {
-      const t = ti / tiers;
-      const yBase = yTop - h * Math.pow(t, 1.02);
-      const crownIn = ti === 0 ? 0.64 : ti === 1 ? 0.88 : 1.0;
-      const brow = 0.1 * Math.sin(Math.min(1.0, t / 0.38) * Math.PI);
-      const shelf =
-        0.11 * Math.tanh(Math.sin(t * Math.PI * 4.8 + seed * 0.7) * 3.6) * (1.0 - t * 0.42);
-      const radScale =
-        ti === 0
-          ? crownIn
-          : Math.max(0.12, (0.16 + 0.82 * Math.pow(1.0 - t, taperPow)) * crownIn + brow + shelf);
-      const pts: number[] = [];
-      const metas: number[] = [];
-      for (let s = 0; s < effSegs; s++) {
-        const facet = azFacets[s]!;
-        const { ang, rib } = facet;
-        const ca = Math.cos(ang);
-        const sa = Math.sin(ang);
-        const pExp = 2.0 + (rectPow - 2.0) * Math.max(0, 1.0 - t * 1.55);
-        const den = Math.pow(
-          Math.pow(Math.abs(ca), pExp) + Math.pow(Math.abs(sa), pExp),
-          1.0 / pExp,
-        );
-        const ux = ca / Math.max(1e-4, den);
-        const uz = sa / Math.max(1e-4, den);
-        // Ridged geological displacement strictly bounded (max <= 1.12x) for exact walkway & gate clearance!
-        const rN =
-          1.0 -
-          Math.abs(
-            Math.sin((cx + ux * rx) * 0.54 + seed + yBase * 0.78) *
-              Math.cos((cz + uz * rz) * 0.54 - seed),
-          );
-        const n = rN * rN * 2.0 - 1.0;
-        const amp = ti === 0 ? 0.05 : 0.18 * Math.sin(t * Math.PI * 0.9 + 0.14);
-        const radialF = Math.min(1.12, Math.max(0.1, radScale * rib * (1.0 + n * amp)));
-        const wx = cx + ux * rx * radialF + skewX * Math.pow(t, 1.3);
-        const wz = cz + uz * rz * radialF + skewZ * Math.pow(t, 1.3);
-        const crownDrop =
-          ti === 0 ? 0.14 + 0.2 * (0.5 + 0.5 * Math.sin(ang * 3.0 + seed * 1.3)) : 0;
-        const wy = Math.min(
-          yTop,
-          yBase - crownDrop + (ti === 0 || ti === tiers ? 0 : n * 0.28 * Math.sin(t * Math.PI)),
-        );
-        pts.push(wx, wy, wz);
-        const ao = THREE.MathUtils.clamp(0.42 + (1.0 - t) * 0.34 + n * 0.26, 0.2, 1.0);
-        const moss = ti <= 2 ? THREE.MathUtils.clamp(0.56 + n * 0.36, 0, 0.85) : 0.0;
-        const mistRaw = THREE.MathUtils.clamp((t - 0.52) / 0.46, 0, 1);
-        const mist = mistRaw * mistRaw * (3.0 - 2.0 * mistRaw);
-        metas.push(ao, moss, mist);
-      }
-      ringPts.push(pts);
-      ringMeta.push(metas);
-    }
-
-    const pos: number[] = [];
-    const meta: number[] = [];
-    type Vec3TupleMutable = [number, number, number];
-    const pushTri = (
-      a: Vec3TupleMutable,
-      b: Vec3TupleMutable,
-      c: Vec3TupleMutable,
-      ma: Vec3TupleMutable,
-      mb: Vec3TupleMutable,
-      mc: Vec3TupleMutable,
-    ): void => {
-      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      meta.push(ma[0], ma[1], ma[2], mb[0], mb[1], mb[2], mc[0], mc[1], mc[2]);
-    };
-    const gp = (ti: number, s: number): Vec3TupleMutable => {
-      const ring = ringPts[ti]!;
-      return [ring[s * 3] ?? 0, ring[s * 3 + 1] ?? 0, ring[s * 3 + 2] ?? 0];
-    };
-    const gm = (ti: number, s: number): Vec3TupleMutable => {
-      const ring = ringMeta[ti]!;
-      return [ring[s * 3] ?? 0, ring[s * 3 + 1] ?? 0, ring[s * 3 + 2] ?? 0];
-    };
-
-    for (let ti = 0; ti < tiers; ti++) {
-      for (let s = 0; s < effSegs; s++) {
-        const sn = (s + 1) % effSegs;
-        const p00 = gp(ti, s);
-        const p10 = gp(ti + 1, s);
-        const p11 = gp(ti + 1, sn);
-        const p01 = gp(ti, sn);
-        const m00 = gm(ti, s);
-        const m10 = gm(ti + 1, s);
-        const m11 = gm(ti + 1, sn);
-        const m01 = gm(ti, sn);
-        pushTri(p00, p01, p11, m00, m01, m11);
-        pushTri(p00, p11, p10, m00, m11, m10);
-      }
-    }
-    const topC: Vec3TupleMutable = [cx, yTop - 0.04, cz];
-    const topM: Vec3TupleMutable = [0.72, 0.24, 0.0];
-    const botC: Vec3TupleMutable = [cx + skewX, yBot - 0.35, cz + skewZ];
-    const botM: Vec3TupleMutable = [0.28, 0.0, 1.0];
-    for (let s = 0; s < effSegs; s++) {
-      const sn = (s + 1) % effSegs;
-      pushTri(topC, gp(0, sn), gp(0, s), topM, gm(0, sn), gm(0, s));
-      pushTri(botC, gp(tiers, s), gp(tiers, sn), botM, gm(tiers, s), gm(tiers, sn));
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('aMeta', new THREE.Float32BufferAttribute(meta, 3));
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, karstCliffMat);
-    parent.add(mesh);
-    return mesh;
-  }
-
-  /* --------------------------------------------------------------------------
-     Helper: Clean Architectural Box Mesh Builder
-     -------------------------------------------------------------------------- */
-  function addBox(
-    parent: THREE.Object3D,
-    w: number,
-    h: number,
-    d: number,
-    mat: THREE.Material | THREE.Material[],
-    x: number,
-    y: number,
-    z: number,
-    { castShadow = false, receiveShadow = false, rotX = 0, rotY = 0, rotZ = 0 }: AddBoxOptions = {},
-  ): THREE.Mesh {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    if (rotX) m.rotation.x = rotX;
-    if (rotY) m.rotation.y = rotY;
-    if (rotZ) m.rotation.z = rotZ;
-    if (castShadow) m.castShadow = true;
-    if (receiveShadow) m.receiveShadow = true;
-    parent.add(m);
-    return m;
-  }
-
-  /* --------------------------------------------------------------------------
-     Helper: Crisp Architectural Bronze Plaque (碑匾)
-     -------------------------------------------------------------------------- */
-  function makePlaqueMaterial(
-    text: string,
-    subText = '',
-    {
-      bg = '#1b2028',
-      border = '#d4af6a',
-      fg = '#f6f1e7',
-      subFg = 'rgba(212,175,106,0.78)',
-    }: PlaqueStyleOptions = {},
-  ): THREE.Material {
-    const W = 512;
-    const H = 176;
-    if (typeof document === 'undefined') return bronzeMat ?? darkBronzeMat;
-    const cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return bronzeMat ?? darkBronzeMat;
-
-    const paint = (): void => {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 4;
-      ctx.strokeRect(12, 12, W - 24, H - 24);
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(22, 22, W - 44, H - 44);
-
-      ctx.fillStyle = fg;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `600 ${text.length > 4 ? 50 : 62}px "WudangSerif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif`;
-      ctx.fillText(text, W * 0.5, subText ? H * 0.44 : H * 0.52);
-
-      if (subText) {
-        ctx.fillStyle = subFg;
-        ctx.font = '500 20px "Noto Sans SC", system-ui, sans-serif';
-        ctx.fillText(subText, W * 0.5, H * 0.77);
-      }
-    };
-
-    paint();
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready
-        .then(() => {
-          paint();
-          tex.needsUpdate = true;
-        })
-        .catch(() => {});
-    }
-
-    return new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.36,
-      metalness: 0.45,
-      emissive: 0x261d10,
-      emissiveIntensity: 0.22,
-    });
-  }
-
-  /* --------------------------------------------------------------------------
-     Helper: Minimalist Gallery Lantern / Low Bollard / Wall-Bracket Light (极简宫灯)
-     -------------------------------------------------------------------------- */
-  function buildMinimalLantern(
-    x: number,
-    y: number,
-    z: number,
-    scale = 1.0,
-    onPost = false,
-    wallMountSide = 0,
-    parent: THREE.Object3D = root,
-  ): THREE.Group {
-    const grp = new THREE.Group();
-    grp.position.set(x, y, z);
-    if (onPost) {
-      addBox(grp, 0.1 * scale, 1.05 * scale, 0.1 * scale, darkBronzeMat, 0, 0.52 * scale, 0);
-    }
-    const ly = onPost ? 1.16 * scale : 0;
-    if (wallMountSide !== 0) {
-      const wallX = wallMountSide > 0 ? 5.76 - x : -5.76 - x;
-      const reach = Math.abs(wallX);
-      addBox(
-        grp,
-        0.04 * scale,
-        0.48 * scale,
-        0.14 * scale,
-        darkBronzeMat,
-        wallX,
-        ly + 0.04 * scale,
-        0,
-      );
-      addBox(
-        grp,
-        reach + 0.04 * scale,
-        0.036 * scale,
-        0.042 * scale,
-        darkBronzeMat,
-        wallX * 0.5,
-        ly + 0.19 * scale,
-        0,
-      );
-      addBox(
-        grp,
-        reach + 0.02 * scale,
-        0.028 * scale,
-        0.036 * scale,
-        gildedHairlineMat,
-        wallX * 0.5,
-        ly - 0.16 * scale,
-        0,
-      );
-      const braceLen = Math.hypot(reach * 0.72, 0.24 * scale);
-      addBox(
-        grp,
-        braceLen,
-        0.022 * scale,
-        0.026 * scale,
-        darkBronzeMat,
-        wallX * 0.64,
-        ly + 0.05 * scale,
-        0,
-        {
-          rotZ: (wallMountSide > 0 ? 1 : -1) * Math.atan2(0.24 * scale, reach * 0.72),
-        },
-      );
-    }
-    const headFallback = new THREE.Group();
-    addBox(
-      headFallback,
-      0.28 * scale,
-      0.04 * scale,
-      0.28 * scale,
-      darkBronzeMat,
-      0,
-      ly + 0.16 * scale,
-      0,
-    );
-    addBox(headFallback, 0.18 * scale, 0.26 * scale, 0.18 * scale, amberLanternMat, 0, ly, 0);
-    addBox(
-      headFallback,
-      0.24 * scale,
-      0.04 * scale,
-      0.24 * scale,
-      gildedHairlineMat,
-      0,
-      ly - 0.15 * scale,
-      0,
-    );
-    grp.add(headFallback);
-
-    onMingArchKitReady((kit) => {
-      headFallback.visible = false;
-      const sculpted = new THREE.Group();
-      sculpted.position.y = ly + (onPost ? 0.04 * scale : 0);
-      sculpted.scale.setScalar(scale * 1.05);
-      const frameMesh = new THREE.Mesh(kit.palaceLanternFrame, darkBronzeMat);
-      const coreMesh = new THREE.Mesh(kit.palaceLanternCore, amberLanternMat);
-      sculpted.add(frameMesh, coreMesh);
-      grp.add(sculpted);
-    });
-    parent.add(grp);
-    return grp;
-  }
+  const {
+    addSculptedKarstCrag,
+    addMergedKarstCrags,
+    addBox,
+    makePlaqueMaterial,
+    buildMinimalLantern,
+  } = createActs34PropBuilders({
+    root,
+    karstCliffMat,
+    bronzeMat,
+    darkBronzeMat,
+    gildedHairlineMat,
+    amberLanternMat,
+    maxAniso: bsMaps?.diff?.anisotropy || 4,
+  });
 
   /* --------------------------------------------------------------------------
      Helper: Living Translucent Real-Photo Sanctuary Shader (通透雾融实景画境)
@@ -2291,10 +1974,13 @@ export function createActs34SharedCraft({
           float corridorFade = (uClipRightX < 500.0 ? (1.0 - smoothstep(uClipRightX - 2.6, uClipRightX, vW.x)) : 1.0)
                              * (uClipLeftX > -500.0 ? smoothstep(uClipLeftX, uClipLeftX + 2.6, vW.x) : 1.0);
           float crown = smoothstep(0.14, 0.88, vUv.y);
-          // Linear-calibrated sculptural sunlit cloud contrast (cool azure-slate base -> luminous sunlit rim!)
-          vec3 belly = mix(vec3(0.42, 0.54, 0.66), vec3(0.64, 0.50, 0.44), uWarm);
+          // Linear-calibrated sculptural sunlit cloud contrast harmonized with live act fog color!
+          vec3 baseBelly = mix(vec3(0.42, 0.54, 0.66), vec3(0.64, 0.50, 0.44), uWarm);
+          vec3 belly = mix(baseBelly, uFogColor * 0.88, 0.42);
           vec3 litTop = mix(vec3(1.04, 1.02, 0.98), vec3(1.10, 0.92, 0.66), uWarm);
           vec3 col = pow(max(s.rgb, vec3(0.001)), vec3(0.92)) * mix(belly, litTop, crown);
+          float distFog = smoothstep(22.0, 95.0, camDist) * 0.52;
+          col = mix(col, uFogColor, distFog);
           float alpha = clamp(s.a * uStrength * nearFade * faceFade * uvEdge * floorFade * corridorFade, 0.0, 0.84);
           if (alpha < 0.008) discard;
           gl_FragColor = vec4(col, alpha);
@@ -2328,6 +2014,7 @@ export function createActs34SharedCraft({
       ? [...(glazedEaveMats as readonly THREE.Material[])]
       : (glazedEaveMats as THREE.Material | null | undefined),
     bluestoneMaps,
+    pointLightPool: materials.pointLightPool ?? null,
     baseFogColor,
     glazedTileMat,
     gildedHairlineMat,
@@ -2363,6 +2050,7 @@ export function createActs34SharedCraft({
     ensureAct3CraftTexturesLoaded,
     onMingXieshanRoofReady,
     addSculptedKarstCrag,
+    addMergedKarstCrags,
     addBox,
     makePlaqueMaterial,
     buildMinimalLantern,

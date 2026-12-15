@@ -10,6 +10,7 @@ import {
   CLICK_AUDIO_COOLDOWN_SEC,
   MAX_RIPPLES,
   RAW_PAINTING_CROP,
+  REFLECTION_EXCLUDE_LAYER,
   WATER_RING_DUR,
   createMirrorWaterSystem,
   resolveAncientMirrorModeForTier,
@@ -649,5 +650,108 @@ describe('water package — createMirrorWaterSystem', () => {
     expect(sw.mirrorTerrace4.refl.material.uniforms.uReflectorActive.value).toBe(0.0);
     hw.dispose();
     sw.dispose();
+  });
+
+  it('aligns shoreAO across all 4 terraces, scales splash point clamps by uPixelRatio, and includes tonemapping/colorspace chunks', () => {
+    const water = createMirrorWaterSystem({
+      scene: new THREE.Scene(),
+      loadTex: createStubLoadTex().loadTex,
+    });
+
+    const mirrorFrag = water.mirrorTerrace4.refl.material.fragmentShader;
+    // Terrace 1 left curb (-3.70) & Nine-Bend Red Wall S-curve plinth (5.46 + sin(...) * 0.34)
+    expect(mirrorFrag).toContain('abs(vWorldPos.x - (-3.70))');
+    expect(mirrorFrag).toContain(
+      '5.46 + sin(clamp((4.0 - vWorldPos.z) / 55.0, 0.0, 1.0) * 5.654867) * 0.34',
+    );
+    // Terrace 3 Nanyan curbs (-4.12, +4.28)
+    expect(mirrorFrag).toContain('min(abs(vWorldPos.x + 4.12), abs(vWorldPos.x - 4.28))');
+    // Terrace 4 Golden Hall pedestal contact AO shifted to z = -231.0
+    expect(mirrorFrag).toContain('vec2(0.0, -231.0)');
+    expect(mirrorFrag).not.toContain('vec2(0.0, -225.2)');
+
+    // Click ring, spire, and splash shaders include tonemapping + colorspace chunks & DPR-scaled point bounds
+    const ringFrag = water.waterClickRings[0]!.mat.fragmentShader;
+    const spireFrag = (water.waterClickRings[0]!.spire.material as THREE.ShaderMaterial)
+      .fragmentShader;
+    const splashVert = water.waterSplashMat.vertexShader;
+    const splashFrag = water.waterSplashMat.fragmentShader;
+
+    for (const frag of [ringFrag, spireFrag, splashFrag]) {
+      expect(frag).toContain('#include <tonemapping_fragment>');
+      expect(frag).toContain('#include <colorspace_fragment>');
+    }
+    expect(splashVert).toContain('clamp(sz, 2.4 * uPixelRatio, 10.5 * uPixelRatio)');
+    // Smooth ripple onset prevents abrupt Act 1 entry wave shock at age = 0
+    expect(mirrorFrag).toContain('smoothstep(0.0, 0.18, age)');
+
+    water.dispose();
+  });
+
+  it('keeps the Act 1 first-entry welcome demo ripple restrained so entry water never jolts', () => {
+    vi.useFakeTimers();
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubLoadTex();
+    const loader = createStubAncientLoader();
+    const state = createRuntimeState({ simTime: 12 });
+    const water = createMirrorWaterSystem({
+      scene,
+      loadTex,
+      state,
+      isMobile: false,
+      ancientTextureLoaderFactory: loader.factory,
+    });
+
+    water.ancientMirror.scheduleFirstEntryDemo();
+    loader.resolveSuccess();
+    vi.advanceTimersByTime(480);
+
+    const ripples = water.mirrorTerrace1.refl.material.uniforms.uRipples.value;
+    const demoRipple = ripples.find((r) => r.z === 12);
+    expect(demoRipple).toBeDefined();
+    expect(demoRipple!.w).toBeGreaterThan(0.25);
+    expect(demoRipple!.w).toBeLessThanOrEqual(0.45);
+
+    water.dispose();
+    vi.useRealTimers();
+  });
+
+  it('shares one non-depth-resolving RT across all 4 terraces without disposing on terrace handoff, excludes FX from reflection layer, guards shader branches, and detaches scene nodes on dispose', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubLoadTex();
+    const water = createMirrorWaterSystem({ scene, loadTex, isMobile: false });
+
+    const sharedRt = water.mirrorTerrace1.refl.getRenderTarget();
+    expect(water.mirrorTerrace2.refl.getRenderTarget()).toBe(sharedRt);
+    expect(water.mirrorTerrace3.refl.getRenderTarget()).toBe(sharedRt);
+    expect(water.mirrorTerrace4.refl.getRenderTarget()).toBe(sharedRt);
+    expect(sharedRt.resolveDepthBuffer).toBe(false);
+    expect(sharedRt.stencilBuffer).toBe(false);
+
+    // Switching terraces never disposes the shared RT (zero terrace-handoff GPU stall)
+    const disposeSpy = vi.spyOn(sharedRt, 'dispose');
+    water.setActiveTerrace(2, -76.2);
+    water.setActiveTerrace(3, -141.6);
+    water.setActiveTerrace(4, -206.2);
+    water.setActiveTerrace(1, 5.4);
+    expect(disposeSpy).not.toHaveBeenCalled();
+
+    // Click rings, spires, and splash particles live on REFLECTION_EXCLUDE_LAYER (1), not reflection layer 0
+    expect(REFLECTION_EXCLUDE_LAYER).toBe(1);
+    expect(water.waterClickRings[0]!.mesh.layers.isEnabled(REFLECTION_EXCLUDE_LAYER)).toBe(true);
+    expect(water.waterClickRings[0]!.mesh.layers.isEnabled(0)).toBe(false);
+    expect(water.waterClickRings[0]!.spire.layers.isEnabled(REFLECTION_EXCLUDE_LAYER)).toBe(true);
+
+    // Fragment shader removes dead wFbm and guards nCapFine/subStone/ripple distance
+    const frag = water.mirrorTerrace1.refl.material.fragmentShader;
+    expect(frag).not.toContain('float wFbm(');
+    expect(frag).toContain('if (fineCapGain > 0.001)');
+    expect(frag).toContain('if (shallowMask > 0.001)');
+    expect(frag).toContain('if (d2 > maxR * maxR) continue;');
+
+    // dispose() removes all owned objects from scene
+    expect(scene.children.length).toBeGreaterThan(0);
+    water.dispose();
+    expect(scene.children.length).toBe(0);
   });
 });

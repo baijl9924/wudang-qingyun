@@ -23,12 +23,14 @@ import {
   ZIXIAO_CENSER_INFO,
   ZIXIAO_HOTSPOTS,
   isPointInTerrace1Water,
+  redWallCenterX,
   type CorridorWindow,
   type ZixiaoHotspot,
 } from '../packages/topography';
 import type { MirrorWaterSystem } from '../packages/water';
 import { createBaguaCursorController } from './bagua-cursor';
 import type { AppEventBus } from './event-bus';
+import { createFloatingLabelsController } from './floating-labels-controller';
 import type { AppStore, InspectTarget } from './store';
 
 export interface HudInspectDeps {
@@ -114,106 +116,31 @@ interface InteractableUserData {
   readonly win?: CorridorWindow;
 }
 
-interface FloatLabelNode {
-  readonly el: HTMLButtonElement;
-  readonly kind: string;
-  readonly we?: WindowEntry;
-  readonly hotspotPos?: THREE.Vector3;
-  cachedW: number;
-  cachedH: number;
-  visible: boolean;
-}
-
 type InspectMetaTuple = readonly [
   seal: string,
   idxLabel: string,
   idxNumRaw: string,
-  hintLine1: string,
-  hintLine2: string,
+  hint: string,
   actionLabel: string,
 ];
 
 const INSPECT_META: Readonly<Record<InspectKind, InspectMetaTuple>> = {
-  artifact: [
-    '构',
-    '榫卯力学原理示意',
-    '3D · 全木榫卯',
-    '点击下方可动态拆解十二道全木交错梁枋',
-    '轻滚滚轮或按 ESC 返回云道',
-    '',
-  ],
-  dragon: [
-    '香',
-    '元代绝壁石雕圣迹',
-    '实景 · 元代龙梁',
-    '绝壁岚烟渐起，近观元代悬崖雕龙石梁',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再起绝壁云烟',
-  ],
-  golden_hall: [
-    '鼎',
-    '大岳太和宫金殿',
-    '金殿 · 天柱绝顶',
-    '近观永乐铜铸鎏金重檐庑殿与金顶云海',
-    '轻滚滚轮或按 ESC 返回云道',
-    '',
-  ],
-  taiji_master: [
-    '势',
-    '云海借景 · 太极宗师',
-    '云海 · 云深见势',
-    '回望游廊左侧孤崖墨松间宗师起势，点击下方可再引云手山岚',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再观宗师云手',
-  ],
+  artifact: ['构', '榫卯力学原理示意', '3D · 全木榫卯', '', ''],
+  dragon: ['香', '元代绝壁石雕圣迹', '实景 · 元代龙梁', '', '再起绝壁云烟'],
+  golden_hall: ['鼎', '大岳太和宫金殿', '金殿 · 天柱绝顶', '', ''],
+  taiji_master: ['势', '云海借景 · 太极宗师', '云海 · 云深见势', '', '再观宗师云手'],
   taiji_cloud: [
     '极',
     '非遗武当 · 太极拨云',
     '云幕 · 太极拨云',
-    '移动八卦光标可旋开拱门云幕、感悟以柔克刚',
-    '轻滚滚轮或按 ESC 返回云道',
+    '移动光标可拨开拱门云幕',
     '轻拨太极云幕',
   ],
-  feishu: [
-    '福',
-    '红白鼯鼠 · 灵鼯掠云',
-    '生灵 · 福鼠临崖',
-    '红白鼯鼠正于南岩绝壁苍松间栖息跃翔，点击下方可再引灵鼯掠云',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再引灵鼯掠云',
-  ],
-  xuanwu: [
-    '玄',
-    '真武护山 · 玄墨龟蛇',
-    '云穹 · 玄武既济',
-    '仰观浓淡玄墨云塑龟蛇与天镜倒影水火既济',
-    '轻滚滚轮或按 ESC 返回云道',
-    '再观玄武云显',
-  ],
-  zixiao_hotspot: [
-    '殿',
-    '紫霄大殿 · 局部精赏',
-    '',
-    '已聚焦大殿建筑局部并展开高清细部实拍',
-    '左右切换殿宇三景 · 轻滚或 ESC 返回广场',
-    '重绘丹青',
-  ],
-  zixiao_censer: [
-    '鼎',
-    '紫霄崇台 · 丹墀宝鼎',
-    '广场 · 崇台宝鼎',
-    '崇台清烟徐徐升起，仰望重檐紫霄大殿',
-    '轻滚滚轮或按 ESC 返回广场',
-    '再起崇台清烟',
-  ],
-  window: [
-    '赏',
-    '武当实景鉴赏',
-    '',
-    '移动八卦光标可微倾画框并流光细察',
-    '左右键切换画窗 · 轻滚或 ESC 返回',
-    '重绘丹青',
-  ],
+  feishu: ['福', '红白鼯鼠 · 灵鼯掠云', '生灵 · 福鼠临崖', '', '再引灵鼯掠云'],
+  xuanwu: ['玄', '真武护山 · 玄墨龟蛇', '云穹 · 玄武既济', '', '再观玄武云显'],
+  zixiao_hotspot: ['殿', '紫霄大殿 · 局部精赏', '', '', '重绘丹青'],
+  zixiao_censer: ['鼎', '紫霄崇台 · 丹墀宝鼎', '广场 · 崇台宝鼎', '', '再起崇台清烟'],
+  window: ['赏', '武当实景鉴赏', '', '移动光标可微倾细察景深', '重绘丹青'],
 };
 
 const WONDER_TOAST_MAP: Readonly<Record<string, string>> = {
@@ -243,19 +170,31 @@ const KIND_ID_MAP: Readonly<Record<string, string>> = {
   zixiao_censer: ZIXIAO_CENSER_INFO.id,
 };
 
-function createFloatTagButton(titleText: string, subText: string): HTMLButtonElement {
-  const el = document.createElement('button');
-  el.type = 'button';
-  el.className = 'fl-tag';
-  el.tabIndex = -1;
-  const em = document.createElement('em');
-  em.textContent = titleText;
-  const small = document.createElement('small');
-  const dot = document.createElement('i');
-  dot.className = 'fl-dot';
-  small.append(dot, subText);
-  el.append(em, small);
-  return el;
+export interface SummitPoolBounds {
+  readonly centerZ?: number;
+  readonly rimRadius?: number;
+}
+
+/** Shared accurate water basin interior check for hover ripples and click splashes across Terraces 1-4. */
+export function isPointInTerraceWater(
+  tIdx: number,
+  x: number,
+  z: number,
+  summitPool?: SummitPoolBounds,
+): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  if (tIdx === 1) {
+    return isPointInTerrace1Water(x, z) && x > -3.7 && x < redWallCenterX(z) - 0.39;
+  }
+  if (tIdx === 2) {
+    return x > -7.0 && x < 7.0 && z < -67.5 && z > -85.3;
+  }
+  if (tIdx === 3) {
+    return x > -4.12 && x < 4.28 && z < -121.2 && z > -162.0;
+  }
+  const centerZ = summitPool?.centerZ ?? -206.2;
+  const rimR = summitPool?.rimRadius ?? 22.0;
+  return Math.hypot(x, z - centerZ) < rimR - 0.6;
 }
 
 /**
@@ -331,6 +270,7 @@ export function createHudInspectAdapter({
   let lastRippleTs = -10;
   let altWakeTimer = 0;
   let capRestTimer = 0;
+  let topBarRestTimer = 0;
   let capMorphTimer = 0;
   let wonderToastTimer = 0;
   let inspectFocusRaf = 0;
@@ -383,10 +323,29 @@ export function createHudInspectAdapter({
     inspectStage,
   });
 
+  let lastHoverTitle = '';
+  let lastHoverSub = '';
+  let lastHoverLeft = '';
+  let lastHoverTop = '';
+  let lastHoverFlip = false;
+  let lastHoverShown = false;
+
+  function setCanvasCursor(next: string): void {
+    if (!renderer.domElement || renderer.domElement.style.cursor === next) return;
+    renderer.domElement.style.cursor = next;
+  }
+
+  function hideHoverPill(): void {
+    if (!hoverPill) return;
+    if (!lastHoverShown && !hoverPill.classList.contains('show')) return;
+    lastHoverShown = false;
+    hoverPill.classList.remove('show');
+  }
+
   function clear3DHoverChrome(): void {
     state.interaction.hoveredObj = null;
-    hoverPill?.classList.remove('show');
-    if (renderer.domElement) renderer.domElement.style.cursor = 'default';
+    hideHoverPill();
+    setCanvasCursor('default');
     baguaCursor.clear();
   }
 
@@ -408,13 +367,65 @@ export function createHudInspectAdapter({
     }, 4200);
   }
 
+  function scheduleTopBarRest(): void {
+    if (!topBarEl) return;
+    clearTimeout(topBarRestTimer);
+    if (
+      !state.runtime.entered ||
+      state.runtime.inEpilogue ||
+      state.runtime.interludeActive ||
+      state.interaction.inspecting ||
+      state.route.currentP <= 0.03
+    ) {
+      topBarRestTimer = 0;
+      topBarEl.classList.remove('resting');
+      return;
+    }
+    topBarRestTimer = window.setTimeout(() => {
+      topBarRestTimer = 0;
+      if (
+        !disposed &&
+        state.runtime.entered &&
+        !state.runtime.inEpilogue &&
+        !state.runtime.interludeActive &&
+        !state.interaction.inspecting &&
+        state.route.currentP > 0.03
+      ) {
+        topBarEl.classList.add('resting');
+      }
+    }, 2800);
+  }
+
+  function wakeTopBar(): void {
+    if (!topBarEl) return;
+    topBarEl.classList.remove('resting');
+    scheduleTopBarRest();
+  }
+
+  listen(topBarEl, 'pointerenter', () => {
+    clearTimeout(topBarRestTimer);
+    topBarRestTimer = 0;
+    topBarEl?.classList.remove('resting');
+  });
+  listen(topBarEl, 'pointerleave', () => {
+    scheduleTopBarRest();
+  });
+  listen(topBarEl, 'focusin', () => {
+    clearTimeout(topBarRestTimer);
+    topBarRestTimer = 0;
+    topBarEl?.classList.remove('resting');
+  });
+  listen(topBarEl, 'focusout', () => {
+    scheduleTopBarRest();
+  });
+
   function populateInspectStage(
     info: InspectableInfo,
     { kind, winIdx = -1 }: { readonly kind: InspectKind; readonly winIdx?: number },
   ): void {
     const parts = info.title.split('·').map((s) => s.trim());
     const meta = INSPECT_META[kind] ?? INSPECT_META.window;
-    const [seal, idxLabel, idxNumRaw, hintLine1, hintLine2, actionLabel] = meta;
+    const [seal, idxLabel, idxNumRaw, hint, actionLabel] = meta;
     const totalCount = kind === 'zixiao_hotspot' ? ZIXIAO_HOTSPOTS.length : WINDOWS.length;
     const idxNum =
       idxNumRaw ||
@@ -433,14 +444,9 @@ export function createHudInspectAdapter({
     if (insIndexNumEl) insIndexNumEl.textContent = idxNum;
 
     const isAct1Win = kind === 'window' && info.actId === 'act1';
-    if (insHintEl && typeof document !== 'undefined') {
-      const h1 = isAct1Win ? '推开雕花格扇拨云见山，移动八卦光标可察 2.5D 景深' : hintLine1;
-      const h2 = isAct1Win ? '左右键切换画窗 · 轻滚或 ESC 返回' : hintLine2;
-      insHintEl.replaceChildren(
-        document.createTextNode(h1),
-        document.createElement('br'),
-        document.createTextNode(h2),
-      );
+    if (insHintEl) {
+      insHintEl.textContent = hint;
+      insHintEl.hidden = !hint;
     }
 
     const canStep = kind === 'window' || kind === 'zixiao_hotspot';
@@ -488,9 +494,12 @@ export function createHudInspectAdapter({
     mirrorWater.ancientMirror?.cancelDemo?.(true);
     state.route.wheelExitGuard =
       typeof performance !== 'undefined' ? performance.now() : Date.now();
+    state.interaction.hoveredObj = null;
+    setCanvasCursor('default');
     state.interaction.inspecting = target;
     populateInspectStage(info, { kind, winIdx });
-    hoverPill?.classList.remove('show');
+    hideHoverPill();
+    baguaCursor.invalidateHudCache();
     eventBus.emit('inspect:opened', { target });
   }
 
@@ -760,7 +769,15 @@ export function createHudInspectAdapter({
   function closeDrawer(): void {
     const wasOpen = Boolean(state.interaction.inspecting);
     state.interaction.inspecting = null;
+    state.interaction.hoveredObj = null;
     state.interaction.beamsExploded = false;
+    hideHoverPill();
+    setCanvasCursor('default');
+    if (pendingPointer.hasPointer) {
+      pendingPointer.dirty = true;
+      pendingPointer.fromMove = false;
+    }
+    baguaCursor.invalidateHudCache();
     if (inspectFocusRaf && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(inspectFocusRaf);
       inspectFocusRaf = 0;
@@ -992,11 +1009,31 @@ export function createHudInspectAdapter({
   }
 
   const visibleInteractables: THREE.Object3D[] = [];
-  const pendingPointer = { x: 0, y: 0, dirty: false, onCanvas: true, pointerType: 'mouse' };
+  const pendingPointer = {
+    x: 0,
+    y: 0,
+    dirty: false,
+    fromMove: false,
+    hasPointer: false,
+    onCanvas: true,
+    pointerType: 'mouse',
+  };
+  const lastHoverCamPos = new THREE.Vector3();
+  const lastHoverCamQuat = new THREE.Quaternion();
+  let lastHoverRouteP = Number.NaN;
+
+  function checkWaterPoint(tIdx: number, x: number, z: number): boolean {
+    return isPointInTerraceWater(tIdx, x, z, {
+      centerZ: acts34?.SUMMIT_CENTER_Z,
+      rimRadius: acts34?.RIM_RADIUS,
+    });
+  }
 
   function processPendingPointer(): void {
     if (!pendingPointer.dirty) return;
+    const isMoveOrigin = pendingPointer.fromMove;
     pendingPointer.dirty = false;
+    pendingPointer.fromMove = false;
     if (
       !state.runtime.entered ||
       state.runtime.interludeActive ||
@@ -1008,13 +1045,17 @@ export function createHudInspectAdapter({
     }
 
     raycaster.setFromCamera(state.interaction.mouseNdc, camera);
-    const tIdx = getActiveTerraceIdx(camera.position.z);
-    const activeMirror = getActiveMirrorByIdx(tIdx);
-    const activeHit = hitPlanes[tIdx - 1];
+    const hasWaterHit =
+      typeof getActiveTerraceIdx === 'function' &&
+      typeof getActiveMirrorByIdx === 'function' &&
+      Array.isArray(hitPlanes);
+    const tIdx = hasWaterHit ? getActiveTerraceIdx(camera.position.z) : 1;
+    const activeMirror = hasWaterHit ? getActiveMirrorByIdx(tIdx) : null;
+    const activeHit = hasWaterHit ? hitPlanes[tIdx - 1] : null;
     const wh = activeHit ? raycaster.intersectObject(activeHit) : [];
 
     if (state.interaction.inspecting) {
-      hoverPill?.classList.remove('show');
+      hideHoverPill();
       return;
     }
 
@@ -1028,9 +1069,20 @@ export function createHudInspectAdapter({
       52,
     );
     const firstWaterHit = wh[0];
-    if (firstWaterHit && pendingPointer.onCanvas && pendingPointer.pointerType !== 'touch') {
+    if (
+      firstWaterHit &&
+      activeMirror &&
+      pendingPointer.onCanvas &&
+      pendingPointer.pointerType !== 'touch' &&
+      checkWaterPoint(tIdx, firstWaterHit.point.x, firstWaterHit.point.z)
+    ) {
       state.interaction.cursorWorld.copy(firstWaterHit.point);
-      if (!firstHit && state.camera.simTime - lastRippleTs > 0.18) {
+      if (
+        isMoveOrigin &&
+        !firstHit &&
+        typeof triggerRipple === 'function' &&
+        state.camera.simTime - lastRippleTs > 0.18
+      ) {
         triggerRipple(
           activeMirror,
           state.interaction.cursorWorld.x,
@@ -1045,31 +1097,61 @@ export function createHudInspectAdapter({
     if (firstHit) {
       const hitObj = firstHit.object;
       state.interaction.hoveredObj = hitObj;
-      if (renderer.domElement) renderer.domElement.style.cursor = 'pointer';
+      lastHoverCamPos.copy(camera.position);
+      lastHoverCamQuat.copy(camera.quaternion);
+      lastHoverRouteP = state.route.currentP;
+      setCanvasCursor('pointer');
       const ud = hitObj.userData as InteractableUserData;
       const k = ud.kind ?? '';
       const copyPair = HOVER_COPY[k];
-      if (copyPair && hoverTitle && hoverSub) {
-        hoverTitle.textContent = copyPair[0];
-        hoverSub.textContent = copyPair[1];
-      } else if (k === 'zixiao_hotspot' && ud.spot && hoverTitle && hoverSub) {
-        hoverTitle.textContent = ud.spot.title;
-        hoverSub.textContent = '点击直接聚焦紫霄大殿该处局部细赏';
-      } else if (ud.win && hoverTitle && hoverSub) {
-        hoverTitle.textContent = ud.win.title;
-        hoverSub.textContent = '点击水墨细赏实拍与建筑解读';
+      let nextTitle = '';
+      let nextSub = '';
+      if (copyPair) {
+        nextTitle = copyPair[0];
+        nextSub = copyPair[1];
+      } else if (k === 'zixiao_hotspot' && ud.spot) {
+        nextTitle = ud.spot.title;
+        nextSub = '点击直接聚焦紫霄大殿该处局部细赏';
+      } else if (ud.win) {
+        nextTitle = ud.win.title;
+        nextSub = '点击水墨细赏实拍与建筑解读';
+      }
+      if (nextTitle && hoverTitle && nextTitle !== lastHoverTitle) {
+        lastHoverTitle = nextTitle;
+        hoverTitle.textContent = nextTitle;
+      }
+      if (nextSub && hoverSub && nextSub !== lastHoverSub) {
+        lastHoverSub = nextSub;
+        hoverSub.textContent = nextSub;
       }
       if (hoverPill) {
-        hoverPill.style.left = `${pendingPointer.x}px`;
-        hoverPill.style.top = `${pendingPointer.y}px`;
         const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-        hoverPill.classList.toggle('flip-left', pendingPointer.x > winW - 260);
-        hoverPill.classList.add('show');
+        const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
+        const clampedY = Math.max(36, Math.min(Math.max(36, winH - 36), pendingPointer.y));
+        const nextLeft = `${pendingPointer.x}px`;
+        const nextTop = `${clampedY}px`;
+        const nextFlip = pendingPointer.x > winW - 260;
+        if (nextLeft !== lastHoverLeft) {
+          lastHoverLeft = nextLeft;
+          hoverPill.style.left = nextLeft;
+        }
+        if (nextTop !== lastHoverTop) {
+          lastHoverTop = nextTop;
+          hoverPill.style.top = nextTop;
+        }
+        if (nextFlip !== lastHoverFlip) {
+          lastHoverFlip = nextFlip;
+          hoverPill.classList.toggle('flip-left', nextFlip);
+        }
+        if (!lastHoverShown) {
+          lastHoverShown = true;
+          hoverPill.classList.add('show');
+        }
       }
     } else {
       state.interaction.hoveredObj = null;
-      if (renderer.domElement) renderer.domElement.style.cursor = 'default';
-      hoverPill?.classList.remove('show');
+      setCanvasCursor('default');
+      hideHoverPill();
     }
   }
 
@@ -1083,6 +1165,8 @@ export function createHudInspectAdapter({
       pendingPointer.y = e.clientY;
       pendingPointer.onCanvas = e.target === renderer.domElement;
       pendingPointer.pointerType = e.pointerType || 'mouse';
+      pendingPointer.hasPointer = true;
+      pendingPointer.fromMove = true;
       pendingPointer.dirty = true;
     });
   }
@@ -1110,7 +1194,12 @@ export function createHudInspectAdapter({
     raycaster.setFromCamera(state.interaction.mouseNdc, camera);
 
     if (!state.interaction.inspecting) {
-      const hit = findFirstVisibleHit(raycaster.intersectObjects([...interactables], false), 52);
+      visibleInteractables.length = 0;
+      for (let i = 0; i < interactables.length; i += 1) {
+        const obj = interactables[i];
+        if (obj && isObjectWorldVisible(obj)) visibleInteractables.push(obj);
+      }
+      const hit = findFirstVisibleHit(raycaster.intersectObjects(visibleInteractables, false), 52);
       if (hit) {
         const obj = hit.object;
         const ud = obj.userData as InteractableUserData;
@@ -1127,33 +1216,27 @@ export function createHudInspectAdapter({
         return;
       }
 
-      const tIdx = getActiveTerraceIdx(camera.position.z);
-      const activeMirror = getActiveMirrorByIdx(tIdx);
-      const activeHit = hitPlanes[tIdx - 1];
-      const wh = activeHit ? raycaster.intersectObject(activeHit) : [];
-      const firstWater = wh[0];
-      if (firstWater && firstWater.distance < 65) {
-        const pt = firstWater.point;
-        let inWater = false;
-        if (tIdx === 1) {
-          inWater = isPointInTerrace1Water(pt.x, pt.z);
-        } else if (tIdx === 2) {
-          inWater = pt.x > -7.0 && pt.x < 7.0 && pt.z < -67.5 && pt.z > -85.3;
-        } else if (tIdx === 3) {
-          inWater = pt.x > -4.6 && pt.x < 4.8 && pt.z < -121.2 && pt.z > -162.0;
-        } else {
-          const centerZ = acts34?.SUMMIT_CENTER_Z ?? -206.2;
-          const rimR = acts34?.RIM_RADIUS ?? 22.0;
-          inWater = Math.hypot(pt.x, pt.z - centerZ) < rimR - 0.6;
-        }
-        if (inWater) {
-          const playAudio = mirrorWater.ancientMirror
-            ? mirrorWater.ancientMirror.shouldPlayClickAudio(state.camera.simTime)
-            : true;
-          spawnWaterClickFX(pt.x, activeMirror.yPos, pt.z, activeMirror, state.camera.simTime, {
-            revealAncient: tIdx === 1,
-            playAudio,
-          });
+      if (
+        typeof getActiveTerraceIdx === 'function' &&
+        typeof getActiveMirrorByIdx === 'function' &&
+        Array.isArray(hitPlanes)
+      ) {
+        const tIdx = getActiveTerraceIdx(camera.position.z);
+        const activeMirror = getActiveMirrorByIdx(tIdx);
+        const activeHit = hitPlanes[tIdx - 1];
+        const wh = activeHit ? raycaster.intersectObject(activeHit) : [];
+        const firstWater = wh[0];
+        if (firstWater && firstWater.distance < 65) {
+          const pt = firstWater.point;
+          if (checkWaterPoint(tIdx, pt.x, pt.z) && typeof spawnWaterClickFX === 'function') {
+            const playAudio = mirrorWater.ancientMirror
+              ? mirrorWater.ancientMirror.shouldPlayClickAudio(state.camera.simTime)
+              : true;
+            spawnWaterClickFX(pt.x, activeMirror.yPos, pt.z, activeMirror, state.camera.simTime, {
+              revealAncient: tIdx === 1,
+              playAudio,
+            });
+          }
         }
       }
     } else {
@@ -1161,345 +1244,63 @@ export function createHudInspectAdapter({
     }
   });
 
-  // 3D-Projected Clickable Floating Artwork Cues
-  const floatLabelNodes: FloatLabelNode[] = [];
-  if (typeof document !== 'undefined') {
-    for (const we of windowEntries) {
-      const shortTitle = we.win.shortLabel ?? (we.win.title.split('·')[0]?.trim() || we.win.title);
-      const altMatch = we.win.tag.match(/(\d+M)/);
-      const altStr = altMatch?.[1] ?? `${we.win.altitudeM || 720}M`;
-      const subLine = we.win.shortLabel
-        ? '点击入画细赏远眺实景'
-        : `${we.isPortal ? '推窗' : '点击'}入画细赏 · ${altStr}`;
-      const el = createFloatTagButton(shortTitle, subLine);
-      listen(el, 'click', (e) => {
-        e.stopPropagation();
-        if (
-          state.runtime.entered &&
-          !state.runtime.interludeActive &&
-          !state.route.portalZooming &&
-          !state.interaction.inspecting &&
-          !state.runtime.inEpilogue &&
-          !isOverlayModalOpen()
-        ) {
-          inspectWindow(we.win);
-        }
-      });
-      floatLabelsEl?.appendChild(el);
-      floatLabelNodes.push({ el, kind: 'window', we, cachedW: 160, cachedH: 74, visible: false });
-    }
-
-    if (floatLabelsEl) {
-      const landmarkLabelSpecs: ReadonlyArray<readonly [string, string, string, () => void]> = [
-        ['artifact', '一柱十二梁', '点击拆解 3D 榫卯 · 600M', inspectArtifact],
-        ['dragon', '南岩龙头香', '近观元代绝壁龙梁 · 1050M', inspectDragon],
-        ['golden_hall', '天柱金殿', '明永乐铜铸金殿 · 1612M', inspectGoldenHall],
-        ['taiji_master', '云深见势', '孤崖墨松 · 宗师起势 · 600M', inspectTaijiMaster],
-        ['taiji_cloud', '太极拨云', '轻划云幕推雾见宫 · 720M', inspectTaijiCloud],
-        ['feishu', '南岩小飞鼠', '轻点引灵鼯掠云 · 1050M', inspectFeishu],
-        ['xuanwu', '玄武龟蛇', '水火既济云穹显象 · 1612M', inspectXuanwu],
-        ['zixiao_censer', '紫霄宝鼎', '崇台丹墀清烟 · 780M', inspectZixiaoCenser],
-      ];
-      for (const [kind, title, sub, onClick] of landmarkLabelSpecs) {
-        const el = createFloatTagButton(title, sub);
-        listen(el, 'click', (e) => {
-          e.stopPropagation();
-          if (
-            state.runtime.entered &&
-            !state.runtime.interludeActive &&
-            !state.route.portalZooming &&
-            !state.interaction.inspecting &&
-            !state.runtime.inEpilogue &&
-            !isOverlayModalOpen()
-          ) {
-            onClick();
-          }
-        });
-        floatLabelsEl.appendChild(el);
-        floatLabelNodes.push({ el, kind, cachedW: 160, cachedH: 74, visible: false });
-      }
-
-      if (zixiaoDiorama && Array.isArray(zixiaoDiorama.hotspotEntries)) {
-        for (const he of zixiaoDiorama.hotspotEntries) {
-          const el = createFloatTagButton(he.spot.shortLabel, '轻点局部放大 · 780M');
-          listen(el, 'click', (e) => {
-            e.stopPropagation();
-            if (
-              state.runtime.entered &&
-              !state.runtime.interludeActive &&
-              !state.route.portalZooming &&
-              !state.interaction.inspecting &&
-              !state.runtime.inEpilogue &&
-              !isOverlayModalOpen()
-            ) {
-              inspectZixiaoHotspot(he.spot);
-            }
-          });
-          floatLabelsEl.appendChild(el);
-          floatLabelNodes.push({
-            el,
-            kind: 'zixiao_hotspot',
-            hotspotPos: he.worldPos,
-            cachedW: 160,
-            cachedH: 74,
-            visible: false,
-          });
-        }
-      }
-    }
-  }
-
-  let labelMetricsDirty = true;
-  let cachedTopBarSafeY = typeof window !== 'undefined' && window.innerWidth <= 820 ? 72 : 84;
-  let lastLabelsAriaHidden: string | null = null;
-  function invalidateLabelMetrics(): void {
-    labelMetricsDirty = true;
-  }
-  if (typeof window !== 'undefined') {
-    listen(window, 'resize', invalidateLabelMetrics, { passive: true });
-  }
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
-    document.fonts.ready
-      .then(() => {
-        if (!disposed) invalidateLabelMetrics();
-      })
-      .catch(() => {});
-  }
-
-  function refreshLabelMetricsIfNeeded(): void {
-    if (!labelMetricsDirty) return;
-    labelMetricsDirty = false;
-    const topBarRect =
-      topBarEl && typeof topBarEl.getBoundingClientRect === 'function'
-        ? topBarEl.getBoundingClientRect()
-        : null;
-    const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    cachedTopBarSafeY =
-      topBarRect && topBarRect.bottom > 20 && topBarRect.bottom < 160
-        ? Math.ceil(topBarRect.bottom) + 14
-        : winW <= 820
-          ? 72
-          : 84;
-    for (const item of floatLabelNodes) {
-      const rawW = item.el.offsetWidth;
-      const rawH = item.el.offsetHeight;
-      item.cachedW = rawW > 40 && rawW < 520 ? rawW : 160;
-      item.cachedH = rawH > 24 && rawH < 200 ? rawH : 74;
-    }
-  }
-
-  const projVec = new THREE.Vector3();
-  const dragonFallbackPos = new THREE.Vector3(-5.48, TERRACE3_Y + 2.0, -144.6);
-  const hallFallbackPos = new THREE.Vector3(0, TERRACE4_Y, -232.8);
+  const floatingLabels = createFloatingLabelsController({
+    state,
+    camera,
+    floatLabelsEl,
+    topBarEl,
+    acts34,
+    zixiaoDiorama,
+    cloudIp,
+    artifactGroup,
+    windowEntries,
+    isOverlayModalOpen,
+    callbacks: {
+      inspectWindow,
+      inspectArtifact,
+      inspectDragon,
+      inspectGoldenHall,
+      inspectTaijiMaster,
+      inspectTaijiCloud,
+      inspectFeishu,
+      inspectXuanwu,
+      inspectZixiaoCenser,
+      inspectZixiaoHotspot,
+    },
+  });
 
   function updateFloatingArtworkLabels(): void {
+    if (state.interaction.hoveredObj && !pendingPointer.dirty) {
+      const camMoved =
+        camera.position.distanceToSquared(lastHoverCamPos) > 0.0025 ||
+        Math.abs(camera.quaternion.dot(lastHoverCamQuat)) < 0.99998 ||
+        Math.abs(state.route.currentP - lastHoverRouteP) > 0.0005;
+      if (camMoved) {
+        if (pendingPointer.hasPointer) {
+          pendingPointer.dirty = true;
+          pendingPointer.fromMove = false;
+        } else {
+          state.interaction.hoveredObj = null;
+          hideHoverPill();
+          setCanvasCursor('default');
+        }
+      }
+    }
     processPendingPointer();
-    if (!floatLabelsEl) return;
-    const show = Boolean(
-      state.runtime.entered &&
-      (state.route.currentP <= 0.855 || state.route.currentP >= 0.96) &&
-      !state.runtime.interludeActive &&
-      !state.route.portalZooming &&
-      !state.interaction.inspecting &&
-      !state.runtime.inEpilogue &&
-      !isOverlayModalOpen(),
-    );
-    if (show) refreshLabelMetricsIfNeeded();
-    const ariaHidden = show ? 'false' : 'true';
-    if (ariaHidden !== lastLabelsAriaHidden) {
-      lastLabelsAriaHidden = ariaHidden;
-      floatLabelsEl.setAttribute('aria-hidden', ariaHidden);
-      floatLabelsEl.inert = !show;
-    }
-
-    const topBarSafeY = cachedTopBarSafeY;
-    const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    const winH = typeof window !== 'undefined' ? window.innerHeight : 720;
-
-    const hideTag = (item: FloatLabelNode): void => {
-      if (!item.visible) return;
-      item.visible = false;
-      item.el.style.opacity = '0';
-      item.el.classList.remove('is-live');
-      item.el.tabIndex = -1;
-    };
-
-    for (const item of floatLabelNodes) {
-      if (!show) {
-        hideTag(item);
-        continue;
-      }
-      let maxDist = 23.5;
-      let minDist = 4.2;
-
-      if (item.kind === 'artifact') {
-        projVec.set(
-          artifactGroup.position.x,
-          artifactGroup.position.y + 1.54,
-          artifactGroup.position.z,
-        );
-      } else if (item.kind === 'dragon') {
-        if (camera.position.z > -123.5 || camera.position.z < -172.0) {
-          hideTag(item);
-          continue;
-        }
-        const dp = acts34?.dragonArtifactGroup?.position ?? dragonFallbackPos;
-        projVec.set(dp.x, dp.y + 2.82, dp.z);
-        maxDist = 29.0;
-      } else if (item.kind === 'golden_hall') {
-        if (camera.position.z > -184.0) {
-          hideTag(item);
-          continue;
-        }
-        const hp = acts34?.goldenHallAnchor ?? acts34?.goldenHallGroup?.position ?? hallFallbackPos;
-        projVec.set(hp.x - 8.4, hp.y + 6.8, hp.z);
-        maxDist = 44.0;
-      } else if (item.kind === 'taiji_master') {
-        if (!cloudIp || !cloudIp.masterVignette || !cloudIp.masterVignette.visible) {
-          hideTag(item);
-          continue;
-        }
-        const mp = cloudIp.MASTER_POS;
-        projVec.set(mp.x, mp.y + 4.5, mp.z);
-        maxDist = 44.0;
-        minDist = 14.0;
-      } else if (item.kind === 'taiji_cloud') {
-        projVec.set(0.0, TERRACE2_Y + 5.72, STAIR_Z1 + 0.15);
-        maxDist = 28.0;
-        minDist = 3.0;
-      } else if (item.kind === 'feishu') {
-        if (camera.position.z > -104.2 || camera.position.z < -172.0) {
-          hideTag(item);
-          continue;
-        }
-        projVec.set(-7.65, TERRACE3_Y + 3.28, -135.75);
-        maxDist = 34.0;
-        minDist = 5.0;
-      } else if (item.kind === 'xuanwu') {
-        const xwVis = cloudIp?.getXuanwuVisibility() ?? (cloudIp?.xuanwuMesh?.visible ? 1.0 : 0.0);
-        if (
-          !cloudIp ||
-          !cloudIp.xuanwuMesh ||
-          !cloudIp.xuanwuMesh.visible ||
-          xwVis < 0.34 ||
-          camera.position.z > -166.0
-        ) {
-          hideTag(item);
-          continue;
-        }
-        projVec.set(7.4, TERRACE4_Y + 12.2, cloudIp.XUANWU_POS?.z ?? -246.5);
-        maxDist = 64.0;
-      } else if (item.kind === 'zixiao_censer') {
-        if (
-          !zixiaoDiorama ||
-          !zixiaoDiorama.censerPos ||
-          camera.position.z > -62.5 ||
-          camera.position.z < -83.2
-        ) {
-          hideTag(item);
-          continue;
-        }
-        const cp = zixiaoDiorama.censerPos;
-        projVec.set(cp.x + 1.65, cp.y + 1.68, cp.z);
-        maxDist = 26.0;
-        minDist = 3.5;
-      } else if (item.kind === 'zixiao_hotspot' && item.hotspotPos) {
-        if (camera.position.z > -69.8 || camera.position.z < -91.5) {
-          hideTag(item);
-          continue;
-        }
-        projVec.set(item.hotspotPos.x, item.hotspotPos.y + 0.18, item.hotspotPos.z);
-        maxDist = 50.0;
-        minDist = 4.5;
-      } else if (item.we) {
-        const w = item.we.win;
-        if (
-          (w.actId === 'act2' && camera.position.z > -65.5) ||
-          (w.actId === 'act3' && camera.position.z > -104.2) ||
-          (w.actId === 'act4' && camera.position.z > -164.0)
-        ) {
-          hideTag(item);
-          continue;
-        }
-        projVec.set(w.pos[0], w.pos[1] + w.h * 0.5 + (w.actId === 'act3' ? 0.16 : 0.44), w.pos[2]);
-      } else {
-        hideTag(item);
-        continue;
-      }
-
-      const dist = projVec.distanceTo(camera.position);
-      projVec.project(camera);
-      if (projVec.z >= 1 || dist > maxDist || dist < minDist) {
-        hideTag(item);
-        continue;
-      }
-
-      let sx = (projVec.x * 0.5 + 0.5) * winW;
-      const sy = (-projVec.y * 0.5 + 0.5) * winH;
-      const scVal = THREE.MathUtils.clamp(1.06 - dist * 0.014, 0.8, 1.0);
-      const halfW = Math.max(70, item.cachedW * scVal * 0.5);
-      const labelTopY = sy - item.cachedH * scVal;
-      const isFarWonder =
-        item.kind === 'taiji_master' || item.kind === 'feishu' || item.kind === 'xuanwu';
-      if (sy < 96 || labelTopY < topBarSafeY || sy > winH - 95) {
-        hideTag(item);
-        continue;
-      }
-      if (isFarWonder) {
-        if (sx < 0 || sx > winW) {
-          hideTag(item);
-          continue;
-        }
-        const minX = halfW + 18;
-        const maxX = Math.max(minX, winW - halfW - 108);
-        sx = THREE.MathUtils.clamp(sx, minX, maxX);
-      } else if (sx - halfW < 16 || sx + halfW > winW - 108) {
-        hideTag(item);
-        continue;
-      }
-
-      const fadeStart = maxDist - 6.0;
-      const topFade = THREE.MathUtils.smoothstep(labelTopY, topBarSafeY, topBarSafeY + 26);
-      const isAct2Tag = item.kind === 'zixiao_censer' || item.kind === 'zixiao_hotspot';
-      const isAct4Tag = item.kind === 'xuanwu' || item.kind === 'golden_hall';
-      const act2CurtainClear =
-        1.0 - THREE.MathUtils.smoothstep(state.interaction.act2CurtainVis || 0, 0.0, 0.08);
-      // Act 2 entry pacing: foreground 紫霄宝鼎 reveals first upon entering the courtyard (-62.5 -> -67.5),
-      // while the 3 Zixiao Main Hall detail tags reveal slightly ahead of the 780M stop (-69.8 -> -73.2).
-      const act2Gate =
-        item.kind === 'zixiao_censer'
-          ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -67.5, -62.5)) * act2CurtainClear
-          : isAct2Tag
-            ? (1.0 - THREE.MathUtils.smoothstep(camera.position.z, -73.2, -69.8)) * act2CurtainClear
-            : 1.0;
-      const xuanwuVisGate =
-        item.kind === 'xuanwu'
-          ? THREE.MathUtils.smoothstep(cloudIp?.getXuanwuVisibility() ?? 1.0, 0.36, 0.68)
-          : 1.0;
-      const act4Gate = isAct4Tag
-        ? (1.0 - THREE.MathUtils.smoothstep(state.interaction.act4CurtainVis || 0, 0.0, 0.08)) *
-          xuanwuVisGate
-        : 1.0;
-
-      const op =
-        THREE.MathUtils.smoothstep(dist, minDist, minDist + 3.0) *
-        (1.0 - THREE.MathUtils.smoothstep(dist, fadeStart, maxDist)) *
-        topFade *
-        act2Gate *
-        act4Gate *
-        0.94;
-      item.visible = true;
-      item.el.style.opacity = op.toFixed(3);
-      const isLive = op > 0.25;
-      item.el.classList.toggle('is-live', isLive);
-      item.el.tabIndex = isLive ? 0 : -1;
-      item.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scVal.toFixed(3)})`;
-    }
+    floatingLabels.update();
   }
+
+  let lastAltReadoutInt = Number.NaN;
+  let lastAltFillTransform = '';
+  let scrollCueShown = true;
 
   function updateStageUI(p: number, alt: number): void {
     state.route.lastKnownAlt = alt;
-    if (altReadoutNum) altReadoutNum.textContent = `ALT ${alt}M`;
+    const altInt = Math.round(alt);
+    if (altReadoutNum && altInt !== lastAltReadoutInt) {
+      lastAltReadoutInt = altInt;
+      altReadoutNum.textContent = `ALT ${alt}M`;
+    }
     const cp = THREE.MathUtils.clamp(p, 0, 1);
     let fillFrac = cp;
     if (altStopPs.length > 1) {
@@ -1516,8 +1317,26 @@ export function createHudInspectAdapter({
       const localU = p1 > p0 ? THREE.MathUtils.clamp((cp - p0) / (p1 - p0), 0, 1) : 0;
       fillFrac = (seg + localU) / (altStopPs.length - 1);
     }
-    if (altFill) altFill.style.transform = `scaleY(${fillFrac.toFixed(4)})`;
-    if (p > 0.045 && scrollCue) scrollCue.classList.remove('show');
+    if (altFill) {
+      const nextFill = `scaleY(${fillFrac.toFixed(4)})`;
+      if (nextFill !== lastAltFillTransform) {
+        lastAltFillTransform = nextFill;
+        altFill.style.transform = nextFill;
+      }
+    }
+    if (p > 0.045 && scrollCue && scrollCueShown) {
+      scrollCueShown = false;
+      scrollCue.classList.remove('show');
+    }
+    if (p <= 0.03) {
+      if (topBarRestTimer) {
+        clearTimeout(topBarRestTimer);
+        topBarRestTimer = 0;
+      }
+      topBarEl?.classList.remove('resting');
+    } else if (topBarEl && !topBarRestTimer && !topBarEl.classList.contains('resting')) {
+      scheduleTopBarRest();
+    }
 
     const stageP = state.runtime.inEpilogue ? p : Math.min(p, 0.965);
     const st = STAGES.find((s) => stageP <= s.maxP) ?? STAGES[STAGES.length - 1];
@@ -1528,6 +1347,7 @@ export function createHudInspectAdapter({
       altStops.forEach((b, i) => b.classList.toggle('active', i === stopTarget));
       wakeAltRuler();
       wakeStageCaption();
+      wakeTopBar();
       if (stageCaption) {
         stageCaption.classList.add('morphing');
         clearTimeout(capMorphTimer);
@@ -1541,6 +1361,24 @@ export function createHudInspectAdapter({
       }
     }
   }
+
+  let dwellScanAccum = 0;
+
+  function testLandmarkDwell(
+    id: string,
+    pos: THREE.Vector3 | null | undefined,
+    maxD: number,
+    best: { id: string | null; dist: number },
+  ): void {
+    if (!pos) return;
+    const d = camera.position.distanceTo(pos);
+    const scaled = d * (18.0 / maxD);
+    if (d < maxD && scaled < best.dist) {
+      best.dist = scaled;
+      best.id = id;
+    }
+  }
+  const dwellBestScratch: { id: string | null; dist: number } = { id: null, dist: 18.0 };
 
   function trackDwell(dt: number, vel: number): void {
     if (state.route.currentP > 0.92) return;
@@ -1557,6 +1395,7 @@ export function createHudInspectAdapter({
     }
     const inspecting = state.interaction.inspecting;
     if (inspecting) {
+      dwellScanAccum = 0;
       const iid =
         inspecting.kind === 'window' && inspecting.win
           ? inspecting.win.id
@@ -1565,13 +1404,18 @@ export function createHudInspectAdapter({
             : KIND_ID_MAP[inspecting.kind];
       if (iid) store.recordWindowDwell(iid, dt * 2.2);
     } else if (vel < 0.06) {
-      let bestId: string | null = null;
-      let bestD = 18.0;
+      dwellScanAccum += dt;
+      if (dwellScanAccum < 0.25) return;
+      const sampledDt = dwellScanAccum;
+      dwellScanAccum = 0;
+
+      dwellBestScratch.id = null;
+      dwellBestScratch.dist = 18.0;
       for (const we of windowEntries) {
         const d = camera.position.distanceTo(we.basePos);
-        if (d < bestD) {
-          bestD = d;
-          bestId = we.win.id;
+        if (d < dwellBestScratch.dist) {
+          dwellBestScratch.dist = d;
+          dwellBestScratch.id = we.win.id;
         }
       }
       if (
@@ -1582,30 +1426,32 @@ export function createHudInspectAdapter({
       ) {
         for (const he of zixiaoDiorama.hotspotEntries) {
           const d = camera.position.distanceTo(he.worldPos) * 0.62;
-          if (d < bestD) {
-            bestD = d;
-            bestId = he.spot.id;
+          if (d < dwellBestScratch.dist) {
+            dwellBestScratch.dist = d;
+            dwellBestScratch.id = he.spot.id;
           }
         }
       }
-      const lms: ReadonlyArray<readonly [string, THREE.Vector3 | null | undefined, number]> = [
-        ['twelve_beams', artifactGroup.position, 14.0],
-        [DRAGON_INFO.id, acts34?.dragonArtifactGroup?.position, 16.0],
-        [GOLDEN_HALL_INFO.id, acts34?.goldenHallAnchor ?? acts34?.goldenHallGroup?.position, 34.0],
-        [TAIJI_MASTER_INFO.id, cloudIp?.MASTER_POS, 26.0],
-        [FEISHU_INFO.id, cloudIp?.FEISHU_PERCH_POS, 22.0],
-        [XUANWU_INFO.id, cloudIp?.XUANWU_POS, 47.0],
-        [ZIXIAO_CENSER_INFO.id, zixiaoDiorama?.censerPos, 16.0],
-      ];
-      for (const [id, pos, maxD] of lms) {
-        if (!pos) continue;
-        const d = camera.position.distanceTo(pos);
-        if (d < maxD && d * (18.0 / maxD) < bestD) {
-          bestD = d * (18.0 / maxD);
-          bestId = id;
-        }
-      }
-      if (bestId) store.recordWindowDwell(bestId, dt);
+      testLandmarkDwell('twelve_beams', artifactGroup.position, 14.0, dwellBestScratch);
+      testLandmarkDwell(
+        DRAGON_INFO.id,
+        acts34?.dragonArtifactGroup?.position,
+        16.0,
+        dwellBestScratch,
+      );
+      testLandmarkDwell(
+        GOLDEN_HALL_INFO.id,
+        acts34?.goldenHallAnchor ?? acts34?.goldenHallGroup?.position,
+        34.0,
+        dwellBestScratch,
+      );
+      testLandmarkDwell(TAIJI_MASTER_INFO.id, cloudIp?.MASTER_POS, 26.0, dwellBestScratch);
+      testLandmarkDwell(FEISHU_INFO.id, cloudIp?.FEISHU_PERCH_POS, 22.0, dwellBestScratch);
+      testLandmarkDwell(XUANWU_INFO.id, cloudIp?.XUANWU_POS, 47.0, dwellBestScratch);
+      testLandmarkDwell(ZIXIAO_CENSER_INFO.id, zixiaoDiorama?.censerPos, 16.0, dwellBestScratch);
+      if (dwellBestScratch.id) store.recordWindowDwell(dwellBestScratch.id, sampledDt);
+    } else {
+      dwellScanAccum = 0;
     }
   }
 
@@ -1614,6 +1460,7 @@ export function createHudInspectAdapter({
     disposed = true;
     clearTimeout(altWakeTimer);
     clearTimeout(capRestTimer);
+    clearTimeout(topBarRestTimer);
     clearTimeout(capMorphTimer);
     clearTimeout(wonderToastTimer);
     if (inspectFocusRaf && typeof cancelAnimationFrame === 'function') {
@@ -1624,10 +1471,7 @@ export function createHudInspectAdapter({
       cleanup();
     }
     cleanups.length = 0;
-    for (const node of floatLabelNodes) {
-      node.el.remove();
-    }
-    floatLabelNodes.length = 0;
+    floatingLabels.dispose();
     baguaCursor.dispose();
   }
 

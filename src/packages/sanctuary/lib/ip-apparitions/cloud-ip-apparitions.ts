@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { STAIR_Z1, TERRACE4_Y, type SummitDawnState } from '../../../topography';
+import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import { buildNanyanFeishuEcosystem, type FeishuFlockEntry } from './feishu-ecosystem';
 import {
@@ -177,44 +178,36 @@ export function buildCloudIpApparitions({
   function ensureMasterLoaded(): void {
     if (masterLoadStarted || isDisposed) return;
     masterLoadStarted = true;
-    deferredGltfLoader.load(
-      '/models/wudang_taiji_master.glb',
-      (gltf) => {
-        if (!gltf || !gltf.scene) return;
-        if (isDisposed) {
-          disposeObjectTree(gltf.scene);
-          return;
+    loadCachedSanctuaryGltf('/models/wudang_taiji_master.glb', (gltf) => {
+      if (!gltf || !gltf.scene || isDisposed) return;
+      const model = gltf.scene.clone(true);
+      let matchedAny = false;
+      model.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
+        const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
+        if (obj.name === 'Master_Figure' && hasBaked) {
+          obj.material = masterMaterials.figure;
+          obj.renderOrder = 2;
+          matchedAny = true;
+        } else if (obj.name === 'Master_Sashes' && hasBaked) {
+          obj.material = masterMaterials.sash;
+          obj.renderOrder = 3;
+          matchedAny = true;
+        } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
+          obj.material = masterMaterials.cliff;
+          obj.renderOrder = 1;
+          matchedAny = true;
+        } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
+          obj.material = masterMaterials.qi;
+          obj.renderOrder = 4;
+          matchedAny = true;
         }
-        const model = gltf.scene;
-        let matchedAny = false;
-        model.traverse((obj) => {
-          if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
-          const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
-          if (obj.name === 'Master_Figure' && hasBaked) {
-            obj.material = masterMaterials.figure;
-            obj.renderOrder = 2;
-            matchedAny = true;
-          } else if (obj.name === 'Master_Sashes' && hasBaked) {
-            obj.material = masterMaterials.sash;
-            obj.renderOrder = 3;
-            matchedAny = true;
-          } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
-            obj.material = masterMaterials.cliff;
-            obj.renderOrder = 1;
-            matchedAny = true;
-          } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
-            obj.material = masterMaterials.qi;
-            obj.renderOrder = 4;
-            matchedAny = true;
-          }
-        });
-        if (matchedAny) {
-          masterVignette.add(model);
-        }
-      },
-      undefined,
-      () => {},
-    );
+      });
+      if (matchedAny) {
+        masterVignette.add(model);
+        notifySanctuaryWarmup(masterVignette);
+      }
+    });
   }
 
   const masterHit = new THREE.Mesh(
@@ -390,6 +383,7 @@ export function buildCloudIpApparitions({
         Delegated to cohesive 5-state feishu-ecosystem.ts with unified GPU rigging.
      ========================================================================== */
   const feishuSys = buildNanyanFeishuEcosystem({
+    scene,
     root,
     interactables,
     fogAct1,
@@ -509,12 +503,15 @@ export function buildCloudIpApparitions({
           } else if (obj.name === 'Cloud_Throne' && hasBaked) {
             obj.material = xuanwuMats.cloud;
             obj.renderOrder = 1;
+            // Cloud_Throne fragment shader unconditionally discards 100% of pixels; skip drawing it!
+            obj.visible = false;
             matchedAny = true;
           }
         });
         for (const d of depthMeshes) d.parent.add(d.mesh);
         if (matchedAny) {
           xuanwuMesh.add(model);
+          notifySanctuaryWarmup(xuanwuMesh);
         }
       },
       undefined,
@@ -537,6 +534,12 @@ export function buildCloudIpApparitions({
   const starPhases = new Float32Array(constellationPts.map((_, i) => i * 1.13));
   starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
 
+  const initialStarDpr =
+    typeof window !== 'undefined'
+      ? Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2.0)
+      : isMobile
+        ? 1.35
+        : 1.95;
   const starMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -545,7 +548,7 @@ export function buildCloudIpApparitions({
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 0 },
-      uPixelRatio: { value: isMobile ? 1.35 : 1.95 },
+      uPixelRatio: { value: initialStarDpr },
     },
     vertexShader: /* glsl */ `
       attribute float aPhase;
@@ -555,7 +558,11 @@ export function buildCloudIpApparitions({
       void main() {
         vTwinkle = 0.78 + 0.22 * sin(uTime * 2.1 + aPhase * 2.7);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp((132.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.88 + 0.16 * vTwinkle), 4.0, 14.0);
+        gl_PointSize = clamp(
+          (132.0 / max(-mv.z, 1.0)) * uPixelRatio * (0.88 + 0.16 * vTwinkle),
+          4.0 * uPixelRatio,
+          14.0 * uPixelRatio
+        );
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -573,10 +580,15 @@ export function buildCloudIpApparitions({
         float a = (core + halo) * vTwinkle * uOpacity;
         if (a < 0.005) discard;
         gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
   const starPoints = new THREE.Points(starGeo, starMat);
+  starPoints.onBeforeRender = (renderer) => {
+    starMat.uniforms.uPixelRatio!.value = renderer.getPixelRatio();
+  };
   starPoints.renderOrder = 9;
   xuanwuMesh.add(starPoints);
 

@@ -1,0 +1,110 @@
+name: Deploy Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to wudang.baiforge.me
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check Cloudflare credentials
+        id: cf_check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_ZONE_ID" ]; then
+            echo "has_zone=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_zone=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Cloudflare 自动部署尚未配置 Secrets"
+            echo ""
+            echo "请在仓库 **Settings → Secrets and variables → Actions** 中添加："
+            echo "- \`CLOUDFLARE_API_TOKEN\`（来自 \`baiforge.me\` 所属 Cloudflare 账号的 API Token）"
+            echo "- \`CLOUDFLARE_ACCOUNT_ID\`（\`31dc6da2495911185cb3510118e92434\`）"
+            echo "- \`CLOUDFLARE_ZONE_ID\`（可选，\`e24039b6e1e32a54458039356dc7e866\`，用于部署后立即刷新边缘缓存）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret."
+            exit 1
+          fi
+          echo "::warning::Skipping wudang.baiforge.me deploy: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not configured yet."
+
+      - name: Checkout repository
+        if: steps.cf_check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        if: steps.cf_check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.cf_check.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Run full engineering gates & build dist
+        if: steps.cf_check.outputs.ready == 'true'
+        run: npm run check
+
+      - name: Deploy Worker Static Assets
+        if: steps.cf_check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: 'true'
+        run: npx --yes wrangler@4 deploy
+
+      - name: Purge Cloudflare edge cache
+        if: steps.cf_check.outputs.ready == 'true' && steps.cf_check.outputs.has_zone == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          resp=$(curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}')
+          echo "$resp" | grep -q '"success":true' || { echo "Cache purge failed: $resp"; exit 1; }
+
+      - name: Verify live wudang.baiforge.me bundle
+        if: steps.cf_check.outputs.ready == 'true'
+        run: |
+          expected_js=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -n 1)
+          expected_css=$(grep -oE '/assets/style-[A-Za-z0-9_-]+\.css' dist/index.html | head -n 1)
+          echo "Expected live assets: ${expected_js} ${expected_css}"
+          for attempt in 1 2 3 4 5; do
+            html=$(curl -fsS "https://wudang.baiforge.me/")
+            if echo "$html" | grep -qF "$expected_js" && echo "$html" | grep -qF "$expected_css"; then
+              echo "Verified https://wudang.baiforge.me/ serves ${expected_js} & ${expected_css}"
+              exit 0
+            fi
+            echo "Attempt ${attempt}: waiting for edge propagation..."
+            sleep 3
+          done
+          echo "::error::Live https://wudang.baiforge.me/ did not reflect ${expected_js} after retries"
+          exit 1

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import {
   STAIR_Z0,
   TERRACE1_WATER_BOUNDS,
@@ -14,6 +13,7 @@ import {
   createAncientWaterMirrorController,
   resolveAncientMirrorModeForTier,
 } from './ancient-water-mirror';
+import { REFLECTION_EXCLUDE_LAYER, SkyMirrorReflector } from './sky-mirror-reflector';
 import {
   WATER_CLICK_RING_FRAGMENT_SHADER,
   WATER_CLICK_RING_VERTEX_SHADER,
@@ -96,6 +96,18 @@ export function createMirrorWaterSystem({
   const blankAncientTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
   blankAncientTex.needsUpdate = true;
 
+  const initialReflSize = isSoftwareWebGL ? 256 : isMobile ? 512 : 1024;
+  // Single shared Half-Float planar reflection target across all 4 terraces:
+  // eliminates terrace-handoff RT dispose/reallocate stalls, saves 75% VRAM, and skips useless MSAA depth resolve.
+  const sharedReflectorTarget = new THREE.WebGLRenderTarget(initialReflSize, initialReflSize, {
+    type: THREE.HalfFloatType,
+    samples: isMobile || isSoftwareWebGL ? 0 : 2,
+    stencilBuffer: false,
+    resolveDepthBuffer: false,
+    resolveStencilBuffer: false,
+    storeMultisampledDepthBuffer: false,
+  });
+
   function makeMirrorWater<U extends MirrorWaterUniforms>(
     width: number,
     length: number,
@@ -127,20 +139,13 @@ export function createMirrorWaterSystem({
       circleRadius > 0
         ? new THREE.CircleGeometry(circleRadius, 64)
         : new THREE.PlaneGeometry(width, length);
-    const reflSize = isSoftwareWebGL ? 256 : isMobile ? 512 : 1024;
-    const refl = new Reflector(geo, {
+    const refl = new SkyMirrorReflector(geo, {
       clipBias: 0.004,
-      textureWidth: reflSize,
-      textureHeight: reflSize,
       color: 0xeef5fa,
-      multisample: isMobile || isSoftwareWebGL ? 0 : 2,
       shader,
+      sharedRenderTarget: sharedReflectorTarget,
+      disableLiveRender: isSoftwareWebGL,
     }) as TerraceReflector<U>;
-    if (isSoftwareWebGL) {
-      // Avoid compiling duplicate clipped-plane LLVM shader variants on CPU software rasterizers;
-      // water mesh, ripple rings, #33 Ancient Water Mirror, and #32 Star-Abyss stay fully active.
-      refl.onBeforeRender = () => {};
-    }
 
     // Assign shared waterNormalTex AFTER UniformsUtils.clone inside Reflector (prevents cloning unloaded Texture!)
     refl.material.uniforms.uNormalMap.value = waterNormalTex;
@@ -157,6 +162,8 @@ export function createMirrorWaterSystem({
     }
     refl.rotation.x = -Math.PI / 2;
     refl.position.set(xCenter, yPos, zCenter);
+    refl.updateMatrix();
+    refl.matrixAutoUpdate = false;
     scene.add(refl);
 
     // Lightweight HDRI-reflecting celadon water plane shown ONLY when far away from this terrace
@@ -175,6 +182,8 @@ export function createMirrorWaterSystem({
     );
     dormant.rotation.x = -Math.PI / 2;
     dormant.position.set(xCenter, yPos - 0.015, zCenter);
+    dormant.updateMatrix();
+    dormant.matrixAutoUpdate = false;
     dormant.visible = false;
     scene.add(dormant);
 
@@ -248,6 +257,7 @@ export function createMirrorWaterSystem({
 
   let wasOnTerrace1 = true;
   let wasLiveTerrace1 = false;
+  let prevActiveZeroIdx = -1;
 
   function setActiveTerrace(idx: number, camZ: number | null = null): void {
     // Strict single-Reflector handoff at mid-bridge/doorway cutoffs (NEVER run 2x 1024^2 MSAA Reflectors simultaneously!)
@@ -260,6 +270,15 @@ export function createMirrorWaterSystem({
     const liveTerrace1 = Boolean(
       onTerrace1 && state.entered && !state.interludeActive && !state.inEpilogue,
     );
+    if (activeZeroIdx === prevActiveZeroIdx && liveTerrace1 === wasLiveTerrace1) {
+      return;
+    }
+
+    if (prevActiveZeroIdx !== activeZeroIdx) {
+      mirrorTerraces[activeZeroIdx]?.refl.invalidate();
+    }
+    prevActiveZeroIdx = activeZeroIdx;
+
     if (wasOnTerrace1 && !onTerrace1) ancientMirror.onLeaveTerrace1();
     else if (liveTerrace1 && !wasLiveTerrace1) ancientMirror.onTerrace1Prepare();
     wasOnTerrace1 = onTerrace1;
@@ -349,6 +368,7 @@ export function createMirrorWaterSystem({
     const mesh = new THREE.Mesh(waterRingGeo, ringMat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.renderOrder = 5;
+    mesh.layers.set(REFLECTION_EXCLUDE_LAYER);
     mesh.visible = false;
     scene.add(mesh);
 
@@ -367,6 +387,7 @@ export function createMirrorWaterSystem({
 
     const spire = new THREE.Mesh(waterSpireGeo, spireMat);
     spire.renderOrder = 6;
+    spire.layers.set(REFLECTION_EXCLUDE_LAYER);
     spire.visible = false;
     scene.add(spire);
 
@@ -408,6 +429,8 @@ export function createMirrorWaterSystem({
   const waterSplashPoints = new THREE.Points(splashGeo, waterSplashMat);
   waterSplashPoints.frustumCulled = false;
   waterSplashPoints.renderOrder = 7;
+  waterSplashPoints.layers.set(REFLECTION_EXCLUDE_LAYER);
+  waterSplashPoints.visible = false;
   scene.add(waterSplashPoints);
 
   let splashBurstCursor = 0;
@@ -509,6 +532,7 @@ export function createMirrorWaterSystem({
       posAttr.needsUpdate = true;
       velAttr.needsUpdate = true;
       startAttr.needsUpdate = true;
+      waterSplashPoints.visible = true;
     }
 
     // 4. Gentle radial ripple push on nearby floating golden ginkgo leaves
@@ -554,6 +578,7 @@ export function createMirrorWaterSystem({
     if (typeof nextDpr === 'number' && Number.isFinite(nextDpr)) {
       waterSplashMat.uniforms.uPixelRatio.value = nextDpr;
     }
+    waterSplashPoints.visible = t >= lastSplashTs && t - lastSplashTs < 1.85;
   }
 
   function setAncientMirrorMode(mode: AncientMirrorMode | string): void {
@@ -568,7 +593,7 @@ export function createMirrorWaterSystem({
     }
   }
 
-  let curReflSize = isSoftwareWebGL ? 256 : isMobile ? 512 : 1024;
+  let curReflSize = initialReflSize;
   function setReflectionResolution(size: number): void {
     const num = Number(size);
     const sz = Math.max(
@@ -580,9 +605,13 @@ export function createMirrorWaterSystem({
     );
     if (sz === curReflSize) return;
     curReflSize = sz;
+    sharedReflectorTarget.setSize(sz, sz);
+    invalidateReflection();
+  }
+
+  function invalidateReflection(): void {
     for (const m of mirrorTerraces) {
-      const rt = m.refl.getRenderTarget?.();
-      if (rt && typeof rt.setSize === 'function') rt.setSize(sz, sz);
+      m.refl.invalidate();
     }
   }
 
@@ -644,12 +673,14 @@ export function createMirrorWaterSystem({
     waterDisposed = true;
     for (const tid of echoTimers) clearTimeout(tid);
     echoTimers.clear();
+    try {
+      sharedReflectorTarget.dispose();
+    } catch {
+      // Ignore cleanup failures
+    }
     for (const m of mirrorTerraces) {
-      try {
-        m.refl.getRenderTarget?.()?.dispose();
-      } catch {
-        // Ignore cleanup failures
-      }
+      m.refl.parent?.remove(m.refl);
+      m.dormant.parent?.remove(m.dormant);
       try {
         m.refl.dispose?.();
       } catch {
@@ -657,11 +688,6 @@ export function createMirrorWaterSystem({
       }
       try {
         m.refl.geometry?.dispose();
-      } catch {
-        // Ignore cleanup failures
-      }
-      try {
-        m.refl.material?.dispose();
       } catch {
         // Ignore cleanup failures
       }
@@ -676,6 +702,7 @@ export function createMirrorWaterSystem({
         // Ignore cleanup failures
       }
     }
+    waterSplashPoints.parent?.remove(waterSplashPoints);
     try {
       waterRingGeo.dispose();
     } catch {
@@ -697,6 +724,8 @@ export function createMirrorWaterSystem({
       // Ignore cleanup failures
     }
     for (const wr of waterClickRings) {
+      wr.mesh.parent?.remove(wr.mesh);
+      wr.spire.parent?.remove(wr.spire);
       try {
         wr.mat.dispose();
       } catch {
@@ -709,6 +738,7 @@ export function createMirrorWaterSystem({
       }
     }
     for (const hp of hitPlanes) {
+      hp.parent?.remove(hp);
       try {
         hp.geometry?.dispose();
       } catch {
@@ -755,6 +785,7 @@ export function createMirrorWaterSystem({
     setQualityParams,
     setTimeUniform,
     setFrameUniforms,
+    invalidateReflection,
     ancientMirror,
     triggerRipple,
     WATER_RING_DUR,

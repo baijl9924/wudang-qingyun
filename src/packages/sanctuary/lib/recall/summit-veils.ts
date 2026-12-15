@@ -73,7 +73,7 @@ export function createSummitWaterVeils({
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: THREE.BackSide,
       uniforms: {
         uMap: { value: blankTex },
         uCrop: { value: new THREE.Vector4(0.02, 0.02, 0.96, 0.96) },
@@ -229,6 +229,11 @@ export function createSummitWaterVeils({
     ARC_SPAN,
   );
 
+  leftGeo.computeBoundingSphere();
+  if (leftGeo.boundingSphere) leftGeo.boundingSphere.radius += 2.0;
+  rightGeo.computeBoundingSphere();
+  if (rightGeo.boundingSphere) rightGeo.boundingSphere.radius += 2.0;
+
   const leftMat = createVeilMaterial(-1.0);
   const rightMat = createVeilMaterial(1.0);
 
@@ -236,8 +241,6 @@ export function createSummitWaterVeils({
   const rightMesh = new THREE.Mesh(rightGeo, rightMat);
   leftMesh.renderOrder = 8;
   rightMesh.renderOrder = 8;
-  leftMesh.frustumCulled = false;
-  rightMesh.frustumCulled = false;
 
   const anchorY = 16.0 + 1.02 + HEIGHT * 0.5;
   const anchorZ = -206.2;

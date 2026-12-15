@@ -12,11 +12,11 @@
   <meta property="og:description" content="一轴青云道，步步见武当：玄岳启门、太子坡九曲红墙、紫霄崇台、南岩绝壁龙头香、天柱金顶云海与实拍行旅志。" />
   <meta property="og:image" content="https://wudang.bbroot.com/gallery_real/jinding_classic.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%238C2D23'/%3E%3Crect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%23F6F1E7' stroke-width='2.5'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-size='28' font-family='serif' fill='%23F6F1E7'%3E道%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23aa3527'/%3E%3Cstop offset='100%25' stop-color='%23782017'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='22' fill='url(%23g)' stroke='%23d4af6a' stroke-opacity='0.72' stroke-width='1.8'/%3E%3Ccircle cx='24' cy='24' r='18' fill='none' stroke='%23F6F1E7' stroke-opacity='0.34' stroke-width='1.1'/%3E%3Cpath d='M24 9.5A14.5 14.5 0 0 1 24 38.5A7.25 7.25 0 0 1 24 24A7.25 7.25 0 0 0 24 9.5Z' fill='%23F6F1E7' fill-opacity='0.96'/%3E%3Ccircle cx='24' cy='16.75' r='2.4' fill='%238C2D23'/%3E%3Ccircle cx='24' cy='31.25' r='2.4' fill='%23F6F1E7'/%3E%3Cpath d='M13.8 23.8C11.4 21.7 11.7 17.2 14.9 15.3' fill='none' stroke='%23F6F1E7' stroke-width='1.6' stroke-linecap='round' stroke-opacity='0.76'/%3E%3C/svg%3E" />
   <link rel="preload" as="font" href="/fonts/wudang-serif-regular.woff2" type="font/woff2" crossorigin />
   <link rel="preload" as="font" href="/fonts/wudang-kai.woff2" type="font/woff2" crossorigin />
-  <link rel="preload" as="image" href="/real_v7/prologue_mix/anime-peaks.webp" media="(orientation:landscape)" fetchpriority="high" />
-  <link rel="preload" as="image" href="/real_v7/prologue_mix/anime-peaks-tall.webp" media="(orientation:portrait)" fetchpriority="high" />
+  <link rel="preload" as="image" href="/real_v7/prologue_mix/poxiao-poster.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="/real_v7/prologue_mix/hero-title-slender.webp" fetchpriority="high" />
 </head>
 <body class="locked">
   <div id="gl-stage"></div>
@@ -26,13 +26,27 @@
   <section class="epilogue-section" id="epilogueSection" inert aria-label="终章：武当实拍画册与极简行旅索引">
     <div class="epi-topstrip sans">
       <div class="epi-topstrip-brand">
-        <span class="epi-topstrip-seal" aria-hidden="true">道</span>
-        <span>青云问道 · 武当</span>
+        <span class="epi-topstrip-seal" aria-hidden="true">
+          <svg class="brand-seal-svg" viewBox="0 0 48 48" width="24" height="24" aria-hidden="true">
+            <defs>
+              <linearGradient id="brandSealEpiGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#aa3527" />
+                <stop offset="100%" stop-color="#782017" />
+              </linearGradient>
+            </defs>
+            <circle class="brand-seal-outer" cx="24" cy="24" r="20" fill="url(#brandSealEpiGrad)" stroke-width="1.5" />
+            <circle cx="24" cy="24" r="16.5" fill="none" stroke="#F6F1E7" stroke-opacity="0.34" stroke-width="1" />
+            <path d="M 24 10.5 A 13.5 13.5 0 0 1 24 37.5 A 6.75 6.75 0 0 1 24 24 A 6.75 6.75 0 0 0 24 10.5 Z" fill="#F6F1E7" fill-opacity="0.95" />
+            <circle cx="24" cy="17.25" r="2.2" fill="#8C2D23" />
+            <circle cx="24" cy="30.75" r="2.2" fill="#F6F1E7" />
+            <path d="M 14.5 23.8 C 12.2 21.8 12.5 17.5 15.5 15.8" fill="none" stroke="#F6F1E7" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.72" />
+          </svg>
+        </span>
+        <span>青云问道 <span class="brand-dot" aria-hidden="true">·</span> 武当</span>
       </div>
       <div class="epi-topstrip-nav">
-        <button class="epi-link-btn" id="epiAudioBtn" type="button">声景 · 静</button>
-        <button class="epi-link-btn" id="epiTopShopBtn" type="button">造物展馆</button>
-        <button class="epi-link-btn" id="epiTopShichenBtn" type="button">云海时辰笺</button>
+        <button class="epi-link-btn" id="epiAudioBtn" type="button" aria-pressed="false">声景 · 静</button>
+        <button class="epi-link-btn" id="epiTopRoutesBtn" type="button">行前手札</button>
         <button class="epi-link-btn" id="epiTopReturnBtn" type="button">重返云端 ↑</button>
       </div>
     </div>
@@ -40,13 +54,12 @@
     <header class="epi-poem">
       <p class="epi-poem-kicker sans">终章 · 大岳太和 · ALT 180M — 1612M</p>
       <h2 class="epi-poem-quote">「行尽万重岭，云开是太和。」</h2>
-      <p class="epi-poem-sub">海拔 180M 至 1612M · 三十四幅武当实拍长卷与造物展馆</p>
+      <p class="epi-poem-sub">海拔 180M 至 1612M · <span class="epi-nowrap">三十四幅</span><span class="epi-nowrap">武当实拍长卷</span>、造物展馆与<span class="epi-nowrap">行前手札</span></p>
       <div class="epi-poem-actions">
-        <button class="epi-hair-action" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰笺</button>
-        <button class="epi-hair-action" id="epiGotoShopBtn" type="button">赏武当造物 · 3D 文创展馆 ↓</button>
-        <button class="epi-hair-action subtle" id="epiReturn3DBtn" type="button">重返天柱云端 ↑</button>
+        <button class="epi-hair-action is-primary" id="epiOpenShichenBtn" type="button">落印求取武当云海时辰笺</button>
+        <button class="epi-hair-action subtle" id="epiGotoShopBtn" type="button">赏武当造物 · 3D 文创展馆 ↓</button>
       </div>
-      <div class="epi-poem-nudge sans" aria-hidden="true">向下展开三十四幅武当实拍长卷与造物展馆 ↓</div>
+      <div class="epi-poem-nudge sans" aria-hidden="true">↓ 实拍长卷</div>
     </header>
 
     <section class="wcat-section" id="epiAtlasSection" aria-label="武当三十四景实拍透视长卷">
@@ -92,7 +105,7 @@
       <div class="epi-index-head">
         <div>
           <p class="epi-index-kicker sans">行旅索引 · 亲赴大岳太和</p>
-          <h3>线上见山 · 线下问道 · 行前手札</h3>
+          <h3>线上见山 · 线下问道 · <span class="epi-nowrap">行前手札</span></h3>
         </div>
         <p class="epi-index-note sans">
           云端所见五境，皆可于真山步步印证。以下五卷收拢游线、换乘、山脚夜游与文史脉络，点开即阅。
@@ -116,7 +129,7 @@
         <b>影像与声景署名</b>
         <p id="epiProvBrief">实景影像源自 Wikimedia Commons 署名摄影、武当山宣传图库与宋明公版古图；紫霄殿宇浮岛与武当雕塑均由 Blender 程序化建模生成，建筑 PBR 材质与环境光采自 Poly Haven（CC0）；配乐采自 Kevin MacLeod（incompetech.com，CC BY 4.0）与 Wikimedia（CC0）自然声景。</p>
         <details class="epi-prov-details">
-          <summary>查看素材署名明细 ↓</summary>
+          <summary>查看素材署名明细 <span class="epi-prov-arrow" aria-hidden="true">↓</span></summary>
           <div class="epi-prov-drawer" id="epiProvDrawer"></div>
         </details>
       </div>
@@ -127,41 +140,96 @@
         <div class="epi-fin-links">
           <button class="epi-fin-btn" id="epiFinShopBtn" type="button">赏造物展馆</button>
           <button class="epi-fin-btn" id="epiFinShichenBtn" type="button">落印取时辰笺</button>
+          <button class="epi-fin-btn" id="replayIntroBtn" type="button" hidden>重温序幕</button>
           <button class="epi-fin-btn" id="epiFinGateBtn" type="button">重返玄岳山门 ↑</button>
         </div>
       </div>
     </footer>
   </section>
 
-  <!-- 青绿破云 · Anime Cinema × 3D Prologue first paint and compositor bridge -->
+  <!-- 月夜听风 · Bronze Taiji Bell ambient cinema hero & WebGL2 prologue compositor bridge -->
   <div class="gate-layer" id="gateLayer" aria-hidden="true">
     <div class="gate-peaks" id="gatePeaks">
       <picture class="gate-print">
-        <source media="(orientation:portrait)" srcset="/real_v7/prologue_mix/anime-peaks-tall.webp" />
-        <img id="dawnPrint" width="1920" height="1080" src="/real_v7/prologue_mix/anime-peaks.webp" alt="" fetchpriority="high" />
+        <img id="dawnPrint" width="1280" height="544" src="/real_v7/prologue_mix/poxiao-poster.webp" alt="" fetchpriority="high" />
       </picture>
+      <video id="heroBellVideo" class="gate-hero-video" muted loop playsinline preload="none" poster="/real_v7/prologue_mix/poxiao-poster.webp" aria-hidden="true"></video>
     </div>
-    <img class="gate-fg-pine" width="1920" height="1080" src="/real_v7/prologue_mix/anime-fg-pine.webp" alt="" />
     <div class="gate-cloud-band" id="gateCloudBand"></div>
-    <img class="gate-geese" width="294" height="92" src="/real_v7/prologue_mix/geese.svg" alt="" />
+    <img class="gate-geese" width="294" height="92" src="/real_v7/prologue_mix/geese.svg" alt="" loading="lazy" />
     <div class="gate-arch-wrap" id="gateArchWrap"></div>
     <div class="portal-flash-veil" id="portalFlashVeil"></div>
     <div class="entry-mist-veil" id="entryMistVeil"></div>
   </div>
   <section class="hero-veil" id="heroVeil" aria-label="青云问道 · 武当，序幕入口">
+    <svg class="hero-svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="heroSealStone" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="3" seed="11" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.45" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <linearGradient id="heroOvalRed" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#b53628" />
+          <stop offset="58%" stop-color="#962419" />
+          <stop offset="100%" stop-color="#7a1b12" />
+        </linearGradient>
+        <linearGradient id="heroCrescentGold" x1="0%" y1="15%" x2="92%" y2="85%">
+          <stop offset="0%" stop-color="#f3dca8" stop-opacity="0.92" />
+          <stop offset="48%" stop-color="#d4b172" stop-opacity="0.58" />
+          <stop offset="100%" stop-color="#d4b172" stop-opacity="0.06" />
+        </linearGradient>
+        <linearGradient id="heroCrescentOuter" x1="100%" y1="0%" x2="10%" y2="100%">
+          <stop offset="0%" stop-color="#efd49c" stop-opacity="0.46" />
+          <stop offset="55%" stop-color="#c9a566" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#c9a566" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+    </svg>
     <div class="hero-copy">
-      <p class="hero-top-kicker"><i aria-hidden="true"></i><span>1412 明永乐敕建</span><em aria-hidden="true"></em><span lang="en">Wudang Mountains</span></p>
-      <h1 class="hero-title-svg"><span class="hero-title-text">青云问道</span><span class="hero-stamp">武当</span></h1>
-      <p class="hero-sub">一轴青云道 · 步步见武当</p>
+      <h1 class="hero-title-svg">
+        <img
+          class="hero-title-calligraphy"
+          width="1209"
+          height="351"
+          src="/real_v7/prologue_mix/hero-title-slender.webp"
+          alt="青云问道"
+          fetchpriority="high"
+          decoding="async"
+        />
+        <svg class="hero-stamp-oval" viewBox="0 0 32 62" aria-hidden="true">
+          <g filter="url(#heroSealStone)">
+            <rect x="2" y="2" width="28" height="58" rx="14" fill="url(#heroOvalRed)" />
+            <rect x="4.5" y="4.5" width="23" height="53" rx="11.5" fill="none" stroke="rgba(250,238,216,0.68)" stroke-width="1.1" />
+            <text class="hero-stamp-glyph" x="16" y="25.5" text-anchor="middle">武</text>
+            <text class="hero-stamp-glyph" x="16" y="46.5" text-anchor="middle">当</text>
+          </g>
+        </svg>
+      </h1>
+      <p class="hero-sub">一轴青云道，步步见武当</p>
       <div class="hero-action-slot">
         <div class="hero-cta-cluster" id="heroCtaCluster">
-          <button class="enter-orb" id="enterBtn" type="button" aria-label="踏云入山，有声播放序幕" disabled>
-            <span class="hero-play" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><path d="M27 22.8 42.5 32 27 41.2Z"/></svg></span>
-            <span>踏云入山</span>
+          <span class="hero-silk-thread" aria-hidden="true"></span>
+          <button class="enter-seal-btn" id="enterBtn" type="button" aria-label="启山问道，有声播放序幕" disabled>
+            <span class="enter-chime-orb" aria-hidden="true">
+              <span class="enter-chime-halo"></span>
+              <svg class="enter-chime-arc" viewBox="0 0 100 100" fill="none">
+                <path d="M 24 85 A 45 45 0 1 1 82 81" stroke="url(#heroCrescentOuter)" stroke-width="0.9" stroke-linecap="round" />
+                <path d="M 76 23 A 37 37 0 1 1 56 13.5" stroke="url(#heroCrescentGold)" stroke-width="1.25" stroke-linecap="round" />
+                <circle class="enter-chime-pearl" cx="56" cy="13.5" r="1.9" fill="#f7e3b5" />
+              </svg>
+              <span class="enter-chime-disc">
+                <svg viewBox="0 0 56 56">
+                  <g filter="url(#heroSealStone)">
+                    <circle cx="28" cy="28" r="22.5" fill="none" stroke="rgba(250,238,216,0.62)" stroke-width="1.15" />
+                    <circle cx="28" cy="28" r="19.2" fill="none" stroke="rgba(250,238,216,0.22)" stroke-width="0.65" />
+                    <text class="enter-disc-glyph" x="28" y="34.5" text-anchor="middle">启</text>
+                  </g>
+                </svg>
+              </span>
+            </span>
+            <span class="enter-seal-main">启山问道</span>
           </button>
-          <button class="enter-muted-btn" id="enterMutedBtn" type="button" disabled>
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6"/></svg>静音入山
-          </button>
+          <button class="enter-muted-btn" id="enterMutedBtn" type="button" aria-label="静默观览，静音播放序幕" disabled>静默观览</button>
         </div>
         <div class="hero-preloader" id="heroPreloader" role="status">
           <div class="odo-row" aria-hidden="true"><span id="odoTag">云径铺展</span><span><b id="odoNum">00</b> %</span></div>
@@ -171,19 +239,57 @@
       </div>
     </div>
     <footer class="hero-foot sans">
-      <span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14q0-2 2-2h2v8H5q-2 0-2-2zm18 0q0-2-2-2h-2v8h2q2 0 2-2z"/></svg>建议佩戴耳机</span>
-      <span class="hero-summit"><svg aria-hidden="true" viewBox="0 0 84 27" width="72" height="24"><path d="m1 23 11-6 3 1 7-6 4 3 5-2 5 1 12-12 4 4 2-1 9 10 4-1 6 6 2-1 8 5M18 23l8-8m5 7 9-8 3 2 4-5 5-5m-7 15 5-5 3 3 5-8m-7 13 8-8 4-1"/></svg>天柱峰<i></i><b>1,612 m</b></span>
+      <span>宜佩耳机听松风</span>
     </footer>
   </section>
   <header class="top-bar">
-    <div class="hero-identity"><img width="128" height="41" src="/real_v7/prologue_mix/wudang.svg" alt="武当文旅" /><span>数字文旅空间站</span></div>
-    <a class="brand-mark" href="#openingTrack">
-      <span class="seal-sq">道</span><span class="brand-name">青云问道 · 武当</span><span class="brand-tag sans">大岳太和 · 五幕实景</span>
+    <div class="hero-identity" aria-label="青云问道 · 武当">
+      <span class="hero-seal" aria-hidden="true">
+        <svg class="brand-seal-svg" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandSealHeroGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#aa3527" />
+              <stop offset="100%" stop-color="#782017" />
+            </linearGradient>
+          </defs>
+          <circle class="brand-seal-outer" cx="24" cy="24" r="20" fill="url(#brandSealHeroGrad)" stroke-width="1.5" />
+          <circle cx="24" cy="24" r="16.5" fill="none" stroke="#F6F1E7" stroke-opacity="0.34" stroke-width="1" />
+          <path d="M 24 10.5 A 13.5 13.5 0 0 1 24 37.5 A 6.75 6.75 0 0 1 24 24 A 6.75 6.75 0 0 0 24 10.5 Z" fill="#F6F1E7" fill-opacity="0.95" />
+          <circle cx="24" cy="17.25" r="2.2" fill="#8C2D23" />
+          <circle cx="24" cy="30.75" r="2.2" fill="#F6F1E7" />
+          <path d="M 14.5 23.8 C 12.2 21.8 12.5 17.5 15.5 15.8" fill="none" stroke="#F6F1E7" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.72" />
+        </svg>
+      </span>
+      <span class="hero-brand-name">青云问道 <span class="brand-dot" aria-hidden="true">·</span> 武当</span>
+    </div>
+    <a class="brand-mark" href="#openingTrack" title="返回玄岳山门">
+      <span class="seal-sq" aria-hidden="true">
+        <svg class="brand-seal-svg" viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandSealTopGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#aa3527" />
+              <stop offset="100%" stop-color="#782017" />
+            </linearGradient>
+          </defs>
+          <circle class="brand-seal-outer" cx="24" cy="24" r="20" fill="url(#brandSealTopGrad)" stroke-width="1.5" />
+          <circle cx="24" cy="24" r="16.5" fill="none" stroke="#F6F1E7" stroke-opacity="0.34" stroke-width="1" />
+          <path d="M 24 10.5 A 13.5 13.5 0 0 1 24 37.5 A 6.75 6.75 0 0 1 24 24 A 6.75 6.75 0 0 0 24 10.5 Z" fill="#F6F1E7" fill-opacity="0.95" />
+          <circle cx="24" cy="17.25" r="2.2" fill="#8C2D23" />
+          <circle cx="24" cy="30.75" r="2.2" fill="#F6F1E7" />
+          <path d="M 14.5 23.8 C 12.2 21.8 12.5 17.5 15.5 15.8" fill="none" stroke="#F6F1E7" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.72" />
+        </svg>
+      </span><span class="brand-name">青云问道 <span class="brand-dot" aria-hidden="true">·</span> 武当</span>
     </a>
     <div class="top-actions sans">
-      <button class="hair-btn" id="replayIntroBtn" type="button" hidden>重温序幕</button>
-      <button class="hair-btn" id="audioBtn" type="button"><span class="audio-led"></span><span id="audioTxt">开启山涧声景</span></button>
-      <button class="hair-btn gold-outline" id="routeBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zm7-2v16m6-14v16"/></svg>路线与预约</button>
+      <button class="hair-btn audio-icon-btn" id="audioBtn" type="button" aria-label="开启山涧声景" aria-pressed="false" title="开启山涧声景">
+        <svg class="audio-ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9.5h3.8L12.5 5v14l-4.7-4.5H4Z" />
+          <path class="audio-wave" d="M16 8.8a4.6 4.6 0 0 1 0 6.4M18.8 6.2a8.2 8.2 0 0 1 0 11.6" />
+          <path class="audio-slash" d="M16.2 9.2 21.2 14.2M21.2 9.2 16.2 14.2" />
+        </svg>
+        <span class="audio-led" aria-hidden="true"></span>
+        <span class="sr-only" id="audioTxt">开启山涧声景</span>
+      </button>
       <button id="entryScreen" type="button" aria-pressed="false" title="全屏" aria-label="全屏" hidden><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     </div>
   </header>
@@ -274,7 +380,7 @@
 
   <section class="shichen-modal" id="shichenModal" role="dialog" aria-modal="true" aria-labelledby="shichenModalTitle" aria-hidden="true" inert>
     <div class="sh-backdrop" id="shichenBackdrop"></div>
-    <button class="sh-close-corner sans" id="shichenCloseBtn" type="button"><span class="kbd-hint" aria-hidden="true">ESC · </span>关闭</button>
+    <button class="sh-close-corner sans" id="shichenCloseBtn" type="button"><span class="kbd-hint" aria-hidden="true">ESC · </span><span id="shichenCloseLabel">关闭</span></button>
 
     <div class="sh-gallery-stage">
       <div class="sh-destiny-head">
@@ -311,6 +417,10 @@
           <span class="sh-flip-glyph">↻</span>
           <span id="shichenFlipLabel">翻面细赏花笺背面</span>
         </button>
+        <button class="sh-dock-btn seal" id="shichenSealBtn" type="button" aria-label="更换朱砂白文印">
+          <span class="sh-seal-mini" id="shichenSealLabel" aria-hidden="true">丰</span>
+          <span>换一字印</span>
+        </button>
         <button class="sh-dock-btn primary" id="shichenExportCardBtn" type="button">保存双面典藏明信片</button>
         <button class="sh-dock-btn subtle" id="shichenExportWallBtn" type="button">存为 9:16 锁屏壁纸</button>
       </div>
@@ -324,6 +434,7 @@
       <img id="epiLbImg" alt="" />
       <div class="epi-lb-caption">
         <div>
+          <span class="epi-lb-count sans" id="epiLbCount">NO. 01 / 34</span>
           <h4 id="epiLbTitle"></h4>
           <p class="sans" id="epiLbMeta"></p>
           <small class="sans" id="epiLbCredit"></small>
@@ -352,7 +463,7 @@
       <h2 class="ins-title" id="insTitle">九曲黄河墙</h2>
       <div class="ins-rule"></div>
       <div class="ins-sub sans" id="insSub">太子坡 · 复真观夹道（ALT 600M）</div>
-      <div class="ins-hint-micro sans" id="insHint">移动八卦光标可微倾画框并流光细察<br />向下轻滚或按 ESC 返回云道</div>
+      <div class="ins-hint-micro sans" id="insHint" hidden></div>
     </div>
 
     <div class="inspect-right">
@@ -386,56 +497,57 @@
     <div class="bg-pulse" id="bgPulse"></div>
     <div class="bg-ring" id="bgRing">
       <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round">
-        <circle cx="50" cy="50" r="34" stroke-width="1.05" stroke-opacity="0.45" />
+        <circle cx="50" cy="50" r="30.5" stroke-width="1.05" stroke-opacity="0.45" />
         <circle cx="50" cy="50" r="46" stroke-width="0.7" stroke-opacity="0.24" stroke-dasharray="2.5 4.5" />
-        <g transform="rotate(0 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(0 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(45 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(45 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(90 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(90 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(135 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(135 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(180 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="48.5" y2="15.9" /><line x1="51.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(180 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="47.8" y2="15.9" /><line x1="52.2" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(225 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(225 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(270 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="48.5" y2="12.2" /><line x1="51.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(270 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="47.8" y2="12.2" /><line x1="52.2" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
-        <g transform="rotate(315 50 50)" stroke-width="1.8">
-          <line x1="43.5" y1="8.5" x2="48.5" y2="8.5" /><line x1="51.5" y1="8.5" x2="56.5" y2="8.5" />
-          <line x1="43.5" y1="12.2" x2="56.5" y2="12.2" />
-          <line x1="43.5" y1="15.9" x2="56.5" y2="15.9" />
+        <g transform="rotate(315 50 50)" stroke-width="1.8" stroke-linecap="butt">
+          <line x1="42.5" y1="8.5" x2="47.8" y2="8.5" /><line x1="52.2" y1="8.5" x2="57.5" y2="8.5" />
+          <line x1="42.5" y1="12.2" x2="57.5" y2="12.2" />
+          <line x1="42.5" y1="15.9" x2="57.5" y2="15.9" />
         </g>
       </svg>
     </div>
     <div class="bg-core" id="bgCore">
       <svg viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="14" fill="#F6F1E7" stroke="#18222c" stroke-width="1.6" />
+        <circle cx="16" cy="16" r="14" fill="#F6F1E7" />
         <path d="M16 2 A14 14 0 0 1 16 30 A7 7 0 0 1 16 16 A7 7 0 0 0 16 2 Z" fill="#18222c" />
         <circle cx="16" cy="9" r="2.2" fill="#18222c" />
         <circle cx="16" cy="23" r="2.2" fill="#F6F1E7" />
+        <circle class="bg-core-rim" cx="16" cy="16" r="14" fill="none" stroke-width="1.5" />
       </svg>
     </div>
   </div>

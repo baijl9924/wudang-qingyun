@@ -388,6 +388,20 @@ export function buildZixiaoHotspotsAndLoupe({
   function dispose(): void {
     for (const tex of detailTextures.values()) tex.dispose();
     detailTextures.clear();
+    for (const he of hotspotEntries) {
+      root.remove(he.ringMesh, he.hitMesh);
+      he.ringMat.dispose();
+      he.hitMesh.geometry.dispose();
+      (he.hitMesh.material as THREE.Material).dispose();
+      const hitIdx = interactables.indexOf(he.hitMesh);
+      if (hitIdx >= 0) interactables.splice(hitIdx, 1);
+    }
+    hotspotRingGeo.dispose();
+    root.remove(detailPlane, detailBackdrop);
+    detailPlane.geometry.dispose();
+    detailMat.dispose();
+    detailBackdrop.geometry.dispose();
+    detailMatBack.dispose();
   }
 
   return {

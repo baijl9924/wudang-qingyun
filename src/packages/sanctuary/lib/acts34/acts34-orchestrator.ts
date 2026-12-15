@@ -116,8 +116,12 @@ export function buildActs3And4({
     skyAssets,
   });
 
+  const act3Group = new THREE.Group();
+  act3Group.name = 'Act3NanyanGroup';
+  root.add(act3Group);
+
   const act3 = buildAct3Nanyan({
-    root,
+    root: act3Group,
     shared,
     helpers,
     TERRACE2_Y,
@@ -125,8 +129,12 @@ export function buildActs3And4({
     interactables,
   });
 
+  const gatesGroup = new THREE.Group();
+  gatesGroup.name = 'ThreeHeavenGatesGroup';
+  root.add(gatesGroup);
+
   const gates = buildThreeHeavenGates({
-    root,
+    root: gatesGroup,
     shared,
     helpers,
     TERRACE3_Y,
@@ -245,9 +253,22 @@ export function buildActs3And4({
     shared.karstCliffMat.uniforms.uTime!.value = animT;
     shared.karstCliffMat.uniforms.uDawnMix!.value = warmMix;
 
-    // 5. Submodule per-frame updates
-    act3.update(t, dt, camPos, camZ, { nanyanMix, mistGateMix });
-    gates.update(t, camZ, { mistGateMix, summitMix, dawn, reducedMotion, lowTier });
+    // 5. Submodule visibility culling & per-frame updates (zero visual loss — strict sightline bounds)
+    const showAct3 = camZ > -186.0 || nanyanMix > 0.005 || inspectKind === 'dragon';
+    act3Group.visible = showAct3;
+    const showGates = (camZ <= -104.0 && camZ >= -194.0) || mistGateMix > 0.005;
+    gatesGroup.visible = showGates;
+
+    if (showAct3) {
+      act3.update(t, dt, camPos, camZ, { nanyanMix, mistGateMix });
+    } else {
+      act3.setFarHidden();
+    }
+    if (showGates) {
+      gates.update(t, camZ, { mistGateMix, summitMix, dawn, reducedMotion, lowTier });
+    } else {
+      gates.setFarHidden();
+    }
     act4.update(t, dt, camZ, {
       summitMix,
       currentP,

@@ -48,6 +48,7 @@ export type {
   RouteStopItem,
   SanitizedUrlKind,
   SealChargePhase,
+  ShichenModalCloseInfo,
   VitrineLightMode,
   VitrineState,
 } from './lib/types';

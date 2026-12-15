@@ -68,6 +68,7 @@ export interface AppCameraState {
   curPos: THREE.Vector3;
   curLook: THREE.Vector3;
   simTime: number;
+  entrySettleAt: number;
 }
 
 export interface AppRuntimeState {
@@ -175,6 +176,7 @@ export function createAppStore(): AppStore {
     curPos: new THREE.Vector3(0, 1.42, 5.4),
     curLook: new THREE.Vector3(0.0, 1.72, -26.0),
     simTime: 0,
+    entrySettleAt: -99,
   });
 
   const runtime: AppRuntimeState = Object.seal({

@@ -145,6 +145,15 @@ describe('asset hygiene, Cloudflare Workers config & headers integrity', () => {
     expect(indexHtml).not.toContain('importmap');
     expect(indexHtml).not.toMatch(/\?v=\d+/);
     expect(indexHtml).not.toMatch(/\sstyle="/);
+    expect(indexHtml).not.toContain('wudang.svg');
+    expect(fs.existsSync(path.join(PUBLIC_DIR, 'real_v7/prologue_mix/wudang.svg'))).toBe(false);
+    expect(indexHtml).toContain('brandSealHeroGrad');
+    expect(indexHtml).toContain('brandSealTopGrad');
+    expect(indexHtml).toContain('brandSealEpiGrad');
+    expect(indexHtml).toContain('/real_v7/prologue_mix/hero-title-slender.webp');
+    expect(
+      fs.existsSync(path.join(PUBLIC_DIR, 'real_v7/prologue_mix/hero-title-slender.webp')),
+    ).toBe(true);
 
     const geeseSvg = fs.readFileSync(
       path.join(PUBLIC_DIR, 'real_v7/prologue_mix/geese.svg'),

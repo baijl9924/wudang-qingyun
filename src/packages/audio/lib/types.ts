@@ -178,6 +178,7 @@ export interface SealChargeState {
 
 export interface Scene3DMixInput {
   readonly currentP: number;
+  readonly preloadP?: number;
   readonly altitudeM?: number;
   readonly morningMix?: number;
   readonly nanyanEnter?: number;

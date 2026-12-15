@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CLOUD_WONDER_META,
   CURATED_SEAL_CHARS,
@@ -13,6 +13,7 @@ import {
   createCard3DState,
   createShichenExportController,
   drawGoldLeadSeal,
+  ensureArtworkImage,
   faceIndexFromAngle,
   isBackFaceIndex,
   renderPostcardBack,
@@ -27,9 +28,18 @@ import {
   type ShichenBehaviorStop,
 } from '../index';
 
+interface FillTextRecord {
+  readonly text: string;
+  readonly textBaseline: CanvasTextBaseline;
+  readonly maxWidth: number | undefined;
+}
+
 interface MockContextStats {
   arcToCalls: number;
   fillTextCalls: string[];
+  fillTextRecords: FillTextRecord[];
+  bezierCurveToCalls: number;
+  lineToCalls: number;
   drawImageCalls: number;
   clipCalls: number;
 }
@@ -41,12 +51,16 @@ function createMock2DContext(withRoundRect = false): {
   const stats: MockContextStats = {
     arcToCalls: 0,
     fillTextCalls: [],
+    fillTextRecords: [],
+    bezierCurveToCalls: 0,
+    lineToCalls: 0,
     drawImageCalls: 0,
     clipCalls: 0,
   };
   const grad: CanvasGradientLike = {
     addColorStop() {},
   };
+  const stateStack: Array<{ textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline }> = [];
 
   const ctx: Canvas2DContextLike = {
     fillStyle: '#000000',
@@ -64,21 +78,33 @@ function createMock2DContext(withRoundRect = false): {
     shadowOffsetX: 0,
     shadowOffsetY: 0,
     filter: 'none',
-    save() {},
-    restore() {},
+    save() {
+      stateStack.push({ textAlign: ctx.textAlign, textBaseline: ctx.textBaseline });
+    },
+    restore() {
+      const prev = stateStack.pop();
+      if (prev) {
+        ctx.textAlign = prev.textAlign;
+        ctx.textBaseline = prev.textBaseline;
+      }
+    },
     translate() {},
     rotate() {},
     scale() {},
     beginPath() {},
     closePath() {},
     moveTo() {},
-    lineTo() {},
+    lineTo() {
+      stats.lineToCalls += 1;
+    },
     arc() {},
     arcTo() {
       stats.arcToCalls += 1;
     },
     quadraticCurveTo() {},
-    bezierCurveTo() {},
+    bezierCurveTo() {
+      stats.bezierCurveToCalls += 1;
+    },
     rect() {},
     clip() {
       stats.clipCalls += 1;
@@ -88,8 +114,9 @@ function createMock2DContext(withRoundRect = false): {
     fillRect() {},
     strokeRect() {},
     setLineDash() {},
-    fillText(text: string) {
+    fillText(text: string, _x: number, _y: number, maxWidth?: number) {
       stats.fillTextCalls.push(text);
+      stats.fillTextRecords.push({ text, textBaseline: ctx.textBaseline, maxWidth });
     },
     measureText(text: string) {
       return { width: Array.from(text).length * 24 };
@@ -425,6 +452,23 @@ describe('shichen package', () => {
       expect(backMeta?.fingerprintHex).toBe(frontMeta?.fingerprintHex);
       expect(back.stats.fillTextCalls).toContain('一轴青云道 · 步步见武当');
 
+      // Postal rows must use alphabetic baseline (not leaked 'middle') and clamp width via rRight - rLeft
+      const fromRec = back.stats.fillTextRecords.find((r) => r.text === 'FROM  ·  湖北十堰武当山');
+      expect(fromRec?.textBaseline).toBe('alphabetic');
+      expect(fromRec?.maxWidth).toBeGreaterThan(400);
+      const timeRec = back.stats.fillTextRecords.find((r) => r.text.includes('百刻第'));
+      expect(timeRec?.textBaseline).toBe('alphabetic');
+      expect(timeRec?.maxWidth).toBe(fromRec?.maxWidth);
+
+      // Feishu cachet draws curled S-tail (bezierCurveTo) and tiny ear notches (lineTo)
+      const backNoFeishu = createMockCanvas(100, 100);
+      renderPostcardBack(backNoFeishu.canvas, {
+        ...destiny,
+        unlockedWonders: ['taiji_cloud', 'xuanwu_summit'],
+      });
+      expect(back.stats.bezierCurveToCalls).toBeGreaterThan(backNoFeishu.stats.bezierCurveToCalls);
+      expect(back.stats.lineToCalls).toBeGreaterThan(backNoFeishu.stats.lineToCalls);
+
       const postcardExport = renderShichenExport(destiny, 'postcard', { includeDataUrl: true });
       expect(postcardExport.width).toBe(1200);
       expect(postcardExport.height).toBe(1600);
@@ -434,6 +478,31 @@ describe('shichen package', () => {
       expect(wallpaperExport.width).toBe(1080);
       expect(wallpaperExport.height).toBe(1920);
       expect(wallpaperExport.dataUrl).toBeNull();
+    });
+
+    it('caches imperial seal offscreen canvases across repeated renders with the same seed and glyph', () => {
+      let createdCanvases = 0;
+      globalThis.document = {
+        createElement: (tag: string) => {
+          if (tag === 'canvas') {
+            createdCanvases += 1;
+            return createMockCanvas(256, 256).canvas;
+          }
+          return {};
+        },
+      } as unknown as Document;
+
+      const destiny = snapshotShichenConfig({
+        ...resolveShichenDestiny({}, new Date('2026-02-18T12:00:00+08:00'), STOP_CATALOG),
+        sealTimestampMs: 1771392000000,
+      });
+      const frontA = createMockCanvas(1440, 960);
+      const frontB = createMockCanvas(1440, 960);
+      renderPostcardFront(frontA.canvas, destiny);
+      const afterFirst = createdCanvases;
+      renderPostcardFront(frontB.canvas, destiny);
+      // Brocade tile + imperial seal are both cached after first render -> zero new offscreen canvases
+      expect(createdCanvases).toBe(afterFirst);
     });
 
     it('createShichenExportController handles export lifecycle and cancel cleanly', () => {
@@ -499,6 +568,52 @@ describe('shichen package', () => {
         if (rel === 'index.ts' || rel.startsWith('lib/')) {
           expect(src).not.toMatch(/from\s+['"]three['"]/);
         }
+      }
+    });
+  });
+
+  describe('artwork image cache', () => {
+    it('carries earlier onReady listeners across a force-retry of a loading artwork', () => {
+      const origImage = globalThis.Image;
+      const instances: Array<{
+        onload: (() => void) | null;
+        onerror: (() => void) | null;
+        crossOrigin: string;
+        src: string;
+        naturalWidth: number;
+        width: number;
+      }> = [];
+      class MockImage {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        crossOrigin = '';
+        src = '';
+        naturalWidth = 0;
+        width = 0;
+        constructor() {
+          instances.push(this);
+        }
+      }
+      globalThis.Image = MockImage as unknown as typeof Image;
+      try {
+        const url = '/real_v7/force-retry-listener-test.webp';
+        const previewReady = vi.fn();
+        const exportReady = vi.fn();
+        // Preview registers its redraw callback while the artwork is loading.
+        expect(ensureArtworkImage(url, previewReady)).toBeNull();
+        expect(instances).toHaveLength(1);
+        // Export retry force-replaces the in-flight load.
+        expect(ensureArtworkImage(url, exportReady, { forceRetry: true })).toBeNull();
+        expect(instances).toHaveLength(2);
+        // Replacement image loads: both waiters must be notified.
+        const replacement = instances[1]!;
+        replacement.naturalWidth = 800;
+        replacement.onload?.();
+        expect(exportReady).toHaveBeenCalledTimes(1);
+        expect(previewReady).toHaveBeenCalledTimes(1);
+        expect(previewReady.mock.calls[0]?.[0]).toBe(replacement);
+      } finally {
+        globalThis.Image = origImage;
       }
     });
   });

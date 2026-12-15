@@ -16,11 +16,28 @@ export default defineConfig({
         chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
         manualChunks(id) {
+          if (id.includes('node_modules/three/examples/')) {
+            return 'vendor-three-addons';
+          }
           if (id.includes('node_modules/three/')) {
             return 'vendor-three';
           }
           if (id.includes('node_modules/gsap/')) {
             return 'vendor-gsap';
+          }
+          if (
+            id.includes('/src/packages/sanctuary/lib/craft/') ||
+            id.includes('/src/packages/sanctuary/lib/act1-taizipo/') ||
+            id.includes('/src/packages/sanctuary/lib/act2-zixiao/')
+          ) {
+            return 'sanctuary-core';
+          }
+          if (
+            id.includes('/src/packages/sanctuary/lib/acts34/') ||
+            id.includes('/src/packages/sanctuary/lib/recall/') ||
+            id.includes('/src/packages/sanctuary/lib/ip-apparitions/')
+          ) {
+            return 'sanctuary-summit';
           }
           return undefined;
         },

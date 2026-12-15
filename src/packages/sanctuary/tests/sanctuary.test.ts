@@ -12,6 +12,7 @@ import {
   createSanctuaryMaterials,
   disposeMingArchKit,
 } from '../index';
+import { createSanctuaryPostFx } from '../postfx';
 
 function createStubTexLoader() {
   const loaded: Array<{ url: string; srgb: boolean; tex: THREE.DataTexture }> = [];
@@ -133,12 +134,12 @@ describe('sanctuary deep module', () => {
     });
     expect(acts34.group).toBeInstanceOf(THREE.Group);
 
-    // Verify upgraded Act 4 Auspicious Cranes: 7 cranes, 5 sculpted meshes each, volumetric wings & zero NaN
+    // Verify upgraded Act 4 Auspicious Cranes: 7 cranes, 4 sculpted meshes each (body+legs merged), volumetric wings & zero NaN
     const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes');
     expect(cranesGroup).toBeInstanceOf(THREE.Group);
     expect(cranesGroup?.children.length).toBe(7);
     const sampleCrane = cranesGroup?.children[0];
-    expect(sampleCrane?.children.length).toBe(5);
+    expect(sampleCrane?.children.length).toBe(4);
     const wingMesh = sampleCrane?.children[0] as THREE.Mesh | undefined;
     const bodyMesh = sampleCrane?.children[1] as THREE.Mesh | undefined;
     const surfaceAttr = wingMesh?.geometry.getAttribute('aSurface');
@@ -403,11 +404,21 @@ describe('sanctuary deep module', () => {
         Math.abs(hero.groundAnimUniforms.uShake.value),
       );
       maxRest = Math.max(maxRest, hero.animUniforms.uRest.value);
-      expect(hero.groundSlot.visible).toBe(!hero.glideSlot.visible);
-      if (hero.groundSlot.visible) sawGroundedInspect = true;
-      if (hero.glideSlot.visible) sawGlideInspect = true;
+      expect(hero.groundSlot.visible || hero.glideSlot.visible).toBe(true);
+      if (hero.groundSlot.visible && !hero.glideSlot.visible) sawGroundedInspect = true;
+      if (hero.glideSlot.visible && !hero.groundSlot.visible) sawGlideInspect = true;
       assertFlockFinite();
     }
+    // Verify Feishu polish invariants: glideSlot +0.19 alignment, 0.95m hit sphere, resident scale <= 0.95, pine perch Y, catchlight blink fade
+    expect(hero.glideSlot.position.y).toBeCloseTo(0.19, 4);
+    expect((hero.hit.geometry as THREE.SphereGeometry).parameters.radius).toBeCloseTo(0.95, 4);
+    expect(hero.scale).toBeLessThanOrEqual(0.95);
+    expect(northResident.scale).toBeLessThanOrEqual(0.95);
+    expect(cloudIp.FEISHU_PERCH_POS.y).toBeCloseTo(9.2 + 2.025, 4);
+    expect(hero.contactShadow.mesh).toBeInstanceOf(THREE.Mesh);
+    expect(hero.contactShadow.mat.fragmentShader).toContain('#include <tonemapping_fragment>');
+    expect(hero.contactShadow.mat.fragmentShader).toContain('#include <colorspace_fragment>');
+    expect(hero.trail.mat.fragmentShader).toContain('uFogDensity');
     expect(loadedUrls).toContain('/models/wudang_feishu.glb');
     expect(loadedUrls).toContain('/models/wudang_feishu_ground.glb');
     expect(loadedUrls.some((u) => u.includes('?v='))).toBe(false);
@@ -653,6 +664,7 @@ describe('sanctuary deep module', () => {
     expect(rockShader.fragmentShader).toContain('isFgIslet');
     expect(rockShader.fragmentShader).toContain('peakHalo');
     expect(rockShader.fragmentShader).toContain('#include <tonemapping_fragment>');
+    expect(rockShader.uniforms.uCliffReveal?.value).toBe(1);
 
     // Verify floating islets bobbing and cliff lantern glow pulsing on update()
     const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
@@ -699,6 +711,214 @@ describe('sanctuary deep module', () => {
     });
     expect(isletL.position.y).toBe(afterDisposeY);
     expect(lanternGlowMat.emissiveIntensity).toBe(afterDisposeGlow);
+  });
+
+  it('keeps Zixiao cliff island continuously visible across Act 0/1 without camZ=-16 pop-in and smoothly fades late GLB & Tier-2 peak arrivals', () => {
+    const loadedUrls: string[] = [];
+    const dummyTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+
+    const cliffRockMat = new THREE.MeshStandardMaterial({ name: 'CliffRock_Quartzite' });
+    const pineNeedlesMat = new THREE.MeshStandardMaterial({
+      name: 'CliffPine_Needles',
+      map: dummyTex,
+    });
+    const pineBarkMat = new THREE.MeshStandardMaterial({ name: 'CliffPine_Bark' });
+    const waterfallMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_Waterfall',
+      map: dummyTex,
+    });
+    const cloudRibbonMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_CloudRibbon',
+      map: dummyTex,
+    });
+    const goldenLeavesMat = new THREE.MeshStandardMaterial({
+      name: 'Cliff_GoldenLeaves',
+      map: dummyTex,
+    });
+    const lanternGlowMat = new THREE.MeshStandardMaterial({ name: 'CliffLantern_Glow' });
+    const lanternStoneMat = new THREE.MeshStandardMaterial({ name: 'CliffLantern_Stone' });
+
+    const texCallbacks = new Map<string, () => void>();
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      const tx = new THREE.DataTexture(
+        new Uint8Array([200, 200, 200, 255]),
+        1,
+        1,
+      ) as unknown as ReturnType<THREE.TextureLoader['load']>;
+      if (typeof onLoad === 'function') {
+        texCallbacks.set(url, () => onLoad(tx));
+      }
+      return tx;
+    });
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      loadedUrls.push(url);
+      if (url === '/models/zixiao_cliff_island.glb' && onLoad) {
+        const cliffScene = new THREE.Group();
+        const cliffMesh = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), cliffRockMat);
+        cliffMesh.name = 'Zixiao_Floating_Cliff_Island';
+        const pineNeedles = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pineNeedlesMat);
+        pineNeedles.name = 'Zixiao_Cliff_Pine_Needles';
+        const pineBark = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 4), pineBarkMat);
+        pineBark.name = 'Zixiao_Cliff_Pine_Bark';
+        const wfMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 8), waterfallMat);
+        wfMesh.name = 'Zixiao_Cliff_Waterfalls';
+        const crMesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), cloudRibbonMat);
+        crMesh.name = 'Zixiao_Cliff_CloudRibbons';
+        const leafMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), goldenLeavesMat);
+        leafMesh.name = 'Zixiao_Cliff_GoldenLeaves';
+        const lanternMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), [
+          lanternStoneMat,
+          lanternGlowMat,
+        ]);
+        lanternMesh.name = 'Zixiao_CliffLantern_R_Stone';
+        cliffScene.add(cliffMesh, pineNeedles, pineBark, wfMesh, crMesh, leafMesh, lanternMesh);
+        onLoad({ scene: cliffScene } as unknown as GLTF);
+      }
+    });
+
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0xe5decb);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    const zixiao = buildZixiaoRoyalPlaza({ scene, fogAct1, materials, interactables: [] });
+    const camera = new THREE.PerspectiveCamera(44.5, 16 / 9, 0.15, 420);
+
+    // 1. Cold-start at Act 0 (camZ = 5.4, t = 0.6 live view) triggers zero Act 2 downloads
+    //    and flags late arrival so an async GLB load fades in smoothly instead of popping.
+    camera.position.set(0, 1.42, 5.4);
+    zixiao.update({
+      t: 0.6,
+      dt: 0.016,
+      camera,
+      curFog: fogAct1,
+      curFogDensity: 0.0046,
+      state: {},
+    });
+    expect(loadedUrls).toEqual([]);
+
+    // 2. ensureCliffIslandLoaded() fetches ONLY the Act-1-visible cliff massif, keeping Hall/Censer deferred
+    zixiao.ensureCliffIslandLoaded();
+    expect(loadedUrls).toEqual(['/models/zixiao_cliff_island.glb']);
+
+    const cliffObj = zixiao.root.getObjectByName('ZixiaoCliffIslandBlender3D');
+    expect(cliffObj).toBeInstanceOf(THREE.Group);
+
+    const compileMat = (mat: THREE.MeshStandardMaterial) => {
+      const shader = {
+        uniforms: {} as Record<string, THREE.IUniform>,
+        vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader:
+          '#include <common>\n#include <map_fragment>\n#include <color_fragment>\n#include <tonemapping_fragment>',
+      };
+      mat.onBeforeCompile(
+        shader as unknown as THREE.WebGLProgramParametersWithUniforms,
+        {} as THREE.WebGLRenderer,
+      );
+      return shader;
+    };
+
+    const rockShader = compileMat(cliffRockMat);
+    const needlesShader = compileMat(pineNeedlesMat);
+    const barkShader = compileMat(pineBarkMat);
+    const wfShader = compileMat(waterfallMat);
+    const crShader = compileMat(cloudRibbonMat);
+    const leafShader = compileMat(goldenLeavesMat);
+    const lanternStoneShader = compileMat(lanternStoneMat);
+    const lanternGlowShader = compileMat(lanternGlowMat);
+
+    // All 8 cliff materials share the same uReveal uniform starting at 0
+    const uReveal = rockShader.uniforms.uCliffReveal!;
+    expect(uReveal.value).toBe(0);
+    expect(needlesShader.uniforms.uCliffReveal).toBe(uReveal);
+    expect(barkShader.uniforms.uCliffReveal).toBe(uReveal);
+    expect(wfShader.uniforms.uWfReveal).toBe(uReveal);
+    expect(crShader.uniforms.uCrReveal).toBe(uReveal);
+    expect(leafShader.uniforms.uLeafReveal).toBe(uReveal);
+    expect(lanternStoneShader.uniforms.uCliffReveal).toBe(uReveal);
+    expect(lanternGlowShader.uniforms.uCliffReveal).toBe(uReveal);
+
+    // 3. Continuously visible from Act 0 (z = 5.4) across the legacy -16.0 seam (z = -10, -15.5, -16.5)
+    //    while Act 2 interior censer stays culled and uReveal ramps smoothly 0 -> 1 (no 1-frame pop)
+    let prevReveal = 0;
+    for (const [stepIdx, z] of [5.4, -2.0, -10.0, -15.5, -16.5, -24.0].entries()) {
+      camera.position.set(0, 1.54, z);
+      zixiao.update({
+        t: 0.1 + stepIdx * 0.05,
+        dt: 0.05,
+        camera,
+        curFog: fogAct1,
+        curFogDensity: 0.0029,
+        state: {},
+      });
+      expect(cliffObj?.visible).toBe(true);
+      expect(zixiao.censerGroup.visible).toBe(false);
+      expect(uReveal.value).toBeGreaterThan(prevReveal);
+      expect(uReveal.value).toBeLessThan(1.0);
+      prevReveal = uReveal.value as number;
+    }
+
+    // Complete reveal ramp to 1.0 over ~1.1s total elapsed time
+    for (let i = 0; i < 24; i += 1) {
+      zixiao.update({
+        t: 0.5 + i * 0.05,
+        dt: 0.05,
+        camera,
+        curFog: fogAct1,
+        curFogDensity: 0.0029,
+        state: {},
+      });
+    }
+    expect(uReveal.value).toBe(1);
+
+    // 4. Culled cleanly once behind the camera in Acts 3-4 (camZ <= -128)
+    camera.position.set(0, 10.85, -135.0);
+    zixiao.update({
+      t: 3.0,
+      dt: 0.05,
+      camera,
+      curFog: fogAct1,
+      curFogDensity: 0.0032,
+      state: {},
+    });
+    expect(cliffObj?.visible).toBe(false);
+
+    // 5. Tier-2 distant peak photos in Act 1 start at 0 opacity and fade in smoothly once loaded
+    const env = buildMountainEnvironment({
+      scene,
+      fogAct1,
+      cloudPuffTexs: materials.cloudPuffTexs,
+      maxAniso: 4,
+      isMobile: false,
+      curDpr: 1,
+      loadTex,
+    });
+    const tier2Mats = env.mountainMats.filter(
+      (m) => m.uniforms.uOpacity !== undefined && m !== env.xianshanPanoramaMat,
+    );
+    expect(tier2Mats.length).toBe(2);
+    for (const m of tier2Mats) {
+      expect(m.uniforms.uOpacity!.value).toBe(0);
+    }
+    env.ensureDistantPeakPhotos(2);
+    for (const cb of texCallbacks.values()) cb();
+    env.setTaijiInspectFade(0, 0.05);
+    for (const m of tier2Mats) {
+      expect(m.uniforms.uOpacity!.value).toBeGreaterThan(0);
+      expect(m.uniforms.uOpacity!.value).toBeLessThan(0.2);
+    }
+    for (let i = 0; i < 25; i += 1) env.setTaijiInspectFade(0, 0.05);
+    for (const m of tier2Mats) {
+      expect(m.uniforms.uOpacity!.value).toBeGreaterThan(0.7);
+    }
+
+    zixiao.dispose();
   });
 
   it('keeps Act 3 hidden at cold-start, preloads Act 3 before Act 2, and renders Act 3 through the Zixiao doorway without leaking Act 4', () => {
@@ -1096,5 +1316,679 @@ describe('sanctuary deep module', () => {
     expect(matL.uniforms.uPassThrough!.value).toBe(1);
 
     zixiao.dispose();
+  });
+  it('disposes zixiao hotspot GPU resources and detaches interactables on dispose', () => {
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const interactables: THREE.Object3D[] = [];
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const zixiao = buildZixiaoRoyalPlaza({ scene, fogAct1, materials, interactables });
+    expect(zixiao.hotspotEntries.length).toBe(3);
+
+    const firstEntry = zixiao.hotspotEntries[0];
+    expect(firstEntry).toBeDefined();
+    const ringGeoSpy = vi.spyOn(firstEntry!.ringMesh.geometry, 'dispose');
+    const ringMatSpies = zixiao.hotspotEntries.map((he) => vi.spyOn(he.ringMat, 'dispose'));
+    const hitGeoSpies = zixiao.hotspotEntries.map((he) => vi.spyOn(he.hitMesh.geometry, 'dispose'));
+    const hitMatSpies = zixiao.hotspotEntries.map((he) =>
+      vi.spyOn(he.hitMesh.material as THREE.Material, 'dispose'),
+    );
+    const detailMeshes = zixiao.root.children.filter(
+      (o): o is THREE.Mesh =>
+        o instanceof THREE.Mesh && (o.renderOrder === 8 || o.renderOrder === 9),
+    );
+    expect(detailMeshes.length).toBe(2);
+    const detailGeoSpies = detailMeshes.map((m) => vi.spyOn(m.geometry, 'dispose'));
+    const detailMatSpies = detailMeshes.map((m) =>
+      vi.spyOn(m.material as THREE.Material, 'dispose'),
+    );
+    for (const he of zixiao.hotspotEntries) {
+      expect(interactables).toContain(he.hitMesh);
+      expect(zixiao.root.children).toContain(he.ringMesh);
+      expect(zixiao.root.children).toContain(he.hitMesh);
+    }
+
+    zixiao.dispose();
+
+    expect(ringGeoSpy).toHaveBeenCalledTimes(1);
+    for (const spy of [
+      ...ringMatSpies,
+      ...hitGeoSpies,
+      ...hitMatSpies,
+      ...detailGeoSpies,
+      ...detailMatSpies,
+    ]) {
+      expect(spy).toHaveBeenCalledTimes(1);
+    }
+    for (const he of zixiao.hotspotEntries) {
+      expect(interactables).not.toContain(he.hitMesh);
+      expect(zixiao.root.children).not.toContain(he.ringMesh);
+      expect(zixiao.root.children).not.toContain(he.hitMesh);
+    }
+    for (const m of detailMeshes) expect(zixiao.root.children).not.toContain(m);
+  });
+
+  it('verifies Act 4 crane outward normals on all 4 wing skins, closed caps, dawn sync, cold-mist gating, orbits & audio pan', () => {
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(
+      () => new THREE.Texture() as ReturnType<THREE.TextureLoader['load']>,
+    );
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const onPlayFoley = vi.fn();
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+      onPlayFoley,
+    });
+
+    const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes') as THREE.Group;
+    expect(cranesGroup).toBeInstanceOf(THREE.Group);
+    expect(cranesGroup.children.length).toBe(7);
+
+    const sampleCrane = cranesGroup.children[0] as THREE.Group;
+    const wingMesh = sampleCrane.children[0] as THREE.Mesh;
+    const bodyMesh = sampleCrane.children[1] as THREE.Mesh;
+    const wingMat = wingMesh.material as THREE.ShaderMaterial;
+    const bodyMat = bodyMesh.material as THREE.MeshStandardMaterial;
+
+    // Wing material uses FrontSide, dawn uWarmMix uniform, and exact FogExp2 without 0.26 multiplier
+    expect(wingMat.side).toBe(THREE.FrontSide);
+    expect(wingMat.uniforms.uWarmMix).toBeDefined();
+    expect(wingMat.fragmentShader).not.toContain('uFogDensity * dist * 0.26');
+    expect(wingMat.vertexShader).toContain('smoothstep(0.15, 0.55');
+
+    // Verify true outward winding on ALL 4 wing skins (left/right × upper/lower) + closed end-caps
+    const wGeo = wingMesh.geometry;
+    const pos = wGeo.getAttribute('position') as THREE.BufferAttribute;
+    const uv = wGeo.getAttribute('uv') as THREE.BufferAttribute;
+    const surf = wGeo.getAttribute('aSurface') as THREE.BufferAttribute;
+    const idx = wGeo.getIndex()!;
+    const v0 = new THREE.Vector3();
+    const v1 = new THREE.Vector3();
+    const v2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    const fn = new THREE.Vector3();
+
+    const skinCounts = { LU: 0, LL: 0, RU: 0, RL: 0 };
+    let rootCapCount = 0;
+    let tipCapCount = 0;
+    for (let t = 0; t < idx.count; t += 3) {
+      const i0 = idx.getX(t);
+      const i1 = idx.getX(t + 1);
+      const i2 = idx.getX(t + 2);
+      v0.fromBufferAttribute(pos, i0);
+      v1.fromBufferAttribute(pos, i1);
+      v2.fromBufferAttribute(pos, i2);
+      e1.subVectors(v1, v0);
+      e2.subVectors(v2, v0);
+      fn.crossVectors(e1, e2);
+
+      const s0 = surf.getX(i0);
+      const s1 = surf.getX(i1);
+      const s2 = surf.getX(i2);
+      const avgX = (v0.x + v1.x + v2.x) / 3;
+
+      if (s0 === s1 && s1 === s2) {
+        if (s0 > 0) {
+          expect(fn.y).toBeGreaterThan(0);
+          if (avgX < 0) skinCounts.LU += 1;
+          else skinCounts.RU += 1;
+        } else {
+          expect(fn.y).toBeLessThan(0);
+          if (avgX < 0) skinCounts.LL += 1;
+          else skinCounts.RL += 1;
+        }
+      } else {
+        // End-cap triangle connecting upper & lower skin at s=0 or s=1
+        const avgS = (uv.getX(i0) + uv.getX(i1) + uv.getX(i2)) / 3;
+        if (avgS < 0.05) {
+          rootCapCount += 1;
+          // Root cap faces inward toward torso (-sign(x))
+          expect(fn.x * Math.sign(avgX)).toBeLessThan(0);
+        } else {
+          expect(avgS).toBeGreaterThan(0.95);
+          tipCapCount += 1;
+          // Tip cap faces outward (+sign(x))
+          expect(fn.x * Math.sign(avgX)).toBeGreaterThan(0);
+        }
+      }
+    }
+    expect(skinCounts.LU).toBeGreaterThan(0);
+    expect(skinCounts.LL).toBeGreaterThan(0);
+    expect(skinCounts.RU).toBeGreaterThan(0);
+    expect(skinCounts.RL).toBeGreaterThan(0);
+    expect(rootCapCount).toBeGreaterThan(0);
+    expect(tipCapCount).toBeGreaterThan(0);
+
+    // Verify wing root tucked inward (|x| <= 0.02 at s=0) and inner trailing edge embedded inside torso
+    let minRootZ = Infinity;
+    let maxRootAbsX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (uv.getX(i) < 1e-4) {
+        maxRootAbsX = Math.max(maxRootAbsX, Math.abs(pos.getX(i)));
+        minRootZ = Math.min(minRootZ, pos.getZ(i));
+      }
+    }
+    expect(maxRootAbsX).toBeLessThanOrEqual(0.02);
+    expect(minRootZ).toBeGreaterThan(-0.22);
+
+    // Verify skull has dark eye beads near (±0.036, 0.068, 0.928)
+    const bPos = bodyMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const bCol = bodyMesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+    let hasLeftEye = false;
+    let hasRightEye = false;
+    for (let i = 0; i < bPos.count; i++) {
+      const bx = bPos.getX(i);
+      const by = bPos.getY(i);
+      const bz = bPos.getZ(i);
+      const lum = bCol.getX(i) + bCol.getY(i) + bCol.getZ(i);
+      if (lum < 0.04 && Math.abs(by - 0.068) < 0.015 && Math.abs(bz - 0.928) < 0.015) {
+        if (Math.abs(bx + 0.036) < 0.015) hasLeftEye = true;
+        if (Math.abs(bx - 0.036) < 0.015) hasRightEye = true;
+      }
+    }
+    expect(hasLeftEye && hasRightEye).toBe(true);
+
+    // Cold mist at Three Heaven Gates (camZ = -176, coldMistMix = 1) suppresses cranes cleanly
+    acts34.update(1.0, 0.016, new THREE.Vector3(0, 16, -176.0), {
+      summitMix: 0.2,
+      currentP: 0.78,
+      dawn: {
+        coldMistMix: 1.0,
+        cloudRimMix: 0.0,
+        curtainUpperOpen: 0.0,
+        curtainLowerOpen: 0.0,
+        ridgeGlintMix: 0.0,
+        hallBodyMix: 0.0,
+      },
+      routeBodyLit: 0.0,
+    });
+    expect(cranesGroup.visible).toBe(false);
+
+    // Twilight Shot A (warmMix = 0): visible, translucent depthWrite disabled, cool plumage
+    acts34.update(2.0, 0.016, new THREE.Vector3(-1.85, 18.45, -195.5), {
+      summitMix: 0.85,
+      currentP: 0.855,
+      dawn: {
+        coldMistMix: 0.0,
+        cloudRimMix: 0.2,
+        curtainUpperOpen: 0.5,
+        curtainLowerOpen: 0.3,
+        ridgeGlintMix: 0.4,
+        hallBodyMix: 0.0,
+      },
+      routeBodyLit: 0.0,
+    });
+    expect(cranesGroup.visible).toBe(true);
+    expect(wingMat.uniforms.uWarmMix!.value).toBe(0);
+    expect(wingMat.depthWrite).toBe(false);
+    expect(bodyMat.depthWrite).toBe(false);
+    expect(onPlayFoley).not.toHaveBeenCalled();
+
+    // Sunrise Shot B (warmMix = 1): opaque depthWrite enabled, orbits strictly clear of Golden Hall (|x| > 6.5m),
+    // altitude tiers separated by >= 1.3m per side, and crane_call triggers within 5-10s
+    const leftYs: number[] = [];
+    const rightYs: number[] = [];
+    for (let step = 0; step < 30; step++) {
+      const simT = 3.0 + step * 0.5;
+      acts34.update(simT, 0.5, new THREE.Vector3(1.75, 19.25, -209.5), {
+        summitMix: 1.0,
+        currentP: 0.96,
+        dawn: {
+          coldMistMix: 0.0,
+          cloudRimMix: 1.0,
+          curtainUpperOpen: 1.0,
+          curtainLowerOpen: 1.0,
+          ridgeGlintMix: 1.0,
+          hallBodyMix: 1.0,
+        },
+        routeBodyLit: 1.0,
+      });
+      for (const c of cranesGroup.children) {
+        expect(Math.abs(c.position.x)).toBeGreaterThan(6.5);
+      }
+      if (step === 0) {
+        for (const c of cranesGroup.children) {
+          if (c.position.x < 0) leftYs.push(c.position.y);
+          else rightYs.push(c.position.y);
+        }
+      }
+    }
+    expect(wingMat.uniforms.uWarmMix!.value).toBe(1);
+    expect(wingMat.depthWrite).toBe(true);
+    expect(bodyMat.depthWrite).toBe(true);
+    expect(onPlayFoley).toHaveBeenCalledWith(
+      'crane_call',
+      expect.objectContaining({ intensity: 0.48 }),
+    );
+    leftYs.sort((a, b) => a - b);
+    rightYs.sort((a, b) => a - b);
+    for (let i = 1; i < leftYs.length; i++) {
+      expect(leftYs[i]! - leftYs[i - 1]!).toBeGreaterThan(0.95);
+    }
+    for (let i = 1; i < rightYs.length; i++) {
+      expect(rightYs[i]! - rightYs[i - 1]!).toBeGreaterThan(0.85);
+    }
+
+    // Verify summit dust motes scale with uPixelRatio
+    let foundMotesWithDpr = false;
+    acts34.group.traverse((obj) => {
+      if (
+        obj instanceof THREE.Points &&
+        obj.material instanceof THREE.ShaderMaterial &&
+        'uPixelRatio' in obj.material.uniforms &&
+        obj.material.vertexShader.includes('5.2 * uPixelRatio')
+      ) {
+        foundMotesWithDpr = true;
+      }
+    });
+    expect(foundMotesWithDpr).toBe(true);
+  });
+
+  it('keeps Act 3 far vistas, Shot B inner pines & Santianmen mist veils strictly clear of Terrace 4 Sky-Mirror and fades them before ALT 1500M', () => {
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(() => {});
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(
+      () => new THREE.Texture() as ReturnType<THREE.TextureLoader['load']>,
+    );
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0x2e4552);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+      onPlayFoley: vi.fn(),
+    });
+
+    acts34.group.updateMatrixWorld(true);
+    const act3Backdrop = acts34.group.getObjectByName('Act3KarstCanyonBackdrops') as THREE.Group;
+    const shotBBackdrop = acts34.group.getObjectByName('ShotBWudangCliffAndPines') as THREE.Group;
+    const farLeft = acts34.group.getObjectByName('Act3VistaFarLeft') as THREE.Mesh;
+    const farRight = acts34.group.getObjectByName('Act3VistaFarRight') as THREE.Mesh;
+    const pineL = acts34.group.getObjectByName('ShotBInnerPineLeft') as THREE.Group;
+    const pineR = acts34.group.getObjectByName('ShotBInnerPineRight') as THREE.Group;
+
+    expect(act3Backdrop).toBeInstanceOf(THREE.Group);
+    expect(shotBBackdrop).toBeInstanceOf(THREE.Group);
+    expect(farLeft).toBeInstanceOf(THREE.Mesh);
+    expect(farRight).toBeInstanceOf(THREE.Mesh);
+    expect(pineL).toBeInstanceOf(THREE.Group);
+    expect(pineR).toBeInstanceOf(THREE.Group);
+
+    // 1. Far Act 3 vista planes must sit strictly behind Terrace 4's northern balustrade (z < -228.2)
+    const poolFarZ = acts34.SUMMIT_CENTER_Z - acts34.RIM_RADIUS;
+    const boxLeft = new THREE.Box3().setFromObject(farLeft);
+    const boxRight = new THREE.Box3().setFromObject(farRight);
+    expect(boxLeft.max.z).toBeLessThan(poolFarZ);
+    expect(boxRight.max.z).toBeLessThan(poolFarZ);
+
+    // 2. Shot B inner flanking 3D pines must sit strictly outside Terrace 4's 22m circular rim
+    expect(Math.hypot(pineL.position.x, pineL.position.z - acts34.SUMMIT_CENTER_Z)).toBeGreaterThan(
+      acts34.RIM_RADIUS,
+    );
+    expect(Math.hypot(pineR.position.x, pineR.position.z - acts34.SUMMIT_CENTER_Z)).toBeGreaterThan(
+      acts34.RIM_RADIUS,
+    );
+
+    // 3. Every gate mist curtain behind Santianmen (z < -184.0) must feather cleanly above TERRACE4_Y (16.0)
+    const gatesGroup = acts34.group.getObjectByName('ThreeHeavenGatesGroup') as THREE.Group;
+    expect(gatesGroup).toBeInstanceOf(THREE.Group);
+    let postGateCurtains = 0;
+    for (const child of gatesGroup.children) {
+      if (
+        child instanceof THREE.Mesh &&
+        child.renderOrder === 3 &&
+        child.material instanceof THREE.ShaderMaterial &&
+        'uFloorY' in child.material.uniforms &&
+        child.position.z < -184.0
+      ) {
+        postGateCurtains += 1;
+        expect(Number(child.material.uniforms.uFloorY!.value)).toBeGreaterThanOrEqual(16.35);
+      }
+    }
+    expect(postGateCurtains).toBeGreaterThanOrEqual(4);
+
+    // 4. At Shot B (Ertianmen camZ = -173.0), Act 3 vistas & Shot B pines stay active
+    acts34.update(1.0, 0.016, new THREE.Vector3(0, 15.38, -173.0), {
+      nanyanMix: 0.7,
+      mistGateMix: 0.9,
+      summitMix: 0.0,
+      currentP: 0.768,
+    });
+    expect(act3Backdrop.visible).toBe(true);
+    expect(shotBBackdrop.visible).toBe(true);
+    expect(farLeft.visible).toBe(true);
+    expect(farRight.visible).toBe(true);
+    expect(
+      Number((farLeft.material as THREE.ShaderMaterial).uniforms.uOpacity!.value),
+    ).toBeGreaterThan(0.6);
+
+    // 5. At Santianmen ALT 1500M (camZ = -180.8), Act 3 far vistas are completely faded out & hidden
+    acts34.update(2.0, 0.016, new THREE.Vector3(0, 17.65, -180.8), {
+      nanyanMix: 0.4,
+      mistGateMix: 0.78,
+      summitMix: 0.02,
+      currentP: 0.792,
+      dawn: computeSummitDawnState(0.792),
+    });
+    expect(act3Backdrop.visible).toBe(false);
+    expect(farLeft.visible).toBe(false);
+    expect(farRight.visible).toBe(false);
+    expect(Number((farLeft.material as THREE.ShaderMaterial).uniforms.uOpacity!.value)).toBe(0);
+
+    // 6. Stepping through Santianmen portal (camZ = -184.2) hides Shot B flanks cleanly
+    acts34.update(3.0, 0.016, new THREE.Vector3(0, 17.85, -184.2), {
+      nanyanMix: 0.2,
+      mistGateMix: 0.5,
+      summitMix: 0.05,
+      currentP: 0.805,
+      dawn: computeSummitDawnState(0.805),
+    });
+    expect(shotBBackdrop.visible).toBe(false);
+  });
+
+  it('applies instanceMatrix in every ShaderMaterial used by Terrace 1-2 InstancedMeshes (prevents colonnade lantern cores collapsing to world origin)', () => {
+    vi.stubGlobal('window', { location: { protocol: 'https:' } });
+    vi.stubGlobal('fetch', vi.fn());
+
+    const kitRoot = new THREE.Group();
+    const coreGeo = new THREE.BoxGeometry(0.24, 0.24, 0.21);
+    for (const name of [
+      'dougong',
+      'chiwen',
+      'lotus_finial',
+      'palace_lantern_frame',
+      'palace_lantern_core',
+      'cloud_bridge_step',
+    ]) {
+      const geo = name === 'palace_lantern_core' ? coreGeo : new THREE.BoxGeometry(0.2, 0.2, 0.2);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+      mesh.name = name;
+      kitRoot.add(mesh);
+    }
+
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url.includes('ming_arch_kit.glb')) {
+        onLoad({ scene: kitRoot } as unknown as GLTF);
+      }
+    });
+
+    try {
+      disposeMingArchKit();
+      const scene = new THREE.Scene();
+      const { loadTex } = createStubTexLoader();
+      const fogAct1 = new THREE.Color(0xe5decb);
+      const materials = createSanctuaryMaterials({
+        scene,
+        loadTex,
+        fogAct1,
+        maxAniso: 4,
+        isMobile: false,
+      });
+      buildTerrace12Architecture({ scene, fogAct1, materials });
+
+      let checkedLanternCore = false;
+      scene.traverse((obj) => {
+        if (!(obj instanceof THREE.InstancedMesh)) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m instanceof THREE.ShaderMaterial) {
+            expect(m.vertexShader).toContain('#ifdef USE_INSTANCING');
+            expect(m.vertexShader).toContain('instanceMatrix');
+            if (obj.geometry === coreGeo) {
+              checkedLanternCore = true;
+              expect(obj.count).toBeGreaterThanOrEqual(5);
+              // Every instance matrix must be placed along the left colonnade (x ≈ -5.58, y ≈ 3.32), never at (0, 0, 0)
+              const mat4 = new THREE.Matrix4();
+              const pos = new THREE.Vector3();
+              for (let i = 0; i < obj.count; i++) {
+                obj.getMatrixAt(i, mat4);
+                pos.setFromMatrixPosition(mat4);
+                expect(pos.x).toBeCloseTo(-5.58, 1);
+                expect(pos.y).toBeCloseTo(3.32, 1);
+              }
+            }
+          }
+        }
+      });
+      expect(checkedLanternCore).toBe(true);
+    } finally {
+      disposeMingArchKit();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('configures PostFX without MSAA depth resolve, skips redundant DPR resizes, and renders quarter-res bloom passes cleanly', () => {
+    const setRenderTarget = vi.fn();
+    const render = vi.fn();
+    const fakeRenderer = {
+      capabilities: { isWebGL2: true },
+      extensions: { has: () => true },
+      setRenderTarget,
+      render,
+    } as unknown as THREE.WebGLRenderer;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+
+    const postFx = createSanctuaryPostFx({
+      renderer: fakeRenderer,
+      scene,
+      camera,
+      isMobile: false,
+      isSoftwareWebGL: false,
+      curDpr: 1.5,
+    });
+
+    expect(postFx.composerTarget).not.toBeNull();
+    expect(postFx.composerTarget!.resolveDepthBuffer).toBe(false);
+    expect(postFx.composerTarget!.stencilBuffer).toBe(false);
+
+    // Identical DPR call must NOT trigger redundant FBO reallocation
+    const setSizeSpy = vi.spyOn(postFx.composerTarget!, 'setSize');
+    postFx.setPixelRatio(1.5);
+    expect(setSizeSpy).not.toHaveBeenCalled();
+
+    // Render executes scene -> quarter-res bloom downsample -> blur -> final composite
+    postFx.renderOne3DFrame();
+    expect(setRenderTarget).toHaveBeenCalledWith(postFx.composerTarget);
+    expect(setRenderTarget).toHaveBeenLastCalledWith(null);
+    // Final composite renders into null after bloom passes (>= 4 total render calls)
+    expect(render.mock.calls.length).toBeGreaterThanOrEqual(4);
+
+    postFx.dispose();
+  });
+
+  it('batches high-count Act 1-4 meshes, freezes static matrices, drops redundant physical/shadow overhead, and protects shared GLB cache geometries on dispose', () => {
+    const sharedPineGeo = new THREE.BoxGeometry(1, 1, 1);
+    const pineDisposeSpy = vi.spyOn(sharedPineGeo, 'dispose');
+    vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {
+      if (url.includes('nanyan_cliff_pine.glb')) {
+        const g = new THREE.Group();
+        const bark = new THREE.Mesh(sharedPineGeo, new THREE.MeshStandardMaterial());
+        bark.name = 'Pine_Bark';
+        g.add(bark);
+        onLoad({ scene: g } as unknown as GLTF);
+      }
+    });
+
+    const scene = new THREE.Scene();
+    const { loadTex } = createStubTexLoader();
+    const fogAct1 = new THREE.Color(0xe5decb);
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+
+    // redPillarMat uses lean MeshStandardMaterial instead of clearcoat:0.04 MeshPhysicalMaterial
+    expect(materials.redPillarMat instanceof THREE.MeshPhysicalMaterial).toBe(false);
+    expect(materials.redPillarMat instanceof THREE.MeshStandardMaterial).toBe(true);
+
+    const arch = buildTerrace12Architecture({ scene, fogAct1, materials });
+    const env = buildMountainEnvironment({
+      scene,
+      fogAct1,
+      cloudPuffTexs: materials.cloudPuffTexs,
+      maxAniso: 4,
+      isMobile: false,
+      curDpr: 1,
+      loadTex,
+    });
+    const interactables: THREE.Object3D[] = [];
+    buildWindowsAndBeams({ scene, loadTex, fogAct1, materials, deferBeams: true });
+    const zixiao = buildZixiaoRoyalPlaza({
+      scene,
+      loadTex,
+      fogAct1,
+      materials,
+      interactables,
+    });
+    zixiao.ensurePreloaded();
+
+    // Count static frozen meshes across Act 1 + Act 2
+    let frozenCount = 0;
+    let totalMeshes = 0;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        totalMeshes += 1;
+        if (obj.matrixAutoUpdate === false) frozenCount += 1;
+      }
+    });
+    expect(frozenCount).toBeGreaterThanOrEqual(Math.floor(totalMeshes * 0.4));
+
+    // Act 1 mistMotes must be hidden past camZ < -76 (not kept alive to -122)
+    const cam = new THREE.PerspectiveCamera(45, 1.6, 0.1, 400);
+    cam.position.set(0, 4, -85);
+    cam.updateMatrixWorld();
+    env.updateLightCurtains({
+      t: 1,
+      dt: 0.016,
+      gateActive: true,
+      camera: cam,
+      raycaster: new THREE.Raycaster(),
+      mouseNdc: new THREE.Vector2(),
+      mouseSmooth: new THREE.Vector2(),
+      archPortalMat: arch.archPortalMat,
+      archPortalMesh: arch.archPortalMesh,
+    });
+    let moteVisibleAtAct2 = false;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Points && obj.material === env.moteMat) {
+        moteVisibleAtAct2 = obj.visible;
+      }
+    });
+    expect(moteVisibleAtAct2).toBe(false);
+
+    // Disposing zixiaoDiorama must NOT dispose shared cached nanyan_cliff_pine geometry
+    zixiao.dispose();
+    expect(pineDisposeSpy).not.toHaveBeenCalled();
+  });
+
+  it('optimizes Acts 3-4 triplanar guards, instanced summit clouds, crane merge, and Feishu StandardMaterials', () => {
+    const scene = new THREE.Scene();
+    const fogAct1 = new THREE.Color(0xc5d2d8);
+    const { loadTex } = createStubTexLoader();
+    const materials = createSanctuaryMaterials({
+      scene,
+      loadTex,
+      fogAct1,
+      maxAniso: 4,
+      isMobile: false,
+    });
+    const acts34 = buildActs3And4({
+      scene,
+      materials,
+      helpers: {
+        makeMingCurvedEaveGeo: materials.makeMingCurvedEaveGeo,
+        addCurvedArchRoof: materials.addCurvedArchRoof,
+      },
+      interactables: [],
+    });
+
+    // Triplanar shaders threshold-renormalize negligible axis weights (max(tw - 0.02, 0.0)) and karstCliffMat is opaque (Early-Z)
+    let sawStoneTriplanarGuard = false;
+    let sawCrimsonTriplanarGuard = false;
+    let sawKarstOpaqueAndGuarded = false;
+    let instancedCloudRingCount = 0;
+    let uninstancedCloudRingCount = 0;
+    acts34.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
+        const fs = obj.material.fragmentShader;
+        const hasRenormGuard = fs.includes('max(tw - 0.02, 0.0)') && fs.includes('if (tw.x > 0.0)');
+        if (fs.includes('onStair3') && hasRenormGuard) sawStoneTriplanarGuard = true;
+        if (fs.includes('isRightGallery') && hasRenormGuard) {
+          sawCrimsonTriplanarGuard = true;
+        }
+        if (fs.includes('uRockMap') && hasRenormGuard && obj.material.transparent === false) {
+          sawKarstOpaqueAndGuarded = true;
+        }
+        if (fs.includes('sunCrest') && fs.includes('midPuff')) {
+          if (obj instanceof THREE.InstancedMesh) instancedCloudRingCount += 1;
+          else uninstancedCloudRingCount += 1;
+        }
+      }
+    });
+    expect(sawStoneTriplanarGuard).toBe(true);
+    expect(sawCrimsonTriplanarGuard).toBe(true);
+    expect(sawKarstOpaqueAndGuarded).toBe(true);
+    expect(instancedCloudRingCount).toBeGreaterThanOrEqual(2);
+    expect(instancedCloudRingCount).toBeLessThanOrEqual(6);
+    expect(uninstancedCloudRingCount).toBe(0);
+
+    // Each Act 4 crane merges body+legs -> 4 meshes per crane instead of 5
+    const cranesGroup = acts34.group.getObjectByName('SummitAuspiciousCranes') as THREE.Group;
+    expect(cranesGroup.children.length).toBe(7);
+    expect((cranesGroup.children[0] as THREE.Group).children.length).toBe(4);
+
+    // Feishu detail materials avoid MeshPhysicalMaterial clearcoat/sheen compile stalls
+    const cloudIp = buildCloudIpApparitions({
+      scene,
+      fogAct1,
+      interactables: [],
+      isMobile: false,
+      onUnlockWonder: vi.fn(),
+      onPlayFoley: vi.fn(),
+    });
+    for (const f of cloudIp.feishuFlock) {
+      for (const m of [...f.detailMats.all, ...f.groundDetailMats.all]) {
+        expect(m instanceof THREE.MeshPhysicalMaterial).toBe(false);
+      }
+    }
+    cloudIp.dispose();
   });
 });

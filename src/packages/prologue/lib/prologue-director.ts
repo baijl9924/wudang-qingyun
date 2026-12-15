@@ -1,7 +1,7 @@
 /**
- * Wudang Prologue Director — 「听风入山 × 实时 3D 玄岳门落地」 Orchestrator.
- * Coordinates the active `ginkgo-cinema-3d` real-time 3D Ginkgo-Taiji stage
- * (plus compatibility `rift-film-3d` `VideoFilmController` and `anime-cinema-3d` fallback plates),
+ * Wudang Prologue Director — 「一叶入山 · 松间破晓 → 落回玄岳门」 Orchestrator.
+ * Coordinates the active `rift-film-3d` `VideoFilmController`
+ * (plus compatibility `ginkgo-cinema-3d` and `anime-cinema-3d` fallback plates),
  * single-pass WebGL2 compositor stage, live 3D Xuanyue 1:1 landing (`Cinema3DCutRenderer`),
  * theater HUD, and synchronized audio crossfade into Terrace 1.
  */
@@ -29,11 +29,12 @@ import type {
 } from './types';
 import { createVideoFilmController, type VideoFilmController } from './video-film';
 
-function detectReducedMotion(fallback: boolean): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return fallback;
-  }
-  return Boolean(window.matchMedia(MOTION_QUERY).matches);
+function createReducedMotionReader(fallback: boolean): () => boolean {
+  const mql =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(MOTION_QUERY)
+      : null;
+  return () => (mql ? Boolean(mql.matches) : fallback);
 }
 
 function detectSoftwareGL(renderer: THREE.WebGLRenderer | null): boolean {
@@ -55,6 +56,7 @@ export function createPrologueDirector({
   audioPort = null,
   gateLayer = null,
   prefersReduced = false,
+  matchPostFx,
   manifestUrl = MANIFEST_URL,
   shots = null,
   onReveal3D = () => {},
@@ -63,6 +65,7 @@ export function createPrologueDirector({
 }: PrologueDirectorOptions = {}): PrologueDirector {
   const media = createPlateStore({ manifestUrl, shots });
   const audio = createInterludeAudio(audioPort);
+  const isReducedMotion = createReducedMotionReader(prefersReduced);
 
   let videoFilm: VideoFilmController | null = null;
   let videoSpecSrc = '';
@@ -135,7 +138,7 @@ export function createPrologueDirector({
         videoSpecSrc = '';
         media.release();
       }
-    }, 9000);
+    }, 1200);
   }
 
   function handleResize(): void {
@@ -250,7 +253,7 @@ export function createPrologueDirector({
   function renderAt(dt: number, nowTs: number): void {
     const edit = media.getEdit();
     if (!edit || !stage) return;
-    const reduced = detectReducedMotion(prefersReduced);
+    const reduced = isReducedMotion();
 
     const cut = cutAt(
       edit,
@@ -291,7 +294,7 @@ export function createPrologueDirector({
       return;
     }
 
-    const reduced = detectReducedMotion(prefersReduced);
+    const reduced = isReducedMotion();
     if (!paused) elapsed += simDt;
 
     if (!crossingStarted) {
@@ -345,7 +348,7 @@ export function createPrologueDirector({
     clearCleanupTimer();
     await media.preload();
     const edit = media.getEdit();
-    if (edit?.video && !detectReducedMotion(prefersReduced)) {
+    if (edit?.video && !isReducedMotion()) {
       // Warm metadata/buffer asynchronously after hero preload without blocking #heroVeil.ready
       ensureVideoFilm(edit)?.warm();
     }
@@ -361,12 +364,7 @@ export function createPrologueDirector({
       const edit = media.getEdit();
       if (edit) {
         syncVideoSeekToPos(clamped, edit);
-        const cut = cutAt(
-          edit,
-          clamped,
-          (i) => Boolean(media.get(i)),
-          detectReducedMotion(prefersReduced),
-        );
+        const cut = cutAt(edit, clamped, (i) => Boolean(media.get(i)), isReducedMotion());
         media.stream(Math.max(0, cut.primary));
         renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);
       }
@@ -396,7 +394,6 @@ export function createPrologueDirector({
     const enabled = Boolean(on);
     videoFilm?.setSound(enabled);
     audio.setSound(enabled);
-    ui?.showSound(enabled);
     try {
       onSoundChange(enabled);
     } catch {
@@ -436,7 +433,7 @@ export function createPrologueDirector({
     completeFired = false;
     currentShotIdx = 0;
 
-    const reduced = detectReducedMotion(prefersReduced);
+    const reduced = isReducedMotion();
     const cachedEdit = media.getEdit();
 
     // Unlock Web Audio synchronously inside the user gesture callstack regardless of manifest cache state.
@@ -456,7 +453,7 @@ export function createPrologueDirector({
       audio.start(Boolean(withSound), Boolean(replay), useVideoAudio, cachedEdit.mode);
       audioStarted = true;
     }
-    cinema3D?.warm();
+    cinema3D?.warm(cachedEdit?.mode === 'anime-cinema-3d' ? undefined : 'xuanyue');
 
     await media.preload();
     if (!active || gen !== playGen) return;
@@ -498,6 +495,7 @@ export function createPrologueDirector({
       videoFilm: activeVideo,
       reduced,
       software,
+      matchPostFx: matchPostFx ?? !software,
       gateLayer: hostGateLayer,
       onLoss: () => {},
     });
@@ -514,7 +512,6 @@ export function createPrologueDirector({
         media.stream(Math.max(0, cut.primary));
         renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);
       },
-      onSound: () => setSound(!audio.isSoundOn()),
       onSkip: skip,
       onPause: togglePause,
       onPress: (nx: number, ny: number) => {
@@ -527,7 +524,6 @@ export function createPrologueDirector({
       onScrub: scrubBy,
     });
 
-    ui.showSound(audio.isSoundOn());
     ui.showPause(false);
     attachWindowEvents();
     renderAt(0.016, typeof performance !== 'undefined' ? performance.now() : 0);

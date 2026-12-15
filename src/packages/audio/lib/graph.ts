@@ -18,7 +18,6 @@ import type {
   AudioBufferSourceNodeLike,
   AudioBusNodes,
   AudioContextLike,
-  AudioFetchFn,
   AudioParamLike,
   AudioTrackKey,
   BiquadFilterNodeLike,
@@ -67,13 +66,17 @@ export function buildMountainHallIR(
   }
 
   // 2. Smooth frequency-damped diffuse canyon tail (progressive 1-pole lowpass)
+  // Uses exact multiplicative recurrence instead of 2*len Math.exp() evaluations (~10x faster, ~1e-13 parity).
   let lpL = 0;
   let lpR = 0;
+  const attMul = Math.exp(-1 / (0.045 * sr));
+  const decMul = Math.exp(-1 / (0.92 * sr));
+  const invLen = len > 0 ? 1 / (sr * durationSec) : 0;
+  let attPow = 1.0;
+  let decay = 1.0;
   for (let i = 0; i < len; i++) {
-    const t = i / sr;
-    const attack = 1.0 - Math.exp(-t / 0.045);
-    const decay = Math.exp(-t / 0.92);
-    const alpha = lerp(0.48, 0.07, clamp(t / durationSec, 0, 1));
+    const attack = 1.0 - attPow;
+    const alpha = lerp(0.48, 0.07, clamp(i * invLen, 0, 1));
     const nL = rng() * 2 - 1;
     const nR = rng() * 2 - 1;
     lpL += alpha * (nL - lpL);
@@ -81,6 +84,8 @@ export function buildMountainHallIR(
     const env = attack * decay * 0.22;
     chL[i] = (chL[i] ?? 0) + (lpL * 0.88 + lpR * 0.12) * env;
     chR[i] = (chR[i] ?? 0) + (lpR * 0.88 + lpL * 0.12) * env;
+    attPow *= attMul;
+    decay *= decMul;
   }
 
   // Normalize RMS energy so wet gain knob behaves consistently across sample rates
@@ -402,7 +407,16 @@ export function ensureContext(state: AudioEngineInternalState): AudioContextLike
     state.initialized = true;
     return ctx;
   } catch {
+    // Close the orphaned context: ensureContext is retried on every gesture /
+    // sound toggle, so leaking one live AudioContext per failed graph build
+    // would exhaust the browser's concurrent-context cap and kill audio for
+    // the rest of the session.
     state.ctx = null;
+    try {
+      ctx.close().catch(() => {});
+    } catch {
+      // Ignore close failures on partially-constructed contexts
+    }
     return null;
   }
 }
@@ -504,17 +518,31 @@ export function loadBuffer(
   const ctx = ensureContext(state);
   if (!ctx) return Promise.resolve(null);
 
-  const fetcher: AudioFetchFn | undefined =
-    state.fetchFn ?? (typeof fetch === 'function' ? fetch : undefined);
-  if (!fetcher) return Promise.resolve(null);
+  const customFetcher = state.fetchFn;
+  const nativeFetch = !customFetcher && typeof fetch === 'function' ? fetch : undefined;
+  if (!customFetcher && !nativeFetch) return Promise.resolve(null);
 
-  const p: Promise<AudioBufferLike | null> = fetcher(url)
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
+  const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  if (abortCtrl) {
+    state.loadAbortControllers[key] = abortCtrl;
+  }
+
+  const fetchPromise = customFetcher
+    ? customFetcher(url)
+    : nativeFetch!(url, abortCtrl ? { signal: abortCtrl.signal } : undefined);
+
+  const p: Promise<AudioBufferLike | null> = fetchPromise
+    .then((r) => (r.ok && !abortCtrl?.signal.aborted ? r.arrayBuffer() : null))
     .then((arr) =>
-      arr && state.ctx && state.loadPromises[key] === p ? state.ctx.decodeAudioData(arr) : null,
+      arr && state.ctx && !abortCtrl?.signal.aborted && state.loadPromises[key] === p
+        ? state.ctx.decodeAudioData(arr)
+        : null,
     )
     .then((buf) => {
-      if (state.loadPromises[key] !== p) {
+      if (state.loadAbortControllers[key] === abortCtrl) {
+        delete state.loadAbortControllers[key];
+      }
+      if (state.loadPromises[key] !== p || abortCtrl?.signal.aborted) {
         return null;
       }
       if (buf) {
@@ -525,6 +553,9 @@ export function loadBuffer(
       return buf ?? null;
     })
     .catch(() => {
+      if (state.loadAbortControllers[key] === abortCtrl) {
+        delete state.loadAbortControllers[key];
+      }
       if (state.loadPromises[key] === p) {
         delete state.loadPromises[key];
       }

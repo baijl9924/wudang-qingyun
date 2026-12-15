@@ -23,13 +23,20 @@ export function createOpeningAudioAdapter({
   const audioTxt = hasDoc ? document.getElementById('audioTxt') : null;
 
   function syncAudioUI(): void {
-    if (audioBtn) audioBtn.classList.toggle('on', state.audioOn);
-    if (audioTxt) audioTxt.textContent = state.audioOn ? '海拔声景已开' : '开启山涧声景';
+    const label = state.audioOn ? '声景已开（点击静音）' : '开启山涧声景';
+    if (audioBtn) {
+      audioBtn.classList.toggle('on', state.audioOn);
+      audioBtn.setAttribute('aria-pressed', state.audioOn ? 'true' : 'false');
+      audioBtn.setAttribute('aria-label', label);
+      audioBtn.title = label;
+    }
+    if (audioTxt) audioTxt.textContent = label;
     const epiAudioBtn =
       typeof document !== 'undefined' ? document.getElementById('epiAudioBtn') : null;
     if (epiAudioBtn) {
       epiAudioBtn.textContent = state.audioOn ? '声景 · 开' : '声景 · 静';
       epiAudioBtn.classList.toggle('is-on', state.audioOn);
+      epiAudioBtn.setAttribute('aria-pressed', state.audioOn ? 'true' : 'false');
     }
   }
 
