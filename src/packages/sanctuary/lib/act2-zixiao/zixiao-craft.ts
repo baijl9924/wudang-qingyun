@@ -7,19 +7,23 @@ import { freezeStaticSubtree } from '../craft/scene-lifecycle';
 import {
   applyWudangBluestoneCraftShader,
   buildSculpted3DDanbiGeometry,
+  createDanbiDragonReliefMapsAsync,
   evalDanbiReliefHeight,
   makeCarvedBalustradeMaps,
   makeDanbiDragonReliefMaps,
   makeMingBronzeCenserMaps,
+  type DanbiAsyncBakeHandle,
   type PbrThreeMapSet,
 } from './zixiao-relief-maps';
 
 export {
   applyWudangBluestoneCraftShader,
   buildSculpted3DDanbiGeometry,
+  createDanbiDragonReliefMapsAsync,
   evalDanbiReliefHeight,
   makeCarvedBalustradeMaps,
   makeDanbiDragonReliefMaps,
+  type DanbiAsyncBakeHandle,
   type PbrThreeMapSet,
 };
 

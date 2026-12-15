@@ -17,8 +17,10 @@ import {
   buildMingBronzeCenser,
   buildMingCloisterWings,
   buildSculpted3DDanbiGeometry,
+  createDanbiDragonReliefMapsAsync,
   makeCarvedBalustradeMaps,
-  makeDanbiDragonReliefMaps,
+  type DanbiAsyncBakeHandle,
+  type PbrThreeMapSet,
 } from './zixiao-craft';
 import { buildZixiaoMountainGateFacade } from './zixiao-gate-facade';
 import {
@@ -280,7 +282,8 @@ export function buildZixiaoRoyalPlaza({
   danbiPlaceholderNor.needsUpdate = true;
   const danbiPlaceholderRough = new THREE.DataTexture(new Uint8Array([220, 220, 220, 255]), 1, 1);
   danbiPlaceholderRough.needsUpdate = true;
-  let danbiBakedMaps: ReturnType<typeof makeDanbiDragonReliefMaps> | null = null;
+  let danbiBakedMaps: PbrThreeMapSet | null = null;
+  let danbiBakeHandle: DanbiAsyncBakeHandle | null = null;
 
   const danbiMat = applyWudangBluestoneCraftShader(
     new THREE.MeshStandardMaterial({
@@ -1114,15 +1117,21 @@ export function buildZixiaoRoyalPlaza({
   function ensureBackdropTextures(): void {
     if (backdropLoaded) return;
     backdropLoaded = true;
-    if (!danbiBakedMaps) {
-      danbiBakedMaps = makeDanbiDragonReliefMaps(4);
-      danbiMat.map = danbiBakedMaps.map;
-      danbiMat.normalMap = danbiBakedMaps.normalMap;
-      danbiMat.roughnessMap = danbiBakedMaps.roughnessMap;
-      danbiMat.needsUpdate = true;
-      danbiPlaceholderDiff.dispose();
-      danbiPlaceholderNor.dispose();
-      danbiPlaceholderRough.dispose();
+    if (!danbiBakedMaps && !danbiBakeHandle) {
+      danbiBakeHandle = createDanbiDragonReliefMapsAsync(4, (maps) => {
+        danbiBakeHandle = null;
+        danbiBakedMaps = maps;
+        danbiMat.map = maps.map;
+        danbiMat.normalMap = maps.normalMap;
+        danbiMat.roughnessMap = maps.roughnessMap;
+        danbiMat.needsUpdate = true;
+        danbiPlaceholderDiff.dispose();
+        danbiPlaceholderNor.dispose();
+        danbiPlaceholderRough.dispose();
+        notifySanctuaryWarmup(maps.map);
+        notifySanctuaryWarmup(maps.normalMap);
+        notifySanctuaryWarmup(maps.roughnessMap);
+      });
     }
     const ht = loadLazyTex('/real_v7/zixiao_diorama/zixiao_hall_cutout.webp', true, () => {
       hallTexLoaded = true;
@@ -1208,6 +1217,7 @@ export function buildZixiaoRoyalPlaza({
     loadLazyTex,
     onHotspotInspectStart: () => {
       ensureBackdropTextures();
+      danbiBakeHandle?.flushNow();
       blenderAssets.ensureLoaded();
       sunPulseVal = 1.0;
     },
@@ -1275,6 +1285,7 @@ export function buildZixiaoRoyalPlaza({
 
     wasAct2Active = true;
     const showInterior = (camZ < -36.0 && camZ > -128.0) || inspectingZixiao;
+    if (showInterior) danbiBakeHandle?.flushNow();
     plazaGroup.visible = showInterior;
     censer.group.visible = showInterior;
     gateFacade.group.visible = camZ > -128.0;
@@ -1371,6 +1382,8 @@ export function buildZixiaoRoyalPlaza({
   }
 
   function dispose(): void {
+    danbiBakeHandle?.cancel();
+    danbiBakeHandle = null;
     hotspots.dispose();
     vestibule.dispose();
     censer.disposeFallback();

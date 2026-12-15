@@ -361,6 +361,167 @@ export function makeDanbiDragonReliefMaps(maxAniso = 4): PbrThreeMapSet {
   };
 }
 
+export interface DanbiAsyncBakeHandle {
+  /** Synchronously finishes any remaining rows if Act 2 enters view before idle slices complete. */
+  flushNow(): void;
+  /** Cancels pending async slices safely on disposal. */
+  cancel(): void;
+}
+
+/**
+ * Non-blocking time-sliced version of `makeDanbiDragonReliefMaps`: produces the exact
+ * bit-identical 512x1024 diffuse, roughness, and Sobel normal maps while capping each
+ * main-thread slice to `budgetMs` (~4.5ms) so Act 1 never drops a frame.
+ */
+export function createDanbiDragonReliefMapsAsync(
+  maxAniso = 4,
+  onReady: (maps: PbrThreeMapSet) => void,
+  { budgetMs = 4.5 }: { readonly budgetMs?: number } = {},
+): DanbiAsyncBakeHandle {
+  if (typeof document === 'undefined') {
+    onReady(createBlankMapSet([146, 148, 144]));
+    return { flushNow: () => {}, cancel: () => {} };
+  }
+
+  const W = 512;
+  const H = 1024;
+  const hBuf = new Float32Array(W * H);
+  const diffCv = document.createElement('canvas');
+  const rghCv = document.createElement('canvas');
+  const norCv = document.createElement('canvas');
+  diffCv.width = rghCv.width = norCv.width = W;
+  diffCv.height = rghCv.height = norCv.height = H;
+  const dCtx = diffCv.getContext('2d');
+  const gCtx = rghCv.getContext('2d');
+  const nCtx = norCv.getContext('2d');
+  if (!dCtx || !gCtx || !nCtx) {
+    onReady(createBlankMapSet([146, 148, 144]));
+    return { flushNow: () => {}, cancel: () => {} };
+  }
+
+  const dImg = dCtx.createImageData(W, H);
+  const gImg = gCtx.createImageData(W, H);
+  const nImg = nCtx.createImageData(W, H);
+
+  let phase: 0 | 1 | 2 = 0; // 0 = height+diff+rough, 1 = normal Sobel, 2 = done
+  let row = 0;
+  let cancelled = false;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+
+  function stepHeightRow(y: number): void {
+    const v = y / (H - 1);
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);
+      const idx = (y * W + x) * 4;
+      const h = evalDanbiReliefHeight(u, v);
+      const micro = vnoise(u * 32, v * 64, 32, 64) * 0.55 + vnoise(u * 96, v * 192, 96, 192) * 0.45;
+      hBuf[y * W + x] = h * 0.86 + micro * 0.14;
+
+      const ao = 0.54 + 0.46 * h;
+      const weather = 0.92 + (micro - 0.5) * 0.18;
+      const tone = ao * weather;
+      dImg.data[idx] = Math.min(255, Math.max(0, Math.round(216 * tone)));
+      dImg.data[idx + 1] = Math.min(255, Math.max(0, Math.round(209 * tone)));
+      dImg.data[idx + 2] = Math.min(255, Math.max(0, Math.round(192 * tone)));
+      dImg.data[idx + 3] = 255;
+
+      const rv = Math.min(
+        255,
+        Math.max(204, Math.round((0.97 - h * 0.1 + (0.5 - micro) * 0.05) * 255)),
+      );
+      gImg.data[idx] = gImg.data[idx + 1] = gImg.data[idx + 2] = rv;
+      gImg.data[idx + 3] = 255;
+    }
+  }
+
+  function stepNormalRow(y: number): void {
+    const ym = Math.max(0, y - 1);
+    const yp = Math.min(H - 1, y + 1);
+    for (let x = 0; x < W; x++) {
+      const xm = Math.max(0, x - 1);
+      const xp = Math.min(W - 1, x + 1);
+      const dx = ((hBuf[y * W + xp] ?? 0) - (hBuf[y * W + xm] ?? 0)) * 13.0;
+      const dy = ((hBuf[yp * W + x] ?? 0) - (hBuf[ym * W + x] ?? 0)) * 13.0;
+      const inv = 1.0 / Math.hypot(-dx, -dy, 1.0);
+      const idx = (y * W + x) * 4;
+      nImg.data[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round((1.0 * inv * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+    }
+  }
+
+  function finalize(): void {
+    if (phase === 2 || cancelled) return;
+    phase = 2;
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    dCtx!.putImageData(dImg, 0, 0);
+    gCtx!.putImageData(gImg, 0, 0);
+    nCtx!.putImageData(nImg, 0, 0);
+    onReady({
+      map: toTex(diffCv, true, maxAniso, false),
+      normalMap: toTex(norCv, false, maxAniso, false),
+      roughnessMap: toTex(rghCv, false, maxAniso, false),
+    });
+  }
+
+  function runWork(maxMs: number): void {
+    if (cancelled || phase === 2) return;
+    const now = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
+    const deadline = maxMs > 0 ? now() + maxMs : Number.POSITIVE_INFINITY;
+    while (phase < 2) {
+      if (phase === 0) {
+        stepHeightRow(row);
+        row += 1;
+        if (row >= H) {
+          phase = 1;
+          row = 0;
+        }
+      } else {
+        stepNormalRow(row);
+        row += 1;
+        if (row >= H) {
+          finalize();
+          return;
+        }
+      }
+      if ((row & 7) === 0 && now() >= deadline) break;
+    }
+    if (phase < 2 && !cancelled) {
+      timerId = setTimeout(() => {
+        timerId = null;
+        runWork(budgetMs);
+      }, 18);
+    }
+  }
+
+  timerId = setTimeout(() => {
+    timerId = null;
+    runWork(budgetMs);
+  }, 16);
+
+  return {
+    flushNow(): void {
+      if (cancelled || phase === 2) return;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      runWork(0);
+    },
+    cancel(): void {
+      cancelled = true;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+    },
+  };
+}
+
 export function makeCarvedBalustradeMaps(maxAniso = 4): PbrThreeMapSet {
   if (typeof document === 'undefined') {
     return createBlankMapSet([76, 90, 100]);

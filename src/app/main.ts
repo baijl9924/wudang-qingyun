@@ -183,9 +183,11 @@ function bootWudangApp(): void {
   let mainLoopStarted = false;
   let backgroundHydrated = false;
   let deferredActsHydrated = false;
+  let act3DeferredHydrated = false;
   let postPrologueGraceUntil = 0;
   let act1WarmupRequested = false;
   let sunriseHdriTimer = 0;
+  let act3HydrateTimer = 0;
   let backgroundHydrateTimer = 0;
   let prologueAct1CompileTimerA = 0;
   let prologueAct1CompileTimerB = 0;
@@ -239,12 +241,23 @@ function bootWudangApp(): void {
     elapsedSec: 0,
   };
 
+  function isObjectTreeVisible(obj: THREE.Object3D): boolean {
+    for (let cur: THREE.Object3D | null = obj; cur; cur = cur.parent) {
+      if (cur.visible === false) return false;
+    }
+    return true;
+  }
+
   function triggerDeferredActsHydration(): void {
     if (deferredActsHydrated || store.state.runtime.pageDisposed) return;
     deferredActsHydrated = true;
     zixiaoDiorama?.ensurePreloaded();
+  }
+
+  function triggerDeferredAct3Hydration(): void {
+    if (act3DeferredHydrated || store.state.runtime.pageDisposed) return;
+    act3DeferredHydrated = true;
     if (!isMobile) {
-      ibl?.ensureSunriseHdri();
       acts34?.ensureAssetsForProgress(0.35);
     }
   }
@@ -254,8 +267,8 @@ function bootWudangApp(): void {
   setSanctuaryWarmupSink((target) => {
     if (store.state.runtime.pageDisposed) return;
     const isTex = 'isTexture' in target && (target as { isTexture?: boolean }).isTexture === true;
-    if (!isTex) {
-      // Newly hydrated GLB geometry may cast shadows or appear in reflections
+    if (!isTex && isObjectTreeVisible(target as THREE.Object3D)) {
+      // Only dirty active shadows/reflections when the newly hydrated mesh is in the visible act
       shadowDirty = true;
       artifactShadowDirty = true;
       mirrorWater?.invalidateReflection();
@@ -300,10 +313,12 @@ function bootWudangApp(): void {
             store.state.runtime.glPaused ||
             store.state.route.portalZooming ||
             nowMs < postPrologueGraceUntil ||
-            Math.abs(store.state.route.targetP - store.state.route.currentP) > 0.12,
+            Math.abs(store.state.route.targetP - store.state.route.currentP) > 0.004,
           );
         },
-        materialsPerSlice: isMobile ? 2 : 4,
+        materialsPerSlice: 1,
+        texturesPerSlice: 2,
+        sliceCooldownMs: 80,
       });
       while (pendingWarmupObjects.length > 0) {
         const obj = pendingWarmupObjects.shift();
@@ -318,16 +333,27 @@ function bootWudangApp(): void {
 
   eventBus.on('prologue:completed', () => {
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    postPrologueGraceUntil = nowMs + 250;
+    // Give Act 1 landing + initial ripple + first scroll gesture 2.2s of uninterrupted 60fps priority
+    postPrologueGraceUntil = nowMs + 2200;
     if (sunriseHdriTimer) {
       clearTimeout(sunriseHdriTimer);
       sunriseHdriTimer = 0;
+    }
+    if (act3HydrateTimer) {
+      clearTimeout(act3HydrateTimer);
+      act3HydrateTimer = 0;
     }
     if (!deferredActsHydrated && !store.state.runtime.pageDisposed) {
       sunriseHdriTimer = window.setTimeout(() => {
         sunriseHdriTimer = 0;
         triggerDeferredActsHydration();
-      }, 600);
+      }, 2400);
+    }
+    if (!act3DeferredHydrated && !store.state.runtime.pageDisposed && !isMobile) {
+      act3HydrateTimer = window.setTimeout(() => {
+        act3HydrateTimer = 0;
+        triggerDeferredAct3Hydration();
+      }, 4800);
     }
   });
 
@@ -457,6 +483,8 @@ function bootWudangApp(): void {
     // Keep the live Hero bell loop painted while .gate-peaks fades cleanly into frame 0
     // of the prologue video, then release media buffers immediately after the transition.
     heroCoverVideo.scheduleStop(950);
+    // Preload Terrace 1 ancient mirror plates during the 24s prologue so Act 1 entry never stalls
+    mirrorWater?.ancientMirror?.onTerrace1Prepare?.();
     if (backgroundHydrateTimer) {
       clearTimeout(backgroundHydrateTimer);
       backgroundHydrateTimer = 0;
@@ -960,14 +988,22 @@ function bootWudangApp(): void {
       !deferredActsHydrated &&
       runtime.heroReady &&
       runtime.entered &&
-      (route.currentP >= 0.06 || route.targetP >= 0.06)
+      (route.currentP >= 0.1 || route.targetP >= 0.1)
     ) {
       triggerDeferredActsHydration();
     }
     if (
+      !act3DeferredHydrated &&
       runtime.heroReady &&
       runtime.entered &&
-      (route.currentP >= 0.38 || route.targetP >= 0.38 || route.atmoP >= 0.38)
+      (route.currentP >= 0.16 || route.targetP >= 0.16)
+    ) {
+      triggerDeferredAct3Hydration();
+    }
+    if (
+      runtime.heroReady &&
+      runtime.entered &&
+      (route.currentP >= 0.28 || route.targetP >= 0.28 || route.atmoP >= 0.28)
     ) {
       ibl?.ensureSunriseHdri();
     }
@@ -1748,6 +1784,7 @@ function bootWudangApp(): void {
       pendingWarmupObjects.length = 0;
       pendingWarmupTextures.length = 0;
       if (sunriseHdriTimer) clearTimeout(sunriseHdriTimer);
+      if (act3HydrateTimer) clearTimeout(act3HydrateTimer);
       if (backgroundHydrateTimer) clearTimeout(backgroundHydrateTimer);
       if (prologueAct1CompileTimerA) clearTimeout(prologueAct1CompileTimerA);
       if (prologueAct1CompileTimerB) clearTimeout(prologueAct1CompileTimerB);
@@ -1755,6 +1792,7 @@ function bootWudangApp(): void {
       if (assetsFallbackTimer) clearTimeout(assetsFallbackTimer);
       if (preloadTimeoutTimer) clearTimeout(preloadTimeoutTimer);
       sunriseHdriTimer = 0;
+      act3HydrateTimer = 0;
       backgroundHydrateTimer = 0;
       prologueAct1CompileTimerA = 0;
       prologueAct1CompileTimerB = 0;

@@ -51,6 +51,8 @@ export interface BackgroundWarmupOptions {
   readonly shouldPause?: () => boolean;
   readonly onComplete?: () => void;
   readonly materialsPerSlice?: number;
+  readonly texturesPerSlice?: number;
+  readonly sliceCooldownMs?: number;
 }
 
 export interface BackgroundWarmupHandle {
@@ -451,6 +453,8 @@ export function scheduleBackgroundWarmup({
   shouldPause = () => false,
   onComplete,
   materialsPerSlice = 2,
+  texturesPerSlice = 6,
+  sliceCooldownMs = 32,
 }: BackgroundWarmupOptions): BackgroundWarmupHandle {
   let cancelled = false;
   let done = false;
@@ -513,6 +517,8 @@ export function scheduleBackgroundWarmup({
   let targetCursor = 0;
 
   const sliceLimit = Math.max(1, Math.min(6, materialsPerSlice | 0));
+  const texSliceLimit = Math.max(1, Math.min(12, texturesPerSlice | 0));
+  const cooldownMs = Math.max(16, Math.min(250, sliceCooldownMs | 0));
   const hasIdleCallback = typeof globalThis.requestIdleCallback === 'function';
 
   function scheduleNext(delayMs = 32): void {
@@ -573,9 +579,9 @@ export function scheduleBackgroundWarmup({
       return;
     }
 
-    // Upload up to 6 textures per slice without starving parallel shader compilation
+    // Upload up to `texSliceLimit` textures per slice without starving parallel shader compilation
     if (texCursor < texQueue.length && typeof renderer?.initTexture === 'function') {
-      const texEnd = Math.min(texQueue.length, texCursor + 6);
+      const texEnd = Math.min(texQueue.length, texCursor + texSliceLimit);
       for (; texCursor < texEnd; texCursor += 1) {
         const tx = texQueue[texCursor];
         if (!tx) continue;
@@ -655,7 +661,7 @@ export function scheduleBackgroundWarmup({
       return;
     }
 
-    scheduleNext(32);
+    scheduleNext(cooldownMs);
   }
 
   if (texQueue.length === 0 && targetQueue.length === 0) {
@@ -663,7 +669,7 @@ export function scheduleBackgroundWarmup({
     completeNotified = true;
     onComplete?.();
   } else {
-    scheduleNext(32);
+    scheduleNext(cooldownMs);
   }
 
   return {
