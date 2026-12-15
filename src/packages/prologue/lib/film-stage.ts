@@ -29,6 +29,7 @@ export interface FilmStageOptions {
   readonly reduced: boolean;
   readonly software: boolean;
   readonly matchPostFx?: boolean;
+  readonly isReplay?: boolean;
   readonly gateLayer: HTMLElement;
   readonly onLoss?: () => void;
 }
@@ -117,9 +118,11 @@ export function createFilmStage({
   reduced,
   software,
   matchPostFx = !software,
+  isReplay = false,
   gateLayer,
   onLoss,
 }: FilmStageOptions): FilmStage {
+  const peaks = gateLayer.querySelector<HTMLElement>('.gate-peaks');
   const base = gateLayer.querySelector<HTMLElement>('.gate-print');
   const poster = base?.querySelector<HTMLElement>('img') ?? null;
   const arch = gateLayer.querySelector<HTMLElement>('.gate-arch-wrap');
@@ -134,6 +137,7 @@ export function createFilmStage({
 
   let videoTexture: THREE.VideoTexture | null = null;
   let lastVideoTime = -1;
+  let stageElapsed = 0;
   let ginkgo3D: GinkgoPrologue3DRenderer | null = null;
   let ginkgoLoadStarted = false;
   let disposed = false;
@@ -270,10 +274,10 @@ export function createFilmStage({
   }
 
   function ensureVideoTexture(): THREE.VideoTexture | null {
-    if (!videoFilm || !videoFilm.isReady()) return null;
+    if (!videoFilm || videoFilm.hasFailed()) return null;
     const el = videoFilm.getVideoElement();
-    if (!el || el.readyState < 2 || el.videoWidth <= 0) return null;
     if (!videoTexture) {
+      if (!videoFilm.isReady() || !el || el.readyState < 2 || el.videoWidth <= 0) return null;
       const tx = new THREE.VideoTexture(el);
       tx.flipY = false;
       tx.minFilter = THREE.LinearFilter;
@@ -283,6 +287,11 @@ export function createFilmStage({
       tx.needsUpdate = true;
       videoTexture = tx;
       lastVideoTime = el.currentTime;
+      return videoTexture;
+    }
+    if (!el || el.videoWidth <= 0 || el.readyState < 2 || el.seeking) {
+      // Hold the last decoded GPU video frame across seeks/rebuffer so chapter clicks,
+      // wheel scrubs, or drags never flash back to frame-0 poxiao-poster.webp (bronze bell).
       return videoTexture;
     }
     const curTime = el.currentTime;
@@ -596,6 +605,7 @@ export function createFilmStage({
   }
 
   function contactPrint(): void {
+    gateLayer.hidden = false;
     gateLayer.classList.remove('has-film', 'has-video');
     fallback = true;
     useGL = false;
@@ -603,8 +613,9 @@ export function createFilmStage({
 
   function render(cut: CutState, pos: number, time: number, dt: number, crossing = 0): void {
     const edit = media.getEdit();
-    const isFullBleedCinema = edit?.mode === 'rift-film-3d' || edit?.mode === 'ginkgo-cinema-3d';
-    gateLayer.classList.toggle('has-video', isFullBleedCinema);
+    const isRiftFilm = edit?.mode === 'rift-film-3d';
+    const isFullBleedCinema = isRiftFilm || edit?.mode === 'ginkgo-cinema-3d';
+    stageElapsed += Math.max(0, dt);
 
     if (birds) {
       const bird = isFullBleedCinema ? '0' : (1 - ramp(0.28, 0.56, pos)).toFixed(3);
@@ -621,7 +632,15 @@ export function createFilmStage({
     pulse.z += dt;
 
     if (useGL && cut.a >= 0 && !lost) {
-      if (crossing === 0 && maxPixels > 320000 && dt > 0.061 && ++slowFrames >= 9) {
+      // Never reallocate the WebGL drawing buffer mid-video on hardware rift-film-3d
+      const allowDynamicDprDrop = !(isRiftFilm && !software);
+      if (
+        allowDynamicDprDrop &&
+        crossing === 0 &&
+        maxPixels > 320000 &&
+        dt > 0.061 &&
+        ++slowFrames >= 9
+      ) {
         slowFrames = 0;
         maxPixels = Math.max(320000, maxPixels * 0.57);
         resize();
@@ -630,10 +649,24 @@ export function createFilmStage({
       }
       try {
         paint(cut, pos, time, dt, crossing);
-        if (fallback || !gateLayer.classList.contains('has-film')) {
-          fallback = false;
-          gateLayer.style.opacity = '';
-          gateLayer.classList.add('has-film');
+        // On first entry from Hero in rift-film-3d, keep the live Hero bell cover (.gate-peaks)
+        // intact until the prologue video decodes frame 0 (capped at 480ms) so the canvas never
+        // flashes a static poster before snapping to moving video.
+        const awaitingFirstVideoFrame = Boolean(
+          isRiftFilm &&
+          !isReplay &&
+          videoFilm &&
+          !videoFilm.hasFailed() &&
+          !videoTexture &&
+          stageElapsed < 0.48,
+        );
+        if (!awaitingFirstVideoFrame) {
+          gateLayer.classList.toggle('has-video', isFullBleedCinema);
+          if (fallback || !gateLayer.classList.contains('has-film')) {
+            fallback = false;
+            gateLayer.style.opacity = '';
+            gateLayer.classList.add('has-film');
+          }
         }
         return;
       } catch (error: unknown) {
@@ -642,6 +675,7 @@ export function createFilmStage({
       }
     }
 
+    gateLayer.classList.remove('has-video');
     print(cut, crossing);
   }
 
@@ -654,9 +688,16 @@ export function createFilmStage({
   if (canvas && typeof canvas.addEventListener === 'function') {
     canvas.addEventListener('webglcontextlost', contextLost);
   }
-  gateLayer.hidden = false;
-  gateLayer.style.opacity = '';
-  gateLayer.classList.add('projecting');
+  if (isReplay && useGL) {
+    // Replaying prologue via WebGL: keep the Hero bell DOM cover (#gateLayer) hidden
+    // so #dawnPrint never pops onto screen over the replay.
+    gateLayer.hidden = true;
+    gateLayer.classList.add('projecting', 'has-film', 'has-video');
+  } else {
+    gateLayer.hidden = false;
+    gateLayer.style.opacity = '';
+    gateLayer.classList.add('projecting');
+  }
   resize();
 
   function dispose(): void {
@@ -667,6 +708,7 @@ export function createFilmStage({
     gateLayer.hidden = true;
     gateLayer.classList.remove('projecting', 'has-film', 'has-video');
     gateLayer.style.opacity = '';
+    if (peaks) peaks.style.transform = '';
     if (birds) birds.style.opacity = '';
     if (mist) mist.style.opacity = '0';
     if (arch) {

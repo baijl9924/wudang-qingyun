@@ -346,6 +346,7 @@ function bootWudangApp(): void {
       store.state.runtime.heroReady = true;
       store.state.runtime.assetsReady = true;
       rawLoadProgress = 1.0;
+      journey?.interlude.warmVideo?.();
       if (!backgroundHydrateTimer) {
         backgroundHydrateTimer = window.setTimeout(() => {
           backgroundHydrateTimer = 0;
@@ -453,7 +454,9 @@ function bootWudangApp(): void {
   }
 
   eventBus.on('journey:enter-requested', () => {
-    heroCoverVideo.stop();
+    // Keep the live Hero bell loop painted while .gate-peaks fades cleanly into frame 0
+    // of the prologue video, then release media buffers immediately after the transition.
+    heroCoverVideo.scheduleStop(950);
     if (backgroundHydrateTimer) {
       clearTimeout(backgroundHydrateTimer);
       backgroundHydrateTimer = 0;
@@ -463,6 +466,9 @@ function bootWudangApp(): void {
       triggerBackgroundHydrationAndWarmup();
     }, 0);
     schedulePrologueAct1AsyncCompile();
+  });
+  eventBus.on('prologue:completed', () => {
+    heroCoverVideo.stop();
   });
   eventBus.on('journey:epilogue-entered', () => {
     heroCoverVideo.stop();

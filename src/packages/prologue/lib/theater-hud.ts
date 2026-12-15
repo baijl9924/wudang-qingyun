@@ -331,13 +331,16 @@ export function createInterludeRootDOM(
     if (!moving || e.pointerId !== moving.id) return;
     const dx = e.clientX - moving.x;
     const dy = moving.y - e.clientY;
-    if (!moving.axis && Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+    if (!moving.axis && Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
     moving.axis ??= Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
     moving.x = e.clientX;
     moving.y = e.clientY;
     onScrub((moving.axis === 'x' ? dx / vw : dy / vh) * 2.25);
   });
 
+  root.addEventListener('pointerup', () => {
+    moving = null;
+  });
   root.addEventListener('lostpointercapture', () => {
     moving = null;
   });

@@ -848,6 +848,7 @@ export function createJourneyController({
         gateLayer.hidden = true;
         gateLayer.style.opacity = '';
       }
+      if (gatePeaks) gatePeaks.style.transform = '';
     }
 
     ScrollTrigger.refresh();
@@ -1013,6 +1014,7 @@ export function createJourneyController({
         gateLayer.hidden = true;
         gateLayer.style.opacity = '';
       }
+      if (gatePeaks) gatePeaks.style.transform = '';
       revealPostInterludeHud(!wasReplay);
       if (state.runtime.preferredSound && !wudangAudio.isSoundOn()) {
         void audioAdapter.initAudio({ fadeSec: 1.2, playEntryBell: false });
@@ -1246,7 +1248,6 @@ export function createJourneyController({
     heroVeilEl?.classList.add('entered');
     entryMistVeilEl?.classList.add('cleared');
     if (portalFlashVeilEl) portalFlashVeilEl.style.opacity = '0';
-    if (gatePeaks) gatePeaks.style.transform = '';
     if (typeof document !== 'undefined') document.body.classList.add('interlude-active');
     syncLayerInert({
       entered: state.runtime.entered,

@@ -2,6 +2,7 @@ import type { AppRuntimeState } from './store';
 
 export interface HeroCoverVideoController {
   start(): void;
+  scheduleStop(delayMs?: number): void;
   stop(): void;
 }
 
@@ -20,6 +21,15 @@ export function createHeroCoverVideoController({
   readonly runtime: AppRuntimeState;
 }): HeroCoverVideoController {
   let released = false;
+  let stopScheduled = false;
+  let stopTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function clearStopTimer(): void {
+    if (stopTimer !== null) {
+      clearTimeout(stopTimer);
+      stopTimer = null;
+    }
+  }
 
   const onPlaying = (): void => {
     if (!released && videoEl) {
@@ -28,7 +38,7 @@ export function createHeroCoverVideoController({
   };
 
   const onVisibilityChange = (): void => {
-    if (!videoEl || released) return;
+    if (!videoEl || released || stopScheduled) return;
     if (document.hidden) {
       try {
         videoEl.pause();
@@ -49,9 +59,26 @@ export function createHeroCoverVideoController({
     }
   };
 
+  function scheduleStop(delayMs = 950): void {
+    if (released) return;
+    stopScheduled = true;
+    clearStopTimer();
+    const wait = Math.max(0, Number(delayMs) || 0);
+    if (wait === 0) {
+      stop();
+      return;
+    }
+    stopTimer = setTimeout(() => {
+      stopTimer = null;
+      stop();
+    }, wait);
+  }
+
   function stop(): void {
+    clearStopTimer();
     if (released) return;
     released = true;
+    stopScheduled = false;
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     }
@@ -105,5 +132,5 @@ export function createHeroCoverVideoController({
     }
   }
 
-  return { start, stop };
+  return { start, scheduleStop, stop };
 }

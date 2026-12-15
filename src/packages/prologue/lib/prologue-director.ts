@@ -6,7 +6,7 @@
  * theater HUD, and synchronized audio crossfade into Terrace 1.
  */
 
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import {
   DISSOLVE_START,
   MANIFEST_URL,
@@ -170,8 +170,10 @@ export function createPrologueDirector({
 
   function syncVideoSeekToPos(nextPos: number, edit: PrologueEdit): void {
     if (!videoFilm || videoFilm.hasFailed() || !edit.video) return;
+    const vidDur = videoFilm.getDuration();
     const sec = clamp01(nextPos / DISSOLVE_START) * edit.duration;
-    if (sec >= videoFilm.getDuration() - 0.06) {
+    if (sec >= vidDur - 0.06) {
+      videoFilm.seekSeconds(Math.max(0, vidDur - 0.06));
       videoFilm.setPaused(true);
     } else {
       videoFilm.seekSeconds(sec);
@@ -354,6 +356,14 @@ export function createPrologueDirector({
     }
   }
 
+  function warmVideo(): void {
+    if (isReducedMotion()) return;
+    const edit = media.getEdit();
+    if (edit?.video) {
+      ensureVideoFilm(edit)?.warmBuffer();
+    }
+  }
+
   function seek(nextPos: number): void {
     const clamped = Math.max(0, Math.min(MAX_POS, Number(nextPos) || 0));
     pos = clamped;
@@ -436,6 +446,26 @@ export function createPrologueDirector({
     const reduced = isReducedMotion();
     const cachedEdit = media.getEdit();
 
+    // When replaying from Epilogue or Acts 1-4, immediately clear the shared WebGL buffer
+    // to nocturnal ink (#06111e) so the stale 3D scene never flashes while manifest/video warms.
+    if (replay && !reduced && hasUsableGL() && renderer) {
+      const prevColor = new THREE.Color();
+      const hasClearColor = typeof renderer.getClearColor === 'function';
+      if (hasClearColor) renderer.getClearColor(prevColor);
+      const prevAlpha = typeof renderer.getClearAlpha === 'function' ? renderer.getClearAlpha() : 1;
+      try {
+        renderer.setRenderTarget?.(null);
+        renderer.setClearColor?.(0x06111e, 1);
+        renderer.clear?.(true, true, false);
+      } catch {
+        // Ignore clear errors in minimal headless renderer mocks.
+      } finally {
+        if (hasClearColor) {
+          renderer.setClearColor?.(prevColor, prevAlpha);
+        }
+      }
+    }
+
     // Unlock Web Audio synchronously inside the user gesture callstack regardless of manifest cache state.
     if (withSound) {
       audioPort?.unlockFromGesture();
@@ -496,6 +526,7 @@ export function createPrologueDirector({
       reduced,
       software,
       matchPostFx: matchPostFx ?? !software,
+      isReplay: Boolean(replay),
       gateLayer: hostGateLayer,
       onLoss: () => {},
     });
@@ -561,6 +592,7 @@ export function createPrologueDirector({
 
   return {
     preloadPass1,
+    warmVideo,
     play,
     skip,
     stop,

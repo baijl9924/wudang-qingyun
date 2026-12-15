@@ -9,6 +9,7 @@ import { createOpeningAudioAdapter, type SpatialAudioEngine } from '../packages/
 import type { EpilogueAtelierController } from '../packages/epilogue';
 import { createBaguaCursorController } from './bagua-cursor';
 import { createAppEventBus } from './event-bus';
+import { createHeroCoverVideoController } from './hero-cover-video';
 import type { MirrorWaterSystem } from '../packages/water';
 import {
   DAWN_HDRI_URL,
@@ -1610,5 +1611,43 @@ describe('src/app/journey-controller & opening-adapter — Epilogue regressions'
     expect(dawnAttempts()).toHaveLength(1 + HDRI_LOAD_MAX_RETRIES);
     expect(iblFailDawn.isDawnReady()).toBe(false);
     iblFailDawn.dispose();
+  });
+
+  it('keeps Hero bell cover video alive during scheduled entry fade and releases buffers once elapsed or stopped early', () => {
+    vi.useFakeTimers();
+    try {
+      const videoEl = document.createElement('video');
+      const playSpy = vi.spyOn(videoEl, 'play').mockImplementation(() => Promise.resolve());
+      const pauseSpy = vi.spyOn(videoEl, 'pause').mockImplementation(() => {});
+      const loadSpy = vi.spyOn(videoEl, 'load').mockImplementation(() => {});
+      vi.spyOn(videoEl, 'canPlayType').mockImplementation((t) =>
+        t.includes('vp9') ? 'probably' : '',
+      );
+
+      const store = createAppStore();
+      const cover = createHeroCoverVideoController({
+        videoEl,
+        prefersReduced: false,
+        runtime: store.state.runtime,
+      });
+      cover.start();
+      videoEl.dispatchEvent(new Event('playing'));
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(videoEl.classList.contains('is-playing')).toBe(true);
+
+      // Scheduling teardown keeps the live bell frame painted while .gate-peaks fades out
+      cover.scheduleStop(950);
+      expect(pauseSpy).not.toHaveBeenCalled();
+      expect(videoEl.getAttribute('src')).toContain('hero-bell-loop');
+      expect(videoEl.classList.contains('is-playing')).toBe(true);
+
+      vi.advanceTimersByTime(950);
+      expect(pauseSpy).toHaveBeenCalledTimes(1);
+      expect(loadSpy).toHaveBeenCalledTimes(1);
+      expect(videoEl.hasAttribute('src')).toBe(false);
+      expect(videoEl.classList.contains('is-playing')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -27,6 +27,7 @@ export interface VideoFilmStartOptions {
 
 export interface VideoFilmController {
   warm(): void;
+  warmBuffer(): void;
   start(opts: VideoFilmStartOptions): void;
   setSound(on: boolean): void;
   setVolumeScale(scale: number): void;
@@ -65,6 +66,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
   let soundOn = false;
   let volumeScale = 1.0;
   let disposed = false;
+  let pendingSeekSec: number | null = null;
 
   const onCanPlay = (): void => {
     if (disposed || !video) return;
@@ -81,10 +83,27 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
     failed = true;
     ready = false;
     playing = false;
+    pendingSeekSec = null;
   };
 
   const onEnded = (): void => {
     playing = false;
+  };
+
+  const onSeeked = (): void => {
+    if (disposed || failed || !video) return;
+    if (video.readyState >= 2) ready = true;
+    if (pendingSeekSec !== null) {
+      const next = pendingSeekSec;
+      pendingSeekSec = null;
+      if (Math.abs((video.currentTime || 0) - next) > 0.04) {
+        try {
+          video.currentTime = next;
+        } catch {
+          // Ignore seek errors on restricted media engines.
+        }
+      }
+    }
   };
 
   function ensureElement(): HTMLVideoElement | null {
@@ -114,6 +133,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
     el.addEventListener('canplay', onCanPlay);
     el.addEventListener('error', onError);
     el.addEventListener('ended', onEnded);
+    el.addEventListener('seeked', onSeeked);
     video = el;
     return el;
   }
@@ -188,6 +208,13 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
     attachSource(el, 'metadata');
   }
 
+  function warmBuffer(): void {
+    const el = ensureElement();
+    if (!el) return;
+    // Once Hero entry unlocks, let the browser decode frame 0 ahead of user click so prologue opens without a poster snap.
+    attachSource(el, 'auto');
+  }
+
   function start({ withSound, reduced }: VideoFilmStartOptions): void {
     const el = ensureElement();
     if (!el) return;
@@ -195,10 +222,13 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
     soundOn = Boolean(withSound);
     volumeScale = 1.0;
     paused = false;
+    pendingSeekSec = null;
     applyAudioState();
 
     try {
-      el.currentTime = 0;
+      if ((el.currentTime || 0) > 0.02) {
+        el.currentTime = 0;
+      }
     } catch {
       // Initial seek before metadata ready is safe to skip; playback starts at 0.
     }
@@ -232,6 +262,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
     if (!video || failed) return;
     if (paused) {
       playing = false;
+      pendingSeekSec = null;
       try {
         video.pause();
       } catch {
@@ -246,12 +277,19 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
   function seekSeconds(sec: number): void {
     if (!video || failed) return;
     const clamped = Math.max(0, Math.min(Math.max(0, spec.duration - 0.04), sec));
-    try {
-      if (Math.abs((video.currentTime || 0) - clamped) > 0.04) {
-        video.currentTime = clamped;
+    if (video.seeking) {
+      // Coalesce rapid chapter clicks / wheel scrubs while a decode seek is in flight
+      // instead of aborting the decoder mid-frame.
+      pendingSeekSec = clamped;
+    } else {
+      pendingSeekSec = null;
+      try {
+        if (Math.abs((video.currentTime || 0) - clamped) > 0.04) {
+          video.currentTime = clamped;
+        }
+      } catch {
+        // Ignore seek before HAVE_METADATA.
       }
-    } catch {
-      // Ignore seek before HAVE_METADATA.
     }
     if (!paused && clamped < spec.duration - 0.08 && video.paused && ready) {
       applyAudioState();
@@ -261,7 +299,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
 
   function getCurrentTime(): number | null {
     if (!video || failed) return null;
-    if (video.readyState < 2) return null;
+    if (video.readyState < 2 || video.seeking) return null;
     const t = video.currentTime;
     return Number.isFinite(t) ? t : null;
   }
@@ -290,11 +328,13 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
     disposed = true;
     playing = false;
     ready = false;
+    pendingSeekSec = null;
     if (video) {
       video.removeEventListener('loadeddata', onLoadedData);
       video.removeEventListener('canplay', onCanPlay);
       video.removeEventListener('error', onError);
       video.removeEventListener('ended', onEnded);
+      video.removeEventListener('seeked', onSeeked);
       try {
         video.pause();
         video.muted = true;
@@ -310,6 +350,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
 
   return {
     warm,
+    warmBuffer,
     start,
     setSound,
     setVolumeScale,

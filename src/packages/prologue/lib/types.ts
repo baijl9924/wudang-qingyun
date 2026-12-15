@@ -243,6 +243,7 @@ export interface PrologueDirectorState extends PlateStoreState {
 
 export interface PrologueDirector {
   preloadPass1(): Promise<void>;
+  warmVideo?(): void;
   play(opts?: ProloguePlayOptions): Promise<void>;
   skip(): void;
   stop(): void;

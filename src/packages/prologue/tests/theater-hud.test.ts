@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MANIFEST_URL,
@@ -342,5 +343,204 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     expect(btn.getAttribute('aria-pressed')).toBe('false');
 
     unbind();
+  });
+
+  it('holds the live VideoTexture frame during chapter seeks/scrubs and gates first reveal on decoded video instead of flashing the bronze bell poster', async () => {
+    installInstantImageStub();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+
+    const createdVideos: HTMLVideoElement[] = [];
+    const origCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(((
+      tagName: string,
+      options?: ElementCreationOptions,
+    ) => {
+      const el = origCreateElement(tagName, options);
+      if (tagName.toLowerCase() === 'video') {
+        createdVideos.push(el as HTMLVideoElement);
+      }
+      return el;
+    }) as typeof document.createElement);
+
+    const rawManifest = loadRealManifestJson();
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => rawManifest,
+    })) as unknown as typeof fetch;
+
+    let lastShaderMat: THREE.ShaderMaterial | null = null;
+    const mockCanvas = origCreateElement('canvas');
+    const mockRenderer = {
+      domElement: mockCanvas,
+      toneMappingExposure: 0.96,
+      debug: { onShaderError: null },
+      getContext: () => ({
+        isContextLost: () => false,
+        getExtension: () => null,
+        getParameter: () => 'WebGL2 Hardware',
+        RENDERER: 0x1f01,
+      }),
+      getPixelRatio: () => 2,
+      setPixelRatio: vi.fn(),
+      setRenderTarget: vi.fn(),
+      getClearColor: vi.fn((out: THREE.Color) => out.setHex(0xe5decb)),
+      getClearAlpha: vi.fn(() => 1),
+      setClearColor: vi.fn(),
+      clear: vi.fn(),
+      render: vi.fn((sc: THREE.Scene) => {
+        const mesh = sc.children[0] as THREE.Mesh | undefined;
+        if (mesh?.material instanceof THREE.ShaderMaterial) {
+          lastShaderMat = mesh.material;
+        }
+      }),
+    } as unknown as THREE.WebGLRenderer;
+
+    const gateLayer = createGateLayerFixture();
+    const audioPort = createSpyAudioPort();
+    const director = createPrologueDirector({
+      renderer: mockRenderer,
+      gateLayer,
+      audioPort,
+      manifestUrl: MANIFEST_URL,
+    });
+
+    await director.preloadPass1();
+    const vid = createdVideos[0];
+    expect(vid).toBeDefined();
+    if (!vid) return;
+
+    let mockReadyState = 1;
+    let mockSeeking = false;
+    let mockVideoWidth = 0;
+    let mockVideoHeight = 0;
+    let mockCurrentTime = 0;
+    Object.defineProperty(vid, 'readyState', {
+      configurable: true,
+      get: () => mockReadyState,
+    });
+    Object.defineProperty(vid, 'seeking', {
+      configurable: true,
+      get: () => mockSeeking,
+    });
+    Object.defineProperty(vid, 'videoWidth', {
+      configurable: true,
+      get: () => mockVideoWidth,
+    });
+    Object.defineProperty(vid, 'videoHeight', {
+      configurable: true,
+      get: () => mockVideoHeight,
+    });
+    Object.defineProperty(vid, 'currentTime', {
+      configurable: true,
+      get: () => mockCurrentTime,
+      set: (v: number) => {
+        mockCurrentTime = v;
+        // Simulate real browser media seek: readyState dips to HAVE_METADATA (1) & seeking=true
+        mockReadyState = 1;
+        mockSeeking = true;
+      },
+    });
+
+    director.warmVideo?.();
+    expect(vid.preload).toBe('auto');
+
+    await director.play({ withSound: true, replay: false });
+    // Before frame 0 decodes (readyState=1), Hero bell cover stays intact instead of flashing poster -> video
+    expect(gateLayer.classList.contains('has-film')).toBe(false);
+
+    // Frame 0 finishes decoding
+    mockReadyState = 4;
+    mockSeeking = false;
+    mockVideoWidth = 1280;
+    mockVideoHeight = 544;
+    mockCurrentTime = 0.04;
+    vid.dispatchEvent(new Event('canplay'));
+
+    director.seek(0.05);
+    // Simulate decode complete right after seek to initialize VideoTexture
+    mockReadyState = 4;
+    mockSeeking = false;
+    director.seek(0.05);
+    expect(gateLayer.classList.contains('has-film')).toBe(true);
+    const liveTex = (lastShaderMat as THREE.ShaderMaterial | null)?.uniforms.uPhotoA
+      ?.value as THREE.Texture & { isVideoTexture?: boolean };
+    expect(liveTex?.isVideoTexture).toBe(true);
+
+    // Clicking Chapter 3 triggers browser seek (readyState drops to 1, seeking=true):
+    // uPhotoA MUST retain the existing live VideoTexture rather than flashing poxiao-poster.webp (bronze bell)!
+    const bars = document.querySelectorAll<HTMLButtonElement>('#wudangInterlude .wdi-bar-item');
+    bars[2]?.click();
+    expect(mockReadyState).toBe(1);
+    expect(mockSeeking).toBe(true);
+    const duringSeekTex = (lastShaderMat as THREE.ShaderMaterial | null)?.uniforms.uPhotoA?.value;
+    expect(duringSeekTex).toBe(liveTex);
+
+    // Rapid follow-up chapter click while still seeking coalesces until seeked fires
+    const timeBeforeCoalesce = mockCurrentTime;
+    bars[3]?.click();
+    expect(mockCurrentTime).toBe(timeBeforeCoalesce);
+    expect((lastShaderMat as THREE.ShaderMaterial | null)?.uniforms.uPhotoA?.value).toBe(liveTex);
+
+    mockReadyState = 4;
+    mockSeeking = false;
+    vid.dispatchEvent(new Event('seeked'));
+    expect(mockCurrentTime).toBeGreaterThan(timeBeforeCoalesce);
+
+    director.dispose();
+  });
+
+  it('keeps Hero DOM bell cover hidden and clears stale WebGL framebuffer to midnight ink on WebGL replay', async () => {
+    installInstantImageStub();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+
+    const rawManifest = loadRealManifestJson();
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => rawManifest,
+    })) as unknown as typeof fetch;
+
+    const setClearColor = vi.fn();
+    const clear = vi.fn();
+    const mockRenderer = {
+      domElement: document.createElement('canvas'),
+      toneMappingExposure: 0.96,
+      debug: { onShaderError: null },
+      getContext: () => ({
+        isContextLost: () => false,
+        getExtension: () => null,
+        getParameter: () => 'WebGL2 Hardware',
+        RENDERER: 0x1f01,
+      }),
+      getPixelRatio: () => 2,
+      setPixelRatio: vi.fn(),
+      setRenderTarget: vi.fn(),
+      getClearColor: vi.fn((out: THREE.Color) => out.setHex(0xe5decb)),
+      getClearAlpha: vi.fn(() => 1),
+      setClearColor,
+      clear,
+      render: vi.fn(),
+    } as unknown as THREE.WebGLRenderer;
+
+    const gateLayer = createGateLayerFixture();
+    gateLayer.hidden = true;
+    const director = createPrologueDirector({
+      renderer: mockRenderer,
+      gateLayer,
+      audioPort: createSpyAudioPort(),
+      manifestUrl: MANIFEST_URL,
+    });
+
+    await director.preloadPass1();
+    await director.play({ withSound: true, replay: true });
+
+    expect(setClearColor).toHaveBeenCalledWith(0x06111e, 1);
+    expect(clear).toHaveBeenCalledWith(true, true, false);
+    expect(gateLayer.hidden).toBe(true);
+
+    director.dispose();
   });
 });
