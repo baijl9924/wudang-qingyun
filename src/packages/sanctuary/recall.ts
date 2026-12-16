@@ -25,3 +25,7 @@ export type {
   CreateSummitRecallOptions,
   SummitRecallController,
 } from './lib/recall/summit-recall';
+
+export { createSummitBeamsPhantom } from './lib/recall/summit-beams-phantom';
+export { createSummitFeishuSpirit } from './lib/recall/summit-feishu-spirit';
+export { createSummitMasterPhantom } from './lib/recall/summit-master-phantom';
