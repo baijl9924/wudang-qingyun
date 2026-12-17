@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DISSOLVE_START,
@@ -621,6 +622,80 @@ describe('@wudang/prologue public contract', () => {
       expect(uv.y).toBeGreaterThan(0.1);
       expect(uv.y).toBeLessThan(0.9);
       ginkgo.dispose();
+    });
+
+    it('retries the Taiji Master GLB after transient failures instead of latching the rig empty for the session', () => {
+      vi.useFakeTimers();
+      try {
+        vi.stubGlobal('window', { location: { protocol: 'https:' } });
+        const attempts: Array<{
+          onLoad: (gltf: GLTF) => void;
+          onError: (err: unknown) => void;
+        }> = [];
+        vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(
+          (url, onLoad, _onProgress, onError) => {
+            if (url.includes('wudang_taiji_master.glb')) {
+              attempts.push({ onLoad, onError: onError as (err: unknown) => void });
+            }
+          },
+        );
+
+        const rig = createGinkgoTaijiMasterRig();
+        rig.warm();
+        rig.warm();
+        expect(attempts).toHaveLength(1);
+
+        // One transient failure must not hide the Master for the whole
+        // prologue: retry after 5s, then 10s, and mount on success.
+        attempts[0]?.onError(new Error('network blip'));
+        vi.advanceTimersByTime(4999);
+        expect(attempts).toHaveLength(1);
+        vi.advanceTimersByTime(1);
+        expect(attempts).toHaveLength(2);
+
+        attempts[1]?.onError(new Error('cdn hiccup'));
+        vi.advanceTimersByTime(9999);
+        expect(attempts).toHaveLength(2);
+        vi.advanceTimersByTime(1);
+        expect(attempts).toHaveLength(3);
+
+        const root = new THREE.Group();
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.2, 0.2, 0.2),
+          new THREE.MeshBasicMaterial(),
+        );
+        mesh.name = 'Master_Figure';
+        root.add(mesh);
+        attempts[2]?.onLoad({ scene: root } as unknown as GLTF);
+        expect(rig.group.getObjectByName('Master_Figure')).toBe(mesh);
+        rig.warm();
+        expect(attempts).toHaveLength(3);
+        rig.dispose();
+
+        // Exhausting all 3 attempts cools down for 30s before a later
+        // warm()/update() starts a fresh cycle; dispose cancels retries.
+        attempts.length = 0;
+        const rig2 = createGinkgoTaijiMasterRig();
+        rig2.warm();
+        attempts[0]?.onError(new Error('fail 1'));
+        vi.advanceTimersByTime(5000);
+        attempts[1]?.onError(new Error('fail 2'));
+        vi.advanceTimersByTime(10000);
+        attempts[2]?.onError(new Error('fail 3'));
+        expect(attempts).toHaveLength(3);
+        rig2.warm();
+        expect(attempts).toHaveLength(3);
+        vi.advanceTimersByTime(30000);
+        rig2.warm();
+        expect(attempts).toHaveLength(4);
+        attempts[3]?.onError(new Error('fail 4'));
+        rig2.dispose();
+        vi.advanceTimersByTime(60000);
+        expect(attempts).toHaveLength(4);
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
     });
 
     it('matches postfx.ts exposure lift, highlight bloom, and S-curve on live_xuanyue_3d handoff via uPostFxMatch', () => {

@@ -69,6 +69,10 @@ interface CalligraphicTaijiUniforms {
 
 const MASTER_GLB_URL = '/models/wudang_taiji_master.glb';
 const MASTER_SCALE = 0.56;
+/** Bounded retries after a transient GLB failure before cooling down for this cycle. */
+const MAX_MASTER_LOAD_ATTEMPTS = 3;
+const MASTER_RETRY_BASE_DELAY_MS = 5000;
+const MASTER_EXHAUSTED_COOLDOWN_MS = 30_000;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -420,6 +424,10 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
   const disposableTrees: THREE.Object3D[] = [];
   let isDisposed = false;
   let loadStarted = false;
+  let loaded = false;
+  let loadAttempts = 0;
+  let exhaustedUntil = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let sashPhaseAcc = 0;
   let lastT = 0;
 
@@ -438,9 +446,26 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
 
   const scratchPos = new THREE.Vector3();
 
-  function warm(): void {
-    if (loadStarted || isDisposed || typeof window === 'undefined') return;
-    loadStarted = true;
+  function scheduleLoadRetry(): void {
+    if (isDisposed || loaded) return;
+    if (loadAttempts >= MAX_MASTER_LOAD_ATTEMPTS) {
+      // Exhausted this cycle: unlatch so a later warm()/update() starts a
+      // fresh cycle after the cooldown instead of one transient failure
+      // hiding the Master for the whole prologue.
+      loadStarted = false;
+      loadAttempts = 0;
+      exhaustedUntil = Date.now() + MASTER_EXHAUSTED_COOLDOWN_MS;
+      return;
+    }
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (isDisposed || loaded) return;
+      startLoad();
+    }, MASTER_RETRY_BASE_DELAY_MS * loadAttempts);
+  }
+
+  function startLoad(): void {
+    loadAttempts += 1;
     const loader = new GLTFLoader();
     if (typeof loader.setMeshoptDecoder === 'function' && MeshoptDecoder) {
       loader.setMeshoptDecoder(MeshoptDecoder);
@@ -448,7 +473,10 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
     loader.load(
       MASTER_GLB_URL,
       (gltf) => {
-        if (!gltf?.scene) return;
+        if (!gltf?.scene) {
+          scheduleLoadRetry();
+          return;
+        }
         if (isDisposed) {
           gltf.scene.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
@@ -482,10 +510,22 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
         });
         disposableTrees.push(root);
         modelPivot.add(root);
+        loaded = true;
+        loadAttempts = 0;
+        exhaustedUntil = 0;
       },
       undefined,
-      () => {},
+      () => {
+        scheduleLoadRetry();
+      },
     );
+  }
+
+  function warm(): void {
+    if (loadStarted || loaded || isDisposed || typeof window === 'undefined') return;
+    if (Date.now() < exhaustedUntil) return;
+    loadStarted = true;
+    startLoad();
   }
 
   function update({
@@ -586,6 +626,10 @@ export function createGinkgoTaijiMasterRig(): GinkgoTaijiMasterRig {
 
   function dispose(): void {
     isDisposed = true;
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     for (const tree of disposableTrees) {
       tree.traverse((obj) => {
         if (obj instanceof THREE.Mesh) obj.geometry?.dispose();

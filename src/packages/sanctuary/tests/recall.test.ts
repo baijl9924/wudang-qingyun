@@ -17,6 +17,9 @@ import {
 } from '../../topography';
 import {
   buildSummitRecallProfile,
+  createSummitBeamsPhantom,
+  createSummitFeishuSpirit,
+  createSummitMasterPhantom,
   createSummitRecall,
   paintInk,
   type RecallMirrorWaterPort,
@@ -910,5 +913,91 @@ describe('sanctuary recall — createSummitRecall headless smoke (#32)', () => {
     expect((veinAttr as unknown as THREE.BufferAttribute).version).toBe(veinV0);
 
     hTaiji.recall.dispose();
+  });
+
+  it('retries recall phantom GLBs after transient failures instead of latching them off for the session', () => {
+    vi.useFakeTimers();
+    try {
+      const attempts = new Map<string, Array<(err: unknown) => void>>();
+      vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(
+        (url, _onLoad, _onProgress, onError) => {
+          const list = attempts.get(url) ?? [];
+          list.push(onError as (err: unknown) => void);
+          attempts.set(url, list);
+        },
+      );
+      const scene = new THREE.Scene();
+      const beams = createSummitBeamsPhantom({ scene });
+      const feishu = createSummitFeishuSpirit({ scene });
+      const master = createSummitMasterPhantom({ scene });
+      const drive = (): void => {
+        beams.update({
+          t: 1,
+          p: 0.9,
+          aspect: 16 / 9,
+          show: true,
+          wingSign: 1,
+          saver: false,
+          reduced: false,
+        });
+        feishu.update({
+          t: 1,
+          p: 0.9,
+          aspect: 16 / 9,
+          show: true,
+          hasFeishu: true,
+          saver: false,
+          reduced: false,
+        });
+        master.update({
+          t: 1,
+          p: 0.9,
+          aspect: 16 / 9,
+          show: true,
+          wingSign: 1,
+          saver: false,
+          reduced: false,
+        });
+      };
+      const counts = (): number[] => [...attempts.values()].map((list) => list.length);
+      const failAll = (round: number): void => {
+        for (const list of attempts.values()) list[round]?.(new Error('transient CDN hiccup'));
+      };
+
+      drive();
+      drive();
+      expect(attempts.size).toBe(3);
+      expect(counts()).toEqual([1, 1, 1]);
+
+      // One transient failure must not latch loadFailed forever: bounded
+      // retry with 5s then 10s backoff, mirroring ming-arch-kit.
+      failAll(0);
+      vi.advanceTimersByTime(4999);
+      expect(counts()).toEqual([1, 1, 1]);
+      vi.advanceTimersByTime(1);
+      expect(counts()).toEqual([2, 2, 2]);
+      failAll(1);
+      vi.advanceTimersByTime(10000);
+      expect(counts()).toEqual([3, 3, 3]);
+
+      // Exhaustion enforces a 30s cooldown; re-entering the recall window
+      // inside it does not re-hammer, after it a fresh cycle starts.
+      failAll(2);
+      drive();
+      expect(counts()).toEqual([3, 3, 3]);
+      vi.advanceTimersByTime(30000);
+      drive();
+      expect(counts()).toEqual([4, 4, 4]);
+
+      // Dispose cancels pending retries.
+      failAll(3);
+      beams.dispose();
+      feishu.dispose();
+      master.dispose();
+      vi.advanceTimersByTime(60000);
+      expect(counts()).toEqual([4, 4, 4]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

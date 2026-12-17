@@ -490,9 +490,15 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       expect(atelier.getState().shopState?.activeId).toBe('twelve_beams_wood');
       const explodeBtn = document.querySelector<HTMLButtonElement>('button[data-ctx="explode"]');
       expect(explodeBtn).not.toBeNull();
+      // The twelve-beams GLB has not mounted in this environment (still loading /
+      // load failed in a real browser): toggling explode must be a no-op rather
+      // than latching exploded=true with no movables, which would keep stepLoop
+      // rendering forever (explodeVal can never reach its target) and desync
+      // the button once the model mounts and resets the state.
       explodeBtn?.click();
-      expect(atelier.getState().shopState?.exploded).toBe(true);
-      expect(audio?.playWoodMortise).toHaveBeenCalledTimes(1);
+      expect(atelier.getState().shopState?.exploded).toBe(false);
+      expect(explodeBtn?.getAttribute('aria-pressed')).toBe('false');
+      expect(audio?.playWoodMortise).not.toHaveBeenCalled();
 
       // Switch to 5th exhibit (shichen_postcard_set) & verify postcard CTA opens Shichen modal
       tabs[4]?.click();
@@ -825,6 +831,40 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
       atelier.closeShichenModal();
       expect(atelier.getState().modalOpen).toBe(false);
       expect(document.activeElement).toBe(triggerBtn);
+
+      atelier.dispose();
+    } finally {
+      restoreImage();
+    }
+  });
+
+  it('does not resurrect the vitrine when releaseVitrine races the lazy shop import', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn, requestedUrls } = createRealDataFetchSpy();
+
+    try {
+      const atelier = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      const shopEl = document.getElementById('epiShopSection')!;
+      shopEl.scrollIntoView = vi.fn();
+
+      // Start the lazy figurine-shop import, then return to the 3D journey
+      // (releaseVitrine) before the chunk resolves.
+      const pending = atelier.gotoShop();
+      atelier.releaseVitrine();
+      await pending;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(atelier.getState().shopState).toBeNull();
+      expect(shopEl.children.length).toBe(0);
+      expect(shopEl.scrollIntoView).not.toHaveBeenCalled();
+      expect(requestedUrls).not.toContain('/data/wudang-figurines.json');
+
+      // A later genuine visit still mounts the shop normally.
+      await atelier.gotoShop();
+      expect(atelier.getState().shopState?.loaded).toBe(true);
+      expect(shopEl.scrollIntoView).toHaveBeenCalledTimes(1);
 
       atelier.dispose();
     } finally {

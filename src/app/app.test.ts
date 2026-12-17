@@ -418,8 +418,8 @@ describe('src/app/adaptive-quality — AdaptiveQualityController', () => {
     expect(mirrorWater.setAncientMirrorMode).toHaveBeenLastCalledWith('full');
     expect(window.__WUDANG_PERF__?.getDiagnostics().tier).toBe('high');
 
-    // Transient >120ms tab-resume hiccups are ignored
-    for (let i = 0; i < 120; i += 1) {
+    // A few transient >120ms tab-resume hiccups must not downgrade
+    for (let i = 0; i < 3; i += 1) {
       ctrl.sampleFrame(0.25);
     }
     expect(ctrl.getTier()).toBe('high');
@@ -502,6 +502,24 @@ describe('src/app/adaptive-quality — AdaptiveQualityController', () => {
     for (const call of renderer.setPixelRatio.mock.calls) {
       expect(call[0]).toBeLessThanOrEqual(1.0);
     }
+  });
+  it('steps down under sustained >120ms frames instead of ignoring them forever', () => {
+    const ctrl = createAdaptiveQualityController({ isMobile: false, maxDpr: 2.0 });
+    ctrl.attachTargets();
+    expect(ctrl.getTier()).toBe('high');
+
+    // Weakest devices sustain ~250ms frames (4fps): every frame used to be
+    // discarded as a "hiccup", so quality never stepped down where it was
+    // needed most.
+    for (let i = 0; i < 150; i += 1) {
+      ctrl.sampleFrame(0.25);
+    }
+    expect(ctrl.getTier()).toBe('balanced');
+
+    for (let i = 0; i < 150; i += 1) {
+      ctrl.sampleFrame(0.25);
+    }
+    expect(ctrl.getTier()).toBe('saver');
   });
 });
 

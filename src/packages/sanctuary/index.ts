@@ -60,7 +60,11 @@ export type {
   Acts3And4Controller,
 } from './lib/acts34/acts34-orchestrator';
 
-export { GOLDEN_HALL_WORLD_Z, GOLDEN_HALL_SCALE } from './lib/acts34/summit-golden-hall';
+export {
+  GOLDEN_HALL_WORLD_Z,
+  GOLDEN_HALL_SCALE,
+  attachTianzhuGoldenHall3D,
+} from './lib/acts34/summit-golden-hall';
 export type { SummitGoldenHallController } from './lib/acts34/summit-golden-hall';
 
 export { buildCloudIpApparitions } from './lib/ip-apparitions/cloud-ip-apparitions';

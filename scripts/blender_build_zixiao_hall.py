@@ -32,10 +32,10 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-OUT_GLB = REPO_ROOT / "public" / "models" / "zixiao_main_hall.glb"
+OUT_RAW = REPO_ROOT / "public" / "models" / "zixiao_main_hall.raw.glb"
 TEX_DIR = Path(tempfile.gettempdir()) / "wudang_blender_tex" / "hall_v2"
 TEX_DIR.mkdir(parents=True, exist_ok=True)
-OUT_GLB.parent.mkdir(parents=True, exist_ok=True)
+OUT_RAW.parent.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1425,7 +1425,7 @@ def build_zixiao_hall():
     assert total_tris <= 30000, f"Triangle budget exceeded! tris={total_tris} > 30000"
 
     bpy.ops.export_scene.gltf(
-        filepath=str(OUT_GLB),
+        filepath=str(OUT_RAW),
         export_format="GLB",
         export_yup=True,
         export_apply=True,
@@ -1437,9 +1437,9 @@ def build_zixiao_hall():
         export_lights=False,
         export_draco_mesh_compression_enable=False,
     )
-    sz_kb = OUT_GLB.stat().st_size / 1024.0
+    sz_kb = OUT_RAW.stat().st_size / 1024.0
     dims = bb_max - bb_min
-    print(f"[DONE] {OUT_GLB.name}: {sz_kb:.1f} KB ({sz_kb/1024:.2f} MB) | meshes={len(found_names)} | tris={total_tris} | bbox=({dims.x:.2f}x{dims.y:.2f}x{dims.z:.2f}m)")
+    print(f"[DONE] {OUT_RAW.name}: {sz_kb:.1f} KB ({sz_kb/1024:.2f} MB) | meshes={len(found_names)} | tris={total_tris} | bbox=({dims.x:.2f}x{dims.y:.2f}x{dims.z:.2f}m)")
 
 
 if __name__ == "__main__":

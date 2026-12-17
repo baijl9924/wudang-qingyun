@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createRecallWaterMistHalo, RECALL_GLSL_NOISE3 } from './recall-shader-kit';
 
+/** Bounded retries after a transient GLB failure before cooling down for this cycle. */
+const MAX_PHANTOM_LOAD_ATTEMPTS = 3;
+const PHANTOM_RETRY_BASE_DELAY_MS = 5000;
+const PHANTOM_EXHAUSTED_COOLDOWN_MS = 30_000;
+
 /**
  * Summit 3D Martial Arts Master Spectral Phantom (武道宗师虚影 · 孤崖太极势)
  * (#32 Anime Rework — Style A 清冷仙侠空灵 · 冰青水雾菲涅尔 · 微金气韵)
@@ -379,6 +384,9 @@ export function createSummitMasterPhantom({
   };
 
   let loadStarted = false;
+  let loadAttempts = 0;
+  let exhaustedUntil = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let loaded = false;
   let loadFailed = false;
   let disposed = false;
@@ -387,14 +395,18 @@ export function createSummitMasterPhantom({
   let sashPhase = 0;
   let qiPhase = 0;
 
-  function ensureLoaded(): void {
-    if (loadStarted || disposed) return;
-    loadStarted = true;
+  function startLoad(): void {
+    loadAttempts += 1;
     try {
       loadCachedSanctuaryGltf(
         '/models/wudang_taiji_master.glb',
         (gltf) => {
-          if (disposed || !gltf?.scene) return;
+          if (disposed) return;
+          if (!gltf?.scene) {
+            loadFailed = true;
+            scheduleLoadRetry();
+            return;
+          }
           glbRoot = gltf.scene.clone(true);
           const depthPairs: Array<readonly [THREE.Mesh, THREE.ShaderMaterial]> = [];
           let figMesh: THREE.Mesh | null = null;
@@ -445,15 +457,46 @@ export function createSummitMasterPhantom({
 
           spinGroup.add(glbRoot);
           loaded = true;
+          loadFailed = false;
+          loadAttempts = 0;
+          exhaustedUntil = 0;
           notifySanctuaryWarmup(glbRoot);
         },
         () => {
           loadFailed = true;
+          scheduleLoadRetry();
         },
       );
     } catch {
       loadFailed = true;
+      scheduleLoadRetry();
     }
+  }
+
+  function scheduleLoadRetry(): void {
+    if (disposed || loaded) return;
+    if (loadAttempts >= MAX_PHANTOM_LOAD_ATTEMPTS) {
+      // Exhausted this cycle: unlatch so a later update() in the recall
+      // window starts a fresh cycle after the cooldown instead of one
+      // transient failure hiding the phantom for the whole session.
+      loadStarted = false;
+      loadAttempts = 0;
+      exhaustedUntil = Date.now() + PHANTOM_EXHAUSTED_COOLDOWN_MS;
+      return;
+    }
+    const delayMs = PHANTOM_RETRY_BASE_DELAY_MS * loadAttempts;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (disposed || loaded) return;
+      startLoad();
+    }, delayMs);
+  }
+
+  function ensureLoaded(): void {
+    if (loadStarted || disposed || loaded) return;
+    if (Date.now() < exhaustedUntil) return;
+    loadStarted = true;
+    startLoad();
   }
 
   function update({
@@ -465,7 +508,7 @@ export function createSummitMasterPhantom({
     saver,
     reduced,
   }: SummitMasterPhantomUpdateOptions): SummitMasterPhantomUpdateResult {
-    if (!show || wingSign === 0 || saver || loadFailed || p < 0.876 || p > 0.948) {
+    if (!show || wingSign === 0 || saver || p < 0.876 || p > 0.948) {
       root.visible = false;
       lastT = -1;
       return { ready: loaded && !loadFailed && !saver };
@@ -522,6 +565,10 @@ export function createSummitMasterPhantom({
 
   function dispose(): void {
     disposed = true;
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     scene.remove(root);
     // glbRoot is cloned from loadCachedSanctuaryGltf: shared BufferGeometries are owned by asset-cache.
     glbRoot = null;

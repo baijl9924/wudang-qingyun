@@ -11,6 +11,7 @@ for Act 2 (紫霄宫 · 皇家崇台):
   3. zixiao_zhanqi_peak.webp  — Seamless 2048x560 panoramic 展旗峰 ridge for 110° curved arc.
   4. zixiao_cypress_l.webp & zixiao_cypress_r.webp — Distinct non-mirrored pure Wudang cypresses.
 """
+import argparse
 from pathlib import Path
 import cv2
 import numpy as np
@@ -18,7 +19,25 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "real_v7" / "zixiao_diorama"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+# Diagnostic previews are opt-in (--diagnostics-dir) and best-effort: they
+# must never abort asset generation. The previous hard-coded
+# /root/.gemini/... scratch path crashed with PermissionError for every
+# non-root user, after the hall/depth assets were already overwritten but
+# before the cypress cutouts were regenerated (half-updated asset set).
+DIAGNOSTICS_DIR = None
+
+
+def save_diagnostic(name, image):
+    if DIAGNOSTICS_DIR is None:
+        return False
+    try:
+        DIAGNOSTICS_DIR.mkdir(parents=True, exist_ok=True)
+        image.save(DIAGNOSTICS_DIR / name, quality=92)
+    except OSError as exc:
+        print(f"Warning: skipping diagnostic preview {name}: {exc}")
+        return False
+    return True
 
 
 def smoothstep_np(edge0, edge1, x):
@@ -404,15 +423,13 @@ def build_hall_cutout_and_depth():
     depth_img.save(depth_path, format="WEBP", quality=90, method=6)
     print(f"Wrote {depth_path} ({depth_path.stat().st_size} bytes)")
 
-    # Save 100% zoomed diagnostic previews to scratch for instant visual verification!
-    scratch = Path("/root/.gemini/antigravity/brain/d50d3be7-04dc-46e8-a2b3-e7a4a8222942/scratch")
-    scratch.mkdir(parents=True, exist_ok=True)
-    bg_check = Image.new("RGBA", (out_w, out_h), (138, 166, 184, 255))
-    bg_check.alpha_composite(img)
-    bg_check.convert("RGB").save(scratch / "v3_hall_full.jpg", quality=92)
-    bg_check.crop((0, 180, 640, out_h)).convert("RGB").save(scratch / "v3_hall_left_zoom.jpg", quality=92)
-    bg_check.crop((out_w - 640, 180, out_w, out_h)).convert("RGB").save(scratch / "v3_hall_right_zoom.jpg", quality=92)
-    bg_check.crop((540, 560, 1180, out_h)).convert("RGB").save(scratch / "v3_hall_door_zoom.jpg", quality=92)
+    if DIAGNOSTICS_DIR is not None:
+        bg_check = Image.new("RGBA", (out_w, out_h), (138, 166, 184, 255))
+        bg_check.alpha_composite(img)
+        save_diagnostic("v3_hall_full.jpg", bg_check.convert("RGB"))
+        save_diagnostic("v3_hall_left_zoom.jpg", bg_check.crop((0, 180, 640, out_h)).convert("RGB"))
+        save_diagnostic("v3_hall_right_zoom.jpg", bg_check.crop((out_w - 640, 180, out_w, out_h)).convert("RGB"))
+        save_diagnostic("v3_hall_door_zoom.jpg", bg_check.crop((540, 560, 1180, out_h)).convert("RGB"))
     return img, depth_img
 
 
@@ -495,15 +512,32 @@ def build_cypress_cutouts():
     img_r.save(out_r, format="WEBP", quality=88, method=6)
     print(f"Wrote {out_l} ({out_l.stat().st_size // 1024} KB) & {out_r} ({out_r.stat().st_size // 1024} KB)")
 
-    scratch = Path("/root/.gemini/antigravity/brain/d50d3be7-04dc-46e8-a2b3-e7a4a8222942/scratch")
-    scratch.mkdir(parents=True, exist_ok=True)
-    sheet = Image.new("RGBA", (1160, 840), (146, 174, 190, 255))
-    sheet.alpha_composite(img_l, (10, 10))
-    sheet.alpha_composite(img_r, (590, 10))
-    sheet.convert("RGB").save(scratch / "v4_cypress_check.jpg", quality=92)
+    if DIAGNOSTICS_DIR is not None:
+        sheet = Image.new("RGBA", (1160, 840), (146, 174, 190, 255))
+        sheet.alpha_composite(img_l, (10, 10))
+        sheet.alpha_composite(img_r, (590, 10))
+        save_diagnostic("v4_cypress_check.jpg", sheet.convert("RGB"))
     return img_l, img_r
 
 
-if __name__ == "__main__":
+def main():
+    global DIAGNOSTICS_DIR
+    parser = argparse.ArgumentParser(
+        description="Regenerate Act 2 Zixiao diorama WebP layers into public/real_v7/zixiao_diorama/."
+    )
+    parser.add_argument(
+        "--diagnostics-dir",
+        type=Path,
+        default=None,
+        help="Also write diagnostic preview JPGs to this directory (best-effort; "
+        "failures warn instead of aborting asset generation).",
+    )
+    args = parser.parse_args()
+    DIAGNOSTICS_DIR = args.diagnostics_dir
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     build_hall_cutout_and_depth()
     build_cypress_cutouts()
+
+
+if __name__ == "__main__":
+    main()

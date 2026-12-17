@@ -488,6 +488,20 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     vid.dispatchEvent(new Event('seeked'));
     expect(mockCurrentTime).toBeGreaterThan(timeBeforeCoalesce);
 
+    // Rapid scrub to the film end while a chapter seek is still in flight: the
+    // end-seek coalesces as pending and syncVideoSeekToPos immediately pauses.
+    // Pausing must not drop the pending seek, or the film freezes on the
+    // chapter frame instead of the final frame for the dissolve.
+    bars[2]?.click();
+    expect(mockSeeking).toBe(true);
+    const chapterTime = mockCurrentTime;
+    director.seek(2.95);
+    expect(mockCurrentTime).toBe(chapterTime);
+    mockReadyState = 4;
+    mockSeeking = false;
+    vid.dispatchEvent(new Event('seeked'));
+    expect(mockCurrentTime).toBeCloseTo(23.94, 2);
+
     director.dispose();
   });
 
@@ -542,5 +556,98 @@ describe('@wudang/prologue theater HUD & CSP invariants', () => {
     expect(gateLayer.hidden).toBe(true);
 
     director.dispose();
+  });
+
+  it('never plays or unmutes the invisible film under reduced motion on seek or pause-resume', async () => {
+    installInstantImageStub();
+    const playSpy = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(
+      (query: string) =>
+        ({
+          matches: query.includes('prefers-reduced-motion'),
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+
+    const createdVideos: HTMLVideoElement[] = [];
+    const origCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(((
+      tagName: string,
+      options?: ElementCreationOptions,
+    ) => {
+      const el = origCreateElement(tagName, options);
+      if (tagName.toLowerCase() === 'video') {
+        createdVideos.push(el as HTMLVideoElement);
+      }
+      return el;
+    }) as typeof document.createElement);
+
+    const rawManifest = loadRealManifestJson();
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => rawManifest,
+    })) as unknown as typeof fetch;
+
+    const gateLayer = createGateLayerFixture();
+    const audioPort = createSpyAudioPort();
+    const director = createPrologueDirector({
+      gateLayer,
+      audioPort,
+      prefersReduced: true,
+      manifestUrl: MANIFEST_URL,
+    });
+
+    try {
+      await director.preloadPass1();
+      await director.play({ withSound: true });
+
+      const vid = createdVideos[0];
+      expect(vid).toBeDefined();
+      if (!vid) return;
+
+      // Reduced motion drives the Web Audio score instead of the film soundtrack.
+      expect(audioPort.startPrologue).toHaveBeenCalledWith({
+        withSound: true,
+        playWelcomeQing: false,
+      });
+      expect(playSpy).not.toHaveBeenCalled();
+      expect(vid.muted).toBe(true);
+
+      Object.defineProperty(vid, 'readyState', { configurable: true, get: () => 4 });
+      Object.defineProperty(vid, 'videoWidth', { configurable: true, get: () => 1280 });
+      Object.defineProperty(vid, 'videoHeight', { configurable: true, get: () => 544 });
+      vid.dispatchEvent(new Event('canplay'));
+
+      // Chapter seek updates the still frame position without starting playback.
+      director.seek(1.0);
+      expect(vid.currentTime).toBeCloseTo(8.16, 2);
+      expect(playSpy).not.toHaveBeenCalled();
+      expect(vid.muted).toBe(true);
+
+      // Pause then resume must not revive the hidden film either.
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+      expect(director.getState().paused).toBe(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+      expect(director.getState().paused).toBe(false);
+      expect(playSpy).not.toHaveBeenCalled();
+      expect(vid.muted).toBe(true);
+
+      // Toggling sound back on keeps the film muted; only Web Audio carries sound.
+      director.setSound(false);
+      director.setSound(true);
+      expect(vid.muted).toBe(true);
+      expect(playSpy).not.toHaveBeenCalled();
+    } finally {
+      director.dispose();
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

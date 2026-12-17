@@ -505,6 +505,44 @@ describe('shichen package', () => {
       expect(createdCanvases).toBe(afterFirst);
     });
 
+    it('does not pin fallback-font seal glyphs in the offscreen cache before WudangSeal loads', () => {
+      let createdCanvases = 0;
+      let sealFontReady = false;
+      globalThis.document = {
+        createElement: (tag: string) => {
+          if (tag === 'canvas') {
+            createdCanvases += 1;
+            return createMockCanvas(256, 256).canvas;
+          }
+          return {};
+        },
+        // WudangSerif (stamp) already loaded; WudangSeal is a separate file
+        // that may still be in flight, so the seal must not cache yet.
+        fonts: {
+          check: (spec: string) => (spec.includes('WudangSeal') ? sealFontReady : true),
+        },
+      } as unknown as Document;
+
+      const destiny = snapshotShichenConfig({
+        ...resolveShichenDestiny({}, new Date('2026-02-18T12:00:00+08:00'), STOP_CATALOG),
+        sealChar: '璇',
+        sealTimestampMs: 1771392000000,
+      });
+      // First paint happens before the webfont arrives (modal/export font-wait
+      // redraws afterwards); that fallback-glyph seal must not be cached.
+      renderPostcardFront(createMockCanvas(1440, 960).canvas, destiny);
+      const afterFallbackPaint = createdCanvases;
+
+      sealFontReady = true;
+      renderPostcardFront(createMockCanvas(1440, 960).canvas, destiny);
+      // Seal offscreen is repainted once with the real WudangSeal glyph...
+      expect(createdCanvases).toBeGreaterThan(afterFallbackPaint);
+      const afterFontPaint = createdCanvases;
+      // ...and only then served from cache on subsequent renders.
+      renderPostcardFront(createMockCanvas(1440, 960).canvas, destiny);
+      expect(createdCanvases).toBe(afterFontPaint);
+    });
+
     it('createShichenExportController handles export lifecycle and cancel cleanly', () => {
       const destiny = resolveShichenDestiny({}, new Date('2026-02-18T12:00:00+08:00'));
       const hints: string[] = [];

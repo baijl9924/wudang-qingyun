@@ -197,9 +197,11 @@ export function createAdaptiveQualityController({
 
   function sampleFrame(rawDtSec: number): number {
     stepShadowSchedule();
-    // Ignore tab-resume or one-off compile/GC stalls (>120ms) so transient hiccups don't downgrade
-    if (!Number.isFinite(rawDtSec) || rawDtSec <= 0.001 || rawDtSec > 0.12) return curDpr;
-    const ms = rawDtSec * 1000;
+    if (!Number.isFinite(rawDtSec) || rawDtSec <= 0.001) return curDpr;
+    // Clamp tab-resume/compile stalls to 120ms instead of discarding them: a single
+    // hiccup barely moves the EMA, but sustained >120ms frames (the weakest devices,
+    // below ~8.3fps) must still accumulate pressure and step quality down.
+    const ms = Math.min(rawDtSec * 1000, 120);
     emaMs = emaMs * 0.94 + ms * 0.06;
 
     const downThreshold = isMobile ? 33.5 : tierIdx === 2 ? 28.5 : 34.5;

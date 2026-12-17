@@ -39,6 +39,28 @@ const imperialSealCache = new Map<string, CachedSealEntry>();
 const MAX_STAMP_CACHE = 16;
 const photoStampCache = new Map<string, CanvasSurfaceLike>();
 
+/**
+ * Offscreen seal/stamp canvases bake text glyphs, so they may only enter the
+ * cache once the font they were painted with is actually loaded (WudangSeal
+ * for the imperial seal, WudangSerif for the photo stamp — separate files
+ * that load independently). The modal and 3D exhibit paint immediately and
+ * redraw after `document.fonts.load(...)` resolves, and the export path
+ * waits for the same fonts — caching the first (fallback-font) paint would
+ * pin the wrong glyphs for the whole session, exports included.
+ * When the Font Loading API is unavailable there is no later redraw to wait
+ * for, so caching proceeds as before.
+ */
+function isSealFontReady(spec: string): boolean {
+  try {
+    if (typeof document === 'undefined' || typeof document.fonts?.check !== 'function') {
+      return true;
+    }
+    return document.fonts.check(spec);
+  } catch {
+    return true;
+  }
+}
+
 function setBoundedCache<T>(map: Map<string, T>, key: string, value: T, limit: number): void {
   if (map.size >= limit) {
     const oldest = map.keys().next().value;
@@ -210,7 +232,9 @@ export function drawImperialSeal(
 
     const tilt = onDark ? 0 : (rnd() - 0.5) * 0.04;
     entry = { canvas: offCanvas, tilt };
-    setBoundedCache(imperialSealCache, cacheKey, entry, MAX_SEAL_CACHE);
+    if (isSealFontReady('400 48px "WudangSeal"')) {
+      setBoundedCache(imperialSealCache, cacheKey, entry, MAX_SEAL_CACHE);
+    }
   }
 
   ctx.save();
@@ -410,7 +434,7 @@ export function drawColorPhotoStamp(
       octx.fill();
     }
 
-    if (cacheKey) {
+    if (cacheKey && isSealFontReady('600 32px "WudangSerif"')) {
       setBoundedCache(photoStampCache, cacheKey, offCanvas, MAX_STAMP_CACHE);
     }
   }

@@ -67,6 +67,8 @@ export interface AudioEngineInternalState {
   midRetryAfter: number;
   act3RetryAfter: number;
   summitRetryAfter: number;
+  streamRetryAfter: number;
+  windRetryAfter: number;
   lastDuckUntil: number;
   ecoStep: number;
   sealCharge: SealChargeState | null;
@@ -158,6 +160,8 @@ export function createAudioEngineState(
     midRetryAfter: 0,
     act3RetryAfter: 0,
     summitRetryAfter: 0,
+    streamRetryAfter: 0,
+    windRetryAfter: 0,
     lastDuckUntil: 0,
     ecoStep: 0,
     sealCharge: null,
@@ -213,6 +217,8 @@ export function resetRuntimeStateOnDispose(state: AudioEngineInternalState): voi
   state.midRetryAfter = 0;
   state.act3RetryAfter = 0;
   state.summitRetryAfter = 0;
+  state.streamRetryAfter = 0;
+  state.windRetryAfter = 0;
   state.lastDuckUntil = 0;
   state.ecoStep = 0;
   state.sealCharge = null;

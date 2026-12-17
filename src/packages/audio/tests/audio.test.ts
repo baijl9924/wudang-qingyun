@@ -522,6 +522,82 @@ describe('@wudang/audio SpatialAudioEngine', () => {
     engine2.dispose();
   });
 
+  it('cools down failed stream/wind ambience instead of refetching on every mix frame', async () => {
+    let streamAttempts = 0;
+    let windAttempts = 0;
+    let failAmbience = true;
+    const handle = createFakeAudioContext(44100);
+    const fetchFn: AudioFetchFn = async (url) => {
+      if (url.includes('stream_lite')) streamAttempts += 1;
+      if (url.includes('wind_lite')) windAttempts += 1;
+      if (failAmbience && (url.includes('stream_lite') || url.includes('wind_lite'))) {
+        return {
+          ok: false,
+          async arrayBuffer() {
+            return new ArrayBuffer(0);
+          },
+        };
+      }
+      return {
+        ok: true,
+        async arrayBuffer() {
+          return new ArrayBuffer(16);
+        },
+      };
+    };
+    const engine = createSpatialAudioEngine({
+      createAudioContext: () => handle.ctx,
+      fetchFn,
+    });
+    const flushAsync = async () => {
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+    };
+    const mix = (elapsedSec: number) =>
+      engine.updateScene3DMix({
+        currentP: 0.05,
+        altitudeM: 220,
+        morningMix: 0,
+        nanyanEnter: 0,
+        nanyanMix: 1,
+        mistGateMix: 0,
+        summitMix: 0,
+        windScale: 1,
+        elapsedSec,
+      });
+
+    // Landing loads stream once and fails; per-frame mix calls (the app calls
+    // updateScene3DMix every animation frame) must not refetch stream/wind
+    // at frame rate while the failure cooldown is armed.
+    await engine.startScene3D({ fadeSec: 0.2, playEntryBell: false, currentP: 0.05 });
+    expect(streamAttempts).toBe(1);
+    for (let i = 0; i < 30; i++) {
+      mix(i * 0.016);
+      await flushAsync();
+    }
+    expect(streamAttempts).toBe(1);
+    expect(windAttempts).toBe(1);
+
+    // After the 4s cooldown a single retry is allowed; it fails and re-arms.
+    await vi.advanceTimersByTimeAsync(4001);
+    for (let i = 0; i < 30; i++) {
+      mix(5 + i * 0.016);
+      await flushAsync();
+    }
+    expect(streamAttempts).toBe(2);
+    expect(windAttempts).toBe(2);
+
+    // Once the assets recover, the post-cooldown retry loads and loops them.
+    failAmbience = false;
+    await vi.advanceTimersByTimeAsync(4001);
+    mix(10);
+    await flushAsync();
+    expect(streamAttempts).toBe(3);
+    expect(windAttempts).toBe(3);
+    expect(engine.getDiagnostics().activeLoops).toContain('stream');
+    expect(engine.getDiagnostics().activeLoops).toContain('wind');
+    engine.dispose();
+  });
+
   it('fetches clean asset URLs without ?v= query strings and deduplicates buffer loading', async () => {
     const fetchedUrls: string[] = [];
     const handle = createFakeAudioContext();

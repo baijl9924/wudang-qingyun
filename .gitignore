@@ -15,3 +15,6 @@ node_modules/
 /test-results/
 *.log
 /tmp/
+
+# Blender raw exports (gltfpack input, not shipped)
+public/models/*.raw.glb

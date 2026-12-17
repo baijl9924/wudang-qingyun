@@ -273,17 +273,16 @@ export function createSpatialAudioEngine(
     if (wStream > 0.008 && !state.loops.stream) {
       if (state.buffers.stream) {
         ensureLoop(state, 'stream', EPS_FLOOR);
-      } else if (!state.streamRequested) {
+      } else if (!state.streamRequested && getNowMs() >= state.streamRetryAfter) {
         state.streamRequested = true;
         loadBuffer(state, 'stream').then((b) => {
           state.streamRequested = false;
-          if (
-            b &&
-            state.ctx &&
-            state.soundOn &&
-            state.sceneMode === 'prologue' &&
-            !state.loops.stream
-          ) {
+          if (!b) {
+            if (state.ctx) state.streamRetryAfter = getNowMs() + AMBIENCE_RETRY_COOLDOWN_MS;
+            return;
+          }
+          state.streamRetryAfter = 0;
+          if (state.ctx && state.soundOn && state.sceneMode === 'prologue' && !state.loops.stream) {
             ensureLoop(state, 'stream', EPS_FLOOR);
           }
         });
@@ -348,6 +347,9 @@ export function createSpatialAudioEngine(
       if (!state.buffers.act23 || !state.buffers.wind) {
         state.midRequested = false;
         state.midRetryAfter = getNowMs() + 4000;
+        if (!state.buffers.wind) {
+          state.windRetryAfter = getNowMs() + AMBIENCE_RETRY_COOLDOWN_MS;
+        }
       }
       if (!state.soundOn || (state.sceneMode !== 'scene3d' && state.sceneMode !== 'epilogue')) {
         return loaded;
@@ -428,6 +430,10 @@ export function createSpatialAudioEngine(
 
   const MAX_ACT1_RETRIES = 3;
   const ACT1_RETRY_COOLDOWN_MS = 4000;
+  // Ambience (stream/wind) uses the same 4s failure cooldown as the music
+  // stems: updateScene3DMix/updatePrologueMix run per animation frame, so a
+  // fast-failing asset (404/decode/offline) must not refetch at frame rate.
+  const AMBIENCE_RETRY_COOLDOWN_MS = 4000;
 
   function ensureAct1Track(): void {
     if (!state.ctx || !state.soundOn || state.sceneMode !== 'scene3d') return;
@@ -580,6 +586,13 @@ export function createSpatialAudioEngine(
       const mainLoop = ensureLoop(state, primaryMusic, EPS_FLOOR);
       if (primaryMusic === 'act1' && !state.buffers.act1) {
         state.act1RetryAfter = getNowMs() + ACT1_RETRY_COOLDOWN_MS;
+      }
+      if (primaryAmb && !state.buffers[primaryAmb]) {
+        if (primaryAmb === 'stream') {
+          state.streamRetryAfter = getNowMs() + AMBIENCE_RETRY_COOLDOWN_MS;
+        } else if (primaryAmb === 'wind') {
+          state.windRetryAfter = getNowMs() + AMBIENCE_RETRY_COOLDOWN_MS;
+        }
       }
       const ambLoop = primaryAmb ? ensureLoop(state, primaryAmb, EPS_FLOOR) : null;
 
@@ -862,13 +875,26 @@ export function createSpatialAudioEngine(
         return;
       }
       const alreadyReq = k === 'stream' ? state.streamRequested : state.windRequested;
-      if (alreadyReq) return;
+      const retryAfter = k === 'stream' ? state.streamRetryAfter : state.windRetryAfter;
+      if (alreadyReq || getNowMs() < retryAfter) return;
       if (k === 'stream') state.streamRequested = true;
       else state.windRequested = true;
       loadBuffer(state, k).then((b) => {
         if (k === 'stream') state.streamRequested = false;
         else state.windRequested = false;
-        if (b && state.ctx && state.soundOn && state.sceneMode === 'scene3d' && !state.loops[k]) {
+        if (!b) {
+          if (state.ctx) {
+            if (k === 'stream') {
+              state.streamRetryAfter = getNowMs() + AMBIENCE_RETRY_COOLDOWN_MS;
+            } else {
+              state.windRetryAfter = getNowMs() + AMBIENCE_RETRY_COOLDOWN_MS;
+            }
+          }
+          return;
+        }
+        if (k === 'stream') state.streamRetryAfter = 0;
+        else state.windRetryAfter = 0;
+        if (state.ctx && state.soundOn && state.sceneMode === 'scene3d' && !state.loops[k]) {
           ensureLoop(state, k, EPS_FLOOR);
         }
       });

@@ -819,6 +819,7 @@ export function createVitrineStudio({
 
     state.exploded = false;
     state.explodeVal = 0;
+    syncExplodeButtonInPlace();
     state.postcardBack = false;
     orbit.targetRotY = item.camera?.initRotY ?? 0.28;
     orbit.rotY = isReducedMotion() ? orbit.targetRotY : orbit.targetRotY - 0.28;
@@ -923,6 +924,7 @@ export function createVitrineStudio({
     state.exploded = false;
     state.explodeVal = 0;
     lastAppliedExplodeVal = 0;
+    syncExplodeButtonInPlace();
     state.postcardBack = false;
     orbit.targetRotY = item.camera?.initRotY ?? 0.35;
     orbit.rotY = isReducedMotion() ? orbit.targetRotY : orbit.targetRotY - 0.28;
@@ -1094,7 +1096,11 @@ export function createVitrineStudio({
     }
 
     const targetEv = state.exploded ? 1.0 : 0.0;
-    if (activeMovables.length > 0) {
+    if (activeMovables.length === 0) {
+      // Nothing mounted to animate: snap to target so the settle check below
+      // can always pass instead of rendering forever.
+      state.explodeVal = targetEv;
+    } else {
       if (Math.abs(targetEv - state.explodeVal) >= 0.0005) {
         state.explodeVal += (targetEv - state.explodeVal) * (1 - Math.exp(-4.6 * dt));
         applyExplodePositions(state.explodeVal);
@@ -1147,6 +1153,12 @@ export function createVitrineStudio({
   function toggleTwelveBeamsExplode(): void {
     const item = getActiveItem();
     if (!item?.camera?.explodable) return;
+    // The explode button renders from the catalog flag, so it is clickable
+    // while the GLB is still loading (or after a load failure) when there are
+    // no movables yet. Latching exploded=true then would leave explodeVal
+    // stuck at 0, stepLoop could never settle (perpetual RAF rendering), and
+    // mountParsedModel's state reset would desync the button/aria-pressed.
+    if (activeMovables.length === 0) return;
     state.exploded = !state.exploded;
     syncExplodeButtonInPlace();
     playUiFoley('wood');

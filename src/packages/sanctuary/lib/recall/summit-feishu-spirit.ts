@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { getRecallPixelRatio, RECALL_GLSL_NOISE3 } from './recall-shader-kit';
 
+/** Bounded retries after a transient GLB failure before cooling down for this cycle. */
+const MAX_PHANTOM_LOAD_ATTEMPTS = 3;
+const PHANTOM_RETRY_BASE_DELAY_MS = 5000;
+const PHANTOM_EXHAUSTED_COOLDOWN_MS = 30_000;
+
 /**
  * Summit 3D Celadon-Mist Spirit Flying Squirrel (`wudang_feishu.glb`, 冰青水雾 · 灵鼯幻影)
  *
@@ -360,20 +365,25 @@ export function createSummitFeishuSpirit({
   root.add(sparkPoints);
 
   let loadStarted = false;
+  let loadAttempts = 0;
+  let exhaustedUntil = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let loaded = false;
-  let loadFailed = false;
   let disposed = false;
   let glbScene: THREE.Group | null = null;
   const depthMeshes: THREE.Mesh[] = [];
 
-  function ensureLoaded(): void {
-    if (loadStarted || disposed) return;
-    loadStarted = true;
+  function startLoad(): void {
+    loadAttempts += 1;
     try {
       loadCachedSanctuaryGltf(
         '/models/wudang_feishu.glb',
         (gltf) => {
-          if (disposed || !gltf?.scene) return;
+          if (disposed) return;
+          if (!gltf?.scene) {
+            scheduleLoadRetry();
+            return;
+          }
           glbScene = gltf.scene.clone(true);
           const depthPairs: Array<readonly [THREE.Mesh, THREE.ShaderMaterial]> = [];
 
@@ -424,15 +434,43 @@ export function createSummitFeishuSpirit({
 
           modelSlot.add(glbScene);
           loaded = true;
+          loadAttempts = 0;
+          exhaustedUntil = 0;
           notifySanctuaryWarmup(glbScene);
         },
         () => {
-          loadFailed = true;
+          scheduleLoadRetry();
         },
       );
     } catch {
-      loadFailed = true;
+      scheduleLoadRetry();
     }
+  }
+
+  function scheduleLoadRetry(): void {
+    if (disposed || loaded) return;
+    if (loadAttempts >= MAX_PHANTOM_LOAD_ATTEMPTS) {
+      // Exhausted this cycle: unlatch so a later update() in the recall
+      // window starts a fresh cycle after the cooldown instead of one
+      // transient failure hiding the phantom for the whole session.
+      loadStarted = false;
+      loadAttempts = 0;
+      exhaustedUntil = Date.now() + PHANTOM_EXHAUSTED_COOLDOWN_MS;
+      return;
+    }
+    const delayMs = PHANTOM_RETRY_BASE_DELAY_MS * loadAttempts;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (disposed || loaded) return;
+      startLoad();
+    }, delayMs);
+  }
+
+  function ensureLoaded(): void {
+    if (loadStarted || disposed || loaded) return;
+    if (Date.now() < exhaustedUntil) return;
+    loadStarted = true;
+    startLoad();
   }
 
   const posCur = new THREE.Vector3();
@@ -468,7 +506,7 @@ export function createSummitFeishuSpirit({
     saver,
     reduced,
   }: SummitFeishuSpiritUpdateOptions): void {
-    if (!show || !hasFeishu || saver || loadFailed || p < 0.878 || p > 0.928) {
+    if (!show || !hasFeishu || saver || p < 0.878 || p > 0.928) {
       root.visible = false;
       lastT = -1;
       driftU = 0;
@@ -556,6 +594,10 @@ export function createSummitFeishuSpirit({
 
   function dispose(): void {
     disposed = true;
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     scene.remove(root);
     // glbScene is cloned from loadCachedSanctuaryGltf: shared BufferGeometries are owned by asset-cache.
     glbScene = null;

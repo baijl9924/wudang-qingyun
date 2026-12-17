@@ -148,6 +148,9 @@ export function createAtlasAndRoutesController({
   // Lazy 3D Figurine Shop state (dynamically imported only near #epiShopSection or on click)
   let figurineShop: VitrineShopController | null = null;
   let figurineShopPromise: Promise<VitrineShopController | null> | null = null;
+  // Bumped by releaseFigurineShop() so a lazy import that resolves after the
+  // vitrine was released (return to the 3D journey) cannot resurrect it.
+  let figurineShopMountGen = 0;
   let pendingShopScroll = false;
   let shopObserver: IntersectionObserver | null = null;
 
@@ -209,9 +212,10 @@ export function createAtlasAndRoutesController({
       shopObserver = null;
     }
     if (!figurineShopPromise) {
+      const mountGen = figurineShopMountGen;
       figurineShopPromise = import('./figurine-shop')
         .then((mod) => {
-          if (disposed) return null;
+          if (disposed || mountGen !== figurineShopMountGen) return null;
           figurineShop = mod.initWudangFigurineShop({
             mountEl: epiShopEl,
             audio,
@@ -235,7 +239,7 @@ export function createAtlasAndRoutesController({
           return figurineShop;
         })
         .catch(() => {
-          figurineShopPromise = null;
+          if (mountGen === figurineShopMountGen) figurineShopPromise = null;
           return null;
         });
     }
@@ -1356,6 +1360,8 @@ export function createAtlasAndRoutesController({
   }
 
   function releaseFigurineShop(): void {
+    figurineShopMountGen += 1;
+    pendingShopScroll = false;
     if (figurineShop) {
       figurineShop.dispose();
       figurineShop = null;

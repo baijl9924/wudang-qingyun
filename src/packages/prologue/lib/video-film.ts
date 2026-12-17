@@ -63,6 +63,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
   let failed = false;
   let playing = false;
   let paused = false;
+  let reducedMotion = false;
   let soundOn = false;
   let volumeScale = 1.0;
   let disposed = false;
@@ -147,8 +148,11 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
 
   function applyAudioState(): void {
     if (!video) return;
-    const effective = soundOn ? clamp01(volumeScale) * PROLOGUE_VIDEO_BASE_VOLUME : 0;
-    video.muted = !soundOn || effective <= 0.001;
+    // Reduced motion never shows the film (film-stage prints still plates), so its
+    // soundtrack must stay silent: Web Audio carries the score instead.
+    const effective =
+      soundOn && !reducedMotion ? clamp01(volumeScale) * PROLOGUE_VIDEO_BASE_VOLUME : 0;
+    video.muted = !soundOn || reducedMotion || effective <= 0.001;
     try {
       video.volume = effective;
     } catch {
@@ -157,6 +161,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
   }
 
   function safePlay(el: HTMLVideoElement): void {
+    if (reducedMotion) return;
     try {
       const result = el.play();
       if (result && typeof result.then === 'function') {
@@ -220,8 +225,9 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
     if (!el) return;
     attachSource(el, 'auto');
     soundOn = Boolean(withSound);
+    reducedMotion = Boolean(reduced);
     volumeScale = 1.0;
-    paused = false;
+    paused = reducedMotion;
     pendingSeekSec = null;
     applyAudioState();
 
@@ -258,11 +264,27 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
   }
 
   function setPaused(nextPaused: boolean): void {
+    if (reducedMotion) {
+      // A reduced-motion start stays paused for the whole run: chapter seeks and
+      // pause-resume update the still frame only, never revive hidden playback.
+      // Keep any coalesced pending seek so rapid chapter clicks still land.
+      paused = true;
+      playing = false;
+      applyAudioState();
+      try {
+        video?.pause();
+      } catch {
+        // Ignore pause errors in headless environments.
+      }
+      return;
+    }
     paused = Boolean(nextPaused);
     if (!video || failed) return;
     if (paused) {
       playing = false;
-      pendingSeekSec = null;
+      // Keep any coalesced pending seek: pausing (end-of-film hold, chapter
+      // click + space, crossing) must still land on the requested frame when
+      // the in-flight seek completes, not freeze on the previous target.
       try {
         video.pause();
       } catch {
@@ -291,7 +313,7 @@ export function createVideoFilmController(spec: PrologueVideoSpec): VideoFilmCon
         // Ignore seek before HAVE_METADATA.
       }
     }
-    if (!paused && clamped < spec.duration - 0.08 && video.paused && ready) {
+    if (!reducedMotion && !paused && clamped < spec.duration - 0.08 && video.paused && ready) {
       applyAudioState();
       safePlay(video);
     }
