@@ -46,6 +46,7 @@ export type {
 } from './lib/act1-taizipo/environment';
 
 export { buildZixiaoRoyalPlaza } from './lib/act2-zixiao/zixiao-diorama';
+export { attachZixiaoBlenderAssets } from './lib/act2-zixiao/zixiao-blender-assets';
 export type {
   ZixiaoDioramaState,
   BuildZixiaoRoyalPlazaOptions,
