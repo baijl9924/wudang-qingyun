@@ -995,31 +995,6 @@ export function createAtlasAndRoutesController({
     });
 
     if (typeof window !== 'undefined') {
-      listen(
-        window,
-        'pointermove',
-        (ev) => {
-          const e = ev as PointerEvent;
-          if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId || !atlasItems.length) return;
-          const dx = e.clientX - stageStartX;
-          stageMoved = Math.max(stageMoved, Math.abs(dx));
-          if (stageMoved >= 6) {
-            wcatStageEl.classList.add('is-drag');
-          }
-          const prevTarget = catTarget;
-          catTarget = Math.max(
-            0,
-            Math.min(atlasItems.length - 1, stageStartTarget - dx / Math.max(150, catBaseH * 0.72)),
-          );
-          const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-          const dtSec = Math.max(0.008, Math.min(0.06, (nowTs - stageLastTs) / 1000));
-          stageVel = stageVel * 0.5 + ((catTarget - prevTarget) / dtSec) * 0.5;
-          stageLastTs = nowTs;
-          scheduleGalleryRender();
-        },
-        { passive: true },
-      );
-
       const finishStageDrag = (cancelled = false): void => {
         if (!stageDrag) return;
         stageDrag = false;
@@ -1045,6 +1020,35 @@ export function createAtlasAndRoutesController({
           scheduleGalleryRender();
         }
       };
+
+      listen(
+        window,
+        'pointermove',
+        (ev) => {
+          const e = ev as PointerEvent;
+          if (!stageDrag || (e.pointerId ?? 0) !== stagePointerId || !atlasItems.length) return;
+          if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.buttons === 0) {
+            finishStageDrag(true);
+            return;
+          }
+          const dx = e.clientX - stageStartX;
+          stageMoved = Math.max(stageMoved, Math.abs(dx));
+          if (stageMoved >= 6) {
+            wcatStageEl.classList.add('is-drag');
+          }
+          const prevTarget = catTarget;
+          catTarget = Math.max(
+            0,
+            Math.min(atlasItems.length - 1, stageStartTarget - dx / Math.max(150, catBaseH * 0.72)),
+          );
+          const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const dtSec = Math.max(0.008, Math.min(0.06, (nowTs - stageLastTs) / 1000));
+          stageVel = stageVel * 0.5 + ((catTarget - prevTarget) / dtSec) * 0.5;
+          stageLastTs = nowTs;
+          scheduleGalleryRender();
+        },
+        { passive: true },
+      );
 
       const endStageDrag = (ev: Event): void => {
         const e = ev as PointerEvent;
