@@ -23,6 +23,20 @@ import {
 
 export type CloudWonderId = 'taiji_cloud' | 'feishu_nanyan' | 'xuanwu_summit';
 
+/** Bounded retries after a transient GLB failure before cooling down for this cycle. */
+const MAX_APPARITION_LOAD_ATTEMPTS = 3;
+const APPARITION_RETRY_BASE_DELAY_MS = 5000;
+const APPARITION_EXHAUSTED_COOLDOWN_MS = 30_000;
+
+interface ApparitionLoadState {
+  pending: boolean;
+  done: boolean;
+  attempts: number;
+  exhaustedUntil: number;
+  retryTimer: ReturnType<typeof setTimeout> | null;
+  readonly restart: () => void;
+}
+
 export type CloudIpFoleyType = 'silk_wind' | 'feishu_whoosh' | 'feishu_chirp' | 'xuanwu_breath';
 
 export type CloudIpFoleyHandler = (
@@ -140,6 +154,59 @@ export function buildCloudIpApparitions({
     });
   }
 
+  // Each apparition GLB retries independently with bounded backoff: one
+  // transient network/CDN failure must not latch the Taiji master, Xuanwu,
+  // or feishu models out for the whole session while update() keeps calling
+  // the ensure*Loaded() gates (same pattern as the summit golden hall and
+  // recall phantoms). The shared asset cache clears its pending entry on
+  // error, so a later attempt really re-fetches.
+  const makeApparitionLoad = (restart: () => void): ApparitionLoadState => ({
+    pending: false,
+    done: false,
+    attempts: 0,
+    exhaustedUntil: 0,
+    retryTimer: null,
+    restart,
+  });
+  const cancelApparitionRetry = (load: ApparitionLoadState): void => {
+    if (load.retryTimer !== null) {
+      clearTimeout(load.retryTimer);
+      load.retryTimer = null;
+    }
+  };
+  // retryTimer !== null means a backoff is already armed: update() calls
+  // ensure*Loaded() every frame, so without this gate the frame after a
+  // failure would re-enter immediately, burn the attempt budget in a few
+  // frames, and overwrite (leak) the armed timer.
+  const canStartApparitionLoad = (load: ApparitionLoadState): boolean =>
+    !isDisposed &&
+    !load.done &&
+    !load.pending &&
+    load.retryTimer === null &&
+    Date.now() >= load.exhaustedUntil;
+  const markApparitionLoadDone = (load: ApparitionLoadState): void => {
+    load.pending = false;
+    load.done = true;
+    load.attempts = 0;
+    load.exhaustedUntil = 0;
+    cancelApparitionRetry(load);
+  };
+  const markApparitionLoadFailed = (load: ApparitionLoadState): void => {
+    load.pending = false;
+    if (isDisposed || load.done) return;
+    load.attempts += 1;
+    if (load.attempts >= MAX_APPARITION_LOAD_ATTEMPTS) {
+      load.attempts = 0;
+      load.exhaustedUntil = Date.now() + APPARITION_EXHAUSTED_COOLDOWN_MS;
+      cancelApparitionRetry(load);
+      return;
+    }
+    cancelApparitionRetry(load);
+    load.retryTimer = setTimeout(() => {
+      load.retryTimer = null;
+      load.restart();
+    }, APPARITION_RETRY_BASE_DELAY_MS * load.attempts);
+  };
   const unlocked = new Set<CloudWonderId>();
   function markUnlocked(id: CloudWonderId): boolean {
     if (unlocked.has(id)) return false;
@@ -174,40 +241,51 @@ export function buildCloudIpApparitions({
     qi: createTaijiQiRibbonMaterial({ fogColor: fogAct1 }),
   };
 
-  let masterLoadStarted = false;
+  const masterLoad = makeApparitionLoad(ensureMasterLoaded);
   function ensureMasterLoaded(): void {
-    if (masterLoadStarted || isDisposed) return;
-    masterLoadStarted = true;
-    loadCachedSanctuaryGltf('/models/wudang_taiji_master.glb', (gltf) => {
-      if (!gltf || !gltf.scene || isDisposed) return;
-      const model = gltf.scene.clone(true);
-      let matchedAny = false;
-      model.traverse((obj) => {
-        if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
-        const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
-        if (obj.name === 'Master_Figure' && hasBaked) {
-          obj.material = masterMaterials.figure;
-          obj.renderOrder = 2;
-          matchedAny = true;
-        } else if (obj.name === 'Master_Sashes' && hasBaked) {
-          obj.material = masterMaterials.sash;
-          obj.renderOrder = 3;
-          matchedAny = true;
-        } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
-          obj.material = masterMaterials.cliff;
-          obj.renderOrder = 1;
-          matchedAny = true;
-        } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
-          obj.material = masterMaterials.qi;
-          obj.renderOrder = 4;
-          matchedAny = true;
+    if (!canStartApparitionLoad(masterLoad)) return;
+    masterLoad.pending = true;
+    loadCachedSanctuaryGltf(
+      '/models/wudang_taiji_master.glb',
+      (gltf) => {
+        if (isDisposed) return;
+        if (!gltf || !gltf.scene) {
+          markApparitionLoadFailed(masterLoad);
+          return;
         }
-      });
-      if (matchedAny) {
-        masterVignette.add(model);
-        notifySanctuaryWarmup(masterVignette);
-      }
-    });
+        const model = gltf.scene.clone(true);
+        let matchedAny = false;
+        model.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
+          const hasBaked = Boolean(obj.geometry.attributes.color && obj.geometry.attributes.uv1);
+          if (obj.name === 'Master_Figure' && hasBaked) {
+            obj.material = masterMaterials.figure;
+            obj.renderOrder = 2;
+            matchedAny = true;
+          } else if (obj.name === 'Master_Sashes' && hasBaked) {
+            obj.material = masterMaterials.sash;
+            obj.renderOrder = 3;
+            matchedAny = true;
+          } else if (obj.name === 'Cliff_And_Pine' && hasBaked) {
+            obj.material = masterMaterials.cliff;
+            obj.renderOrder = 1;
+            matchedAny = true;
+          } else if (obj.name === 'Taiji_Qi_Ribbons' && obj.geometry.attributes.uv1) {
+            obj.material = masterMaterials.qi;
+            obj.renderOrder = 4;
+            matchedAny = true;
+          }
+        });
+        if (matchedAny) {
+          masterVignette.add(model);
+          markApparitionLoadDone(masterLoad);
+          notifySanctuaryWarmup(masterVignette);
+        } else {
+          markApparitionLoadFailed(masterLoad);
+        }
+      },
+      () => markApparitionLoadFailed(masterLoad),
+    );
   }
 
   const masterHit = new THREE.Mesh(
@@ -449,27 +527,22 @@ export function buildCloudIpApparitions({
     },
   );
 
-  let xuanwuLoadStarted = false;
+  const xuanwuLoad = makeApparitionLoad(ensureXuanwuLoaded);
+  let xuanwuExtraVeilsAdded = false;
   function ensureXuanwuLoaded(): void {
-    if (xuanwuLoadStarted || isDisposed) return;
-    xuanwuLoadStarted = true;
+    if (!canStartApparitionLoad(xuanwuLoad)) return;
+    xuanwuLoad.pending = true;
     deferredGltfLoader.load(
       '/models/wudang_xuanwu.glb',
       (gltf) => {
-        if (!gltf || !gltf.scene) return;
+        if (!gltf || !gltf.scene) {
+          markApparitionLoadFailed(xuanwuLoad);
+          return;
+        }
         if (isDisposed) {
           disposeObjectTree(gltf.scene);
           return;
         }
-        extraMistVeilSpecs.forEach(([lx, ly, lz, w, h, baseOp, seed, driftAmp], k) => {
-          const mat = createXuanwuMistVeilMaterial({ fogColor: fogAct1, seed });
-          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-          mesh.position.set(lx, ly, lz);
-          mesh.renderOrder = 7;
-          mesh.visible = false;
-          xuanwuMesh.add(mesh);
-          xuanwuVeils.push({ mesh, mat, baseX: lx, baseOp, seed, driftAmp, idx: k + 1 });
-        });
         const model = gltf.scene;
         let matchedAny = false;
         const depthMeshes: Array<{ readonly parent: THREE.Object3D; readonly mesh: THREE.Mesh }> =
@@ -510,12 +583,32 @@ export function buildCloudIpApparitions({
         });
         for (const d of depthMeshes) d.parent.add(d.mesh);
         if (matchedAny) {
+          // Extra veils are scene dressing, not part of the GLB: add them
+          // once, only for a valid scene, so invalid-scene retries neither
+          // stack duplicates nor dress an absent Xuanwu.
+          if (!xuanwuExtraVeilsAdded) {
+            xuanwuExtraVeilsAdded = true;
+            extraMistVeilSpecs.forEach(([lx, ly, lz, w, h, baseOp, seed, driftAmp], k) => {
+              const mat = createXuanwuMistVeilMaterial({ fogColor: fogAct1, seed });
+              const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+              mesh.position.set(lx, ly, lz);
+              mesh.renderOrder = 7;
+              mesh.visible = false;
+              xuanwuMesh.add(mesh);
+              xuanwuVeils.push({ mesh, mat, baseX: lx, baseOp, seed, driftAmp, idx: k + 1 });
+            });
+          }
           xuanwuMesh.add(model);
+          markApparitionLoadDone(xuanwuLoad);
           notifySanctuaryWarmup(xuanwuMesh);
+        } else {
+          // Non-cached loader: release the invalid GLB before retrying.
+          disposeObjectTree(model);
+          markApparitionLoadFailed(xuanwuLoad);
         }
       },
       undefined,
-      () => {},
+      () => markApparitionLoadFailed(xuanwuLoad),
     );
   }
 
@@ -886,6 +979,8 @@ export function buildCloudIpApparitions({
   function dispose(): void {
     if (isDisposed) return;
     isDisposed = true;
+    cancelApparitionRetry(masterLoad);
+    cancelApparitionRetry(xuanwuLoad);
     disposeObjectTree(root);
     for (const m of Object.values(masterMaterials)) m.dispose?.();
     feishuSys.dispose();

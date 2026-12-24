@@ -218,6 +218,92 @@ describe('sanctuary deep module', () => {
     expect(visAt88).toBeGreaterThan(0);
   });
 
+  it('retries IP apparition GLBs independently after transient failures, enforces cooldown, cancels on dispose', () => {
+    vi.useFakeTimers();
+    try {
+      const attempts = new Map<string, Array<{ onError: (err: unknown) => void }>>();
+      vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(
+        (url, _onLoad, _onProgress, onError) => {
+          const list = attempts.get(url) ?? [];
+          list.push({ onError: onError as (err: unknown) => void });
+          attempts.set(url, list);
+        },
+      );
+      const cloudIp = buildCloudIpApparitions({
+        scene: new THREE.Scene(),
+        fogAct1: new THREE.Color(0x8fa8b8),
+        interactables: [],
+        isMobile: false,
+        onUnlockWonder: vi.fn(),
+        onPlayFoley: vi.fn(),
+      });
+      const master = () => attempts.get('/models/wudang_taiji_master.glb') ?? [];
+      const xuanwu = () => attempts.get('/models/wudang_xuanwu.glb') ?? [];
+      const glide = () => attempts.get('/models/wudang_feishu.glb') ?? [];
+      const ground = () => attempts.get('/models/wudang_feishu_ground.glb') ?? [];
+
+      cloudIp.ensureAct1Loaded();
+      cloudIp.ensureAct1Loaded();
+      cloudIp.replayXuanwuApparition();
+      cloudIp.triggerFeishuGlide();
+      cloudIp.triggerFeishuGlide();
+      expect(master()).toHaveLength(1);
+      expect(xuanwu()).toHaveLength(1);
+      expect(glide()).toHaveLength(1);
+      expect(ground()).toHaveLength(1);
+
+      // Master failure retries alone after 5s; nothing else re-fetches.
+      // Per-frame ensure* calls during the backoff must not re-enter early.
+      master()[0]?.onError(new Error('network blip'));
+      cloudIp.ensureAct1Loaded();
+      expect(master()).toHaveLength(1);
+      vi.advanceTimersByTime(4999);
+      cloudIp.ensureAct1Loaded();
+      expect(master()).toHaveLength(1);
+      expect(master()).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(master()).toHaveLength(2);
+      expect(xuanwu()).toHaveLength(1);
+      expect(glide()).toHaveLength(1);
+
+      // Xuanwu and feishu ground failures also retry independently
+      xuanwu()[0]?.onError(new Error('cdn hiccup'));
+      ground()[0]?.onError(new Error('cdn hiccup'));
+      cloudIp.replayXuanwuApparition();
+      cloudIp.triggerFeishuGlide();
+      expect(xuanwu()).toHaveLength(1);
+      expect(ground()).toHaveLength(1);
+      vi.advanceTimersByTime(5000);
+      expect(xuanwu()).toHaveLength(2);
+      expect(ground()).toHaveLength(2);
+      expect(glide()).toHaveLength(1);
+
+      // Exhausting glide attempts enforces 30s cooldown, then a fresh cycle
+      glide()[0]?.onError(new Error('fail 1'));
+      vi.advanceTimersByTime(5000);
+      expect(glide()).toHaveLength(2);
+      glide()[1]?.onError(new Error('fail 2'));
+      vi.advanceTimersByTime(10000);
+      expect(glide()).toHaveLength(3);
+      glide()[2]?.onError(new Error('fail 3'));
+      cloudIp.triggerFeishuGlide();
+      expect(glide()).toHaveLength(3);
+      vi.advanceTimersByTime(30000);
+      cloudIp.triggerFeishuGlide();
+      expect(glide()).toHaveLength(4);
+
+      // Dispose cancels pending retries (master + feishu)
+      master()[1]?.onError(new Error('fail again'));
+      glide()[3]?.onError(new Error('fail 4'));
+      cloudIp.dispose();
+      vi.advanceTimersByTime(60000);
+      expect(master()).toHaveLength(2);
+      expect(glide()).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('steps the Feishu dual-model 8-state living ecosystem & GPU articulation uniforms cleanly without NaN or shake', () => {
     const loadedUrls: string[] = [];
     vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation((url, onLoad) => {

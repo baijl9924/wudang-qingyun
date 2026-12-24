@@ -20,6 +20,20 @@ import {
  * All body/wing/tail/robe/charm/eye meshes share one unified GPU articulation field.
  */
 
+/** Bounded retries after a transient GLB failure before cooling down for this cycle. */
+const MAX_FEISHU_LOAD_ATTEMPTS = 3;
+const FEISHU_RETRY_BASE_DELAY_MS = 5000;
+const FEISHU_EXHAUSTED_COOLDOWN_MS = 30_000;
+
+interface FeishuLoadState {
+  pending: boolean;
+  done: boolean;
+  attempts: number;
+  exhaustedUntil: number;
+  retryTimer: ReturnType<typeof setTimeout> | null;
+  readonly restart: () => void;
+}
+
 export type FeishuSlotState =
   | 'PERCH_IDLE'
   | 'REST_NAP'
@@ -942,9 +956,61 @@ export function buildNanyanFeishuEcosystem({
     return entry;
   });
 
-  let feishuLoadStarted = false;
+  // Glide and ground models retry independently with bounded backoff: one
+  // transient failure must not latch the whole flock out for the session
+  // (or re-clone the model that already mounted) while updateFeishu() keeps
+  // calling ensureFeishuLoaded(). Same pattern as the summit golden hall.
+  const makeFeishuLoad = (restart: () => void): FeishuLoadState => ({
+    pending: false,
+    done: false,
+    attempts: 0,
+    exhaustedUntil: 0,
+    retryTimer: null,
+    restart,
+  });
+  const cancelFeishuRetry = (load: FeishuLoadState): void => {
+    if (load.retryTimer !== null) {
+      clearTimeout(load.retryTimer);
+      load.retryTimer = null;
+    }
+  };
+  // retryTimer !== null means a backoff is already armed: updateFeishu()
+  // calls ensureFeishuLoaded() every frame (and glide/ground share it), so
+  // without this gate the frame after a failure would re-enter immediately,
+  // burn the attempt budget, and overwrite (leak) the armed timer.
+  const canStartFeishuLoad = (load: FeishuLoadState): boolean =>
+    !isDisposedFn() &&
+    !load.done &&
+    !load.pending &&
+    load.retryTimer === null &&
+    Date.now() >= load.exhaustedUntil;
+  const markFeishuLoadDone = (load: FeishuLoadState): void => {
+    load.pending = false;
+    load.done = true;
+    load.attempts = 0;
+    load.exhaustedUntil = 0;
+    cancelFeishuRetry(load);
+  };
+  const markFeishuLoadFailed = (load: FeishuLoadState): void => {
+    load.pending = false;
+    if (isDisposedFn() || load.done) return;
+    load.attempts += 1;
+    if (load.attempts >= MAX_FEISHU_LOAD_ATTEMPTS) {
+      load.attempts = 0;
+      load.exhaustedUntil = Date.now() + FEISHU_EXHAUSTED_COOLDOWN_MS;
+      cancelFeishuRetry(load);
+      return;
+    }
+    cancelFeishuRetry(load);
+    load.retryTimer = setTimeout(() => {
+      load.retryTimer = null;
+      load.restart();
+    }, FEISHU_RETRY_BASE_DELAY_MS * load.attempts);
+  };
+  const glideLoad = makeFeishuLoad(ensureFeishuLoaded);
+  const groundLoad = makeFeishuLoad(ensureFeishuLoaded);
 
-  function mountFeishuGltf(gltfScene: THREE.Object3D, slotKind: 'glide' | 'ground'): void {
+  function mountFeishuGltf(gltfScene: THREE.Object3D, slotKind: 'glide' | 'ground'): boolean {
     let hasBody = false;
     gltfScene.traverse((o) => {
       if (o instanceof THREE.Mesh && o.name === 'Body_Plush' && o.geometry?.attributes?.color) {
@@ -952,7 +1018,7 @@ export function buildNanyanFeishuEcosystem({
       }
     });
     if (!hasBody) {
-      return;
+      return false;
     }
     feishuFlock.forEach((entry) => {
       const clone = gltfScene.clone(true);
@@ -991,20 +1057,42 @@ export function buildNanyanFeishuEcosystem({
     });
     if (slotKind === 'ground') groundModelLoaded = true;
     notifySanctuaryWarmup(feishuFlock[0]?.grp ?? null);
+    return true;
   }
 
   function ensureFeishuLoaded(): void {
-    if (feishuLoadStarted || isDisposedFn()) return;
-    feishuLoadStarted = true;
+    if (isDisposedFn()) return;
     void deferredGltfLoader;
-    loadCachedSanctuaryGltf('/models/wudang_feishu.glb', (gltf) => {
-      if (!gltf || !gltf.scene || isDisposedFn()) return;
-      mountFeishuGltf(gltf.scene, 'glide');
-    });
-    loadCachedSanctuaryGltf('/models/wudang_feishu_ground.glb', (gltf) => {
-      if (!gltf || !gltf.scene || isDisposedFn()) return;
-      mountFeishuGltf(gltf.scene, 'ground');
-    });
+    if (canStartFeishuLoad(glideLoad)) {
+      glideLoad.pending = true;
+      loadCachedSanctuaryGltf(
+        '/models/wudang_feishu.glb',
+        (gltf) => {
+          if (isDisposedFn()) return;
+          if (!gltf || !gltf.scene || !mountFeishuGltf(gltf.scene, 'glide')) {
+            markFeishuLoadFailed(glideLoad);
+          } else {
+            markFeishuLoadDone(glideLoad);
+          }
+        },
+        () => markFeishuLoadFailed(glideLoad),
+      );
+    }
+    if (canStartFeishuLoad(groundLoad)) {
+      groundLoad.pending = true;
+      loadCachedSanctuaryGltf(
+        '/models/wudang_feishu_ground.glb',
+        (gltf) => {
+          if (isDisposedFn()) return;
+          if (!gltf || !gltf.scene || !mountFeishuGltf(gltf.scene, 'ground')) {
+            markFeishuLoadFailed(groundLoad);
+          } else {
+            markFeishuLoadDone(groundLoad);
+          }
+        },
+        () => markFeishuLoadFailed(groundLoad),
+      );
+    }
   }
 
   let feishuSwoopBoost = 0;
@@ -2074,6 +2162,12 @@ export function buildNanyanFeishuEcosystem({
   }
 
   function dispose(): void {
+    for (const load of [glideLoad, groundLoad]) {
+      if (load.retryTimer !== null) {
+        clearTimeout(load.retryTimer);
+        load.retryTimer = null;
+      }
+    }
     contactShadowGeo.dispose();
     for (const f of feishuFlock) {
       for (const fm of f.furMats) fm.dispose?.();
