@@ -168,13 +168,28 @@ export function buildCloudIpApparitions({
     retryTimer: null,
     restart,
   });
+  const cancelApparitionRetry = (load: ApparitionLoadState): void => {
+    if (load.retryTimer !== null) {
+      clearTimeout(load.retryTimer);
+      load.retryTimer = null;
+    }
+  };
+  // retryTimer !== null means a backoff is already armed: update() calls
+  // ensure*Loaded() every frame, so without this gate the frame after a
+  // failure would re-enter immediately, burn the attempt budget in a few
+  // frames, and overwrite (leak) the armed timer.
   const canStartApparitionLoad = (load: ApparitionLoadState): boolean =>
-    !isDisposed && !load.done && !load.pending && Date.now() >= load.exhaustedUntil;
+    !isDisposed &&
+    !load.done &&
+    !load.pending &&
+    load.retryTimer === null &&
+    Date.now() >= load.exhaustedUntil;
   const markApparitionLoadDone = (load: ApparitionLoadState): void => {
     load.pending = false;
     load.done = true;
     load.attempts = 0;
     load.exhaustedUntil = 0;
+    cancelApparitionRetry(load);
   };
   const markApparitionLoadFailed = (load: ApparitionLoadState): void => {
     load.pending = false;
@@ -183,20 +198,15 @@ export function buildCloudIpApparitions({
     if (load.attempts >= MAX_APPARITION_LOAD_ATTEMPTS) {
       load.attempts = 0;
       load.exhaustedUntil = Date.now() + APPARITION_EXHAUSTED_COOLDOWN_MS;
+      cancelApparitionRetry(load);
       return;
     }
+    cancelApparitionRetry(load);
     load.retryTimer = setTimeout(() => {
       load.retryTimer = null;
       load.restart();
     }, APPARITION_RETRY_BASE_DELAY_MS * load.attempts);
   };
-  const cancelApparitionRetry = (load: ApparitionLoadState): void => {
-    if (load.retryTimer !== null) {
-      clearTimeout(load.retryTimer);
-      load.retryTimer = null;
-    }
-  };
-
   const unlocked = new Set<CloudWonderId>();
   function markUnlocked(id: CloudWonderId): boolean {
     if (unlocked.has(id)) return false;
@@ -533,20 +543,6 @@ export function buildCloudIpApparitions({
           disposeObjectTree(gltf.scene);
           return;
         }
-        // Extra veils are scene dressing, not part of the GLB: add them once
-        // so an invalid-scene retry cannot stack duplicates.
-        if (!xuanwuExtraVeilsAdded) {
-          xuanwuExtraVeilsAdded = true;
-          extraMistVeilSpecs.forEach(([lx, ly, lz, w, h, baseOp, seed, driftAmp], k) => {
-            const mat = createXuanwuMistVeilMaterial({ fogColor: fogAct1, seed });
-            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-            mesh.position.set(lx, ly, lz);
-            mesh.renderOrder = 7;
-            mesh.visible = false;
-            xuanwuMesh.add(mesh);
-            xuanwuVeils.push({ mesh, mat, baseX: lx, baseOp, seed, driftAmp, idx: k + 1 });
-          });
-        }
         const model = gltf.scene;
         let matchedAny = false;
         const depthMeshes: Array<{ readonly parent: THREE.Object3D; readonly mesh: THREE.Mesh }> =
@@ -587,10 +583,27 @@ export function buildCloudIpApparitions({
         });
         for (const d of depthMeshes) d.parent.add(d.mesh);
         if (matchedAny) {
+          // Extra veils are scene dressing, not part of the GLB: add them
+          // once, only for a valid scene, so invalid-scene retries neither
+          // stack duplicates nor dress an absent Xuanwu.
+          if (!xuanwuExtraVeilsAdded) {
+            xuanwuExtraVeilsAdded = true;
+            extraMistVeilSpecs.forEach(([lx, ly, lz, w, h, baseOp, seed, driftAmp], k) => {
+              const mat = createXuanwuMistVeilMaterial({ fogColor: fogAct1, seed });
+              const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+              mesh.position.set(lx, ly, lz);
+              mesh.renderOrder = 7;
+              mesh.visible = false;
+              xuanwuMesh.add(mesh);
+              xuanwuVeils.push({ mesh, mat, baseX: lx, baseOp, seed, driftAmp, idx: k + 1 });
+            });
+          }
           xuanwuMesh.add(model);
           markApparitionLoadDone(xuanwuLoad);
           notifySanctuaryWarmup(xuanwuMesh);
         } else {
+          // Non-cached loader: release the invalid GLB before retrying.
+          disposeObjectTree(model);
           markApparitionLoadFailed(xuanwuLoad);
         }
       },
