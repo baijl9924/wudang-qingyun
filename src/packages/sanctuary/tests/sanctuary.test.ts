@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeSummitDawnState } from '../../topography';
 import {
   attachTianzhuGoldenHall3D,
+  attachZixiaoBlenderAssets,
   buildActs3And4,
   buildCloudIpApparitions,
   buildMountainEnvironment,
@@ -1566,6 +1567,78 @@ describe('sanctuary deep module', () => {
       vi.advanceTimersByTime(60000);
       expect(attempts).toHaveLength(4);
       expect(hall.has3D()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries Zixiao hero GLBs independently after transient failures, enforces cooldown, cancels on dispose', () => {
+    vi.useFakeTimers();
+    try {
+      const attempts = new Map<string, Array<{ onError: (err: unknown) => void }>>();
+      vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(
+        (url, _onLoad, _onProgress, onError) => {
+          const list = attempts.get(url) ?? [];
+          list.push({ onError: onError as (err: unknown) => void });
+          attempts.set(url, list);
+        },
+      );
+      const assets = attachZixiaoBlenderAssets({
+        root: new THREE.Group(),
+        TERRACE2_Y: 0,
+        STEP_RISE_TOTAL: 0,
+        HALL_Z: -80,
+        censer: null,
+        hallMesh: null,
+        vestibule: null,
+      });
+      const hall = () => attempts.get('/models/zixiao_main_hall.glb') ?? [];
+      const cliff = () => attempts.get('/models/zixiao_cliff_island.glb') ?? [];
+
+      assets.ensureLoaded();
+      assets.ensureLoaded();
+      expect(hall()).toHaveLength(1);
+      expect(cliff()).toHaveLength(1);
+      expect(attempts.get('/models/zixiao_censer.glb')).toHaveLength(1);
+      expect(attempts.get('/models/nanyan_cliff_pine.glb')).toHaveLength(1);
+
+      // Hall failure retries alone after 5s; other assets are not re-fetched.
+      // Per-frame ensureLoaded() during the backoff must not re-enter early.
+      hall()[0]?.onError(new Error('network blip'));
+      assets.ensureLoaded();
+      expect(hall()).toHaveLength(1);
+      vi.advanceTimersByTime(4999);
+      assets.ensureLoaded();
+      expect(hall()).toHaveLength(1);
+      expect(hall()).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(hall()).toHaveLength(2);
+      expect(cliff()).toHaveLength(1);
+
+      // Cliff failure also retries independently
+      cliff()[0]?.onError(new Error('cdn hiccup'));
+      assets.ensureLoaded();
+      expect(cliff()).toHaveLength(1);
+      vi.advanceTimersByTime(5000);
+      expect(cliff()).toHaveLength(2);
+
+      // Exhausting hall attempts enforces 30s cooldown, then a fresh cycle
+      hall()[1]?.onError(new Error('fail 2'));
+      vi.advanceTimersByTime(10000);
+      expect(hall()).toHaveLength(3);
+      hall()[2]?.onError(new Error('fail 3'));
+      assets.ensureLoaded();
+      expect(hall()).toHaveLength(3);
+      vi.advanceTimersByTime(30000);
+      assets.ensureLoaded();
+      expect(hall()).toHaveLength(4);
+
+      // Dispose cancels a pending retry
+      hall()[3]?.onError(new Error('fail 4'));
+      assets.dispose();
+      vi.advanceTimersByTime(60000);
+      expect(hall()).toHaveLength(4);
+      expect(assets.state.hasHall).toBe(false);
     } finally {
       vi.useRealTimers();
     }

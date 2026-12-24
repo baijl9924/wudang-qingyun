@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { loadCachedSanctuaryGltf, notifySanctuaryWarmup } from '../craft/asset-cache';
 import { createWudangGltfLoader } from '../craft/gltf-loader';
 import type { PointLightPool, VirtualPointLight } from '../craft/point-light-pool';
@@ -119,6 +120,20 @@ function disposeTree(obj: THREE.Object3D | null | undefined, preserveSharedGeome
  *   2. /models/zixiao_censer.glb       — Sculpted Ming Cast-Bronze Hexagonal Censer
  *   3. /models/zixiao_cliff_island.glb — Sculpted Song Shanshui Quartzite Cliff + 3D Cliff Pines
  */
+/** Bounded retries after a transient GLB failure before cooling down for this cycle. */
+const MAX_ASSET_LOAD_ATTEMPTS = 3;
+const ASSET_RETRY_BASE_DELAY_MS = 5000;
+const ASSET_EXHAUSTED_COOLDOWN_MS = 30_000;
+
+interface AssetLoadState {
+  pending: boolean;
+  done: boolean;
+  attempts: number;
+  exhaustedUntil: number;
+  retryTimer: ReturnType<typeof setTimeout> | null;
+  readonly restart: () => void;
+}
+
 export function attachZixiaoBlenderAssets({
   root,
   TERRACE2_Y,
@@ -132,11 +147,75 @@ export function attachZixiaoBlenderAssets({
 }: AttachZixiaoBlenderAssetsOptions): ZixiaoBlenderAssetsController {
   const loader = createWudangGltfLoader();
   const hallBaseY = TERRACE2_Y + STEP_RISE_TOTAL;
-  let interiorLoadStarted = false;
-  let cliffLoadStarted = false;
   let cliffArrivedLate = false;
   let cliffRevealProgress = 0.0;
   let isDisposed = false;
+
+  // Each hero GLB retries independently: one transient failure must not
+  // latch the hall / censer / framing pines / cliff island out for the
+  // whole session while update() keeps calling ensureLoaded().
+  const makeAssetLoad = (restart: () => void): AssetLoadState => ({
+    pending: false,
+    done: false,
+    attempts: 0,
+    exhaustedUntil: 0,
+    retryTimer: null,
+    restart,
+  });
+  const hallLoad = makeAssetLoad(ensureLoaded);
+  const censerLoad = makeAssetLoad(ensureLoaded);
+  const pineLoad = makeAssetLoad(ensureLoaded);
+  const cliffLoad = makeAssetLoad(ensureCliffIslandLoaded);
+  const cancelRetry = (load: AssetLoadState): void => {
+    if (load.retryTimer !== null) {
+      clearTimeout(load.retryTimer);
+      load.retryTimer = null;
+    }
+  };
+  // retryTimer !== null means a backoff is already armed: update() calls
+  // ensureLoaded() every frame (and hall/censer/pine share that restart),
+  // so without this gate the frame after a failure would re-enter
+  // immediately, burn the attempt budget in a few frames, and overwrite
+  // (leak) the armed timer so dispose() could not clear it.
+  const canStartLoad = (load: AssetLoadState): boolean =>
+    !isDisposed &&
+    !load.done &&
+    !load.pending &&
+    load.retryTimer === null &&
+    Date.now() >= load.exhaustedUntil;
+  const markLoadDone = (load: AssetLoadState): void => {
+    load.pending = false;
+    load.done = true;
+    load.attempts = 0;
+    load.exhaustedUntil = 0;
+    cancelRetry(load);
+  };
+  const markLoadFailed = (load: AssetLoadState): void => {
+    load.pending = false;
+    if (isDisposed || load.done) return;
+    load.attempts += 1;
+    if (load.attempts >= MAX_ASSET_LOAD_ATTEMPTS) {
+      load.attempts = 0;
+      load.exhaustedUntil = Date.now() + ASSET_EXHAUSTED_COOLDOWN_MS;
+      cancelRetry(load);
+      return;
+    }
+    cancelRetry(load);
+    load.retryTimer = setTimeout(() => {
+      load.retryTimer = null;
+      load.restart();
+    }, ASSET_RETRY_BASE_DELAY_MS * load.attempts);
+  };
+  const loadHero = (url: string, load: AssetLoadState, onLoad: (gltf: GLTF) => void): void => {
+    loader.load(url, onLoad, undefined, () => markLoadFailed(load));
+  };
+  const loadCachedHero = (
+    url: string,
+    load: AssetLoadState,
+    onLoad: (gltf: GLTF) => void,
+  ): void => {
+    loadCachedSanctuaryGltf(url, onLoad, () => markLoadFailed(load));
+  };
 
   const hallWarmLight: VirtualPointLight | THREE.PointLight = pointLightPool
     ? pointLightPool.register({
@@ -209,15 +288,25 @@ export function attachZixiaoBlenderAssets({
 
   function ensureLoaded(): void {
     ensureCliffIslandLoaded();
-    if (interiorLoadStarted || isDisposed) return;
-    interiorLoadStarted = true;
+    if (isDisposed) return;
+    if (canStartLoad(hallLoad)) startHallLoad();
+    if (canStartLoad(censerLoad)) startCenserLoad();
+    if (canStartLoad(pineLoad)) startPineLoad();
+  }
+
+  function startHallLoad(): void {
+    hallLoad.pending = true;
 
     /* ------------------------------------------------------------------------
        1. P0 HERO: TRUE 3D 紫霄大殿 (/models/zixiao_main_hall.glb)
        ------------------------------------------------------------------------ */
-    loader.load('/models/zixiao_main_hall.glb', (gltf) => {
+    loadHero('/models/zixiao_main_hall.glb', hallLoad, (gltf) => {
       if (isDisposed) {
         disposeTree(gltf?.scene);
+        return;
+      }
+      if (!gltf?.scene) {
+        markLoadFailed(hallLoad);
         return;
       }
       const model = gltf.scene;
@@ -502,6 +591,7 @@ export function attachZixiaoBlenderAssets({
 
       if (!validHall) {
         disposeTree(model);
+        markLoadFailed(hallLoad);
         return;
       }
 
@@ -648,15 +738,24 @@ export function attachZixiaoBlenderAssets({
       for (const s of fallbackSills) {
         if (s) s.visible = false;
       }
+      markLoadDone(hallLoad);
       notifySanctuaryWarmup(hallGroup);
     });
+  }
+
+  function startCenserLoad(): void {
+    censerLoad.pending = true;
 
     /* ------------------------------------------------------------------------
        2. P0 HERO: SCULPTED MING BRONZE CENSER (/models/zixiao_censer.glb)
        ------------------------------------------------------------------------ */
-    loader.load('/models/zixiao_censer.glb', (gltf) => {
+    loadHero('/models/zixiao_censer.glb', censerLoad, (gltf) => {
       if (isDisposed) {
         disposeTree(gltf?.scene);
+        return;
+      }
+      if (!gltf?.scene) {
+        markLoadFailed(censerLoad);
         return;
       }
       const model = gltf.scene;
@@ -736,6 +835,8 @@ export function attachZixiaoBlenderAssets({
       });
       if (!validCenser || !censer || !censer.group) {
         disposeTree(model);
+        if (validCenser) markLoadDone(censerLoad);
+        else markLoadFailed(censerLoad);
         return;
       }
 
@@ -764,16 +865,23 @@ export function attachZixiaoBlenderAssets({
       freezeStaticSubtree(model);
       state.censerModel = model;
       state.hasCenser = true;
+      markLoadDone(censerLoad);
       notifySanctuaryWarmup(model);
     });
+  }
+
+  function startPineLoad(): void {
+    pineLoad.pending = true;
 
     /* ------------------------------------------------------------------------
        2B. 3D GNARLED WUDANG FRAMING PINE BOUGHS (/models/nanyan_cliff_pine.glb)
            Loaded independently of zixiao_censer.glb via shared GLB cache so framing pines never block on censer load
            and Act 2 & Act 3 cleanly share GPU buffers!
        ------------------------------------------------------------------------ */
-    loadCachedSanctuaryGltf('/models/nanyan_cliff_pine.glb', (pineGltf) => {
-      if (isDisposed || !pineGltf?.scene) {
+    loadCachedHero('/models/nanyan_cliff_pine.glb', pineLoad, (pineGltf) => {
+      if (isDisposed) return;
+      if (!pineGltf?.scene) {
+        markLoadFailed(pineLoad);
         return;
       }
       const src = pineGltf.scene.clone(true);
@@ -963,13 +1071,14 @@ export function attachZixiaoBlenderAssets({
       root.add(pg);
       freezeStaticSubtree(pg);
       framingPineGroup = pg;
+      markLoadDone(pineLoad);
       notifySanctuaryWarmup(pg);
     });
   }
 
   function ensureCliffIslandLoaded(): void {
-    if (cliffLoadStarted || isDisposed) return;
-    cliffLoadStarted = true;
+    if (!canStartLoad(cliffLoad)) return;
+    cliffLoad.pending = true;
 
     const patchOpaqueCliffReveal = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
       shader.uniforms.uCliffReveal = cliffUniforms.uReveal;
@@ -995,9 +1104,13 @@ export function attachZixiaoBlenderAssets({
           Soaring asymmetric guardian peaks + deep helical mountain keel + 3 cascading jade waterfalls
           + 3D silk cloud-ribbons + levitating satellite monoliths & Ming stone lanterns + ancient cliff pines!
        ------------------------------------------------------------------------ */
-    loader.load('/models/zixiao_cliff_island.glb', (gltf) => {
+    loadHero('/models/zixiao_cliff_island.glb', cliffLoad, (gltf) => {
       if (isDisposed) {
         disposeTree(gltf?.scene);
+        return;
+      }
+      if (!gltf?.scene) {
+        markLoadFailed(cliffLoad);
         return;
       }
       const model = gltf.scene;
@@ -1493,6 +1606,7 @@ export function attachZixiaoBlenderAssets({
       });
       if (!validIsland) {
         disposeTree(model);
+        markLoadFailed(cliffLoad);
         return;
       }
 
@@ -1506,6 +1620,7 @@ export function attachZixiaoBlenderAssets({
       state.cliffFloatGroups.push(...floatGroups);
       state.cliffLanternGlowMats.push(...lanternGlowMats);
       state.hasCliffIsland = true;
+      markLoadDone(cliffLoad);
       notifySanctuaryWarmup(model);
     });
   }
@@ -1607,6 +1722,12 @@ export function attachZixiaoBlenderAssets({
     },
     dispose() {
       isDisposed = true;
+      for (const load of [hallLoad, censerLoad, pineLoad, cliffLoad]) {
+        if (load.retryTimer) {
+          clearTimeout(load.retryTimer);
+          load.retryTimer = null;
+        }
+      }
       disposeTree(state.hallGroup);
       disposeTree(state.censerModel);
       disposeTree(state.cliffIsland);
