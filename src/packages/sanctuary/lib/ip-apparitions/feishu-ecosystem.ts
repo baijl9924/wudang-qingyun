@@ -968,13 +968,28 @@ export function buildNanyanFeishuEcosystem({
     retryTimer: null,
     restart,
   });
+  const cancelFeishuRetry = (load: FeishuLoadState): void => {
+    if (load.retryTimer !== null) {
+      clearTimeout(load.retryTimer);
+      load.retryTimer = null;
+    }
+  };
+  // retryTimer !== null means a backoff is already armed: updateFeishu()
+  // calls ensureFeishuLoaded() every frame (and glide/ground share it), so
+  // without this gate the frame after a failure would re-enter immediately,
+  // burn the attempt budget, and overwrite (leak) the armed timer.
   const canStartFeishuLoad = (load: FeishuLoadState): boolean =>
-    !isDisposedFn() && !load.done && !load.pending && Date.now() >= load.exhaustedUntil;
+    !isDisposedFn() &&
+    !load.done &&
+    !load.pending &&
+    load.retryTimer === null &&
+    Date.now() >= load.exhaustedUntil;
   const markFeishuLoadDone = (load: FeishuLoadState): void => {
     load.pending = false;
     load.done = true;
     load.attempts = 0;
     load.exhaustedUntil = 0;
+    cancelFeishuRetry(load);
   };
   const markFeishuLoadFailed = (load: FeishuLoadState): void => {
     load.pending = false;
@@ -983,8 +998,10 @@ export function buildNanyanFeishuEcosystem({
     if (load.attempts >= MAX_FEISHU_LOAD_ATTEMPTS) {
       load.attempts = 0;
       load.exhaustedUntil = Date.now() + FEISHU_EXHAUSTED_COOLDOWN_MS;
+      cancelFeishuRetry(load);
       return;
     }
+    cancelFeishuRetry(load);
     load.retryTimer = setTimeout(() => {
       load.retryTimer = null;
       load.restart();
