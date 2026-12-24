@@ -1602,9 +1602,14 @@ describe('sanctuary deep module', () => {
       expect(attempts.get('/models/zixiao_censer.glb')).toHaveLength(1);
       expect(attempts.get('/models/nanyan_cliff_pine.glb')).toHaveLength(1);
 
-      // Hall failure retries alone after 5s; other assets are not re-fetched
+      // Hall failure retries alone after 5s; other assets are not re-fetched.
+      // Per-frame ensureLoaded() during the backoff must not re-enter early.
       hall()[0]?.onError(new Error('network blip'));
+      assets.ensureLoaded();
+      expect(hall()).toHaveLength(1);
       vi.advanceTimersByTime(4999);
+      assets.ensureLoaded();
+      expect(hall()).toHaveLength(1);
       expect(hall()).toHaveLength(1);
       vi.advanceTimersByTime(1);
       expect(hall()).toHaveLength(2);
@@ -1612,6 +1617,8 @@ describe('sanctuary deep module', () => {
 
       // Cliff failure also retries independently
       cliff()[0]?.onError(new Error('cdn hiccup'));
+      assets.ensureLoaded();
+      expect(cliff()).toHaveLength(1);
       vi.advanceTimersByTime(5000);
       expect(cliff()).toHaveLength(2);
 
