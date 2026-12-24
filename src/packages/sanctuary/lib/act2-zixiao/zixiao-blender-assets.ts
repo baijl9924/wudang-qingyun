@@ -166,13 +166,29 @@ export function attachZixiaoBlenderAssets({
   const censerLoad = makeAssetLoad(ensureLoaded);
   const pineLoad = makeAssetLoad(ensureLoaded);
   const cliffLoad = makeAssetLoad(ensureCliffIslandLoaded);
+  const cancelRetry = (load: AssetLoadState): void => {
+    if (load.retryTimer !== null) {
+      clearTimeout(load.retryTimer);
+      load.retryTimer = null;
+    }
+  };
+  // retryTimer !== null means a backoff is already armed: update() calls
+  // ensureLoaded() every frame (and hall/censer/pine share that restart),
+  // so without this gate the frame after a failure would re-enter
+  // immediately, burn the attempt budget in a few frames, and overwrite
+  // (leak) the armed timer so dispose() could not clear it.
   const canStartLoad = (load: AssetLoadState): boolean =>
-    !isDisposed && !load.done && !load.pending && Date.now() >= load.exhaustedUntil;
+    !isDisposed &&
+    !load.done &&
+    !load.pending &&
+    load.retryTimer === null &&
+    Date.now() >= load.exhaustedUntil;
   const markLoadDone = (load: AssetLoadState): void => {
     load.pending = false;
     load.done = true;
     load.attempts = 0;
     load.exhaustedUntil = 0;
+    cancelRetry(load);
   };
   const markLoadFailed = (load: AssetLoadState): void => {
     load.pending = false;
@@ -181,8 +197,10 @@ export function attachZixiaoBlenderAssets({
     if (load.attempts >= MAX_ASSET_LOAD_ATTEMPTS) {
       load.attempts = 0;
       load.exhaustedUntil = Date.now() + ASSET_EXHAUSTED_COOLDOWN_MS;
+      cancelRetry(load);
       return;
     }
+    cancelRetry(load);
     load.retryTimer = setTimeout(() => {
       load.retryTimer = null;
       load.restart();
