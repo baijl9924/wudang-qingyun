@@ -927,6 +927,72 @@ describe('@wudang/epilogue security, focus trap, CSP & cultural fidelity', () =>
     }
   });
 
+  it('ends gallery stage drag as cancelled when mouse pointermove arrives with buttons === 0', async () => {
+    createEpilogueDomFixture();
+    stubCanvas2D();
+    const restoreImage = installReadyImageStub();
+    const { fetchFn } = createRealDataFetchSpy();
+
+    const mkMousePointer = (
+      type: string,
+      pointerId: number,
+      clientX: number,
+      buttons: number,
+    ): MouseEvent => {
+      const ev = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        buttons,
+        clientX,
+      });
+      Object.defineProperty(ev, 'pointerId', { value: pointerId });
+      Object.defineProperty(ev, 'isPrimary', { value: true });
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' });
+      return ev;
+    };
+
+    try {
+      const atelier = mountEpilogueAtelier({ audio: createStubAudio(), fetchFn });
+      atelier.ensureEpiloguePreloaded();
+      await vi.waitFor(() => {
+        expect(atelier.getState().dataLoaded).toBe(true);
+        expect(atelier.getState().atlasTotal).toBe(34);
+      });
+
+      const stage = document.getElementById('wcatStage')!;
+      // Drag forward with left button held.
+      stage.dispatchEvent(mkMousePointer('pointerdown', 1, 600, 1));
+      window.dispatchEvent(mkMousePointer('pointermove', 1, 300, 1));
+      await vi.waitFor(() => {
+        expect(atelier.getState().activeAtlasIdx).toBeGreaterThan(0);
+      });
+      expect(stage.classList.contains('is-drag')).toBe(true);
+
+      // Button was released outside the window (no pointerup); moving back in reports buttons === 0.
+      window.dispatchEvent(mkMousePointer('pointermove', 1, 50, 0));
+      expect(stage.classList.contains('is-drag')).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const snappedIdx = atelier.getState().activeAtlasIdx;
+
+      // Further unpressed moves must not ghost-scrub.
+      window.dispatchEvent(mkMousePointer('pointermove', 1, 900, 0));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      expect(atelier.getState().activeAtlasIdx).toBe(snappedIdx);
+
+      // Next genuine pointerdown is not swallowed and drags normally.
+      stage.dispatchEvent(mkMousePointer('pointerdown', 2, 600, 1));
+      window.dispatchEvent(mkMousePointer('pointermove', 2, 200, 1));
+      expect(stage.classList.contains('is-drag')).toBe(true);
+      window.dispatchEvent(mkMousePointer('pointerup', 2, 200, 0));
+      expect(stage.classList.contains('is-drag')).toBe(false);
+
+      atelier.dispose();
+    } finally {
+      restoreImage();
+    }
+  });
+
   it('supports gallery boundary disabled states, lightbox count & close-sync, wheel snap, gotoRoutes auto-open, and Shichen seal cycling', async () => {
     createEpilogueDomFixture();
     stubCanvas2D();
