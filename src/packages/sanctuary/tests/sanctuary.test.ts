@@ -252,9 +252,14 @@ describe('sanctuary deep module', () => {
       expect(glide()).toHaveLength(1);
       expect(ground()).toHaveLength(1);
 
-      // Master failure retries alone after 5s; nothing else re-fetches
+      // Master failure retries alone after 5s; nothing else re-fetches.
+      // Per-frame ensure* calls during the backoff must not re-enter early.
       master()[0]?.onError(new Error('network blip'));
+      cloudIp.ensureAct1Loaded();
+      expect(master()).toHaveLength(1);
       vi.advanceTimersByTime(4999);
+      cloudIp.ensureAct1Loaded();
+      expect(master()).toHaveLength(1);
       expect(master()).toHaveLength(1);
       vi.advanceTimersByTime(1);
       expect(master()).toHaveLength(2);
@@ -264,6 +269,10 @@ describe('sanctuary deep module', () => {
       // Xuanwu and feishu ground failures also retry independently
       xuanwu()[0]?.onError(new Error('cdn hiccup'));
       ground()[0]?.onError(new Error('cdn hiccup'));
+      cloudIp.replayXuanwuApparition();
+      cloudIp.triggerFeishuGlide();
+      expect(xuanwu()).toHaveLength(1);
+      expect(ground()).toHaveLength(1);
       vi.advanceTimersByTime(5000);
       expect(xuanwu()).toHaveLength(2);
       expect(ground()).toHaveLength(2);
