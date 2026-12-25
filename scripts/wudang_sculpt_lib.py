@@ -649,25 +649,22 @@ def make_double_sided_ribbon(
     elliptical bevel cross-section (never paper-thin 0-thickness backface glitches!).
     """
     pts = np.asarray(curve_pts, dtype=np.float32)
-    M = len(pts)
-    T, N, B = compute_rmf_frames(pts, init_up=init_up)
-    diffs = np.diff(pts, axis=0)
-    lens = np.sqrt(np.sum(diffs * diffs, axis=1))
-    cum = np.concatenate([[0.0], np.cumsum(lens)])
-    u_arr = (cum / max(cum[-1], 1e-8)).astype(np.float32)
-
-    if twist_fn is not None:
-        tw = twist_fn(u_arr)
-        ct = np.cos(tw)[:, None]
-        st = np.sin(tw)[:, None]
-        N2 = N * ct + B * st
-        B2 = -N * st + B * ct
-        N, B = N2, B2
 
     def prof(UU, TT):
         w = width_fn(UU)
         th = thickness_fn(UU) if thickness_fn is not None else (w * 0.16)
-        return w * np.cos(TT), th * np.sin(TT)
+        r_n = w * np.cos(TT)
+        r_b = th * np.sin(TT)
+        if twist_fn is not None:
+            # Rotate the elliptical cross-section within the (N, B) frame.
+            # (Previously the twisted frame was computed here but never
+            # passed to make_swept_tube, which recomputes its own frames,
+            # so twist_fn silently had no effect on the baked geometry.)
+            tw = twist_fn(UU)
+            ct = np.cos(tw)
+            st = np.sin(tw)
+            r_n, r_b = r_n * ct - r_b * st, r_n * st + r_b * ct
+        return r_n, r_b
 
     return make_swept_tube(
         pts,
