@@ -385,6 +385,10 @@ def build_nanyan_pine():
             altitude = 2.0 * area / longest
             max_nd_aspect = max(max_nd_aspect, longest / max(altitude, 1e-7))
 
+    assert parapet_viol == 0, f"Parapet clearance violated by {parapet_viol} vertices!"
+    assert feishu_viol == 0, f"Feishu perch sanctuary violated by {feishu_viol} needle vertices!"
+    assert max_nd_aspect < 4.5, f"Stretched needle triangle sliver detected: aspect={max_nd_aspect:.2f}!"
+
     bpy.ops.export_scene.gltf(
         filepath=str(OUT_GLB),
         export_format="GLB",
@@ -403,9 +407,6 @@ def build_nanyan_pine():
         f"[DONE] {OUT_GLB.name}: {OUT_GLB.stat().st_size / 1024.0:.1f} KB | tris={tris} (bark={bark_tris}, needles={nd_tris}) "
         f"| minFeishuClearance={min_feishu_d:.2f}m | maxNeedleAspect={max_nd_aspect:.2f} | parapet_viol={parapet_viol} | feishu_viol={feishu_viol}"
     )
-    assert parapet_viol == 0, f"Parapet clearance violated by {parapet_viol} vertices!"
-    assert feishu_viol == 0, f"Feishu perch sanctuary violated by {feishu_viol} needle vertices!"
-    assert max_nd_aspect < 4.5, f"Stretched needle triangle sliver detected: aspect={max_nd_aspect:.2f}!"
 
 
 if __name__ == "__main__":
