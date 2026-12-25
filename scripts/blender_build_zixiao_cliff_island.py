@@ -2462,6 +2462,12 @@ def build_cliff_island():
             if wz > -56.0:
                 water_zone_violations += 1
 
+    assert inv_top == 0, f"Found {inv_top} inverted top faces!"
+    assert bridge_violations == 0, f"Bridge clearance violated by {bridge_violations} vertices!"
+    assert front_frieze_violations == 0, f"Front frieze pierced by {front_frieze_violations} rock vertices!"
+    assert plaza_violations == 0, f"Act 2 plaza/courtyard pierced by {plaza_violations} rock vertices!"
+    assert water_zone_violations == 0, f"Terrace 1 water zone entered by {water_zone_violations} vertices!"
+
     bpy.ops.export_scene.gltf(
         filepath=str(OUT_GLB),
         export_format="GLB",
@@ -2484,11 +2490,6 @@ def build_cliff_island():
         f"| degen={degen_faces} | inv_top={inv_top} | bridge_viol={bridge_violations} "
         f"| frieze_viol={front_frieze_violations} | plaza_viol={plaza_violations} | water_viol={water_zone_violations}"
     )
-    assert inv_top == 0, f"Found {inv_top} inverted top faces!"
-    assert bridge_violations == 0, f"Bridge clearance violated by {bridge_violations} vertices!"
-    assert front_frieze_violations == 0, f"Front frieze pierced by {front_frieze_violations} rock vertices!"
-    assert plaza_violations == 0, f"Act 2 plaza/courtyard pierced by {plaza_violations} rock vertices!"
-    assert water_zone_violations == 0, f"Terrace 1 water zone entered by {water_zone_violations} vertices!"
 
 
 if __name__ == "__main__":

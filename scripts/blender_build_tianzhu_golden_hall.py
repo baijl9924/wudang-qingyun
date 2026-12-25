@@ -1105,6 +1105,8 @@ def build_tianzhu_golden_hall():
         total_tris += nt
         print(f"  mesh {name:28s}: {nt:6d} tris")
 
+    assert total_tris <= 32000, f"Triangle budget exceeded: {total_tris}"
+
     bpy.ops.export_scene.gltf(
         filepath=str(OUT_GLB),
         export_format="GLB",
@@ -1120,7 +1122,6 @@ def build_tianzhu_golden_hall():
     )
     sz_kb = OUT_GLB.stat().st_size / 1024.0
     print(f"[DONE] {OUT_GLB.name}: {sz_kb:.1f} KB ({sz_kb/1024:.2f} MiB) | meshes={len(mesh_specs)} | total_tris={total_tris}")
-    assert total_tris <= 32000, f"Triangle budget exceeded: {total_tris}"
     assert sz_kb <= 2600, f"File size budget exceeded: {sz_kb:.1f} KB"
 
 
